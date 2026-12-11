@@ -85,7 +85,9 @@ auto blockObservation(const codec::Reply& reply, const UInt256& chain)
         return std::unexpected{SmokeError::InvalidBlock};
     }
     const auto bytes = height->bytes();
-    if (std::ranges::any_of(std::span{bytes}.first<24>(), [](auto byte) { return byte != 0; })) {
+    if (std::ranges::any_of(std::span{bytes}.first<24>(), [](auto byte) {
+            return byte != 0;
+        })) {
         return std::unexpected{SmokeError::InvalidBlock};
     }
     std::uint64_t exactHeight{};
@@ -125,8 +127,8 @@ auto query(
     Clock::time_point deadline) -> std::expected<codec::Reply, SmokeError>
 {
     auto observation = std::make_shared<Observation>();
-    const auto accepted = client.submit(method, params, {.deadline = deadline},
-        [observation](rpc::Result result) noexcept {
+    const auto accepted = client.submit(
+        method, params, {.deadline = deadline}, [observation](rpc::Result result) noexcept {
             observation->reply.emplace(std::move(result));
         });
     if (!accepted) {
@@ -166,8 +168,8 @@ int live()
         std::println(stderr, "Chain validation failed");
         return 3;
     }
-    const auto blockReply = query(client, **backend, "eth_getBlockByNumber",
-        R"(["finalized",false])", deadline);
+    const auto blockReply =
+        query(client, **backend, "eth_getBlockByNumber", R"(["finalized",false])", deadline);
     if (!blockReply) {
         std::println(stderr, "Block query failed: {}", static_cast<int>(blockReply.error()));
         return 4;
@@ -180,15 +182,15 @@ int live()
     // A public identity precompile, zero amount and no signer/key. eth_call
     // cannot write chain state. The zero address is a synthetic call sender.
     const onchain::crypto::EthashKeccak keccak;
-    const tx::Fields fields{.chainId = *chain, .gasLimit = 100000,
-        .destination = *destination, .calldata = input};
-    const auto prepared = signing::PreparedTransaction::capture(
-        *chain, fields, Address{Address::Bytes{}}, keccak);
+    const tx::Fields fields{
+        .chainId = *chain, .gasLimit = 100000, .destination = *destination, .calldata = input};
+    const auto prepared =
+        signing::PreparedTransaction::capture(*chain, fields, Address{Address::Bytes{}}, keccak);
     if (!prepared) {
         return 6;
     }
-    const auto session = simulation::SimulationSession::create(
-        client, *prepared, *block, {.deadline = deadline});
+    const auto session =
+        simulation::SimulationSession::create(client, *prepared, *block, {.deadline = deadline});
     if (!session) {
         return 7;
     }
@@ -199,7 +201,8 @@ int live()
             if (!result) {
                 std::println(stderr, "Simulation failed: category={}", result.error().index());
                 if (const auto* remote = std::get_if<codec::RemoteError>(&result.error())) {
-                    std::println(stderr, "RPC error code={} message={}", remote->code, remote->message);
+                    std::println(
+                        stderr, "RPC error code={} message={}", remote->code, remote->message);
                 }
                 return 8;
             }
@@ -209,8 +212,12 @@ int live()
                     !std::ranges::equal((**result).output, input)) {
                     return 9;
                 }
-                std::println("endpoint=https://{} chainId={} block={} hash={} digest={} output=0x0012abff",
-                    hostname, chain->toQuantity(), block->number, block->hash.toHex(),
+                std::println(
+                    "endpoint=https://{} chainId={} block={} hash={} digest={} output=0x0012abff",
+                    hostname,
+                    chain->toQuantity(),
+                    block->number,
+                    block->hash.toHex(),
                     prepared->signingDigest().value.toHex());
                 return 0;
             }
@@ -229,16 +236,22 @@ int offline()
         validateChain(codec::Success{R"("0x2105")"}, *chain)) {
         return 11;
     }
-    const auto observed = blockObservation(codec::Success{
-        R"({"number":"0xffffffffffffffff","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})"}, *chain);
-    if (!observed || observed->number != std::numeric_limits<std::uint64_t>::max() || observed->chainId != *chain) {
+    const auto observed = blockObservation(
+        codec::Success{
+            R"({"number":"0xffffffffffffffff","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})"},
+        *chain);
+    if (!observed || observed->number != std::numeric_limits<std::uint64_t>::max() ||
+        observed->chainId != *chain) {
         return 12;
     }
-    for (const std::string_view invalid : {
-        "null", "{}", R"({"number":1,"hash":null})",
-        R"({"number":"0x10000000000000000","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
-        R"({"number":"0x01","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
-        R"({"number":"0x1","hash":"0x00"})"}) {
+    for (
+        const std::string_view invalid :
+        {"null",
+         "{}",
+         R"({"number":1,"hash":null})",
+         R"({"number":"0x10000000000000000","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
+         R"({"number":"0x01","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
+         R"({"number":"0x1","hash":"0x00"})"}) {
         if (blockObservation(codec::Success{std::string{invalid}}, *chain)) {
             return 13;
         }
