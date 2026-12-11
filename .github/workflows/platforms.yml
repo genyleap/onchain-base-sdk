@@ -1,0 +1,44 @@
+name: Candidate platform qualification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            compiler: macos
+          - os: windows-11-arm
+            compiler: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      with:
+        persist-credentials: false
+    - name: Provision macOS candidate
+      if: matrix.compiler == 'macos'
+      shell: bash
+      run: |
+        brew install llvm@22 ninja
+        echo "$(brew --prefix llvm@22)/bin" >> "$GITHUB_PATH"
+        echo "CXX=$(brew --prefix llvm@22)/bin/clang++" >> "$GITHUB_ENV"
+        python3 -m venv "$RUNNER_TEMP/onchain-ci"
+        "$RUNNER_TEMP/onchain-ci/bin/python" -m pip install cmake==4.5.1
+        echo "$RUNNER_TEMP/onchain-ci/bin" >> "$GITHUB_PATH"
+    - name: Provision Windows ARM candidate
+      if: matrix.compiler == 'windows'
+      shell: pwsh
+      run: |
+        python -m venv "$env:RUNNER_TEMP/onchain-ci"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & "$env:RUNNER_TEMP/onchain-ci/Scripts/python.exe" -m pip install cmake==4.5.1
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        "$env:RUNNER_TEMP/onchain-ci/Scripts" | Out-File -FilePath $env:GITHUB_PATH -Append
+        $clang = Get-Command clang++ -ErrorAction Stop
+        "CXX=$($clang.Source)" | Out-File -FilePath $env:GITHUB_ENV -Append
+    - name: Build and test candidate (no support claim)
+      run: python scripts/ci/run.py baseline --work build/ci-platform

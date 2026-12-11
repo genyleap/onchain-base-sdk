@@ -1,0 +1,159 @@
+"""Reproducible CI entry points. No implicit system provisioning or release."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+LOCK = json.loads((ROOT / "dependencies.json").read_text(encoding="utf-8"))
+PROVIDERS = {p["name"]: p for p in LOCK["providers"]}
+
+
+def run(*args, env=None):
+    print("+", " ".join(map(str, args)), flush=True)
+    subprocess.run(list(map(str, args)), cwd=ROOT, env=env, check=True)
+
+
+def capture(*args, env=None):
+    return subprocess.check_output(list(map(str, args)), cwd=ROOT, env=env,
+                                   text=True).strip()
+
+
+def checkout(name, dest):
+    entry = PROVIDERS[name]
+    if not dest.exists():
+        run("git", "clone", "--depth", "1", "--branch", entry["tag"],
+            entry["source"], dest)
+    if (capture("git", "-C", dest, "rev-parse", "HEAD") != entry["commit"] or
+            capture("git", "-C", dest, "rev-parse", "refs/tags/" + entry["tag"]) != entry["tagObject"] or
+            capture("git", "-C", dest, "status", "--porcelain")):
+        raise SystemExit(f"Source pin/cleanliness mismatch: {name}")
+    return entry
+
+
+def configure(source, build, compiler, *options):
+    run("cmake", "-E", "make_directory", build / ".cmake/api/v1/query")
+    run("cmake", "-E", "touch", build / ".cmake/api/v1/query/codemodel-v2")
+    run("cmake", "-S", source, "-B", build, "-G", "Ninja",
+        "-DCMAKE_BUILD_TYPE=Debug", f"-DCMAKE_CXX_COMPILER={compiler}", *options)
+
+
+def test(build, env=None):
+    run("ctest", "--test-dir", build, "--output-on-failure", "--timeout", "120",
+        "--no-tests=error", env=env)
+
+
+def build_and_test(build, env=None):
+    run("cmake", "--build", build, "--parallel", "2")
+    test(build, env)
+
+
+def baseline(work, compiler):
+    build, prefix = work / "sdk", work / "prefix"
+    configure(ROOT, build, compiler)
+    build_and_test(build)
+    run(sys.executable, "scripts/check-architecture.py", "architecture.json")
+    run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build, "--config", "Debug")
+    run(sys.executable, "tests/architecture_negative.py", build)
+    run("cmake", "--install", build, "--prefix", prefix)
+    consumer = work / "consumer"
+    configure(ROOT / "tests/consumer", consumer, compiler, f"-DCMAKE_PREFIX_PATH={prefix}")
+    build_and_test(consumer)
+
+
+def provenance(work):
+    # Independently approved PUBLIC keys must be supplied by the repository owner.
+    # The hosted verification status is not substituted for GPG verification.
+    home = work / "gnupg"
+    home.mkdir(mode=0o700, exist_ok=False)
+    env = dict(os.environ, GNUPGHOME=str(home))
+    for name, variable, fingerprint in (
+        ("libsecp256k1", "SECP256K1_TRUSTED_PUBLIC_KEY", "6A8F9C266528E25AEB1D7731C2371D91CB716EA7"),
+        ("ethash::keccak", "ETHASH_TRUSTED_PUBLIC_KEY", "99F3A1AAEDC023D324471CC97A0C037434FE77EF"),
+    ):
+        key = os.environ.get(variable)
+        if not key:
+            raise SystemExit(f"Missing independently approved public key: {variable}")
+        # Do not print key material or interpolate it into a shell command.
+        subprocess.run(["gpg", "--batch", "--import"], input=key, text=True,
+                       env=env, check=True)
+        source = work / ("secp" if name == "libsecp256k1" else "ethash")
+        entry = checkout(name, source)
+        result = subprocess.run(["git", "-C", str(source), "verify-tag", "--raw", entry["tag"]],
+                                env=env, capture_output=True, text=True, check=True)
+        valid = [line.split()[2] for line in result.stderr.splitlines()
+                 if line.startswith("[GNUPG:] VALIDSIG ")]
+        if valid != [fingerprint]:
+            raise SystemExit(f"Unexpected verified signing fingerprint: {name}")
+        print(f"Independent signature check PASS: {name} {fingerprint}")
+
+
+def security(work, compiler, c_compiler):
+    secp_source, keccak_source = work / "secp", work / "ethash"
+    checkout("libsecp256k1", secp_source)
+    checkout("ethash::keccak", keccak_source)
+    flags = "-fsanitize=address,undefined -fno-omit-frame-pointer"
+    native = ["-DCMAKE_BUILD_TYPE=RelWithDebInfo", f"-DCMAKE_C_COMPILER={c_compiler}",
+              "-DCMAKE_POSITION_INDEPENDENT_CODE=ON", "-DBUILD_SHARED_LIBS=OFF",
+              f"-DCMAKE_C_FLAGS={flags}", "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"]
+    secp_build, secp_prefix = work / "secp-build", work / "secp-prefix"
+    run("cmake", "-S", secp_source, "-B", secp_build, "-G", "Ninja", *native,
+        "-DSECP256K1_INSTALL=ON", "-DSECP256K1_ENABLE_MODULE_RECOVERY=ON",
+        *[f"-DSECP256K1_ENABLE_MODULE_{module}=OFF" for module in
+          ("ECDH", "EXTRAKEYS", "SCHNORRSIG", "MUSIG", "ELLSWIFT", "SILENTPAYMENTS")],
+        "-DSECP256K1_BUILD_BENCHMARK=OFF", "-DSECP256K1_BUILD_TESTS=OFF",
+        "-DSECP256K1_BUILD_EXHAUSTIVE_TESTS=OFF", "-DSECP256K1_BUILD_CTIME_TESTS=OFF")
+    run("cmake", "--build", secp_build, "--parallel", "2")
+    run("cmake", "--install", secp_build, "--prefix", secp_prefix)
+    keccak_build, keccak_prefix = work / "keccak-build", work / "keccak-prefix"
+    run("cmake", "-S", keccak_source, "-B", keccak_build, "-G", "Ninja", *native,
+        f"-DCMAKE_CXX_COMPILER={compiler}", "-DETHASH_BUILD_ETHASH=OFF",
+        "-DETHASH_TESTING=OFF", "-DETHASH_INSTALL_CMAKE_CONFIG=ON")
+    run("cmake", "--build", keccak_build, "--parallel", "2")
+    run("cmake", "--install", keccak_build, "--prefix", keccak_prefix)
+    options = ["-DONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1=ON", f"-DONCHAIN_SECP_PREFIX={secp_prefix}",
+               "-DONCHAIN_ENABLE_EXPERIMENTAL_KECCAK=ON", f"-DONCHAIN_KECCAK_PREFIX={keccak_prefix}"]
+    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
+               UBSAN_OPTIONS="halt_on_error=1")
+    build, prefix = work / "sdk", work / "prefix"
+    configure(ROOT, build, compiler, *options, "-DONCHAIN_ENABLE_SANITIZERS=ON")
+    build_and_test(build, env)
+    run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
+        "--config", "Debug", "--profile", "secp256k1", "--profile", "keccak")
+    run("cmake", "--install", build, "--prefix", prefix)
+    replay = work / "replay"
+    configure(ROOT / "tests/providers/upstream-keccak", replay, compiler,
+              f"-DETHASH_SOURCE={keccak_source}", f"-DCMAKE_PREFIX_PATH={prefix}",
+              f"-DOnchainBaseSdk_KECCAK_PREFIX={keccak_prefix}", "-DREPLAY_SANITIZERS=ON")
+    build_and_test(replay, env)
+    consumer = work / "crypto-consumer"
+    configure(ROOT / "tests/consumer/crypto", consumer, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}", f"-DOnchainBaseSdk_SECP256K1_PREFIX={secp_prefix}",
+              f"-DOnchainBaseSdk_KECCAK_PREFIX={keccak_prefix}")
+    build_and_test(consumer, env)
+    fuzz = work / "fuzz"
+    configure(ROOT / "tests/fuzz", fuzz, compiler, *options)
+    build_and_test(fuzz, env)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["baseline", "security", "provenance"])
+    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
+    parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
+    args = parser.parse_args()
+    work = args.work.resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    if args.mode != "provenance":
+        run("cmake", "--version")
+        run("ninja", "--version")
+        run(args.cxx, "--version")
+    if args.mode == "baseline":
+        baseline(work, args.cxx)
+    elif args.mode == "security":
+        security(work, args.cxx, args.cc)
+    else:
+        provenance(work)

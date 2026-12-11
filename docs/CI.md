@@ -1,0 +1,25 @@
+# Independent CI and release qualification
+
+Owner-approved 2026-12-11. The development server remains restricted; no security policy or system dependency changes there. The GitHub-hosted workflows provision their own disposable runners. No publishing, deployment, fund movement, private-key material, or write-scoped workflow token. Checkout is pinned to the observed actions/checkout v5.0.0 commit, with credential persistence disabled.
+
+| Workflow | Trigger | Scope |
+|---|---|---|
+| ci.yml | main push, PR, manual | Linux candidate toolchain, clean default configure/build/CTest, actual and lexical architecture and negative checks, independent installed importer |
+| security.yml | main push, manual | Separate provenance and diagnostic jobs; explicit exact provider sources, instrumented native C archives and SDK, leak-enabled CTest/replay/importer, bounded fuzz |
+| platforms.yml | manual | macOS 26 / Windows 11 ARM candidate configure/build/test/installed consumer; not support declarations |
+
+Linux uses the signed LLVM APT archive, checking its published key fingerprint (https://apt.llvm.org/), Clang 23, GCC 14 libstdc++ candidate, CMake 4.5.1 from PyPI and Ninja. The runner records observed versions; the compiler package patch versions and runner images are not immutable pins. macOS selects Homebrew llvm@22; Windows uses its runner's clang++ and must meet the existing compiler/STL/module feature probes. A failed or unavailable candidate remains unqualified. Platform workflow is manual to avoid repeated higher-cost runs in a private repository. Hosted runs may consume repository Actions minutes.
+
+## Independent provenance
+
+Repository owner must obtain and independently validate the public OpenPGP certificates for the exact signing fingerprints in dependencies.json. Set repository Actions variables `SECP256K1_TRUSTED_PUBLIC_KEY` and `ETHASH_TRUSTED_PUBLIC_KEY` to their approved armored PUBLIC certificates, not private keys or signing secrets. No automatic keyserver lookup or trust-on-first-use. The job imports into an isolated temporary build-local keyring, compares exact tag/commit pins and clean state, checks Git's valid signature status and exact signing fingerprint; missing certificates fail closed. Hosted GitHub tag assertions remain separate evidence. Never mark provenance verified merely because the job definition exists.
+
+Security diagnostics use detect_leaks=1 on the SDK tests, upstream replay and installed consumer. The existing bounded fuzz fixture separately has leak detection disabled by its CTest environment; this is not used to satisfy the LSan gate. Both diagnostic and provenance jobs must pass before reporting those security gates satisfied. External audit, wider conformance, platform and P10/P11 gates remain mandatory. No continue-on-error or automatic release.
+
+## Local validation
+
+```sh
+python3 scripts/ci/run.py baseline --work build/ci-local-validation --cxx /usr/bin/clang++-23
+```
+
+Security/provenance and OS provisioning are intended for compatible authorized hosted runners; do not run setup-linux.sh on the development server. CI configuration and locally verified behavior do not establish hosted success. Review actual job results and the exact commit in GitHub Actions, and record any failures in VERIFICATION.md. No guarantee of runner availability, free minutes, or platform compatibility.

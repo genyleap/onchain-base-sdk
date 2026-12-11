@@ -38,6 +38,7 @@ cmake --install build/local --prefix /path/to/sdk
 - [Public API](docs/API.md)
 - [Compatibility](docs/COMPATIBILITY.md)
 - [Dependency qualification](docs/DEPENDENCIES.md)
+- [Independent CI and qualification](docs/CI.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Verification](docs/VERIFICATION.md)

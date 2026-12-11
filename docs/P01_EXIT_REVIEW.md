@@ -2,7 +2,7 @@
 
 Date: 2026-12-11. Authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
 
-Status: in progress; no waiver of existing gates. The canonical roadmap remains 1/12 accepted packages (8.3%). This review distinguishes functional candidate evidence from security qualification.
+Original status: acceptance blocked at 1/12 (8.3%). Owner-approved transition on 2026-12-11: functional development accepted based on the recorded evidence; independent provenance, LeakSanitizer and all production security gates remain open. Current development coverage 2/12 (16.7%); P02 development may proceed. No production provider approval or gate waiver.
 
 | Gate | Observed status | Evidence |
 |---|---|---|
@@ -19,4 +19,4 @@ Status: in progress; no waiver of existing gates. The canonical roadmap remains 
 
 Provider upstream evidence: secp256k1 129/129 Release tests. Ethash original 167 vector pairs replayed against instrumented native functions and installed SDK; full upstream GoogleTest suite not run. No default production crypto provider selected. OpenSSL source build restrictions remain relevant to future TLS, not the working candidate Keccak path.
 
-Next dependency-ready qualification requires an authorized compatible runner for independent trusted-key verification and leak tests. Do not bypass execution restrictions, silently waive gates, or treat a matching hash/hosted assertion as an independent verification. External review, full platform qualification and extended fuzz/performance remain tracked through later security/release gates. Do not count P01 complete or start dependency-blocked P02 as accepted work. See docs/VERIFICATION.md and docs/DEPENDENCIES.md for precise evidence.
+Next qualification requires an authorized compatible runner for independent trusted-key verification and leak tests. Hosted CI is the owner-approved path. Do not bypass execution restrictions, silently waive gates, or treat a matching hash/hosted assertion as an independent verification. External review, full platform qualification and extended fuzz/performance remain tracked through later security/release gates. Functional P01 development is accepted, not production security; P02 development is now eligible. See docs/VERIFICATION.md, docs/DEPENDENCIES.md and docs/CI.md for precise evidence.
