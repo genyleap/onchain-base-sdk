@@ -7,9 +7,9 @@ module;
 #include <string>
 #include <string_view>
 
-module genyleap.onchain.core;
+module onchain.core;
 
-namespace genyleap::onchain::core {
+namespace onchain::core {
 
 namespace {
 

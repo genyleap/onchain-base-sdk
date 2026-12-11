@@ -1,0 +1,43 @@
+{
+  "prefix": "onchain.",
+  "sources": [
+    "src/**/*.cppm",
+    "src/**/*.cpp"
+  ],
+  "modules": {
+    "onchain.core": [],
+    "onchain.encoding.rlp": []
+  },
+  "targets": {
+    "onchain_core": [],
+    "onchain_core_tests": [
+      "onchain_core"
+    ],
+    "onchain_rlp": [],
+    "onchain_rlp_tests": [
+      "onchain_rlp"
+    ]
+  },
+  "scanner_targets": {
+    "onchain_core": "onchain.core",
+    "onchain_core_tests": "@consumer",
+    "onchain_rlp": "onchain.encoding.rlp",
+    "onchain_rlp_tests": "@rlp_consumer"
+  },
+  "consumer_imports": {
+    "@consumer": [
+      "onchain.core"
+    ],
+    "@rlp_consumer": [
+      "onchain.encoding.rlp"
+    ]
+  },
+  "implementation_units": {
+    "onchain_core": [
+      "src/core/core.cpp"
+    ],
+    "onchain_rlp": [
+      "src/encoding/rlp.cpp"
+    ]
+  }
+}

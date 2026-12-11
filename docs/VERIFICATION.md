@@ -18,3 +18,57 @@ python3 /opt/genyleap/ai-for-modern-cpp/scripts/check-format.py --clang-format /
 CTest: core.address, core.hash, core.quantity, core.arithmetic all passed. The CMake test executable imports the public core module. This is not an independent installed consumer test.
 
 NOT VERIFIED: full P00 acceptance, architecture fitness and negative graph tests, install/export package, sanitizers, release readiness, other platforms, live Base integration. No cryptography or signing implemented. The pinned policy and relevant guides were consulted; full conformance is not established by formatting and four tests.
+
+## 2026-12-11: installed consumer increment
+
+Reconciled initial commit 410cc42c17e5add528ec72a7b87cf468af4eca61 against origin/main; clean at entry. Added CMake install/export and exact-version package configuration, independent consumer fixture and opt-in sanitizer build switches.
+
+Commands (all exited 0):
+```sh
+cmake -S . -B build/qualification -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23
+cmake --build build/qualification --parallel 2 --target all
+ctest --test-dir build/qualification --output-on-failure --no-tests=error
+cmake --install build/qualification --prefix /opt/genyleap/onchain-base-sdk/build/qualification-prefix
+cmake -S tests/consumer -B build/qualification-consumer -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 -DCMAKE_PREFIX_PATH=/opt/genyleap/onchain-base-sdk/build/qualification-prefix
+cmake --build build/qualification-consumer --parallel 2
+ctest --test-dir build/qualification-consumer --output-on-failure --no-tests=error
+```
+
+Core 4/4; installed consumer 1/1. Consumer imports installed .cppm and links installed static archive via find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED). Same toolchain only; no cross-compiler BMI/ABI claim. CMake File API reply exists; architecture checks and sanitizer execution remain NOT VERIFIED. Public namespace rename is a proposal, not implemented. No new commit or push authorized.
+
+## 2026-12-11: neutral API and P00 gate
+
+Owner approved the public migration to onchain.* / onchain::*. Internal targets are onchain_core and onchain_core_tests. Package remains OnchainBaseSdk 0.1.0. Source layout (four C++ units) passed with clang-format 18.1.3.
+
+Clean configure/build in build/neutral (Clang 23.1.6, CMake 4.5.1, Ninja): 10/10 steps; CTest 4/4. Installed to build/neutral-prefix; separate build/neutral-consumer rebuilt the installed onchain.core interface and linked the installed libonchain_core.a: CTest 1/1.
+
+Architecture manifest and checkers (derived from pinned ai-for-modern-cpp) passed:
+```sh
+python3 scripts/check-architecture.py architecture.json
+python3 scripts/check-build-architecture.py architecture.json build/neutral --config Debug
+python3 tests/architecture_negative.py build/neutral
+```
+Observed targets: onchain_core -> none; onchain_core_tests -> onchain_core.
+Observed modules: onchain.core -> none; @consumer -> onchain.core. P1689 implementation-unit self-requirement is normalized only for the explicitly mapped implementation file, with a distinct interface provider required. Negative checks rejected actual target/import edges against a stricter policy and a lexical forbidden edge/cycle.
+
+Sanitizer build in build/neutral-sanitizer (-DONCHAIN_ENABLE_SANITIZERS=ON): configure/build passed. Default run stalled at the first test; process terminated, no result claimed. Rerun with leak detection disabled passed 4/4:
+```sh
+cmake -E env ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/neutral-sanitizer --timeout 15 --output-on-failure --no-tests=error
+```
+ASan and UBSan passed for these cases; LeakSanitizer remains NOT VERIFIED. Exact cause of stall not established. P00 baseline acceptance met on this Linux toolchain only; release, external security review, cross-platform compatibility and live Base remain NOT VERIFIED.
+
+## 2026-12-11: P01 RLP byte-string increment
+
+Protocol reference: https://ethereum.org/developers/docs/data-structures-and-encoding/rlp/. New independently consumable onchain.encoding.rlp module and OnchainBaseSdk::Rlp target. No third-party library or dependency on core. Byte-string encoding/decoding only, fixed 1 MiB payload budget, checked length accumulation, rejects noncanonical forms, trailing/truncated bytes and lists. No claim of complete RLP.
+
+Fresh build/p01-rlp configured with Clang 23.1.6/Ninja, Debug, File API codemodel-v2 query: full build 20/20 and CTest 5/5. RLP test covers empty, single byte, dog vector, 55/56 length transition, malformed encodings and max/oversized payload. Architecture lexical and actual graph checks and negative tests passed using build/p01-rlp. Observed onchain.core and onchain.encoding.rlp have no project dependencies. Both targets installed to build/p01-rlp-prefix.
+
+Independent consumer initially failed because std::vector comparison requires its owning standard header in the importer. Added <vector>; rebuilt and ran CTest in build/p01-rlp-consumer: 1/1 passed with both installed targets. No architecture change or project header fallback.
+
+Reconfigured and built build/neutral-sanitizer with new RLP target, ran the prior ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 bounded CTest command: 5/5 passed. LeakSanitizer NOT VERIFIED. Final formatter check passed for all 7 C++ sources and git diff --check exited 0. Full RLP list/nesting, integer interpretation, ABI, Keccak, signing, fuzz qualification and non-Linux toolchains remain unverified.
+
+P00 remains verified; P01 remains in progress. No new commit or push.
+
+## 2026-12-11: SYN-013 policy refresh and audit
+
+New authority: efea260e0e1412bf476f5b90ec66551ec159e6af. See [namespace audit](NAMESPACE_AUDIT.md). Production source unchanged by this audit; existing five CTest cases passed, independent installed consumer rebuilt and passed 1/1, all architecture checks and negative cases passed. No ABI comparison tool executed; no production symbol changes from this audit. Earlier sanitizer result retained for the unchanged library/tests. Initial neutral API and RLP work plus audited consumer delivered as a coherent checkpoint, not P01 completion.

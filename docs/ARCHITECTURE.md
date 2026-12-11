@@ -6,7 +6,7 @@ A cohesive modular library with dependency inversion at genuine volatile boundar
 
 ## Identity and ownership
 
-Display name: onchain-base-sdk. Derived repository slug: onchain-base-sdk. Proposed technical identifiers derived from the approved name: CMake project Onchain_Base_SDK, CMake exported package OnchainBaseSdk, target namespace OnchainBaseSdk::, C++ module prefix genyleap.onchain, C++ namespace genyleap::onchain. Naming follows the pinned NAM rules. Source .cppm exports declarations; .cpp owns non-trivial implementations. No project headers except documented ABI boundaries.
+Display name: Onchain SDK for Base. Derived repository slug: onchain-base-sdk. Technical identifiers derived from the approved name: CMake project Onchain_Base_SDK, CMake exported package OnchainBaseSdk, target namespace OnchainBaseSdk::, C++ module prefix onchain, C++ namespace onchain. Naming follows the pinned NAM rules. Source .cppm exports declarations; .cpp owns non-trivial implementations. No project headers except documented ABI boundaries.
 
 ## Planned dependency graph
 
@@ -41,4 +41,4 @@ In-process library; consumers own event-loop scheduling and lifecycle. No mandat
 
 ## Enforcement
 
-Before implementation: establish allowed edges per introduced target/module, test lexical negative cases and validate configured CMake File API and P1689 import graph. Core must not depend on Base, transport implementation, Qt, credentials or storage. The current graph is planned, not observed.
+Before implementation: establish allowed edges per introduced target/module, test lexical negative cases and validate configured CMake File API and P1689 import graph. Core must not depend on Base, transport implementation, Qt, credentials or storage. The larger graph is planned. The observed current graph is recorded in architecture.json and docs/VERIFICATION.md: onchain.core and onchain.encoding.rlp are independent, dependency-free modules. RLP owns canonical wire encoding, with bounded resource use; its initial scope is byte strings only.

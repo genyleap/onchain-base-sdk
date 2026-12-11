@@ -6,9 +6,9 @@ module;
 #include <string>
 #include <string_view>
 
-export module genyleap.onchain.core;
+export module onchain.core;
 
-export namespace genyleap::onchain::core {
+export namespace onchain::core {
 
 /** @brief Recoverable failures from bounded hexadecimal parsing. */
 enum class HexError {

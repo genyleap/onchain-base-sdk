@@ -6,8 +6,8 @@ Canonical baseline: 12 non-overlapping acceptance packages (P00–P11); unweight
 
 | Phase | Verified / total | Coverage | State |
 |---|---:|---|---|
-| P00 · Engineering baseline | 0/1 | 0% `░░░░░░░░░░` | In progress |
-| P01 · Core and cryptography | 0/1 | 0% `░░░░░░░░░░` | Planned |
+| P00 · Engineering baseline | 1/1 | 100% `██████████` | Verified |
+| P01 · Core and cryptography | 0/1 | 0% `░░░░░░░░░░` | In progress |
 | P02 · Network and RPC | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P03 · Transactions and signing | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P04 · Contracts and tokens | 0/1 | 0% `░░░░░░░░░░` | Planned |
@@ -18,9 +18,9 @@ Canonical baseline: 12 non-overlapping acceptance packages (P00–P11); unweight
 | P09 · Wallet and platform adapters | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P10 · Security and performance | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P11 · Release qualification | 0/1 | 0% `░░░░░░░░░░` | Planned |
-| **Overall** | **0/12** | **0%** `░░░░░░░░░░` | In progress |
+| **Overall** | **1/12** | **8.3%** `░░░░░░░░░░` | In progress |
 
-Active: P00. Initial core module and four tests passed after rename. Next: dependency fitness and independent consumer/packaging checks. Last observed authority revision: 6f8e24ec1d88320402a7d39d8b9fef4a5063cdbf. [Evidence](VERIFICATION.md) · [Checkpoint](EXECUTION_STATE.md).
+Active: P01. P00 verified; initial RLP byte-string slice built and tested (5/5 total, installed consumer 1/1, ASan/UBSan 5/5 with leak detection disabled). Next: bounded nested RLP lists and integer interpretation, then ABI and cryptography. Brand direction: [BRAND.md](BRAND.md); neutral API applied. Last observed authority revision: efea260e0e1412bf476f5b90ec66551ec159e6af. SYN-013 audit: [NAMESPACE_AUDIT.md](NAMESPACE_AUDIT.md). [Evidence](VERIFICATION.md) · [Checkpoint](EXECUTION_STATE.md).
 
 ```mermaid
 flowchart TD
@@ -45,8 +45,8 @@ Text fallback: P00 → P01 → P02 → P03. P04/P05/P09 follow P03; P06 follows 
 
 | ID | Owner / scope | Depends on | State | Acceptance | Evidence |
 |---|---|---|---|---|---|
-| P00 | Engineering baseline | — | In progress | Requirements, ADR, threat model, dependency manifest and fitness tests; module CMake configure/build/test plus consumer smoke | — |
-| P01 | Core and cryptography | P00 | Planned | Exact values, checked UInt256, canonical hex, RLP and ABI; audited Keccak/signature vectors and malformed-input tests | — |
+| P00 | Engineering baseline | — | Verified | Requirements, ADR, threat model, dependency manifest and fitness tests; module CMake configure/build/test plus consumer smoke | [Evidence](VERIFICATION.md#2026-12-11-neutral-api-and-p00-gate) |
+| P01 | Core and cryptography | P00 | In progress | Exact values, checked UInt256, canonical hex, RLP and ABI; audited Keccak/signature vectors and malformed-input tests | — |
 | P02 | Network and RPC | P01 | Planned | Bounded async HTTP/WS, JSON-RPC, fake transport tests and Base Sepolia read-only chain/balance integration | — |
 | P03 | Transactions and signing | P02 | Planned | Typed prepare/simulate/approve/sign/submit lifecycle; negative chain and ambiguous submission/reorg tests on local chain/Sepolia only | — |
 | P04 | Contracts and tokens | P03 | Planned | ABI binding generator, ERC-20/721/1155 read and transfer preparation; golden vectors and local contract tests | — |

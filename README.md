@@ -1,16 +1,48 @@
-# onchain-base-sdk
+# Onchain SDK for Base
 
-A native, reusable C++26 SDK for EVM applications, with Base as its first qualified network. The core is framework-independent; Qt, networking providers, and signers are opt-in boundaries.
+**Build onchain. Build natively.**
 
-**Development status:** initial engineering baseline; no production release yet.
+An independent, community-developed native C++26 SDK for Base and EVM-compatible networks. Maintained by Genyleap; not an official Base product or endorsement.
 
-- [Requirements](docs/REQUIREMENTS.md)
+## Quick start
+
+```cmake
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED)
+target_link_libraries(MyApp PRIVATE OnchainBaseSdk::Core)
+set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
+```
+
+```cpp
+import onchain.core;
+
+int main()
+{
+    using onchain::core::UInt256;
+
+    const auto amount = UInt256::fromQuantity("0x100");
+    return amount ? 0 : 1;
+}
+```
+
+Current implementation: deterministic core values, checked arithmetic, and canonical RLP byte-string encoding/decoding (`onchain.encoding.rlp`, `OnchainBaseSdk::Rlp`). Nested RLP lists, networking, signing and Base services are planned, not yet available.
+
+## Development
+
+```sh
+cmake -S . -B build/local -G Ninja -DCMAKE_CXX_COMPILER=clang++-23 -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/local
+ctest --test-dir build/local --output-on-failure --no-tests=error
+cmake --install build/local --prefix /path/to/sdk
+```
+
+- [Public API](docs/API.md)
+- [Compatibility](docs/COMPATIBILITY.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Decisions](docs/adr/0001-baseline.md)
-- [Threat model](docs/THREAT_MODEL.md)
-- [Roadmap and visual status](docs/ROADMAP.md)
-- [Execution protocol](docs/EXECUTION_PROTOCOL.md)
-- [Checkpoint](docs/EXECUTION_STATE.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Verification](docs/VERIFICATION.md)
+- [Brand direction](docs/BRAND.md)
+- [Engineering rules](AGENTS.md)
+- [Threat model](docs/THREAT_MODEL.md)
+- [Execution checkpoint](docs/EXECUTION_STATE.md)
 
-The project is governed by [ai-for-modern-cpp](https://github.com/thecompez/ai-for-modern-cpp/tree/6f8e24ec1d88320402a7d39d8b9fef4a5063cdbf). Base is a supported chain, not an affiliation or official endorsement. The SDK does not hold funds or send transactions automatically.
+No real-money transactions or automatic key custody. The project is pre-release; compatibility and security qualification are limited to recorded evidence.

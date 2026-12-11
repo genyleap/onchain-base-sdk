@@ -3,19 +3,19 @@
 #include <string_view>
 #include <type_traits>
 
-import genyleap.onchain.core;
+import onchain.core;
 
 namespace {
 
-using genyleap::onchain::core::Address;
+using onchain::core::Address;
 
-using genyleap::onchain::core::ArithmeticError;
+using onchain::core::ArithmeticError;
 
-using genyleap::onchain::core::Hash256;
+using onchain::core::Hash256;
 
-using genyleap::onchain::core::HexError;
+using onchain::core::HexError;
 
-using genyleap::onchain::core::UInt256;
+using onchain::core::UInt256;
 
 static_assert(!std::is_convertible_v<Hash256, UInt256>);
 static_assert(!std::is_convertible_v<Address, Hash256>);

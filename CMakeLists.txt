@@ -26,35 +26,102 @@ int main() {
     std::expected<int, int> result{42};
     return result.value() == 42 ? 0 : 1;
 }
-]=] GENYLEAP_ONCHAIN_HAS_EXPECTED)
+]=] ONCHAIN_HAS_EXPECTED)
 unset(CMAKE_REQUIRED_FLAGS)
-if(NOT GENYLEAP_ONCHAIN_HAS_EXPECTED)
+if(NOT ONCHAIN_HAS_EXPECTED)
     message(FATAL_ERROR "The selected C++26 compiler/STL must provide std::expected.")
 endif()
 
-add_library(genyleap_onchain_core STATIC)
-add_library(OnchainBaseSdk::Core ALIAS genyleap_onchain_core)
-target_compile_features(genyleap_onchain_core PUBLIC cxx_std_26)
-set_target_properties(genyleap_onchain_core PROPERTIES
+add_library(onchain_core STATIC)
+add_library(OnchainBaseSdk::Core ALIAS onchain_core)
+target_compile_features(onchain_core PUBLIC cxx_std_26)
+set_target_properties(onchain_core PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_SCAN_FOR_MODULES ON
     POSITION_INDEPENDENT_CODE ON
 )
-target_sources(genyleap_onchain_core
+target_sources(onchain_core
     PUBLIC FILE_SET CXX_MODULES FILES src/core/core.cppm
     PRIVATE src/core/core.cpp
 )
-target_compile_options(genyleap_onchain_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+target_compile_options(onchain_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+add_library(onchain_rlp STATIC)
+add_library(OnchainBaseSdk::Rlp ALIAS onchain_rlp)
+target_compile_features(onchain_rlp PUBLIC cxx_std_26)
+set_target_properties(onchain_rlp PROPERTIES
+    CXX_EXTENSIONS OFF
+    CXX_SCAN_FOR_MODULES ON
+    POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Rlp
+)
+target_sources(onchain_rlp
+    PUBLIC FILE_SET CXX_MODULES FILES src/encoding/rlp.cppm
+    PRIVATE src/encoding/rlp.cpp
+)
+target_compile_options(onchain_rlp PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
+set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
+install(TARGETS onchain_core onchain_rlp EXPORT OnchainBaseSdkTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
+)
+install(EXPORT OnchainBaseSdkTargets
+    NAMESPACE OnchainBaseSdk::
+    DESTINATION "${packageDirectory}"
+    CXX_MODULES_DIRECTORY modules
+)
+configure_package_config_file(
+    cmake/OnchainBaseSdkConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
+    INSTALL_DESTINATION "${packageDirectory}"
+)
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfigVersion.cmake"
+    VERSION "${PROJECT_VERSION}"
+    COMPATIBILITY ExactVersion
+)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfigVersion.cmake"
+    DESTINATION "${packageDirectory}"
+)
+
+option(ONCHAIN_ENABLE_SANITIZERS "Enable address and undefined behavior diagnostics" OFF)
+if(ONCHAIN_ENABLE_SANITIZERS)
+    target_compile_options(onchain_core PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_core INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_rlp PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_rlp INTERFACE -fsanitize=address,undefined)
+endif()
 
 if(BUILD_TESTING)
-    add_executable(genyleap_onchain_core_tests tests/core_tests.cpp)
-    target_link_libraries(genyleap_onchain_core_tests PRIVATE OnchainBaseSdk::Core)
-    set_target_properties(genyleap_onchain_core_tests PROPERTIES
+    add_executable(onchain_core_tests tests/core_tests.cpp)
+    target_link_libraries(onchain_core_tests PRIVATE OnchainBaseSdk::Core)
+    set_target_properties(onchain_core_tests PROPERTIES
         CXX_EXTENSIONS OFF
         CXX_SCAN_FOR_MODULES ON
     )
-    target_compile_options(genyleap_onchain_core_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(onchain_core_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_core_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    add_executable(onchain_rlp_tests tests/rlp_tests.cpp)
+    target_link_libraries(onchain_rlp_tests PRIVATE OnchainBaseSdk::Rlp)
+    set_target_properties(onchain_rlp_tests PROPERTIES
+        CXX_EXTENSIONS OFF
+        CXX_SCAN_FOR_MODULES ON
+    )
+    target_compile_options(onchain_rlp_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_rlp_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    add_test(NAME rlp.bytes COMMAND onchain_rlp_tests)
     foreach(case IN ITEMS address hash quantity arithmetic)
-        add_test(NAME core.${case} COMMAND genyleap_onchain_core_tests ${case})
+        add_test(NAME core.${case} COMMAND onchain_core_tests ${case})
     endforeach()
 endif()
