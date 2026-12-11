@@ -48,8 +48,8 @@ auto prepare(const core::UInt256& expectedChainId, const Fields& fields)
         return std::unexpected{Error::SizeLimit};
     }
 
-    const auto destination = fields.destination ? rlp::encodeBytes(fields.destination->bytes())
-                                                : rlp::encodeBytes({});
+    const auto destination =
+        fields.destination ? rlp::encodeBytes(fields.destination->bytes()) : rlp::encodeBytes({});
     std::array items{
         rlp::encodeUnsigned(fields.chainId.bytes()),
         encodeUint64(fields.nonce),
