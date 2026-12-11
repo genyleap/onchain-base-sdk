@@ -145,6 +145,56 @@ auto ApprovedTransaction::checkCurrent(const BlockObservation& current) const no
     return {};
 }
 
+VerifiedSignature::VerifiedSignature(
+    const ApprovedTransaction& approved,
+    const crypto::Signature& signature) noexcept
+    : m_approved{approved}, m_signature{signature}
+{
+}
+
+auto VerifiedSignature::request(
+    ApprovedTransaction approved,
+    BlockObservation current,
+    Signer& signer,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedSignature, SigningError>
+{
+    if (const auto checked = approved.checkCurrent(current); !checked) {
+        return std::unexpected{SigningError{checked.error()}};
+    }
+    const auto prepared = approved.prepared();
+    const auto preimage = prepared.preimage();
+    const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
+    if (!digest) {
+        return std::unexpected{SigningError{DigestProviderError{digest.error()}}};
+    }
+    if (*digest != prepared.signingDigest().value) {
+        return std::unexpected{SigningError{SignatureVerificationError::DigestMismatch}};
+    }
+    const auto signature = signer.sign(approved);
+    if (!signature) {
+        return std::unexpected{SigningError{signature.error()}};
+    }
+    const auto address = crypto::recoverAddress(recovery, keccak, *digest, *signature);
+    if (!address) {
+        return std::unexpected{SigningError{RecoveryProviderError{address.error()}}};
+    }
+    if (*address != prepared.expectedSigner()) {
+        return std::unexpected{SigningError{SignatureVerificationError::SignerMismatch}};
+    }
+    return VerifiedSignature{approved, *signature};
+}
+
+auto VerifiedSignature::approval() const noexcept -> ApprovedTransaction
+{
+    return m_approved;
+}
+
+auto VerifiedSignature::signature() const noexcept -> crypto::Signature
+{
+    return m_signature;
+}
+
 auto deriveSigningDigest(
     const core::UInt256& expectedChainId,
     const transaction::Fields& fields,

@@ -146,6 +146,85 @@ private:
     SimulationEvidence m_evidence;
 };
 
+/** @brief Recoverable failure reported by a caller-selected signer. */
+enum class SignerError {
+    Unavailable,
+    Rejected,
+    Failed,
+    UnknownOutcome
+};
+
+/**
+ * @brief External signer boundary. SDK never owns key material or selects a default signer.
+ * @note Synchronous; the implementation must document blocking and concurrency behavior.
+ * No retained references, automatic retry, or submission. The provider must independently
+ * enforce its authorization and custody policies.
+ */
+class Signer {
+public:
+    virtual ~Signer() = default;
+
+    /** @brief Request a canonical signature for the exact approved transaction. */
+    [[nodiscard]] virtual auto sign(const ApprovedTransaction& approved)
+        -> std::expected<crypto::Signature, SignerError> = 0;
+};
+
+/** @brief Local binding or expected signer verification failure. */
+enum class SignatureVerificationError {
+    DigestMismatch,
+    SignerMismatch
+};
+
+/** @brief Failure while recomputing the approved preimage digest. */
+struct DigestProviderError final {
+    crypto::Error cause;
+};
+
+/** @brief Failure during recovered-address verification. */
+struct RecoveryProviderError final {
+    crypto::Error cause;
+};
+
+using SigningError = std::variant<
+    ApprovalError,
+    SignerError,
+    SignatureVerificationError,
+    DigestProviderError,
+    RecoveryProviderError>;
+
+/**
+ * @brief Signature checked against the exact approved capture and intended address.
+ * @note Not a signed wire envelope, transaction hash, or submission authorization.
+ */
+class VerifiedSignature final {
+public:
+    /**
+     * @brief Recheck block and digest, invoke the signer once, and verify recovered address.
+     * @note Current is caller-attested. All providers are explicitly trusted. No retry or
+     * replay prevention; caller must reconcile unknown outcomes. Exceptions may propagate.
+     */
+    [[nodiscard]] static auto request(
+        ApprovedTransaction approved,
+        BlockObservation current,
+        Signer& signer,
+        const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedSignature, SigningError>;
+
+    /** @brief Return the exact approval bound to the verified signature. */
+    [[nodiscard]] auto approval() const noexcept -> ApprovedTransaction;
+
+    /** @brief Return the canonical signature by value. */
+    [[nodiscard]] auto signature() const noexcept -> crypto::Signature;
+
+private:
+    VerifiedSignature(
+        const ApprovedTransaction& approved,
+        const crypto::Signature& signature) noexcept;
+
+    ApprovedTransaction m_approved;
+    crypto::Signature m_signature;
+};
+
 /**
  * @brief Prepare and hash the exact unsigned type-2 preimage with a caller-selected provider.
  * @param expectedChainId Explicit expected chain, not independent network evidence.

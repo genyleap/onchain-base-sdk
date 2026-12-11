@@ -1,6 +1,6 @@
 # ADR-0024 — Exact-capture simulation evidence and explicit approval
 
-Status: Implemented and locally verified; hosted qualification pending.
+Status: Accepted for bounded development at 3cc7a74; hosted run 48805940342 passed. Not production approval.
 Date: 2026-12-11.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 Related: P03, ADR-0021–0023.

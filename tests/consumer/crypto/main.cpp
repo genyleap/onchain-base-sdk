@@ -5,6 +5,32 @@ import onchain.core;
 import onchain.crypto;
 import onchain.crypto.secp256k1;
 import onchain.crypto.keccak;
+import onchain.evm.transaction;
+import onchain.evm.transaction.signing;
+
+namespace {
+
+namespace crypto = onchain::crypto;
+
+namespace signing = onchain::evm::transaction::signing;
+
+class FixtureSigner final : public signing::Signer {
+public:
+    explicit FixtureSigner(crypto::Signature signature) noexcept : m_signature{signature}
+    {
+    }
+
+    [[nodiscard]] auto sign(const signing::ApprovedTransaction&)
+        -> std::expected<crypto::Signature, signing::SignerError> override
+    {
+        return m_signature;
+    }
+
+private:
+    crypto::Signature m_signature;
+};
+
+}
 
 int main()
 {
@@ -30,8 +56,51 @@ int main()
     const auto actual =
         crypto::recoverAddress(recovery, keccak, Hash256{Hash256::Bytes{}}, *signature);
     const auto selector = crypto::deriveFunctionSelector(keccak, "transfer(address,uint256)");
-    return actual && *actual == *expected && selector &&
-                   *selector == crypto::Selector{0xa9, 0x05, 0x9c, 0xbb}
-               ? 0
-               : 2;
+    if (!actual || *actual != *expected || !selector ||
+        *selector != crypto::Selector{0xa9, 0x05, 0x9c, 0xbb}) {
+        return 2;
+    }
+
+    namespace tx = onchain::evm::transaction;
+    const auto chain = onchain::core::UInt256::fromQuantity("0x1");
+    const auto expectedDigest =
+        Hash256::fromHex("0xd1105519f56c57e63dd7f0bf743feda38357b3649d76c82251687a1bd71ecd12");
+    if (!chain || !expectedDigest) {
+        return 3;
+    }
+    // Public deterministic fixture, intrinsically insufficient gas; never broadcast.
+    const tx::Fields fields{.chainId = *chain, .gasLimit = 1};
+    const auto prepared = signing::PreparedTransaction::capture(*chain, fields, *expected, keccak);
+    if (!prepared || prepared->signingDigest().value != *expectedDigest) {
+        return 4;
+    }
+    const signing::BlockObservation block{
+        .chainId = *chain, .number = 42, .hash = Hash256{Hash256::Bytes{}}};
+    const auto evidence =
+        signing::SimulationEvidence::record(*prepared, block, signing::SimulationOutcome::Succeeded);
+    if (!evidence) {
+        return 5;
+    }
+    const auto approved = signing::ApprovedTransaction::approve(
+        *prepared, *evidence, block, signing::ApprovalDecision::Approve);
+    if (!approved) {
+        return 6;
+    }
+    constexpr crypto::Signature::Bytes fixture{
+        0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b, 0x07,
+        0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98,
+        0x4a, 0xce, 0xbb, 0x98, 0xef, 0x49, 0x13, 0x92, 0x93, 0x78, 0x53, 0x55, 0x42, 0xc6, 0xf8, 0xab,
+        0xcb, 0x44, 0xd3, 0x59, 0x1b, 0xfc, 0x50, 0xbf, 0xeb, 0x88, 0x9c, 0xea, 0x1d, 0xe0, 0xa3, 0x69};
+    const auto fixtureSignature = crypto::Signature::fromCompact(fixture, 0);
+    if (!fixtureSignature) {
+        return 7;
+    }
+    FixtureSigner signer{*fixtureSignature};
+    const auto verified = signing::VerifiedSignature::request(
+        *approved, block, signer, keccak, recovery);
+    if (!verified || verified->signature() != *fixtureSignature ||
+        !verified->approval().prepared().sameCapture(*prepared)) {
+        return 8;
+    }
+    return 0;
 }

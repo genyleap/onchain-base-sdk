@@ -68,6 +68,79 @@ private:
     mutable bool m_matches{};
 };
 
+class TestSigner final : public signing::Signer {
+public:
+    explicit TestSigner(const signing::PreparedTransaction& prepared) : m_prepared{prepared}
+    {
+    }
+
+    [[nodiscard]] auto sign(const signing::ApprovedTransaction& approved)
+        -> std::expected<crypto::Signature, signing::SignerError> override
+    {
+        ++calls;
+        if (!approved.prepared().sameCapture(m_prepared)) {
+            return std::unexpected{signing::SignerError::Rejected};
+        }
+        if (fail) {
+            return std::unexpected{signing::SignerError::UnknownOutcome};
+        }
+        crypto::Signature::Bytes bytes{};
+        bytes[31] = 1;
+        bytes[63] = 1;
+        const auto signature = crypto::Signature::fromCompact(bytes, 0);
+        if (!signature) {
+            return std::unexpected{signing::SignerError::Failed};
+        }
+        return *signature;
+    }
+
+    int calls{};
+    bool fail{};
+
+private:
+    signing::PreparedTransaction m_prepared;
+};
+
+class TestRecovery final : public crypto::RecoveryProvider {
+public:
+    [[nodiscard]] auto recover(const Hash256& digest, const crypto::Signature& signature) const
+        -> std::expected<crypto::PublicKey, crypto::Error> override
+    {
+        ++calls;
+        Hash256::Bytes expected{};
+        expected.back() = 0x42;
+        if (fail || digest != Hash256{expected} || signature.parity() != 0) {
+            return std::unexpected{crypto::Error::InvalidSignature};
+        }
+        crypto::PublicKey::Bytes bytes{};
+        bytes.front() = 0x04;
+        return crypto::PublicKey::fromUncompressed(bytes);
+    }
+
+    mutable int calls{};
+    bool fail{};
+};
+
+class TestVerificationHash final : public crypto::KeccakProvider {
+public:
+    [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
+        -> std::expected<Hash256, crypto::Error> override
+    {
+        ++calls;
+        if (fail) {
+            return std::unexpected{crypto::Error::ProviderFailure};
+        }
+        Hash256::Bytes result{};
+        result.back() = bytes.size() == 64 ? addressByte : digestByte;
+        return Hash256{result};
+    }
+
+    mutable int calls{};
+    bool fail{};
+    unsigned char digestByte{0x42};
+    unsigned char addressByte{0x42};
+};
+
 }
 
 int main()
@@ -223,6 +296,78 @@ int main()
     if (repeated || repeated.error() != ApprovalError::SnapshotMismatch || wrongCurrent ||
         wrongCurrent.error() != ApprovalError::ChainMismatch) {
         return 18;
+    }
+    using signing::DigestProviderError;
+    using signing::RecoveryProviderError;
+    using signing::SignatureVerificationError;
+    using signing::SignerError;
+    using signing::VerifiedSignature;
+
+    static_assert(!std::is_default_constructible_v<VerifiedSignature>);
+    static_assert(!std::is_copy_assignable_v<VerifiedSignature>);
+    TestSigner testSigner{*captured};
+    TestVerificationHash verificationHash;
+    TestRecovery recovery;
+    const auto staleSigning = VerifiedSignature::request(
+        *approved, nextBlock, testSigner, verificationHash, recovery);
+    if (staleSigning || std::get_if<ApprovalError>(&staleSigning.error()) == nullptr ||
+        std::get<ApprovalError>(staleSigning.error()) != ApprovalError::BlockChanged ||
+        testSigner.calls != 0 || verificationHash.calls != 0 || recovery.calls != 0) {
+        return 19;
+    }
+
+    verificationHash.digestByte = 0x43;
+    const auto changedDigest = VerifiedSignature::request(
+        *approved, block, testSigner, verificationHash, recovery);
+    if (changedDigest ||
+        std::get_if<SignatureVerificationError>(&changedDigest.error()) == nullptr ||
+        std::get<SignatureVerificationError>(changedDigest.error()) !=
+            SignatureVerificationError::DigestMismatch ||
+        testSigner.calls != 0 || recovery.calls != 0) {
+        return 20;
+    }
+    verificationHash.digestByte = 0x42;
+    verificationHash.fail = true;
+    const auto failedDigest = VerifiedSignature::request(
+        *approved, block, testSigner, verificationHash, recovery);
+    if (failedDigest || std::get_if<DigestProviderError>(&failedDigest.error()) == nullptr ||
+        std::get<DigestProviderError>(failedDigest.error()).cause != crypto::Error::ProviderFailure ||
+        testSigner.calls != 0 || recovery.calls != 0) {
+        return 21;
+    }
+    verificationHash.fail = false;
+    testSigner.fail = true;
+    const auto unknownSignature = VerifiedSignature::request(
+        *approved, block, testSigner, verificationHash, recovery);
+    if (unknownSignature || std::get_if<SignerError>(&unknownSignature.error()) == nullptr ||
+        std::get<SignerError>(unknownSignature.error()) != SignerError::UnknownOutcome ||
+        testSigner.calls != 1 || recovery.calls != 0) {
+        return 22;
+    }
+    testSigner.fail = false;
+    recovery.fail = true;
+    const auto invalidRecovery = VerifiedSignature::request(
+        *approved, block, testSigner, verificationHash, recovery);
+    if (invalidRecovery || std::get_if<RecoveryProviderError>(&invalidRecovery.error()) == nullptr ||
+        std::get<RecoveryProviderError>(invalidRecovery.error()).cause != crypto::Error::InvalidSignature ||
+        testSigner.calls != 2 || recovery.calls != 1) {
+        return 23;
+    }
+    recovery.fail = false;
+    verificationHash.addressByte = 0x43;
+    const auto wrongSigner = VerifiedSignature::request(
+        *approved, block, testSigner, verificationHash, recovery);
+    if (wrongSigner || std::get_if<SignatureVerificationError>(&wrongSigner.error()) == nullptr ||
+        std::get<SignatureVerificationError>(wrongSigner.error()) != SignatureVerificationError::SignerMismatch ||
+        testSigner.calls != 3 || recovery.calls != 2) {
+        return 24;
+    }
+    verificationHash.addressByte = 0x42;
+    const auto verified = VerifiedSignature::request(
+        *approved, block, testSigner, verificationHash, recovery);
+    if (!verified || !verified->approval().prepared().sameCapture(*captured) ||
+        verified->signature().parity() != 0 || testSigner.calls != 4 || recovery.calls != 3) {
+        return 25;
     }
     return 0;
 }
