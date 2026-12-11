@@ -392,6 +392,38 @@ private:
            });
 }
 
+[[nodiscard]] auto decodeReply(const Node* result, const Node* error) -> std::expected<Reply, Error>
+{
+    if (result) {
+        auto output = serialize(*result);
+        if (!output) {
+            return std::unexpected{output.error()};
+        }
+        return Reply{Success{std::move(*output)}};
+    }
+    const auto* code = field(*error, "code");
+    const auto* message = field(*error, "message");
+    const auto* data = field(*error, "data");
+    if (!code || code->kind != Kind::Number || !message || message->kind != Kind::String) {
+        return std::unexpected{Error::InvalidRemoteError};
+    }
+    std::int64_t value{};
+    const auto* last = code->text.data() + code->text.size();
+    const auto [end, ec] = std::from_chars(code->text.data(), last, value);
+    if (ec != std::errc{} || end != last) {
+        return std::unexpected{Error::InvalidRemoteError};
+    }
+    RemoteError remote{.code = value, .message = message->text};
+    if (data) {
+        auto output = serialize(*data);
+        if (!output) {
+            return std::unexpected{output.error()};
+        }
+        remote.data = std::move(*output);
+    }
+    return Reply{std::move(remote)};
+}
+
 }
 
 auto encodeRequest(RequestId id, std::string_view method, std::string_view params)
@@ -433,34 +465,63 @@ auto decodeResponse(RequestId expectedId, std::string_view payload) -> std::expe
     if (id->kind != Kind::String || id->text != std::to_string(expectedId.value)) {
         return std::unexpected{Error::CorrelationMismatch};
     }
-    if (result) {
-        auto output = serialize(*result);
+    return decodeReply(result, error);
+}
+
+auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>
+{
+    const auto parsed = parse(payload);
+    if (!parsed) {
+        return std::unexpected{parsed.error()};
+    }
+    const auto* version = field(*parsed, "jsonrpc");
+    if (!version || version->kind != Kind::String || version->text != "2.0") {
+        return std::unexpected{Error::InvalidEnvelope};
+    }
+    const auto* id = field(*parsed, "id");
+    const auto* result = field(*parsed, "result");
+    const auto* error = field(*parsed, "error");
+    const auto* method = field(*parsed, "method");
+    const auto* params = field(*parsed, "params");
+    if (method) {
+        if (id || result || error || method->kind != Kind::String ||
+            method->text != "eth_subscription" || !params || params->kind != Kind::Object) {
+            return std::unexpected{Error::InvalidNotification};
+        }
+        const auto* subscription = field(*params, "subscription");
+        const auto* notificationResult = field(*params, "result");
+        if (!subscription || subscription->kind != Kind::String || !notificationResult ||
+            field(*params, "error") || subscription->text.empty() ||
+            subscription->text.size() > maximumSubscriptionIdSize ||
+            !std::ranges::all_of(subscription->text, [](char c) {
+                return c >= 0x21 && c <= 0x7e;
+            })) {
+            return std::unexpected{Error::InvalidNotification};
+        }
+        auto output = serialize(*notificationResult);
         if (!output) {
             return std::unexpected{output.error()};
         }
-        return Reply{Success{std::move(*output)}};
+        return Inbound{SubscriptionNotification{subscription->text, Success{std::move(*output)}}};
     }
-    const auto* code = field(*error, "code");
-    const auto* message = field(*error, "message");
-    const auto* data = field(*error, "data");
-    if (!code || code->kind != Kind::Number || !message || message->kind != Kind::String) {
-        return std::unexpected{Error::InvalidRemoteError};
+    if (params || !id || (result == nullptr) == (error == nullptr)) {
+        return std::unexpected{Error::InvalidEnvelope};
     }
-    std::int64_t value{};
-    const auto* last = code->text.data() + code->text.size();
-    const auto [end, ec] = std::from_chars(code->text.data(), last, value);
+    if (id->kind != Kind::String || id->text.empty() ||
+        (id->text.size() > 1 && id->text.front() == '0')) {
+        return std::unexpected{Error::InvalidResponseId};
+    }
+    std::uint64_t value{};
+    const auto* last = id->text.data() + id->text.size();
+    const auto [end, ec] = std::from_chars(id->text.data(), last, value);
     if (ec != std::errc{} || end != last) {
-        return std::unexpected{Error::InvalidRemoteError};
+        return std::unexpected{Error::InvalidResponseId};
     }
-    RemoteError remote{.code = value, .message = message->text};
-    if (data) {
-        auto output = serialize(*data);
-        if (!output) {
-            return std::unexpected{output.error()};
-        }
-        remote.data = std::move(*output);
+    auto reply = decodeReply(result, error);
+    if (!reply) {
+        return std::unexpected{reply.error()};
     }
-    return Reply{std::move(remote)};
+    return Inbound{Response{RequestId{value}, std::move(*reply)}};
 }
 
 }

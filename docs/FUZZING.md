@@ -37,3 +37,7 @@ cmake --build build/p02-rpc-fuzz --target fuzz_rpc --parallel 2
 ctest --test-dir build/p02-rpc-fuzz -R '^fuzz.rpc$' -V --timeout 120 --no-tests=error
 ```
 Session 5f027d52-5b1c-4218-a606-3bf1e0e93640 exited 0: 25,000 executions, 2/2 CTest including corpus setup, no detected failures, 17 s campaign, peak RSS 176 MiB, observed coverage counters 1010/features 2742 (not percentage or completeness). Leak detection disabled for fuzz as before. Earlier 80,000 executions were on prior P01 revision, not rerun by this targeted campaign.
+
+## Inbound classification extension (2026-12-11)
+
+The RPC harness additionally classifies arbitrary input with decodeInbound. Accepted responses are checked against the original decodeResponse for exact ID, alternative, result and remote error fields; notification results must round-trip through the normalized JSON check and must not satisfy the response decoder. Added seeds for notifications, mixed envelopes, escaped duplicate keys and uint64 ID bounds. Same 4096-byte harness cap and 25,000-run target; no network. Session f33036a5-b797-477d-a75d-a5ea63956833 exited 0: 25,000 executions, 2/2 including corpus setup, no detected failure, 20 seconds, peak RSS 219 MiB, coverage counters 1205/features 3357 (not percentages). Local fuzz leak detection off, prebuilt Boost binary not instrumented. This is an additional campaign, bringing observed RPC executions across two revisions to 50,000, not a completeness guarantee.

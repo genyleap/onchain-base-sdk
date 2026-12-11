@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <expected>
+#include <optional>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -194,6 +195,121 @@ int limitsTest()
     return 0;
 }
 
+int inboundTest()
+{
+    const auto response = rpc::decodeInbound(
+        R"({"jsonrpc":"2.0","id":"18446744073709551615","result":[9007199254740993,1E-9]})");
+    if (!response || !std::holds_alternative<rpc::Response>(*response)) {
+        return 40;
+    }
+    const auto& correlated = std::get<rpc::Response>(*response);
+    if (correlated.id != id || !std::holds_alternative<rpc::Success>(correlated.reply) ||
+        std::get<rpc::Success>(correlated.reply).json != "[9007199254740993,1E-9]") {
+        return 41;
+    }
+    const auto remote = rpc::decodeInbound(
+        R"({"jsonrpc":"2.0","id":"0","error":{"code":-32601,"message":"Missing","data":null}})");
+    if (!remote || !std::holds_alternative<rpc::Response>(*remote)) {
+        return 42;
+    }
+    const auto& rejected = std::get<rpc::Response>(*remote);
+    if (rejected.id.value != 0 || !std::holds_alternative<rpc::RemoteError>(rejected.reply) ||
+        std::get<rpc::RemoteError>(rejected.reply).code != -32601 ||
+        !std::get<rpc::RemoteError>(rejected.reply).data ||
+        *std::get<rpc::RemoteError>(rejected.reply).data != "null") {
+        return 43;
+    }
+    std::string wire{
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x00\u0041","result":{"n":18446744073709551616,"s":"\u0061"}}})"};
+    const auto event = rpc::decodeInbound(wire);
+    wire.clear();
+    if (!event || !std::holds_alternative<rpc::SubscriptionNotification>(*event)) {
+        return 44;
+    }
+    const auto& notification = std::get<rpc::SubscriptionNotification>(*event);
+    if (notification.subscription != "0x00A" ||
+        notification.result.json != R"({"n":18446744073709551616,"s":"a"})") {
+        return 45;
+    }
+    const auto note = [](std::string_view subscription, std::string_view value) {
+        return std::string{
+                   R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":)"} +
+               std::string{subscription} + ",\"result\":" + std::string{value} + "}}";
+    };
+    const auto maxId = "\"" + std::string(rpc::maximumSubscriptionIdSize, 'a') + "\"";
+    if (!rpc::decodeInbound(note(maxId, "null")) ||
+        !fails(
+            rpc::decodeInbound(note(maxId.substr(0, maxId.size() - 1) + "a\"", "null")),
+            Error::InvalidNotification)) {
+        return 46;
+    }
+    for (const std::string_view invalidId :
+         {"null",
+          "1",
+          "\"\"",
+          "\"01\"",
+          "\"-1\"",
+          "\"+1\"",
+          "\"1 \"",
+          "\"18446744073709551616\"",
+          "\"1e0\""}) {
+        const auto message =
+            std::string{R"({"jsonrpc":"2.0","id":)"} + std::string{invalidId} + ",\"result\":null}";
+        if (!fails(rpc::decodeInbound(message), Error::InvalidResponseId)) {
+            return 47;
+        }
+    }
+    for (const std::string_view invalidSubscription :
+         {"null", "1", "\"\"", "\"a b\"", "\"a\\u0000\"", "\"\\u0080\""}) {
+        if (!fails(
+                rpc::decodeInbound(note(invalidSubscription, "null")),
+                Error::InvalidNotification)) {
+            return 48;
+        }
+    }
+    if (!fails(
+            rpc::decodeInbound(
+                R"({"jsonrpc":"2.0","method":"eth_subscription","id":"1","params":{"subscription":"0x1","result":null}})"),
+            Error::InvalidNotification) ||
+        !fails(
+            rpc::decodeInbound(
+                R"({"jsonrpc":"2.0","method":"eth_subscription","result":null,"params":{"subscription":"0x1","result":null}})"),
+            Error::InvalidNotification) ||
+        !fails(
+            rpc::decodeInbound(
+                R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x1","result":null,"error":null}})"),
+            Error::InvalidNotification) ||
+        !fails(
+            rpc::decodeInbound(
+                R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x1"}})"),
+            Error::InvalidNotification) ||
+        !fails(
+            rpc::decodeInbound(R"({"jsonrpc":"2.0","method":"eth_subscription","params":[]})"),
+            Error::InvalidNotification) ||
+        !fails(
+            rpc::decodeInbound(R"({"jsonrpc":"2.0","method":"unknown","params":{}})"),
+            Error::InvalidNotification) ||
+        !fails(
+            rpc::decodeInbound(R"({"jsonrpc":"2.0","id":"1","params":[],"result":null})"),
+            Error::InvalidEnvelope) ||
+        !fails(
+            rpc::decodeInbound(R"({"jsonrpc":"2.0","id":"1","result":null,"error":null})"),
+            Error::InvalidEnvelope) ||
+        !fails(
+            rpc::decodeInbound(R"({"jsonrpc":"2.0","id":"1","error":{"code":1.0,"message":""}})"),
+            Error::InvalidRemoteError) ||
+        !fails(rpc::decodeInbound(note("\"0x1\"", R"({"a":1,"\u0061":2})")), Error::DuplicateKey) ||
+        !fails(
+            rpc::decodeInbound(note("\"0x1\"", std::string(32, '[') + "0" + std::string(32, ']'))),
+            Error::DepthLimit) ||
+        !fails(
+            rpc::decodeInbound(std::string(rpc::maximumMessageSize + 1, ' ')), Error::SizeLimit) ||
+        !fails(rpc::decodeInbound("[]"), Error::InvalidEnvelope)) {
+        return 49;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -213,6 +329,9 @@ int main(int argc, char** argv)
     }
     if (test == "limits") {
         return limitsTest();
+    }
+    if (test == "inbound") {
+        return inboundTest();
     }
     return 1;
 }

@@ -65,3 +65,7 @@ The existing HTTPS diagnostic job now also enables the separately opt-in WSS tar
 ## Hosted WSS evidence
 
 Commit 407fa60feab00add4460da6890d97efe4f3e7f7e: baseline 48777210876 passed. Security run 48777210952 failed overall, provenance 149956063432 failed; diagnostics 149956063780, RPC 149956063726 and combined HTTPS/RPC/WSS 149956063842 succeeded. Observed Clang 23.1.8 logs: leak-enabled network suite 45/45, installed HTTPS 6/6, WSS 4/4, combined RPC/HTTPS 5/5, ordinary 1/1. The next revision extends the combined job with the rpc_wss architecture profile and an independent RPC/WSS installed consumer; its hosted evidence is pending.
+
+## Hosted one-shot RPC/WSS composition evidence
+
+Commit 80d6b3e62f3144f304cb44f0b967b60cb2baec59: baseline 48778823770 passed. Security run 48778823932 failed overall; provenance 149961582045 failed, diagnostics 149961581672, RPC 149961582174 and network 149961582083 passed. Observed Clang 23.1.8 network job logs: leak-enabled CTest 51/51, installed HTTPS 6/6, WSS 4/4, RPC/WSS 6/6, RPC/HTTPS 5/5 and ordinary 1/1. The inbound classification revision adds a codec test and extends the existing RPC fuzz harness; its hosted evidence is pending.

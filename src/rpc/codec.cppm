@@ -39,7 +39,9 @@ enum class Error {
     InvalidParams,
     InvalidEnvelope,
     CorrelationMismatch,
-    InvalidRemoteError
+    InvalidRemoteError,
+    InvalidResponseId,
+    InvalidNotification
 };
 
 /** @brief Owning JSON result, with exact numeric token spelling preserved. */
@@ -56,6 +58,24 @@ struct RemoteError final {
 
 /** @brief Either a correlated success or a correlated remote error. */
 using Reply = std::variant<Success, RemoteError>;
+
+/** @brief SDK byte limit for decoded opaque subscription identifiers. */
+inline constexpr std::size_t maximumSubscriptionIdSize{256};
+
+/** @brief A structurally valid response with an ID not yet correlated by the caller. */
+struct Response final {
+    RequestId id{};
+    Reply reply{};
+};
+
+/** @brief An owning eth_subscription notification, not a correlated response. */
+struct SubscriptionNotification final {
+    std::string subscription{};
+    Success result{};
+};
+
+/** @brief Distinct response and notification alternatives for a message session. */
+using Inbound = std::variant<Response, SubscriptionNotification>;
 
 /**
  * @brief Encode a single correlated request, not a batch or notification.
@@ -79,5 +99,19 @@ using Reply = std::variant<Success, RemoteError>;
  */
 [[nodiscard]] auto decodeResponse(RequestId expectedId, std::string_view payload)
     -> std::expected<Reply, Error>;
+
+/**
+ * @brief Classify one complete response or eth_subscription notification.
+ * @note Parse once with the same structural budgets and duplicate-key checks.
+ * Responses require a canonical decimal uint64 string ID (including zero).
+ * Notifications require no top-level id/result/error, exact method and object
+ * params containing subscription and result. Subscription IDs are opaque,
+ * nonempty visible ASCII strings of at most maximumSubscriptionIdSize bytes.
+ * Response method/params and notification params.error are rejected.
+ * Unknown nonconflicting fields are validated and ignored. No dispatch or
+ * correlation is performed; callers must match IDs against their own state.
+ * Returned data is owned; allocation failure may throw.
+ */
+[[nodiscard]] auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>;
 
 }

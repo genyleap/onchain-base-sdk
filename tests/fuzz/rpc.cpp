@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -46,6 +47,29 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (const auto reply = rpc::decodeResponse(id, input)) {
         if (const auto* success = std::get_if<rpc::Success>(&*reply)) {
             checkNormalized(success->json);
+        }
+    }
+    if (const auto inbound = rpc::decodeInbound(input)) {
+        if (const auto* correlated = std::get_if<rpc::Response>(&*inbound)) {
+            const auto reply = rpc::decodeResponse(correlated->id, input);
+            require(reply && reply->index() == correlated->reply.index());
+            if (const auto* success = std::get_if<rpc::Success>(&correlated->reply)) {
+                require(std::get<rpc::Success>(*reply).json == success->json);
+                checkNormalized(success->json);
+            } else {
+                const auto& actual = std::get<rpc::RemoteError>(*reply);
+                const auto& expected = std::get<rpc::RemoteError>(correlated->reply);
+                require(
+                    actual.code == expected.code && actual.message == expected.message &&
+                    actual.data == expected.data);
+            }
+        } else {
+            const auto& notification = std::get<rpc::SubscriptionNotification>(*inbound);
+            require(
+                !notification.subscription.empty() &&
+                notification.subscription.size() <= rpc::maximumSubscriptionIdSize);
+            require(!rpc::decodeResponse(id, input));
+            checkNormalized(notification.result.json);
         }
     }
     if (const auto encoded = rpc::encodeRequest(id, "eth_chainId", input)) {
