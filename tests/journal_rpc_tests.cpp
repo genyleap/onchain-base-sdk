@@ -147,6 +147,7 @@ auto controls() -> transport::Options
 
 struct TempDirectory final {
     fs::path path;
+
     ~TempDirectory()
     {
         std::error_code error;
@@ -154,8 +155,7 @@ struct TempDirectory final {
     }
 };
 
-int recover(
-    const signing::RecoveryRecord& record, const signing::BlockObservation& block)
+int recover(const signing::RecoveryRecord& record, const signing::BlockObservation& block)
 {
     // This code has no SignedTransaction, approval, or signer parameter.
     ScriptedTransport backend;
@@ -163,22 +163,21 @@ int recover(
     simulation::RecoveryObservationSession session{rpc, record, block, controls()};
     const auto identity = record.identity();
     const auto receipt = std::string{R"({"transactionHash":")"} + identity.hash.value.toHex() +
-        R"(","from":")" + identity.sender.toHex() +
-        R"(","blockNumber":"0x2a","blockHash":")" + block.hash.toHex() + R"(","status":"0x1"})";
+                         R"(","from":")" + identity.sender.toHex() +
+                         R"(","blockNumber":"0x2a","blockHash":")" + block.hash.toHex() +
+                         R"(","status":"0x1"})";
     const auto observed = std::string{R"({"number":"0x2a","hash":")"} + block.hash.toHex() + "\"}";
-    if (!session.advance() || !backend.finish(response(1, R"("0x14a34")")) ||
-        !session.advance() || !backend.finish(response(2, receipt)) ||
-        !session.advance() || !backend.finish(response(3, observed)) ||
-        !session.advance() || !backend.finish(response(4, observed)) ||
-        !session.advance() || !backend.finish(response(5, R"("0x8")"))) {
+    if (!session.advance() || !backend.finish(response(1, R"("0x14a34")")) || !session.advance() ||
+        !backend.finish(response(2, receipt)) || !session.advance() ||
+        !backend.finish(response(3, observed)) || !session.advance() ||
+        !backend.finish(response(4, observed)) || !session.advance() ||
+        !backend.finish(response(5, R"("0x8")"))) {
         return 20;
     }
     const auto result = session.advance();
     if (!result || !*result || !(**result).receipt ||
-        (**result).hash.value != identity.hash.value ||
-        (**result).sender != identity.sender ||
-        (**result).transactionNonce != identity.nonce ||
-        (**result).accountNonce != 8 ||
+        (**result).hash.value != identity.hash.value || (**result).sender != identity.sender ||
+        (**result).transactionNonce != identity.nonce || (**result).accountNonce != 8 ||
         (**result).receipt->block != block ||
         (**result).receipt->outcome != signing::ReceiptOutcome::Succeeded ||
         backend.requests.size() != 5 ||
@@ -204,7 +203,8 @@ int main()
     const FixtureRecovery recovery;
     FixtureSigner signer;
     const auto chain = UInt256::fromQuantity("0x14a34");
-    const auto blockHash = Hash256::fromHex("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    const auto blockHash =
+        Hash256::fromHex("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     const Address sender{Address::Bytes{}};
     if (!chain || !blockHash) {
         return 2;
@@ -215,15 +215,18 @@ int main()
     if (!prepared) {
         return 3;
     }
-    const auto evidence = signing::SimulationEvidence::record(*prepared, block, signing::SimulationOutcome::Succeeded);
+    const auto evidence = signing::SimulationEvidence::record(
+        *prepared, block, signing::SimulationOutcome::Succeeded);
     if (!evidence) {
         return 4;
     }
-    const auto approved = signing::ApprovedTransaction::approve(*prepared, *evidence, block, signing::ApprovalDecision::Approve);
+    const auto approved = signing::ApprovedTransaction::approve(
+        *prepared, *evidence, block, signing::ApprovalDecision::Approve);
     if (!approved) {
         return 5;
     }
-    const auto verified = signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
+    const auto verified =
+        signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
     if (!verified) {
         return 6;
     }
@@ -249,8 +252,7 @@ int main()
         const auto stored = (*journal)->load(*chain, sender, 7);
         if (!stored || !*stored ||
             (**stored).identity() != signing::RecoveryRecord::capture(*envelope).identity() ||
-            backend.requests.size() != 1 ||
-            !backend.finish(response(1, R"("0x14a34")")) ||
+            backend.requests.size() != 1 || !backend.finish(response(1, R"("0x14a34")")) ||
             !session.advance(block, signing::SubmissionDecision::Authorize) ||
             session.phase() != simulation::SubmissionPhase::SubmissionPending ||
             backend.requests.size() != 2 ||
@@ -261,8 +263,8 @@ int main()
         ::_exit(11);
     }
     int status{};
-    if (child <= 0 || ::waitpid(child, &status, 0) != child ||
-        !WIFSIGNALED(status) || WTERMSIG(status) != SIGKILL) {
+    if (child <= 0 || ::waitpid(child, &status, 0) != child || !WIFSIGNALED(status) ||
+        WTERMSIG(status) != SIGKILL) {
         return 12;
     }
     const auto reopened = LinuxJournal::open(temporary.path.string(), hash);
