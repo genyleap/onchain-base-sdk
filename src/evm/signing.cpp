@@ -288,6 +288,119 @@ auto SignedTransaction::wire() const -> SignedWire
     return m_state->wire;
 }
 
+SubmissionTracker::SubmissionTracker(const SignedTransaction& transaction) noexcept
+    : m_transaction{transaction}
+{
+}
+
+auto SubmissionTracker::begin(
+    const BlockObservation& current,
+    SubmissionDecision decision) noexcept -> std::expected<void, SubmissionFailure>
+{
+    if (m_state != SubmissionState::Ready) {
+        return std::unexpected{SubmissionFailure{SubmissionError::InvalidState}};
+    }
+    if (decision != SubmissionDecision::Authorize) {
+        return std::unexpected{SubmissionFailure{SubmissionError::NotAuthorized}};
+    }
+    const auto approval = m_transaction.verifiedSignature().approval();
+    if (const auto checked = approval.checkCurrent(current); !checked) {
+        return std::unexpected{SubmissionFailure{checked.error()}};
+    }
+    m_state = SubmissionState::AwaitingOutcome;
+    return {};
+}
+
+auto SubmissionTracker::recordDelivery(const SubmissionEvidence& evidence) noexcept
+    -> std::expected<void, SubmissionError>
+{
+    if (m_state != SubmissionState::AwaitingOutcome) {
+        return std::unexpected{SubmissionError::InvalidState};
+    }
+    if (std::holds_alternative<NotSent>(evidence)) {
+        m_state = SubmissionState::NotSent;
+        return {};
+    }
+    m_state = SubmissionState::Unknown;
+    if (const auto* acknowledgement = std::get_if<Acknowledged>(&evidence)) {
+        if (acknowledgement->hash.value != m_transaction.hash().value) {
+            return std::unexpected{SubmissionError::HashMismatch};
+        }
+        m_state = SubmissionState::Acknowledged;
+    }
+    return {};
+}
+
+auto SubmissionTracker::observeReceipt(const ReceiptObservation& receipt) noexcept
+    -> std::expected<void, SubmissionError>
+{
+    if (m_state == SubmissionState::Ready || m_state == SubmissionState::NotSent ||
+        m_state == SubmissionState::AwaitingOutcome) {
+        return std::unexpected{SubmissionError::InvalidState};
+    }
+    if (receipt.hash.value != m_transaction.hash().value) {
+        return std::unexpected{SubmissionError::HashMismatch};
+    }
+    const auto prepared = m_transaction.verifiedSignature().approval().prepared();
+    if (receipt.block.chainId != prepared.chainId()) {
+        return std::unexpected{SubmissionError::ChainMismatch};
+    }
+    if (receipt.outcome != ReceiptOutcome::Succeeded && receipt.outcome != ReceiptOutcome::Reverted) {
+        return std::unexpected{SubmissionError::InvalidReceipt};
+    }
+    if (m_replacement && receipt.block.number == m_replacement->number &&
+        receipt.block != *m_replacement) {
+        return std::unexpected{SubmissionError::ConflictingReceipt};
+    }
+    if (m_receipt) {
+        if (m_receipt->block != receipt.block || m_receipt->outcome != receipt.outcome) {
+            return std::unexpected{SubmissionError::ConflictingReceipt};
+        }
+        return {};
+    }
+    m_receipt = receipt;
+    m_state = receipt.outcome == ReceiptOutcome::Succeeded
+        ? SubmissionState::IncludedSuccess
+        : SubmissionState::IncludedRevert;
+    return {};
+}
+
+auto SubmissionTracker::observeReorg(const BlockObservation& replacement) noexcept
+    -> std::expected<void, SubmissionError>
+{
+    const auto previous = m_receipt
+        ? std::optional{m_receipt->block}
+        : m_replacement;
+    if (!previous) {
+        return std::unexpected{SubmissionError::InvalidState};
+    }
+    if (replacement.chainId != previous->chainId) {
+        return std::unexpected{SubmissionError::ChainMismatch};
+    }
+    if (replacement.number != previous->number || replacement.hash == previous->hash) {
+        return std::unexpected{SubmissionError::InvalidReorg};
+    }
+    m_replacement = replacement;
+    m_receipt.reset();
+    m_state = SubmissionState::Reorged;
+    return {};
+}
+
+auto SubmissionTracker::transaction() const noexcept -> SignedTransaction
+{
+    return m_transaction;
+}
+
+auto SubmissionTracker::state() const noexcept -> SubmissionState
+{
+    return m_state;
+}
+
+auto SubmissionTracker::receipt() const noexcept -> std::optional<ReceiptObservation>
+{
+    return m_receipt;
+}
+
 auto deriveSigningDigest(
     const core::UInt256& expectedChainId,
     const transaction::Fields& fields,

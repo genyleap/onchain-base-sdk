@@ -325,3 +325,13 @@ Initial envelope local session ac994c43-bdc4-45ae-bbe8-642fc003a61b exited 0: 26
 Final envelope session 5670755a-1512-435c-a47a-5e0f46f4e842 exited 0: neutral 26/26, installed ordinary 2/2, neutral ASan/UBSan 26/26 (leaks off), combined candidate 28/28, actual graph PASS and installed real-provider hash fixture 1/1. Main signer baseline 48807727630 PASS; security 48807727671 FAIL solely provenance; all three diagnostics PASS. Local V3 gate PASS, hosted baseline/formatter pending.
 
 Envelope candidate ec33fdd hosted run 48808815112: baseline 150066376291 PASS; formatting 150066375483 FAIL on signing.cpp and signing_tests.cpp. Applied exact seven reported whitespace hunks; formatted blob prefixes d23a7eb and e295b53 match hosted result. Requalification pending.
+
+Envelope f84445b0c3475a7026213945a355963e9347ac2c run 48809354328 baseline 150068261486 and formatting 150068262169 PASS; fast-forward to main and exact remote HEAD confirmed. ADR-0026 accepted for bounded development.
+
+## 2026-12-11: submission reconciliation tracker (pending delivery)
+
+Base f84445b. Caller-driven single-attempt tracker with explicit submission authorization, exact-block check, classified delivery, matching receipt identity, explicit replacement-block observation and reinclusion. No network, automatic retry, durable journal or finality proof. Neutral verification b323c359-462e-4f88-a9b5-3978b720827c active. No new dependency.
+
+Initial submission tracker neutral session b323c359-462e-4f88-a9b5-3978b720827c exited 0: CTest 26/26, lexical/actual/negative graph PASS. Added wrong-chain/undecided submission, invalid receipt enum and repeated replacement observation checks. Final sequential verification bee6d254-1ae5-4a4c-b958-e662bbb9116e active. All observations synthetic, no actual RPC or broadcast.
+
+Final tracker session bee6d254-1ae5-4a4c-b958-e662bbb9116e exited 0: neutral 26/26, installed 2/2 and neutral ASan/UBSan 26/26 (leaks off). V3 API verification PASS; hosted formatting/baseline pending. Main envelope baseline 48809719884 PASS. No real RPC simulation, submission, durable recovery or production qualification.

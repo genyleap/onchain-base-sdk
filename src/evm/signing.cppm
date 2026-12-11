@@ -3,6 +3,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -290,6 +291,107 @@ private:
     explicit SignedTransaction(std::shared_ptr<const State> state) noexcept;
 
     std::shared_ptr<const State> m_state;
+};
+
+/** @brief Explicit caller decision for a single submission attempt, distinct from signing. */
+enum class SubmissionDecision {
+    Undecided,
+    Authorize,
+    Reject
+};
+
+/** @brief Caller-attested evidence of the attempt's delivery outcome. */
+struct NotSent final {};
+struct UnknownDelivery final {};
+struct Acknowledged final {
+    TransactionHash hash;
+};
+using SubmissionEvidence = std::variant<NotSent, UnknownDelivery, Acknowledged>;
+
+/** @brief Observed execution status from a receipt, not finality. */
+enum class ReceiptOutcome {
+    Succeeded,
+    Reverted
+};
+
+/** @brief Caller-validated receipt identity and inclusion observation. */
+struct ReceiptObservation final {
+    TransactionHash hash;
+    BlockObservation block;
+    ReceiptOutcome outcome;
+};
+
+/** @brief Local attempt/inclusion state, not a proof of canonicality. */
+enum class SubmissionState {
+    Ready,
+    AwaitingOutcome,
+    NotSent,
+    Unknown,
+    Acknowledged,
+    IncludedSuccess,
+    IncludedRevert,
+    Reorged
+};
+
+/** @brief Rejected state transition or mismatched observation. */
+enum class SubmissionError {
+    NotAuthorized,
+    InvalidState,
+    HashMismatch,
+    ChainMismatch,
+    ConflictingReceipt,
+    InvalidReceipt,
+    InvalidReorg
+};
+
+using SubmissionFailure = std::variant<SubmissionError, ApprovalError>;
+
+/**
+ * @brief Caller-driven, single-attempt reconciliation tracker for a signed transaction.
+ * @note No network calls, automatic retry, durable journal, or independent canonicality
+ * proof. Serialize all access externally. The caller must persist identity before dispatch
+ * and reconcile unknown delivery by the original hash and sender/nonce, not a new nonce.
+ * A new instance does not prove that a previous attempt never happened.
+ */
+class SubmissionTracker final {
+public:
+    /** @brief Start an undispatched local tracker bound to immutable signed bytes. */
+    explicit SubmissionTracker(const SignedTransaction& transaction) noexcept;
+
+    SubmissionTracker(const SubmissionTracker&) = delete;
+    auto operator=(const SubmissionTracker&) -> SubmissionTracker& = delete;
+
+    /** @brief Reserve one attempt after explicit authorization and fresh approval check. */
+    [[nodiscard]] auto begin(
+        const BlockObservation& current,
+        SubmissionDecision decision) noexcept -> std::expected<void, SubmissionFailure>;
+
+    /** @brief Record one terminal attempt outcome; wrong acknowledged hash becomes Unknown. */
+    [[nodiscard]] auto recordDelivery(const SubmissionEvidence& evidence) noexcept
+        -> std::expected<void, SubmissionError>;
+
+    /** @brief Record matching inclusion; conflicting receipts require explicit reorg evidence. */
+    [[nodiscard]] auto observeReceipt(const ReceiptObservation& receipt) noexcept
+        -> std::expected<void, SubmissionError>;
+
+    /** @brief Invalidate inclusion or update its replacement with a new hash at the same height. */
+    [[nodiscard]] auto observeReorg(const BlockObservation& replacement) noexcept
+        -> std::expected<void, SubmissionError>;
+
+    /** @brief Return the original immutable signed identity and wire. */
+    [[nodiscard]] auto transaction() const noexcept -> SignedTransaction;
+
+    /** @brief Return local state without implying finality or permission to resend. */
+    [[nodiscard]] auto state() const noexcept -> SubmissionState;
+
+    /** @brief Return the currently recorded inclusion, if any. */
+    [[nodiscard]] auto receipt() const noexcept -> std::optional<ReceiptObservation>;
+
+private:
+    SignedTransaction m_transaction;
+    SubmissionState m_state{SubmissionState::Ready};
+    std::optional<ReceiptObservation> m_receipt{};
+    std::optional<BlockObservation> m_replacement{};
 };
 
 /**
