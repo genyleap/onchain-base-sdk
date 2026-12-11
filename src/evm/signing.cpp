@@ -314,8 +314,10 @@ auto RecoveryRecord::capture(const SignedTransaction& transaction) noexcept -> R
 {
     const auto prepared = transaction.verifiedSignature().approval().prepared();
     return RecoveryRecord{RecoveryIdentity{
-        .chainId = prepared.chainId(), .sender = prepared.expectedSigner(),
-        .nonce = transaction.nonce(), .hash = transaction.hash()}};
+        .chainId = prepared.chainId(),
+        .sender = prepared.expectedSigner(),
+        .nonce = transaction.nonce(),
+        .hash = transaction.hash()}};
 }
 
 auto RecoveryRecord::encode(const crypto::KeccakProvider& provider) const
@@ -375,8 +377,10 @@ auto RecoveryRecord::decode(
         nonce = (nonce << 8U) | byte;
     }
     return RecoveryRecord{RecoveryIdentity{
-        .chainId = core::UInt256{chain}, .sender = core::Address{sender},
-        .nonce = nonce, .hash = TransactionHash{.value = core::Hash256{hash}}}};
+        .chainId = core::UInt256{chain},
+        .sender = core::Address{sender},
+        .nonce = nonce,
+        .hash = TransactionHash{.value = core::Hash256{hash}}}};
 }
 
 auto RecoveryRecord::identity() const noexcept -> RecoveryIdentity

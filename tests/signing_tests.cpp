@@ -636,10 +636,11 @@ int main()
         acknowledged.observeReceipt(competing) || !acknowledged.observeReceipt(receipt)) {
         return 46;
     }
-    using signing::RecoveryRecord;
     using signing::RecoveryError;
+    using signing::RecoveryRecord;
     static_assert(!std::is_default_constructible_v<RecoveryRecord>);
     static_assert(!std::is_convertible_v<RecoveryRecord, SignedTransaction>);
+
     // Deliberately synthetic checksum for deterministic failure-injection tests.
     // The installed real-provider consumer separately checks a Keccak vector.
     class RecordChecksum final : public crypto::KeccakProvider {
@@ -661,6 +662,7 @@ int main()
         mutable int calls{};
         bool fail{};
     };
+
     RecordChecksum checksum;
     const auto record = RecoveryRecord::capture(*oddEnvelope);
     const auto identity = record.identity();
@@ -668,10 +670,15 @@ int main()
     if (!encoded || identity.chainId != *chain || identity.sender != signer ||
         identity.nonce != std::numeric_limits<std::uint64_t>::max() ||
         identity.hash.value != oddEnvelope->hash().value ||
-        !std::ranges::equal(std::span{*encoded}.first<5>(), std::array{0x4f, 0x42, 0x54, 0x58, 1}) ||
+        !std::ranges::equal(
+            std::span{*encoded}.first<5>(), std::array{0x4f, 0x42, 0x54, 0x58, 1}) ||
         !std::ranges::equal(std::span{*encoded}.subspan<5, 32>(), chain->bytes()) ||
         !std::ranges::equal(std::span{*encoded}.subspan<37, 20>(), signer.bytes()) ||
-        !std::ranges::all_of(std::span{*encoded}.subspan<57, 8>(), [](auto byte) { return byte == 0xff; }) ||
+        !std::ranges::all_of(
+            std::span{*encoded}.subspan<57, 8>(),
+            [](auto byte) {
+                return byte == 0xff;
+            }) ||
         !std::ranges::equal(std::span{*encoded}.subspan<65, 32>(), identity.hash.value.bytes())) {
         return 47;
     }
@@ -679,7 +686,8 @@ int main()
     if (!decoded || decoded->identity() != identity || decoded->encode(checksum) != encoded) {
         return 48;
     }
-    const auto rejectedRecord = [&](std::span<const std::uint8_t> bytes, RecoveryError expectedError) {
+    const auto rejectedRecord = [&](std::span<const std::uint8_t> bytes,
+                                    RecoveryError expectedError) {
         const auto result = RecoveryRecord::decode(bytes, checksum);
         return !result && std::holds_alternative<RecoveryError>(result.error()) &&
                std::get<RecoveryError>(result.error()) == expectedError;
