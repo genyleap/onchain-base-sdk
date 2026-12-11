@@ -17,7 +17,7 @@ def reject(command, expected):
 
 reject([sys.executable, str(root / "scripts/check-build-architecture.py"),
         str(root / "architecture.json"), enabled_build, "--config", "Debug"],
-       "Disabled profile target present: onchain_rpc_codec")
+       "Disabled profile target present: onchain_rpc_")
 common = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug", f"-DCMAKE_CXX_COMPILER={compiler}"]
 reject(["cmake", "-S", str(root), "-B", str(scratch / "build-missing-prefix"), *common,
         "-DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON", "-DONCHAIN_BOOST_JSON_PREFIX="],

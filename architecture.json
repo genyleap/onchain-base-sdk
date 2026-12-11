@@ -25,7 +25,11 @@
       "onchain.crypto"
     ],
     "onchain.transport": [],
-    "onchain.rpc.codec": []
+    "onchain.rpc.codec": [],
+    "onchain.rpc.client": [
+      "onchain.rpc.codec",
+      "onchain.transport"
+    ]
   },
   "targets": {
     "onchain_core": [],
@@ -84,6 +88,15 @@
     "onchain_rpc_codec": [],
     "onchain_rpc_codec_tests": [
       "onchain_rpc_codec"
+    ],
+    "onchain_rpc_client": [
+      "onchain_rpc_codec",
+      "onchain_transport"
+    ],
+    "onchain_rpc_client_tests": [
+      "onchain_rpc_client",
+      "onchain_rpc_codec",
+      "onchain_transport"
     ]
   },
   "scanner_targets": {
@@ -104,7 +117,9 @@
     "onchain_transport": "onchain.transport",
     "onchain_transport_tests": "@transport_consumer",
     "onchain_rpc_codec": "onchain.rpc.codec",
-    "onchain_rpc_codec_tests": "@rpc_codec_consumer"
+    "onchain_rpc_codec_tests": "@rpc_codec_consumer",
+    "onchain_rpc_client": "onchain.rpc.client",
+    "onchain_rpc_client_tests": "@rpc_client_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -141,6 +156,11 @@
     ],
     "@rpc_codec_consumer": [
       "onchain.rpc.codec"
+    ],
+    "@rpc_client_consumer": [
+      "onchain.rpc.codec",
+      "onchain.rpc.client",
+      "onchain.transport"
     ]
   },
   "implementation_units": {
@@ -170,6 +190,9 @@
     ],
     "onchain_rpc_codec": [
       "src/rpc/codec.cpp"
+    ],
+    "onchain_rpc_client": [
+      "src/rpc/client.cpp"
     ]
   },
   "optional_profiles": {
@@ -183,7 +206,9 @@
     ],
     "rpc": [
       "onchain_rpc_codec",
-      "onchain_rpc_codec_tests"
+      "onchain_rpc_codec_tests",
+      "onchain_rpc_client",
+      "onchain_rpc_client_tests"
     ]
   }
 }

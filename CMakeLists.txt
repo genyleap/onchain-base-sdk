@@ -243,6 +243,18 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         PRIVATE src/rpc/codec.cpp)
     target_link_libraries(onchain_rpc_codec PRIVATE Boost::json)
     target_compile_options(onchain_rpc_codec PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+    add_library(onchain_rpc_client STATIC)
+    add_library(OnchainBaseSdk::RpcClient ALIAS onchain_rpc_client)
+    target_compile_features(onchain_rpc_client PUBLIC cxx_std_26)
+    set_target_properties(onchain_rpc_client PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME RpcClient)
+    target_sources(onchain_rpc_client
+        PUBLIC FILE_SET CXX_MODULES FILES src/rpc/client.cppm
+        PRIVATE src/rpc/client.cpp)
+    target_link_libraries(onchain_rpc_client PUBLIC OnchainBaseSdk::RpcCodec OnchainBaseSdk::Transport)
+    target_compile_options(onchain_rpc_client PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
 include(GNUInstallDirs)
@@ -282,7 +294,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_rpc_codec EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_rpc_codec onchain_rpc_client EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -323,6 +335,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         target_compile_options(onchain_rpc_codec PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_rpc_codec INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_rpc_client PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_rpc_client INTERFACE -fsanitize=address,undefined)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
         target_compile_options(onchain_keccak PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -420,6 +434,18 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS request response malformed limits)
             add_test(NAME rpc.codec.${case} COMMAND onchain_rpc_codec_tests ${case})
+        endforeach()
+        add_executable(onchain_rpc_client_tests tests/rpc_client_tests.cpp)
+        target_link_libraries(onchain_rpc_client_tests PRIVATE OnchainBaseSdk::RpcClient
+            OnchainBaseSdk::RpcCodec OnchainBaseSdk::Transport)
+        set_target_properties(onchain_rpc_client_tests PROPERTIES
+            CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_rpc_client_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_rpc_client_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS deferred failures controls lifecycle)
+            add_test(NAME rpc.client.${case} COMMAND onchain_rpc_client_tests ${case})
         endforeach()
     endif()
     add_executable(onchain_transport_tests tests/transport_tests.cpp)

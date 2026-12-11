@@ -157,6 +157,10 @@ def rpc_diagnostics(work, compiler, boost_prefix):
     configure(ROOT / "tests/consumer/rpc", consumer, compiler,
               f"-DCMAKE_PREFIX_PATH={prefix}", f"-DOnchainBaseSdk_BOOST_JSON_PREFIX={boost_prefix}")
     build_and_test(consumer, env)
+    client = work / "rpc-client-consumer"
+    configure(ROOT / "tests/consumer/rpc-client", client, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}", f"-DOnchainBaseSdk_BOOST_JSON_PREFIX={boost_prefix}")
+    build_and_test(client, env)
     ordinary = work / "ordinary-consumer"
     configure(ROOT / "tests/consumer", ordinary, compiler, f"-DCMAKE_PREFIX_PATH={prefix}")
     build_and_test(ordinary, env)
