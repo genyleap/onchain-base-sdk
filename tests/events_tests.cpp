@@ -166,8 +166,8 @@ int replay()
     const auto anchor = header(10, 100, 99);
     const auto next = header(11, 101, 100);
     const auto fork = header(11, 201, 100);
-    const std::array anchorLogs{LogPosition{anchor.position, hash(1), 0},
-                                LogPosition{anchor.position, hash(1), 4}};
+    const std::array anchorLogs{
+        LogPosition{anchor.position, hash(1), 0}, LogPosition{anchor.position, hash(1), 4}};
     const std::array nextLogs{LogPosition{next.position, hash(2), 1}};
     const std::array forkLogs{LogPosition{fork.position, hash(2), 1}};
     auto cursor = BlockLogCursor::start(anchor, anchorLogs);
@@ -190,16 +190,16 @@ int replay()
     if (!failed(cursor->observe(next, changed), CursorError::ConflictingLogs) ||
         cursor->rewind(anchor.position) != std::size_t{1} ||
         cursor->observe(next, nextLogs) != Observation::Advanced ||
-        !failed(cursor->observe(fork, forkLogs), CursorError::Fork) ||
-        cursor->tip() != next || cursor->rewind(anchor.position) != std::size_t{1} ||
+        !failed(cursor->observe(fork, forkLogs), CursorError::Fork) || cursor->tip() != next ||
+        cursor->rewind(anchor.position) != std::size_t{1} ||
         cursor->observe(fork, forkLogs) != Observation::Advanced ||
         cursor->observe(fork, forkLogs) != Observation::Duplicate) {
         return 32;
     }
     const auto empty = header(12, 202, 201);
     if (cursor->observe(empty, {}) != Observation::Advanced ||
-        cursor->observe(empty, {}) != Observation::Duplicate ||
-        cursor->size() != 3 || cursor->failure()) {
+        cursor->observe(empty, {}) != Observation::Duplicate || cursor->size() != 3 ||
+        cursor->failure()) {
         return 33;
     }
     auto moved = std::move(*cursor);
@@ -222,10 +222,10 @@ int replayLimits()
     const auto anchor = header(0, 1, 0);
     const auto next = header(1, 2, 1);
     const std::array wrong{LogPosition{next.position, hash(3), 0}};
-    const std::array duplicate{LogPosition{anchor.position, hash(4), 2},
-                               LogPosition{anchor.position, hash(5), 2}};
-    const std::array descending{LogPosition{anchor.position, hash(4), 3},
-                                LogPosition{anchor.position, hash(4), 2}};
+    const std::array duplicate{
+        LogPosition{anchor.position, hash(4), 2}, LogPosition{anchor.position, hash(5), 2}};
+    const std::array descending{
+        LogPosition{anchor.position, hash(4), 3}, LogPosition{anchor.position, hash(4), 2}};
     std::vector<LogPosition> full;
     full.reserve(maximumLogsPerBlock + 1);
     for (std::size_t index{}; index <= maximumLogsPerBlock; ++index) {
@@ -267,8 +267,8 @@ int replayLimits()
         cursor->observe(retained, retainedLogs) != Observation::Duplicate ||
         !failed(cursor->observe(anchor, {}), CursorError::HistoryUnavailable) ||
         !failed(cursor->rewind(anchor.position), CursorError::HistoryUnavailable) ||
-        cursor->rewind(retained.position) != maximumBlockHistory - 1 ||
-        cursor->size() != 1 || cursor->tip() != retained ||
+        cursor->rewind(retained.position) != maximumBlockHistory - 1 || cursor->size() != 1 ||
+        cursor->tip() != retained ||
         cursor->observe(retained, retainedLogs) != Observation::Duplicate) {
         return 44;
     }

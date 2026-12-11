@@ -148,8 +148,7 @@ struct BlockLogCursor::State final {
     std::optional<CursorError> fault{};
 };
 
-BlockLogCursor::BlockLogCursor(std::unique_ptr<State> state) noexcept
-    : m_state{std::move(state)}
+BlockLogCursor::BlockLogCursor(std::unique_ptr<State> state) noexcept : m_state{std::move(state)}
 {
 }
 
@@ -199,8 +198,8 @@ auto BlockLogCursor::observe(const BlockHeader& header, std::span<const LogPosit
     }
     if (*observed == Observation::Duplicate) {
         // A retained duplicate is inside the contiguous 64-header window.
-        const auto index = static_cast<std::size_t>(header.position.number -
-                                                    candidate.oldest().number);
+        const auto index =
+            static_cast<std::size_t>(header.position.number - candidate.oldest().number);
         const auto& known = m_state->batches[index];
         if (known.size() != logs.size()) {
             return fail(CursorError::ConflictingLogs);
