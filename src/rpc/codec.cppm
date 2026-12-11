@@ -2,6 +2,7 @@ module;
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <optional>
 #include <span>
@@ -190,6 +191,56 @@ private:
     std::uint64_t m_next{};
     std::optional<RequestId> m_pending{};
     std::vector<std::string> m_subscriptions{};
+    bool m_active{true};
+};
+
+/** @brief Initial SDK queue budgets; bytes count decoded subscription IDs and result JSON. */
+inline constexpr std::size_t maximumQueuedNotifications{64};
+inline constexpr std::size_t maximumQueuedNotificationBytes{maximumMessageSize};
+
+enum class QueueError {
+    Closed,
+    InvalidNotification,
+    CountLimit,
+    ByteLimit,
+    ResourceFailure
+};
+
+/**
+ * @brief Connection-local, owning FIFO for already routed notifications.
+ * @note Accept only successful SessionRouter notification results. This is not a
+ * second JSON parser, deduplicator, checkpoint, or concurrency primitive.
+ * Copy bounded logical bytes; allocator overhead is not part of the byte budget.
+ * Serialize access. Failed admission permanently closes ingress and records the
+ * cause; preserve all earlier items in order. Caller must abort the associated
+ * stream and reconcile the gap before resuming with a new queue. No silent drop,
+ * eviction, overwrite, automatic replay or reset.
+ */
+class NotificationQueue final {
+public:
+    NotificationQueue() = default;
+    NotificationQueue(const NotificationQueue&) = delete;
+    auto operator=(const NotificationQueue&) -> NotificationQueue& = delete;
+
+    /** @brief Copy one routed notification, without retaining borrowed input. */
+    [[nodiscard]] auto push(const SubscriptionNotification& notification)
+        -> std::expected<void, QueueError>;
+
+    /** @brief Remove the oldest owning item, including after closure or failure. */
+    [[nodiscard]] auto pop() noexcept -> std::optional<SubscriptionNotification>;
+
+    /** @brief Close ingress without losing queued items or an earlier failure. */
+    void close() noexcept;
+
+    [[nodiscard]] bool active() const noexcept;
+    [[nodiscard]] auto failure() const noexcept -> std::optional<QueueError>;
+    [[nodiscard]] auto size() const noexcept -> std::size_t;
+    [[nodiscard]] auto queuedBytes() const noexcept -> std::size_t;
+
+private:
+    std::deque<SubscriptionNotification> m_queue{};
+    std::size_t m_bytes{};
+    std::optional<QueueError> m_failure{};
     bool m_active{true};
 };
 

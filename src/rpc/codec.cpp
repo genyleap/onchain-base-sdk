@@ -394,6 +394,12 @@ private:
            });
 }
 
+[[nodiscard]] bool validSubscription(std::string_view id) noexcept
+{
+    return !id.empty() && id.size() <= maximumSubscriptionIdSize &&
+           std::ranges::all_of(id, [](char c) { return c >= 0x21 && c <= 0x7e; });
+}
+
 [[nodiscard]] auto decodeReply(const Node* result, const Node* error) -> std::expected<Reply, Error>
 {
     if (result) {
@@ -525,11 +531,7 @@ auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>
         const auto* subscription = field(*params, "subscription");
         const auto* notificationResult = field(*params, "result");
         if (!subscription || subscription->kind != Kind::String || !notificationResult ||
-            field(*params, "error") || subscription->text.empty() ||
-            subscription->text.size() > maximumSubscriptionIdSize ||
-            !std::ranges::all_of(subscription->text, [](char c) {
-                return c >= 0x21 && c <= 0x7e;
-            })) {
+            field(*params, "error") || !validSubscription(subscription->text)) {
             return std::unexpected{Error::InvalidNotification};
         }
         auto output = serialize(*notificationResult);
@@ -593,9 +595,7 @@ auto SessionRouter::registerSubscription(std::string_view id) -> std::expected<v
     if (!m_active) {
         return std::unexpected{RoutingError::Closed};
     }
-    if (id.empty() || id.size() > maximumSubscriptionIdSize || !std::ranges::all_of(id, [](char c) {
-            return c >= 0x21 && c <= 0x7e;
-        })) {
+    if (!validSubscription(id)) {
         return std::unexpected{RoutingError::InvalidSubscription};
     }
     if (std::ranges::find(m_subscriptions, id) != m_subscriptions.end()) {
@@ -677,6 +677,74 @@ std::optional<RequestId> SessionRouter::pending() const noexcept
 std::size_t SessionRouter::subscriptionCount() const noexcept
 {
     return m_subscriptions.size();
+}
+
+auto NotificationQueue::push(const SubscriptionNotification& notification)
+    -> std::expected<void, QueueError>
+{
+    if (!m_active) {
+        return std::unexpected{QueueError::Closed};
+    }
+    const auto fail = [this](QueueError error) -> std::expected<void, QueueError> {
+        m_active = false;
+        m_failure = error;
+        return std::unexpected{error};
+    };
+    if (!validSubscription(notification.subscription) || notification.result.json.empty()) {
+        return fail(QueueError::InvalidNotification);
+    }
+    if (m_queue.size() == maximumQueuedNotifications) {
+        return fail(QueueError::CountLimit);
+    }
+    const auto remaining = maximumQueuedNotificationBytes - m_bytes;
+    const auto idBytes = notification.subscription.size();
+    const auto resultBytes = notification.result.json.size();
+    if (idBytes > remaining || resultBytes > remaining - idBytes) {
+        return fail(QueueError::ByteLimit);
+    }
+    try {
+        m_queue.push_back(notification);
+    } catch (...) {
+        return fail(QueueError::ResourceFailure);
+    }
+    m_bytes += idBytes + resultBytes;
+    return {};
+}
+
+auto NotificationQueue::pop() noexcept -> std::optional<SubscriptionNotification>
+{
+    if (m_queue.empty()) {
+        return std::nullopt;
+    }
+    auto notification = std::move(m_queue.front());
+    m_bytes -= notification.subscription.size() + notification.result.json.size();
+    m_queue.pop_front();
+    return notification;
+}
+
+void NotificationQueue::close() noexcept
+{
+    m_active = false;
+}
+
+bool NotificationQueue::active() const noexcept
+{
+    return m_active;
+}
+
+auto NotificationQueue::failure() const noexcept -> std::optional<QueueError>
+{
+    return m_failure;
+}
+
+auto NotificationQueue::size() const noexcept -> std::size_t
+{
+    return m_queue.size();
+}
+
+auto NotificationQueue::queuedBytes() const noexcept -> std::size_t
+{
+    return m_bytes;
 }
 
 }

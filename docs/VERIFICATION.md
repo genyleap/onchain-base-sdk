@@ -455,3 +455,11 @@ Final combined restart session 59eb4ecf-bad5-4aae-b162-9ad3cb9c7047 exited 0: in
 Combined restart candidate 8ebf8c7 run 48839406847: baseline 150174944353 PASS, journal 150174944896 PASS, formatting 150174945472 FAIL. All seven exact hosted formatting hunks applied; formatted blob 6c1bc215bb39785ec2f2bccb111d01875cee31e0 matches CI prefix. No semantic change. Requalification pending.
 
 Combined restart c6f2f3636ff488b235e1a90f1277728a9ab7c5df run 48841808377 baseline 150183516977, formatting 150183516578 and journal 150183516789 PASS; fast-forward main and exact remote HEAD confirmed. Hosted leak-enabled journal 27/27, installed 1/1, ordinary 2/2; combined 43/43 and installed 1/1. P03 exit review records lifecycle evidence and missing actual isolated local-chain write/reorg integration; P03 not accepted. P06 is independently dependency-ready via P02. No power-loss proof or real transaction.
+
+## 2026-12-11: P06 bounded notification queue (pending delivery)
+
+Base f23dd24. P03 exit review delivered, no acceptance waiver. P06 independent through P02. NotificationQueue in existing codec, FIFO owning copy, 64-item and 1 MiB logical byte bounds, sticky failure and drain, shared subscription ID validation. No parser re-entry, network, replay or new dependency. Initial session 08e640d2-2b5a-4f31-98f0-70cccccebd46 active. No allocation-failure injection or end-to-end replay claim.
+
+Initial queue session 08e640d2-2b5a-4f31-98f0-70cccccebd46 exited 0: RPC 42/42 and lexical/actual graph, diff check PASS. Final sequential installed codec/client, ASan/UBSan (leaks off), neutral and graph/profile negatives session ffcc4dbd-e7a3-4f1d-aa67-74951da1bd1d active. Main P03 review baseline 48842702202 PASS; security 48842702165 pending.
+
+Final queue session ffcc4dbd-e7a3-4f1d-aa67-74951da1bd1d exited 0: installed codec 8/8, installed RPC client 8/8, RPC ASan/UBSan 42/42 (leaks off), neutral 26/26, actual/negative graph and profile rejection PASS. Local qualification complete; hosted baseline/formatting/journal-RPC pending. P03 exit review main baseline 48842702202 PASS; security 48842702165 provenance FAIL, diagnostics/RPC PASS, HTTPS pending.

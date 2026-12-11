@@ -464,6 +464,113 @@ int routerTest()
     return 0;
 }
 
+int queueTest()
+{
+    using rpc::NotificationQueue;
+    using rpc::QueueError;
+    using rpc::SubscriptionNotification;
+    const auto rejected = [](const auto& result, QueueError error) {
+        return !result && result.error() == error;
+    };
+    NotificationQueue queue;
+    if (!queue.active() || queue.failure() || queue.size() != 0 ||
+        queue.queuedBytes() != 0 || queue.pop()) {
+        return 80;
+    }
+    rpc::SessionRouter router;
+    if (!router.registerSubscription("sub") || !router.begin("eth_chainId")) {
+        return 81;
+    }
+    auto note = router.route(
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"sub","result":18446744073709551616}})");
+    if (!note || !std::holds_alternative<SubscriptionNotification>(*note) ||
+        !queue.push(std::get<SubscriptionNotification>(*note)) ||
+        !queue.push(std::get<SubscriptionNotification>(*note))) {
+        return 82;
+    }
+    std::get<SubscriptionNotification>(*note).result.json.clear();
+    const auto second = router.route(
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"sub","result":null}})");
+    if (!second || !queue.push(std::get<SubscriptionNotification>(*second)) ||
+        !router.route(R"({"jsonrpc":"2.0","id":"1","result":"0x14a34"})") ||
+        router.pending() || queue.size() != 3 || queue.queuedBytes() != 53) {
+        return 83;
+    }
+    for (const auto expected : {"18446744073709551616", "18446744073709551616", "null"}) {
+        const auto item = queue.pop();
+        if (!item || item->subscription != "sub" || item->result.json != expected) {
+            return 84;
+        }
+    }
+    if (queue.size() != 0 || queue.queuedBytes() != 0 || queue.pop()) {
+        return 85;
+    }
+    for (std::size_t i{}; i < rpc::maximumQueuedNotifications; ++i) {
+        if (!queue.push(SubscriptionNotification{"sub", rpc::Success{std::to_string(i)}})) {
+            return 86;
+        }
+    }
+    const auto bytes = queue.queuedBytes();
+    if (!rejected(queue.push({"sub", rpc::Success{"null"}}), QueueError::CountLimit) ||
+        queue.active() || queue.failure() != QueueError::CountLimit ||
+        queue.queuedBytes() != bytes || queue.size() != rpc::maximumQueuedNotifications) {
+        return 87;
+    }
+    queue.close();
+    for (std::size_t i{}; i < rpc::maximumQueuedNotifications; ++i) {
+        const auto item = queue.pop();
+        if (!item || item->result.json != std::to_string(i)) {
+            return 88;
+        }
+    }
+    if (queue.pop() || queue.queuedBytes() != 0 ||
+        !rejected(queue.push({"sub", rpc::Success{"null"}}), QueueError::Closed) ||
+        queue.failure() != QueueError::CountLimit) {
+        return 89;
+    }
+    NotificationQueue capacity;
+    const auto large = SubscriptionNotification{
+        "a", rpc::Success{"\"" + std::string(rpc::maximumQueuedNotificationBytes / 4 - 3, 'x') + "\""}};
+    for (int i{}; i < 4; ++i) {
+        if (!capacity.push(large)) {
+            return 90;
+        }
+    }
+    if (capacity.queuedBytes() != rpc::maximumQueuedNotificationBytes ||
+        !rejected(capacity.push({"a", rpc::Success{"0"}}), QueueError::ByteLimit) ||
+        capacity.size() != 4 || capacity.failure() != QueueError::ByteLimit) {
+        return 91;
+    }
+    for (int i{}; i < 4; ++i) {
+        const auto item = capacity.pop();
+        if (!item || item->result.json != large.result.json) {
+            return 92;
+        }
+    }
+    if (capacity.queuedBytes() != 0 || capacity.active()) {
+        return 93;
+    }
+    NotificationQueue malformed;
+    if (!rejected(malformed.push({"bad id", rpc::Success{"null"}}), QueueError::InvalidNotification) ||
+        malformed.active() || malformed.size() != 0) {
+        return 94;
+    }
+    NotificationQueue empty;
+    if (!rejected(empty.push({"a", rpc::Success{""}}), QueueError::InvalidNotification)) {
+        return 95;
+    }
+    NotificationQueue closed;
+    if (!closed.push({"a", rpc::Success{"0"}})) {
+        return 96;
+    }
+    closed.close();
+    if (!rejected(closed.push({"a", rpc::Success{"0"}}), QueueError::Closed) ||
+        closed.failure() || !closed.pop() || closed.pop() || closed.queuedBytes() != 0) {
+        return 97;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -492,6 +599,9 @@ int main(int argc, char** argv)
     }
     if (test == "router") {
         return routerTest();
+    }
+    if (test == "queue") {
+        return queueTest();
     }
     return 1;
 }
