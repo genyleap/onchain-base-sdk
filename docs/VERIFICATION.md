@@ -417,3 +417,13 @@ On resume initial journal session f6938a13-c43f-4d89-88c6-59c2cc7d7fa3 exited 0:
 Final journal reservation session 2dfb244a-5987-4504-9c17-14f251ffeeda exited 0: installed RPC 7/7, RPC ASan/UBSan 40/40 (leaks off), neutral 26/26, installed ordinary 2/2, actual/negative graph and diff check PASS. Local qualification complete; hosted baseline/formatter pending. Journal double models reservation outcomes only, not persistence or cross-process durability. No live submission.
 
 Journal candidate f4fcf46 run 48827599136: baseline 150132976713 PASS; formatting 150132976504 FAIL. Applied all fifteen exact hosted formatting hunks; resulting blob prefixes f7c394d, 8d6dc68, 3142469 match. No semantic edits. Requalification pending.
+
+Journal 55a1b7b3020c62ab87229b845b71b6d4d00ca879 run 48828010969 baseline 150134448845 and formatting 150134449331 PASS; fast-forward main and exact remote HEAD confirmed. ADR-0033 accepted for bounded development.
+
+## 2026-12-11: restart observations (pending delivery)
+
+Base 55a1b7b. RecoveryObservationSession retains only decoded record identity, shares private observation engine with ReconciliationSession, preserving existing layout and public signatures. Standalone restart test with synthetic checksum, no signer/signed envelope, no write RPC. Initial RPC build/test/graph session fd5684e4-c6fe-4ba6-ae05-0cb5b51b0194 active. No new dependency or actual storage adapter.
+
+Initial restart observation session fd5684e4-c6fe-4ba6-ae05-0cb5b51b0194 exited 0: RPC 41/41, lexical/actual graph and diff check PASS. Final sequential installed RPC, ASan/UBSan (leaks off), neutral and negative graph/profile session 76822eb7-9aa6-4d86-a721-2b84049e8c08 active.
+
+Final restart session 76822eb7-9aa6-4d86-a721-2b84049e8c08 exited 0: installed RPC 8/8, RPC ASan/UBSan 41/41 (leaks off), neutral 26/26, actual/negative architecture, profile rejection and diff check PASS. Main journal baseline 48828315309 PASS; security 48828315687 FAIL solely provenance, all three diagnostics PASS. Local qualification complete. No actual storage durability or live submission; hosted baseline/formatting pending.

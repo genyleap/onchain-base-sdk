@@ -356,4 +356,46 @@ private:
     std::shared_ptr<Pending> m_pending{};
 };
 
+/**
+ * @brief Read-only restart observation from an authenticated recovery record.
+ * @note Owns only passive identity, not signed wire or approval. Same serialized
+ * progress and transport lifetime contract as ReconciliationSession. The caller
+ * authenticates the persisted record; its checksum alone does not prove provenance.
+ * No dispatch authority, retry decision, or tracker reconstruction is returned.
+ */
+class RecoveryObservationSession final {
+public:
+    RecoveryObservationSession(
+        onchain::rpc::client::Client& client,
+        const signing::RecoveryRecord& record,
+        const signing::BlockObservation& nonceBlock,
+        transport::Options options) noexcept;
+
+    RecoveryObservationSession(const RecoveryObservationSession&) = delete;
+    auto operator=(const RecoveryObservationSession&) -> RecoveryObservationSession& = delete;
+
+    [[nodiscard]] auto advance()
+        -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>;
+
+    [[nodiscard]] auto phase() const noexcept -> ObservationPhase;
+
+private:
+    struct Pending final {
+        std::optional<onchain::rpc::client::Result> result;
+    };
+
+    [[nodiscard]] auto dispatch(
+        std::string_view method,
+        std::string_view params,
+        ObservationPhase phase) -> std::expected<void, ObservationFailure>;
+
+    onchain::rpc::client::Client& m_client;
+    signing::RecoveryIdentity m_identity;
+    signing::BlockObservation m_nonceBlock;
+    transport::Options m_options;
+    std::optional<signing::ReceiptObservation> m_receipt{};
+    ObservationPhase m_phase{ObservationPhase::Ready};
+    std::shared_ptr<Pending> m_pending{};
+};
+
 }

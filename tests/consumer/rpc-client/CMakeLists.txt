@@ -18,3 +18,4 @@ set_target_properties(transaction_rpc_consumer PROPERTIES CXX_EXTENSIONS OFF CXX
 add_test(NAME installed.transaction.rpc.simulation COMMAND transaction_rpc_consumer)
 add_test(NAME installed.transaction.rpc.submission COMMAND transaction_rpc_consumer --submission)
 add_test(NAME installed.transaction.rpc.observations COMMAND transaction_rpc_consumer --observations)
+add_test(NAME installed.transaction.rpc.restart COMMAND transaction_rpc_consumer --restart)

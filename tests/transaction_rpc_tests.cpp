@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -971,6 +972,128 @@ int observationsTest(
     return signer.calls == 1 ? 0 : 67;
 }
 
+int restartTest(
+    const UInt256& chain, const UInt256& wrongChain,
+    const Address& sender, const signing::BlockObservation& block)
+{
+    using simulation::RecoveryObservationSession;
+    using simulation::ObservationError;
+    using simulation::ObservationPhase;
+    static_assert(!std::is_copy_constructible_v<RecoveryObservationSession>);
+    static_assert(!std::is_constructible_v<signing::SignedTransaction, signing::RecoveryRecord>);
+    // Standalone persisted v1 bytes, with a synthetic checksum provider.
+    // No signer, approval, prepared transaction or signed envelope in this path.
+    signing::RecoveryRecord::Bytes bytes{};
+    constexpr std::array<std::uint8_t, 5> header{0x4f, 0x42, 0x54, 0x58, 1};
+    std::ranges::copy(header, bytes.begin());
+    std::ranges::copy(chain.bytes(), bytes.begin() + 5);
+    std::ranges::copy(sender.bytes(), bytes.begin() + 37);
+    bytes[64] = 7;
+    std::ranges::copy(block.hash.bytes(), bytes.begin() + 65);
+    const FixtureHash checksum;
+    auto decoded = signing::RecoveryRecord::decode(bytes, checksum);
+    if (!decoded) {
+        return 100;
+    }
+    const auto identity = decoded->identity();
+    const auto expectedHash = identity.hash.value.toHex();
+    const auto expectedSender = identity.sender.toHex();
+    const auto nonceBlockReply = std::string{R"({"number":"0x2a","hash":")"} +
+        block.hash.toHex() + "\"}";
+    const auto receiptReply = std::string{R"({"transactionHash":")"} +
+        expectedHash + R"(","from":")" + expectedSender +
+        R"(","blockNumber":"0x2a","blockHash":")" + block.hash.toHex() + R"(","status":"0x1"})";
+    const auto nonceRequest = [&](std::string_view id) {
+        return std::string{R"({"jsonrpc":"2.0","id":")"} + std::string{id} +
+            R"(","method":"eth_getTransactionCount","params":[")" + expectedSender +
+            R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}]})";
+    };
+    const auto hasError = [](const auto& result, auto error) {
+        return !result && std::holds_alternative<decltype(error)>(result.error()) &&
+            std::get<decltype(error)>(result.error()) == error;
+    };
+    for (const bool included : {false, true}) {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        // The session owns its identity independently of record lifetime.
+        const auto makeSession = [&] {
+            const auto record = signing::RecoveryRecord::decode(bytes, checksum);
+            return std::make_unique<RecoveryObservationSession>(rpc, *record, block, controls());
+        };
+        const auto session = makeSession();
+        if (!session->advance() || !backend.finish(response(1, R"("0x14a34")")) ||
+            !session->advance() || backend.requests.size() != 2 ||
+            backend.requests[1] != std::string{
+                R"({"jsonrpc":"2.0","id":"2","method":"eth_getTransactionReceipt","params":[")"} +
+                expectedHash + R"("]})" ||
+            !backend.finish(response(2, included ? receiptReply : "null")) ||
+            !session->advance() || !backend.finish(response(3, nonceBlockReply)) ||
+            !session->advance()) {
+            return 101;
+        }
+        if (included && (!backend.finish(response(4, nonceBlockReply)) || !session->advance())) {
+            return 102;
+        }
+        const auto id = included ? 5U : 4U;
+        if (backend.requests.size() != id ||
+            backend.requests.back() != nonceRequest(included ? "5" : "4") ||
+            !backend.finish(response(id, R"("0x8")"))) {
+            return 103;
+        }
+        const auto result = session->advance();
+        if (!result || !*result || (**result).hash.value != identity.hash.value ||
+            (**result).sender != sender || (**result).transactionNonce != 7 ||
+            (**result).accountNonce != 8 || (**result).nonceBlock != block ||
+            (**result).receipt.has_value() != included ||
+            (included && ((**result).receipt->block != block ||
+                (**result).receipt->outcome != signing::ReceiptOutcome::Succeeded)) ||
+            session->phase() != ObservationPhase::Complete ||
+            !hasError(session->advance(), ObservationError::InvalidState)) {
+            return 104;
+        }
+        for (const auto& request : backend.requests) {
+            if (request.find("eth_send") != std::string::npos) {
+                return 105;
+            }
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        auto wrongBlock = block;
+        wrongBlock.chainId = wrongChain;
+        RecoveryObservationSession session{rpc, *decoded, wrongBlock, controls()};
+        if (!hasError(session.advance(), ObservationError::ChainMismatch) ||
+            !backend.requests.empty()) {
+            return 106;
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        RecoveryObservationSession session{rpc, *decoded, block, controls()};
+        if (!session.advance() || !backend.finish(response(1, R"("0x2105")")) ||
+            !hasError(session.advance(), ObservationError::ChainMismatch) ||
+            backend.requests.size() != 1) {
+            return 107;
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        {
+            RecoveryObservationSession session{rpc, *decoded, block, controls()};
+            if (!session.advance()) {
+                return 108;
+            }
+        }
+        if (!backend.finish(response(1, R"("0x14a34")")) || backend.requests.size() != 1) {
+            return 109;
+        }
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -991,6 +1114,10 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view{argv[1]} == "--observations") {
         const signing::BlockObservation block{.chainId = *chain, .number = 42, .hash = *hash};
         return observationsTest(*chain, *wrongChain, block);
+    }
+    if (argc == 2 && std::string_view{argv[1]} == "--restart") {
+        const signing::BlockObservation block{.chainId = *chain, .number = 42, .hash = *hash};
+        return restartTest(*chain, *wrongChain, *sender, block);
     }
     if (argc != 1) {
         return 49;
