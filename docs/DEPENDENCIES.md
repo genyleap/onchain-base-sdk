@@ -64,3 +64,22 @@ Authenticated read-only GitHub REST tag-object queries returned verified=true, r
 Rebuilt both C libraries in separate RelWithDebInfo static PIC build trees using Clang 23.1.6 and -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer". Same provider versions/options as above, except secp upstream tests disabled for this isolated instrumented archive (129/129 prior Release tests retained as separate evidence) and -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined". Installed into build/secp256k1-sanitized-prefix and build/ethash-sanitized-prefix. Observed compile flags in Ninja for all three secp C units and the Keccak C unit. No claim that inline assembly is instrumented or the external full suites ran under sanitizers. All 21 SDK tests passed with these instrumented archives; fuzz harnesses also linked them. No redistribution or production approval.
 
 LeakSanitizer probe failed with five 10-second timeouts; diagnostic explicitly says ptrace appears blocked (seccomp possible), child signal 31. Do not loosen sandbox/ptrace policy to manufacture a pass. Repeat on an authorized compatible runner.
+
+## Pinned upstream Keccak vector replay (2026-12-11)
+
+The host has no GoogleTest headers or default CMake package. Rather than enable upstream Hunter dependency fetching, the independent test-only project tests/providers/upstream-keccak extracts the original 167 length-indexed Keccak-256/512 vector pairs from the clean pinned ethash checkout. The extractor verifies the exact commit and clean status, vector count/order and payload length; generated data stays in the ignored build tree, with upstream attribution. It does not modify the upstream source. The replay checks the installed SDK adapter and native 256/512 digests at eight byte offsets from an explicitly aligned buffer, plus native null-input and fixed-size entry point checks. It is not the original GoogleTest suite and does not exercise PoW or unrelated Ethash functionality.
+
+```sh
+cmake --install build/p01-full-sanitizer --prefix "$PWD/build/p01-full-sanitizer-prefix"
+cmake -S tests/providers/upstream-keccak -B build/p01-upstream-keccak -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 \
+  -DETHASH_SOURCE="$PWD/build/ethash-v1.1.0" \
+  -DCMAKE_PREFIX_PATH="$PWD/build/p01-full-sanitizer-prefix" \
+  -DOnchainBaseSdk_KECCAK_PREFIX="$PWD/build/ethash-sanitized-prefix" \
+  -DREPLAY_SANITIZERS=ON
+cmake --build build/p01-upstream-keccak --parallel 2
+cmake -E env ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+  ctest --test-dir build/p01-upstream-keccak --timeout 30 -V --no-tests=error
+```
+
+Observed 4,012/4,012 checks and CTest 1/1 with instrumented SDK and native C archive. No new production dependency, automatic download, or system install. Independent source authenticity and leak qualification remain open; upstream full suite remains not run.
