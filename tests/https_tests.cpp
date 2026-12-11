@@ -289,6 +289,52 @@ int lifecycleTest(const std::filesystem::path& certificate)
     return 0;
 }
 
+int dnsTest(const std::filesystem::path& certificate)
+{
+    Observation cancelled{}, received{};
+    Fixture server{"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnull", certificate};
+    if (!server.good) {
+        return 50;
+    }
+    auto route = endpoint(server);
+    if (HttpsTransport::createResolved(route)) {
+        return 51;
+    }
+    route.address.clear();
+    if (HttpsTransport::create(route)) {
+        return 52;
+    }
+    auto client = HttpsTransport::createResolved(route);
+    auto value = request();
+    if (!client || !value || !(*client)->submit(*value, cancelled.callback()) ||
+        cancelled.calls != 0) {
+        return 53;
+    }
+
+    // Start the lookup, but do not progress a subsequent TCP connect.
+    (*client)->poll();
+    (*client)->cancel();
+    (*client)->poll();
+    if (!failed(cancelled, Error::Cancelled, Delivery::NotSent)) {
+        return 54;
+    }
+    const auto drainDeadline = Clock::now() + std::chrono::seconds{3};
+    while (!(*client)->idle() && Clock::now() < drainDeadline) {
+        (*client)->poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+    if (!(*client)->idle() || cancelled.calls != 1 || server.read ||
+        !(*client)->submit(*value, received.callback()) || !pump(server, **client, received)) {
+        return 55;
+    }
+    return received.calls == 1 && received.result && *received.result &&
+                   **received.result == "null" && server.read && (*client)->idle() &&
+                   server.request.get()[http::field::host] ==
+                       "localhost:" + std::to_string(server.port())
+               ? 0
+               : 56;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -312,6 +358,9 @@ int main(int argc, char** argv)
     }
     if (test == "lifecycle") {
         return lifecycleTest(certificate);
+    }
+    if (test == "dns") {
+        return dnsTest(certificate);
     }
     return 1;
 }

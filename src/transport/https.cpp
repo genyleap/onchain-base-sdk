@@ -1,6 +1,7 @@
 module;
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -44,7 +45,10 @@ constexpr std::size_t headerLimit{16 * 1024};
 
 constexpr std::size_t bufferLimit{64 * 1024};
 
+constexpr std::size_t maximumRoutes{16};
+
 enum class Stage {
+    Resolve,
     Connect,
     Handshake,
     Write,
@@ -92,6 +96,9 @@ struct Exchange final {
     http::response_parser<http::string_body> incoming;
     beast::flat_buffer buffer{bufferLimit};
     Stage stage{Stage::Connect};
+    std::array<tcp::endpoint, maximumRoutes> routes{};
+    std::size_t routeCount{};
+    std::size_t routeIndex{};
     Delivery delivery{Delivery::NotSent};
     bool pending{};
     std::optional<Result> result{};
@@ -200,14 +207,25 @@ struct Exchange final {
         }
     }
 
-    void start(const tcp::endpoint& destination)
+    void start()
     {
         pending = true;
         switch (stage) {
+        case Stage::Resolve:
+            pending = false;
+            break;
         case Stage::Connect:
-            stream.next_layer().async_connect(destination, [this](error_code error) noexcept {
-                advance(error, Stage::Handshake, Error::IoFailure);
-            });
+            stream.next_layer().async_connect(
+                routes[routeIndex], [this](error_code error) noexcept {
+                    if (error && !result && request.check(Clock::now()) &&
+                        routeIndex + 1 < routeCount) {
+                        closeSocket();
+                        ++routeIndex;
+                        pending = false;
+                        return;
+                    }
+                    advance(error, Stage::Handshake, Error::IoFailure);
+                });
             break;
         case Stage::Handshake:
             stream.async_handshake(ssl::stream_base::client, [this](error_code error) noexcept {
@@ -243,14 +261,69 @@ struct Exchange final {
 
 struct HttpsTransport::Impl final {
     HttpsEndpoint endpoint;
-    tcp::endpoint destination;
+    std::optional<tcp::endpoint> destination;
     net::io_context io{};
     ssl::context context{ssl::context::tls_client};
+    std::optional<tcp::resolver> resolver{};
     std::unique_ptr<Exchange> exchange{};
+    bool resolving{};
     bool closing{};
 
-    Impl(HttpsEndpoint value, tcp::endpoint route) : endpoint(std::move(value)), destination(route)
+    Impl(HttpsEndpoint value, std::optional<tcp::endpoint> route)
+        : endpoint(std::move(value)), destination(route)
     {
+        if (!destination) {
+            resolver.emplace(io);
+        }
+    }
+
+    void startResolve()
+    {
+        if (!resolver) {
+            resolver.emplace(io);
+        }
+        resolving = true;
+        resolver->async_resolve(
+            endpoint.hostname,
+            std::to_string(endpoint.port),
+            tcp::resolver::numeric_service,
+            [this](error_code error, tcp::resolver::results_type results) noexcept {
+                resolving = false;
+                if (!exchange || exchange->result) {
+                    return;
+                }
+                if (const auto valid = exchange->request.check(Clock::now()); !valid) {
+                    exchange->fail(valid.error());
+                    return;
+                }
+                if (error || results.empty()) {
+                    exchange->fail(Error::IoFailure);
+                    return;
+                }
+                if (results.size() > maximumRoutes) {
+                    exchange->fail(Error::SizeLimit);
+                    return;
+                }
+                for (const auto& entry : results) {
+                    const auto route = entry.endpoint();
+                    const auto end = exchange->routes.begin() +
+                                     static_cast<std::ptrdiff_t>(exchange->routeCount);
+                    if (std::find(exchange->routes.begin(), end, route) == end) {
+                        exchange->routes[exchange->routeCount++] = route;
+                    }
+                }
+                exchange->stage = Stage::Connect;
+            });
+    }
+
+    void cancelResolve() noexcept
+    {
+        if (resolving) {
+            // Destruction cancels outstanding resolver operations without creating
+            // a new cancellation token in this noexcept path. The handler owns no
+            // Exchange reference; the provider may still finish the system lookup.
+            resolver.reset();
+        }
     }
 };
 
@@ -274,19 +347,34 @@ HttpsTransport::~HttpsTransport()
 auto HttpsTransport::create(HttpsEndpoint endpoint)
     -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
 {
-    if (endpoint.address.empty() || endpoint.address.size() > 64 ||
+    return createImpl(std::move(endpoint), false);
+}
+
+auto HttpsTransport::createResolved(HttpsEndpoint endpoint)
+    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+{
+    return createImpl(std::move(endpoint), true);
+}
+
+auto HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
+    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+{
+    if (endpoint.address.empty() != resolve || endpoint.address.size() > 64 ||
         endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||
         !validHostname(endpoint.hostname) || !validTarget(endpoint.target) ||
         endpoint.caFile.find('\0') != std::string::npos) {
         return std::unexpected{HttpsError::InvalidEndpoint};
     }
     error_code error{};
-    const auto address = net::ip::make_address(endpoint.address, error);
-    if (error) {
-        return std::unexpected{HttpsError::InvalidEndpoint};
+    std::optional<tcp::endpoint> route{};
+    if (!resolve) {
+        const auto address = net::ip::make_address(endpoint.address, error);
+        if (error) {
+            return std::unexpected{HttpsError::InvalidEndpoint};
+        }
+        route.emplace(address, endpoint.port);
     }
-    const auto port = endpoint.port;
-    auto impl = std::make_unique<Impl>(std::move(endpoint), tcp::endpoint{address, port});
+    auto impl = std::make_unique<Impl>(std::move(endpoint), route);
     if (SSL_CTX_set_min_proto_version(impl->context.native_handle(), TLS1_2_VERSION) != 1) {
         return std::unexpected{HttpsError::TrustConfiguration};
     }
@@ -313,7 +401,7 @@ auto HttpsTransport::submit(Request request, Completion completion) -> std::expe
     if (const auto valid = request.check(Clock::now()); !valid) {
         return std::unexpected{valid.error()};
     }
-    if (m_impl->closing || m_impl->exchange) {
+    if (m_impl->closing || m_impl->exchange || m_impl->resolving) {
         return std::unexpected{Error::Unavailable};
     }
     auto exchange = std::make_unique<Exchange>(
@@ -324,6 +412,12 @@ auto HttpsTransport::submit(Request request, Completion completion) -> std::expe
     if (SSL_set_tlsext_host_name(handle, host) != 1 || SSL_set1_host(handle, host) != 1) {
         return std::unexpected{Error::TlsFailure};
     }
+    if (m_impl->destination) {
+        exchange->routes[0] = *m_impl->destination;
+        exchange->routeCount = 1;
+    } else {
+        exchange->stage = Stage::Resolve;
+    }
     m_impl->exchange = std::move(exchange);
     return {};
 }
@@ -331,17 +425,27 @@ auto HttpsTransport::submit(Request request, Completion completion) -> std::expe
 void HttpsTransport::poll() noexcept
 {
     if (!m_impl->exchange) {
+        if (m_impl->resolving) {
+            m_impl->io.restart();
+            m_impl->io.poll();
+        }
         return;
     }
     auto& exchange = *m_impl->exchange;
     if (const auto valid = exchange.request.check(Clock::now()); !valid) {
         exchange.fail(valid.error());
+        m_impl->cancelResolve();
     }
-    if (!exchange.result && !exchange.pending) {
+    if (!exchange.result && !exchange.pending && !m_impl->resolving) {
         try {
-            exchange.start(m_impl->destination);
+            if (exchange.stage == Stage::Resolve) {
+                m_impl->startResolve();
+            } else {
+                exchange.start();
+            }
         } catch (...) {
             exchange.pending = false;
+            m_impl->resolving = false;
             exchange.fail(Error::IoFailure);
         }
     }
@@ -361,12 +465,13 @@ void HttpsTransport::cancel() noexcept
 {
     if (m_impl->exchange) {
         m_impl->exchange->fail(Error::Cancelled);
+        m_impl->cancelResolve();
     }
 }
 
 bool HttpsTransport::idle() const noexcept
 {
-    return !m_impl->exchange;
+    return !m_impl->exchange && !m_impl->resolving;
 }
 
 }
