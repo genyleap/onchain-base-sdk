@@ -25,7 +25,15 @@
       "license": "MIT",
       "scope": "ECDSA verification and recovery candidate",
       "status": "candidate",
-      "releaseDate": "2026-08-03"
+      "releaseDate": "2026-08-03",
+      "hostedTagVerification": {
+        "source": "GitHub REST Git tag verification",
+        "observed": "2026-12-11",
+        "verified": true,
+        "reason": "valid",
+        "verifiedAt": "2026-08-03T21:56:59Z",
+        "localIndependentVerification": false
+      }
     },
     {
       "name": "ethash::keccak",
@@ -38,7 +46,15 @@
       "scope": "Experimental standalone Keccak-256 alternative; no proof-of-work library",
       "status": "candidate",
       "tagDate": "2025-02-13",
-      "provenance": "Git verify-tag: missing trusted public key, signer fingerprint 99F3A1AAEDC023D324471CC97A0C037434FE77EF"
+      "provenance": "Git verify-tag: missing trusted public key, signer fingerprint 99F3A1AAEDC023D324471CC97A0C037434FE77EF",
+      "hostedTagVerification": {
+        "source": "GitHub REST Git tag verification",
+        "observed": "2026-12-11",
+        "verified": true,
+        "reason": "valid",
+        "verifiedAt": "2025-02-13T16:25:09Z",
+        "localIndependentVerification": false
+      }
     }
   ]
 }

@@ -56,3 +56,11 @@ cmake --install build/ethash-v1.1.0-build --prefix "$PWD/build/ethash-v1.1.0-pre
 ```
 
 Both candidate adapters are opt-in via explicit package prefixes, not production-approved or automatically selected. Their source/binaries are not included in the SDK repository. Complete attribution/notices and provenance/security review before redistribution.
+
+## Hosted tag verification and instrumented builds (2026-12-11)
+
+Authenticated read-only GitHub REST tag-object queries returned verified=true, reason=valid for libsecp256k1 tag object 18f07c42218765cd46148d74d9fe575795f56dce (verified_at 2026-08-03T21:56:59Z) and ethash tag object a21b7f86a16d5d98a49ba26d221b5a2b00c729e3 (verified_at 2025-02-13T16:25:09Z). Both local source checkouts remained clean at the pinned peeled commits. These are hosted verification assertions, not independently reproduced GPG signature checks. The missing trusted keys and restricted GPG execution remain unresolved; no key import, permission change, or fallback source approval. Providers remain experimental.
+
+Rebuilt both C libraries in separate RelWithDebInfo static PIC build trees using Clang 23.1.6 and -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer". Same provider versions/options as above, except secp upstream tests disabled for this isolated instrumented archive (129/129 prior Release tests retained as separate evidence) and -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined". Installed into build/secp256k1-sanitized-prefix and build/ethash-sanitized-prefix. Observed compile flags in Ninja for all three secp C units and the Keccak C unit. No claim that inline assembly is instrumented or the external full suites ran under sanitizers. All 21 SDK tests passed with these instrumented archives; fuzz harnesses also linked them. No redistribution or production approval.
+
+LeakSanitizer probe failed with five 10-second timeouts; diagnostic explicitly says ptrace appears blocked (seccomp possible), child signal 31. Do not loosen sandbox/ptrace policy to manufacture a pass. Repeat on an authorized compatible runner.

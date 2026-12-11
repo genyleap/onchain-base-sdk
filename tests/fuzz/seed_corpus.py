@@ -1,0 +1,55 @@
+"""Create deterministic public seed inputs in a caller-selected build directory."""
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+
+
+def word(value):
+    return value.to_bytes(32, "big")
+
+
+def seeds(name, values):
+    directory = root / name
+    directory.mkdir(parents=True, exist_ok=True)
+    for index, value in enumerate(values):
+        (directory / f"seed-{index:02}").write_bytes(value)
+
+
+seeds("rlp", [
+    b"\x80", b"\x00", b"\x7f", b"\x81\x80", b"\xc0",
+    bytes.fromhex("c7c0c5c0c3c0c1c0"), b"\xb8\x38" + bytes(56),
+    b"\xf8\x38" + b"\x80" * 56, bytes.fromhex("b90038"), b"\xc1\xb8",
+])
+
+# (bool, bytes, uint256), (int8, string, bytes3), and
+# (bytes, (uint16,string)[], bool[2]) with one array element.
+flat = word(1) + word(96) + word(256) + word(3) + b"abc" + bytes(29)
+scalar = word((1 << 256) - 1) + word(96) + b"abc" + bytes(29) + word(2) + b"\xc3\xa9" + bytes(30)
+aggregate = (word(128) + word(192) + word(1) + word(0) +
+             word(2) + b"ab" + bytes(30) +
+             word(1) + word(32) + word(42) + word(64) +
+             word(1) + b"x" + bytes(31))
+seeds("abi", [
+    flat, scalar, aggregate, flat[:-1], aggregate[:-1],
+    word(2) + flat[32:], b"\x00\x00\x08" + word(255),
+    b"\x01\x00\x08" + word((1 << 256) - 128),
+    b"\x06\x00\x00" + word(32) + word(2) + b"\xc0\x80" + bytes(30),
+    b"\xff\xff\xff" + word(0),
+])
+
+generator_x = bytes.fromhex("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")
+generator_y = bytes.fromhex("483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8")
+signature = generator_x * 2
+seeds("core", [
+    b"0x0", b"0x100", b"0x00", b"0x" + b"f" * 40, b"0x" + b"A" * 64,
+    b"0x" + b"f" * 65, bytes(64), b"\xff" * 64,
+    b"\x00" + signature, b"\x01" + signature,
+    b"\x04" + generator_x + generator_y,
+])
+seeds("crypto", [
+    b"abc", b"transfer(address,uint256)", bytes(135), bytes(136), bytes(137),
+    signature + b"\x00", signature + b"\x01",
+    word(5) + word(1) + b"\x00", bytes(65),
+])
+print(f"Seed corpora ready under {root}")

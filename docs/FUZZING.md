@@ -1,0 +1,27 @@
+# Bounded coverage-guided fuzz verification
+
+Separate Clang/libFuzzer project in tests/fuzz. No production API or main build target changes. The SDK sources and harnesses are compiled with fuzzer-no-link,address,undefined, then linked with fuzzer,address,undefined. Crypto harness requires both opt-in candidate providers. For the full diagnostic run, use the separately instrumented external C archives described in DEPENDENCIES.md. Native assembly and uninstrumented compiler/library paths are outside that guarantee; external archives have ASan/UBSan, not libFuzzer coverage instrumentation.
+
+```sh
+cmake -S tests/fuzz -B build/p01-fuzz -G Ninja \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 \
+  -DONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1=ON \
+  -DONCHAIN_SECP_PREFIX="$PWD/build/secp256k1-sanitized-prefix" \
+  -DONCHAIN_ENABLE_EXPERIMENTAL_KECCAK=ON \
+  -DONCHAIN_KECCAK_PREFIX="$PWD/build/ethash-sanitized-prefix"
+cmake --build build/p01-fuzz --parallel 2
+ctest --test-dir build/p01-fuzz -V --no-tests=error
+```
+
+The CTest seed fixture writes public, deterministic canonical/malformed corpus files into the build directory. Use a fresh build directory for a fresh campaign; repeated runs retain discovered corpus entries. Never place secret material in a fuzz corpus. Four harnesses exercise these properties:
+
+| Harness | Budget | Oracle |
+|---|---:|---|
+| RLP | 25,000 | Accepted wire input re-encodes identically; arbitrary bytes and bounded unsigned values round trip |
+| ABI | 25,000 | Accepted flat, scalar and aggregate encodings re-encode identically; malformed kind/width and arbitrary byte payloads |
+| Core | 25,000 | Canonical hex/quantity round trips; successful checked add/subtract inverse; signature/key wire shape |
+| Crypto | 5,000 | Actual digest, successful recovery compared against its recovered key, address slicing consistency |
+
+Input limit 4,096 bytes, seed 20261211, single input timeout 5 s, RSS 1,024 MiB, per-harness CTest timeout 120 s. Fuzz assertions use abort rather than assert disabled by NDEBUG. Canonical seeds include accepted nested ABI tuples and arrays, bad offset/width/UTF-8, RLP nesting, signature and hash boundaries. This is a bounded smoke campaign, not exhaustive coverage, an independent cryptographic proof, or a security audit. Coverage counters are libFuzzer counters, not source-line percentages. Larger wire boundaries are covered by existing unit tests; expanded schema fuzzing, differential reference oracles, longer campaigns and further platforms remain future work. SDK and external C sanitizers ran with leak detection disabled due documented runner failure. Do not interpret absent leaks from this run.
+
+SYN-013: private harness namespace aliases retain qualified call lookup; no exported declarations or new module ownership. Fuzz build has separate test-only graph and is not claimed to pass the main-build CMake/P1689 checker.
