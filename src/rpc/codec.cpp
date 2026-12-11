@@ -9,6 +9,7 @@ module;
 #include <limits>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -425,6 +426,38 @@ private:
     return Reply{std::move(remote)};
 }
 
+}
+
+auto projectStrings(const Success& result, std::span<const std::string_view> keys)
+    -> std::expected<std::vector<std::string>, Error>
+{
+    if (keys.size() > 16) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    const auto parsed = parse(result.json);
+    if (!parsed) {
+        return std::unexpected{parsed.error()};
+    }
+    if (parsed->kind != Kind::Object) {
+        return std::unexpected{Error::InvalidResult};
+    }
+    std::vector<std::string> output;
+    output.reserve(keys.size());
+    for (std::size_t index{}; index < keys.size(); ++index) {
+        const auto key = keys[index];
+        if (key.size() > maximumKeySize) {
+            return std::unexpected{Error::SizeLimit};
+        }
+        if (std::ranges::find(keys.first(index), key) != keys.first(index).end()) {
+            return std::unexpected{Error::InvalidResult};
+        }
+        const auto* member = field(*parsed, key);
+        if (!member || member->kind != Kind::String) {
+            return std::unexpected{Error::InvalidResult};
+        }
+        output.push_back(member->text);
+    }
+    return output;
 }
 
 auto encodeRequest(RequestId id, std::string_view method, std::string_view params)

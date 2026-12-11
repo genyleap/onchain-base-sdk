@@ -4,6 +4,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -42,7 +43,8 @@ enum class Error {
     CorrelationMismatch,
     InvalidRemoteError,
     InvalidResponseId,
-    InvalidNotification
+    InvalidNotification,
+    InvalidResult
 };
 
 /** @brief Owning JSON result, with exact numeric token spelling preserved. */
@@ -59,6 +61,15 @@ struct RemoteError final {
 
 /** @brief Either a correlated success or a correlated remote error. */
 using Reply = std::variant<Success, RemoteError>;
+
+/**
+ * @brief Extract required string-valued members of one result object in requested order.
+ * @note Reuses strict bounded parsing, including duplicate rejection at every depth.
+ * Maximum 16 distinct requested keys; no coercion or implicit missing values.
+ * Unknown members are validated and ignored. Returned strings are owned.
+ */
+[[nodiscard]] auto projectStrings(const Success& result, std::span<const std::string_view> keys)
+    -> std::expected<std::vector<std::string>, Error>;
 
 /** @brief SDK byte limit for decoded opaque subscription identifiers. */
 inline constexpr std::size_t maximumSubscriptionIdSize{256};

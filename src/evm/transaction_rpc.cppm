@@ -12,6 +12,7 @@ module;
 
 export module onchain.evm.transaction.rpc;
 
+import onchain.core;
 import onchain.evm.transaction.signing;
 import onchain.rpc.client;
 import onchain.rpc.codec;
@@ -192,6 +193,93 @@ private:
     signing::SubmissionTracker& m_tracker;
     transport::Options m_options;
     SubmissionPhase m_phase{SubmissionPhase::Ready};
+    std::shared_ptr<Pending> m_pending{};
+};
+
+/** @brief Read-only reconciliation failures. */
+enum class ObservationError {
+    InvalidState,
+    ChainMismatch,
+    InvalidChainReply,
+    InvalidReceipt,
+    HashMismatch,
+    SenderMismatch,
+    NoncanonicalReceipt,
+    InvalidBlockReply,
+    InvalidNonce
+};
+
+using ObservationFailure = std::variant<
+    ObservationError,
+    onchain::rpc::client::Failure,
+    onchain::rpc::codec::RemoteError,
+    onchain::rpc::codec::Error>;
+
+/**
+ * @brief Provider-attested observations, not proof of absence, finality or retry safety.
+ * @note A missing receipt does not imply non-delivery. Nonce is the account transaction
+ * count at nonceBlock; it does not identify the transaction that consumed a nonce.
+ */
+struct ReconciliationObservation final {
+    signing::TransactionHash hash;
+    core::Address sender;
+    std::uint64_t transactionNonce;
+    std::optional<signing::ReceiptObservation> receipt;
+    signing::BlockObservation nonceBlock;
+    std::uint64_t accountNonce;
+};
+
+enum class ObservationPhase {
+    Ready,
+    ChainPending,
+    ReceiptPending,
+    ReceiptBlockPending,
+    NonceBlockPending,
+    NoncePending,
+    Complete,
+    Failed
+};
+
+/**
+ * @brief Read-only receipt and block-pinned nonce observations for one signed identity.
+ * @note Same-thread caller-driven progress; Client/transport outlive the session.
+ * Checks chain, receipt hash/sender, receipt block and caller-selected nonce block
+ * against provider responses, then reads the nonce using requireCanonical.
+ * No tracker mutation, retry, write or independent canonicality proof. Observations
+ * span separate requests and may become stale or inconsistent during a reorg.
+ */
+class ReconciliationSession final {
+public:
+    ReconciliationSession(
+        onchain::rpc::client::Client& client,
+        const signing::SignedTransaction& transaction,
+        const signing::BlockObservation& nonceBlock,
+        transport::Options options) noexcept;
+
+    ReconciliationSession(const ReconciliationSession&) = delete;
+    auto operator=(const ReconciliationSession&) -> ReconciliationSession& = delete;
+
+    /** @brief Advance after transport drain; return the owning observation once. */
+    [[nodiscard]] auto advance()
+        -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>;
+
+    [[nodiscard]] auto phase() const noexcept -> ObservationPhase;
+
+private:
+    struct Pending final {
+        std::optional<onchain::rpc::client::Result> result;
+    };
+
+    [[nodiscard]] auto dispatch(
+        std::string_view method, std::string_view params, ObservationPhase phase)
+        -> std::expected<void, ObservationFailure>;
+
+    onchain::rpc::client::Client& m_client;
+    signing::SignedTransaction m_transaction;
+    signing::BlockObservation m_nonceBlock;
+    transport::Options m_options;
+    std::optional<signing::ReceiptObservation> m_receipt{};
+    ObservationPhase m_phase{ObservationPhase::Ready};
     std::shared_ptr<Pending> m_pending{};
 };
 

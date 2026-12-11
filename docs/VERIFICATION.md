@@ -371,3 +371,13 @@ Initial submission session cfa30c43-a4f6-494d-9020-bdc6c33bc27f exited 0: 37/37 
 Final submission verification eb077fe9-0ab1-40b1-82f5-e93eb296c5d3 exited 0: RPC 38/38 including independent submission test, installed RPC 6/6, RPC ASan/UBSan 38/38 (leaks off), neutral 26/26, actual graph PASS. Main Sepolia smoke baseline 48817592939 PASS; security 48817592941 FAIL solely provenance, all three diagnostics PASS. V3 local gate PASS. No live signing or submission, durable recovery, or production qualification. Hosted baseline/formatting pending.
 
 RPC submission candidate c44e1e0 run 48819023162: baseline 150102474698 PASS, formatting 150102474151 FAIL on transaction_rpc.cpp and transaction_rpc_tests.cpp. All twelve exact hosted formatting hunks applied; resulting blob prefixes ff28b68 and 48d3a59 match. No semantic change. Requalification pending.
+
+RPC submission 065464478ddf83b1a687095661040aeea707440e run 48819456668 baseline 150104023514 and formatting 150104022909 PASS; fast-forward main and exact remote HEAD confirmed. ADR-0029 accepted for bounded development.
+
+## 2026-12-11: read-only RPC reconciliation observations (pending delivery)
+
+Base 0654644. Strict bounded codec string projection and ReconciliationSession over immutable signed identity, chain check, receipt/hash/sender/status, block identity checks and EIP-1898 nonce query. Scripted transport only; passive observations, no tracker mutation, signer, broadcast or automatic retry. Initial session de186e04-6e33-4a25-8a22-bce1687f46c1 active. No new dependency.
+
+Initial observations session de186e04-6e33-4a25-8a22-bce1687f46c1 exited 0: RPC 40/40 (separate codec projection and reconciliation cases), lexical/actual graph and diff check PASS. Final sequential installed codec/client, RPC ASan/UBSan (leaks off), neutral and negative graph/profile session 880af51e-eea0-4c84-b745-81788d75b2a7 active. Explicit installed codec package directory avoids stale cached HTTPS prefix. Main submission baseline 48819736618 PASS; security diagnostics pending.
+
+Final observations session 880af51e-eea0-4c84-b745-81788d75b2a7 exited 0: installed codec 7/7, RPC client 7/7, RPC ASan/UBSan 40/40 (leaks off), neutral 26/26, actual/negative graph and profile rejection PASS. Main submission baseline 48819736618 PASS; security 48819736621 FAIL solely provenance, three diagnostic jobs PASS. Local qualification complete; hosted baseline/formatter pending. Observations remain passive; no live submission or durable recovery.

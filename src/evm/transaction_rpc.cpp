@@ -440,4 +440,230 @@ auto SubmissionSession::phase() const noexcept -> SubmissionPhase
     return m_phase;
 }
 
+namespace {
+
+auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
+{
+    const auto value = core::UInt256::fromQuantity(text);
+    if (!value) {
+        return std::nullopt;
+    }
+    const auto bytes = value->bytes();
+    if (std::ranges::any_of(std::span{bytes}.first<24>(), [](auto byte) { return byte != 0; })) {
+        return std::nullopt;
+    }
+    std::uint64_t result{};
+    for (const auto byte : std::span{bytes}.last<8>()) {
+        result = (result << 8U) | byte;
+    }
+    return result;
+}
+
+auto blockParams(const signing::BlockObservation& block) -> std::string
+{
+    return "[\"0x" + [&block] {
+        constexpr std::string_view digits{"0123456789abcdef"};
+        std::string result;
+        auto number = block.number;
+        do {
+            result.push_back(digits[number & 0xfU]);
+            number >>= 4U;
+        } while (number != 0);
+        std::ranges::reverse(result);
+        return result;
+    }() + "\",false]";
+}
+
+auto observedBlock(const codec::Success& reply, const core::UInt256& chain)
+    -> std::expected<signing::BlockObservation, ObservationFailure>
+{
+    constexpr std::array<std::string_view, 2> keys{"number", "hash"};
+    const auto fields = codec::projectStrings(reply, keys);
+    if (!fields) {
+        return std::unexpected{ObservationFailure{fields.error()}};
+    }
+    const auto height = quantity64((*fields)[0]);
+    const auto hash = core::Hash256::fromHex((*fields)[1]);
+    if (!height || !hash) {
+        return std::unexpected{ObservationFailure{ObservationError::InvalidBlockReply}};
+    }
+    return signing::BlockObservation{.chainId = chain, .number = *height, .hash = *hash};
+}
+
+auto observedReceipt(const codec::Success& reply, const signing::SignedTransaction& transaction)
+    -> std::expected<std::optional<signing::ReceiptObservation>, ObservationFailure>
+{
+    if (reply.json == "null") {
+        return std::nullopt;
+    }
+    constexpr std::array<std::string_view, 5> keys{
+        "transactionHash", "from", "blockNumber", "blockHash", "status"};
+    const auto fields = codec::projectStrings(reply, keys);
+    if (!fields) {
+        return std::unexpected{ObservationFailure{fields.error()}};
+    }
+    const auto hash = core::Hash256::fromHex((*fields)[0]);
+    const auto sender = core::Address::fromHex((*fields)[1]);
+    const auto height = quantity64((*fields)[2]);
+    const auto blockHash = core::Hash256::fromHex((*fields)[3]);
+    const auto status = (*fields)[4];
+    if (!hash || !sender || !height || !blockHash || (status != "0x0" && status != "0x1")) {
+        return std::unexpected{ObservationFailure{ObservationError::InvalidReceipt}};
+    }
+    const auto prepared = transaction.verifiedSignature().approval().prepared();
+    if (*hash != transaction.hash().value) {
+        return std::unexpected{ObservationFailure{ObservationError::HashMismatch}};
+    }
+    if (*sender != prepared.expectedSigner()) {
+        return std::unexpected{ObservationFailure{ObservationError::SenderMismatch}};
+    }
+    return signing::ReceiptObservation{
+        .hash = transaction.hash(),
+        .block = {.chainId = prepared.chainId(), .number = *height, .hash = *blockHash},
+        .outcome = status == "0x1" ? signing::ReceiptOutcome::Succeeded
+                                   : signing::ReceiptOutcome::Reverted};
+}
+
+}
+
+ReconciliationSession::ReconciliationSession(
+    client::Client& client,
+    const signing::SignedTransaction& transaction,
+    const signing::BlockObservation& nonceBlock,
+    transport::Options options) noexcept
+    : m_client{client}, m_transaction{transaction}, m_nonceBlock{nonceBlock}, m_options{options}
+{
+}
+
+auto ReconciliationSession::dispatch(
+    std::string_view method, std::string_view params, ObservationPhase phase)
+    -> std::expected<void, ObservationFailure>
+{
+    m_phase = ObservationPhase::Failed;
+    auto pending = std::make_shared<Pending>();
+    static_assert(std::is_nothrow_move_constructible_v<client::Result>);
+    const auto accepted = m_client.submit(
+        method, params, m_options, [pending](client::Result result) noexcept {
+            pending->result.emplace(std::move(result));
+        });
+    if (!accepted) {
+        return std::unexpected{ObservationFailure{accepted.error()}};
+    }
+    m_pending = std::move(pending);
+    m_phase = phase;
+    return {};
+}
+
+auto ReconciliationSession::advance()
+    -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>
+{
+    const auto prepared = m_transaction.verifiedSignature().approval().prepared();
+    if (m_phase == ObservationPhase::Ready) {
+        if (m_nonceBlock.chainId != prepared.chainId()) {
+            m_phase = ObservationPhase::Failed;
+            return std::unexpected{ObservationFailure{ObservationError::ChainMismatch}};
+        }
+        if (const auto sent = dispatch("eth_chainId", "[]", ObservationPhase::ChainPending); !sent) {
+            return std::unexpected{sent.error()};
+        }
+        return std::nullopt;
+    }
+    if (m_phase == ObservationPhase::Complete || m_phase == ObservationPhase::Failed) {
+        return std::unexpected{ObservationFailure{ObservationError::InvalidState}};
+    }
+    if (!m_pending->result) {
+        return std::nullopt;
+    }
+    const auto phase = std::exchange(m_phase, ObservationPhase::Failed);
+    auto result = std::move(*m_pending->result);
+    m_pending.reset();
+    if (!result) {
+        return std::unexpected{ObservationFailure{std::move(result.error())}};
+    }
+    if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
+        return std::unexpected{ObservationFailure{std::move(*remote)}};
+    }
+    const auto& reply = std::get<codec::Success>(*result);
+    const auto next = [this](std::string_view method, std::string_view params, ObservationPhase stage)
+        -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure> {
+        if (const auto sent = dispatch(method, params, stage); !sent) {
+            return std::unexpected{sent.error()};
+        }
+        return std::nullopt;
+    };
+    if (phase == ObservationPhase::ChainPending) {
+        const auto text = stringResult(reply.json);
+        if (!text) {
+            return std::unexpected{ObservationFailure{ObservationError::InvalidChainReply}};
+        }
+        const auto chain = core::UInt256::fromQuantity(*text);
+        if (!chain) {
+            return std::unexpected{ObservationFailure{ObservationError::InvalidChainReply}};
+        }
+        if (*chain != prepared.chainId()) {
+            return std::unexpected{ObservationFailure{ObservationError::ChainMismatch}};
+        }
+        return next("eth_getTransactionReceipt", "[\"" + m_transaction.hash().value.toHex() + "\"]",
+            ObservationPhase::ReceiptPending);
+    }
+    if (phase == ObservationPhase::ReceiptPending) {
+        const auto receipt = observedReceipt(reply, m_transaction);
+        if (!receipt) {
+            return std::unexpected{receipt.error()};
+        }
+        m_receipt = *receipt;
+        if (m_receipt) {
+            return next("eth_getBlockByNumber", blockParams(m_receipt->block),
+                ObservationPhase::ReceiptBlockPending);
+        }
+        return next("eth_getBlockByNumber", blockParams(m_nonceBlock), ObservationPhase::NonceBlockPending);
+    }
+    if (phase == ObservationPhase::ReceiptBlockPending || phase == ObservationPhase::NonceBlockPending) {
+        const auto block = observedBlock(reply, prepared.chainId());
+        if (!block) {
+            return std::unexpected{block.error()};
+        }
+        if (phase == ObservationPhase::ReceiptBlockPending) {
+            if (*block != m_receipt->block) {
+                return std::unexpected{ObservationFailure{ObservationError::NoncanonicalReceipt}};
+            }
+            return next("eth_getBlockByNumber", blockParams(m_nonceBlock), ObservationPhase::NonceBlockPending);
+        }
+        if (*block != m_nonceBlock) {
+            return std::unexpected{ObservationFailure{ObservationError::InvalidBlockReply}};
+        }
+        const auto params = "[\"" + prepared.expectedSigner().toHex() +
+            R"(",{"blockHash":")" + m_nonceBlock.hash.toHex() + R"(","requireCanonical":true}])";
+        return next("eth_getTransactionCount", params, ObservationPhase::NoncePending);
+    }
+    const auto text = stringResult(reply.json);
+    const auto nonce = text ? quantity64(*text) : std::nullopt;
+    if (!nonce) {
+        return std::unexpected{ObservationFailure{ObservationError::InvalidNonce}};
+    }
+    const auto control = [this]() -> std::optional<transport::Error> {
+        if (m_options.cancellation.stop_requested()) {
+            return transport::Error::Cancelled;
+        }
+        if (transport::Clock::now() >= m_options.deadline) {
+            return transport::Error::DeadlineExceeded;
+        }
+        return std::nullopt;
+    }();
+    if (control) {
+        return std::unexpected{ObservationFailure{client::Failure{
+            .cause = *control, .delivery = transport::Delivery::ReplyReceived}}};
+    }
+    m_phase = ObservationPhase::Complete;
+    return ReconciliationObservation{
+        .hash = m_transaction.hash(), .sender = prepared.expectedSigner(),
+        .transactionNonce = m_transaction.nonce(), .receipt = m_receipt,
+        .nonceBlock = m_nonceBlock, .accountNonce = *nonce};
+}
+
+auto ReconciliationSession::phase() const noexcept -> ObservationPhase
+{
+    return m_phase;
+}
+
 }

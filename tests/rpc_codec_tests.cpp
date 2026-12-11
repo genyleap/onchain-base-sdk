@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <expected>
@@ -6,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 import onchain.rpc.codec;
 
@@ -116,6 +118,32 @@ int responseTest()
                    !std::get<rpc::RemoteError>(*absentData).data
                ? 0
                : 15;
+}
+
+int projectionTest()
+{
+    constexpr std::array<std::string_view, 2> keys{"hash", "number"};
+    const auto result = rpc::projectStrings(
+        rpc::Success{R"({"number":"0xffffffffffffffff","hash":"0xabc","other":{"n":18446744073709551616}})"}, keys);
+    if (!result || *result != std::vector<std::string>{"0xabc", "0xffffffffffffffff"}) {
+        return 70;
+    }
+    for (const std::string_view value : {"null", "[]", R"({"hash":"x"})",
+        R"({"hash":null,"number":"1"})", R"({"hash":"x","number":1})"}) {
+        if (!fails(rpc::projectStrings(rpc::Success{std::string{value}}, keys), Error::InvalidResult)) {
+            return 71;
+        }
+    }
+    constexpr std::array<std::string_view, 2> duplicate{"hash", "hash"};
+    if (!fails(rpc::projectStrings(rpc::Success{R"({"hash":"x"})"}, duplicate), Error::InvalidResult) ||
+        !fails(rpc::projectStrings(rpc::Success{R"({"hash":"x","number":"1","other":{"x":1,"x":2}})"}, keys), Error::DuplicateKey)) {
+        return 72;
+    }
+    const std::array<std::string_view, 17> tooMany{};
+    if (!fails(rpc::projectStrings(rpc::Success{"{}"}, tooMany), Error::SizeLimit)) {
+        return 73;
+    }
+    return 0;
 }
 
 int malformedTest()
@@ -436,6 +464,9 @@ int main(int argc, char** argv)
     }
     if (test == "response") {
         return responseTest();
+    }
+    if (test == "projection") {
+        return projectionTest();
     }
     if (test == "malformed") {
         return malformedTest();
