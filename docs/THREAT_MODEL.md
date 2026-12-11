@@ -11,4 +11,6 @@ Assets: transaction intent, chain identity, amounts, signing authority, private 
 | Supply chain | malicious or incompatible dependencies | pin versions/provenance, license/vulnerability review, qualified crypto, SBOM at release |
 | Integration | inadvertent Mainnet transfer | test-only development, explicit caller consent and network identity; no automatic send |
 
+HTTPS candidate boundary: verify the peer certificate and configured DNS identity before writing, no implicit redirects/proxies/retries, explicit caller-selected numeric route and trust file, TLS 1.2 minimum, bounded headers/body/staging buffer, no compression decode or EOF-delimited success, Unknown delivery after write initiation. Local loopback trust/limit/cancellation tests are development evidence only. Caller-pumped single-thread lifecycle, provider exceptional-resource failures, certificate policy/provenance, DNS integration, real external endpoint behavior and broader fault/reentrancy qualification remain open.
+
 Production security and external audit are NOT VERIFIED. No credentials, funds or live signing are needed for the initial baseline. Revisit before each new trust boundary.

@@ -171,13 +171,41 @@ def rpc_diagnostics(work, compiler, boost_prefix):
         "--timeout", "120", "--no-tests=error", env=env)
 
 
+def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
+    if not boost_prefix or not openssl_prefix:
+        raise SystemExit("HTTPS diagnostics require explicit installed provider prefixes")
+    options = ["-DONCHAIN_ENABLE_EXPERIMENTAL_HTTPS=ON",
+               f"-DONCHAIN_HTTPS_BOOST_PREFIX={boost_prefix}",
+               f"-DONCHAIN_HTTPS_OPENSSL_PREFIX={openssl_prefix}"]
+    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
+               UBSAN_OPTIONS="halt_on_error=1")
+    build, prefix = work / "sdk", work / "prefix"
+    configure(ROOT, build, compiler, *options, "-DONCHAIN_ENABLE_SANITIZERS=ON")
+    build_and_test(build, env)
+    run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
+        "--config", "Debug", "--profile", "https")
+    run(sys.executable, "tests/architecture_negative.py", build, "--profile", "https")
+    run("cmake", "--install", build, "--prefix", prefix)
+    run(sys.executable, "tests/https_profile_negative.py", build, prefix, compiler)
+    consumer = work / "https-consumer"
+    configure(ROOT / "tests/consumer/https", consumer, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}",
+              f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
+    build_and_test(consumer, env)
+    ordinary = work / "ordinary-consumer"
+    configure(ROOT / "tests/consumer", ordinary, compiler, f"-DCMAKE_PREFIX_PATH={prefix}")
+    build_and_test(ordinary, env)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc"])
+    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc", "https"])
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
     parser.add_argument("--boost-prefix", type=Path)
+    parser.add_argument("--openssl-prefix", type=Path)
     args = parser.parse_args()
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -191,5 +219,7 @@ if __name__ == "__main__":
         security(work, args.cxx, args.cc)
     elif args.mode == "rpc":
         rpc_diagnostics(work, args.cxx, args.boost_prefix)
+    elif args.mode == "https":
+        https_diagnostics(work, args.cxx, args.boost_prefix, args.openssl_prefix)
     else:
         provenance(work)

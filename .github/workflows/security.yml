@@ -42,3 +42,16 @@ jobs:
       run: sudo apt-get install -y libboost-json1.83-dev
     - name: Qualify optional RPC codec and asynchronous client
       run: python3 scripts/ci/run.py rpc --work build/ci-rpc --boost-prefix /usr
+  https-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      with:
+        persist-credentials: false
+    - name: Provision candidate C++26 toolchain
+      run: bash scripts/ci/setup-linux.sh
+    - name: Provision distribution network candidates on hosted runner
+      run: sudo apt-get install -y libboost1.83-dev libssl-dev
+    - name: Qualify HTTPS loopback, limits, trust and cancellation
+      run: python3 scripts/ci/run.py https --work build/ci-https --boost-prefix /usr --openssl-prefix /usr

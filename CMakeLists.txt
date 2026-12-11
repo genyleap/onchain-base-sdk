@@ -257,6 +257,49 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_compile_options(onchain_rpc_client PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
+option(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS "Build experimental polled HTTPS adapter" OFF)
+set(ONCHAIN_HTTPS_BOOST_PREFIX "" CACHE PATH "Explicit installed Boost 1.83.0 prefix")
+set(ONCHAIN_HTTPS_OPENSSL_PREFIX "" CACHE PATH "Explicit installed OpenSSL 3.0.13 prefix")
+if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
+    if(NOT IS_DIRECTORY "${ONCHAIN_HTTPS_BOOST_PREFIX}" OR
+       NOT IS_DIRECTORY "${ONCHAIN_HTTPS_OPENSSL_PREFIX}")
+        message(FATAL_ERROR "Experimental HTTPS requires explicit Boost and OpenSSL prefixes.")
+    endif()
+    find_package(Boost 1.83.0 EXACT CONFIG REQUIRED
+        PATHS "${ONCHAIN_HTTPS_BOOST_PREFIX}" NO_DEFAULT_PATH)
+    file(REAL_PATH "${ONCHAIN_HTTPS_BOOST_PREFIX}" httpsBoostPrefix)
+    foreach(configDirectory IN ITEMS Boost_DIR boost_headers_DIR)
+        file(REAL_PATH "${${configDirectory}}" httpsBoostConfig)
+        cmake_path(IS_PREFIX httpsBoostPrefix "${httpsBoostConfig}" NORMALIZE httpsBoostWithin)
+        if(NOT httpsBoostWithin)
+            message(FATAL_ERROR "HTTPS Boost config is outside the explicit prefix.")
+        endif()
+    endforeach()
+    set(OPENSSL_ROOT_DIR "${ONCHAIN_HTTPS_OPENSSL_PREFIX}")
+    find_package(OpenSSL 3.0.13 EXACT REQUIRED COMPONENTS SSL Crypto)
+    file(REAL_PATH "${ONCHAIN_HTTPS_OPENSSL_PREFIX}" httpsSslPrefix)
+    foreach(location IN ITEMS OPENSSL_INCLUDE_DIR OPENSSL_SSL_LIBRARY OPENSSL_CRYPTO_LIBRARY)
+        file(REAL_PATH "${${location}}" httpsSslLocation)
+        cmake_path(IS_PREFIX httpsSslPrefix "${httpsSslLocation}" NORMALIZE httpsSslWithin)
+        if(NOT httpsSslWithin)
+            message(FATAL_ERROR "HTTPS OpenSSL location is outside the explicit prefix.")
+        endif()
+    endforeach()
+    find_package(Threads REQUIRED)
+    add_library(onchain_https STATIC)
+    add_library(OnchainBaseSdk::Https ALIAS onchain_https)
+    target_compile_features(onchain_https PUBLIC cxx_std_26)
+    set_target_properties(onchain_https PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME Https)
+    target_sources(onchain_https
+        PUBLIC FILE_SET CXX_MODULES FILES src/transport/https.cppm
+        PRIVATE src/transport/https.cpp)
+    target_link_libraries(onchain_https PUBLIC OnchainBaseSdk::Transport
+        PRIVATE Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+    target_compile_options(onchain_https PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -302,6 +345,15 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         DESTINATION "${packageDirectory}"
         CXX_MODULES_DIRECTORY rpc-modules)
 endif()
+if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
+    install(TARGETS onchain_https EXPORT OnchainBaseSdkHttpsTargets
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
+    install(EXPORT OnchainBaseSdkHttpsTargets
+        NAMESPACE OnchainBaseSdk::
+        DESTINATION "${packageDirectory}"
+        CXX_MODULES_DIRECTORY https-modules)
+endif()
 configure_package_config_file(
     cmake/OnchainBaseSdkConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
@@ -332,6 +384,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
+        target_compile_options(onchain_https PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_https INTERFACE -fsanitize=address,undefined)
+    endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         target_compile_options(onchain_rpc_codec PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_rpc_codec INTERFACE -fsanitize=address,undefined)
@@ -446,6 +502,21 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS deferred failures controls lifecycle)
             add_test(NAME rpc.client.${case} COMMAND onchain_rpc_client_tests ${case})
+        endforeach()
+    endif()
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
+        add_executable(onchain_https_tests tests/https_tests.cpp)
+        target_link_libraries(onchain_https_tests PRIVATE OnchainBaseSdk::Https OnchainBaseSdk::Transport
+            Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+        set_target_properties(onchain_https_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_https_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_https_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS success limits trust controls)
+            add_test(NAME https.${case} COMMAND onchain_https_tests ${case}
+                "${CMAKE_CURRENT_BINARY_DIR}/https-${case}-ca.pem")
+            set_tests_properties(https.${case} PROPERTIES TIMEOUT 15)
         endforeach()
     endif()
     add_executable(onchain_transport_tests tests/transport_tests.cpp)

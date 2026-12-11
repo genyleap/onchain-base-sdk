@@ -39,3 +39,7 @@ Commit 0db05bf028eeec366730c4010ca04cea0e61661c: baseline run 48756889206 passed
 ## RPC client hosted evidence
 
 Commit 7cc4e06030b3b571c70b5bb450e63ef14b40cf4b: baseline run 48762321745 succeeded; security run 48762321757 failed overall (provenance job 149905127611 failed), diagnostics 149905127147 and rpc-diagnostics 149905127654 succeeded. Observed RPC job logs: Clang 23.1.8, 30/30 leak-enabled SDK tests, codec 4/4 and client 4/4 installed tests, ordinary consumer 1/1, profile negatives and bounded RPC fuzz 2/2 including corpus setup (fuzz leak detection off). Independent signature and broader platform/security qualification remain open.
+
+## HTTPS candidate qualification
+
+The new https-diagnostics job provisions the distribution Boost 1.83 headers and OpenSSL development package on the disposable hosted Ubuntu runner, then invokes scripts/ci/run.py https --work build/ci-https --boost-prefix /usr --openssl-prefix /usr. Configure requires exact Boost 1.83.0 and OpenSSL 3.0.13 within the selected prefixes; different installed versions fail closed rather than silently changing the candidate. It covers leak-enabled SDK HTTPS loopback, certificate trust/hostname checks, limits and cancellation, actual/negative architecture, installed HTTPS and ordinary consumers and prefix/profile negative tests. System libraries are not separately instrumented. No live remote service or production credentials. New job not yet observed.
