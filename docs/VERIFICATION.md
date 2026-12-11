@@ -427,3 +427,5 @@ Base 55a1b7b. RecoveryObservationSession retains only decoded record identity, s
 Initial restart observation session fd5684e4-c6fe-4ba6-ae05-0cb5b51b0194 exited 0: RPC 41/41, lexical/actual graph and diff check PASS. Final sequential installed RPC, ASan/UBSan (leaks off), neutral and negative graph/profile session 76822eb7-9aa6-4d86-a721-2b84049e8c08 active.
 
 Final restart session 76822eb7-9aa6-4d86-a721-2b84049e8c08 exited 0: installed RPC 8/8, RPC ASan/UBSan 41/41 (leaks off), neutral 26/26, actual/negative architecture, profile rejection and diff check PASS. Main journal baseline 48828315309 PASS; security 48828315687 FAIL solely provenance, all three diagnostics PASS. Local qualification complete. No actual storage durability or live submission; hosted baseline/formatting pending.
+
+Restart candidate 0798b2f run 48830215485: baseline 150142264980 PASS, formatting 150142264210 FAIL. Applied all six exact hosted formatting hunks; resulting blob prefixes 3b9e4c0 and cc2490a match. No semantic edits. Requalification pending.

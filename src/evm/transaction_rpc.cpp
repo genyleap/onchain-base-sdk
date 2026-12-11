@@ -771,7 +771,12 @@ auto ReconciliationSession::advance()
     -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>
 {
     return advanceObservation(
-        signing::RecoveryRecord::capture(m_transaction).identity(), m_nonceBlock, m_options, m_receipt, m_phase, m_pending,
+        signing::RecoveryRecord::capture(m_transaction).identity(),
+        m_nonceBlock,
+        m_options,
+        m_receipt,
+        m_phase,
+        m_pending,
         [this](std::string_view method, std::string_view params, ObservationPhase phase) {
             return dispatch(method, params, phase);
         });
@@ -798,7 +803,12 @@ auto RecoveryObservationSession::advance()
     -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>
 {
     return advanceObservation(
-        m_identity, m_nonceBlock, m_options, m_receipt, m_phase, m_pending,
+        m_identity,
+        m_nonceBlock,
+        m_options,
+        m_receipt,
+        m_phase,
+        m_pending,
         [this](std::string_view method, std::string_view params, ObservationPhase phase) {
             return dispatch(method, params, phase);
         });

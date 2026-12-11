@@ -973,12 +973,14 @@ int observationsTest(
 }
 
 int restartTest(
-    const UInt256& chain, const UInt256& wrongChain,
-    const Address& sender, const signing::BlockObservation& block)
+    const UInt256& chain,
+    const UInt256& wrongChain,
+    const Address& sender,
+    const signing::BlockObservation& block)
 {
-    using simulation::RecoveryObservationSession;
     using simulation::ObservationError;
     using simulation::ObservationPhase;
+    using simulation::RecoveryObservationSession;
     static_assert(!std::is_copy_constructible_v<RecoveryObservationSession>);
     static_assert(!std::is_constructible_v<signing::SignedTransaction, signing::RecoveryRecord>);
     // Standalone persisted v1 bytes, with a synthetic checksum provider.
@@ -998,19 +1000,19 @@ int restartTest(
     const auto identity = decoded->identity();
     const auto expectedHash = identity.hash.value.toHex();
     const auto expectedSender = identity.sender.toHex();
-    const auto nonceBlockReply = std::string{R"({"number":"0x2a","hash":")"} +
-        block.hash.toHex() + "\"}";
-    const auto receiptReply = std::string{R"({"transactionHash":")"} +
-        expectedHash + R"(","from":")" + expectedSender +
+    const auto nonceBlockReply =
+        std::string{R"({"number":"0x2a","hash":")"} + block.hash.toHex() + "\"}";
+    const auto receiptReply =
+        std::string{R"({"transactionHash":")"} + expectedHash + R"(","from":")" + expectedSender +
         R"(","blockNumber":"0x2a","blockHash":")" + block.hash.toHex() + R"(","status":"0x1"})";
     const auto nonceRequest = [&](std::string_view id) {
         return std::string{R"({"jsonrpc":"2.0","id":")"} + std::string{id} +
-            R"(","method":"eth_getTransactionCount","params":[")" + expectedSender +
-            R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}]})";
+               R"(","method":"eth_getTransactionCount","params":[")" + expectedSender +
+               R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}]})";
     };
     const auto hasError = [](const auto& result, auto error) {
         return !result && std::holds_alternative<decltype(error)>(result.error()) &&
-            std::get<decltype(error)>(result.error()) == error;
+               std::get<decltype(error)>(result.error()) == error;
     };
     for (const bool included : {false, true}) {
         ScriptedTransport backend;
@@ -1023,12 +1025,12 @@ int restartTest(
         const auto session = makeSession();
         if (!session->advance() || !backend.finish(response(1, R"("0x14a34")")) ||
             !session->advance() || backend.requests.size() != 2 ||
-            backend.requests[1] != std::string{
-                R"({"jsonrpc":"2.0","id":"2","method":"eth_getTransactionReceipt","params":[")"} +
-                expectedHash + R"("]})" ||
-            !backend.finish(response(2, included ? receiptReply : "null")) ||
-            !session->advance() || !backend.finish(response(3, nonceBlockReply)) ||
-            !session->advance()) {
+            backend.requests[1] !=
+                std::string{
+                    R"({"jsonrpc":"2.0","id":"2","method":"eth_getTransactionReceipt","params":[")"} +
+                    expectedHash + R"("]})" ||
+            !backend.finish(response(2, included ? receiptReply : "null")) || !session->advance() ||
+            !backend.finish(response(3, nonceBlockReply)) || !session->advance()) {
             return 101;
         }
         if (included && (!backend.finish(response(4, nonceBlockReply)) || !session->advance())) {
@@ -1046,7 +1048,7 @@ int restartTest(
             (**result).accountNonce != 8 || (**result).nonceBlock != block ||
             (**result).receipt.has_value() != included ||
             (included && ((**result).receipt->block != block ||
-                (**result).receipt->outcome != signing::ReceiptOutcome::Succeeded)) ||
+                          (**result).receipt->outcome != signing::ReceiptOutcome::Succeeded)) ||
             session->phase() != ObservationPhase::Complete ||
             !hasError(session->advance(), ObservationError::InvalidState)) {
             return 104;
