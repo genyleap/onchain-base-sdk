@@ -385,8 +385,23 @@ int main()
     static_assert(!std::is_same_v<signing::TransactionHash, signing::SigningDigest>);
 
     const signing::SignedWire expectedWire{
-        0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
-        0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
+        0x02,
+        0xce,
+        0x01,
+        0x80,
+        0x80,
+        0x80,
+        0x01,
+        0x80,
+        0x80,
+        0x82,
+        0xab,
+        0xcd,
+        0xc0,
+        0x80,
+        0x01,
+        0x01};
+
     class EnvelopeHash final : public crypto::KeccakProvider {
     public:
         [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
@@ -399,8 +414,22 @@ int main()
             constexpr std::array<unsigned char, 13> unsignedBytes{
                 0x02, 0xcb, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0};
             constexpr std::array<unsigned char, 16> signedBytes{
-                0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
-                0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
+                0x02,
+                0xce,
+                0x01,
+                0x80,
+                0x80,
+                0x80,
+                0x01,
+                0x80,
+                0x80,
+                0x82,
+                0xab,
+                0xcd,
+                0xc0,
+                0x80,
+                0x01,
+                0x01};
             Hash256::Bytes hash{};
             if (std::ranges::equal(bytes, std::as_bytes(std::span{unsignedBytes}))) {
                 hash.back() = wrongDigest ? 0x44 : 0x42;
@@ -416,6 +445,7 @@ int main()
         int failAt{};
         bool wrongDigest{};
     };
+
     EnvelopeHash envelopeHash;
     const auto envelope = SignedTransaction::assemble(*verified, envelopeHash);
     Hash256::Bytes expectedHash{};
@@ -449,7 +479,8 @@ int main()
     secondFailure.failAt = 2;
     const auto invalidHash = SignedTransaction::assemble(*verified, secondFailure);
     if (invalidDigest || std::get_if<DigestProviderError>(&invalidDigest.error()) == nullptr ||
-        std::get<DigestProviderError>(invalidDigest.error()).cause != crypto::Error::ProviderFailure ||
+        std::get<DigestProviderError>(invalidDigest.error()).cause !=
+            crypto::Error::ProviderFailure ||
         invalidHash || std::get_if<EnvelopeHashError>(&invalidHash.error()) == nullptr ||
         std::get<EnvelopeHashError>(invalidHash.error()).cause != crypto::Error::ProviderFailure ||
         firstFailure.calls != 1 || secondFailure.calls != 2 || testSigner.calls != 4) {
@@ -457,13 +488,13 @@ int main()
     }
     const tx::Fields maximumNonceFields{
         .chainId = *chain, .nonce = std::numeric_limits<std::uint64_t>::max(), .gasLimit = 1};
-    const auto maximumNonce = signing::PreparedTransaction::capture(
-        *chain, maximumNonceFields, signer, verificationHash);
+    const auto maximumNonce =
+        signing::PreparedTransaction::capture(*chain, maximumNonceFields, signer, verificationHash);
     if (!maximumNonce) {
         return 30;
     }
-    const auto maximumEvidence = SimulationEvidence::record(
-        *maximumNonce, block, SimulationOutcome::Succeeded);
+    const auto maximumEvidence =
+        SimulationEvidence::record(*maximumNonce, block, SimulationOutcome::Succeeded);
     if (!maximumEvidence) {
         return 31;
     }
@@ -475,15 +506,15 @@ int main()
     TestSigner oddSigner{*maximumNonce};
     oddSigner.parity = 1;
     recovery.parity = 1;
-    const auto odd = VerifiedSignature::request(
-        *maximumApproval, block, oddSigner, verificationHash, recovery);
+    const auto odd =
+        VerifiedSignature::request(*maximumApproval, block, oddSigner, verificationHash, recovery);
     if (!odd) {
         return 33;
     }
     const auto oddEnvelope = SignedTransaction::assemble(*odd, verificationHash);
-    const signing::SignedWire oddWire{
-        0x02, 0xd4, 0x01, 0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-        0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0xc0, 0x01, 0x01, 0x01};
+    const signing::SignedWire oddWire{0x02, 0xd4, 0x01, 0x88, 0xff, 0xff, 0xff, 0xff,
+                                      0xff, 0xff, 0xff, 0xff, 0x80, 0x80, 0x01, 0x80,
+                                      0x80, 0x80, 0xc0, 0x01, 0x01, 0x01};
     if (!oddEnvelope || oddEnvelope->nonce() != std::numeric_limits<std::uint64_t>::max() ||
         oddEnvelope->wire() != oddWire || oddSigner.calls != 1) {
         return 34;

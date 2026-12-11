@@ -203,9 +203,8 @@ SignedTransaction::SignedTransaction(std::shared_ptr<const State> state) noexcep
 {
 }
 
-auto SignedTransaction::assemble(
-    VerifiedSignature verified,
-    const crypto::KeccakProvider& keccak) -> std::expected<SignedTransaction, EnvelopeFailure>
+auto SignedTransaction::assemble(VerifiedSignature verified, const crypto::KeccakProvider& keccak)
+    -> std::expected<SignedTransaction, EnvelopeFailure>
 {
     namespace rlp = onchain::encoding::rlp;
 

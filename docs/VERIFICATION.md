@@ -323,3 +323,5 @@ Base 454b2cb. Added SignedTransaction/TransactionHash, exact type-2 assembly fro
 Initial envelope local session ac994c43-bdc4-45ae-bbe8-642fc003a61b exited 0: 26/26 and lexical/actual/negative graph PASS. Strengthened coverage with maximum uint64 nonce, odd parity, exact wire and no second signer dispatch. Final sequential local session 5670755a-1512-435c-a47a-5e0f46f4e842 active; neutral 26/26 already observed; installed, ASan/UBSan and combined candidate pending.
 
 Final envelope session 5670755a-1512-435c-a47a-5e0f46f4e842 exited 0: neutral 26/26, installed ordinary 2/2, neutral ASan/UBSan 26/26 (leaks off), combined candidate 28/28, actual graph PASS and installed real-provider hash fixture 1/1. Main signer baseline 48807727630 PASS; security 48807727671 FAIL solely provenance; all three diagnostics PASS. Local V3 gate PASS, hosted baseline/formatter pending.
+
+Envelope candidate ec33fdd hosted run 48808815112: baseline 150066376291 PASS; formatting 150066375483 FAIL on signing.cpp and signing_tests.cpp. Applied exact seven reported whitespace hunks; formatted blob prefixes d23a7eb and e295b53 match hosted result. Requalification pending.
