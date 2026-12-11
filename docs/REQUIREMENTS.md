@@ -1,0 +1,31 @@
+# Product requirements
+
+## Approved intent
+
+onchain-base-sdk is a standalone native C++26 library, usable by independent C++ applications as well as Genyleap products. Base is the first network; EVM semantics remain independent of Base-specific APIs. The SDK has no mandatory Qt, JS runtime, database, service process, or wallet custody.
+
+## Actors and flows
+
+- Application developers: import selected modules; query balances, blocks, logs and contracts; construct typed transactions.
+- Wallet owners and authorized signers: inspect/approve/sign prepared requests; the SDK never silently authorizes or stores keys.
+- Infrastructure operators: configure endpoints, cancellation, deadlines, limits and telemetry without exposing secrets.
+- Integrators: use optional payment, attribution, identity, Base service and Qt adapters.
+
+## In-scope roadmap
+
+Core fixed-width values and checked conversion; EVM codecs and crypto; HTTP/WebSocket and JSON-RPC; transaction lifecycle and signing; typed contracts and tokens; Base extensions including ERC-8021; event/reorg handling; payments and x402; versioned Base services; platform adapters; distribution and qualification. No chain expansion claimed until separately qualified.
+
+## Measurable acceptance scenarios
+
+| ID | Stimulus | Required response and evidence |
+|---|---|---|
+| Q01 | malformed or oversized hexadecimal, ABI or RPC input | Typed failure; no out-of-bounds read, truncation, overflow or unbounded allocation; boundary/fuzz tests |
+| Q02 | 256-bit amount at maximum or overflow | Exact round-trip; checked overflow fails; golden vectors and boundary tests |
+| Q03 | wrong network or signer | No signing/submission; explicit typed failure; negative contract tests |
+| Q04 | transport deadline, cancellation, rate limit or malformed reply | Bounded operation, cancellation honored, classified error; deterministic fake transport tests |
+| Q05 | ambiguous transaction submission or reorg | Preserve identity; reconcile by hash/nonce; no blind new-nonce retry; integration and fault tests |
+| Q06 | core-only consumer | CMake configure/build/import succeeds without Qt, network or cryptography providers; consumer smoke |
+| Q07 | selected supported platform | Clean build, all enabled tests and documented limitations for exact toolchain |
+| Q08 | forbidden module dependency or cycle | Fitness gate fails for deliberately invalid graph and passes for observed valid build graph |
+
+Latency/throughput budgets and SLOs are not yet approved; benchmark workloads before selecting them. Apache-2.0 is the proposed distribution license, not yet a published license. Initial development is isolated; no Mainnet writes, production deployments, custody service, blockchain node or hosted API are required.

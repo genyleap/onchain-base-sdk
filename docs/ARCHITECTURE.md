@@ -1,0 +1,44 @@
+# Architecture
+
+## Style
+
+A cohesive modular library with dependency inversion at genuine volatile boundaries (transport, signer, external service adapters). Value semantics and policy-based composition for deterministic codecs; explicit runtime injection where consumers choose providers. Compared with a single layered library, the selected decomposition permits independent consumers and tests. Microservices, plugin ABI, database and full DDD layering are deferred until a real requirement exists.
+
+## Identity and ownership
+
+Display name: onchain-base-sdk. Derived repository slug: onchain-base-sdk. Proposed technical identifiers derived from the approved name: CMake project Onchain_Base_SDK, CMake exported package OnchainBaseSdk, target namespace OnchainBaseSdk::, C++ module prefix genyleap.onchain, C++ namespace genyleap::onchain. Naming follows the pinned NAM rules. Source .cppm exports declarations; .cpp owns non-trivial implementations. No project headers except documented ABI boundaries.
+
+## Planned dependency graph
+
+An arrow points from consumer to dependency. Names represent responsibility, not already-built targets.
+
+```mermaid
+flowchart TD
+  Apps[Consumer applications] --> Base[Base extensions]
+  Apps --> EVM[EVM operations]
+  Apps --> Adapters[Optional transport / signer / Qt adapters]
+  Base --> EVM
+  EVM --> RPC[RPC protocol]
+  EVM --> Codec[Encoding and crypto contracts]
+  RPC --> Transport[Transport contract]
+  Codec --> Core[Core value types]
+  Transport --> Core
+  RPC --> Core
+  EVM --> Core
+  Adapters --> Transport
+  Adapters --> Core
+```
+
+Text fallback: Core has no project or third-party dependency. Codec and transport contracts depend on Core. RPC depends on Core and transport contract. EVM depends on RPC, codec and Core. Base depends on EVM. Adapters depend inward on their stable contracts, never the reverse. Services such as x402 and identity enter through separate dependency-ready ADRs. Do not create empty scaffolding modules.
+
+## Data and trust authority
+
+The configured chain is authoritative for canonical balances and transaction status subject to finality and provider trust. A provider response is untrusted input, not proof of chain correctness. The caller controls endpoint configuration and explicit operation approval. The signer controls private-key material; core never owns custody. User-supplied chain/asset/amount and external transaction drafts require validation before signing. Amounts are exact integer base units, never floating point.
+
+## Runtime and deployment
+
+In-process library; consumers own event-loop scheduling and lifecycle. No mandatory daemon or database. Deterministic core operates offline. HTTP/TLS and WebSocket are replaceable adapters, async operations have explicit deadline/cancellation contracts. Do not expose Boost/OpenSSL/Qt types in core public interfaces.
+
+## Enforcement
+
+Before implementation: establish allowed edges per introduced target/module, test lexical negative cases and validate configured CMake File API and P1689 import graph. Core must not depend on Base, transport implementation, Qt, credentials or storage. The current graph is planned, not observed.

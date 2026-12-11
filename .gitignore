@@ -1,0 +1,8 @@
+/build/
+/out/
+/.mcp.json
+/.env
+/.env.*
+/CMakeUserPresets.json
+*.pem
+*.key
