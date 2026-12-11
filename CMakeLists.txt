@@ -32,6 +32,28 @@ if(NOT ONCHAIN_HAS_EXPECTED)
     message(FATAL_ERROR "The selected C++26 compiler/STL must provide std::expected.")
 endif()
 
+set(CMAKE_REQUIRED_FLAGS "-std=c++26")
+check_cxx_source_compiles([=[
+#include <functional>
+#include <memory>
+#include <stop_token>
+#ifndef __cpp_lib_move_only_function
+#error std::move_only_function is required
+#endif
+int main() {
+    std::stop_source stop;
+    std::move_only_function<void() noexcept> done{
+        [owner = std::make_unique<int>(1)]() noexcept { (void)*owner; }
+    };
+    done();
+    return stop.get_token().stop_requested() ? 1 : 0;
+}
+]=] ONCHAIN_HAS_TRANSPORT_CONTRACT)
+unset(CMAKE_REQUIRED_FLAGS)
+if(NOT ONCHAIN_HAS_TRANSPORT_CONTRACT)
+    message(FATAL_ERROR "The transport contract requires std::stop_token and std::move_only_function.")
+endif()
+
 add_library(onchain_core STATIC)
 add_library(OnchainBaseSdk::Core ALIAS onchain_core)
 target_compile_features(onchain_core PUBLIC cxx_std_26)
@@ -109,6 +131,21 @@ target_sources(onchain_crypto
 target_link_libraries(onchain_crypto PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_crypto PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_transport STATIC)
+add_library(OnchainBaseSdk::Transport ALIAS onchain_transport)
+target_compile_features(onchain_transport PUBLIC cxx_std_26)
+set_target_properties(onchain_transport PROPERTIES
+    CXX_EXTENSIONS OFF
+    CXX_SCAN_FOR_MODULES ON
+    POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Transport
+)
+target_sources(onchain_transport
+    PUBLIC FILE_SET CXX_MODULES FILES src/transport/transport.cppm
+    PRIVATE src/transport/transport.cpp
+)
+target_compile_options(onchain_transport PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 option(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1 "Build unreviewed secp256k1 recovery candidate" OFF)
 set(ONCHAIN_SECP_PREFIX "" CACHE PATH "Explicit libsecp256k1 0.8.0 install prefix")
 if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
@@ -184,7 +221,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -243,6 +280,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_abi_aggregate INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_crypto PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
     if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
         target_compile_options(onchain_keccak PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_keccak INTERFACE -fsanitize=address,undefined)
@@ -328,6 +367,19 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME crypto.keccak COMMAND onchain_keccak_tests)
     endif()
+    add_executable(onchain_transport_tests tests/transport_tests.cpp)
+    target_link_libraries(onchain_transport_tests PRIVATE OnchainBaseSdk::Transport)
+    set_target_properties(onchain_transport_tests PROPERTIES
+        CXX_EXTENSIONS OFF
+        CXX_SCAN_FOR_MODULES ON
+    )
+    target_compile_options(onchain_transport_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_transport_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS request reply completion)
+        add_test(NAME transport.${case} COMMAND onchain_transport_tests ${case})
+    endforeach()
     foreach(case IN ITEMS signature publickey providers)
         add_test(NAME crypto.${case} COMMAND onchain_crypto_tests ${case})
     endforeach()

@@ -23,3 +23,7 @@ python3 scripts/ci/run.py baseline --work build/ci-local-validation --cxx /usr/b
 ```
 
 Security/provenance and OS provisioning are intended for compatible authorized hosted runners; do not run setup-linux.sh on the development server. CI configuration and locally verified behavior do not establish hosted success. Review actual job results and the exact commit in GitHub Actions, and record any failures in VERIFICATION.md. No guarantee of runner availability, free minutes, or platform compatibility.
+
+## First hosted evidence
+
+Commit 2002e465b65c883e8cd828aac4e969496da0b85c: Linux baseline run 48750846700 passed. Security run 48750846692 failed overall because provenance job 149865920011 rejected the missing SECP256K1_TRUSTED_PUBLIC_KEY variable. Diagnostics job 149865920720 succeeded on Ubuntu 24.04, Clang 23.1.8: native provider builds and combined CTest 21/21, replay 1/1 and installed crypto 1/1 with detect_leaks=1; fuzz suite 5/5 with fixture leak detection off. This is observed P01 hosted LSan evidence, not a production review or blanket leak guarantee for subsequent changes. Platform workflow remains manual/not run.

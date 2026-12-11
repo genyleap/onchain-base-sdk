@@ -1,4 +1,6 @@
 #include <array>
+#include <chrono>
+#include <expected>
 #include <string>
 #include <variant>
 #include <vector>
@@ -8,6 +10,7 @@ import onchain.encoding.rlp;
 import onchain.encoding.abi;
 import onchain.encoding.abi.aggregate;
 import onchain.crypto;
+import onchain.transport;
 
 int main()
 {
@@ -105,5 +108,18 @@ int main()
     compact[31] = 1;
     compact[63] = 1;
     const auto signature = Signature::fromCompact(compact, 0);
-    return signature && signature->bytes() == compact && signature->parity() == 0 ? 0 : 1;
+    if (!signature || signature->bytes() != compact || signature->parity() != 0) {
+        return 1;
+    }
+
+    namespace transport = onchain::transport;
+
+    const auto now = transport::Clock::now();
+    const auto request =
+        transport::Request::create("request", {.deadline = now + std::chrono::seconds{1}}, now);
+    if (!request) {
+        return 1;
+    }
+    const auto reply = transport::acceptReply(*request, "reply", now);
+    return reply && *reply == "reply" ? 0 : 1;
 }

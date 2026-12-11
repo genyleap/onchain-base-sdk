@@ -6,7 +6,7 @@ Install to a consumer-controlled prefix. Use the same qualified compiler and sta
 
 ```cmake
 find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED)
-target_link_libraries(MyApp PRIVATE OnchainBaseSdk::Core OnchainBaseSdk::Rlp OnchainBaseSdk::Abi OnchainBaseSdk::AbiAggregate OnchainBaseSdk::Crypto)
+target_link_libraries(MyApp PRIVATE OnchainBaseSdk::Core OnchainBaseSdk::Rlp OnchainBaseSdk::Abi OnchainBaseSdk::AbiAggregate OnchainBaseSdk::Crypto OnchainBaseSdk::Transport)
 set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 ```
 
@@ -19,6 +19,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.encoding.abi | onchain::encoding::abi | OnchainBaseSdk::Abi |
 | onchain.encoding.abi.aggregate | onchain::encoding::abi::aggregate | OnchainBaseSdk::AbiAggregate |
 | onchain.crypto | onchain::crypto | OnchainBaseSdk::Crypto |
+| onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
 
 Core exports Address, Hash256, UInt256 and typed parse/arithmetic errors. Address parsing does not validate ERC-55 checksums. UInt256 uses exact base-unit integers and checked addition/subtraction.
 
@@ -58,4 +59,10 @@ target_link_libraries(MyApp PRIVATE OnchainBaseSdk::Keccak)
 
 Import onchain.core, onchain.crypto and onchain.crypto.keccak. EthashKeccak implements KeccakProvider in onchain::crypto; it accepts binary spans up to maximumKeccakInputSize (1 MiB), returns a 32-byte Ethereum Keccak-256 digest, and has no mutable state. Empty input is valid. Larger inputs return SizeLimit. No SHA3 fallback. Both components may be requested together with COMPONENTS Secp256k1 Keccak; supply both explicit prefixes. The installed integration fixture verifies end-to-end EVM address recovery and transfer(address,uint256) selector using real adapters. Ordinary consumers do not import either provider.
 
-No RPC, contract interaction, signing, wallet custody or payments are available yet.
+### Transport contract (P02 initial increment)
+
+Import onchain.transport and link OnchainBaseSdk::Transport. Request::create validates and owns a complete message, absolute steady_clock deadline, stop_token and positive reply size limit. The initial per-message upper bound is 4 MiB, default reply limit 1 MiB; these are resource policies, not wire limits or performance SLOs. A Request payload view is tied to its owning lvalue; rvalue access is deleted. Explicit now enables deterministic tests. Cancellation takes precedence over deadline expiry. acceptReply validates a complete reply before copying; adapters must additionally bound receive buffers during I/O and enforce controls throughout an operation.
+
+Transport::submit takes Request and a move-only nonthrowing Completion by value. Acceptance means exactly one terminal completion, potentially inline; immediate failure means no send and no completion. Accepted operations must retain owned request/callback state until completion. Adapters document scheduling, queue capacity, concurrency and shutdown, and cannot block awaiting I/O in submit. No automatic retry/redirect. Failure contains a typed Error and Delivery evidence (Unknown by default, NotSent, ReplyReceived); a received reply is not proof of remote execution. Cancellation/timeout after possible sending must not be classified NotSent without evidence. Caller owns the adapter and the lifetime of any externally referenced callback state. No secret logging.
+
+Only the local message/control validation and deterministic deferred fixture are implemented. No concrete HTTP/TLS/WS, JSON parsing, RPC, live Base integration, contract interaction, signing, wallet custody or payments are available yet.

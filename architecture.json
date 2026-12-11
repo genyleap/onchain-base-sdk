@@ -23,7 +23,8 @@
     "onchain.crypto.keccak": [
       "onchain.core",
       "onchain.crypto"
-    ]
+    ],
+    "onchain.transport": []
   },
   "targets": {
     "onchain_core": [],
@@ -74,6 +75,10 @@
       "onchain_keccak",
       "onchain_crypto",
       "onchain_core"
+    ],
+    "onchain_transport": [],
+    "onchain_transport_tests": [
+      "onchain_transport"
     ]
   },
   "scanner_targets": {
@@ -90,7 +95,9 @@
     "onchain_secp256k1": "onchain.crypto.secp256k1",
     "onchain_secp256k1_tests": "@secp_consumer",
     "onchain_keccak": "onchain.crypto.keccak",
-    "onchain_keccak_tests": "@keccak_consumer"
+    "onchain_keccak_tests": "@keccak_consumer",
+    "onchain_transport": "onchain.transport",
+    "onchain_transport_tests": "@transport_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -121,6 +128,9 @@
       "onchain.core",
       "onchain.crypto",
       "onchain.crypto.keccak"
+    ],
+    "@transport_consumer": [
+      "onchain.transport"
     ]
   },
   "implementation_units": {
@@ -144,6 +154,9 @@
     ],
     "onchain_keccak": [
       "src/crypto/keccak.cpp"
+    ],
+    "onchain_transport": [
+      "src/transport/transport.cpp"
     ]
   },
   "optional_profiles": {

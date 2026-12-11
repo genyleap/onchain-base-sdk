@@ -7,7 +7,7 @@ if(TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
     message(FATAL_ERROR "Ordinary consumer unexpectedly loaded the experimental provider.")
 endif()
 add_executable(onchain_consumer main.cpp)
-target_link_libraries(onchain_consumer PRIVATE OnchainBaseSdk::Core OnchainBaseSdk::Rlp OnchainBaseSdk::Abi OnchainBaseSdk::AbiAggregate OnchainBaseSdk::Crypto)
+target_link_libraries(onchain_consumer PRIVATE OnchainBaseSdk::Core OnchainBaseSdk::Rlp OnchainBaseSdk::Abi OnchainBaseSdk::AbiAggregate OnchainBaseSdk::Crypto OnchainBaseSdk::Transport)
 set_target_properties(onchain_consumer PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_SCAN_FOR_MODULES ON
