@@ -445,7 +445,8 @@ JournaledSubmissionSession::JournaledSubmissionSession(
     signing::SubmissionTracker& tracker,
     signing::AttemptJournal& journal,
     transport::Options options) noexcept
-    : m_tracker{tracker}, m_journal{journal}, m_options{options}, m_session{client, tracker, options}
+    : m_tracker{tracker}, m_journal{journal}, m_options{options},
+      m_session{client, tracker, options}
 {
 }
 
@@ -482,8 +483,8 @@ auto JournaledSubmissionSession::advance(
             return std::nullopt;
         }();
         if (control) {
-            return failure(SubmissionRpcFailure{client::Failure{
-                .cause = *control, .delivery = transport::Delivery::NotSent}});
+            return failure(SubmissionRpcFailure{
+                client::Failure{.cause = *control, .delivery = transport::Delivery::NotSent}});
         }
         const auto record = signing::RecoveryRecord::capture(transaction);
         const auto reserved = m_journal.reserve(record);

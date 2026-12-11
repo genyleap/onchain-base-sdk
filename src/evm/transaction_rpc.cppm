@@ -228,7 +228,8 @@ public:
     [[nodiscard]] auto phase() const noexcept -> SubmissionPhase;
 
 private:
-    using Result = std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
+    using Result =
+        std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
 
     signing::SubmissionTracker& m_tracker;
     signing::AttemptJournal& m_journal;
