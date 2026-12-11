@@ -29,17 +29,32 @@ using signing::RecoveryRecord;
 
 class Descriptor final {
 public:
-    explicit Descriptor(int value) noexcept : m_value{value} {}
-    ~Descriptor() { if (m_value >= 0) { static_cast<void>(::close(m_value)); } }
+    explicit Descriptor(int value) noexcept : m_value{value}
+    {
+    }
+
+    ~Descriptor()
+    {
+        if (m_value >= 0) {
+            static_cast<void>(::close(m_value));
+        }
+    }
+
     Descriptor(const Descriptor&) = delete;
     auto operator=(const Descriptor&) -> Descriptor& = delete;
-    [[nodiscard]] auto get() const noexcept -> int { return m_value; }
+
+    [[nodiscard]] auto get() const noexcept -> int
+    {
+        return m_value;
+    }
+
     [[nodiscard]] auto release() noexcept -> int
     {
         const auto value = m_value;
         m_value = -1;
         return value;
     }
+
 private:
     int m_value;
 };
@@ -78,17 +93,18 @@ bool sync(int fd) noexcept
 
 bool privateDirectory(int fd) noexcept
 {
-    struct stat info{};
-    return ::fstat(fd, &info) == 0 && S_ISDIR(info.st_mode) &&
-           info.st_uid == ::geteuid() && (info.st_mode & 07777) == 0700;
+    struct stat info {};
+
+    return ::fstat(fd, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == ::geteuid() &&
+           (info.st_mode & 07777) == 0700;
 }
 
 bool privateRecord(int fd) noexcept
 {
-    struct stat info{};
-    return ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) &&
-           info.st_uid == ::geteuid() && (info.st_mode & 07777) == 0600 &&
-           info.st_nlink == 1;
+    struct stat info {};
+
+    return ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == ::geteuid() &&
+           (info.st_mode & 07777) == 0600 && info.st_nlink == 1;
 }
 
 }
@@ -131,11 +147,11 @@ auto LinuxJournal::reserve(const RecoveryRecord& record) -> std::expected<void, 
     if (!privateDirectory(m_directory)) {
         return std::unexpected{JournalError::Unavailable};
     }
-    Descriptor file{::openat(m_directory, name.c_str(),
-        O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)};
+    Descriptor file{::openat(
+        m_directory, name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)};
     if (file.get() < 0) {
-        return std::unexpected{errno == EEXIST ? JournalError::AlreadyReserved
-                                               : JournalError::Unavailable};
+        return std::unexpected{
+            errno == EEXIST ? JournalError::AlreadyReserved : JournalError::Unavailable};
     }
     // Once creation succeeds every uncertain failure is terminal. Never unlink,
     // truncate or overwrite, even when the record is incomplete.
@@ -160,14 +176,16 @@ auto LinuxJournal::reserve(const RecoveryRecord& record) -> std::expected<void, 
 }
 
 auto LinuxJournal::load(
-    const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce) const
-    -> std::expected<std::optional<RecoveryRecord>, JournalError>
+    const core::UInt256& chain,
+    const core::Address& sender,
+    std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
 {
     if (!privateDirectory(m_directory)) {
         return std::unexpected{JournalError::Unavailable};
     }
     const auto name = keyName(chain, sender, nonce);
-    Descriptor file{::openat(m_directory, name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
+    Descriptor file{
+        ::openat(m_directory, name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
     if (file.get() < 0) {
         if (errno == ENOENT) {
             return std::nullopt;

@@ -52,6 +52,7 @@ public:
 
 struct TempDirectory final {
     fs::path path;
+
     ~TempDirectory()
     {
         std::error_code error;
@@ -59,8 +60,12 @@ struct TempDirectory final {
     }
 };
 
-auto record(const UInt256& chain, const Address& sender, std::uint8_t nonce,
-            std::uint8_t hashByte, const Checksum& checksum) -> std::optional<RecoveryRecord>
+auto record(
+    const UInt256& chain,
+    const Address& sender,
+    std::uint8_t nonce,
+    std::uint8_t hashByte,
+    const Checksum& checksum) -> std::optional<RecoveryRecord>
 {
     RecoveryRecord::Bytes bytes{};
     constexpr std::array<std::uint8_t, 5> header{0x4f, 0x42, 0x54, 0x58, 1};
@@ -120,8 +125,7 @@ int main()
         LinuxJournal::open((temporary.path / "missing").string(), checksum)) {
         return 5;
     }
-    if (::chmod(directory.c_str(), 0755) != 0 ||
-        LinuxJournal::open(directory.string(), checksum) ||
+    if (::chmod(directory.c_str(), 0755) != 0 || LinuxJournal::open(directory.string(), checksum) ||
         ::chmod(directory.c_str(), 0700) != 0) {
         return 6;
     }
@@ -205,13 +209,14 @@ int main()
     static_cast<void>(::close(start[1]));
     const auto leftResult = childResult(left);
     const auto rightResult = childResult(right);
-    if (released != 2 || !((leftResult == 0 && rightResult == 1) ||
-                           (leftResult == 1 && rightResult == 0))) {
+    if (released != 2 ||
+        !((leftResult == 0 && rightResult == 1) || (leftResult == 1 && rightResult == 0))) {
         return 16;
     }
     const auto winner = (*opened)->load(*chain, *sender, 10);
     if (!winner || !*winner ||
-        (**winner).identity() != (leftResult == 0 ? racing->identity() : racingConflict->identity())) {
+        (**winner).identity() !=
+            (leftResult == 0 ? racing->identity() : racingConflict->identity())) {
         return 17;
     }
     // Simulate an interrupted write by shortening an existing reservation.
@@ -231,8 +236,8 @@ int main()
     fs::resize_file(partial, 17);
     const auto damaged = (*opened)->load(*chain, *sender, 9);
     const auto blocked = (*opened)->reserve(*interrupted);
-    if (damaged || damaged.error() != JournalError::InvalidRecord ||
-        blocked || blocked.error() != JournalError::AlreadyReserved) {
+    if (damaged || damaged.error() != JournalError::InvalidRecord || blocked ||
+        blocked.error() != JournalError::AlreadyReserved) {
         return 20;
     }
     return 0;

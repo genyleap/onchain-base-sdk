@@ -25,7 +25,8 @@ export namespace onchain::evm::transaction::journal {
 class LinuxJournal final : public signing::AttemptJournal {
 public:
     [[nodiscard]] static auto open(
-        std::string_view directory, const crypto::KeccakProvider& provider)
+        std::string_view directory,
+        const crypto::KeccakProvider& provider)
         -> std::expected<std::unique_ptr<LinuxJournal>, signing::JournalError>;
 
     ~LinuxJournal() override;
@@ -41,7 +42,9 @@ public:
      * @note Invalid or incomplete records are errors, not absent reservations.
      */
     [[nodiscard]] auto load(
-        const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce) const
+        const core::UInt256& chain,
+        const core::Address& sender,
+        std::uint64_t nonce) const
         -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
 
 private:
