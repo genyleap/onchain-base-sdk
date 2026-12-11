@@ -702,10 +702,10 @@ auto applyReconciliation(
         return std::unexpected{ReconciliationFailure{applied.error()}};
     }
     const auto relation = observation.accountNonce < observation.transactionNonce
-        ? NonceRelation::BelowTransaction
-        : observation.accountNonce == observation.transactionNonce
-            ? NonceRelation::EqualToTransaction
-            : NonceRelation::AboveTransaction;
+                              ? NonceRelation::BelowTransaction
+                          : observation.accountNonce == observation.transactionNonce
+                              ? NonceRelation::EqualToTransaction
+                              : NonceRelation::AboveTransaction;
     return ReconciliationAssessment{.state = tracker.state(), .nonceRelation = relation};
 }
 
