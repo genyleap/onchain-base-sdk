@@ -519,12 +519,12 @@ int main()
         oddEnvelope->wire() != oddWire || oddSigner.calls != 1) {
         return 34;
     }
+    using signing::ReceiptObservation;
+    using signing::ReceiptOutcome;
     using signing::SubmissionDecision;
     using signing::SubmissionError;
     using signing::SubmissionState;
     using signing::SubmissionTracker;
-    using signing::ReceiptObservation;
-    using signing::ReceiptOutcome;
     static_assert(!std::is_copy_constructible_v<SubmissionTracker>);
     static_assert(!std::is_move_constructible_v<SubmissionTracker>);
 
@@ -533,7 +533,8 @@ int main()
     const auto staleSubmission = tracker.begin(nextBlock, SubmissionDecision::Authorize);
     if (deniedSubmission ||
         std::get<SubmissionError>(deniedSubmission.error()) != SubmissionError::NotAuthorized ||
-        staleSubmission || std::get<ApprovalError>(staleSubmission.error()) != ApprovalError::BlockChanged ||
+        staleSubmission ||
+        std::get<ApprovalError>(staleSubmission.error()) != ApprovalError::BlockChanged ||
         tracker.state() != SubmissionState::Ready) {
         return 35;
     }
@@ -548,8 +549,7 @@ int main()
     const signing::Acknowledged mismatched{signing::TransactionHash{Hash256{expected}}};
     const auto mismatch = tracker.recordDelivery(mismatched);
     if (mismatch || mismatch.error() != SubmissionError::HashMismatch ||
-        tracker.state() != SubmissionState::Unknown ||
-        tracker.recordDelivery(signing::NotSent{}) ||
+        tracker.state() != SubmissionState::Unknown || tracker.recordDelivery(signing::NotSent{}) ||
         tracker.begin(block, SubmissionDecision::Authorize)) {
         return 37;
     }
@@ -573,9 +573,9 @@ int main()
     const auto conflict = tracker.observeReceipt(competing);
     const auto unchangedBlock = tracker.observeReorg(nextBlock);
     const auto wrongHeight = tracker.observeReorg(block);
-    if (conflict || conflict.error() != SubmissionError::ConflictingReceipt ||
-        unchangedBlock || unchangedBlock.error() != SubmissionError::InvalidReorg ||
-        wrongHeight || wrongHeight.error() != SubmissionError::InvalidReorg ||
+    if (conflict || conflict.error() != SubmissionError::ConflictingReceipt || unchangedBlock ||
+        unchangedBlock.error() != SubmissionError::InvalidReorg || wrongHeight ||
+        wrongHeight.error() != SubmissionError::InvalidReorg ||
         !tracker.observeReorg(replacement) || tracker.state() != SubmissionState::Reorged ||
         tracker.receipt() || tracker.observeReceipt(receipt)) {
         return 39;
@@ -584,7 +584,8 @@ int main()
     if (!tracker.observeReceipt(competing) || tracker.state() != SubmissionState::IncludedRevert ||
         tracker.begin(block, SubmissionDecision::Authorize) ||
         tracker.transaction().hash().value != envelope->hash().value ||
-        tracker.transaction().nonce() != envelope->nonce() || tracker.transaction().wire() != expectedWire) {
+        tracker.transaction().nonce() != envelope->nonce() ||
+        tracker.transaction().wire() != expectedWire) {
         return 40;
     }
     SubmissionTracker acknowledged{*envelope};
@@ -611,8 +612,10 @@ int main()
     SubmissionTracker chainGate{*envelope};
     const auto wrongChainAttempt = chainGate.begin(wrongBlock, SubmissionDecision::Authorize);
     const auto undecidedAttempt = chainGate.begin(block, SubmissionDecision::Undecided);
-    if (wrongChainAttempt || std::get<ApprovalError>(wrongChainAttempt.error()) != ApprovalError::ChainMismatch ||
-        undecidedAttempt || std::get<SubmissionError>(undecidedAttempt.error()) != SubmissionError::NotAuthorized ||
+    if (wrongChainAttempt ||
+        std::get<ApprovalError>(wrongChainAttempt.error()) != ApprovalError::ChainMismatch ||
+        undecidedAttempt ||
+        std::get<SubmissionError>(undecidedAttempt.error()) != SubmissionError::NotAuthorized ||
         chainGate.state() != SubmissionState::Ready) {
         return 44;
     }
@@ -629,10 +632,8 @@ int main()
     const auto invalidReorgChain = acknowledged.observeReorg(wrongReorgChain);
     if (invalidReorgChain || invalidReorgChain.error() != SubmissionError::ChainMismatch ||
         acknowledged.state() != SubmissionState::IncludedSuccess ||
-        !acknowledged.observeReorg(replacement) ||
-        !acknowledged.observeReorg(nextBlock) ||
-        acknowledged.observeReceipt(competing) ||
-        !acknowledged.observeReceipt(receipt)) {
+        !acknowledged.observeReorg(replacement) || !acknowledged.observeReorg(nextBlock) ||
+        acknowledged.observeReceipt(competing) || !acknowledged.observeReceipt(receipt)) {
         return 46;
     }
     return 0;

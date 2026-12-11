@@ -293,9 +293,8 @@ SubmissionTracker::SubmissionTracker(const SignedTransaction& transaction) noexc
 {
 }
 
-auto SubmissionTracker::begin(
-    const BlockObservation& current,
-    SubmissionDecision decision) noexcept -> std::expected<void, SubmissionFailure>
+auto SubmissionTracker::begin(const BlockObservation& current, SubmissionDecision decision) noexcept
+    -> std::expected<void, SubmissionFailure>
 {
     if (m_state != SubmissionState::Ready) {
         return std::unexpected{SubmissionFailure{SubmissionError::InvalidState}};
@@ -345,7 +344,8 @@ auto SubmissionTracker::observeReceipt(const ReceiptObservation& receipt) noexce
     if (receipt.block.chainId != prepared.chainId()) {
         return std::unexpected{SubmissionError::ChainMismatch};
     }
-    if (receipt.outcome != ReceiptOutcome::Succeeded && receipt.outcome != ReceiptOutcome::Reverted) {
+    if (receipt.outcome != ReceiptOutcome::Succeeded &&
+        receipt.outcome != ReceiptOutcome::Reverted) {
         return std::unexpected{SubmissionError::InvalidReceipt};
     }
     if (m_replacement && receipt.block.number == m_replacement->number &&
@@ -359,18 +359,15 @@ auto SubmissionTracker::observeReceipt(const ReceiptObservation& receipt) noexce
         return {};
     }
     m_receipt = receipt;
-    m_state = receipt.outcome == ReceiptOutcome::Succeeded
-        ? SubmissionState::IncludedSuccess
-        : SubmissionState::IncludedRevert;
+    m_state = receipt.outcome == ReceiptOutcome::Succeeded ? SubmissionState::IncludedSuccess
+                                                           : SubmissionState::IncludedRevert;
     return {};
 }
 
 auto SubmissionTracker::observeReorg(const BlockObservation& replacement) noexcept
     -> std::expected<void, SubmissionError>
 {
-    const auto previous = m_receipt
-        ? std::optional{m_receipt->block}
-        : m_replacement;
+    const auto previous = m_receipt ? std::optional{m_receipt->block} : m_replacement;
     if (!previous) {
         return std::unexpected{SubmissionError::InvalidState};
     }

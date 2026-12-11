@@ -302,10 +302,13 @@ enum class SubmissionDecision {
 
 /** @brief Caller-attested evidence of the attempt's delivery outcome. */
 struct NotSent final {};
+
 struct UnknownDelivery final {};
+
 struct Acknowledged final {
     TransactionHash hash;
 };
+
 using SubmissionEvidence = std::variant<NotSent, UnknownDelivery, Acknowledged>;
 
 /** @brief Observed execution status from a receipt, not finality. */
@@ -362,9 +365,8 @@ public:
     auto operator=(const SubmissionTracker&) -> SubmissionTracker& = delete;
 
     /** @brief Reserve one attempt after explicit authorization and fresh approval check. */
-    [[nodiscard]] auto begin(
-        const BlockObservation& current,
-        SubmissionDecision decision) noexcept -> std::expected<void, SubmissionFailure>;
+    [[nodiscard]] auto begin(const BlockObservation& current, SubmissionDecision decision) noexcept
+        -> std::expected<void, SubmissionFailure>;
 
     /** @brief Record one terminal attempt outcome; wrong acknowledged hash becomes Unknown. */
     [[nodiscard]] auto recordDelivery(const SubmissionEvidence& evidence) noexcept

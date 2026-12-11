@@ -335,3 +335,5 @@ Base f84445b. Caller-driven single-attempt tracker with explicit submission auth
 Initial submission tracker neutral session b323c359-462e-4f88-a9b5-3978b720827c exited 0: CTest 26/26, lexical/actual/negative graph PASS. Added wrong-chain/undecided submission, invalid receipt enum and repeated replacement observation checks. Final sequential verification bee6d254-1ae5-4a4c-b958-e662bbb9116e active. All observations synthetic, no actual RPC or broadcast.
 
 Final tracker session bee6d254-1ae5-4a4c-b958-e662bbb9116e exited 0: neutral 26/26, installed 2/2 and neutral ASan/UBSan 26/26 (leaks off). V3 API verification PASS; hosted formatting/baseline pending. Main envelope baseline 48809719884 PASS. No real RPC simulation, submission, durable recovery or production qualification.
+
+Tracker candidate ebe6a4a run 48810388842: baseline 150071899230 PASS; formatting 150071899849 FAIL on signing.cpp, signing.cppm and signing_tests.cpp. Applied all twelve exact hosted formatting hunks; blob prefixes 1caa8b1, a2752c6, c70c7aa match. No semantic edits. Requalification pending.
