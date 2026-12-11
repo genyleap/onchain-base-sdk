@@ -154,3 +154,54 @@ with tempfile.TemporaryDirectory() as directory:
     else:
         raise SystemExit("Ambiguous configured target system was accepted")
 print("Configured target OS selection verified independently of the host.")
+
+# Keep exact ownership across the three observed compiler output layouts.
+for suffix, version in ((".o.ddi", 1), (".obj.ddi", 1), (".ddi", 0)):
+    with tempfile.TemporaryDirectory() as directory:
+        fixture = Path(directory)
+        base = fixture / "CMakeFiles/journal.dir"
+        base.mkdir(parents=True)
+        partition = "onchain.journal:backend"
+        private = {partition: {"target": "journal", "source": "backend.cppm",
+                               "importers": ["journal.cpp", "posix.cpp"]}}
+        implementations = {"journal": ["journal.cpp", "posix.cpp"]}
+        mapping = {"journal": "onchain.journal"}
+
+        def write_scan(source, provides=(), requires=(), interface=True, ending=suffix):
+            path = base / (source + ending)
+            path.write_text(json.dumps({
+                "version": version, "revision": 0, "rules": [{
+                    "provides": [{"logical-name": name, "is-interface": interface}
+                                 for name in provides],
+                    "requires": [{"logical-name": name} for name in requires],
+                }]}), encoding="utf-8")
+            return path
+
+        write_scan("journal.cppm", ["onchain.journal"])
+        write_scan("backend.cppm", [partition], interface=False)
+        write_scan("journal.cpp", requires=["onchain.journal", partition])
+        write_scan("posix.cpp", requires=["onchain.journal", partition])
+        if checker.scanner_graph(fixture, mapping, implementations, private) != {
+                "onchain.journal": set()}:
+            raise SystemExit(f"Compiler scan normalization failed: {suffix}")
+
+        duplicate_suffix = ".obj.ddi" if suffix == ".o.ddi" else ".o.ddi"
+        extra = write_scan("journal.cpp", requires=["onchain.journal", partition],
+                           ending=duplicate_suffix)
+        try:
+            checker.scanner_graph(fixture, mapping, implementations, private)
+        except ValueError as error:
+            if "Duplicate implementation scan" not in str(error):
+                raise
+        else:
+            raise SystemExit("Duplicate implementation scan accepted")
+        extra.unlink()
+        extra = write_scan("unknown.cpp", requires=["onchain.journal"])
+        try:
+            checker.scanner_graph(fixture, mapping, implementations, private)
+        except ValueError as error:
+            if "Unexpected module owner" not in str(error):
+                raise
+        else:
+            raise SystemExit("Unknown implementation scan accepted")
+print("Clang/GCC scan suffixes and strict implementation ownership verified.")

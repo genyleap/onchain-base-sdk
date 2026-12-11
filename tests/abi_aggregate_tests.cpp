@@ -103,8 +103,7 @@ int testMixed()
     if (one != unsignedValue(1) || one == two || one == group({one}) ||
         group({one, two}) == group({two, one}) || group({one}) == group({one, two}) ||
         group({group({one})}) != group({group({one})}) ||
-        group({group({one})}) == group({group({two})}) ||
-        stringValue("a") == byteValue({0x61})) {
+        group({group({one})}) == group({group({two})}) || stringValue("a") == byteValue({0x61})) {
         return 6;
     }
 

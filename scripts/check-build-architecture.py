@@ -84,6 +84,16 @@ def codemodel_graph(build, allowed, config, disabled=()):
     return graph
 
 
+def scan_source(relative, version):
+    # CMake/Ninja scan outputs: Clang uses object suffixes; GCC also emits
+    # source.ddi on Darwin. Normalize only these exact suffixes.
+    suffixes = (".o.ddi", ".obj.ddi") + ((".ddi",) if version == 0 else ())
+    for suffix in suffixes:
+        if relative.endswith(suffix):
+            return relative.removesuffix(suffix)
+    raise ValueError(f"Unsupported compiler scan suffix: {relative}")
+
+
 def scanner_graph(build, mapping, implementation_units, private_partitions=None):
     private_partitions = private_partitions or {}
     graph = {}
@@ -113,7 +123,7 @@ def scanner_graph(build, mapping, implementation_units, private_partitions=None)
             for rule in data["rules"]:
                 provides = {v["logical-name"] for v in rule.get("provides", [])}
                 relative = path.relative_to(build / "CMakeFiles" / f"{target}.dir").as_posix()
-                source = relative.removesuffix(".o.ddi").removesuffix(".obj.ddi")
+                source = scan_source(relative, version)
                 dependencies = {v["logical-name"] for v in rule.get("requires", [])}
                 for dependency in dependencies & private_partitions.keys():
                     if (dependency not in partitions
@@ -144,16 +154,14 @@ def scanner_graph(build, mapping, implementation_units, private_partitions=None)
                         raise ValueError(f"Duplicate module provider: {path}")
                     interface_found = True
                 else:
-                    # Clang P1689 represents an implementation unit as a
-                    # non-provider requiring its own primary interface.
-                    # Normalize only explicitly listed implementation units.
+                    # Normalize only declared implementation units requiring
+                    # their own primary interface.
                     units = implementation_units.get(target, [])
-                    matches = [unit for unit in units
-                               if path.relative_to(build / "CMakeFiles" / f"{target}.dir").as_posix()
-                               in (unit + ".o.ddi", unit + ".obj.ddi")]
-                    if provides or len(matches) != 1 or expected_owner not in dependencies:
+                    if provides or units.count(source) != 1 or expected_owner not in dependencies:
                         raise ValueError(f"Unexpected module owner in {path}: {provides}")
-                    observed_implementations.add(matches[0])
+                    if source in observed_implementations:
+                        raise ValueError(f"Duplicate implementation scan: {path}")
+                    observed_implementations.add(source)
                     dependencies.remove(expected_owner)
                     graph.setdefault(expected_owner, set()).update(dependencies)
                     found = True
