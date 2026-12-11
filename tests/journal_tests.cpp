@@ -136,11 +136,10 @@ int verifyPortableFormat(
     std::fill_n(expected.begin() + 37, 20, std::uint8_t{0x11});
     expected[64] = 11;
     expected[96] = 0x77;
-    constexpr std::array<std::uint8_t, 32> digest{
-        0x33, 0x42, 0x55, 0x12, 0x35, 0x11, 0x11, 0x11,
-        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
-        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
-        0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr std::array<std::uint8_t, 32> digest{0x33, 0x42, 0x55, 0x12, 0x35, 0x11, 0x11, 0x11,
+                                                  0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+                                                  0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+                                                  0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     std::ranges::copy(digest, expected.begin() + 97);
     {
         std::ifstream input{path, std::ios::binary};
@@ -154,15 +153,16 @@ int verifyPortableFormat(
     const auto chainLoaded = journal.load(*otherChain, sender, 11);
     const auto senderLoaded = journal.load(chain, *otherSender, 11);
     if (!chainLoaded || !*chainLoaded || (**chainLoaded).identity() != chainRecord->identity() ||
-        !senderLoaded || !*senderLoaded || (**senderLoaded).identity() != senderRecord->identity()) {
+        !senderLoaded || !*senderLoaded ||
+        (**senderLoaded).identity() != senderRecord->identity()) {
         return 33;
     }
 
     // A valid record stored under another identity is not a valid reservation.
     // These writes are deliberately confined to disposable test fixtures.
-    const auto wrongPath = directory /
-                           (std::string{prefix} + "2222222222222222222222222222222222222222" +
-                            std::string{nonceName});
+    const auto wrongPath =
+        directory /
+        (std::string{prefix} + "2222222222222222222222222222222222222222" + std::string{nonceName});
     {
         std::ofstream output{wrongPath, std::ios::binary | std::ios::trunc};
         output.write(
