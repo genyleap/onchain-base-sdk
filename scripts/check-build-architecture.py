@@ -40,7 +40,7 @@ def compare(graph, allowed, label):
     return errors
 
 
-def codemodel_graph(build, allowed, config):
+def codemodel_graph(build, allowed, config, disabled=()):
     replies = build / ".cmake/api/v1/reply"
     indexes = sorted(replies.glob("index-*.json"))
     if not indexes:
@@ -62,6 +62,8 @@ def codemodel_graph(build, allowed, config):
     graph = {}
     for target in targets:
         name = target["name"]
+        if name in disabled:
+            raise ValueError(f"Disabled profile target present: {name}")
         if name not in allowed:
             continue
         if name in graph:
@@ -130,14 +132,26 @@ def scanner_graph(build, mapping, implementation_units):
     return graph
 
 
-def verify(build, manifest, config):
-    targets = manifest["targets"]
+def verify(build, manifest, config, profile=None):
+    targets = dict(manifest["targets"])
     modules = manifest["modules"] | manifest.get("consumer_imports", {})
-    mapping = manifest["scanner_targets"]
+    mapping = dict(manifest["scanner_targets"])
+    implementations = dict(manifest.get("implementation_units", {}))
     if set(mapping) != set(targets) or set(mapping.values()) != set(modules):
         raise ValueError("Target and scanner policy owners must match exactly")
-    actual_targets = codemodel_graph(build, targets, config)
-    actual_modules = scanner_graph(build, mapping, manifest.get("implementation_units", {}))
+    profiles = manifest.get("optional_profiles", {})
+    if profile is not None and profile not in profiles:
+        raise ValueError(f"Unknown architecture profile: {profile}")
+    optional = [target for group in profiles.values() for target in group]
+    if len(optional) != len(set(optional)) or not set(optional) <= set(targets):
+        raise ValueError("Invalid optional profile target ownership")
+    disabled = set(optional) - set(profiles.get(profile, []))
+    for target in disabled:
+        del targets[target]
+        del modules[mapping.pop(target)]
+        implementations.pop(target, None)
+    actual_targets = codemodel_graph(build, targets, config, disabled)
+    actual_modules = scanner_graph(build, mapping, implementations)
     errors = compare(actual_targets, targets, "codemodel")
     errors.extend(compare(actual_modules, modules, "compiler scan"))
     for name, deps in sorted(actual_targets.items()):
@@ -152,9 +166,10 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("build", type=Path)
     parser.add_argument("--config")
+    parser.add_argument("--profile")
     args = parser.parse_args()
     try:
-        errors = verify(args.build, read(args.manifest), args.config)
+        errors = verify(args.build, read(args.manifest), args.config, args.profile)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"NOT VERIFIED: {error}")
         return 1

@@ -1,4 +1,23 @@
 @PACKAGE_INIT@
 
 include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkTargets.cmake")
+set(OnchainBaseSdk_Secp256k1_FOUND FALSE)
+if("Secp256k1" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1@)
+    if(OnchainBaseSdk_SECP256K1_PREFIX AND IS_DIRECTORY "${OnchainBaseSdk_SECP256K1_PREFIX}")
+        find_package(libsecp256k1 0.8.0 EXACT CONFIG QUIET
+            PATHS "${OnchainBaseSdk_SECP256K1_PREFIX}" NO_DEFAULT_PATH)
+        if(libsecp256k1_FOUND)
+            file(REAL_PATH "${OnchainBaseSdk_SECP256K1_PREFIX}" _onchain_secp_prefix)
+            file(REAL_PATH "${libsecp256k1_DIR}" _onchain_secp_config)
+            cmake_path(IS_PREFIX _onchain_secp_prefix "${_onchain_secp_config}" NORMALIZE _onchain_secp_within)
+            if(_onchain_secp_within)
+                include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkSecpTargets.cmake")
+                set(OnchainBaseSdk_Secp256k1_FOUND TRUE)
+            endif()
+            unset(_onchain_secp_prefix)
+            unset(_onchain_secp_config)
+            unset(_onchain_secp_within)
+        endif()
+    endif()
+endif()
 check_required_components(OnchainBaseSdk)

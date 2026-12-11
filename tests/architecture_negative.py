@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
     manifest.write_text(json.dumps(policy))
     result = subprocess.run(
         [sys.executable, str(root / "scripts/check-build-architecture.py"),
-         str(manifest), str(build), "--config", "Debug"],
+         str(manifest), str(build), "--config", "Debug", *sys.argv[2:]],
         capture_output=True, text=True, timeout=30)
     expected = [
         "codemodel: forbidden edge onchain_core_tests -> onchain_core",

@@ -15,6 +15,10 @@
     ],
     "onchain.crypto": [
       "onchain.core"
+    ],
+    "onchain.crypto.secp256k1": [
+      "onchain.core",
+      "onchain.crypto"
     ]
   },
   "targets": {
@@ -48,6 +52,15 @@
     "onchain_crypto_tests": [
       "onchain_crypto",
       "onchain_core"
+    ],
+    "onchain_secp256k1": [
+      "onchain_core",
+      "onchain_crypto"
+    ],
+    "onchain_secp256k1_tests": [
+      "onchain_secp256k1",
+      "onchain_crypto",
+      "onchain_core"
     ]
   },
   "scanner_targets": {
@@ -60,7 +73,9 @@
     "onchain_abi_aggregate": "onchain.encoding.abi.aggregate",
     "onchain_abi_aggregate_tests": "@aggregate_consumer",
     "onchain_crypto": "onchain.crypto",
-    "onchain_crypto_tests": "@crypto_consumer"
+    "onchain_crypto_tests": "@crypto_consumer",
+    "onchain_secp256k1": "onchain.crypto.secp256k1",
+    "onchain_secp256k1_tests": "@secp_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -81,6 +96,11 @@
     "@crypto_consumer": [
       "onchain.crypto",
       "onchain.core"
+    ],
+    "@secp_consumer": [
+      "onchain.core",
+      "onchain.crypto",
+      "onchain.crypto.secp256k1"
     ]
   },
   "implementation_units": {
@@ -98,6 +118,15 @@
     ],
     "onchain_crypto": [
       "src/crypto/crypto.cpp"
+    ],
+    "onchain_secp256k1": [
+      "src/crypto/secp256k1.cpp"
+    ]
+  },
+  "optional_profiles": {
+    "secp256k1": [
+      "onchain_secp256k1",
+      "onchain_secp256k1_tests"
     ]
   }
 }

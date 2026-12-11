@@ -109,6 +109,41 @@ target_sources(onchain_crypto
 target_link_libraries(onchain_crypto PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_crypto PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+option(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1 "Build unreviewed secp256k1 recovery candidate" OFF)
+set(ONCHAIN_SECP_PREFIX "" CACHE PATH "Explicit libsecp256k1 0.8.0 install prefix")
+if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
+    if(NOT ONCHAIN_SECP_PREFIX OR NOT IS_DIRECTORY "${ONCHAIN_SECP_PREFIX}")
+        message(FATAL_ERROR "Experimental secp256k1 requires an explicit installed provider prefix.")
+    endif()
+    find_package(libsecp256k1 0.8.0 EXACT CONFIG REQUIRED
+        PATHS "${ONCHAIN_SECP_PREFIX}" NO_DEFAULT_PATH)
+    file(REAL_PATH "${ONCHAIN_SECP_PREFIX}" secpPrefix)
+    file(REAL_PATH "${libsecp256k1_DIR}" secpConfigDir)
+    cmake_path(IS_PREFIX secpPrefix "${secpConfigDir}" NORMALIZE secpWithinPrefix)
+    if(NOT secpWithinPrefix)
+        message(FATAL_ERROR "Selected libsecp256k1 config is outside the explicit prefix.")
+    endif()
+
+    add_library(onchain_secp256k1 STATIC)
+    add_library(OnchainBaseSdk::Secp256k1Recovery ALIAS onchain_secp256k1)
+    target_compile_features(onchain_secp256k1 PUBLIC cxx_std_26)
+    set_target_properties(onchain_secp256k1 PROPERTIES
+        CXX_EXTENSIONS OFF
+        CXX_SCAN_FOR_MODULES ON
+        POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME Secp256k1Recovery
+    )
+    target_sources(onchain_secp256k1
+        PUBLIC FILE_SET CXX_MODULES FILES src/crypto/secp256k1.cppm
+        PRIVATE src/crypto/secp256k1.cpp
+    )
+    target_link_libraries(onchain_secp256k1
+        PUBLIC OnchainBaseSdk::Crypto OnchainBaseSdk::Core
+        PRIVATE libsecp256k1::secp256k1
+    )
+    target_compile_options(onchain_secp256k1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -123,6 +158,17 @@ install(EXPORT OnchainBaseSdkTargets
     DESTINATION "${packageDirectory}"
     CXX_MODULES_DIRECTORY modules
 )
+if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
+    install(TARGETS onchain_secp256k1 EXPORT OnchainBaseSdkSecpTargets
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
+    )
+    install(EXPORT OnchainBaseSdkSecpTargets
+        NAMESPACE OnchainBaseSdk::
+        DESTINATION "${packageDirectory}"
+        CXX_MODULES_DIRECTORY secp-modules
+    )
+endif()
 configure_package_config_file(
     cmake/OnchainBaseSdkConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
@@ -151,6 +197,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_abi_aggregate INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_crypto PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
+        target_compile_options(onchain_secp256k1 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_secp256k1 INTERFACE -fsanitize=address,undefined)
+    endif()
 endif()
 
 if(BUILD_TESTING)
@@ -203,6 +253,18 @@ if(BUILD_TESTING)
     target_compile_options(onchain_crypto_tests PRIVATE -Wall -Wextra -Wpedantic)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_crypto_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
+        add_executable(onchain_secp256k1_tests tests/secp256k1_tests.cpp)
+        target_link_libraries(onchain_secp256k1_tests
+            PRIVATE OnchainBaseSdk::Secp256k1Recovery OnchainBaseSdk::Crypto OnchainBaseSdk::Core
+        )
+        set_target_properties(onchain_secp256k1_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_secp256k1_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_secp256k1_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME crypto.secp256k1 COMMAND onchain_secp256k1_tests)
     endif()
     foreach(case IN ITEMS signature publickey providers)
         add_test(NAME crypto.${case} COMMAND onchain_crypto_tests ${case})

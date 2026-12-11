@@ -32,6 +32,18 @@ The aggregate module supplies separate encode/decode functions taking an owning 
 
 Protocol reference: https://docs.soliditylang.org/en/latest/abi-spec.html
 
-Crypto exports validated compact Signature (64-byte r||s plus normalized parity 0/1, nonzero r/s below secp256k1 order, low-S only), PublicKey (65-byte uncompressed SEC1 wire shape, not proof of curve membership), and explicit KeccakProvider and RecoveryProvider contracts. deriveFunctionSelector hashes caller-canonical ABI signature text (non-space printable ASCII, at most 4,096 bytes); it does not parse ABI signatures. verifyRecoveredKey compares the recovered public key against the expected key with recovery parity honored. recoverAddress derives the final 20 bytes of the Keccak digest of recovered x||y coordinates, excluding SEC1 prefix. All provider failures propagate as typed errors. Consumers must supply trusted concrete providers; no default, fake or SHA3 fallback is shipped. Provider-independent tests use scripted test doubles, not cryptographic verification. No private keys are accepted or held by this module.
+Crypto exports validated compact Signature (64-byte r||s plus normalized parity 0/1, nonzero r/s below secp256k1 order, low-S only), PublicKey (65-byte uncompressed SEC1 wire shape, not proof of curve membership), and explicit KeccakProvider and RecoveryProvider contracts. deriveFunctionSelector hashes caller-canonical ABI signature text (non-space printable ASCII, at most 4,096 bytes); it does not parse ABI signatures. verifyRecoveredKey compares the recovered public key against the expected key with recovery parity honored. recoverAddress derives the final 20 bytes of the Keccak digest of recovered x||y coordinates, excluding SEC1 prefix. All provider failures propagate as typed errors. Consumers must supply trusted concrete providers; no default, fake or SHA3 fallback is shipped. An experimental secp256k1 adapter is documented below. Provider-independent tests use scripted test doubles, not cryptographic verification. No private keys are accepted or held by this module.
+
+### Experimental secp256k1 component
+
+Build with ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1=ON and ONCHAIN_SECP_PREFIX pointing to an explicit libsecp256k1 0.8.0 installation. This is a test-qualified candidate, not production-approved. Source tag signature verification and external security review remain pending. The default SDK build and ordinary find_package do not load it.
+
+```cmake
+# Set OnchainBaseSdk_SECP256K1_PREFIX to the explicit provider installation.
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Secp256k1)
+target_link_libraries(MyApp PRIVATE OnchainBaseSdk::Secp256k1Recovery)
+```
+
+Import onchain.core, onchain.crypto and onchain.crypto.secp256k1 for named types; Secp256k1Recovery implements RecoveryProvider in onchain::crypto. It uses the provider's static verification context, performs one-time library self-test, parses compact signatures, recovers and verifies the key, and serializes uncompressed SEC1 bytes. The provider self-test may abort on an internal platform/library failure. No signing, custody or key generation. Instances are stateless; simultaneous calls use the read-only context. A different digest can recover a different valid key; always compare against the trusted expected identity. No implicit trust or cryptographic proof of source provenance follows from a successful recovery.
 
 No RPC, contract interaction, signing, wallet custody or payments are available yet.
