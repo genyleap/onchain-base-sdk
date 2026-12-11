@@ -1,9 +1,11 @@
 module;
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -48,7 +50,11 @@ struct Node final {
     using Children = std::vector<Node>;
     std::variant<ScalarValue, Children> data{};
 
-    [[nodiscard]] bool operator==(const Node&) const = default;
+    [[nodiscard]] constexpr bool operator==(const Node& other) const
+    {
+        // Bind the standard variant comparison here, not via importer-side ADL.
+        return std::operator==(data, other.data);
+    }
 };
 
 /**

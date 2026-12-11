@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -26,6 +27,10 @@ using aggregate::Schema;
 using abi::ScalarKind;
 
 using onchain::core::UInt256;
+
+static_assert(Node{abi::ScalarValue{true}} == Node{abi::ScalarValue{true}});
+static_assert(Node{abi::ScalarValue{true}} != Node{abi::ScalarValue{false}});
+static_assert(!noexcept(Node{} == Node{}));
 
 template <typename T>
 bool hasError(const std::expected<T, abi::Error>& result, abi::Error error)
@@ -93,6 +98,16 @@ bool roundTrip(const Schema& schema, const Node& value, const abi::Bytes& expect
 
 int testMixed()
 {
+    const auto one = unsignedValue(1);
+    const auto two = unsignedValue(2);
+    if (one != unsignedValue(1) || one == two || one == group({one}) ||
+        group({one, two}) == group({two, one}) || group({one}) == group({one, two}) ||
+        group({group({one})}) != group({group({one})}) ||
+        group({group({one})}) == group({group({two})}) ||
+        stringValue("a") == byteValue({0x61})) {
+        return 6;
+    }
+
     const auto schema = tuple(
         {fixedArray(scalar(ScalarKind::Unsigned, 16), 2),
          scalar(ScalarKind::String),
