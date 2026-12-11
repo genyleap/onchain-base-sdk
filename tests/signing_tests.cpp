@@ -636,5 +636,93 @@ int main()
         acknowledged.observeReceipt(competing) || !acknowledged.observeReceipt(receipt)) {
         return 46;
     }
+    using signing::RecoveryRecord;
+    using signing::RecoveryError;
+    static_assert(!std::is_default_constructible_v<RecoveryRecord>);
+    static_assert(!std::is_convertible_v<RecoveryRecord, SignedTransaction>);
+    // Deliberately synthetic checksum for deterministic failure-injection tests.
+    // The installed real-provider consumer separately checks a Keccak vector.
+    class RecordChecksum final : public crypto::KeccakProvider {
+    public:
+        [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
+            -> std::expected<Hash256, crypto::Error> override
+        {
+            ++calls;
+            if (fail || bytes.size() != 97) {
+                return std::unexpected{crypto::Error::ProviderFailure};
+            }
+            Hash256::Bytes digest{};
+            for (std::size_t i{}; i < bytes.size(); ++i) {
+                digest[i % digest.size()] ^= std::to_integer<std::uint8_t>(bytes[i]);
+            }
+            return Hash256{digest};
+        }
+
+        mutable int calls{};
+        bool fail{};
+    };
+    RecordChecksum checksum;
+    const auto record = RecoveryRecord::capture(*oddEnvelope);
+    const auto identity = record.identity();
+    const auto encoded = record.encode(checksum);
+    if (!encoded || identity.chainId != *chain || identity.sender != signer ||
+        identity.nonce != std::numeric_limits<std::uint64_t>::max() ||
+        identity.hash.value != oddEnvelope->hash().value ||
+        !std::ranges::equal(std::span{*encoded}.first<5>(), std::array{0x4f, 0x42, 0x54, 0x58, 1}) ||
+        !std::ranges::equal(std::span{*encoded}.subspan<5, 32>(), chain->bytes()) ||
+        !std::ranges::equal(std::span{*encoded}.subspan<37, 20>(), signer.bytes()) ||
+        !std::ranges::all_of(std::span{*encoded}.subspan<57, 8>(), [](auto byte) { return byte == 0xff; }) ||
+        !std::ranges::equal(std::span{*encoded}.subspan<65, 32>(), identity.hash.value.bytes())) {
+        return 47;
+    }
+    auto decoded = RecoveryRecord::decode(*encoded, checksum);
+    if (!decoded || decoded->identity() != identity || decoded->encode(checksum) != encoded) {
+        return 48;
+    }
+    const auto rejectedRecord = [&](std::span<const std::uint8_t> bytes, RecoveryError expectedError) {
+        const auto result = RecoveryRecord::decode(bytes, checksum);
+        return !result && std::holds_alternative<RecoveryError>(result.error()) &&
+               std::get<RecoveryError>(result.error()) == expectedError;
+    };
+    if (!rejectedRecord({}, RecoveryError::InvalidSize) ||
+        !rejectedRecord(std::span{*encoded}.first<128>(), RecoveryError::InvalidSize)) {
+        return 49;
+    }
+    std::array<std::uint8_t, RecoveryRecord::encodedSize + 1> oversized{};
+    std::ranges::copy(*encoded, oversized.begin());
+    if (!rejectedRecord(oversized, RecoveryError::InvalidSize)) {
+        return 50;
+    }
+    auto corrupt = *encoded;
+    corrupt[0] ^= 1;
+    if (!rejectedRecord(corrupt, RecoveryError::InvalidHeader)) {
+        return 51;
+    }
+    corrupt = *encoded;
+    corrupt[4] = 2;
+    if (!rejectedRecord(corrupt, RecoveryError::UnsupportedVersion)) {
+        return 52;
+    }
+    corrupt = *encoded;
+    std::ranges::fill(std::span{corrupt}.subspan<5, 32>(), 0);
+    if (!rejectedRecord(corrupt, RecoveryError::InvalidChain)) {
+        return 53;
+    }
+    for (const auto index : {37U, 57U, 65U, 97U, 128U}) {
+        corrupt = *encoded;
+        corrupt[index] ^= 1;
+        if (!rejectedRecord(corrupt, RecoveryError::ChecksumMismatch)) {
+            return 54;
+        }
+    }
+    checksum.fail = true;
+    const auto encodeFailure = record.encode(checksum);
+    const auto decodeFailure = RecoveryRecord::decode(*encoded, checksum);
+    if (encodeFailure || decodeFailure ||
+        std::get<crypto::Error>(encodeFailure.error()) != crypto::Error::ProviderFailure ||
+        std::get<crypto::Error>(decodeFailure.error()) != crypto::Error::ProviderFailure ||
+        decoded->identity() != identity || oddSigner.calls != 1) {
+        return 55;
+    }
     return 0;
 }

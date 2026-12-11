@@ -1,9 +1,12 @@
 module;
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -291,6 +294,69 @@ private:
     explicit SignedTransaction(std::shared_ptr<const State> state) noexcept;
 
     std::shared_ptr<const State> m_state;
+};
+
+/** @brief Passive identity of a signed attempt; never sufficient to sign or submit. */
+struct RecoveryIdentity final {
+    core::UInt256 chainId;
+    core::Address sender;
+    std::uint64_t nonce;
+    TransactionHash hash;
+
+    [[nodiscard]] auto operator==(const RecoveryIdentity& other) const noexcept -> bool
+    {
+        return chainId == other.chainId && sender == other.sender && nonce == other.nonce &&
+               hash.value == other.hash.value;
+    }
+};
+
+/** @brief Invalid persisted attempt record; provider errors remain separate. */
+enum class RecoveryError {
+    InvalidSize,
+    InvalidHeader,
+    UnsupportedVersion,
+    InvalidChain,
+    ChecksumMismatch
+};
+
+using RecoveryFailure = std::variant<RecoveryError, crypto::Error>;
+
+/**
+ * @brief Versioned reconciliation-only attempt identity for durable journal storage.
+ * @note The record contains no approval, signature, private key or signed wire.
+ * Decoding never creates authority to sign or dispatch. A checksum detects
+ * accidental corruption with a correct provider, not malicious modification.
+ * The caller must authenticate storage, ensure durability and serialize journal access.
+ */
+class RecoveryRecord final {
+public:
+    static constexpr std::size_t encodedSize{129};
+    using Bytes = std::array<std::uint8_t, encodedSize>;
+
+    /** @brief Capture the exact identity from an immutable signed transaction. */
+    [[nodiscard]] static auto capture(const SignedTransaction& transaction) noexcept
+        -> RecoveryRecord;
+
+    /**
+     * @brief Decode the exact v1 record and check the checksum using the supplied provider.
+     * @param bytes Borrowed during the call only; no view retained.
+     * @note Provider exceptions may propagate. No network or storage mutation.
+     */
+    [[nodiscard]] static auto decode(
+        std::span<const std::uint8_t> bytes,
+        const crypto::KeccakProvider& provider) -> std::expected<RecoveryRecord, RecoveryFailure>;
+
+    /** @brief Encode a fixed-width v1 record; provider errors/exception contract as above. */
+    [[nodiscard]] auto encode(const crypto::KeccakProvider& provider) const
+        -> std::expected<Bytes, RecoveryFailure>;
+
+    /** @brief Return a separate owning identity value. */
+    [[nodiscard]] auto identity() const noexcept -> RecoveryIdentity;
+
+private:
+    explicit RecoveryRecord(const RecoveryIdentity& identity) noexcept;
+
+    RecoveryIdentity m_identity;
 };
 
 /** @brief Explicit caller decision for a single submission attempt, distinct from signing. */

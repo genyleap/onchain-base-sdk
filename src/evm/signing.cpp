@@ -1,9 +1,12 @@
 module;
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -286,6 +289,99 @@ auto SignedTransaction::hash() const noexcept -> TransactionHash
 auto SignedTransaction::wire() const -> SignedWire
 {
     return m_state->wire;
+}
+
+namespace {
+
+// v1: magic (4), version (1), chain (32), sender (20), nonce (8),
+// transaction hash (32), Keccak-256 of all preceding bytes (32).
+constexpr std::array<std::uint8_t, 4> recoveryMagic{0x4f, 0x42, 0x54, 0x58};
+constexpr std::uint8_t recoveryVersion{1};
+constexpr std::size_t chainOffset{5};
+constexpr std::size_t senderOffset{chainOffset + core::UInt256::Bytes{}.size()};
+constexpr std::size_t nonceOffset{senderOffset + core::Address::Bytes{}.size()};
+constexpr std::size_t hashOffset{nonceOffset + 8};
+constexpr std::size_t checksumOffset{hashOffset + core::Hash256::Bytes{}.size()};
+static_assert(checksumOffset + core::Hash256::Bytes{}.size() == RecoveryRecord::encodedSize);
+
+}
+
+RecoveryRecord::RecoveryRecord(const RecoveryIdentity& identity) noexcept : m_identity{identity}
+{
+}
+
+auto RecoveryRecord::capture(const SignedTransaction& transaction) noexcept -> RecoveryRecord
+{
+    const auto prepared = transaction.verifiedSignature().approval().prepared();
+    return RecoveryRecord{RecoveryIdentity{
+        .chainId = prepared.chainId(), .sender = prepared.expectedSigner(),
+        .nonce = transaction.nonce(), .hash = transaction.hash()}};
+}
+
+auto RecoveryRecord::encode(const crypto::KeccakProvider& provider) const
+    -> std::expected<Bytes, RecoveryFailure>
+{
+    Bytes encoded{};
+    auto bytes = std::span{encoded};
+    std::ranges::copy(recoveryMagic, bytes.begin());
+    bytes[recoveryMagic.size()] = recoveryVersion;
+    std::ranges::copy(m_identity.chainId.bytes(), bytes.subspan(chainOffset).begin());
+    std::ranges::copy(m_identity.sender.bytes(), bytes.subspan(senderOffset).begin());
+    auto nonce = m_identity.nonce;
+    for (auto& byte : bytes.subspan<nonceOffset, 8>() | std::views::reverse) {
+        byte = static_cast<std::uint8_t>(nonce & 0xffU);
+        nonce >>= 8U;
+    }
+    std::ranges::copy(m_identity.hash.value.bytes(), bytes.subspan(hashOffset).begin());
+    const auto checksum = provider.digest(std::as_bytes(bytes.first<checksumOffset>()));
+    if (!checksum) {
+        return std::unexpected{RecoveryFailure{checksum.error()}};
+    }
+    std::ranges::copy(checksum->bytes(), bytes.subspan(checksumOffset).begin());
+    return encoded;
+}
+
+auto RecoveryRecord::decode(
+    std::span<const std::uint8_t> bytes,
+    const crypto::KeccakProvider& provider) -> std::expected<RecoveryRecord, RecoveryFailure>
+{
+    if (bytes.size() != encodedSize) {
+        return std::unexpected{RecoveryFailure{RecoveryError::InvalidSize}};
+    }
+    if (!std::ranges::equal(bytes.first<recoveryMagic.size()>(), recoveryMagic)) {
+        return std::unexpected{RecoveryFailure{RecoveryError::InvalidHeader}};
+    }
+    if (bytes[recoveryMagic.size()] != recoveryVersion) {
+        return std::unexpected{RecoveryFailure{RecoveryError::UnsupportedVersion}};
+    }
+    core::UInt256::Bytes chain{};
+    core::Address::Bytes sender{};
+    core::Hash256::Bytes hash{};
+    std::ranges::copy(bytes.subspan<chainOffset, chain.size()>(), chain.begin());
+    if (core::UInt256{chain} == core::UInt256{}) {
+        return std::unexpected{RecoveryFailure{RecoveryError::InvalidChain}};
+    }
+    const auto checksum = provider.digest(std::as_bytes(bytes.first<checksumOffset>()));
+    if (!checksum) {
+        return std::unexpected{RecoveryFailure{checksum.error()}};
+    }
+    if (!std::ranges::equal(bytes.subspan(checksumOffset), checksum->bytes())) {
+        return std::unexpected{RecoveryFailure{RecoveryError::ChecksumMismatch}};
+    }
+    std::ranges::copy(bytes.subspan<senderOffset, sender.size()>(), sender.begin());
+    std::ranges::copy(bytes.subspan<hashOffset, hash.size()>(), hash.begin());
+    std::uint64_t nonce{};
+    for (const auto byte : bytes.subspan<nonceOffset, 8>()) {
+        nonce = (nonce << 8U) | byte;
+    }
+    return RecoveryRecord{RecoveryIdentity{
+        .chainId = core::UInt256{chain}, .sender = core::Address{sender},
+        .nonce = nonce, .hash = TransactionHash{.value = core::Hash256{hash}}}};
+}
+
+auto RecoveryRecord::identity() const noexcept -> RecoveryIdentity
+{
+    return m_identity;
 }
 
 SubmissionTracker::SubmissionTracker(const SignedTransaction& transaction) noexcept

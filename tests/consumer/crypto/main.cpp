@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <array>
 #include <expected>
+#include <span>
 
 import onchain.core;
 import onchain.crypto;
@@ -109,6 +111,24 @@ int main()
     if (!envelope || !expectedHash || envelope->hash().value != *expectedHash ||
         envelope->nonce() != 0 || envelope->wire().size() != 79) {
         return 9;
+    }
+    const auto record = signing::RecoveryRecord::capture(*envelope);
+    const auto encoded = record.encode(keccak);
+    const auto checksum =
+        Hash256::fromHex("0x90edaf083f026fdd71919fabe4e90eb1835c274df8e4060ac780d5a563e31e61");
+    if (!encoded || !checksum ||
+        !std::ranges::equal(std::span{*encoded}.last<32>(), checksum->bytes())) {
+        return 10;
+    }
+    const auto decoded = signing::RecoveryRecord::decode(*encoded, keccak);
+    if (!decoded || decoded->identity() != record.identity() ||
+        decoded->identity().hash.value != *expectedHash) {
+        return 11;
+    }
+    auto corrupted = *encoded;
+    corrupted[57] ^= 1;
+    if (signing::RecoveryRecord::decode(corrupted, keccak)) {
+        return 12;
     }
     return 0;
 }
