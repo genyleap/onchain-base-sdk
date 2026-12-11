@@ -380,6 +380,18 @@ public:
     [[nodiscard]] auto observeReorg(const BlockObservation& replacement) noexcept
         -> std::expected<void, SubmissionError>;
 
+    /**
+     * @brief Atomically apply caller-attested replacement block and receipt observations.
+     * @note An absent receipt is not evidence of non-delivery or reorg. Replacement
+     * must be at the recorded inclusion/replacement height. No observation is retained
+     * on failure. No network, allocation, retry, or independent canonicality proof.
+     * Call on the same serialized execution context as other tracker operations.
+     */
+    [[nodiscard]] auto reconcile(
+        const std::optional<ReceiptObservation>& receipt,
+        const std::optional<BlockObservation>& replacement = std::nullopt) noexcept
+        -> std::expected<void, SubmissionError>;
+
     /** @brief Return the original immutable signed identity and wire. */
     [[nodiscard]] auto transaction() const noexcept -> SignedTransaction;
 

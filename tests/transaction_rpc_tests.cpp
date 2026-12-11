@@ -545,12 +545,27 @@ int observationsTest(
                 const auto result = session.advance();
                 const auto outcome = status == "0x1" ? signing::ReceiptOutcome::Succeeded
                                                      : signing::ReceiptOutcome::Reverted;
-                return result && *result && (**result).receipt &&
-                       (**result).receipt->hash.value == envelope->hash().value &&
-                       (**result).receipt->block.hash == *receiptHash &&
-                       (**result).receipt->block.number == 41 &&
-                       (**result).receipt->outcome == outcome && (**result).accountNonce == 8 &&
-                       backend.requests.size() == 5;
+                if (!result || !*result || !(**result).receipt ||
+                    (**result).receipt->hash.value != envelope->hash().value ||
+                    (**result).receipt->block.hash != *receiptHash ||
+                    (**result).receipt->block.number != 41 ||
+                    (**result).receipt->outcome != outcome || (**result).accountNonce != 8 ||
+                    backend.requests.size() != 5) {
+                    return false;
+                }
+                signing::SubmissionTracker tracker{*envelope};
+                if (!tracker.begin(block, signing::SubmissionDecision::Authorize) ||
+                    !tracker.recordDelivery(signing::UnknownDelivery{})) {
+                    return false;
+                }
+                const auto applied = simulation::applyReconciliation(tracker, **result);
+                const auto expectedState = status == "0x1" ? signing::SubmissionState::IncludedSuccess
+                                                          : signing::SubmissionState::IncludedRevert;
+                return applied && applied->state == expectedState &&
+                    applied->nonceRelation == simulation::NonceRelation::AboveTransaction &&
+                    tracker.receipt() && tracker.receipt()->block == (**result).receipt->block &&
+                    !tracker.begin(block, signing::SubmissionDecision::Authorize) &&
+                    backend.requests.size() == 5;
             })) {
             return 57;
         }
@@ -648,6 +663,105 @@ int observationsTest(
         if (!backend.finish(response(1, R"("0x14a34")")) || backend.requests.size() != 1) {
             return 66;
         }
+    }
+    using signing::SubmissionState;
+    using signing::SubmissionError;
+    using simulation::NonceRelation;
+    using simulation::applyReconciliation;
+    signing::SubmissionTracker tracker{*envelope};
+    const signing::BlockObservation includedBlock{.chainId = chain, .number = 41, .hash = *receiptHash};
+    simulation::ReconciliationObservation observation{
+        .hash = envelope->hash(), .sender = prepared->expectedSigner(),
+        .transactionNonce = 7, .receipt = std::nullopt,
+        .nonceBlock = block, .accountNonce = 6};
+    if (!hasError(applyReconciliation(tracker, observation), SubmissionError::InvalidState) ||
+        !tracker.begin(block, signing::SubmissionDecision::Authorize) ||
+        !hasError(applyReconciliation(tracker, observation), SubmissionError::InvalidState) ||
+        !tracker.recordDelivery(signing::UnknownDelivery{})) {
+        return 68;
+    }
+    for (const auto [nonce, relation] : {
+        std::pair{std::uint64_t{6}, NonceRelation::BelowTransaction},
+        std::pair{std::uint64_t{7}, NonceRelation::EqualToTransaction},
+        std::pair{std::numeric_limits<std::uint64_t>::max(), NonceRelation::AboveTransaction}}) {
+        observation.accountNonce = nonce;
+        const auto assessment = applyReconciliation(tracker, observation);
+        if (!assessment || assessment->state != SubmissionState::Unknown ||
+            assessment->nonceRelation != relation || tracker.receipt() ||
+            tracker.begin(block, signing::SubmissionDecision::Authorize)) {
+            return 69;
+        }
+    }
+    auto wrong = observation;
+    wrong.hash = signing::TransactionHash{*receiptHash};
+    if (!hasError(applyReconciliation(tracker, wrong), ObservationError::HashMismatch)) {
+        return 70;
+    }
+    wrong = observation;
+    Address::Bytes wrongSender{};
+    wrongSender.back() = 1;
+    wrong.sender = Address{wrongSender};
+    if (!hasError(applyReconciliation(tracker, wrong), ObservationError::SenderMismatch)) {
+        return 71;
+    }
+    wrong = observation;
+    ++wrong.transactionNonce;
+    if (!hasError(applyReconciliation(tracker, wrong), ObservationError::NonceMismatch)) {
+        return 72;
+    }
+    wrong = observation;
+    wrong.nonceBlock.chainId = wrongChain;
+    if (!hasError(applyReconciliation(tracker, wrong), ObservationError::ChainMismatch) ||
+        tracker.state() != SubmissionState::Unknown) {
+        return 73;
+    }
+    observation.receipt = signing::ReceiptObservation{
+        .hash = envelope->hash(), .block = includedBlock,
+        .outcome = signing::ReceiptOutcome::Succeeded};
+    if (!applyReconciliation(tracker, observation) || !applyReconciliation(tracker, observation) ||
+        tracker.state() != SubmissionState::IncludedSuccess || !tracker.receipt()) {
+        return 74;
+    }
+    auto absent = observation;
+    absent.receipt.reset();
+    if (!applyReconciliation(tracker, absent) || tracker.state() != SubmissionState::IncludedSuccess ||
+        !tracker.receipt()) {
+        return 75;
+    }
+    auto replacement = includedBlock;
+    replacement.hash = block.hash;
+    auto conflict = observation;
+    conflict.receipt->block = replacement;
+    conflict.receipt->outcome = signing::ReceiptOutcome::Reverted;
+    if (!hasError(applyReconciliation(tracker, conflict), SubmissionError::ConflictingReceipt) ||
+        !hasError(applyReconciliation(tracker, observation, replacement), SubmissionError::ConflictingReceipt) ||
+        tracker.state() != SubmissionState::IncludedSuccess || !tracker.receipt() ||
+        tracker.receipt()->block != includedBlock) {
+        return 76;
+    }
+    auto invalid = conflict;
+    invalid.receipt->hash = signing::TransactionHash{*receiptHash};
+    if (!hasError(applyReconciliation(tracker, invalid, replacement), SubmissionError::HashMismatch) ||
+        tracker.state() != SubmissionState::IncludedSuccess ||
+        !tracker.receipt() || tracker.receipt()->block != includedBlock) {
+        return 77;
+    }
+    if (!applyReconciliation(tracker, absent, replacement) ||
+        tracker.state() != SubmissionState::Reorged || tracker.receipt() ||
+        !hasError(applyReconciliation(tracker, observation), SubmissionError::ConflictingReceipt) ||
+        !applyReconciliation(tracker, conflict) || tracker.state() != SubmissionState::IncludedRevert ||
+        !tracker.receipt() || tracker.receipt()->block != replacement) {
+        return 78;
+    }
+    signing::SubmissionTracker atomic{*envelope};
+    if (!atomic.begin(block, signing::SubmissionDecision::Authorize) ||
+        !atomic.recordDelivery(signing::Acknowledged{envelope->hash()}) ||
+        !applyReconciliation(atomic, observation) ||
+        !applyReconciliation(atomic, conflict, replacement) ||
+        atomic.state() != SubmissionState::IncludedRevert ||
+        !atomic.receipt() || atomic.receipt()->block != replacement ||
+        atomic.begin(block, signing::SubmissionDecision::Authorize)) {
+        return 79;
     }
     return signer.calls == 1 ? 0 : 67;
 }

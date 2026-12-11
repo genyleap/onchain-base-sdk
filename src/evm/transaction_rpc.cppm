@@ -206,7 +206,8 @@ enum class ObservationError {
     SenderMismatch,
     NoncanonicalReceipt,
     InvalidBlockReply,
-    InvalidNonce
+    InvalidNonce,
+    NonceMismatch
 };
 
 using ObservationFailure = std::variant<
@@ -228,6 +229,34 @@ struct ReconciliationObservation final {
     signing::BlockObservation nonceBlock;
     std::uint64_t accountNonce;
 };
+
+/** @brief Numerical relationship only; never permission to retry or proof of inclusion. */
+enum class NonceRelation {
+    BelowTransaction,
+    EqualToTransaction,
+    AboveTransaction
+};
+
+/** @brief Local state after applying evidence and account nonce comparison at nonceBlock. */
+struct ReconciliationAssessment final {
+    signing::SubmissionState state;
+    NonceRelation nonceRelation;
+};
+
+using ReconciliationFailure = std::variant<ObservationError, signing::SubmissionError>;
+
+/**
+ * @brief Validate observation identity and atomically apply it to the original tracker.
+ * @note The caller authenticates observations and an optional explicit replacement
+ * block. A missing receipt never clears inclusion. Nonce comparison does not change
+ * the tracker state. No network, retry, allocation or retained borrowed values.
+ * Serialize with the tracker; do not call while a submission session owns it.
+ */
+[[nodiscard]] auto applyReconciliation(
+    signing::SubmissionTracker& tracker,
+    const ReconciliationObservation& observation,
+    const std::optional<signing::BlockObservation>& replacement = std::nullopt) noexcept
+    -> std::expected<ReconciliationAssessment, ReconciliationFailure>;
 
 enum class ObservationPhase {
     Ready,

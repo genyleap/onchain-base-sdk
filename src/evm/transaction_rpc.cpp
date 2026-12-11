@@ -678,6 +678,37 @@ auto ReconciliationSession::advance()
         .accountNonce = *nonce};
 }
 
+auto applyReconciliation(
+    signing::SubmissionTracker& tracker,
+    const ReconciliationObservation& observation,
+    const std::optional<signing::BlockObservation>& replacement) noexcept
+    -> std::expected<ReconciliationAssessment, ReconciliationFailure>
+{
+    const auto transaction = tracker.transaction();
+    const auto prepared = transaction.verifiedSignature().approval().prepared();
+    if (observation.hash.value != transaction.hash().value) {
+        return std::unexpected{ReconciliationFailure{ObservationError::HashMismatch}};
+    }
+    if (observation.sender != prepared.expectedSigner()) {
+        return std::unexpected{ReconciliationFailure{ObservationError::SenderMismatch}};
+    }
+    if (observation.transactionNonce != transaction.nonce()) {
+        return std::unexpected{ReconciliationFailure{ObservationError::NonceMismatch}};
+    }
+    if (observation.nonceBlock.chainId != prepared.chainId()) {
+        return std::unexpected{ReconciliationFailure{ObservationError::ChainMismatch}};
+    }
+    if (const auto applied = tracker.reconcile(observation.receipt, replacement); !applied) {
+        return std::unexpected{ReconciliationFailure{applied.error()}};
+    }
+    const auto relation = observation.accountNonce < observation.transactionNonce
+        ? NonceRelation::BelowTransaction
+        : observation.accountNonce == observation.transactionNonce
+            ? NonceRelation::EqualToTransaction
+            : NonceRelation::AboveTransaction;
+    return ReconciliationAssessment{.state = tracker.state(), .nonceRelation = relation};
+}
+
 auto ReconciliationSession::phase() const noexcept -> ObservationPhase
 {
     return m_phase;

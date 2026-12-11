@@ -383,6 +383,37 @@ auto SubmissionTracker::observeReorg(const BlockObservation& replacement) noexce
     return {};
 }
 
+auto SubmissionTracker::reconcile(
+    const std::optional<ReceiptObservation>& receipt,
+    const std::optional<BlockObservation>& replacement) noexcept
+    -> std::expected<void, SubmissionError>
+{
+    if (m_state == SubmissionState::Ready || m_state == SubmissionState::NotSent ||
+        m_state == SubmissionState::AwaitingOutcome) {
+        return std::unexpected{SubmissionError::InvalidState};
+    }
+    // Stage changes in a private candidate using the existing transition rules.
+    // The signed transaction handle shares immutable storage; no wire copy.
+    SubmissionTracker candidate{m_transaction};
+    candidate.m_state = m_state;
+    candidate.m_receipt = m_receipt;
+    candidate.m_replacement = m_replacement;
+    if (replacement) {
+        if (const auto changed = candidate.observeReorg(*replacement); !changed) {
+            return std::unexpected{changed.error()};
+        }
+    }
+    if (receipt) {
+        if (const auto observed = candidate.observeReceipt(*receipt); !observed) {
+            return std::unexpected{observed.error()};
+        }
+    }
+    m_state = candidate.m_state;
+    m_receipt = candidate.m_receipt;
+    m_replacement = candidate.m_replacement;
+    return {};
+}
+
 auto SubmissionTracker::transaction() const noexcept -> SignedTransaction
 {
     return m_transaction;

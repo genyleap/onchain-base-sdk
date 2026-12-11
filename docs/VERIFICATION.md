@@ -383,3 +383,13 @@ Initial observations session de186e04-6e33-4a25-8a22-bce1687f46c1 exited 0: RPC 
 Final observations session 880af51e-eea0-4c84-b745-81788d75b2a7 exited 0: installed codec 7/7, RPC client 7/7, RPC ASan/UBSan 40/40 (leaks off), neutral 26/26, actual/negative graph and profile rejection PASS. Main submission baseline 48819736618 PASS; security 48819736621 FAIL solely provenance, three diagnostic jobs PASS. Local qualification complete; hosted baseline/formatter pending. Observations remain passive; no live submission or durable recovery.
 
 Observations candidate 9e6ee33 run 48821213983: baseline 150110246817 PASS, formatting 150110246808 FAIL on transaction_rpc.cpp, transaction_rpc.cppm and two test files. All sixteen exact hosted formatting hunks applied; resulting blob prefixes 67f86b6, bb003fc, cda21d0, 13ab5a4 match. No semantic edits. Requalification pending.
+
+RPC observations b285fdcc4a0358e9d07609f27b28445b00856364 run 48821602077 baseline 150111647838 and formatting 150111648209 PASS; fast-forward main and exact remote HEAD confirmed. ADR-0030 accepted for bounded development. Main baseline 48821832133 PASS; security 48821831988 pending.
+
+## 2026-12-11: atomic reconciliation application (pending delivery)
+
+Base b285fdc. Explicit identity-checked application of passive observations, atomic in-memory receipt/reorg transitions with existing tracker rules; nonce relation passive. Tests include actual scripted RPC success/revert application, absent/conflicting/mismatched evidence, rollback, reorg/reinclusion and no resend. Initial session 69d51420-b1e8-43d0-a962-928fbda4a926 active. No new dependency, durable journal or live broadcast.
+
+Initial application session 69d51420-b1e8-43d0-a962-928fbda4a926 exited 0: RPC 40/40, lexical and actual architecture PASS. Final installed, RPC ASan/UBSan (leaks off), neutral/installed and negative graph session ccbc4322-dd25-4586-a642-5bc7fdb2254e active.
+
+Final application session ccbc4322-dd25-4586-a642-5bc7fdb2254e exited 0: installed RPC 7/7, RPC ASan/UBSan 40/40 (leaks off), neutral 26/26, installed ordinary 2/2, actual and negative graph and diff check PASS. Main observations baseline 48821832133 PASS; security 48821831988 FAIL solely provenance; all three diagnostics PASS. Local qualification complete; hosted baseline and formatting pending. Atomicity is limited to serialized in-memory state, not storage durability; replacement observations are caller-attested. No live broadcast.
