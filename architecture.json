@@ -12,6 +12,9 @@
     ],
     "onchain.encoding.abi.aggregate": [
       "onchain.encoding.abi"
+    ],
+    "onchain.crypto": [
+      "onchain.core"
     ]
   },
   "targets": {
@@ -38,6 +41,13 @@
       "onchain_abi_aggregate",
       "onchain_abi",
       "onchain_core"
+    ],
+    "onchain_crypto": [
+      "onchain_core"
+    ],
+    "onchain_crypto_tests": [
+      "onchain_crypto",
+      "onchain_core"
     ]
   },
   "scanner_targets": {
@@ -48,7 +58,9 @@
     "onchain_abi": "onchain.encoding.abi",
     "onchain_abi_tests": "@abi_consumer",
     "onchain_abi_aggregate": "onchain.encoding.abi.aggregate",
-    "onchain_abi_aggregate_tests": "@aggregate_consumer"
+    "onchain_abi_aggregate_tests": "@aggregate_consumer",
+    "onchain_crypto": "onchain.crypto",
+    "onchain_crypto_tests": "@crypto_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -65,6 +77,10 @@
       "onchain.encoding.abi.aggregate",
       "onchain.encoding.abi",
       "onchain.core"
+    ],
+    "@crypto_consumer": [
+      "onchain.crypto",
+      "onchain.core"
     ]
   },
   "implementation_units": {
@@ -79,6 +95,9 @@
     ],
     "onchain_abi_aggregate": [
       "src/encoding/abi_aggregate.cpp"
+    ],
+    "onchain_crypto": [
+      "src/crypto/crypto.cpp"
     ]
   }
 }

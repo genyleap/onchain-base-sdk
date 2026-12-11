@@ -93,12 +93,28 @@ target_sources(onchain_abi_aggregate
 target_link_libraries(onchain_abi_aggregate PUBLIC OnchainBaseSdk::Abi)
 target_compile_options(onchain_abi_aggregate PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_crypto STATIC)
+add_library(OnchainBaseSdk::Crypto ALIAS onchain_crypto)
+target_compile_features(onchain_crypto PUBLIC cxx_std_26)
+set_target_properties(onchain_crypto PROPERTIES
+    CXX_EXTENSIONS OFF
+    CXX_SCAN_FOR_MODULES ON
+    POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Crypto
+)
+target_sources(onchain_crypto
+    PUBLIC FILE_SET CXX_MODULES FILES src/crypto/crypto.cppm
+    PRIVATE src/crypto/crypto.cpp
+)
+target_link_libraries(onchain_crypto PUBLIC OnchainBaseSdk::Core)
+target_compile_options(onchain_crypto PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -133,6 +149,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_abi INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_abi_aggregate PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_abi_aggregate INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_crypto PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
 endif()
 
 if(BUILD_TESTING)
@@ -176,6 +194,19 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_abi_aggregate_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
+    add_executable(onchain_crypto_tests tests/crypto_tests.cpp)
+    target_link_libraries(onchain_crypto_tests PRIVATE OnchainBaseSdk::Crypto OnchainBaseSdk::Core)
+    set_target_properties(onchain_crypto_tests PROPERTIES
+        CXX_EXTENSIONS OFF
+        CXX_SCAN_FOR_MODULES ON
+    )
+    target_compile_options(onchain_crypto_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_crypto_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS signature publickey providers)
+        add_test(NAME crypto.${case} COMMAND onchain_crypto_tests ${case})
+    endforeach()
     foreach(case IN ITEMS mixed arrays limits)
         add_test(NAME abi.aggregate.${case} COMMAND onchain_abi_aggregate_tests ${case})
     endforeach()

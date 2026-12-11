@@ -7,6 +7,7 @@ import onchain.core;
 import onchain.encoding.rlp;
 import onchain.encoding.abi;
 import onchain.encoding.abi.aggregate;
+import onchain.crypto;
 
 int main()
 {
@@ -94,5 +95,15 @@ int main()
         return 1;
     }
     const auto fixedDecoded = abi::decodeScalars(fixedTypes, *fixedWire);
-    return fixedDecoded && *fixedDecoded == fixedValues ? 0 : 1;
+    if (!fixedDecoded || *fixedDecoded != fixedValues) {
+        return 1;
+    }
+
+    using onchain::crypto::Signature;
+
+    Signature::Bytes compact{};
+    compact[31] = 1;
+    compact[63] = 1;
+    const auto signature = Signature::fromCompact(compact, 0);
+    return signature && signature->bytes() == compact && signature->parity() == 0 ? 0 : 1;
 }
