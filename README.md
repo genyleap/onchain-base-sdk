@@ -24,7 +24,7 @@ int main()
 }
 ```
 
-Current implementation: deterministic core values, checked arithmetic, and bounded canonical RLP byte strings, nested lists and unsigned 256-bit integer encoding (`onchain.encoding.rlp`, `OnchainBaseSdk::Rlp`). ABI, networking, signing and Base services are planned, not yet available.
+Current implementation: deterministic core values, checked arithmetic, bounded canonical RLP and strict flat-tuple Solidity ABI for uint256, address, bool, bytes32 and bytes (`onchain.encoding.abi`, `OnchainBaseSdk::Abi`). Additional ABI types, cryptography, networking, signing and Base services are planned, not yet available.
 
 ## Development
 
