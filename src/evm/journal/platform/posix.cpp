@@ -210,8 +210,8 @@ auto openExisting(DirectoryView directory, std::string_view name)
 {
     const std::string path{name};
     RecordOwner storage{new RecordFile{}};
-    Descriptor file{
-        ::openat(descriptor(directory), path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
+    Descriptor file{::openat(
+        descriptor(directory), path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
     if (file.get() < 0) {
         if (errno == ENOENT) {
             return std::nullopt;
@@ -247,7 +247,8 @@ auto readRecord(RecordFile& file, std::span<std::uint8_t> bytes) noexcept
 {
     std::size_t offset{};
     while (offset < bytes.size()) {
-        const auto count = ::read(file.descriptor.get(), bytes.data() + offset, bytes.size() - offset);
+        const auto count =
+            ::read(file.descriptor.get(), bytes.data() + offset, bytes.size() - offset);
         if (count < 0 && errno == EINTR) {
             continue;
         }
@@ -266,7 +267,8 @@ bool commitRecord(DirectoryView directory, RecordFile& file) noexcept
 {
 #if defined(__APPLE__)
     return sync(file.descriptor.get()) && sync(descriptor(directory)) &&
-           ::fcntl(file.descriptor.get(), F_FULLFSYNC) == 0 && ::close(file.descriptor.release()) == 0;
+           ::fcntl(file.descriptor.get(), F_FULLFSYNC) == 0 &&
+           ::close(file.descriptor.release()) == 0;
 #else
     return sync(file.descriptor.get()) && ::close(file.descriptor.release()) == 0 &&
            sync(descriptor(directory));

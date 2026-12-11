@@ -356,7 +356,11 @@ bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept
     while (!bytes.empty()) {
         DWORD written{};
         if (!::WriteFile(
-                file.handle.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) ||
+                file.handle.get(),
+                bytes.data(),
+                static_cast<DWORD>(bytes.size()),
+                &written,
+                nullptr) ||
             written == 0 || written > bytes.size()) {
             return false;
         }

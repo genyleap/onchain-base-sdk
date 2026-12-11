@@ -71,7 +71,8 @@ auto reserveRecord(
     }
     // After exclusive creation, every uncertain result is terminal. Never unlink,
     // truncate or overwrite even an incomplete record.
-    if (!privateRecord(**file) || !writeRecord(**file, *encoded) || !commitRecord(directory, **file)) {
+    if (!privateRecord(**file) || !writeRecord(**file, *encoded) ||
+        !commitRecord(directory, **file)) {
         return std::unexpected{JournalError::UnknownCommit};
     }
     return {};

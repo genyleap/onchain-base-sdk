@@ -58,6 +58,7 @@ struct DirectoryView final {
     const crypto::KeccakProvider& provider,
     const core::UInt256& chain,
     const core::Address& sender,
-    std::uint64_t nonce) -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
+    std::uint64_t nonce)
+    -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
 
 }
