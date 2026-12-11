@@ -147,6 +147,18 @@ target_sources(onchain_transaction
 target_link_libraries(onchain_transaction PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
 target_compile_options(onchain_transaction PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_events STATIC)
+add_library(OnchainBaseSdk::Events ALIAS onchain_events)
+target_compile_features(onchain_events PUBLIC cxx_std_26)
+set_target_properties(onchain_events PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Events)
+target_sources(onchain_events
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/events.cppm
+    PRIVATE src/evm/events.cpp)
+target_link_libraries(onchain_events PUBLIC OnchainBaseSdk::Core)
+target_compile_options(onchain_events PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_transaction_signing STATIC)
 add_library(OnchainBaseSdk::TransactionSigning ALIAS onchain_transaction_signing)
 target_compile_features(onchain_transaction_signing PUBLIC cxx_std_26)
@@ -385,7 +397,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -480,6 +492,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_events PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_events INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction_signing PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transaction_signing INTERFACE -fsanitize=address,undefined)
     if(ONCHAIN_ENABLE_LINUX_JOURNAL)
@@ -515,6 +529,16 @@ if(ONCHAIN_ENABLE_SANITIZERS)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(onchain_events_tests tests/events_tests.cpp)
+    target_link_libraries(onchain_events_tests PRIVATE OnchainBaseSdk::Events)
+    set_target_properties(onchain_events_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_events_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_events_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS continuity history)
+        add_test(NAME events.${case} COMMAND onchain_events_tests ${case})
+    endforeach()
     add_executable(onchain_transaction_signing_tests tests/signing_tests.cpp)
     target_link_libraries(onchain_transaction_signing_tests PRIVATE OnchainBaseSdk::TransactionSigning
         OnchainBaseSdk::Transaction OnchainBaseSdk::Crypto OnchainBaseSdk::Core)
