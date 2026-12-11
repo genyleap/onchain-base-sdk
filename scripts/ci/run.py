@@ -176,15 +176,18 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
         raise SystemExit("HTTPS diagnostics require explicit installed provider prefixes")
     options = ["-DONCHAIN_ENABLE_EXPERIMENTAL_HTTPS=ON",
                f"-DONCHAIN_HTTPS_BOOST_PREFIX={boost_prefix}",
-               f"-DONCHAIN_HTTPS_OPENSSL_PREFIX={openssl_prefix}"]
+               f"-DONCHAIN_HTTPS_OPENSSL_PREFIX={openssl_prefix}",
+               "-DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON",
+               f"-DONCHAIN_BOOST_JSON_PREFIX={boost_prefix}"]
     env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
                UBSAN_OPTIONS="halt_on_error=1")
     build, prefix = work / "sdk", work / "prefix"
     configure(ROOT, build, compiler, *options, "-DONCHAIN_ENABLE_SANITIZERS=ON")
     build_and_test(build, env)
     run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
-        "--config", "Debug", "--profile", "https")
-    run(sys.executable, "tests/architecture_negative.py", build, "--profile", "https")
+        "--config", "Debug", "--profile", "https", "--profile", "rpc", "--profile", "rpc_https")
+    run(sys.executable, "tests/architecture_negative.py", build,
+        "--profile", "https", "--profile", "rpc", "--profile", "rpc_https")
     run("cmake", "--install", build, "--prefix", prefix)
     run(sys.executable, "tests/https_profile_negative.py", build, prefix, compiler)
     consumer = work / "https-consumer"
@@ -193,6 +196,13 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
               f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
               f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
     build_and_test(consumer, env)
+    integration = work / "rpc-https-consumer"
+    configure(ROOT / "tests/consumer/rpc-https", integration, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}",
+              f"-DOnchainBaseSdk_BOOST_JSON_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
+    build_and_test(integration, env)
     ordinary = work / "ordinary-consumer"
     configure(ROOT / "tests/consumer", ordinary, compiler, f"-DCMAKE_PREFIX_PATH={prefix}")
     build_and_test(ordinary, env)

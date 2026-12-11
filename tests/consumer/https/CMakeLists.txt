@@ -10,7 +10,7 @@ target_link_libraries(https_consumer PRIVATE
     OnchainBaseSdk::Https Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
 set_target_properties(https_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
-foreach(case IN ITEMS success limits trust controls)
+foreach(case IN ITEMS success limits trust controls lifecycle)
     add_test(NAME installed.https.${case} COMMAND https_consumer ${case}
         "${CMAKE_CURRENT_BINARY_DIR}/https-${case}-ca.pem")
     set_tests_properties(installed.https.${case} PROPERTIES TIMEOUT 15)
