@@ -94,6 +94,17 @@ def scan_source(relative, version):
     raise ValueError(f"Unsupported compiler scan suffix: {relative}")
 
 
+def scan_signature(rules):
+    # Compare the complete module dependency evidence, not compiler-specific
+    # primary-output paths or JSON ordering.
+    return sorted(json.dumps({
+        "provides": sorted(rule.get("provides", []),
+                           key=lambda entry: json.dumps(entry, sort_keys=True)),
+        "requires": sorted(rule.get("requires", []),
+                           key=lambda entry: json.dumps(entry, sort_keys=True)),
+    }, sort_keys=True) for rule in rules)
+
+
 def scanner_graph(build, mapping, implementation_units, private_partitions=None):
     private_partitions = private_partitions or {}
     graph = {}
@@ -106,6 +117,7 @@ def scanner_graph(build, mapping, implementation_units, private_partitions=None)
         interface_found = False
         observed_implementations = set()
         observed_partitions = set()
+        observed_scans = {}
         partitions = {name: item for name, item in private_partitions.items()
                       if item['target'] == target}
         for path in scans:
@@ -120,10 +132,27 @@ def scanner_graph(build, mapping, implementation_units, private_partitions=None)
                     or not isinstance(rules, list) or not rules):
                 raise ValueError(
                     f"Unsupported P1689 scan (version={version}, revision={revision}): {path}")
-            for rule in data["rules"]:
+            relative = path.relative_to(build / "CMakeFiles" / f"{target}.dir").as_posix()
+            source = scan_source(relative, version)
+            suffix = relative[len(source):]
+            signature = scan_signature(rules)
+            previous = observed_scans.get(source)
+            if previous is not None:
+                old_suffix, old_version, old_signature = previous
+                # GCC/Darwin can emit both source.ddi and source.o.ddi for one
+                # translation unit. Accept only the observed pair, with the
+                # same complete dependency evidence. All other repeats fail.
+                if ({old_suffix, suffix} != {".ddi", ".o.ddi"}
+                        or old_version != 0 or version != 0):
+                    raise ValueError(f"Duplicate implementation scan: {path}")
+                if signature != old_signature:
+                    raise ValueError(f"Conflicting GCC scan reports for {source}: {path}")
+                observed_scans[source] = ("paired", 0, signature)
+                print(f"Equivalent GCC scan pair: {target}/{source}")
+                continue
+            observed_scans[source] = (suffix, version, signature)
+            for rule in rules:
                 provides = {v["logical-name"] for v in rule.get("provides", [])}
-                relative = path.relative_to(build / "CMakeFiles" / f"{target}.dir").as_posix()
-                source = scan_source(relative, version)
                 dependencies = {v["logical-name"] for v in rule.get("requires", [])}
                 for dependency in dependencies & private_partitions.keys():
                     if (dependency not in partitions

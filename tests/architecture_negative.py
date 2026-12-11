@@ -185,7 +185,33 @@ for suffix, version in ((".o.ddi", 1), (".obj.ddi", 1), (".ddi", 0)):
                 "onchain.journal": set()}:
             raise SystemExit(f"Compiler scan normalization failed: {suffix}")
 
-        duplicate_suffix = ".obj.ddi" if suffix == ".o.ddi" else ".o.ddi"
+        if version == 0:
+            # GCC's paired reports must agree for interfaces, private
+            # partitions and ordinary implementation units alike.
+            paired = [
+                write_scan("journal.cppm", ["onchain.journal"], ending=".o.ddi"),
+                write_scan("backend.cppm", [partition], interface=False, ending=".o.ddi"),
+                write_scan("journal.cpp", requires=["onchain.journal", partition],
+                           ending=".o.ddi"),
+                write_scan("posix.cpp", requires=["onchain.journal", partition],
+                           ending=".o.ddi"),
+            ]
+            if checker.scanner_graph(fixture, mapping, implementations, private) != {
+                    "onchain.journal": set()}:
+                raise SystemExit("Equivalent GCC scan pair rejected")
+            write_scan("journal.cpp", requires=["onchain.journal", partition, "onchain.extra"],
+                       ending=".o.ddi")
+            try:
+                checker.scanner_graph(fixture, mapping, implementations, private)
+            except ValueError as error:
+                if "Conflicting GCC scan reports" not in str(error):
+                    raise
+            else:
+                raise SystemExit("Conflicting GCC scan pair accepted")
+            for path in paired:
+                path.unlink()
+
+        duplicate_suffix = ".o.ddi" if suffix == ".obj.ddi" else ".obj.ddi"
         extra = write_scan("journal.cpp", requires=["onchain.journal", partition],
                            ending=duplicate_suffix)
         try:
