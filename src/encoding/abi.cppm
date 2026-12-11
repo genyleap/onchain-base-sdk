@@ -77,17 +77,31 @@ enum class ScalarKind {
     Bool,
     FixedBytes,
     DynamicBytes,
-    String
+    String,
+    FixedPoint,
+    UnsignedFixedPoint,
+    Function
 };
 
 /**
  * @brief Elementary schema: integer bit width, fixed-byte length, or zero for other kinds.
  * @note Integer widths are multiples of eight from 8 to 256; fixed bytes are 1 to 32.
+ * Fixed-point schemas use makeFixedPointType; width stores byte width in the high byte
+ * and decimal scale in the low byte. Function uses width zero.
  */
 struct ScalarType final {
     ScalarKind kind{};
     std::uint16_t width{};
 };
+
+/**
+ * @brief Construct a fixed/ufixed schema with explicit bit width and decimal places.
+ * @note Values are exact scaled integers (SignedWord or UInt256), not floating point.
+ */
+[[nodiscard]] auto makeFixedPointType(
+    ScalarKind kind,
+    std::uint16_t bits,
+    std::uint16_t decimals) noexcept -> std::expected<ScalarType, Error>;
 
 /** @brief Validate the kind/width combination without inspecting a value. */
 [[nodiscard]] bool isValidScalarType(ScalarType type) noexcept;

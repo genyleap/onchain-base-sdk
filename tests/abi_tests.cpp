@@ -301,6 +301,87 @@ int testStrings()
     return 0;
 }
 
+int testFixedPointAndFunction()
+{
+    using abi::ScalarKind;
+
+    using abi::ScalarType;
+
+    const auto signedType = abi::makeFixedPointType(ScalarKind::FixedPoint, 16, 2);
+    const auto unsignedType = abi::makeFixedPointType(ScalarKind::UnsignedFixedPoint, 16, 2);
+    if (!signedType || !unsignedType) {
+        return 50;
+    }
+    // -12.34 and +12.34 are passed as exact scaled integers -1234 and 1234.
+    abi::Word negative{};
+    negative.fill(0xff);
+    negative[30] = 0xfb;
+    negative[31] = 0x2e;
+    abi::Word positive{};
+    positive[30] = 0x04;
+    positive[31] = 0xd2;
+    abi::Bytes function(24, 0);
+    function[19] = 0xab;
+    function[20] = 0xa9;
+    function[21] = 0x05;
+    function[22] = 0x9c;
+    function[23] = 0xbb;
+    const std::array types{*signedType, *unsignedType, ScalarType{ScalarKind::Function, 0}};
+    const abi::ScalarValues values{abi::SignedWord{negative}, core::UInt256{positive}, function};
+    abi::Bytes expected(96, 0);
+    for (std::size_t index{}; index < 32; ++index) {
+        expected[index] = negative[index];
+        expected[32 + index] = positive[index];
+    }
+    for (std::size_t index{}; index < function.size(); ++index) {
+        expected[64 + index] = function[index];
+    }
+    const auto encoded = abi::encodeScalars(types, values);
+    const auto decoded = abi::decodeScalars(types, expected);
+    if (!encoded || *encoded != expected || !decoded || *decoded != values) {
+        return 51;
+    }
+    for (std::uint16_t width{8}; width <= 256; width += 8) {
+        for (std::uint16_t decimals{1}; decimals <= 80; ++decimals) {
+            for (const auto kind : {ScalarKind::FixedPoint, ScalarKind::UnsignedFixedPoint}) {
+                const auto type = abi::makeFixedPointType(kind, width, decimals);
+                if (!type || !abi::isValidScalarType(*type)) {
+                    return 52;
+                }
+            }
+        }
+    }
+    if (abi::makeFixedPointType(ScalarKind::Signed, 128, 18) ||
+        abi::makeFixedPointType(ScalarKind::FixedPoint, 7, 18) ||
+        abi::makeFixedPointType(ScalarKind::FixedPoint, 264, 18) ||
+        abi::makeFixedPointType(ScalarKind::FixedPoint, 128, 0) ||
+        abi::makeFixedPointType(ScalarKind::FixedPoint, 128, 81) ||
+        abi::isValidScalarType({ScalarKind::FixedPoint, 0}) ||
+        abi::isValidScalarType({ScalarKind::Function, 24})) {
+        return 53;
+    }
+    expected[0] = 0;
+    if (!hasError(abi::decodeScalars(types, expected), abi::Error::NonCanonical)) {
+        return 54;
+    }
+    expected[0] = 0xff;
+    expected[32] = 1;
+    if (!hasError(abi::decodeScalars(types, expected), abi::Error::NonCanonical)) {
+        return 55;
+    }
+    expected[32] = 0;
+    expected[95] = 1;
+    if (!hasError(abi::decodeScalars(types, expected), abi::Error::NonCanonical)) {
+        return 56;
+    }
+    const std::array functionType{ScalarType{ScalarKind::Function, 0}};
+    return hasError(
+               abi::encodeScalars(functionType, abi::ScalarValues{abi::Bytes(23, 0)}),
+               abi::Error::NonCanonical)
+               ? 0
+               : 57;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -323,6 +404,9 @@ int main(int argc, char** argv)
     }
     if (test == "strings") {
         return testStrings();
+    }
+    if (test == "fixedpoint") {
+        return testFixedPointAndFunction();
     }
     return 1;
 }

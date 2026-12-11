@@ -79,5 +79,20 @@ int main()
         return 1;
     }
     const auto aggregateDecoded = aggregate::decode(schema, *aggregateWire);
-    return aggregateDecoded && *aggregateDecoded == aggregateValue ? 0 : 1;
+    if (!aggregateDecoded || *aggregateDecoded != aggregateValue) {
+        return 1;
+    }
+
+    const auto fixed = abi::makeFixedPointType(ScalarKind::UnsignedFixedPoint, 16, 2);
+    if (!fixed) {
+        return 1;
+    }
+    const std::array fixedTypes{*fixed, ScalarType{ScalarKind::Function, 0}};
+    const abi::ScalarValues fixedValues{*value, abi::Bytes(24, 0xab)};
+    const auto fixedWire = abi::encodeScalars(fixedTypes, fixedValues);
+    if (!fixedWire) {
+        return 1;
+    }
+    const auto fixedDecoded = abi::decodeScalars(fixedTypes, *fixedWire);
+    return fixedDecoded && *fixedDecoded == fixedValues ? 0 : 1;
 }

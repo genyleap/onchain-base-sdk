@@ -233,6 +233,18 @@ namespace {
             return Type::Bytes32;
         }
         break;
+    case ScalarKind::FixedPoint:
+    case ScalarKind::UnsignedFixedPoint:
+        if ((type.width >> 8u) >= 1 && (type.width >> 8u) <= 32 && (type.width & 0xffu) >= 1 &&
+            (type.width & 0xffu) <= 80) {
+            return Type::Bytes32;
+        }
+        break;
+    case ScalarKind::Function:
+        if (type.width == 0) {
+            return Type::Bytes32;
+        }
+        break;
     case ScalarKind::FixedBytes:
         if (type.width >= 1 && type.width <= 32) {
             return Type::Bytes32;
@@ -260,10 +272,13 @@ namespace {
 
 [[nodiscard]] bool fitsInteger(const Word& word, ScalarType type) noexcept
 {
-    const auto prefixSize = wordSize - static_cast<std::size_t>(type.width / 8u);
-    const auto extension = type.kind == ScalarKind::Signed && (word[prefixSize] & 0x80u) != 0
-                               ? std::uint8_t{0xff}
-                               : std::uint8_t{0};
+    const auto fixed =
+        type.kind == ScalarKind::FixedPoint || type.kind == ScalarKind::UnsignedFixedPoint;
+    const auto width = fixed ? type.width >> 8u : type.width / 8u;
+    const auto prefixSize = wordSize - static_cast<std::size_t>(width);
+    const auto signedType = type.kind == ScalarKind::Signed || type.kind == ScalarKind::FixedPoint;
+    const auto extension =
+        signedType && (word[prefixSize] & 0x80u) != 0 ? std::uint8_t{0xff} : std::uint8_t{0};
     return std::ranges::all_of(std::span{word}.first(prefixSize), [extension](std::uint8_t byte) {
         return byte == extension;
     });
@@ -320,6 +335,7 @@ namespace {
 {
     switch (type.kind) {
     case ScalarKind::Unsigned:
+    case ScalarKind::UnsignedFixedPoint:
         if (const auto* number = std::get_if<core::UInt256>(&value)) {
             const auto word = number->bytes();
             if (!fitsInteger(word, type)) {
@@ -329,6 +345,7 @@ namespace {
         }
         break;
     case ScalarKind::Signed:
+    case ScalarKind::FixedPoint:
         if (const auto* number = std::get_if<SignedWord>(&value)) {
             if (!fitsInteger(number->bytes, type)) {
                 return std::unexpected{Error::NonCanonical};
@@ -347,8 +364,10 @@ namespace {
         }
         break;
     case ScalarKind::FixedBytes:
+    case ScalarKind::Function:
         if (const auto* bytes = std::get_if<Bytes>(&value)) {
-            if (bytes->size() != type.width) {
+            const auto width = type.kind == ScalarKind::Function ? 24u : type.width;
+            if (bytes->size() != width) {
                 return std::unexpected{Error::NonCanonical};
             }
             Word word{};
@@ -384,23 +403,27 @@ namespace {
     switch (type.kind) {
     case ScalarKind::Unsigned:
     case ScalarKind::Signed:
+    case ScalarKind::FixedPoint:
+    case ScalarKind::UnsignedFixedPoint:
+    case ScalarKind::Function:
     case ScalarKind::FixedBytes: {
         const auto* word = std::get_if<Word>(&value);
         if (word == nullptr) {
             return std::unexpected{Error::InvalidType};
         }
-        if (type.kind == ScalarKind::FixedBytes) {
+        if (type.kind == ScalarKind::FixedBytes || type.kind == ScalarKind::Function) {
+            const auto width = type.kind == ScalarKind::Function ? 24u : type.width;
             const auto bytes = std::span{*word};
-            if (!isZero(bytes.subspan(type.width))) {
+            if (!isZero(bytes.subspan(width))) {
                 return std::unexpected{Error::NonCanonical};
             }
-            const auto payload = bytes.first(type.width);
+            const auto payload = bytes.first(width);
             return ScalarValue{Bytes(payload.begin(), payload.end())};
         }
         if (!fitsInteger(*word, type)) {
             return std::unexpected{Error::NonCanonical};
         }
-        if (type.kind == ScalarKind::Unsigned) {
+        if (type.kind == ScalarKind::Unsigned || type.kind == ScalarKind::UnsignedFixedPoint) {
             return ScalarValue{core::UInt256{*word}};
         }
         return ScalarValue{SignedWord{*word}};
@@ -437,6 +460,16 @@ namespace {
     return std::unexpected{Error::InvalidType};
 }
 
+}
+
+auto makeFixedPointType(ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept
+    -> std::expected<ScalarType, Error>
+{
+    if ((kind != ScalarKind::FixedPoint && kind != ScalarKind::UnsignedFixedPoint) || bits < 8 ||
+        bits > 256 || bits % 8 != 0 || decimals < 1 || decimals > 80) {
+        return std::unexpected{Error::InvalidType};
+    }
+    return ScalarType{kind, static_cast<std::uint16_t>(((bits / 8u) << 8u) | decimals)};
 }
 
 bool isValidScalarType(ScalarType type) noexcept
