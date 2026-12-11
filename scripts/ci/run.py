@@ -220,6 +220,14 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
               f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
               f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
     build_and_test(integration, env)
+    sepolia = work / "base-sepolia-consumer"
+    configure(ROOT / "tests/consumer/base-sepolia", sepolia, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}",
+              f"-DOnchainBaseSdk_BOOST_JSON_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}",
+              "-DONCHAIN_RUN_LIVE_SEPOLIA=OFF")
+    build_and_test(sepolia, env)
     ordinary = work / "ordinary-consumer"
     configure(ROOT / "tests/consumer", ordinary, compiler, f"-DCMAKE_PREFIX_PATH={prefix}")
     build_and_test(ordinary, env)

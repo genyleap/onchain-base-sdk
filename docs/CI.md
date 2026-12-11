@@ -81,3 +81,9 @@ Commit 02b6af30fcc7c0ecbf99b3306c0474f3bbc9d678: baseline run 48785246220 passed
 ## Hosted bounded session routing evidence
 
 Commit a7ce8443135416cf3d9b6e85a58f1f814b696fe6: baseline run 48789412163 passed. Security run 48789412120 failed overall because provenance 149998181252 failed; diagnostics 149998180947, RPC 149998181290 and network 149998181488 passed. Observed network logs: Clang 23.1.8, leak-enabled network 58/58, installed HTTPS 6/6, WSS 7/7, RPC/WSS 8/8, RPC/HTTPS 5/5, ordinary 1/1. New session fault/control-frame suite enters existing WSS and installed WSS targets; new hosted evidence pending.
+
+## Hosted lifecycle and public read-only smoke evidence
+
+Commit 5843eff8d22cd43615ec7a1c3323bcea0d75e4de: baseline 48791275708 passed. Security run 48791275717 failed overall, provenance 150004689131 failed; diagnostics 150004689304, RPC 150004688729 and network 150004689293 passed. Network logs show Clang 23.1.8, leak-enabled 61/61, installed HTTPS 6/6, WSS 10/10, RPC/WSS 8/8, RPC/HTTPS 5/5, ordinary 1/1.
+
+The next revision adds tests/consumer/base-sepolia to the installed network qualification path with ONCHAIN_RUN_LIVE_SEPOLIA=OFF explicitly. Hosted offline smoke evidence pending. Public live verification performed separately on the development host, not in automatic CI; see P02_EXIT_REVIEW.md.
