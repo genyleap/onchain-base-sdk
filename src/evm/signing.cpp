@@ -69,7 +69,8 @@ auto PreparedTransaction::sameCapture(const PreparedTransaction& other) const no
 
 SimulationEvidence::SimulationEvidence(
     const PreparedTransaction& prepared,
-    const BlockObservation& block) noexcept : m_prepared{prepared}, m_block{block}
+    const BlockObservation& block) noexcept
+    : m_prepared{prepared}, m_block{block}
 {
 }
 

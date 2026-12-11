@@ -78,9 +78,17 @@ struct BlockObservation final {
     [[nodiscard]] auto operator==(const BlockObservation&) const noexcept -> bool = default;
 };
 
-enum class SimulationOutcome { Unknown, Succeeded, Reverted };
+enum class SimulationOutcome {
+    Unknown,
+    Succeeded,
+    Reverted
+};
 
-enum class ApprovalDecision { Undecided, Approve, Reject };
+enum class ApprovalDecision {
+    Undecided,
+    Approve,
+    Reject
+};
 
 /** @brief Rejected evidence, approval, or subsequent block observation. */
 enum class ApprovalError {
