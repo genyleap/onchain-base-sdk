@@ -109,4 +109,90 @@ private:
     std::shared_ptr<Pending> m_pending{};
 };
 
+/** @brief Local RPC submission contract failure, distinct from remote delivery evidence. */
+enum class SubmissionRpcError {
+    InvalidState,
+    InvalidChainReply,
+    ChainMismatch,
+    InvalidAcknowledgement
+};
+
+using SubmissionRpcFailure = std::variant<
+    SubmissionRpcError,
+    onchain::rpc::client::Failure,
+    onchain::rpc::codec::RemoteError,
+    signing::SubmissionError,
+    signing::ApprovalError>;
+
+enum class SubmissionPhase {
+    Ready,
+    ChainPending,
+    SubmissionPending,
+    Complete,
+    Failed
+};
+
+/**
+ * @brief Explicit caller-driven, single-attempt RPC dispatch for a signed transaction.
+ * @note Exclusively borrow Client and tracker for the session; both must outlive it.
+ * Serialize session, tracker and transport access on one thread, including callbacks.
+ * The caller must persist the exact signed identity before calling advance, supply
+ * fresh authenticated block observations and explicitly authorize both dispatch steps.
+ * The chain query is read-only; only its matching result permits one send attempt.
+ * No retry, nonce changes, signing or durable journal. Remote errors, invalid replies
+ * and uncertain delivery do not prove the transaction was not sent.
+ * Destruction abandons I/O and conservatively records NotSent before the write or
+ * Unknown after dispatch if its outcome was not consumed. Pending callbacks own
+ * only their result storage. The transport still needs to be drained.
+ */
+class SubmissionSession final {
+public:
+    SubmissionSession(
+        onchain::rpc::client::Client& client,
+        signing::SubmissionTracker& tracker,
+        transport::Options options) noexcept;
+
+    ~SubmissionSession() noexcept;
+
+    SubmissionSession(const SubmissionSession&) = delete;
+    auto operator=(const SubmissionSession&) -> SubmissionSession& = delete;
+
+    /**
+     * @brief Reserve/check chain, dispatch once, or consume the correlated outcome.
+     * @note current and decision are checked before both dispatches; ignored when
+     * consuming the already attempted write. Advance after the transport is drained.
+     * A matching acknowledgement is returned once, not evidence of inclusion.
+     * Local allocation exceptions may propagate; no accepted operation is retried.
+     */
+    [[nodiscard]] auto advance(
+        const signing::BlockObservation& current,
+        signing::SubmissionDecision decision)
+        -> std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure>;
+
+    [[nodiscard]] auto phase() const noexcept -> SubmissionPhase;
+
+private:
+    struct Pending final {
+        std::optional<onchain::rpc::client::Result> result;
+    };
+
+    using Result = std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure>;
+
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params)
+        -> std::expected<void, onchain::rpc::client::Failure>;
+
+    [[nodiscard]] auto settle(const signing::SubmissionEvidence& evidence) noexcept
+        -> std::expected<void, signing::SubmissionError>;
+
+    [[nodiscard]] auto fail(
+        SubmissionRpcFailure failure,
+        const signing::SubmissionEvidence& evidence) -> Result;
+
+    onchain::rpc::client::Client& m_client;
+    signing::SubmissionTracker& m_tracker;
+    transport::Options m_options;
+    SubmissionPhase m_phase{SubmissionPhase::Ready};
+    std::shared_ptr<Pending> m_pending{};
+};
+
 }

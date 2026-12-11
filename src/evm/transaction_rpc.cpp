@@ -277,4 +277,164 @@ auto SimulationSession::state() const noexcept -> State
     return m_state;
 }
 
+SubmissionSession::SubmissionSession(
+    client::Client& client,
+    signing::SubmissionTracker& tracker,
+    transport::Options options) noexcept
+    : m_client{client}, m_tracker{tracker}, m_options{options}
+{
+}
+
+SubmissionSession::~SubmissionSession() noexcept
+{
+    if (m_phase == SubmissionPhase::ChainPending) {
+        static_cast<void>(settle(signing::NotSent{}));
+    } else if (m_phase == SubmissionPhase::SubmissionPending) {
+        static_cast<void>(settle(signing::UnknownDelivery{}));
+    }
+}
+
+auto SubmissionSession::dispatch(std::string_view method, std::string_view params)
+    -> std::expected<void, client::Failure>
+{
+    auto pending = std::make_shared<Pending>();
+    static_assert(std::is_nothrow_move_constructible_v<client::Result>);
+    const auto accepted = m_client.submit(
+        method, params, m_options, [pending](client::Result result) noexcept {
+            pending->result.emplace(std::move(result));
+        });
+    if (!accepted) {
+        return std::unexpected{accepted.error()};
+    }
+    m_pending = std::move(pending);
+    return {};
+}
+
+auto SubmissionSession::settle(const signing::SubmissionEvidence& evidence) noexcept
+    -> std::expected<void, signing::SubmissionError>
+{
+    m_phase = SubmissionPhase::Failed;
+    m_pending.reset();
+    return m_tracker.recordDelivery(evidence);
+}
+
+auto SubmissionSession::fail(
+    SubmissionRpcFailure failure,
+    const signing::SubmissionEvidence& evidence) -> Result
+{
+    if (const auto recorded = settle(evidence); !recorded) {
+        return std::unexpected{SubmissionRpcFailure{recorded.error()}};
+    }
+    return std::unexpected{std::move(failure)};
+}
+
+auto SubmissionSession::advance(
+    const signing::BlockObservation& current,
+    signing::SubmissionDecision decision) -> Result
+{
+    if (m_phase == SubmissionPhase::Ready) {
+        const auto reserved = m_tracker.begin(current, decision);
+        if (!reserved) {
+            m_phase = SubmissionPhase::Failed;
+            return std::visit([](auto error) -> Result {
+                return std::unexpected{SubmissionRpcFailure{error}};
+            }, reserved.error());
+        }
+        m_phase = SubmissionPhase::ChainPending;
+        try {
+            if (const auto sent = dispatch("eth_chainId", "[]"); !sent) {
+                return fail(SubmissionRpcFailure{sent.error()}, signing::NotSent{});
+            }
+        } catch (...) {
+            // Client and Transport permit exceptions only before acceptance.
+            static_cast<void>(settle(signing::NotSent{}));
+            throw;
+        }
+        return std::nullopt;
+    }
+    if (m_phase != SubmissionPhase::ChainPending &&
+        m_phase != SubmissionPhase::SubmissionPending) {
+        return std::unexpected{SubmissionRpcFailure{SubmissionRpcError::InvalidState}};
+    }
+    if (!m_pending->result) {
+        return std::nullopt;
+    }
+
+    const bool chainPhase = m_phase == SubmissionPhase::ChainPending;
+    auto result = std::move(*m_pending->result);
+    m_pending.reset();
+    if (!result) {
+        const auto failure = result.error();
+        const signing::SubmissionEvidence delivery = chainPhase ||
+                failure.delivery == transport::Delivery::NotSent
+            ? signing::SubmissionEvidence{signing::NotSent{}}
+            : signing::SubmissionEvidence{signing::UnknownDelivery{}};
+        return fail(SubmissionRpcFailure{failure}, delivery);
+    }
+    if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
+        const signing::SubmissionEvidence delivery = chainPhase
+            ? signing::SubmissionEvidence{signing::NotSent{}}
+            : signing::SubmissionEvidence{signing::UnknownDelivery{}};
+        return fail(SubmissionRpcFailure{std::move(*remote)}, delivery);
+    }
+    const auto text = stringResult(std::get<codec::Success>(*result).json);
+    if (chainPhase) {
+        if (!text) {
+            return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply},
+                signing::NotSent{});
+        }
+        const auto chain = core::UInt256::fromQuantity(*text);
+        if (!chain) {
+            return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply},
+                signing::NotSent{});
+        }
+        const auto transaction = m_tracker.transaction();
+        const auto approval = transaction.verifiedSignature().approval();
+        if (*chain != approval.prepared().chainId()) {
+            return fail(SubmissionRpcFailure{SubmissionRpcError::ChainMismatch},
+                signing::NotSent{});
+        }
+        if (decision != signing::SubmissionDecision::Authorize) {
+            return fail(SubmissionRpcFailure{signing::SubmissionError::NotAuthorized},
+                signing::NotSent{});
+        }
+        if (const auto checked = approval.checkCurrent(current); !checked) {
+            return fail(SubmissionRpcFailure{checked.error()}, signing::NotSent{});
+        }
+        m_phase = SubmissionPhase::SubmissionPending;
+        try {
+            const auto wire = transaction.wire();
+            const auto params = "[\"" + hexData(wire) + "\"]";
+            if (const auto sent = dispatch("eth_sendRawTransaction", params); !sent) {
+                return fail(SubmissionRpcFailure{sent.error()}, signing::NotSent{});
+            }
+        } catch (...) {
+            static_cast<void>(settle(signing::NotSent{}));
+            throw;
+        }
+        return std::nullopt;
+    }
+
+    if (!text) {
+        return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
+            signing::UnknownDelivery{});
+    }
+    const auto hash = core::Hash256::fromHex(*text);
+    if (!hash) {
+        return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
+            signing::UnknownDelivery{});
+    }
+    const signing::TransactionHash acknowledgement{.value = *hash};
+    if (const auto recorded = settle(signing::Acknowledged{acknowledgement}); !recorded) {
+        return std::unexpected{SubmissionRpcFailure{recorded.error()}};
+    }
+    m_phase = SubmissionPhase::Complete;
+    return acknowledgement;
+}
+
+auto SubmissionSession::phase() const noexcept -> SubmissionPhase
+{
+    return m_phase;
+}
+
 }
