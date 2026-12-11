@@ -9,6 +9,7 @@ module;
 #include <ranges>
 #include <span>
 #include <utility>
+#include <variant>
 
 module onchain.evm.transaction.signing;
 

@@ -35,10 +35,10 @@ jobs:
       if: runner.os == 'macOS'
       shell: bash
       run: |
-        brew install llvm@22 ninja
-        llvm_bin="$(brew --prefix llvm@22)/bin"
-        echo "$llvm_bin" >> "$GITHUB_PATH"
-        echo "CXX=$llvm_bin/clang++" >> "$GITHUB_ENV"
+        brew install gcc@15 ninja
+        gcc_bin="$(brew --prefix gcc@15)/bin"
+        echo "$gcc_bin" >> "$GITHUB_PATH"
+        echo "CXX=$gcc_bin/g++-15" >> "$GITHUB_ENV"
         python3 -m venv "$RUNNER_TEMP/onchain-ci"
         "$RUNNER_TEMP/onchain-ci/bin/python" -m pip install cmake==4.5.1
         echo "$RUNNER_TEMP/onchain-ci/bin" >> "$GITHUB_PATH"

@@ -111,7 +111,7 @@ def scanner_graph(build, mapping, implementation_units):
                     units = implementation_units.get(target, [])
                     matches = [unit for unit in units
                                if path.relative_to(build / "CMakeFiles" / f"{target}.dir").as_posix()
-                               == unit + ".o.ddi"]
+                               in (unit + ".o.ddi", unit + ".obj.ddi")]
                     dependencies = {v["logical-name"] for v in rule.get("requires", [])}
                     if provides or len(matches) != 1 or expected_owner not in dependencies:
                         raise ValueError(f"Unexpected module owner in {path}: {provides}")
