@@ -26,6 +26,19 @@
       "scope": "ECDSA verification and recovery candidate",
       "status": "candidate",
       "releaseDate": "2026-08-03"
+    },
+    {
+      "name": "ethash::keccak",
+      "version": "1.1.0",
+      "source": "https://github.com/chfast/ethash.git",
+      "tag": "v1.1.0",
+      "tagObject": "a21b7f86a16d5d98a49ba26d221b5a2b00c729e3",
+      "commit": "83bd5ad51acf7d7fdba215347cc805d51a194d2b",
+      "license": "Apache-2.0",
+      "scope": "Experimental standalone Keccak-256 alternative; no proof-of-work library",
+      "status": "candidate",
+      "tagDate": "2025-02-13",
+      "provenance": "Git verify-tag: missing trusted public key, signer fingerprint 99F3A1AAEDC023D324471CC97A0C037434FE77EF"
     }
   ]
 }

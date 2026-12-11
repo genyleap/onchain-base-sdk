@@ -144,6 +144,41 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
     target_compile_options(onchain_secp256k1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
+option(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK "Build unreviewed ethash Keccak candidate" OFF)
+set(ONCHAIN_KECCAK_PREFIX "" CACHE PATH "Explicit ethash 1.1.0 install prefix")
+if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
+    if(NOT ONCHAIN_KECCAK_PREFIX OR NOT IS_DIRECTORY "${ONCHAIN_KECCAK_PREFIX}")
+        message(FATAL_ERROR "Experimental Keccak requires an explicit installed provider prefix.")
+    endif()
+    find_package(ethash 1.1.0 EXACT CONFIG REQUIRED
+        PATHS "${ONCHAIN_KECCAK_PREFIX}" NO_DEFAULT_PATH)
+    file(REAL_PATH "${ONCHAIN_KECCAK_PREFIX}" keccakPrefix)
+    file(REAL_PATH "${ethash_DIR}" keccakConfigDir)
+    cmake_path(IS_PREFIX keccakPrefix "${keccakConfigDir}" NORMALIZE keccakWithinPrefix)
+    if(NOT keccakWithinPrefix OR NOT TARGET ethash::keccak)
+        message(FATAL_ERROR "Selected ethash Keccak config is not valid within the explicit prefix.")
+    endif()
+
+    add_library(onchain_keccak STATIC)
+    add_library(OnchainBaseSdk::Keccak ALIAS onchain_keccak)
+    target_compile_features(onchain_keccak PUBLIC cxx_std_26)
+    set_target_properties(onchain_keccak PROPERTIES
+        CXX_EXTENSIONS OFF
+        CXX_SCAN_FOR_MODULES ON
+        POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME Keccak
+    )
+    target_sources(onchain_keccak
+        PUBLIC FILE_SET CXX_MODULES FILES src/crypto/keccak.cppm
+        PRIVATE src/crypto/keccak.cpp
+    )
+    target_link_libraries(onchain_keccak
+        PUBLIC OnchainBaseSdk::Crypto OnchainBaseSdk::Core
+        PRIVATE ethash::keccak
+    )
+    target_compile_options(onchain_keccak PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -167,6 +202,17 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
         NAMESPACE OnchainBaseSdk::
         DESTINATION "${packageDirectory}"
         CXX_MODULES_DIRECTORY secp-modules
+    )
+endif()
+if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
+    install(TARGETS onchain_keccak EXPORT OnchainBaseSdkKeccakTargets
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
+    )
+    install(EXPORT OnchainBaseSdkKeccakTargets
+        NAMESPACE OnchainBaseSdk::
+        DESTINATION "${packageDirectory}"
+        CXX_MODULES_DIRECTORY keccak-modules
     )
 endif()
 configure_package_config_file(
@@ -197,6 +243,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_abi_aggregate INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_crypto PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
+        target_compile_options(onchain_keccak PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_keccak INTERFACE -fsanitize=address,undefined)
+    endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
         target_compile_options(onchain_secp256k1 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_secp256k1 INTERFACE -fsanitize=address,undefined)
@@ -265,6 +315,18 @@ if(BUILD_TESTING)
             target_compile_options(onchain_secp256k1_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
         add_test(NAME crypto.secp256k1 COMMAND onchain_secp256k1_tests)
+    endif()
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
+        add_executable(onchain_keccak_tests tests/keccak_tests.cpp)
+        target_link_libraries(onchain_keccak_tests
+            PRIVATE OnchainBaseSdk::Keccak OnchainBaseSdk::Crypto OnchainBaseSdk::Core
+        )
+        set_target_properties(onchain_keccak_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_keccak_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_keccak_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME crypto.keccak COMMAND onchain_keccak_tests)
     endif()
     foreach(case IN ITEMS signature publickey providers)
         add_test(NAME crypto.${case} COMMAND onchain_crypto_tests ${case})

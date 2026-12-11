@@ -32,7 +32,7 @@ The aggregate module supplies separate encode/decode functions taking an owning 
 
 Protocol reference: https://docs.soliditylang.org/en/latest/abi-spec.html
 
-Crypto exports validated compact Signature (64-byte r||s plus normalized parity 0/1, nonzero r/s below secp256k1 order, low-S only), PublicKey (65-byte uncompressed SEC1 wire shape, not proof of curve membership), and explicit KeccakProvider and RecoveryProvider contracts. deriveFunctionSelector hashes caller-canonical ABI signature text (non-space printable ASCII, at most 4,096 bytes); it does not parse ABI signatures. verifyRecoveredKey compares the recovered public key against the expected key with recovery parity honored. recoverAddress derives the final 20 bytes of the Keccak digest of recovered x||y coordinates, excluding SEC1 prefix. All provider failures propagate as typed errors. Consumers must supply trusted concrete providers; no default, fake or SHA3 fallback is shipped. An experimental secp256k1 adapter is documented below. Provider-independent tests use scripted test doubles, not cryptographic verification. No private keys are accepted or held by this module.
+Crypto exports validated compact Signature (64-byte r||s plus normalized parity 0/1, nonzero r/s below secp256k1 order, low-S only), PublicKey (65-byte uncompressed SEC1 wire shape, not proof of curve membership), and explicit KeccakProvider and RecoveryProvider contracts. deriveFunctionSelector hashes caller-canonical ABI signature text (non-space printable ASCII, at most 4,096 bytes); it does not parse ABI signatures. verifyRecoveredKey compares the recovered public key against the expected key with recovery parity honored. recoverAddress derives the final 20 bytes of the Keccak digest of recovered x||y coordinates, excluding SEC1 prefix. All provider failures propagate as typed errors. Consumers must supply trusted concrete providers; no default, fake or SHA3 fallback is shipped. Experimental secp256k1 and Keccak adapters are documented below. Provider-independent tests use scripted test doubles, not cryptographic verification. No private keys are accepted or held by this module.
 
 ### Experimental secp256k1 component
 
@@ -45,5 +45,17 @@ target_link_libraries(MyApp PRIVATE OnchainBaseSdk::Secp256k1Recovery)
 ```
 
 Import onchain.core, onchain.crypto and onchain.crypto.secp256k1 for named types; Secp256k1Recovery implements RecoveryProvider in onchain::crypto. It uses the provider's static verification context, performs one-time library self-test, parses compact signatures, recovers and verifies the key, and serializes uncompressed SEC1 bytes. The provider self-test may abort on an internal platform/library failure. No signing, custody or key generation. Instances are stateless; simultaneous calls use the read-only context. A different digest can recover a different valid key; always compare against the trusted expected identity. No implicit trust or cryptographic proof of source provenance follows from a successful recovery.
+
+### Experimental Keccak component
+
+Build with ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK=ON and ONCHAIN_KECCAK_PREFIX pointing to an explicit ethash 1.1.0 installation containing ethash::keccak. Only the standalone hash library is required; proof-of-work components are not linked. Source provenance/security qualification is pending. This adapter is a candidate, not a replacement for OpenSSL's future TLS role.
+
+```cmake
+# Set OnchainBaseSdk_KECCAK_PREFIX to the explicit provider installation.
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Keccak)
+target_link_libraries(MyApp PRIVATE OnchainBaseSdk::Keccak)
+```
+
+Import onchain.core, onchain.crypto and onchain.crypto.keccak. EthashKeccak implements KeccakProvider in onchain::crypto; it accepts binary spans up to maximumKeccakInputSize (1 MiB), returns a 32-byte Ethereum Keccak-256 digest, and has no mutable state. Empty input is valid. Larger inputs return SizeLimit. No SHA3 fallback. Both components may be requested together with COMPONENTS Secp256k1 Keccak; supply both explicit prefixes. The installed integration fixture verifies end-to-end EVM address recovery and transfer(address,uint256) selector using real adapters. Ordinary consumers do not import either provider.
 
 No RPC, contract interaction, signing, wallet custody or payments are available yet.

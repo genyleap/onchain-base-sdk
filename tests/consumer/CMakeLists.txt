@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 4.5)
 project(OnchainBaseSdkConsumer LANGUAGES CXX)
 
 find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED)
-if(TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1)
+if(TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
+   TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak)
     message(FATAL_ERROR "Ordinary consumer unexpectedly loaded the experimental provider.")
 endif()
 add_executable(onchain_consumer main.cpp)

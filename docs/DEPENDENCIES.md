@@ -38,3 +38,21 @@ cmake -S tests/providers -B build/providers-pinned -G Ninja \
 ```
 
 The final probe must use a fresh build directory. Pinned mode selects exactly the 0.8.0 installed CMake package; host discovery is diagnostic only. Observed: isolated secp256k1 build completed all 10 steps; upstream CTest 129/129 passed (84.73 s), including exhaustive and ECDSA recovery cases. Installed exact-version CMake package probe passed verification/recovery vectors. Host OpenSSL Keccak probe remains unqualified. Neither provider is bundled into the SDK or made a runtime dependency in this increment. Signature provenance, Keccak, wrapper security review, cross-platform qualification and notices for any eventual redistribution remain separate gates.
+
+## Standalone Keccak alternative (candidate)
+
+ethash::keccak 1.1.0 from chfast/ethash, Apache-2.0, tag v1.1.0 dated 2025-02-13, exact tag object a21b7f86a16d5d98a49ba26d221b5a2b00c729e3 and peeled commit 83bd5ad51acf7d7fdba215347cc805d51a194d2b. Latest release tag observed via git ls-remote --tags on 2026-12-11. Evmone documents use of ethash for its KECCAK256 instruction; this is adoption evidence, not a security audit or maintenance guarantee. Source clone matched both IDs and was clean. git verify-tag returned No public key (observed signer fingerprint 99F3A1AAEDC023D324471CC97A0C037434FE77EF). Independent signature provenance is NOT VERIFIED; no keys imported. No change to the pinned OpenSSL candidate for future TLS.
+
+The upstream CMake project supports a standalone Keccak build. No proof-of-work or global-context target built, no dependency fetch or system installation. Upstream ETHASH_TESTING was disabled to avoid Hunter dependency fetching; upstream test suite NOT RUN. The SDK uses independent known-answer vectors (empty/abc, full ERC-20 transfer signature digest, external numeric-pattern multi-block and unaligned one-byte vectors, end-to-end address recovery). Sources: https://github.com/chfast/ethash/tree/v1.1.0, https://github.com/ipsilon/evmone, https://github.com/noir-lang/keccak256/blob/main/src/keccak256/tests.nr. No external cryptography/security review claimed.
+
+```sh
+cmake -S build/ethash-v1.1.0 -B build/ethash-v1.1.0-build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang-23 \
+  -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+  -DBUILD_SHARED_LIBS=OFF -DETHASH_BUILD_ETHASH=OFF \
+  -DETHASH_TESTING=OFF -DETHASH_INSTALL_CMAKE_CONFIG=ON
+cmake --build build/ethash-v1.1.0-build --parallel 1
+cmake --install build/ethash-v1.1.0-build --prefix "$PWD/build/ethash-v1.1.0-prefix"
+```
+
+Both candidate adapters are opt-in via explicit package prefixes, not production-approved or automatically selected. Their source/binaries are not included in the SDK repository. Complete attribution/notices and provenance/security review before redistribution.

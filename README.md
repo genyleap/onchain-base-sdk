@@ -24,7 +24,7 @@ int main()
 }
 ```
 
-Current implementation: deterministic core values, checked arithmetic, bounded canonical RLP and strict Solidity ABI for all integer widths, address, bool, fixed/dynamic bytes, UTF-8 strings, exact scaled fixed-point numbers, function values, fixed/dynamic arrays and nested tuples (`onchain.encoding.abi`, `OnchainBaseSdk::Abi`). Provider-independent signature validation, Keccak/recovery contracts and selector/address helpers are available in `onchain.crypto` (`OnchainBaseSdk::Crypto`); an experimental opt-in secp256k1 0.8.0 recovery adapter is available (`onchain.crypto.secp256k1`), but source signature/security qualification remains pending. No default Keccak provider, networking, signing or Base services yet.
+Current implementation: deterministic core values, checked arithmetic, bounded canonical RLP and strict Solidity ABI for all integer widths, address, bool, fixed/dynamic bytes, UTF-8 strings, exact scaled fixed-point numbers, function values, fixed/dynamic arrays and nested tuples (`onchain.encoding.abi`, `OnchainBaseSdk::Abi`). Provider-independent signature validation, Keccak/recovery contracts and selector/address helpers are available in `onchain.crypto` (`OnchainBaseSdk::Crypto`); experimental opt-in secp256k1 0.8.0 recovery (`onchain.crypto.secp256k1`) and ethash 1.1.0 Ethereum Keccak-256 (`onchain.crypto.keccak`) adapters are available, but source signature/security qualification remains pending. No default providers, networking, signing or Base services yet.
 
 ## Development
 

@@ -132,7 +132,7 @@ def scanner_graph(build, mapping, implementation_units):
     return graph
 
 
-def verify(build, manifest, config, profile=None):
+def verify(build, manifest, config, selected_profiles=()):
     targets = dict(manifest["targets"])
     modules = manifest["modules"] | manifest.get("consumer_imports", {})
     mapping = dict(manifest["scanner_targets"])
@@ -140,12 +140,13 @@ def verify(build, manifest, config, profile=None):
     if set(mapping) != set(targets) or set(mapping.values()) != set(modules):
         raise ValueError("Target and scanner policy owners must match exactly")
     profiles = manifest.get("optional_profiles", {})
-    if profile is not None and profile not in profiles:
-        raise ValueError(f"Unknown architecture profile: {profile}")
+    if not set(selected_profiles) <= set(profiles):
+        raise ValueError(f"Unknown architecture profile: {selected_profiles}")
     optional = [target for group in profiles.values() for target in group]
     if len(optional) != len(set(optional)) or not set(optional) <= set(targets):
         raise ValueError("Invalid optional profile target ownership")
-    disabled = set(optional) - set(profiles.get(profile, []))
+    enabled = {target for name in selected_profiles for target in profiles[name]}
+    disabled = set(optional) - enabled
     for target in disabled:
         del targets[target]
         del modules[mapping.pop(target)]
@@ -166,7 +167,7 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("build", type=Path)
     parser.add_argument("--config")
-    parser.add_argument("--profile")
+    parser.add_argument("--profile", action="append", default=[])
     args = parser.parse_args()
     try:
         errors = verify(args.build, read(args.manifest), args.config, args.profile)
