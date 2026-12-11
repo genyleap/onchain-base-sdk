@@ -30,10 +30,14 @@ Current implementation: deterministic core values, checked arithmetic, bounded c
 
 The installed SDK has successfully queried the public Base Sepolia endpoint using verified HTTPS, system name resolution, correlated JSON-RPC and exact UInt256 quantities. See [P02 exit review](docs/P02_EXIT_REVIEW.md). The optional installed consumer in `tests/consumer/base-sepolia` runs an offline check by default; enable `ONCHAIN_RUN_LIVE_SEPOLIA=ON` explicitly to run its two read-only requests. Public endpoints do not provide WebSocket subscriptions; live WSS requires a separately configured provider. No wallet or private key is required.
 
+## Platform support
+
+The SDK is designed for native cross-platform use, not Linux-only use. Linux x86-64 is the currently verified development baseline; macOS and Windows (x64/arm64) are automatic CI qualification candidates. Other targets and optional components require separate evidence before support is claimed. The opt-in Linux journal is a native implementation of the platform-independent transaction reservation contract; it does not restrict the core SDK to Linux. See [Compatibility](docs/COMPATIBILITY.md) for the platform boundaries.
+
 ## Development
 
 ```sh
-cmake -S . -B build/local -G Ninja -DCMAKE_CXX_COMPILER=clang++-23 -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build/local -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/local
 ctest --test-dir build/local --output-on-failure --no-tests=error
 cmake --install build/local --prefix /path/to/sdk

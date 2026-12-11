@@ -1,44 +1,92 @@
 name: Candidate platform qualification
 on:
+  push:
+    branches: [main, 'verify/**']
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   candidate:
+    name: ${{ matrix.os }} / ${{ matrix.arch }} / C++26
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-26
-            compiler: macos
+            arch: arm64
+          - os: macos-26-intel
+            arch: x64
+          - os: windows-2025
+            arch: x64
+            llvm_arch: x86_64
+            llvm_sha256: d96c2cc1736f4eb7fa43cb9bbdf56d93551a9ae0a9aadb9c99c3c3b2b712a234
           - os: windows-11-arm
-            compiler: windows
+            arch: arm64
+            llvm_arch: aarch64
+            llvm_sha256: de718c58ebbc5f61d58c17b90457fcf42983bc2c4a4aba3e010d108713bfd7f1
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
     - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       with:
         persist-credentials: false
     - name: Provision macOS candidate
-      if: matrix.compiler == 'macos'
+      if: runner.os == 'macOS'
       shell: bash
       run: |
         brew install llvm@22 ninja
-        echo "$(brew --prefix llvm@22)/bin" >> "$GITHUB_PATH"
-        echo "CXX=$(brew --prefix llvm@22)/bin/clang++" >> "$GITHUB_ENV"
+        llvm_bin="$(brew --prefix llvm@22)/bin"
+        echo "$llvm_bin" >> "$GITHUB_PATH"
+        echo "CXX=$llvm_bin/clang++" >> "$GITHUB_ENV"
         python3 -m venv "$RUNNER_TEMP/onchain-ci"
         "$RUNNER_TEMP/onchain-ci/bin/python" -m pip install cmake==4.5.1
         echo "$RUNNER_TEMP/onchain-ci/bin" >> "$GITHUB_PATH"
-    - name: Provision Windows ARM candidate
-      if: matrix.compiler == 'windows'
+    - name: Provision Windows candidate
+      if: runner.os == 'Windows'
       shell: pwsh
+      env:
+        LLVM_ARCH: ${{ matrix.llvm_arch }}
+        LLVM_SHA256: ${{ matrix.llvm_sha256 }}
       run: |
         python -m venv "$env:RUNNER_TEMP/onchain-ci"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & "$env:RUNNER_TEMP/onchain-ci/Scripts/python.exe" -m pip install cmake==4.5.1
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        "$env:RUNNER_TEMP/onchain-ci/Scripts" | Out-File -FilePath $env:GITHUB_PATH -Append
-        $clang = Get-Command clang++ -ErrorAction Stop
-        "CXX=$($clang.Source)" | Out-File -FilePath $env:GITHUB_ENV -Append
-    - name: Build and test candidate (no support claim)
+
+        # Official release archive, pinned by SHA-256; never substitute runner LLVM.
+        $version = '22.1.8'
+        $name = "clang+llvm-$version-$env:LLVM_ARCH-pc-windows-msvc"
+        $archive = Join-Path $env:RUNNER_TEMP "$name.tar.xz"
+        $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$name.tar.xz"
+        curl.exe --fail --location --retry 3 --output "$archive" "$url"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $env:LLVM_SHA256) {
+          throw 'LLVM release archive SHA-256 mismatch'
+        }
+        tar.exe -xf "$archive" -C "$env:RUNNER_TEMP"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $bin = Join-Path $env:RUNNER_TEMP "$name/bin"
+        foreach ($tool in @('clang++.exe', 'clang-scan-deps.exe')) {
+          if (!(Test-Path -LiteralPath (Join-Path $bin $tool))) { throw "Missing $tool" }
+        }
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+        $vs = & $vswhere -latest -products '*' -property installationPath
+        if (!$vs) { throw 'Visual Studio installation not found' }
+        $devcmd = Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
+        if (!(Test-Path -LiteralPath $devcmd)) { throw 'Visual Studio developer command not found' }
+        "VSDEVCMD=$devcmd" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "ONCHAIN_LLVM_BIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+        "CXX=$(Join-Path $bin 'clang++.exe')" | Out-File -FilePath $env:GITHUB_ENV -Append
+    - name: Build, test, architecture, install and import (macOS candidate)
+      if: runner.os == 'macOS'
+      shell: bash
       run: python scripts/ci/run.py baseline --work build/ci-platform
+    - name: Build, test, architecture, install and import (Windows candidate)
+      if: runner.os == 'Windows'
+      shell: cmd
+      run: |
+        call "%VSDEVCMD%" -arch=${{ matrix.arch }} -host_arch=${{ matrix.arch }}
+        if errorlevel 1 exit /b 1
+        set "PATH=%RUNNER_TEMP%\onchain-ci\Scripts;%ONCHAIN_LLVM_BIN%;%PATH%"
+        python scripts\ci\run.py baseline --work build\ci-platform

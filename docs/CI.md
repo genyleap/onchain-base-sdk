@@ -6,9 +6,9 @@ Owner-approved 2026-12-11. The development server remains restricted; no securit
 |---|---|---|
 | ci.yml | main push, PR, manual | Linux candidate toolchain, clean default configure/build/CTest, actual and lexical architecture and negative checks, independent installed importer |
 | security.yml | main push, manual | Separate provenance and diagnostic jobs; explicit exact provider sources, instrumented native C archives and SDK, leak-enabled CTest/replay/importer, bounded fuzz |
-| platforms.yml | manual | macOS 26 / Windows 11 ARM candidate configure/build/test/installed consumer; not support declarations |
+| platforms.yml | main/verify push, PR, manual | macOS 26 (arm64/x64) and Windows (arm64/x64) candidate configure/build/test/installed consumer; not support declarations |
 
-Linux uses the signed LLVM APT archive, checking its published key fingerprint (https://apt.llvm.org/), Clang 23, GCC 14 libstdc++ candidate, CMake 4.5.1 from PyPI and Ninja. The runner records observed versions; the compiler package patch versions and runner images are not immutable pins. macOS selects Homebrew llvm@22; Windows uses its runner's clang++ and must meet the existing compiler/STL/module feature probes. A failed or unavailable candidate remains unqualified. Platform workflow is manual to avoid repeated higher-cost runs in a private repository. Hosted runs may consume repository Actions minutes.
+Linux uses the signed LLVM APT archive, checking its published key fingerprint (https://apt.llvm.org/), Clang 23, GCC 14 libstdc++ candidate, CMake 4.5.1 from PyPI and Ninja. The runner records observed versions; the compiler package patch versions and runner images are not immutable pins. macOS selects Homebrew llvm@22; Windows selects official LLVM 22.1.8 native archives with pinned SHA-256 digests and the native Visual Studio SDK environment. All candidates must meet the same compiler/STL/module feature probes. A failed or unavailable candidate remains unqualified. Platform qualification now runs automatically on main/verify pushes and pull requests; this increases private-repository Actions minutes. Windows archive digest pins provide integrity against the recorded release artifacts, not independent signature or production toolchain qualification.
 
 ## Independent provenance
 
