@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -154,6 +155,152 @@ int testLimits()
     return 0;
 }
 
+int testScalarWidths()
+{
+    using abi::ScalarKind;
+
+    using abi::ScalarType;
+
+    for (std::uint16_t width{8}; width <= 256; width += 8) {
+        const auto start = 32u - static_cast<std::size_t>(width / 8u);
+        abi::Word unsignedMax{};
+        for (std::size_t index{start}; index < unsignedMax.size(); ++index) {
+            unsignedMax[index] = 0xff;
+        }
+        abi::Word signedMax = unsignedMax;
+        signedMax[start] = 0x7f;
+        abi::Word signedMin{};
+        signedMin.fill(0xff);
+        signedMin[start] = 0x80;
+        for (std::size_t index{start + 1}; index < signedMin.size(); ++index) {
+            signedMin[index] = 0;
+        }
+        const std::array types{
+            ScalarType{ScalarKind::Unsigned, width},
+            ScalarType{ScalarKind::Signed, width},
+            ScalarType{ScalarKind::Signed, width}};
+        const abi::ScalarValues values{
+            core::UInt256{unsignedMax}, abi::SignedWord{signedMax}, abi::SignedWord{signedMin}};
+        abi::Bytes expected{};
+        for (const auto& word : {unsignedMax, signedMax, signedMin}) {
+            expected.insert(expected.end(), word.begin(), word.end());
+        }
+        const auto encoded = abi::encodeScalars(types, values);
+        const auto decoded = abi::decodeScalars(types, expected);
+        if (!encoded || *encoded != expected || !decoded || *decoded != values) {
+            return 30;
+        }
+        if (start != 0) {
+            auto badUnsigned = unsignedMax;
+            badUnsigned[start - 1] = 1;
+            const std::array unsignedType{ScalarType{ScalarKind::Unsigned, width}};
+            const abi::ScalarValues unsignedValues{core::UInt256{badUnsigned}};
+            const abi::Bytes unsignedWire(badUnsigned.begin(), badUnsigned.end());
+            if (!hasError(
+                    abi::encodeScalars(unsignedType, unsignedValues), abi::Error::NonCanonical) ||
+                !hasError(
+                    abi::decodeScalars(unsignedType, unsignedWire), abi::Error::NonCanonical)) {
+                return 31;
+            }
+            auto badSigned = signedMin;
+            badSigned[start - 1] = 0;
+            const std::array signedType{ScalarType{ScalarKind::Signed, width}};
+            const abi::ScalarValues signedValues{abi::SignedWord{badSigned}};
+            const abi::Bytes signedWire(badSigned.begin(), badSigned.end());
+            if (!hasError(abi::encodeScalars(signedType, signedValues), abi::Error::NonCanonical) ||
+                !hasError(abi::decodeScalars(signedType, signedWire), abi::Error::NonCanonical)) {
+                return 32;
+            }
+        }
+    }
+
+    for (std::uint16_t width{1}; width <= 32; ++width) {
+        const std::array types{ScalarType{ScalarKind::FixedBytes, width}};
+        const abi::ScalarValues values{abi::Bytes(width, 0xab)};
+        abi::Bytes expected(32, 0);
+        for (std::size_t index{}; index < width; ++index) {
+            expected[index] = 0xab;
+        }
+        const auto encoded = abi::encodeScalars(types, values);
+        const auto decoded = abi::decodeScalars(types, expected);
+        if (!encoded || *encoded != expected || !decoded || *decoded != values) {
+            return 33;
+        }
+        if (width != 32) {
+            expected[width] = 1;
+            if (!hasError(abi::decodeScalars(types, expected), abi::Error::NonCanonical)) {
+                return 34;
+            }
+        }
+    }
+    const std::array invalid{ScalarType{ScalarKind::Signed, 7}};
+    if (!hasError(abi::decodeScalars(invalid, abi::Bytes(32, 0)), abi::Error::InvalidType)) {
+        return 35;
+    }
+    const std::array fixed{ScalarType{ScalarKind::FixedBytes, 3}};
+    return hasError(
+               abi::encodeScalars(fixed, abi::ScalarValues{abi::Bytes{1, 2}}),
+               abi::Error::NonCanonical)
+               ? 0
+               : 36;
+}
+
+int testStrings()
+{
+    using abi::ScalarKind;
+
+    using abi::ScalarType;
+
+    const std::array types{
+        ScalarType{ScalarKind::String, 0}, ScalarType{ScalarKind::DynamicBytes, 0}};
+    const std::string utf8{"\xc3\xa9\x00\xf0\x9f\x98\x80", 7};
+    const abi::ScalarValues values{utf8, abi::Bytes{0xff}};
+    abi::Bytes expected(192, 0);
+    expected[31] = 64;
+    expected[63] = 128;
+    expected[95] = 7;
+    const abi::Bytes utf8Bytes{0xc3, 0xa9, 0, 0xf0, 0x9f, 0x98, 0x80};
+    for (std::size_t index{}; index < utf8Bytes.size(); ++index) {
+        expected[96 + index] = utf8Bytes[index];
+    }
+    expected[159] = 1;
+    expected[160] = 0xff;
+    const auto encoded = abi::encodeScalars(types, values);
+    const auto decoded = abi::decodeScalars(types, expected);
+    if (!encoded || *encoded != expected || !decoded || *decoded != values) {
+        return 40;
+    }
+
+    const std::array stringType{ScalarType{ScalarKind::String, 0}};
+    for (const auto& invalid :
+         {std::string{"\xc0\x80"},
+          std::string{"\xed\xa0\x80"},
+          std::string{"\xf4\x90\x80\x80"},
+          std::string{"\xe2\x82"},
+          std::string{"\x80"},
+          std::string{"\xe2\x28\xa1"}}) {
+        if (!hasError(
+                abi::encodeScalars(stringType, abi::ScalarValues{invalid}),
+                abi::Error::NonCanonical)) {
+            return 41;
+        }
+    }
+    expected[96] = 0xff;
+    if (!hasError(abi::decodeScalars(types, expected), abi::Error::NonCanonical)) {
+        return 42;
+    }
+
+    const abi::ScalarValues oversized{std::string(abi::maximumEncodedSize, 'a')};
+    if (!hasError(abi::encodeScalars(stringType, oversized), abi::Error::SizeLimit) ||
+        !hasError(
+            abi::encodeScalars(stringType, abi::ScalarValues{abi::Bytes{}}),
+            abi::Error::InvalidType) ||
+        !hasError(abi::encodeScalars(stringType, {}), abi::Error::InvalidType)) {
+        return 43;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -170,6 +317,12 @@ int main(int argc, char** argv)
     }
     if (test == "limits") {
         return testLimits();
+    }
+    if (test == "widths") {
+        return testScalarWidths();
+    }
+    if (test == "strings") {
+        return testStrings();
     }
     return 1;
 }

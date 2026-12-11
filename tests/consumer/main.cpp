@@ -34,5 +34,29 @@ int main()
         return 1;
     }
     const auto decodedTuple = abi::decode(types, *tuple);
-    return decodedTuple && *decodedTuple == values ? 0 : 1;
+    if (!decodedTuple || *decodedTuple != values) {
+        return 1;
+    }
+
+    using abi::ScalarKind;
+
+    using abi::ScalarType;
+
+    const std::array scalarTypes{
+        ScalarType{ScalarKind::Unsigned, 16},
+        ScalarType{ScalarKind::String, 0},
+        ScalarType{ScalarKind::Bool, 0},
+        ScalarType{ScalarKind::Address, 0}};
+    const auto address =
+        onchain::core::Address::fromHex("0x00000000000000000000000000000000000000ab");
+    if (!address) {
+        return 1;
+    }
+    const abi::ScalarValues scalarValues{*value, std::string{"Base"}, true, *address};
+    const auto scalarWire = abi::encodeScalars(scalarTypes, scalarValues);
+    if (!scalarWire) {
+        return 1;
+    }
+    const auto scalarDecoded = abi::decodeScalars(scalarTypes, *scalarWire);
+    return scalarDecoded && *scalarDecoded == scalarValues ? 0 : 1;
 }

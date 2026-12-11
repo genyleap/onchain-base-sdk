@@ -5,6 +5,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -67,5 +68,57 @@ enum class Error {
  */
 [[nodiscard]] auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded)
     -> std::expected<Values, Error>;
+
+/** @brief Schema-driven elementary ABI types. */
+enum class ScalarKind {
+    Unsigned,
+    Signed,
+    Address,
+    Bool,
+    FixedBytes,
+    DynamicBytes,
+    String
+};
+
+/**
+ * @brief Elementary schema: integer bit width, fixed-byte length, or zero for other kinds.
+ * @note Integer widths are multiples of eight from 8 to 256; fixed bytes are 1 to 32.
+ */
+struct ScalarType final {
+    ScalarKind kind{};
+    std::uint16_t width{};
+};
+
+/** @brief Exact sign-extended 256-bit two's-complement representation. */
+struct SignedWord final {
+    Word bytes{};
+
+    [[nodiscard]] bool operator==(const SignedWord&) const noexcept = default;
+};
+
+/** @brief Owning scalar value; fixed and dynamic bytes are distinguished by schema. */
+using ScalarValue =
+    std::variant<core::UInt256, SignedWord, core::Address, bool, Bytes, std::string>;
+
+/** @brief Owning ordered scalar values. */
+using ScalarValues = std::vector<ScalarValue>;
+
+/**
+ * @brief Encode an explicitly typed flat tuple, including all integer and fixed-byte widths.
+ * @note UTF-8 strings must be valid. Inputs are borrowed for the call only.
+ * Allocation failures may propagate. The legacy encode/decode API remains unchanged.
+ */
+[[nodiscard]] auto encodeScalars(
+    std::span<const ScalarType> types,
+    std::span<const ScalarValue> values) -> std::expected<Bytes, Error>;
+
+/**
+ * @brief Decode a strict canonical scalar tuple with explicit widths and UTF-8 validation.
+ * @return Owning values; signed values are sign-extended to 256 bits.
+ * @note Inputs are borrowed only for this call. Allocation failures may propagate.
+ */
+[[nodiscard]] auto decodeScalars(
+    std::span<const ScalarType> types,
+    std::span<const std::uint8_t> encoded) -> std::expected<ScalarValues, Error>;
 
 }

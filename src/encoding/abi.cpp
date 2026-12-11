@@ -2,10 +2,13 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -215,6 +218,300 @@ auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded)
 
     if (nextTail != encoded.size()) {
         return std::unexpected{Error::TrailingData};
+    }
+    return values;
+}
+
+namespace {
+
+[[nodiscard]] auto baseType(ScalarType type) -> std::expected<Type, Error>
+{
+    switch (type.kind) {
+    case ScalarKind::Unsigned:
+    case ScalarKind::Signed:
+        if (type.width >= 8 && type.width <= 256 && type.width % 8 == 0) {
+            return Type::Bytes32;
+        }
+        break;
+    case ScalarKind::FixedBytes:
+        if (type.width >= 1 && type.width <= 32) {
+            return Type::Bytes32;
+        }
+        break;
+    case ScalarKind::Address:
+        if (type.width == 0) {
+            return Type::Address;
+        }
+        break;
+    case ScalarKind::Bool:
+        if (type.width == 0) {
+            return Type::Bool;
+        }
+        break;
+    case ScalarKind::DynamicBytes:
+    case ScalarKind::String:
+        if (type.width == 0) {
+            return Type::DynamicBytes;
+        }
+        break;
+    }
+    return std::unexpected{Error::InvalidType};
+}
+
+[[nodiscard]] bool fitsInteger(const Word& word, ScalarType type) noexcept
+{
+    const auto prefixSize = wordSize - static_cast<std::size_t>(type.width / 8u);
+    const auto extension = type.kind == ScalarKind::Signed && (word[prefixSize] & 0x80u) != 0
+                               ? std::uint8_t{0xff}
+                               : std::uint8_t{0};
+    return std::ranges::all_of(std::span{word}.first(prefixSize), [extension](std::uint8_t byte) {
+        return byte == extension;
+    });
+}
+
+[[nodiscard]] bool validUtf8(std::span<const std::uint8_t> bytes) noexcept
+{
+    std::size_t index{};
+    while (index < bytes.size()) {
+        const auto lead = bytes[index++];
+        if (lead <= 0x7fu) {
+            continue;
+        }
+
+        std::size_t count{};
+        std::uint32_t codePoint{};
+        std::uint32_t minimum{};
+        if (lead >= 0xc2u && lead <= 0xdfu) {
+            count = 1;
+            codePoint = lead & 0x1fu;
+            minimum = 0x80u;
+        } else if (lead >= 0xe0u && lead <= 0xefu) {
+            count = 2;
+            codePoint = lead & 0x0fu;
+            minimum = 0x800u;
+        } else if (lead >= 0xf0u && lead <= 0xf4u) {
+            count = 3;
+            codePoint = lead & 0x07u;
+            minimum = 0x10000u;
+        } else {
+            return false;
+        }
+
+        if (count > bytes.size() - index) {
+            return false;
+        }
+        for (std::size_t offset{}; offset < count; ++offset) {
+            const auto continuation = bytes[index++];
+            if ((continuation & 0xc0u) != 0x80u) {
+                return false;
+            }
+            codePoint = (codePoint << 6u) | (continuation & 0x3fu);
+        }
+        if (codePoint < minimum || codePoint > 0x10ffffu ||
+            (codePoint >= 0xd800u && codePoint <= 0xdfffu)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+[[nodiscard]] auto scalarToBase(ScalarType type, const ScalarValue& value)
+    -> std::expected<Value, Error>
+{
+    switch (type.kind) {
+    case ScalarKind::Unsigned:
+        if (const auto* number = std::get_if<core::UInt256>(&value)) {
+            const auto word = number->bytes();
+            if (!fitsInteger(word, type)) {
+                return std::unexpected{Error::NonCanonical};
+            }
+            return Value{word};
+        }
+        break;
+    case ScalarKind::Signed:
+        if (const auto* number = std::get_if<SignedWord>(&value)) {
+            if (!fitsInteger(number->bytes, type)) {
+                return std::unexpected{Error::NonCanonical};
+            }
+            return Value{number->bytes};
+        }
+        break;
+    case ScalarKind::Address:
+        if (const auto* address = std::get_if<core::Address>(&value)) {
+            return Value{*address};
+        }
+        break;
+    case ScalarKind::Bool:
+        if (const auto* boolean = std::get_if<bool>(&value)) {
+            return Value{*boolean};
+        }
+        break;
+    case ScalarKind::FixedBytes:
+        if (const auto* bytes = std::get_if<Bytes>(&value)) {
+            if (bytes->size() != type.width) {
+                return std::unexpected{Error::NonCanonical};
+            }
+            Word word{};
+            std::ranges::copy(*bytes, word.begin());
+            return Value{word};
+        }
+        break;
+    case ScalarKind::DynamicBytes:
+        if (const auto* bytes = std::get_if<Bytes>(&value)) {
+            return Value{*bytes};
+        }
+        break;
+    case ScalarKind::String:
+        if (const auto* string = std::get_if<std::string>(&value)) {
+            Bytes bytes{};
+            bytes.reserve(string->size());
+            for (const auto character : *string) {
+                bytes.push_back(std::bit_cast<std::uint8_t>(character));
+            }
+            if (!validUtf8(bytes)) {
+                return std::unexpected{Error::NonCanonical};
+            }
+            return Value{std::move(bytes)};
+        }
+        break;
+    }
+    return std::unexpected{Error::InvalidType};
+}
+
+[[nodiscard]] auto scalarFromBase(ScalarType type, Value&& value)
+    -> std::expected<ScalarValue, Error>
+{
+    switch (type.kind) {
+    case ScalarKind::Unsigned:
+    case ScalarKind::Signed:
+    case ScalarKind::FixedBytes: {
+        const auto* word = std::get_if<Word>(&value);
+        if (word == nullptr) {
+            return std::unexpected{Error::InvalidType};
+        }
+        if (type.kind == ScalarKind::FixedBytes) {
+            const auto bytes = std::span{*word};
+            if (!isZero(bytes.subspan(type.width))) {
+                return std::unexpected{Error::NonCanonical};
+            }
+            const auto payload = bytes.first(type.width);
+            return ScalarValue{Bytes(payload.begin(), payload.end())};
+        }
+        if (!fitsInteger(*word, type)) {
+            return std::unexpected{Error::NonCanonical};
+        }
+        if (type.kind == ScalarKind::Unsigned) {
+            return ScalarValue{core::UInt256{*word}};
+        }
+        return ScalarValue{SignedWord{*word}};
+    }
+    case ScalarKind::Address:
+        if (const auto* address = std::get_if<core::Address>(&value)) {
+            return ScalarValue{*address};
+        }
+        break;
+    case ScalarKind::Bool:
+        if (const auto* boolean = std::get_if<bool>(&value)) {
+            return ScalarValue{*boolean};
+        }
+        break;
+    case ScalarKind::DynamicBytes:
+        if (auto* bytes = std::get_if<Bytes>(&value)) {
+            return ScalarValue{std::move(*bytes)};
+        }
+        break;
+    case ScalarKind::String:
+        if (const auto* bytes = std::get_if<Bytes>(&value)) {
+            if (!validUtf8(*bytes)) {
+                return std::unexpected{Error::NonCanonical};
+            }
+            std::string string{};
+            string.reserve(bytes->size());
+            for (const auto byte : *bytes) {
+                string.push_back(std::bit_cast<char>(byte));
+            }
+            return ScalarValue{std::move(string)};
+        }
+        break;
+    }
+    return std::unexpected{Error::InvalidType};
+}
+
+}
+
+auto encodeScalars(std::span<const ScalarType> types, std::span<const ScalarValue> values)
+    -> std::expected<Bytes, Error>
+{
+    if (types.size() > maximumParameterCount || values.size() > maximumParameterCount) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    if (types.size() != values.size()) {
+        return std::unexpected{Error::InvalidType};
+    }
+
+    auto totalSize = types.size() * wordSize;
+    Values baseValues{};
+    baseValues.reserve(values.size());
+    for (std::size_t index{}; index < types.size(); ++index) {
+        const auto mapped = baseType(types[index]);
+        if (!mapped || values[index].valueless_by_exception()) {
+            return std::unexpected{Error::InvalidType};
+        }
+        if (*mapped == Type::DynamicBytes) {
+            std::size_t length{};
+            if (const auto* bytes = std::get_if<Bytes>(&values[index]);
+                bytes != nullptr && types[index].kind == ScalarKind::DynamicBytes) {
+                length = bytes->size();
+            } else if (const auto* string = std::get_if<std::string>(&values[index]);
+                       string != nullptr && types[index].kind == ScalarKind::String) {
+                length = string->size();
+            } else {
+                return std::unexpected{Error::InvalidType};
+            }
+            if (length > maximumEncodedSize ||
+                wordSize + paddedSize(length) > maximumEncodedSize - totalSize) {
+                return std::unexpected{Error::SizeLimit};
+            }
+            totalSize += wordSize + paddedSize(length);
+        }
+        auto converted = scalarToBase(types[index], values[index]);
+        if (!converted) {
+            return std::unexpected{converted.error()};
+        }
+        baseValues.push_back(std::move(*converted));
+    }
+    return onchain::encoding::abi::encode(baseValues);
+}
+
+auto decodeScalars(std::span<const ScalarType> types, std::span<const std::uint8_t> encoded)
+    -> std::expected<ScalarValues, Error>
+{
+    if (types.size() > maximumParameterCount || encoded.size() > maximumEncodedSize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+
+    std::vector<Type> baseTypes{};
+    baseTypes.reserve(types.size());
+    for (const auto type : types) {
+        const auto mapped = baseType(type);
+        if (!mapped) {
+            return std::unexpected{mapped.error()};
+        }
+        baseTypes.push_back(*mapped);
+    }
+    auto baseValues = onchain::encoding::abi::decode(baseTypes, encoded);
+    if (!baseValues) {
+        return std::unexpected{baseValues.error()};
+    }
+
+    ScalarValues values{};
+    values.reserve(types.size());
+    for (std::size_t index{}; index < types.size(); ++index) {
+        auto converted = scalarFromBase(types[index], std::move((*baseValues)[index]));
+        if (!converted) {
+            return std::unexpected{converted.error()};
+        }
+        values.push_back(std::move(*converted));
     }
     return values;
 }
