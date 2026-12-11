@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
+#include <limits>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -87,7 +89,7 @@ public:
         crypto::Signature::Bytes bytes{};
         bytes[31] = 1;
         bytes[63] = 1;
-        const auto signature = crypto::Signature::fromCompact(bytes, 0);
+        const auto signature = crypto::Signature::fromCompact(bytes, parity);
         if (!signature) {
             return std::unexpected{signing::SignerError::Failed};
         }
@@ -96,6 +98,7 @@ public:
 
     int calls{};
     bool fail{};
+    std::uint8_t parity{};
 
 private:
     signing::PreparedTransaction m_prepared;
@@ -109,7 +112,7 @@ public:
         ++calls;
         Hash256::Bytes expected{};
         expected.back() = 0x42;
-        if (fail || digest != Hash256{expected} || signature.parity() != 0) {
+        if (fail || digest != Hash256{expected} || signature.parity() != parity) {
             return std::unexpected{crypto::Error::InvalidSignature};
         }
         crypto::PublicKey::Bytes bytes{};
@@ -119,6 +122,7 @@ public:
 
     mutable int calls{};
     bool fail{};
+    std::uint8_t parity{};
 };
 
 class TestVerificationHash final : public crypto::KeccakProvider {
@@ -372,6 +376,117 @@ int main()
     if (!verified || !verified->approval().prepared().sameCapture(*captured) ||
         verified->signature().parity() != 0 || testSigner.calls != 4 || recovery.calls != 3) {
         return 25;
+    }
+    using signing::EnvelopeError;
+    using signing::EnvelopeHashError;
+    using signing::SignedTransaction;
+    static_assert(!std::is_default_constructible_v<SignedTransaction>);
+    static_assert(!std::is_copy_assignable_v<SignedTransaction>);
+    static_assert(!std::is_same_v<signing::TransactionHash, signing::SigningDigest>);
+
+    const signing::SignedWire expectedWire{
+        0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
+        0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
+    class EnvelopeHash final : public crypto::KeccakProvider {
+    public:
+        [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
+            -> std::expected<Hash256, crypto::Error> override
+        {
+            ++calls;
+            if (calls == failAt) {
+                return std::unexpected{crypto::Error::ProviderFailure};
+            }
+            constexpr std::array<unsigned char, 13> unsignedBytes{
+                0x02, 0xcb, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0};
+            constexpr std::array<unsigned char, 16> signedBytes{
+                0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
+                0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
+            Hash256::Bytes hash{};
+            if (std::ranges::equal(bytes, std::as_bytes(std::span{unsignedBytes}))) {
+                hash.back() = wrongDigest ? 0x44 : 0x42;
+            } else if (std::ranges::equal(bytes, std::as_bytes(std::span{signedBytes}))) {
+                hash.back() = 0x55;
+            } else {
+                return std::unexpected{crypto::Error::InvalidInput};
+            }
+            return Hash256{hash};
+        }
+
+        mutable int calls{};
+        int failAt{};
+        bool wrongDigest{};
+    };
+    EnvelopeHash envelopeHash;
+    const auto envelope = SignedTransaction::assemble(*verified, envelopeHash);
+    Hash256::Bytes expectedHash{};
+    expectedHash.back() = 0x55;
+    if (!envelope || envelope->wire() != expectedWire || envelope->nonce() != 0 ||
+        envelope->hash().value != Hash256{expectedHash} ||
+        !envelope->verifiedSignature().approval().prepared().sameCapture(*captured) ||
+        envelopeHash.calls != 2 || testSigner.calls != 4) {
+        return 26;
+    }
+    auto exportedWire = envelope->wire();
+    exportedWire[0] = 0;
+    auto copiedEnvelope = *envelope;
+    const auto movedEnvelope = std::move(copiedEnvelope);
+    if (envelope->wire() != expectedWire || copiedEnvelope.wire() != expectedWire ||
+        movedEnvelope.wire() != expectedWire) {
+        return 27;
+    }
+    EnvelopeHash changedHash;
+    changedHash.wrongDigest = true;
+    const auto digestMismatch = SignedTransaction::assemble(*verified, changedHash);
+    if (digestMismatch || std::get_if<EnvelopeError>(&digestMismatch.error()) == nullptr ||
+        std::get<EnvelopeError>(digestMismatch.error()) != EnvelopeError::DigestMismatch ||
+        changedHash.calls != 1) {
+        return 28;
+    }
+    EnvelopeHash firstFailure;
+    firstFailure.failAt = 1;
+    const auto invalidDigest = SignedTransaction::assemble(*verified, firstFailure);
+    EnvelopeHash secondFailure;
+    secondFailure.failAt = 2;
+    const auto invalidHash = SignedTransaction::assemble(*verified, secondFailure);
+    if (invalidDigest || std::get_if<DigestProviderError>(&invalidDigest.error()) == nullptr ||
+        std::get<DigestProviderError>(invalidDigest.error()).cause != crypto::Error::ProviderFailure ||
+        invalidHash || std::get_if<EnvelopeHashError>(&invalidHash.error()) == nullptr ||
+        std::get<EnvelopeHashError>(invalidHash.error()).cause != crypto::Error::ProviderFailure ||
+        firstFailure.calls != 1 || secondFailure.calls != 2 || testSigner.calls != 4) {
+        return 29;
+    }
+    const tx::Fields maximumNonceFields{
+        .chainId = *chain, .nonce = std::numeric_limits<std::uint64_t>::max(), .gasLimit = 1};
+    const auto maximumNonce = signing::PreparedTransaction::capture(
+        *chain, maximumNonceFields, signer, verificationHash);
+    if (!maximumNonce) {
+        return 30;
+    }
+    const auto maximumEvidence = SimulationEvidence::record(
+        *maximumNonce, block, SimulationOutcome::Succeeded);
+    if (!maximumEvidence) {
+        return 31;
+    }
+    const auto maximumApproval = ApprovedTransaction::approve(
+        *maximumNonce, *maximumEvidence, block, ApprovalDecision::Approve);
+    if (!maximumApproval) {
+        return 32;
+    }
+    TestSigner oddSigner{*maximumNonce};
+    oddSigner.parity = 1;
+    recovery.parity = 1;
+    const auto odd = VerifiedSignature::request(
+        *maximumApproval, block, oddSigner, verificationHash, recovery);
+    if (!odd) {
+        return 33;
+    }
+    const auto oddEnvelope = SignedTransaction::assemble(*odd, verificationHash);
+    const signing::SignedWire oddWire{
+        0x02, 0xd4, 0x01, 0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0xc0, 0x01, 0x01, 0x01};
+    if (!oddEnvelope || oddEnvelope->nonce() != std::numeric_limits<std::uint64_t>::max() ||
+        oddEnvelope->wire() != oddWire || oddSigner.calls != 1) {
+        return 34;
     }
     return 0;
 }

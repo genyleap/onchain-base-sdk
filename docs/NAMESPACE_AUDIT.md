@@ -20,3 +20,7 @@ Generated and third-party units excluded. No broad using-directives introduced. 
 ## Verification
 
 Incremental production build unchanged (Ninja no work); CTest 5/5, installed consumer rebuilt and executed 1/1. Lexical and actual CMake/P1689 checks and their forbidden-edge/cycle rejection tests passed. Source formatter verified affected consumer; final all-source format check and Git whitespace check required before delivery. No separate ABI binary comparison claimed; library sources and objects were unchanged within this audit. Other compilers/platforms and leak detection remain unverified. Continue SYN-013 review on every new module and importer.
+
+## P03 transaction and signing increments
+
+The transaction and signing module interfaces retain explicit standard and cross-subsystem types, with no using-directives. Implementation definitions remain within owning namespaces; transaction implementation's RLP alias and signed envelope implementation's function-local RLP alias preserve qualified calls and exclude new ADL candidates. Tests use selective declarations and meaningful subsystem aliases. No lookup rewrite or public re-export was introduced. Neutral and combined provider builds, installed importers, actual/negative graph tests passed through the signed envelope local increment; hosted formatting pending on the envelope candidate. Existing API changes are additive; no independent binary ABI comparison.

@@ -313,3 +313,13 @@ Signer/VerifiedSignature in existing signing module. Local neutral ba071ae2-87f9
 Combined session e8063c5c-52c4-4542-b23c-9d1b8d9f86bd exited 0: CTest 28/28, CMake/P1689 graph with secp256k1 and keccak profiles PASS, installed combined crypto consumer 1/1 with actual provider recovery of expected address and exact digest. Local V3 public API/integration gate PASS; hosted formatting/baseline pending. No independent binary ABI comparison, production provider qualification or live simulation/signing/submission.
 
 Signer candidate 5db4fef hosted run 48807142488: baseline 150060462392 PASS; formatting 150060462982 FAIL solely on two test files. Applied all six exact hosted formatting hunks, blob prefixes 97dee07 and dee7179 matched. Approval main security 48806270228 FAIL solely provenance; all three diagnostics PASS. Requalification pending.
+
+Signer candidate 454b2cbe81918b51ee6b12085dd7a2cd58c7f4f9 run 48807464966 baseline 150061599515 PASS, formatting 150061598785 PASS; fast-forward main and remote HEAD confirmed. ADR-0025 accepted for bounded development.
+
+## 2026-12-11: signed transaction envelope (pending delivery)
+
+Base 454b2cb. Added SignedTransaction/TransactionHash, exact type-2 assembly from verified capture, nonce extraction, original digest recheck and separate wire hash; direct private RLP edge. Scripted exact wire/error and ownership tests; real installed fixture independent Nettle Keccak digest 927cbb060347db26c7ec07073f613e42e0aaa3c105b6ccfcc0f24bacfffe37e1 over 79-byte signed wire, canonical empty input and unsigned digest cross-checks passed in independent computation. No actual signing operation or network broadcast. Neutral verification ac994c43-bdc4-45ae-bbe8-642fc003a61b active at entry.
+
+Initial envelope local session ac994c43-bdc4-45ae-bbe8-642fc003a61b exited 0: 26/26 and lexical/actual/negative graph PASS. Strengthened coverage with maximum uint64 nonce, odd parity, exact wire and no second signer dispatch. Final sequential local session 5670755a-1512-435c-a47a-5e0f46f4e842 active; neutral 26/26 already observed; installed, ASan/UBSan and combined candidate pending.
+
+Final envelope session 5670755a-1512-435c-a47a-5e0f46f4e842 exited 0: neutral 26/26, installed ordinary 2/2, neutral ASan/UBSan 26/26 (leaks off), combined candidate 28/28, actual graph PASS and installed real-provider hash fixture 1/1. Main signer baseline 48807727630 PASS; security 48807727671 FAIL solely provenance; all three diagnostics PASS. Local V3 gate PASS, hosted baseline/formatter pending.

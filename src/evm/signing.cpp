@@ -1,5 +1,7 @@
 module;
 
+#include <array>
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <span>
@@ -10,6 +12,7 @@ module onchain.evm.transaction.signing;
 import onchain.core;
 import onchain.crypto;
 import onchain.evm.transaction;
+import onchain.encoding.rlp;
 
 namespace onchain::evm::transaction::signing {
 
@@ -193,6 +196,97 @@ auto VerifiedSignature::approval() const noexcept -> ApprovedTransaction
 auto VerifiedSignature::signature() const noexcept -> crypto::Signature
 {
     return m_signature;
+}
+
+SignedTransaction::SignedTransaction(std::shared_ptr<const State> state) noexcept
+    : m_state{std::move(state)}
+{
+}
+
+auto SignedTransaction::assemble(
+    VerifiedSignature verified,
+    const crypto::KeccakProvider& keccak) -> std::expected<SignedTransaction, EnvelopeFailure>
+{
+    namespace rlp = onchain::encoding::rlp;
+
+    const auto prepared = verified.approval().prepared();
+    const auto preimage = prepared.preimage();
+    if (preimage.size() < 2 || preimage.front() != 0x02) {
+        return std::unexpected{EnvelopeFailure{EnvelopeError::InvalidPreimage}};
+    }
+    auto items = rlp::decodeList(std::span{preimage}.subspan(1));
+    if (!items || items->size() != 9) {
+        return std::unexpected{EnvelopeFailure{EnvelopeError::InvalidPreimage}};
+    }
+    const auto nonceBytes = rlp::decodeUnsigned((*items)[1]);
+    if (!nonceBytes || nonceBytes->size() > 8) {
+        return std::unexpected{EnvelopeFailure{EnvelopeError::InvalidPreimage}};
+    }
+    std::uint64_t nonce{};
+    for (const auto byte : *nonceBytes) {
+        nonce = (nonce << 8U) | byte;
+    }
+
+    const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
+    if (!digest) {
+        return std::unexpected{EnvelopeFailure{DigestProviderError{digest.error()}}};
+    }
+    if (*digest != prepared.signingDigest().value) {
+        return std::unexpected{EnvelopeFailure{EnvelopeError::DigestMismatch}};
+    }
+
+    const auto signature = verified.signature();
+    const auto compact = signature.bytes();
+    const std::array parity{signature.parity()};
+    const auto scalars = std::span{compact};
+    std::array suffix{
+        rlp::encodeUnsigned(parity),
+        rlp::encodeUnsigned(scalars.first<32>()),
+        rlp::encodeUnsigned(scalars.last<32>())};
+    items->reserve(12);
+    for (auto& item : suffix) {
+        if (!item) {
+            return std::unexpected{EnvelopeFailure{EnvelopeError::EncodingFailure}};
+        }
+        items->push_back(std::move(*item));
+    }
+    const auto list = rlp::encodeList(*items);
+    if (!list) {
+        return std::unexpected{EnvelopeFailure{EnvelopeError::EncodingFailure}};
+    }
+    SignedWire wire;
+    wire.reserve(list->size() + 1);
+    wire.push_back(0x02);
+    wire.insert(wire.end(), list->begin(), list->end());
+    const auto hash = keccak.digest(std::as_bytes(std::span{wire}));
+    if (!hash) {
+        return std::unexpected{EnvelopeFailure{EnvelopeHashError{hash.error()}}};
+    }
+    return SignedTransaction{std::make_shared<const State>(State{
+        .verified = verified,
+        .nonce = nonce,
+        .hash = TransactionHash{.value = *hash},
+        .wire = std::move(wire)})};
+}
+
+auto SignedTransaction::verifiedSignature() const noexcept -> VerifiedSignature
+{
+    return m_state->verified;
+}
+
+auto SignedTransaction::nonce() const noexcept -> std::uint64_t
+{
+    return m_state->nonce;
+}
+
+auto SignedTransaction::hash() const noexcept -> TransactionHash
+{
+    return m_state->hash;
+}
+
+auto SignedTransaction::wire() const -> SignedWire
+{
+    return m_state->wire;
 }
 
 auto deriveSigningDigest(

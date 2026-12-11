@@ -4,6 +4,7 @@ module;
 #include <expected>
 #include <memory>
 #include <variant>
+#include <vector>
 
 export module onchain.evm.transaction.signing;
 
@@ -223,6 +224,72 @@ private:
 
     ApprovedTransaction m_approved;
     crypto::Signature m_signature;
+};
+
+/** @brief Owning signed type-2 wire bytes. */
+using SignedWire = std::vector<std::uint8_t>;
+
+/** @brief Distinct identifier derived from the signed wire bytes, not the signing digest. */
+struct TransactionHash final {
+    core::Hash256 value;
+};
+
+/** @brief Failure to assemble a verified type-2 signature into its canonical envelope. */
+enum class EnvelopeError {
+    InvalidPreimage,
+    EncodingFailure,
+    DigestMismatch
+};
+
+/** @brief Failure while hashing the signed wire envelope. */
+struct EnvelopeHashError final {
+    crypto::Error cause;
+};
+
+using EnvelopeFailure = std::variant<EnvelopeError, DigestProviderError, EnvelopeHashError>;
+
+/**
+ * @brief Immutable signed type-2 wire envelope and reconciliation identity.
+ * @note No broadcast, proof of inclusion, or permission to submit. Copies share
+ * immutable storage; accessors return owning values. No default construction or assignment.
+ */
+class SignedTransaction final {
+public:
+    /**
+     * @brief Assemble the previously verified signature without invoking the signer again.
+     * @note Rechecks the original preimage digest; computes the distinct signed transaction
+     * hash using the explicitly trusted provider. Allocation/provider exceptions may propagate.
+     */
+    [[nodiscard]] static auto assemble(
+        VerifiedSignature verified,
+        const crypto::KeccakProvider& keccak) -> std::expected<SignedTransaction, EnvelopeFailure>;
+
+    SignedTransaction(const SignedTransaction&) noexcept = default;
+    auto operator=(const SignedTransaction&) -> SignedTransaction& = delete;
+
+    /** @brief Return the original approval and signature. */
+    [[nodiscard]] auto verifiedSignature() const noexcept -> VerifiedSignature;
+
+    /** @brief Return the exact transaction nonce for reconciliation. */
+    [[nodiscard]] auto nonce() const noexcept -> std::uint64_t;
+
+    /** @brief Return the signed transaction hash. */
+    [[nodiscard]] auto hash() const noexcept -> TransactionHash;
+
+    /** @brief Return a separate owning copy of the signed bytes. */
+    [[nodiscard]] auto wire() const -> SignedWire;
+
+private:
+    struct State final {
+        VerifiedSignature verified;
+        std::uint64_t nonce;
+        TransactionHash hash;
+        SignedWire wire;
+    };
+
+    explicit SignedTransaction(std::shared_ptr<const State> state) noexcept;
+
+    std::shared_ptr<const State> m_state;
 };
 
 /**

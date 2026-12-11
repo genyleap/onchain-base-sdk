@@ -1,6 +1,6 @@
 # ADR-0025 — Explicit external signer and recovered-address verification
 
-Status: Implemented and locally verified; hosted qualification pending.
+Status: Accepted for bounded development at 454b2cb; hosted run 48807464966 passed. Not production approval.
 Date: 2026-12-11.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 Related: P03, ADR-0021–0024.

@@ -157,7 +157,7 @@ target_sources(onchain_transaction_signing
     PUBLIC FILE_SET CXX_MODULES FILES src/evm/signing.cppm
     PRIVATE src/evm/signing.cpp)
 target_link_libraries(onchain_transaction_signing PUBLIC OnchainBaseSdk::Transaction
-    OnchainBaseSdk::Crypto OnchainBaseSdk::Core)
+    OnchainBaseSdk::Crypto OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
 target_compile_options(onchain_transaction_signing PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
 add_library(onchain_transport STATIC)

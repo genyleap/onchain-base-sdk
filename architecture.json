@@ -31,7 +31,8 @@
     "onchain.evm.transaction.signing": [
       "onchain.core",
       "onchain.crypto",
-      "onchain.evm.transaction"
+      "onchain.evm.transaction",
+      "onchain.encoding.rlp"
     ],
     "onchain.transport": [],
     "onchain.rpc.codec": [],

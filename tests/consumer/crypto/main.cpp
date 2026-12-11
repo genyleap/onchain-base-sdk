@@ -103,5 +103,12 @@ int main()
         !verified->approval().prepared().sameCapture(*prepared)) {
         return 8;
     }
+    const auto envelope = signing::SignedTransaction::assemble(*verified, keccak);
+    const auto expectedHash =
+        Hash256::fromHex("0x927cbb060347db26c7ec07073f613e42e0aaa3c105b6ccfcc0f24bacfffe37e1");
+    if (!envelope || !expectedHash || envelope->hash().value != *expectedHash ||
+        envelope->nonce() != 0 || envelope->wire().size() != 79) {
+        return 9;
+    }
     return 0;
 }
