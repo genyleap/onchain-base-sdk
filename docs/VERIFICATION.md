@@ -429,3 +429,13 @@ Initial restart observation session fd5684e4-c6fe-4ba6-ae05-0cb5b51b0194 exited 
 Final restart session 76822eb7-9aa6-4d86-a721-2b84049e8c08 exited 0: installed RPC 8/8, RPC ASan/UBSan 41/41 (leaks off), neutral 26/26, actual/negative architecture, profile rejection and diff check PASS. Main journal baseline 48828315309 PASS; security 48828315687 FAIL solely provenance, all three diagnostics PASS. Local qualification complete. No actual storage durability or live submission; hosted baseline/formatting pending.
 
 Restart candidate 0798b2f run 48830215485: baseline 150142264980 PASS, formatting 150142264210 FAIL. Applied all six exact hosted formatting hunks; resulting blob prefixes 3b9e4c0 and cc2490a match. No semantic edits. Requalification pending.
+
+Restart observation ad3142f1723eeeef990336d5389ebec7188aa6b1 run 48830573139 baseline 150143554790 and formatting 150143555557 PASS; fast-forward main and exact remote HEAD confirmed. ADR-0034 accepted for bounded development.
+
+## 2026-12-11: optional Linux attempt journal (pending delivery)
+
+Base ad3142f. Explicit LinuxJournal module and target, opt-in Linux local filesystem adapter, native RAII descriptors, typed key exclusive creation, file/directory fsync, bounded verified record load. Temporary-directory test fixture with separate processes and simulated partial record. Installed and dedicated hosted journal diagnostics added. Initial build/test/graph session a75dbac2-45b0-4d85-8477-c78640a73c5e active. No new external dependency or live transaction; true power-loss/storage fault injection not claimed.
+
+Initial Linux journal session a75dbac2-45b0-4d85-8477-c78640a73c5e exited 0: 27/27, lexical/actual graph and diff check PASS. Real local filesystem tests include independent-process reservation, reopening and successful child _exit, competing reservations, and simulated damaged record. Final sequential session c306451a-eb81-43c6-981f-57e5107ea85c active: installed journal/ordinary consumers, ASan/UBSan (leaks off), neutral and negative architecture checks.
+
+Final Linux journal session c306451a-eb81-43c6-981f-57e5107ea85c exited 0: installed journal 1/1, ordinary consumer 2/2, journal ASan/UBSan 27/27 (leaks off), neutral 26/26, actual/negative architecture and diff check PASS. Main restart baseline 48830820117 PASS; security 48830820447 FAIL solely provenance, all three diagnostics PASS. Local qualification complete; hosted baseline/formatter/journal pending. No power-loss or mid-syscall crash proof, no live broadcast.

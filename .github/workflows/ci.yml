@@ -34,3 +34,14 @@ jobs:
       run: bash scripts/ci/setup-linux.sh
     - name: Build, test, architecture, install and import
       run: python3 scripts/ci/run.py baseline --work build/ci-baseline
+  journal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      with:
+        persist-credentials: false
+    - name: Provision candidate C++26 toolchain
+      run: bash scripts/ci/setup-linux.sh
+    - name: Verify isolated Linux journal and installed consumers
+      run: python3 scripts/ci/run.py journal --work build/ci-journal

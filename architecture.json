@@ -54,6 +54,11 @@
     ],
     "onchain.transport.websocket": [
       "onchain.transport"
+    ],
+    "onchain.evm.transaction.journal": [
+      "onchain.core",
+      "onchain.crypto",
+      "onchain.evm.transaction.signing"
     ]
   },
   "targets": {
@@ -194,6 +199,21 @@
       "onchain_transport",
       "onchain_rpc_client",
       "onchain_rpc_codec"
+    ],
+    "onchain_linux_journal": [
+      "onchain_core",
+      "onchain_crypto",
+      "onchain_transaction_signing",
+      "onchain_transaction",
+      "onchain_rlp"
+    ],
+    "onchain_linux_journal_tests": [
+      "onchain_linux_journal",
+      "onchain_core",
+      "onchain_crypto",
+      "onchain_transaction_signing",
+      "onchain_transaction",
+      "onchain_rlp"
     ]
   },
   "scanner_targets": {
@@ -228,7 +248,9 @@
     "onchain_rpc_https_tests": "@rpc_https_consumer",
     "onchain_wss": "onchain.transport.websocket",
     "onchain_wss_tests": "@wss_consumer",
-    "onchain_rpc_wss_tests": "@rpc_wss_consumer"
+    "onchain_rpc_wss_tests": "@rpc_wss_consumer",
+    "onchain_linux_journal": "onchain.evm.transaction.journal",
+    "onchain_linux_journal_tests": "@journal_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -312,6 +334,12 @@
       "onchain.transport.websocket",
       "onchain.rpc.client",
       "onchain.rpc.codec"
+    ],
+    "@journal_consumer": [
+      "onchain.core",
+      "onchain.crypto",
+      "onchain.evm.transaction.signing",
+      "onchain.evm.transaction.journal"
     ]
   },
   "implementation_units": {
@@ -359,6 +387,9 @@
     ],
     "onchain_wss": [
       "src/transport/websocket.cpp"
+    ],
+    "onchain_linux_journal": [
+      "src/evm/journal_linux.cpp"
     ]
   },
   "optional_profiles": {
@@ -391,6 +422,10 @@
     ],
     "rpc_wss": [
       "onchain_rpc_wss_tests"
+    ],
+    "journal": [
+      "onchain_linux_journal",
+      "onchain_linux_journal_tests"
     ]
   }
 }

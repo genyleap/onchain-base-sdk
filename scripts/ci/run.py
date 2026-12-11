@@ -63,6 +63,24 @@ def baseline(work, compiler):
     build_and_test(consumer)
 
 
+def journal_diagnostics(work, compiler):
+    build, prefix = work / "sdk", work / "prefix"
+    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
+               UBSAN_OPTIONS="halt_on_error=1")
+    configure(ROOT, build, compiler, "-DONCHAIN_ENABLE_LINUX_JOURNAL=ON",
+              "-DONCHAIN_ENABLE_SANITIZERS=ON")
+    build_and_test(build, env)
+    run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
+        "--config", "Debug", "--profile", "journal")
+    run("cmake", "--install", build, "--prefix", prefix)
+    configure(ROOT / "tests/consumer/journal", work / "journal-consumer", compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}")
+    build_and_test(work / "journal-consumer", env)
+    configure(ROOT / "tests/consumer", work / "ordinary-consumer", compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}")
+    build_and_test(work / "ordinary-consumer", env)
+
+
 def provenance(work):
     # Independently approved PUBLIC keys must be supplied by the repository owner.
     # The hosted verification status is not substituted for GPG verification.
@@ -235,7 +253,7 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc", "https"])
+    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc", "https", "journal"])
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
@@ -250,6 +268,8 @@ if __name__ == "__main__":
         run(args.cxx, "--version")
     if args.mode == "baseline":
         baseline(work, args.cxx)
+    elif args.mode == "journal":
+        journal_diagnostics(work, args.cxx)
     elif args.mode == "security":
         security(work, args.cxx, args.cc)
     elif args.mode == "rpc":

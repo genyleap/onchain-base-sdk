@@ -160,6 +160,25 @@ target_link_libraries(onchain_transaction_signing PUBLIC OnchainBaseSdk::Transac
     OnchainBaseSdk::Crypto OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
 target_compile_options(onchain_transaction_signing PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+option(ONCHAIN_ENABLE_LINUX_JOURNAL "Build experimental Linux durable attempt journal" OFF)
+if(ONCHAIN_ENABLE_LINUX_JOURNAL)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "LinuxJournal requires Linux; observed ${CMAKE_SYSTEM_NAME}")
+    endif()
+    add_library(onchain_linux_journal STATIC)
+    add_library(OnchainBaseSdk::LinuxJournal ALIAS onchain_linux_journal)
+    target_compile_features(onchain_linux_journal PUBLIC cxx_std_26)
+    set_target_properties(onchain_linux_journal PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME LinuxJournal)
+    target_sources(onchain_linux_journal
+        PUBLIC FILE_SET CXX_MODULES FILES src/evm/journal.cppm
+        PRIVATE src/evm/journal_linux.cpp)
+    target_link_libraries(onchain_linux_journal PUBLIC OnchainBaseSdk::TransactionSigning
+        OnchainBaseSdk::Core OnchainBaseSdk::Crypto)
+    target_compile_options(onchain_linux_journal PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+
 add_library(onchain_transport STATIC)
 add_library(OnchainBaseSdk::Transport ALIAS onchain_transport)
 target_compile_features(onchain_transport PUBLIC cxx_std_26)
@@ -424,6 +443,13 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
         DESTINATION "${packageDirectory}"
         CXX_MODULES_DIRECTORY wss-modules)
 endif()
+if(ONCHAIN_ENABLE_LINUX_JOURNAL)
+    install(TARGETS onchain_linux_journal EXPORT OnchainBaseSdkLinuxJournalTargets
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
+    install(EXPORT OnchainBaseSdkLinuxJournalTargets NAMESPACE OnchainBaseSdk::
+        DESTINATION "${packageDirectory}" CXX_MODULES_DIRECTORY journal-modules)
+endif()
 configure_package_config_file(
     cmake/OnchainBaseSdkConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
@@ -456,6 +482,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction_signing PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transaction_signing INTERFACE -fsanitize=address,undefined)
+    if(ONCHAIN_ENABLE_LINUX_JOURNAL)
+        target_compile_options(onchain_linux_journal PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_linux_journal INTERFACE -fsanitize=address,undefined)
+    endif()
     target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
     if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
@@ -494,6 +524,17 @@ if(BUILD_TESTING)
         target_compile_options(onchain_transaction_signing_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
     add_test(NAME transaction.signing_digest COMMAND onchain_transaction_signing_tests)
+    if(ONCHAIN_ENABLE_LINUX_JOURNAL)
+        add_executable(onchain_linux_journal_tests tests/linux_journal_tests.cpp)
+        target_link_libraries(onchain_linux_journal_tests PRIVATE OnchainBaseSdk::LinuxJournal)
+        set_target_properties(onchain_linux_journal_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_linux_journal_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_linux_journal_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME transaction.journal.linux COMMAND onchain_linux_journal_tests)
+        set_tests_properties(transaction.journal.linux PROPERTIES TIMEOUT 15)
+    endif()
     add_executable(onchain_transaction_tests tests/transaction_tests.cpp)
     target_link_libraries(onchain_transaction_tests PRIVATE OnchainBaseSdk::Transaction OnchainBaseSdk::Core)
     set_target_properties(onchain_transaction_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)

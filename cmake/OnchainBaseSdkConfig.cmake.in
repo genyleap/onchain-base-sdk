@@ -3,6 +3,12 @@
 include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkTargets.cmake")
 set(OnchainBaseSdk_Transaction_FOUND TRUE)
 set(OnchainBaseSdk_TransactionSigning_FOUND TRUE)
+set(OnchainBaseSdk_LinuxJournal_FOUND FALSE)
+if("LinuxJournal" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_LINUX_JOURNAL@
+   AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkLinuxJournalTargets.cmake")
+    set(OnchainBaseSdk_LinuxJournal_FOUND TRUE)
+endif()
 set(OnchainBaseSdk_Secp256k1_FOUND FALSE)
 if("Secp256k1" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1@)
     if(OnchainBaseSdk_SECP256K1_PREFIX AND IS_DIRECTORY "${OnchainBaseSdk_SECP256K1_PREFIX}")
