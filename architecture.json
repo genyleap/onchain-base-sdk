@@ -34,6 +34,15 @@
       "onchain.evm.transaction",
       "onchain.encoding.rlp"
     ],
+    "onchain.evm.transaction.rpc": [
+      "onchain.core",
+      "onchain.encoding.rlp",
+      "onchain.evm.transaction",
+      "onchain.evm.transaction.signing",
+      "onchain.rpc.client",
+      "onchain.rpc.codec",
+      "onchain.transport"
+    ],
     "onchain.transport": [],
     "onchain.rpc.codec": [],
     "onchain.rpc.client": [
@@ -122,6 +131,27 @@
       "onchain_core",
       "onchain_rlp"
     ],
+    "onchain_transaction_rpc": [
+      "onchain_core",
+      "onchain_crypto",
+      "onchain_rlp",
+      "onchain_transaction",
+      "onchain_transaction_signing",
+      "onchain_rpc_client",
+      "onchain_rpc_codec",
+      "onchain_transport"
+    ],
+    "onchain_transaction_rpc_tests": [
+      "onchain_transaction_rpc",
+      "onchain_core",
+      "onchain_crypto",
+      "onchain_rlp",
+      "onchain_transaction",
+      "onchain_transaction_signing",
+      "onchain_rpc_client",
+      "onchain_rpc_codec",
+      "onchain_transport"
+    ],
     "onchain_transport": [],
     "onchain_transport_tests": [
       "onchain_transport"
@@ -185,6 +215,8 @@
     "onchain_transaction_tests": "@transaction_consumer",
     "onchain_transaction_signing": "onchain.evm.transaction.signing",
     "onchain_transaction_signing_tests": "@transaction_signing_consumer",
+    "onchain_transaction_rpc": "onchain.evm.transaction.rpc",
+    "onchain_transaction_rpc_tests": "@transaction_rpc_consumer",
     "onchain_transport": "onchain.transport",
     "onchain_transport_tests": "@transport_consumer",
     "onchain_rpc_codec": "onchain.rpc.codec",
@@ -239,6 +271,16 @@
       "onchain.crypto",
       "onchain.evm.transaction",
       "onchain.evm.transaction.signing"
+    ],
+    "@transaction_rpc_consumer": [
+      "onchain.core",
+      "onchain.crypto",
+      "onchain.evm.transaction",
+      "onchain.evm.transaction.signing",
+      "onchain.evm.transaction.rpc",
+      "onchain.rpc.client",
+      "onchain.rpc.codec",
+      "onchain.transport"
     ],
     "@transport_consumer": [
       "onchain.transport"
@@ -300,6 +342,9 @@
     "onchain_transaction_signing": [
       "src/evm/signing.cpp"
     ],
+    "onchain_transaction_rpc": [
+      "src/evm/transaction_rpc.cpp"
+    ],
     "onchain_transport": [
       "src/transport/transport.cpp"
     ],
@@ -329,7 +374,9 @@
       "onchain_rpc_codec",
       "onchain_rpc_codec_tests",
       "onchain_rpc_client",
-      "onchain_rpc_client_tests"
+      "onchain_rpc_client_tests",
+      "onchain_transaction_rpc",
+      "onchain_transaction_rpc_tests"
     ],
     "https": [
       "onchain_https",

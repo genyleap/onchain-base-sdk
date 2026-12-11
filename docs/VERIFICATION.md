@@ -337,3 +337,13 @@ Initial submission tracker neutral session b323c359-462e-4f88-a9b5-3978b720827c 
 Final tracker session bee6d254-1ae5-4a4c-b958-e662bbb9116e exited 0: neutral 26/26, installed 2/2 and neutral ASan/UBSan 26/26 (leaks off). V3 API verification PASS; hosted formatting/baseline pending. Main envelope baseline 48809719884 PASS. No real RPC simulation, submission, durable recovery or production qualification.
 
 Tracker candidate ebe6a4a run 48810388842: baseline 150071899230 PASS; formatting 150071899849 FAIL on signing.cpp, signing.cppm and signing_tests.cpp. Applied all twelve exact hosted formatting hunks; blob prefixes 1caa8b1, a2752c6, c70c7aa match. No semantic edits. Requalification pending.
+
+Tracker candidate 24a0aa260aea88c9a561185963892691c12676fc run 48810821501 baseline 150073408821 and formatting 150073408435 PASS; fast-forward main and exact remote HEAD confirmed. ADR-0027 accepted for bounded development.
+
+## 2026-12-11: read-only RPC simulation (pending delivery)
+
+Base 24a0aa2. New optional TransactionRpc module uses actual RpcClient, canonical type-2 projection, exact chain gate, EIP-1898 hash pin, bounded output and explicit callback ownership. Scripted transport integration; actual node execution not yet verified. Initial RPC verification 2554c5bd-b0fc-49d8-bca2-4ae7c3c4a055 active. No live signing or broadcast or new dependency.
+
+RPC initial session 2554c5bd-b0fc-49d8-bca2-4ae7c3c4a055 exited 0: 37/37 and lexical/actual/negative graph PASS. Added final result cancellation/deadline checks before/after bounded output decode, expired and between-stage controls, correlation mismatch, inline completion and oversized return tests. First rebuild 476c2f83-165b-42d3-8297-4aa274c6c68c failed because chrono operator declarations were not visible; direct <chrono> include fixed. Rebuild fb2bdd6e-b55b-48fc-a764-a7d657a251cb RPC 37/37 PASS, install succeeded; installed consumer configure failed because cached OnchainBaseSdk_DIR selected older HTTPS prefix. Reconfigure explicit package directory; sequential session 89637b85-3065-4d20-b7d5-aa9600cf3929 active. Main tracker baseline 48811138364 PASS; security 48811138391 FAIL solely provenance, all three diagnostics PASS.
+
+Final RPC session 89637b85-3065-4d20-b7d5-aa9600cf3929 exited 0: installed RPC 5/5, ordinary 2/2, RPC-only ASan/UBSan 37/37 (leaks off). Baseline/profile session fb45c4e2-8d33-4554-9d6a-f2ca37225b46 exited 0: neutral 26/26, lexical/actual RPC and neutral graphs, negative architecture and disabled/missing-prefix profile rejection PASS. Local V3 qualification complete; hosted baseline/formatter and actual node simulation remain open. No new dependency, signing or broadcast.

@@ -284,6 +284,20 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         PRIVATE src/rpc/client.cpp)
     target_link_libraries(onchain_rpc_client PUBLIC OnchainBaseSdk::RpcCodec OnchainBaseSdk::Transport)
     target_compile_options(onchain_rpc_client PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+    add_library(onchain_transaction_rpc STATIC)
+    add_library(OnchainBaseSdk::TransactionRpc ALIAS onchain_transaction_rpc)
+    target_compile_features(onchain_transaction_rpc PUBLIC cxx_std_26)
+    set_target_properties(onchain_transaction_rpc PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME TransactionRpc)
+    target_sources(onchain_transaction_rpc
+        PUBLIC FILE_SET CXX_MODULES FILES src/evm/transaction_rpc.cppm
+        PRIVATE src/evm/transaction_rpc.cpp)
+    target_link_libraries(onchain_transaction_rpc PUBLIC OnchainBaseSdk::TransactionSigning
+        OnchainBaseSdk::Core OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec
+        OnchainBaseSdk::Transport PRIVATE OnchainBaseSdk::Transaction OnchainBaseSdk::Rlp)
+    target_compile_options(onchain_transaction_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
 option(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS "Build experimental polled HTTPS adapter" OFF)
@@ -384,7 +398,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_rpc_codec onchain_rpc_client EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -457,6 +471,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_rpc_codec INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_rpc_client PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_rpc_client INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_transaction_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_transaction_rpc INTERFACE -fsanitize=address,undefined)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
         target_compile_options(onchain_keccak PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -587,6 +603,14 @@ if(BUILD_TESTING)
         foreach(case IN ITEMS deferred failures controls lifecycle)
             add_test(NAME rpc.client.${case} COMMAND onchain_rpc_client_tests ${case})
         endforeach()
+        add_executable(onchain_transaction_rpc_tests tests/transaction_rpc_tests.cpp)
+        target_link_libraries(onchain_transaction_rpc_tests PRIVATE OnchainBaseSdk::TransactionRpc)
+        set_target_properties(onchain_transaction_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_transaction_rpc_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_transaction_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME transaction.rpc.simulation COMMAND onchain_transaction_rpc_tests)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
         add_executable(onchain_https_tests tests/https_tests.cpp)

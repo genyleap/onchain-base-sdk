@@ -1,0 +1,280 @@
+module;
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+module onchain.evm.transaction.rpc;
+
+import onchain.core;
+import onchain.encoding.rlp;
+import onchain.evm.transaction;
+import onchain.evm.transaction.signing;
+import onchain.rpc.client;
+import onchain.rpc.codec;
+import onchain.transport;
+
+namespace onchain::evm::transaction::rpc {
+
+namespace {
+
+namespace rlp = onchain::encoding::rlp;
+namespace client = onchain::rpc::client;
+namespace codec = onchain::rpc::codec;
+
+auto quantity(const rlp::Bytes& encoded) -> std::expected<core::UInt256, Error>
+{
+    const auto decoded = rlp::decodeUnsigned(encoded);
+    if (!decoded || decoded->size() > core::UInt256::Bytes{}.size()) {
+        return std::unexpected{Error::InvalidPreimage};
+    }
+    core::UInt256::Bytes bytes{};
+    std::copy(decoded->rbegin(), decoded->rend(), bytes.rbegin());
+    return core::UInt256{bytes};
+}
+
+auto hexData(std::span<const std::uint8_t> bytes) -> std::string
+{
+    constexpr std::string_view digits{"0123456789abcdef"};
+    std::string result{"0x"};
+    result.reserve(2 + bytes.size() * 2);
+    for (const auto byte : bytes) {
+        result.push_back(digits[byte >> 4U]);
+        result.push_back(digits[byte & 0x0fU]);
+    }
+    return result;
+}
+
+auto callParams(
+    const signing::PreparedTransaction& prepared,
+    const signing::BlockObservation& block) -> std::expected<std::string, Error>
+{
+    if (prepared.chainId() != block.chainId) {
+        return std::unexpected{Error::ChainMismatch};
+    }
+    const auto preimage = prepared.preimage();
+    if (preimage.size() < 2 || preimage.front() != 0x02) {
+        return std::unexpected{Error::InvalidPreimage};
+    }
+    const auto items = rlp::decodeList(std::span{preimage}.subspan(1));
+    if (!items || items->size() != 9 || (*items)[8] != rlp::Bytes{0xc0}) {
+        return std::unexpected{Error::InvalidPreimage};
+    }
+    const auto chain = quantity((*items)[0]);
+    const auto nonce = quantity((*items)[1]);
+    const auto priority = quantity((*items)[2]);
+    const auto fee = quantity((*items)[3]);
+    const auto gas = quantity((*items)[4]);
+    const auto destination = rlp::decodeBytes((*items)[5]);
+    const auto value = quantity((*items)[6]);
+    const auto data = rlp::decodeBytes((*items)[7]);
+    if (!chain || !nonce || !priority || !fee || !gas || !destination || !value || !data ||
+        *chain != prepared.chainId() || (!destination->empty() && destination->size() != 20) ||
+        data->size() > transaction::maximumCalldataSize) {
+        return std::unexpected{Error::InvalidPreimage};
+    }
+
+    std::string params{R"([{"type":"0x2","chainId":")"};
+    params += chain->toQuantity();
+    params += R"(","from":")";
+    params += prepared.expectedSigner().toHex();
+    params += R"(","nonce":")";
+    params += nonce->toQuantity();
+    params += R"(","maxPriorityFeePerGas":")";
+    params += priority->toQuantity();
+    params += R"(","maxFeePerGas":")";
+    params += fee->toQuantity();
+    params += R"(","gas":")";
+    params += gas->toQuantity();
+    params += R"(","to":)";
+    if (destination->empty()) {
+        params += "null";
+    } else {
+        params += '"' + hexData(*destination) + '"';
+    }
+    params += R"(,"value":")";
+    params += value->toQuantity();
+    params += R"(","input":")";
+    params += hexData(*data);
+    params += R"(","accessList":[]},{"blockHash":")";
+    params += block.hash.toHex();
+    params += R"(","requireCanonical":true}])";
+    return params;
+}
+
+auto stringResult(std::string_view json) -> std::optional<std::string_view>
+{
+    if (json.size() < 2 || json.front() != '"' || json.back() != '"') {
+        return std::nullopt;
+    }
+    return json.substr(1, json.size() - 2);
+}
+
+auto nibble(char digit) noexcept -> std::optional<std::uint8_t>
+{
+    if (digit >= '0' && digit <= '9') {
+        return static_cast<std::uint8_t>(digit - '0');
+    }
+    if (digit >= 'a' && digit <= 'f') {
+        return static_cast<std::uint8_t>(digit - 'a' + 10);
+    }
+    return std::nullopt;
+}
+
+auto decodeOutput(std::string_view json) -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    const auto text = stringResult(json);
+    if (!text || !text->starts_with("0x") || text->size() % 2 != 0 ||
+        (text->size() - 2) / 2 > maximumReturnDataSize) {
+        return std::unexpected{Error::InvalidCallReply};
+    }
+    std::vector<std::uint8_t> result;
+    result.reserve((text->size() - 2) / 2);
+    for (std::size_t i = 2; i < text->size(); i += 2) {
+        const auto high = nibble((*text)[i]);
+        const auto low = nibble((*text)[i + 1]);
+        if (!high || !low) {
+            return std::unexpected{Error::InvalidCallReply};
+        }
+        result.push_back(static_cast<std::uint8_t>((*high << 4U) | *low));
+    }
+    return result;
+}
+
+}
+
+SimulationSession::SimulationSession(
+    client::Client& client,
+    const signing::PreparedTransaction& prepared,
+    const signing::BlockObservation& block,
+    transport::Options options,
+    std::string params) noexcept
+    : m_client{client}, m_prepared{prepared}, m_block{block}, m_options{options},
+      m_params{std::move(params)}
+{
+}
+
+auto SimulationSession::create(
+    client::Client& client,
+    const signing::PreparedTransaction& prepared,
+    const signing::BlockObservation& block,
+    transport::Options options) -> std::expected<std::unique_ptr<SimulationSession>, Error>
+{
+    auto params = callParams(prepared, block);
+    if (!params) {
+        return std::unexpected{params.error()};
+    }
+    // Private constructor: transfer the allocation directly into its RAII owner.
+    return std::unique_ptr<SimulationSession>{
+        new SimulationSession{client, prepared, block, options, std::move(*params)}};
+}
+
+auto SimulationSession::dispatch(std::string_view method, std::string_view params, State next)
+    -> std::expected<void, Failure>
+{
+    m_state = State::Failed;
+    auto pending = std::make_shared<Pending>();
+    static_assert(std::is_nothrow_move_constructible_v<client::Result>);
+    const auto accepted = m_client.submit(
+        method, params, m_options, [pending](client::Result result) noexcept {
+            pending->result.emplace(std::move(result));
+        });
+    if (!accepted) {
+        return std::unexpected{Failure{accepted.error()}};
+    }
+    m_pending = std::move(pending);
+    m_state = next;
+    return {};
+}
+
+auto SimulationSession::advance() -> std::expected<std::optional<SimulationResult>, Failure>
+{
+    if (m_state == State::Ready) {
+        if (const auto sent = dispatch("eth_chainId", "[]", State::ChainPending); !sent) {
+            return std::unexpected{sent.error()};
+        }
+        return std::nullopt;
+    }
+    if (m_state != State::ChainPending && m_state != State::CallPending) {
+        return std::unexpected{Failure{Error::InvalidState}};
+    }
+    if (!m_pending->result) {
+        return std::nullopt;
+    }
+    const auto phase = std::exchange(m_state, State::Failed);
+    auto result = std::move(*m_pending->result);
+    m_pending.reset();
+    if (!result) {
+        return std::unexpected{Failure{std::move(result.error())}};
+    }
+    if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
+        return std::unexpected{Failure{std::move(*remote)}};
+    }
+    const auto& json = std::get<codec::Success>(*result).json;
+    if (phase == State::ChainPending) {
+        const auto text = stringResult(json);
+        if (!text) {
+            return std::unexpected{Failure{Error::InvalidChainReply}};
+        }
+        const auto chain = core::UInt256::fromQuantity(*text);
+        if (!chain) {
+            return std::unexpected{Failure{Error::InvalidChainReply}};
+        }
+        if (*chain != m_prepared.chainId()) {
+            return std::unexpected{Failure{Error::ChainMismatch}};
+        }
+        if (const auto sent = dispatch("eth_call", m_params, State::CallPending); !sent) {
+            return std::unexpected{sent.error()};
+        }
+        return std::nullopt;
+    }
+    const auto controlFailure = [this]() -> std::optional<transport::Error> {
+        if (m_options.cancellation.stop_requested()) {
+            return transport::Error::Cancelled;
+        }
+        if (transport::Clock::now() >= m_options.deadline) {
+            return transport::Error::DeadlineExceeded;
+        }
+        return std::nullopt;
+    };
+    const auto replyFailure = [](transport::Error cause) {
+        return std::unexpected{Failure{client::Failure{
+            .cause = cause, .delivery = transport::Delivery::ReplyReceived}}};
+    };
+    if (const auto stopped = controlFailure()) {
+        return replyFailure(*stopped);
+    }
+    auto output = decodeOutput(json);
+    if (!output) {
+        return std::unexpected{Failure{output.error()}};
+    }
+    if (const auto stopped = controlFailure()) {
+        return replyFailure(*stopped);
+    }
+    const auto evidence =
+        signing::SimulationEvidence::record(m_prepared, m_block, signing::SimulationOutcome::Succeeded);
+    if (!evidence) {
+        return std::unexpected{Failure{evidence.error()}};
+    }
+    m_state = State::Complete;
+    return SimulationResult{.evidence = *evidence, .output = std::move(*output)};
+}
+
+auto SimulationSession::state() const noexcept -> State
+{
+    return m_state;
+}
+
+}
