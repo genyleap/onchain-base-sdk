@@ -77,3 +77,7 @@ Commit a3dc5f72d630589acc9da18383f6a1ead1185b02: baseline 48780305910 passed; se
 ## Hosted sequential persistent WSS evidence
 
 Commit 02b6af30fcc7c0ecbf99b3306c0474f3bbc9d678: baseline run 48785246220 passed. Security run 48785246143 failed overall because provenance 149983808271 failed; diagnostics 149983807943, RPC 149983808265 and network 149983808349 passed. Observed network logs: Clang 23.1.8, leak-enabled network 55/55, installed HTTPS 6/6, WSS 7/7, RPC/WSS 6/6, RPC/HTTPS 5/5, ordinary 1/1. Next revision adds router unit and actual persistent RPC/WSS routing cases to existing installed and SDK suites. Hosted router evidence pending.
+
+## Hosted bounded session routing evidence
+
+Commit a7ce8443135416cf3d9b6e85a58f1f814b696fe6: baseline run 48789412163 passed. Security run 48789412120 failed overall because provenance 149998181252 failed; diagnostics 149998180947, RPC 149998181290 and network 149998181488 passed. Observed network logs: Clang 23.1.8, leak-enabled network 58/58, installed HTTPS 6/6, WSS 7/7, RPC/WSS 8/8, RPC/HTTPS 5/5, ordinary 1/1. New session fault/control-frame suite enters existing WSS and installed WSS targets; new hosted evidence pending.

@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <stop_token>
 #include <thread>
 #include <utility>
 
@@ -352,6 +353,194 @@ int sessionPeerTest(const std::filesystem::path& path)
     return 0;
 }
 
+bool statusFailed(const StatusObservation& observation, Error error, Delivery delivery)
+{
+    return observation.calls == 1 && observation.result && !*observation.result &&
+           observation.result->error() == transport::Failure{error, delivery};
+}
+
+int sessionTrustTest(const std::filesystem::path& path)
+{
+    for (const bool wrongHostname : {false, true}) {
+        StatusObservation opened{};
+        Fixture server{"reply", path};
+        auto route = endpoint(server);
+        if (wrongHostname) {
+            route.hostname = "wrong.invalid";
+        } else {
+            route.caFile.clear();
+        }
+        auto session = WssSession::create(route);
+        if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+            !pumpSession(server, **session) ||
+            !statusFailed(opened, Error::TlsFailure, Delivery::NotSent) ||
+            (*session)->state() != SessionState::Failed || server.read ||
+            (*session)->connect(controls(), opened.callback())) {
+            return 80;
+        }
+    }
+    auto invalid = WssSession::create({.address = "127.0.0.1", .hostname = "bad\r\n"});
+    return !invalid && invalid.error() == transport::WssError::InvalidEndpoint ? 0 : 81;
+}
+
+int sessionControlsTest(const std::filesystem::path& path)
+{
+    // Rejected options do not reserve an operation. Accepted cancellation is terminal.
+    {
+        StatusObservation opened{};
+        Fixture server{"", path};
+        auto session = WssSession::create(endpoint(server));
+        if (!server.good || !session) {
+            return 90;
+        }
+        const auto expired = (*session)->connect({.deadline = Clock::now()}, opened.callback());
+        const auto invalid = (*session)->connect(controls(0), opened.callback());
+        std::stop_source stop{};
+        auto options = controls();
+        options.cancellation = stop.get_token();
+        if (expired || expired.error() != Error::DeadlineExceeded || invalid ||
+            invalid.error() != Error::InvalidLimit || (*session)->busy() || opened.calls != 0 ||
+            !(*session)->connect(options, opened.callback())) {
+            return 91;
+        }
+        // Start TCP/TLS without allowing the fixture to complete the handshake.
+        (*session)->poll();
+        (*session)->poll();
+        stop.request_stop();
+        if (!pumpSession(server, **session) ||
+            !statusFailed(opened, Error::Cancelled, Delivery::NotSent) ||
+            (*session)->state() != SessionState::Failed || server.read) {
+            return 92;
+        }
+    }
+    // A stop request after acceptance but before write is NotSent.
+    {
+        StatusObservation opened{}, sent{};
+        Fixture server{"", path};
+        auto session = WssSession::create(endpoint(server));
+        if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+            !pumpSession(server, **session) || !opened.succeeded()) {
+            return 93;
+        }
+        std::stop_source stop{};
+        auto options = controls();
+        options.cancellation = stop.get_token();
+        if (!(*session)->send("request", options, sent.callback())) {
+            return 94;
+        }
+        stop.request_stop();
+        if (!pumpSession(server, **session) ||
+            !statusFailed(sent, Error::Cancelled, Delivery::NotSent) ||
+            (*session)->state() != SessionState::Failed || server.read) {
+            return 95;
+        }
+    }
+    // Pending receive expiration, or cancellation after starting a receive.
+    for (const bool cancel : {false, true}) {
+        StatusObservation opened{}, sent{};
+        Observation received{};
+        Fixture server{"", path};
+        auto session = WssSession::create(endpoint(server));
+        if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+            !pumpSession(server, **session) || !opened.succeeded() ||
+            !(*session)->send("request", controls(), sent.callback()) ||
+            !pumpSession(server, **session) || !sent.succeeded()) {
+            return 96;
+        }
+        std::stop_source stop{};
+        auto options = controls();
+        options.cancellation = stop.get_token();
+        if (!cancel) {
+            options.deadline = Clock::now() + std::chrono::milliseconds{100};
+        }
+        if (!(*session)->receive(options, received.callback())) {
+            return 97;
+        }
+        (*session)->poll();
+        if (cancel) {
+            stop.request_stop();
+        } else {
+            std::this_thread::sleep_until(options.deadline);
+        }
+        if (!pumpSession(server, **session) ||
+            !failed(
+                received, cancel ? Error::Cancelled : Error::DeadlineExceeded, Delivery::Unknown) ||
+            (*session)->state() != SessionState::Failed) {
+            return 98;
+        }
+        (*session)->poll();
+        if (received.calls != 1) {
+            return 99;
+        }
+    }
+    // Accepted close that expires before progress cannot claim graceful shutdown.
+    {
+        StatusObservation opened{}, closed{};
+        Fixture server{"", path};
+        auto session = WssSession::create(endpoint(server));
+        if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+            !pumpSession(server, **session) || !opened.succeeded()) {
+            return 100;
+        }
+        auto options = controls();
+        options.deadline = Clock::now() + std::chrono::milliseconds{100};
+        if (!(*session)->close(options, closed.callback())) {
+            return 101;
+        }
+        std::this_thread::sleep_until(options.deadline);
+        if (!pumpSession(server, **session) ||
+            !statusFailed(closed, Error::DeadlineExceeded, Delivery::Unknown) ||
+            (*session)->state() != SessionState::Failed) {
+            return 102;
+        }
+    }
+    return 0;
+}
+
+int sessionFramesTest(const std::filesystem::path& path)
+{
+    StatusObservation opened{}, sent{}, closed{};
+    Observation first{}, empty{};
+    Fixture server{"", path, false, true, false, {{"fragmented text", ""}}};
+    server.fragmentFirst = true;
+    auto session = WssSession::create(endpoint(server));
+    if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+        !pumpSession(server, **session) || !opened.succeeded()) {
+        return 110;
+    }
+    bool chained{};
+    if (!(*session)->send(
+            "request",
+            controls(),
+            [&](transport::SessionStatus result) noexcept {
+                ++sent.calls;
+                sent.result.emplace(std::move(result));
+                if (*sent.result) {
+                    try {
+                        chained = (*session)->receive(controls(15), first.callback()).has_value();
+                    } catch (...) {
+                        chained = false;
+                    }
+                }
+            }) ||
+        !pumpSession(server, **session) || !sent.succeeded() || !chained || first.calls != 1 ||
+        !first.result || !*first.result || **first.result != "fragmented text" ||
+        (*session)->state() != SessionState::Open) {
+        return 111;
+    }
+    if (!(*session)->receive(controls(1), empty.callback()) || !pumpSession(server, **session) ||
+        empty.calls != 1 || !empty.result || !*empty.result || !(**empty.result).empty() ||
+        (*session)->state() != SessionState::Open) {
+        return 112;
+    }
+    if (!(*session)->close(controls(), closed.callback()) || !pumpSession(server, **session) ||
+        !closed.succeeded() || !server.pongReceived ||
+        (*session)->state() != SessionState::Closed) {
+        return 113;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -381,6 +570,15 @@ int main(int argc, char** argv)
     }
     if (test == "session-peer") {
         return sessionPeerTest(path);
+    }
+    if (test == "session-trust") {
+        return sessionTrustTest(path);
+    }
+    if (test == "session-controls") {
+        return sessionControlsTest(path);
+    }
+    if (test == "session-frames") {
+        return sessionFramesTest(path);
     }
     return 1;
 }

@@ -576,7 +576,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_wss_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS success limits trust controls session session-failure session-peer)
+        foreach(case IN ITEMS success limits trust controls session session-failure session-peer session-trust session-controls session-frames)
             add_test(NAME wss.${case} COMMAND onchain_wss_tests ${case}
                 "${CMAKE_CURRENT_BINARY_DIR}/wss-${case}-ca.pem")
             set_tests_properties(wss.${case} PROPERTIES TIMEOUT 20)

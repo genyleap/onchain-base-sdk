@@ -48,6 +48,35 @@ struct Fixture final {
     std::size_t messages{};
     bool peerClosed{};
     std::vector<std::vector<std::string>> scriptedReplies{};
+    bool fragmentFirst{};
+    bool pongReceived{};
+
+    void writeFragmented(const std::string& message, std::size_t index)
+    {
+        const auto split = message.size() / 2;
+        stream.async_write_some(
+            false,
+            net::buffer(message.data(), split),
+            [this, index, split](error_code error, std::size_t) {
+                if (error) {
+                    return;
+                }
+                stream.async_ping(ws::ping_data{"loopback"}, [this, index, split](error_code ping) {
+                    if (ping) {
+                        return;
+                    }
+                    const auto& text = scriptedReplies[messages - 1][index];
+                    stream.async_write_some(
+                        true,
+                        net::buffer(text.data() + split, text.size() - split),
+                        [this, index](error_code tail, std::size_t) {
+                            if (!tail) {
+                                writeScripted(index + 1);
+                            }
+                        });
+                });
+            });
+    }
 
     void writeScripted(std::size_t index)
     {
@@ -57,6 +86,10 @@ struct Fixture final {
             return;
         }
         stream.text(true);
+        if (fragmentFirst && messages == 1 && index == 0 && batch[index].size() >= 2) {
+            writeFragmented(batch[index], index);
+            return;
+        }
         stream.async_write(net::buffer(batch[index]), [this, index](error_code error, std::size_t) {
             if (!error) {
                 writeScripted(index + 1);
@@ -121,6 +154,11 @@ struct Fixture final {
         }
         good = true;
         stream.read_message_max(1024);
+        stream.control_callback([this](ws::frame_type kind, beast::string_view payload) {
+            if (kind == ws::frame_type::pong && payload == "loopback") {
+                pongReceived = true;
+            }
+        });
         acceptor.async_accept(stream.next_layer().next_layer(), [this](error_code error) {
             if (error) {
                 return;
