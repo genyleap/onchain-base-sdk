@@ -97,3 +97,18 @@ ctest --test-dir build/p02-rpc --timeout 20 --output-on-failure --no-tests=error
 ```
 
 Explicit installed component uses COMPONENTS RpcCodec and OnchainBaseSdk_BOOST_JSON_PREFIX. SDK and instantiated SAX parser templates instrumented by SDK sanitizer/fuzz builds; prebuilt Boost library not instrumented. No mandatory dependency for regular consumers. See ADR-0012.
+
+## Network provider capability probe (2026-12-11)
+
+Installed Boost 1.83.0 headers include Asio SSL, Beast HTTP and WebSocket; OpenSSL 3.0.13 SSL/Crypto and Threads targets resolve. The standalone test-only CMake project tests/providers/network uses these observed host candidates, not new SDK dependencies.
+
+```sh
+cmake -S tests/providers/network -B build/p02-network-probe -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23
+cmake --build build/p02-network-probe --parallel 2
+ctest --test-dir build/p02-network-probe --timeout 15 --output-on-failure --no-tests=error
+```
+
+Tests verify valid fixed-length/chunked HTTP messages and parser body/header limit rejection, TLS client minimum TLS 1.2, system trust-path setup, peer verification, SNI and expected hostname configuration, WebSocket maximum message setting, and exactly one cancelled Asio timer completion. No socket connection or TLS handshake occurs; certificate-chain/hostname rejection, real WebSocket read limits, cancellation during I/O and shutdown still need controlled integration tests. Host packages are not independently provenance-qualified; OpenSSL 3.5.10 remains the pinned release candidate, and Boost's maintained full dependency tree still needs selection/qualification. No provider installation or SDK export changes.
+
+References: https://www.boost.org/latest/libs/beast/doc/html/beast/using_io/ssl_tls_certificate.html ; https://www.boost.org/latest/libs/beast/doc/html/beast/ref/boost__beast__http__basic_parser/body_limit.html ; https://docs.openssl.org/master/man3/SSL_CTX_set_min_proto_version/ .

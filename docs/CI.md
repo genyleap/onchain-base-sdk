@@ -35,3 +35,7 @@ At f14eb330ad3544bb0c9412081c59499ca16decaf hosted Linux baseline run 4875191440
 ## RPC codec hosted evidence and client qualification
 
 Commit 0db05bf028eeec366730c4010ca04cea0e61661c: baseline run 48756889206 passed; security run 48756889316 failed overall because provenance job 149886519314 failed. Diagnostics job 149886518717 and new rpc-diagnostics job 149886519216 succeeded. RPC candidate CTest 26/26 with leaks enabled, installed codec 4/4, ordinary consumer 1/1 and bounded RPC fuzz passed. Prebuilt Boost remains uninstrumented. The next revision extends rpc-diagnostics with an independent installed RpcClient importer; hosted evidence for that revision is pending. No signature or platform qualification inferred.
+
+## RPC client hosted evidence
+
+Commit 7cc4e06030b3b571c70b5bb450e63ef14b40cf4b: baseline run 48762321745 succeeded; security run 48762321757 failed overall (provenance job 149905127611 failed), diagnostics 149905127147 and rpc-diagnostics 149905127654 succeeded. Observed RPC job logs: Clang 23.1.8, 30/30 leak-enabled SDK tests, codec 4/4 and client 4/4 installed tests, ordinary consumer 1/1, profile negatives and bounded RPC fuzz 2/2 including corpus setup (fuzz leak detection off). Independent signature and broader platform/security qualification remain open.
