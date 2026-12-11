@@ -53,3 +53,11 @@ The next HTTPS diagnostic revision enables both RPC and HTTPS profiles and the e
 ## Hosted combined composition evidence
 
 Commit 2cbc3f8b6ffe8f28c945a2d1f14de748f7c9a480: baseline run 48772834858 succeeded; security run 48772834374 concluded failure due to provenance job 149941103478. Diagnostics 149941103687, RPC 149941105598 and combined HTTPS/RPC 149941103120 succeeded. The latter logs show Clang 23.1.8, leak-enabled CTest 40/40, installed HTTPS 5/5, installed combined RPC/HTTPS 5/5, ordinary 1/1 and negative profile/prefix checks. New DNS test enters the existing SDK and HTTPS installed suites, without a separate live service. Requalification for its revision remains pending.
+
+## Hosted DNS evidence
+
+Commit 26365a93e8ef2030e2e0e8944333bf5bf1f3f8e8: baseline 48774597832 succeeded. Security run 48774597708 failed overall, provenance 149947102283 failed; diagnostics 149947102717, RPC 149947102591 and HTTPS/RPC 149947102610 passed. Observed combined logs: Clang 23.1.8, leak-enabled 41/41 including https.dns, installed HTTPS 6/6, installed combined 5/5, ordinary 1/1. This remains localhost system resolution, not external DNS qualification.
+
+## WSS qualification path
+
+The existing HTTPS diagnostic job now also enables the separately opt-in WSS target, adds the wss actual/negative architecture profile, missing-prefix/profile negatives and independent WSS installed consumer. HTTPS-only and ordinary imports continue to check component isolation. Hosted CI uses the same exact distribution candidate versions and leak-enabled test invocation; no new dependency provisioning or public service. WSS hosted evidence is pending.

@@ -34,7 +34,8 @@ enum class Error {
     TlsFailure,
     RateLimited,
     InvalidReply,
-    RemoteRejected
+    RemoteRejected,
+    InvalidPayload
 };
 
 /** @brief Evidence of delivery, not a statement of remote transaction success. */

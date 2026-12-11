@@ -258,12 +258,13 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
 endif()
 
 option(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS "Build experimental polled HTTPS adapter" OFF)
+option(ONCHAIN_ENABLE_EXPERIMENTAL_WSS "Build experimental one-shot WSS adapter" OFF)
 set(ONCHAIN_HTTPS_BOOST_PREFIX "" CACHE PATH "Explicit installed Boost 1.83.0 prefix")
 set(ONCHAIN_HTTPS_OPENSSL_PREFIX "" CACHE PATH "Explicit installed OpenSSL 3.0.13 prefix")
-if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
+if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS OR ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
     if(NOT IS_DIRECTORY "${ONCHAIN_HTTPS_BOOST_PREFIX}" OR
        NOT IS_DIRECTORY "${ONCHAIN_HTTPS_OPENSSL_PREFIX}")
-        message(FATAL_ERROR "Experimental HTTPS requires explicit Boost and OpenSSL prefixes.")
+        message(FATAL_ERROR "Experimental HTTPS/WSS requires explicit Boost and OpenSSL prefixes.")
     endif()
     find_package(Boost 1.83.0 EXACT CONFIG REQUIRED
         PATHS "${ONCHAIN_HTTPS_BOOST_PREFIX}" NO_DEFAULT_PATH)
@@ -286,6 +287,8 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
         endif()
     endforeach()
     find_package(Threads REQUIRED)
+endif()
+if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
     add_library(onchain_https STATIC)
     add_library(OnchainBaseSdk::Https ALIAS onchain_https)
     target_compile_features(onchain_https PUBLIC cxx_std_26)
@@ -298,6 +301,21 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
     target_link_libraries(onchain_https PUBLIC OnchainBaseSdk::Transport
         PRIVATE Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
     target_compile_options(onchain_https PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+
+if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
+    add_library(onchain_wss STATIC)
+    add_library(OnchainBaseSdk::Wss ALIAS onchain_wss)
+    target_compile_features(onchain_wss PUBLIC cxx_std_26)
+    set_target_properties(onchain_wss PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME Wss)
+    target_sources(onchain_wss
+        PUBLIC FILE_SET CXX_MODULES FILES src/transport/websocket.cppm
+        PRIVATE src/transport/websocket.cpp)
+    target_link_libraries(onchain_wss PUBLIC OnchainBaseSdk::Transport
+        PRIVATE Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+    target_compile_options(onchain_wss PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
 include(GNUInstallDirs)
@@ -354,6 +372,15 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
         DESTINATION "${packageDirectory}"
         CXX_MODULES_DIRECTORY https-modules)
 endif()
+if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
+    install(TARGETS onchain_wss EXPORT OnchainBaseSdkWssTargets
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
+    install(EXPORT OnchainBaseSdkWssTargets
+        NAMESPACE OnchainBaseSdk::
+        DESTINATION "${packageDirectory}"
+        CXX_MODULES_DIRECTORY wss-modules)
+endif()
 configure_package_config_file(
     cmake/OnchainBaseSdkConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
@@ -384,6 +411,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
+        target_compile_options(onchain_wss PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_wss INTERFACE -fsanitize=address,undefined)
+    endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
         target_compile_options(onchain_https PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_https INTERFACE -fsanitize=address,undefined)
@@ -534,6 +565,21 @@ if(BUILD_TESTING)
             add_test(NAME rpc.https.${case} COMMAND onchain_rpc_https_tests ${case}
                 "${CMAKE_CURRENT_BINARY_DIR}/rpc-https-${case}-ca.pem")
             set_tests_properties(rpc.https.${case} PROPERTIES TIMEOUT 15)
+        endforeach()
+    endif()
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
+        add_executable(onchain_wss_tests tests/wss_tests.cpp)
+        target_link_libraries(onchain_wss_tests PRIVATE OnchainBaseSdk::Wss OnchainBaseSdk::Transport
+            Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+        set_target_properties(onchain_wss_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_wss_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_wss_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS success limits trust controls)
+            add_test(NAME wss.${case} COMMAND onchain_wss_tests ${case}
+                "${CMAKE_CURRENT_BINARY_DIR}/wss-${case}-ca.pem")
+            set_tests_properties(wss.${case} PROPERTIES TIMEOUT 20)
         endforeach()
     endif()
     add_executable(onchain_transport_tests tests/transport_tests.cpp)

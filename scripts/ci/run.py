@@ -175,6 +175,7 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
     if not boost_prefix or not openssl_prefix:
         raise SystemExit("HTTPS diagnostics require explicit installed provider prefixes")
     options = ["-DONCHAIN_ENABLE_EXPERIMENTAL_HTTPS=ON",
+               "-DONCHAIN_ENABLE_EXPERIMENTAL_WSS=ON",
                f"-DONCHAIN_HTTPS_BOOST_PREFIX={boost_prefix}",
                f"-DONCHAIN_HTTPS_OPENSSL_PREFIX={openssl_prefix}",
                "-DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON",
@@ -185,17 +186,26 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
     configure(ROOT, build, compiler, *options, "-DONCHAIN_ENABLE_SANITIZERS=ON")
     build_and_test(build, env)
     run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
-        "--config", "Debug", "--profile", "https", "--profile", "rpc", "--profile", "rpc_https")
+        "--config", "Debug", "--profile", "https", "--profile", "rpc", "--profile", "rpc_https",
+        "--profile", "wss")
     run(sys.executable, "tests/architecture_negative.py", build,
-        "--profile", "https", "--profile", "rpc", "--profile", "rpc_https")
+        "--profile", "https", "--profile", "rpc", "--profile", "rpc_https", "--profile", "wss")
     run("cmake", "--install", build, "--prefix", prefix)
     run(sys.executable, "tests/https_profile_negative.py", build, prefix, compiler)
+    run(sys.executable, "tests/wss_profile_negative.py", build, prefix, compiler,
+        "https", "rpc", "rpc_https")
     consumer = work / "https-consumer"
     configure(ROOT / "tests/consumer/https", consumer, compiler,
               f"-DCMAKE_PREFIX_PATH={prefix}",
               f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
               f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
     build_and_test(consumer, env)
+    wss = work / "wss-consumer"
+    configure(ROOT / "tests/consumer/wss", wss, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}",
+              f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
+    build_and_test(wss, env)
     integration = work / "rpc-https-consumer"
     configure(ROOT / "tests/consumer/rpc-https", integration, compiler,
               f"-DCMAKE_PREFIX_PATH={prefix}",

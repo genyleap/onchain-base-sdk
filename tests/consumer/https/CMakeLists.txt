@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainHttpsConsumer LANGUAGES CXX)
 find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Https)
-if(TARGET Boost::json OR TARGET OnchainBaseSdk::RpcClient OR
+if(TARGET OnchainBaseSdk::Wss OR TARGET Boost::json OR TARGET OnchainBaseSdk::RpcClient OR
    TARGET ethash::keccak OR TARGET libsecp256k1::secp256k1)
     message(FATAL_ERROR "HTTPS-only consumer unexpectedly loaded other providers.")
 endif()

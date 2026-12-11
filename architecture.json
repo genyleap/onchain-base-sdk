@@ -32,6 +32,9 @@
     ],
     "onchain.transport.https": [
       "onchain.transport"
+    ],
+    "onchain.transport.websocket": [
+      "onchain.transport"
     ]
   },
   "targets": {
@@ -113,6 +116,13 @@
       "onchain_transport",
       "onchain_rpc_client",
       "onchain_rpc_codec"
+    ],
+    "onchain_wss": [
+      "onchain_transport"
+    ],
+    "onchain_wss_tests": [
+      "onchain_wss",
+      "onchain_transport"
     ]
   },
   "scanner_targets": {
@@ -138,7 +148,9 @@
     "onchain_rpc_client_tests": "@rpc_client_consumer",
     "onchain_https": "onchain.transport.https",
     "onchain_https_tests": "@https_consumer",
-    "onchain_rpc_https_tests": "@rpc_https_consumer"
+    "onchain_rpc_https_tests": "@rpc_https_consumer",
+    "onchain_wss": "onchain.transport.websocket",
+    "onchain_wss_tests": "@wss_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -190,6 +202,10 @@
       "onchain.transport.https",
       "onchain.rpc.client",
       "onchain.rpc.codec"
+    ],
+    "@wss_consumer": [
+      "onchain.transport",
+      "onchain.transport.websocket"
     ]
   },
   "implementation_units": {
@@ -225,6 +241,9 @@
     ],
     "onchain_https": [
       "src/transport/https.cpp"
+    ],
+    "onchain_wss": [
+      "src/transport/websocket.cpp"
     ]
   },
   "optional_profiles": {
@@ -248,6 +267,10 @@
     ],
     "rpc_https": [
       "onchain_rpc_https_tests"
+    ],
+    "wss": [
+      "onchain_wss",
+      "onchain_wss_tests"
     ]
   }
 }
