@@ -422,7 +422,9 @@ int submissionTest(
 }
 
 int observationsTest(
-    const UInt256& chain, const UInt256& wrongChain, const signing::BlockObservation& block)
+    const UInt256& chain,
+    const UInt256& wrongChain,
+    const signing::BlockObservation& block)
 {
     using simulation::ObservationError;
     using simulation::ObservationPhase;
@@ -432,8 +434,8 @@ int observationsTest(
     const FixtureRecovery recovery;
     FixtureSigner signer;
     const tx::Fields fields{.chainId = chain, .nonce = 7, .gasLimit = 1};
-    const auto prepared = signing::PreparedTransaction::capture(
-        chain, fields, Address{Address::Bytes{}}, hash);
+    const auto prepared =
+        signing::PreparedTransaction::capture(chain, fields, Address{Address::Bytes{}}, hash);
     if (!prepared) {
         return 50;
     }
@@ -447,7 +449,8 @@ int observationsTest(
     if (!approved) {
         return 52;
     }
-    const auto verified = signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
+    const auto verified =
+        signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
     if (!verified) {
         return 53;
     }
@@ -465,121 +468,140 @@ int observationsTest(
         ReconciliationSession session{rpc, *envelope, block, controls()};
         return test(backend, session);
     };
-    const auto receiptHash = Hash256::fromHex(
-        "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    const auto receiptHash =
+        Hash256::fromHex("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
     if (!receiptHash) {
         return 55;
     }
-    const auto makeReceipt = [&](std::string_view status, std::string_view sender, std::string_view txHash) {
-        return std::string{R"({"transactionHash":")"} + std::string{txHash} +
-            R"(","from":")" + std::string{sender} +
-            R"(","blockNumber":"0x29","blockHash":")" + receiptHash->toHex() +
-            R"(","status":")" + std::string{status} + R"(","logs":[]})";
+    const auto makeReceipt = [&](std::string_view status,
+                                 std::string_view sender,
+                                 std::string_view txHash) {
+        return std::string{R"({"transactionHash":")"} + std::string{txHash} + R"(","from":")" +
+               std::string{sender} + R"(","blockNumber":"0x29","blockHash":")" +
+               receiptHash->toHex() + R"(","status":")" + std::string{status} + R"(","logs":[]})";
     };
     const auto expectedHash = envelope->hash().value.toHex();
     const auto expectedSender = prepared->expectedSigner().toHex();
     const auto receipt = makeReceipt("0x1", expectedSender, expectedHash);
-    const auto nonceBlock = std::string{R"({"number":"0x2a","hash":")"} + block.hash.toHex() + "\"}";
-    const auto receiptBlock = std::string{R"({"number":"0x29","hash":")"} + receiptHash->toHex() + "\"}";
+    const auto nonceBlock =
+        std::string{R"({"number":"0x2a","hash":")"} + block.hash.toHex() + "\"}";
+    const auto receiptBlock =
+        std::string{R"({"number":"0x29","hash":")"} + receiptHash->toHex() + "\"}";
     const auto start = [&](auto& backend, auto& session) {
         const auto first = session.advance();
         const auto waiting = session.advance();
         return first && !*first && waiting && !*waiting &&
-               session.phase() == ObservationPhase::ChainPending &&
-               backend.requests.size() == 1 &&
-               backend.requests[0] == R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})" &&
-               backend.finish(response(1, R"("0x14a34")")) &&
-               session.advance() && backend.requests.size() == 2 &&
-               backend.requests[1] == std::string{R"({"jsonrpc":"2.0","id":"2","method":"eth_getTransactionReceipt","params":[")"} +
-                   expectedHash + R"("]})";
+               session.phase() == ObservationPhase::ChainPending && backend.requests.size() == 1 &&
+               backend.requests[0] ==
+                   R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})" &&
+               backend.finish(response(1, R"("0x14a34")")) && session.advance() &&
+               backend.requests.size() == 2 &&
+               backend.requests[1] ==
+                   std::string{
+                       R"({"jsonrpc":"2.0","id":"2","method":"eth_getTransactionReceipt","params":[")"} +
+                       expectedHash + R"("]})";
     };
     const auto expectedNonceRequest = [&](std::string_view id) {
         return std::string{R"({"jsonrpc":"2.0","id":")"} + std::string{id} +
-            R"(","method":"eth_getTransactionCount","params":[")" + expectedSender +
-            R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}]})";
+               R"(","method":"eth_getTransactionCount","params":[")" + expectedSender +
+               R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}]})";
     };
     if (!attempt([&](auto& backend, auto& session) {
-        if (!start(backend, session) || !backend.finish(response(2, "null")) ||
-            !session.advance() || backend.requests[2] !=
-            R"({"jsonrpc":"2.0","id":"3","method":"eth_getBlockByNumber","params":["0x2a",false]})" ||
-            !backend.finish(response(3, nonceBlock)) || !session.advance() ||
-            backend.requests[3] != expectedNonceRequest("4") ||
-            !backend.finish(response(4, R"("0xffffffffffffffff")"))) {
-            return false;
-        }
-        const auto result = session.advance();
-        return result && *result && !(**result).receipt &&
-            (**result).accountNonce == std::numeric_limits<std::uint64_t>::max() &&
-            (**result).transactionNonce == 7 && (**result).sender == prepared->expectedSigner() &&
-            (**result).hash.value == envelope->hash().value && (**result).nonceBlock == block &&
-            backend.requests.size() == 4 && session.phase() == ObservationPhase::Complete &&
-            hasError(session.advance(), ObservationError::InvalidState);
-    })) {
+            if (!start(backend, session) || !backend.finish(response(2, "null")) ||
+                !session.advance() ||
+                backend.requests[2] !=
+                    R"({"jsonrpc":"2.0","id":"3","method":"eth_getBlockByNumber","params":["0x2a",false]})" ||
+                !backend.finish(response(3, nonceBlock)) || !session.advance() ||
+                backend.requests[3] != expectedNonceRequest("4") ||
+                !backend.finish(response(4, R"("0xffffffffffffffff")"))) {
+                return false;
+            }
+            const auto result = session.advance();
+            return result && *result && !(**result).receipt &&
+                   (**result).accountNonce == std::numeric_limits<std::uint64_t>::max() &&
+                   (**result).transactionNonce == 7 &&
+                   (**result).sender == prepared->expectedSigner() &&
+                   (**result).hash.value == envelope->hash().value &&
+                   (**result).nonceBlock == block && backend.requests.size() == 4 &&
+                   session.phase() == ObservationPhase::Complete &&
+                   hasError(session.advance(), ObservationError::InvalidState);
+        })) {
         return 56;
     }
     for (const auto status : {std::string_view{"0x0"}, std::string_view{"0x1"}}) {
         if (!attempt([&](auto& backend, auto& session) {
-            if (!start(backend, session) ||
-                !backend.finish(response(2, makeReceipt(status, expectedSender, expectedHash))) ||
-                !session.advance() || backend.requests[2] !=
-                R"({"jsonrpc":"2.0","id":"3","method":"eth_getBlockByNumber","params":["0x29",false]})" ||
-                !backend.finish(response(3, receiptBlock)) || !session.advance() ||
-                !backend.finish(response(4, nonceBlock)) || !session.advance() ||
-                backend.requests[4] != expectedNonceRequest("5") ||
-                !backend.finish(response(5, R"("0x8")"))) {
-                return false;
-            }
-            const auto result = session.advance();
-            const auto outcome = status == "0x1" ? signing::ReceiptOutcome::Succeeded : signing::ReceiptOutcome::Reverted;
-            return result && *result && (**result).receipt &&
-                (**result).receipt->hash.value == envelope->hash().value &&
-                (**result).receipt->block.hash == *receiptHash &&
-                (**result).receipt->block.number == 41 && (**result).receipt->outcome == outcome &&
-                (**result).accountNonce == 8 && backend.requests.size() == 5;
-        })) {
+                if (!start(backend, session) ||
+                    !backend.finish(
+                        response(2, makeReceipt(status, expectedSender, expectedHash))) ||
+                    !session.advance() ||
+                    backend.requests[2] !=
+                        R"({"jsonrpc":"2.0","id":"3","method":"eth_getBlockByNumber","params":["0x29",false]})" ||
+                    !backend.finish(response(3, receiptBlock)) || !session.advance() ||
+                    !backend.finish(response(4, nonceBlock)) || !session.advance() ||
+                    backend.requests[4] != expectedNonceRequest("5") ||
+                    !backend.finish(response(5, R"("0x8")"))) {
+                    return false;
+                }
+                const auto result = session.advance();
+                const auto outcome = status == "0x1" ? signing::ReceiptOutcome::Succeeded
+                                                     : signing::ReceiptOutcome::Reverted;
+                return result && *result && (**result).receipt &&
+                       (**result).receipt->hash.value == envelope->hash().value &&
+                       (**result).receipt->block.hash == *receiptHash &&
+                       (**result).receipt->block.number == 41 &&
+                       (**result).receipt->outcome == outcome && (**result).accountNonce == 8 &&
+                       backend.requests.size() == 5;
+            })) {
             return 57;
         }
     }
     const auto badReceipt = [&](std::string_view json, auto cause) {
         return attempt([&](auto& backend, auto& session) {
             return start(backend, session) && backend.finish(response(2, json)) &&
-                hasError(session.advance(), cause) && backend.requests.size() == 2 &&
-                session.phase() == ObservationPhase::Failed;
+                   hasError(session.advance(), cause) && backend.requests.size() == 2 &&
+                   session.phase() == ObservationPhase::Failed;
         });
     };
-    if (!badReceipt(makeReceipt("0x2", expectedSender, expectedHash), ObservationError::InvalidReceipt) ||
-        !badReceipt(makeReceipt("0x1", expectedSender, receiptHash->toHex()), ObservationError::HashMismatch) ||
-        !badReceipt(makeReceipt("0x1", "0x1111111111111111111111111111111111111111", expectedHash), ObservationError::SenderMismatch) ||
+    if (!badReceipt(
+            makeReceipt("0x2", expectedSender, expectedHash), ObservationError::InvalidReceipt) ||
+        !badReceipt(
+            makeReceipt("0x1", expectedSender, receiptHash->toHex()),
+            ObservationError::HashMismatch) ||
+        !badReceipt(
+            makeReceipt("0x1", "0x1111111111111111111111111111111111111111", expectedHash),
+            ObservationError::SenderMismatch) ||
         !badReceipt("{}", codec::Error::InvalidResult)) {
         return 58;
     }
     if (!attempt([&](auto& backend, auto& session) {
-        return start(backend, session) && backend.finish(response(2, receipt)) &&
-            session.advance() && backend.finish(response(3, nonceBlock)) &&
-            hasError(session.advance(), ObservationError::NoncanonicalReceipt) &&
-            backend.requests.size() == 3;
-    }) || !attempt([&](auto& backend, auto& session) {
-        return start(backend, session) && backend.finish(response(2, "null")) &&
-            session.advance() && backend.finish(response(3, receiptBlock)) &&
-            hasError(session.advance(), ObservationError::InvalidBlockReply) &&
-            backend.requests.size() == 3;
-    })) {
+            return start(backend, session) && backend.finish(response(2, receipt)) &&
+                   session.advance() && backend.finish(response(3, nonceBlock)) &&
+                   hasError(session.advance(), ObservationError::NoncanonicalReceipt) &&
+                   backend.requests.size() == 3;
+        }) ||
+        !attempt([&](auto& backend, auto& session) {
+            return start(backend, session) && backend.finish(response(2, "null")) &&
+                   session.advance() && backend.finish(response(3, receiptBlock)) &&
+                   hasError(session.advance(), ObservationError::InvalidBlockReply) &&
+                   backend.requests.size() == 3;
+        })) {
         return 59;
     }
     for (const auto invalid : {R"("0x10000000000000000")", R"("0x00")", "null"}) {
         if (!attempt([&](auto& backend, auto& session) {
-            return start(backend, session) && backend.finish(response(2, "null")) &&
-                session.advance() && backend.finish(response(3, nonceBlock)) &&
-                session.advance() && backend.finish(response(4, invalid)) &&
-                hasError(session.advance(), ObservationError::InvalidNonce);
-        })) {
+                return start(backend, session) && backend.finish(response(2, "null")) &&
+                       session.advance() && backend.finish(response(3, nonceBlock)) &&
+                       session.advance() && backend.finish(response(4, invalid)) &&
+                       hasError(session.advance(), ObservationError::InvalidNonce);
+            })) {
             return 60;
         }
     }
     if (!attempt([&](auto& backend, auto& session) {
-        return session.advance() && backend.finish(response(1, R"("0x2105")")) &&
-            hasError(session.advance(), ObservationError::ChainMismatch) && backend.requests.size() == 1;
-    })) {
+            return session.advance() && backend.finish(response(1, R"("0x2105")")) &&
+                   hasError(session.advance(), ObservationError::ChainMismatch) &&
+                   backend.requests.size() == 1;
+        })) {
         return 61;
     }
     {
@@ -588,7 +610,8 @@ int observationsTest(
         auto wrongBlock = block;
         wrongBlock.chainId = wrongChain;
         ReconciliationSession session{rpc, *envelope, wrongBlock, controls()};
-        if (!hasError(session.advance(), ObservationError::ChainMismatch) || !backend.requests.empty()) {
+        if (!hasError(session.advance(), ObservationError::ChainMismatch) ||
+            !backend.requests.empty()) {
             return 62;
         }
     }
@@ -600,8 +623,8 @@ int observationsTest(
         options.cancellation = cancel.get_token();
         ReconciliationSession session{rpc, *envelope, block, options};
         if (!start(backend, session) || !backend.finish(response(2, "null")) ||
-            !session.advance() || !backend.finish(response(3, nonceBlock)) ||
-            !session.advance() || !backend.finish(response(4, R"("0x7")"))) {
+            !session.advance() || !backend.finish(response(3, nonceBlock)) || !session.advance() ||
+            !backend.finish(response(4, R"("0x7")"))) {
             return 63;
         }
         cancel.request_stop();

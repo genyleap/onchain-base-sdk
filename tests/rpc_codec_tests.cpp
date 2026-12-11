@@ -124,19 +124,32 @@ int projectionTest()
 {
     constexpr std::array<std::string_view, 2> keys{"hash", "number"};
     const auto result = rpc::projectStrings(
-        rpc::Success{R"({"number":"0xffffffffffffffff","hash":"0xabc","other":{"n":18446744073709551616}})"}, keys);
+        rpc::Success{
+            R"({"number":"0xffffffffffffffff","hash":"0xabc","other":{"n":18446744073709551616}})"},
+        keys);
     if (!result || *result != std::vector<std::string>{"0xabc", "0xffffffffffffffff"}) {
         return 70;
     }
-    for (const std::string_view value : {"null", "[]", R"({"hash":"x"})",
-        R"({"hash":null,"number":"1"})", R"({"hash":"x","number":1})"}) {
-        if (!fails(rpc::projectStrings(rpc::Success{std::string{value}}, keys), Error::InvalidResult)) {
+    for (const std::string_view value :
+         {"null",
+          "[]",
+          R"({"hash":"x"})",
+          R"({"hash":null,"number":"1"})",
+          R"({"hash":"x","number":1})"}) {
+        if (!fails(
+                rpc::projectStrings(rpc::Success{std::string{value}}, keys),
+                Error::InvalidResult)) {
             return 71;
         }
     }
     constexpr std::array<std::string_view, 2> duplicate{"hash", "hash"};
-    if (!fails(rpc::projectStrings(rpc::Success{R"({"hash":"x"})"}, duplicate), Error::InvalidResult) ||
-        !fails(rpc::projectStrings(rpc::Success{R"({"hash":"x","number":"1","other":{"x":1,"x":2}})"}, keys), Error::DuplicateKey)) {
+    if (!fails(
+            rpc::projectStrings(rpc::Success{R"({"hash":"x"})"}, duplicate),
+            Error::InvalidResult) ||
+        !fails(
+            rpc::projectStrings(
+                rpc::Success{R"({"hash":"x","number":"1","other":{"x":1,"x":2}})"}, keys),
+            Error::DuplicateKey)) {
         return 72;
     }
     const std::array<std::string_view, 17> tooMany{};

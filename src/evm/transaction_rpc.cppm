@@ -271,8 +271,9 @@ private:
     };
 
     [[nodiscard]] auto dispatch(
-        std::string_view method, std::string_view params, ObservationPhase phase)
-        -> std::expected<void, ObservationFailure>;
+        std::string_view method,
+        std::string_view params,
+        ObservationPhase phase) -> std::expected<void, ObservationFailure>;
 
     onchain::rpc::client::Client& m_client;
     signing::SignedTransaction m_transaction;

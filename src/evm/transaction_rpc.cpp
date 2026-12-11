@@ -449,7 +449,9 @@ auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
         return std::nullopt;
     }
     const auto bytes = value->bytes();
-    if (std::ranges::any_of(std::span{bytes}.first<24>(), [](auto byte) { return byte != 0; })) {
+    if (std::ranges::any_of(std::span{bytes}.first<24>(), [](auto byte) {
+            return byte != 0;
+        })) {
         return std::nullopt;
     }
     std::uint64_t result{};
@@ -536,14 +538,15 @@ ReconciliationSession::ReconciliationSession(
 }
 
 auto ReconciliationSession::dispatch(
-    std::string_view method, std::string_view params, ObservationPhase phase)
-    -> std::expected<void, ObservationFailure>
+    std::string_view method,
+    std::string_view params,
+    ObservationPhase phase) -> std::expected<void, ObservationFailure>
 {
     m_phase = ObservationPhase::Failed;
     auto pending = std::make_shared<Pending>();
     static_assert(std::is_nothrow_move_constructible_v<client::Result>);
-    const auto accepted = m_client.submit(
-        method, params, m_options, [pending](client::Result result) noexcept {
+    const auto accepted =
+        m_client.submit(method, params, m_options, [pending](client::Result result) noexcept {
             pending->result.emplace(std::move(result));
         });
     if (!accepted) {
@@ -563,7 +566,8 @@ auto ReconciliationSession::advance()
             m_phase = ObservationPhase::Failed;
             return std::unexpected{ObservationFailure{ObservationError::ChainMismatch}};
         }
-        if (const auto sent = dispatch("eth_chainId", "[]", ObservationPhase::ChainPending); !sent) {
+        if (const auto sent = dispatch("eth_chainId", "[]", ObservationPhase::ChainPending);
+            !sent) {
             return std::unexpected{sent.error()};
         }
         return std::nullopt;
@@ -584,7 +588,8 @@ auto ReconciliationSession::advance()
         return std::unexpected{ObservationFailure{std::move(*remote)}};
     }
     const auto& reply = std::get<codec::Success>(*result);
-    const auto next = [this](std::string_view method, std::string_view params, ObservationPhase stage)
+    const auto next = [this](
+                          std::string_view method, std::string_view params, ObservationPhase stage)
         -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure> {
         if (const auto sent = dispatch(method, params, stage); !sent) {
             return std::unexpected{sent.error()};
@@ -603,7 +608,9 @@ auto ReconciliationSession::advance()
         if (*chain != prepared.chainId()) {
             return std::unexpected{ObservationFailure{ObservationError::ChainMismatch}};
         }
-        return next("eth_getTransactionReceipt", "[\"" + m_transaction.hash().value.toHex() + "\"]",
+        return next(
+            "eth_getTransactionReceipt",
+            "[\"" + m_transaction.hash().value.toHex() + "\"]",
             ObservationPhase::ReceiptPending);
     }
     if (phase == ObservationPhase::ReceiptPending) {
@@ -613,12 +620,16 @@ auto ReconciliationSession::advance()
         }
         m_receipt = *receipt;
         if (m_receipt) {
-            return next("eth_getBlockByNumber", blockParams(m_receipt->block),
+            return next(
+                "eth_getBlockByNumber",
+                blockParams(m_receipt->block),
                 ObservationPhase::ReceiptBlockPending);
         }
-        return next("eth_getBlockByNumber", blockParams(m_nonceBlock), ObservationPhase::NonceBlockPending);
+        return next(
+            "eth_getBlockByNumber", blockParams(m_nonceBlock), ObservationPhase::NonceBlockPending);
     }
-    if (phase == ObservationPhase::ReceiptBlockPending || phase == ObservationPhase::NonceBlockPending) {
+    if (phase == ObservationPhase::ReceiptBlockPending ||
+        phase == ObservationPhase::NonceBlockPending) {
         const auto block = observedBlock(reply, prepared.chainId());
         if (!block) {
             return std::unexpected{block.error()};
@@ -627,13 +638,16 @@ auto ReconciliationSession::advance()
             if (*block != m_receipt->block) {
                 return std::unexpected{ObservationFailure{ObservationError::NoncanonicalReceipt}};
             }
-            return next("eth_getBlockByNumber", blockParams(m_nonceBlock), ObservationPhase::NonceBlockPending);
+            return next(
+                "eth_getBlockByNumber",
+                blockParams(m_nonceBlock),
+                ObservationPhase::NonceBlockPending);
         }
         if (*block != m_nonceBlock) {
             return std::unexpected{ObservationFailure{ObservationError::InvalidBlockReply}};
         }
-        const auto params = "[\"" + prepared.expectedSigner().toHex() +
-            R"(",{"blockHash":")" + m_nonceBlock.hash.toHex() + R"(","requireCanonical":true}])";
+        const auto params = "[\"" + prepared.expectedSigner().toHex() + R"(",{"blockHash":")" +
+                            m_nonceBlock.hash.toHex() + R"(","requireCanonical":true}])";
         return next("eth_getTransactionCount", params, ObservationPhase::NoncePending);
     }
     const auto text = stringResult(reply.json);
@@ -651,14 +665,17 @@ auto ReconciliationSession::advance()
         return std::nullopt;
     }();
     if (control) {
-        return std::unexpected{ObservationFailure{client::Failure{
-            .cause = *control, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{ObservationFailure{
+            client::Failure{.cause = *control, .delivery = transport::Delivery::ReplyReceived}}};
     }
     m_phase = ObservationPhase::Complete;
     return ReconciliationObservation{
-        .hash = m_transaction.hash(), .sender = prepared.expectedSigner(),
-        .transactionNonce = m_transaction.nonce(), .receipt = m_receipt,
-        .nonceBlock = m_nonceBlock, .accountNonce = *nonce};
+        .hash = m_transaction.hash(),
+        .sender = prepared.expectedSigner(),
+        .transactionNonce = m_transaction.nonce(),
+        .receipt = m_receipt,
+        .nonceBlock = m_nonceBlock,
+        .accountNonce = *nonce};
 }
 
 auto ReconciliationSession::phase() const noexcept -> ObservationPhase
