@@ -3,7 +3,11 @@ module;
 #include <array>
 #include <cstddef>
 #include <expected>
+#include <memory>
 #include <optional>
+#include <span>
+#include <utility>
+#include <vector>
 
 module onchain.evm.events;
 
@@ -113,6 +117,146 @@ auto BlockCursor::size() const noexcept -> std::size_t
 auto BlockCursor::failure() const noexcept -> std::optional<CursorError>
 {
     return m_failure;
+}
+
+namespace {
+
+auto validateLogs(const BlockHeader& header, std::span<const LogPosition> logs) noexcept
+    -> std::expected<void, CursorError>
+{
+    if (logs.size() > maximumLogsPerBlock) {
+        return std::unexpected{CursorError::LogLimit};
+    }
+    std::optional<std::uint64_t> previous;
+    for (const auto& log : logs) {
+        if (log.block != header.position) {
+            return std::unexpected{CursorError::InvalidLogPosition};
+        }
+        if (previous && log.logIndex <= *previous) {
+            return std::unexpected{CursorError::LogOrder};
+        }
+        previous = log.logIndex;
+    }
+    return {};
+}
+
+}
+
+struct BlockLogCursor::State final {
+    BlockCursor cursor;
+    std::array<std::vector<LogPosition>, maximumBlockHistory> batches{};
+    std::optional<CursorError> fault{};
+};
+
+BlockLogCursor::BlockLogCursor(std::unique_ptr<State> state) noexcept
+    : m_state{std::move(state)}
+{
+}
+
+BlockLogCursor::~BlockLogCursor() = default;
+
+BlockLogCursor::BlockLogCursor(BlockLogCursor&& other) noexcept = default;
+
+auto BlockLogCursor::operator=(BlockLogCursor&& other) noexcept -> BlockLogCursor& = default;
+
+auto BlockLogCursor::start(const BlockHeader& anchor, std::span<const LogPosition> logs)
+    -> std::expected<BlockLogCursor, CursorError>
+{
+    const auto cursor = BlockCursor::start(anchor);
+    if (!cursor) {
+        return std::unexpected{cursor.error()};
+    }
+    const auto valid = validateLogs(anchor, logs);
+    if (!valid) {
+        return std::unexpected{valid.error()};
+    }
+    auto state = std::make_unique<State>(State{*cursor});
+    state->batches.front().assign(logs.begin(), logs.end());
+    return BlockLogCursor{std::move(state)};
+}
+
+auto BlockLogCursor::observe(const BlockHeader& header, std::span<const LogPosition> logs)
+    -> std::expected<Observation, CursorError>
+{
+    if (!m_state || m_state->fault) {
+        return std::unexpected{CursorError::RecoveryRequired};
+    }
+    const auto fail = [this](CursorError error) -> std::expected<Observation, CursorError> {
+        m_state->fault = error;
+        return std::unexpected{error};
+    };
+
+    // The existing continuity contract is the sole authority for retained headers.
+    // Mutate a copy so a rejected batch cannot advance the accepted tip.
+    auto candidate = m_state->cursor;
+    const auto observed = candidate.observe(header);
+    if (!observed) {
+        return fail(observed.error());
+    }
+    const auto valid = validateLogs(header, logs);
+    if (!valid) {
+        return fail(valid.error());
+    }
+    if (*observed == Observation::Duplicate) {
+        // A retained duplicate is inside the contiguous 64-header window.
+        const auto index = static_cast<std::size_t>(header.position.number -
+                                                    candidate.oldest().number);
+        const auto& known = m_state->batches[index];
+        if (known.size() != logs.size()) {
+            return fail(CursorError::ConflictingLogs);
+        }
+        for (std::size_t i{}; i < logs.size(); ++i) {
+            if (known[i] != logs[i]) {
+                return fail(CursorError::ConflictingLogs);
+            }
+        }
+        return Observation::Duplicate;
+    }
+
+    // Complete all potentially throwing allocations before changing either history.
+    std::vector<LogPosition> owned(logs.begin(), logs.end());
+    auto& batches = m_state->batches;
+    if (m_state->cursor.size() == maximumBlockHistory) {
+        for (std::size_t index{1}; index < batches.size(); ++index) {
+            batches[index - 1] = std::move(batches[index]);
+        }
+    }
+    batches[candidate.size() - 1] = std::move(owned);
+    m_state->cursor = candidate;
+    return Observation::Advanced;
+}
+
+auto BlockLogCursor::rewind(const BlockPosition& ancestor) noexcept
+    -> std::expected<std::size_t, CursorError>
+{
+    if (!m_state) {
+        return std::unexpected{CursorError::RecoveryRequired};
+    }
+    const auto previousSize = m_state->cursor.size();
+    const auto result = m_state->cursor.rewind(ancestor);
+    if (!result) {
+        return std::unexpected{result.error()};
+    }
+    for (std::size_t index = m_state->cursor.size(); index < previousSize; ++index) {
+        m_state->batches[index] = std::vector<LogPosition>{};
+    }
+    m_state->fault.reset();
+    return *result;
+}
+
+auto BlockLogCursor::tip() const noexcept -> std::optional<BlockHeader>
+{
+    return m_state ? std::optional{m_state->cursor.tip()} : std::nullopt;
+}
+
+std::size_t BlockLogCursor::size() const noexcept
+{
+    return m_state ? m_state->cursor.size() : 0;
+}
+
+auto BlockLogCursor::failure() const noexcept -> std::optional<CursorError>
+{
+    return m_state ? m_state->fault : std::optional{CursorError::RecoveryRequired};
 }
 
 }

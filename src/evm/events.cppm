@@ -4,7 +4,9 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <optional>
+#include <span>
 
 export module onchain.evm.events;
 
@@ -47,7 +49,11 @@ enum class CursorError {
     Fork,
     ConflictingHeader,
     HistoryUnavailable,
-    RecoveryRequired
+    RecoveryRequired,
+    InvalidLogPosition,
+    LogOrder,
+    LogLimit,
+    ConflictingLogs
 };
 
 enum class Observation {
@@ -94,6 +100,58 @@ private:
     std::array<std::optional<BlockHeader>, maximumBlockHistory> m_history{};
     std::size_t m_size{1};
     std::optional<CursorError> m_failure{};
+};
+
+/** @brief Maximum log identities accepted in one complete filtered block batch. */
+inline constexpr std::size_t maximumLogsPerBlock{1024};
+
+/**
+ * @brief Bounded replay of complete, ordered log-identity batches for a single fixed filter.
+ * @note Caller serializes access, attests headers and supplies the same complete filter
+ * result for each block, including empty batches. Identity comparison excludes log payload.
+ * This is an in-memory checkpoint, not a durable effects transaction or finality proof.
+ * At most 64 blocks and 1024 identities per block are retained. Allocation failure may
+ * propagate without advancement. Moved-from cursors are inert.
+ */
+class BlockLogCursor final {
+public:
+    /** @brief Start at an explicitly attested anchor with its complete log identities. */
+    [[nodiscard]] static auto start(const BlockHeader& anchor, std::span<const LogPosition> logs)
+        -> std::expected<BlockLogCursor, CursorError>;
+
+    ~BlockLogCursor();
+    BlockLogCursor(BlockLogCursor&& other) noexcept;
+    auto operator=(BlockLogCursor&& other) noexcept -> BlockLogCursor&;
+    BlockLogCursor(const BlockLogCursor&) = delete;
+    auto operator=(const BlockLogCursor&) -> BlockLogCursor& = delete;
+
+    /**
+     * @brief Accept an exact retained replay or the next parent-linked complete batch.
+     * @note Logs must match the block and have strictly increasing block-wide log indexes.
+     * Typed failure freezes progress. Input is borrowed only for the call.
+     */
+    [[nodiscard]] auto observe(const BlockHeader& header, std::span<const LogPosition> logs)
+        -> std::expected<Observation, CursorError>;
+
+    /**
+     * @brief Discard batches after a retained common ancestor and clear a continuity fault.
+     * @note Caller must authenticate the ancestor and roll back affected external effects.
+     */
+    [[nodiscard]] auto rewind(const BlockPosition& ancestor) noexcept
+        -> std::expected<std::size_t, CursorError>;
+
+    /** @brief Last accepted header, or absent for a moved-from cursor. */
+    [[nodiscard]] auto tip() const noexcept -> std::optional<BlockHeader>;
+    /** @brief Number of retained complete block batches. */
+    [[nodiscard]] std::size_t size() const noexcept;
+    /** @brief First typed failure, or RecoveryRequired for a moved-from cursor. */
+    [[nodiscard]] auto failure() const noexcept -> std::optional<CursorError>;
+
+private:
+    struct State;
+    explicit BlockLogCursor(std::unique_ptr<State> state) noexcept;
+
+    std::unique_ptr<State> m_state;
 };
 
 }

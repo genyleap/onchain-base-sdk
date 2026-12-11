@@ -4,7 +4,10 @@
 #include <expected>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 import onchain.core;
 import onchain.evm.events;
@@ -15,9 +18,11 @@ using onchain::core::Hash256;
 using onchain::core::UInt256;
 using onchain::evm::events::BlockCursor;
 using onchain::evm::events::BlockHeader;
+using onchain::evm::events::BlockLogCursor;
 using onchain::evm::events::CursorError;
 using onchain::evm::events::LogPosition;
 using onchain::evm::events::maximumBlockHistory;
+using onchain::evm::events::maximumLogsPerBlock;
 using onchain::evm::events::Observation;
 
 auto hash(std::uint64_t value) noexcept -> Hash256
@@ -156,6 +161,122 @@ int history()
     return 0;
 }
 
+int replay()
+{
+    const auto anchor = header(10, 100, 99);
+    const auto next = header(11, 101, 100);
+    const auto fork = header(11, 201, 100);
+    const std::array anchorLogs{LogPosition{anchor.position, hash(1), 0},
+                                LogPosition{anchor.position, hash(1), 4}};
+    const std::array nextLogs{LogPosition{next.position, hash(2), 1}};
+    const std::array forkLogs{LogPosition{fork.position, hash(2), 1}};
+    auto cursor = BlockLogCursor::start(anchor, anchorLogs);
+    if (!cursor || cursor->size() != 1 || cursor->tip() != anchor || cursor->failure() ||
+        cursor->observe(anchor, anchorLogs) != Observation::Duplicate ||
+        cursor->observe(next, nextLogs) != Observation::Advanced ||
+        cursor->observe(anchor, anchorLogs) != Observation::Duplicate) {
+        return 30;
+    }
+    if (!failed(cursor->observe(next, {}), CursorError::ConflictingLogs) ||
+        cursor->failure() != CursorError::ConflictingLogs || cursor->tip() != next ||
+        !failed(cursor->observe(next, nextLogs), CursorError::RecoveryRequired) ||
+        !failed(cursor->rewind(fork.position), CursorError::HistoryUnavailable) ||
+        cursor->failure() != CursorError::ConflictingLogs ||
+        cursor->rewind(next.position) != std::size_t{0} || cursor->failure() ||
+        cursor->observe(next, nextLogs) != Observation::Duplicate) {
+        return 31;
+    }
+    const std::array changed{LogPosition{next.position, hash(3), 1}};
+    if (!failed(cursor->observe(next, changed), CursorError::ConflictingLogs) ||
+        cursor->rewind(anchor.position) != std::size_t{1} ||
+        cursor->observe(next, nextLogs) != Observation::Advanced ||
+        !failed(cursor->observe(fork, forkLogs), CursorError::Fork) ||
+        cursor->tip() != next || cursor->rewind(anchor.position) != std::size_t{1} ||
+        cursor->observe(fork, forkLogs) != Observation::Advanced ||
+        cursor->observe(fork, forkLogs) != Observation::Duplicate) {
+        return 32;
+    }
+    const auto empty = header(12, 202, 201);
+    if (cursor->observe(empty, {}) != Observation::Advanced ||
+        cursor->observe(empty, {}) != Observation::Duplicate ||
+        cursor->size() != 3 || cursor->failure()) {
+        return 33;
+    }
+    auto moved = std::move(*cursor);
+    if (cursor->tip() || cursor->size() != 0 ||
+        cursor->failure() != CursorError::RecoveryRequired ||
+        !failed(cursor->observe(empty, {}), CursorError::RecoveryRequired) ||
+        !failed(cursor->rewind(anchor.position), CursorError::RecoveryRequired) ||
+        moved.observe(empty, {}) != Observation::Duplicate || moved.tip() != empty) {
+        return 34;
+    }
+    *cursor = std::move(moved);
+    if (moved.tip() || cursor->observe(empty, {}) != Observation::Duplicate) {
+        return 35;
+    }
+    return 0;
+}
+
+int replayLimits()
+{
+    const auto anchor = header(0, 1, 0);
+    const auto next = header(1, 2, 1);
+    const std::array wrong{LogPosition{next.position, hash(3), 0}};
+    const std::array duplicate{LogPosition{anchor.position, hash(4), 2},
+                               LogPosition{anchor.position, hash(5), 2}};
+    const std::array descending{LogPosition{anchor.position, hash(4), 3},
+                                LogPosition{anchor.position, hash(4), 2}};
+    std::vector<LogPosition> full;
+    full.reserve(maximumLogsPerBlock + 1);
+    for (std::size_t index{}; index <= maximumLogsPerBlock; ++index) {
+        full.push_back({anchor.position, hash(6), static_cast<std::uint64_t>(index)});
+    }
+    if (!failed(BlockLogCursor::start(anchor, wrong), CursorError::InvalidLogPosition) ||
+        !failed(BlockLogCursor::start(anchor, duplicate), CursorError::LogOrder) ||
+        !failed(BlockLogCursor::start(anchor, descending), CursorError::LogOrder) ||
+        !failed(BlockLogCursor::start(anchor, full), CursorError::LogLimit) ||
+        !failed(BlockLogCursor::start(header(0, 1, 0, 0), {}), CursorError::InvalidChain)) {
+        return 40;
+    }
+    full.pop_back();
+    auto cursor = BlockLogCursor::start(anchor, full);
+    if (!cursor || cursor->observe(anchor, full) != Observation::Duplicate ||
+        !failed(cursor->observe(next, full), CursorError::InvalidLogPosition) ||
+        cursor->tip() != anchor || cursor->size() != 1 ||
+        cursor->rewind(anchor.position) != std::size_t{0}) {
+        return 41;
+    }
+    // Input is owned by the cursor, not retained as a borrowed span.
+    full.front().transactionHash = hash(7);
+    if (!failed(cursor->observe(anchor, full), CursorError::ConflictingLogs) ||
+        cursor->rewind(anchor.position) != std::size_t{0}) {
+        return 42;
+    }
+    for (std::uint64_t height{1}; height <= maximumBlockHistory + 2; ++height) {
+        const auto block = header(height, height + 1, height);
+        const std::array logs{LogPosition{block.position, hash(height), height}};
+        if (cursor->observe(block, logs) != Observation::Advanced) {
+            return 43;
+        }
+    }
+    constexpr auto newest = static_cast<std::uint64_t>(maximumBlockHistory + 2);
+    constexpr auto oldest = newest - maximumBlockHistory + 1;
+    const auto retained = header(oldest, oldest + 1, oldest);
+    const std::array retainedLogs{LogPosition{retained.position, hash(oldest), oldest}};
+    if (cursor->size() != maximumBlockHistory ||
+        cursor->observe(retained, retainedLogs) != Observation::Duplicate ||
+        !failed(cursor->observe(anchor, {}), CursorError::HistoryUnavailable) ||
+        !failed(cursor->rewind(anchor.position), CursorError::HistoryUnavailable) ||
+        cursor->rewind(retained.position) != maximumBlockHistory - 1 ||
+        cursor->size() != 1 || cursor->tip() != retained ||
+        cursor->observe(retained, retainedLogs) != Observation::Duplicate) {
+        return 44;
+    }
+    const auto replacement = header(oldest + 1, 1000, oldest + 1);
+    const std::array replacementLogs{LogPosition{replacement.position, hash(9), 0}};
+    return cursor->observe(replacement, replacementLogs) == Observation::Advanced ? 0 : 45;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -169,6 +290,12 @@ int main(int argc, char** argv)
     }
     if (name == "history") {
         return history();
+    }
+    if (name == "replay") {
+        return replay();
+    }
+    if (name == "replay_limits") {
+        return replayLimits();
     }
     return 101;
 }

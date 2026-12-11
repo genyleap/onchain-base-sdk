@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: bounded block-log replay increment (P06)
+
+Baseline main 02640c5: hosted Linux 48876965575 and desktop 48876965749 passed all six environments; security 48876965501 passed diagnostics/RPC/HTTPS but provenance failed for missing trusted public keys. All historical branch tips retained in main; 19 merged branches removed. V3 additive BlockLogCursor, see ADR-0041; no new dependency or OS-specific implementation. Local Clang 23.1.6/CMake 4.5.1: `cmake --build build/ci-journal-split --parallel 2` session 092fd3d2-381b-439c-8b26-11f886e0f36f exited 0; `ctest --test-dir build/ci-journal-split --output-on-failure --no-tests=error` 31/31. Lexical, actual CMake/P1689 graph and negative tests PASS; install PASS. `cmake --build build/ci-journal-split-ordinary --parallel 2` session 7116f29f-d431-47eb-b9f5-ad69d3c1d8c0 exited 0; installed CTest 6/6. `cmake --build build/neutral-sanitizer --parallel 2 --target onchain_events_tests` session 6ff093af-958c-4e45-ba40-2c3accf388da exited 0. `cmake -E env ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/neutral-sanitizer -R events --output-on-failure --timeout 20 --no-tests=error` passed 4/4; default local leak-enabled command timed out. Formatter restricted locally; hosted gates pending. P06 subscription/orchestration and durable application replay remain unverified; P03 isolated chain gate remains blocked. No phase acceptance change.
+
 ## 2026-12-11: initial core and rename
 
 Authority checkout: 6f8e24ec1d88320402a7d39d8b9fef4a5063cdbf.
