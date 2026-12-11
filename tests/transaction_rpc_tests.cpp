@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stop_token>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -418,7 +419,180 @@ int submissionTest(
         signer.calls != 1) {
         return 45;
     }
-    return 0;
+    using signing::JournalError;
+    using simulation::JournaledSubmissionSession;
+    // Single-entry in-memory journal double. It models commit and duplicate
+    // results, not filesystem durability or cross-process exclusion.
+    class FixtureJournal final : public signing::AttemptJournal {
+    public:
+        [[nodiscard]] auto reserve(const signing::RecoveryRecord& record)
+            -> std::expected<void, JournalError> override
+        {
+            ++calls;
+            if (throwOnReserve) {
+                throw std::runtime_error{"journal fixture failure"};
+            }
+            if (stored) {
+                return std::unexpected{JournalError::AlreadyReserved};
+            }
+            if (!failure || *failure == JournalError::UnknownCommit) {
+                stored = record.identity();
+            }
+            if (failure) {
+                return std::unexpected{*failure};
+            }
+            return {};
+        }
+
+        int calls{};
+        bool throwOnReserve{};
+        std::optional<JournalError> failure{};
+        std::optional<signing::RecoveryIdentity> stored{};
+    };
+    const auto journalError = [](const auto& result, JournalError cause) {
+        return !result && std::holds_alternative<JournalError>(result.error()) &&
+            std::get<JournalError>(result.error()) == cause;
+    };
+    const auto rpcError = [](const auto& result, auto cause) {
+        if (result) {
+            return false;
+        }
+        const auto* nested = std::get_if<simulation::SubmissionRpcFailure>(&result.error());
+        return nested && std::holds_alternative<decltype(cause)>(*nested) &&
+            std::get<decltype(cause)>(*nested) == cause;
+    };
+    for (const auto journalFailure : {JournalError::Unavailable, JournalError::UnknownCommit,
+                                     JournalError::InvalidRecord}) {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        signing::SubmissionTracker tracker{*envelope};
+        FixtureJournal journal;
+        journal.failure = journalFailure;
+        {
+            JournaledSubmissionSession session{rpc, tracker, journal, controls()};
+            if (!journalError(session.advance(block, SubmissionDecision::Authorize), journalFailure) ||
+                !rpcError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidState) ||
+                journal.calls != 1 || !backend.requests.empty() || tracker.state() != SubmissionState::Ready ||
+                session.phase() != SubmissionPhase::Failed) {
+                return 80;
+            }
+        }
+        if (journalFailure == JournalError::UnknownCommit) {
+            journal.failure.reset();
+            signing::SubmissionTracker restarted{*envelope};
+            JournaledSubmissionSession duplicate{rpc, restarted, journal, controls()};
+            if (!journalError(duplicate.advance(block, SubmissionDecision::Authorize), JournalError::AlreadyReserved) ||
+                !backend.requests.empty() || journal.calls != 2) {
+                return 81;
+            }
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        signing::SubmissionTracker tracker{*envelope};
+        FixtureJournal journal;
+        {
+            JournaledSubmissionSession denied{rpc, tracker, journal, controls()};
+            if (!rpcError(denied.advance(block, SubmissionDecision::Reject), SubmissionError::NotAuthorized) ||
+                journal.calls != 0 || !backend.requests.empty()) {
+                return 82;
+            }
+        }
+        {
+            JournaledSubmissionSession stale{rpc, tracker, journal, controls()};
+            if (!rpcError(stale.advance(nextBlock, SubmissionDecision::Authorize), signing::ApprovalError::BlockChanged) ||
+                journal.calls != 0 || !backend.requests.empty()) {
+                return 82;
+            }
+        }
+        journal.throwOnReserve = true;
+        JournaledSubmissionSession throwing{rpc, tracker, journal, controls()};
+        try {
+            static_cast<void>(throwing.advance(block, SubmissionDecision::Authorize));
+            return 83;
+        } catch (const std::runtime_error&) {
+            if (throwing.phase() != SubmissionPhase::Failed ||
+                !rpcError(throwing.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidState) ||
+                journal.calls != 1 || !backend.requests.empty()) {
+                return 84;
+            }
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        signing::SubmissionTracker tracker{*envelope};
+        FixtureJournal journal;
+        JournaledSubmissionSession expired{rpc, tracker, journal, {.deadline = transport::Clock::now()}};
+        const auto result = expired.advance(block, SubmissionDecision::Authorize);
+        const auto* nested = result ? nullptr : std::get_if<simulation::SubmissionRpcFailure>(&result.error());
+        const auto* failure = nested ? std::get_if<client::Failure>(nested) : nullptr;
+        if (!failure || failure->delivery != transport::Delivery::NotSent ||
+            std::get<transport::Error>(failure->cause) != transport::Error::DeadlineExceeded ||
+            journal.calls != 0 || !backend.requests.empty()) {
+            return 85;
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        signing::SubmissionTracker tracker{*envelope};
+        FixtureJournal journal;
+        {
+            JournaledSubmissionSession session{rpc, tracker, journal, controls()};
+            if (!session.advance(block, SubmissionDecision::Authorize) ||
+                !journal.stored || *journal.stored != signing::RecoveryRecord::capture(*envelope).identity() ||
+                journal.calls != 1 || backend.requests.size() != 1 ||
+                !backend.finish(chainReply) || !session.advance(block, SubmissionDecision::Authorize) ||
+                backend.requests.size() != 2 || backend.requests[1] != expectedWire ||
+                journal.calls != 1) {
+                return 86;
+            }
+            // Abandon after write dispatch without consuming any outcome.
+        }
+        if (tracker.state() != SubmissionState::Unknown || !backend.finish(ack)) {
+            return 87;
+        }
+        signing::SubmissionTracker restarted{*envelope};
+        JournaledSubmissionSession duplicate{rpc, restarted, journal, controls()};
+        if (!journalError(duplicate.advance(block, SubmissionDecision::Authorize), JournalError::AlreadyReserved) ||
+            restarted.state() != SubmissionState::Ready || backend.requests.size() != 2 ||
+            journal.calls != 2) {
+            return 88;
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        signing::SubmissionTracker tracker{*envelope};
+        FixtureJournal journal;
+        JournaledSubmissionSession session{rpc, tracker, journal, controls()};
+        if (!session.advance(block, SubmissionDecision::Authorize) || !backend.finish(chainReply) ||
+            !rpcError(session.advance(block, SubmissionDecision::Reject), SubmissionError::NotAuthorized) ||
+            tracker.state() != SubmissionState::NotSent || !journal.stored || journal.calls != 1 ||
+            backend.requests.size() != 1) {
+            return 89;
+        }
+    }
+    {
+        ScriptedTransport backend;
+        client::Client rpc{backend};
+        signing::SubmissionTracker tracker{*envelope};
+        FixtureJournal journal;
+        JournaledSubmissionSession session{rpc, tracker, journal, controls()};
+        if (!session.advance(block, SubmissionDecision::Authorize) || !backend.finish(chainReply) ||
+            !session.advance(block, SubmissionDecision::Authorize) || !backend.finish(ack)) {
+            return 91;
+        }
+        const auto result = session.advance(nextBlock, SubmissionDecision::Reject);
+        if (!result || !*result || (**result).value != envelope->hash().value ||
+            session.phase() != SubmissionPhase::Complete || tracker.state() != SubmissionState::Acknowledged ||
+            journal.calls != 1 || backend.requests.size() != 2) {
+            return 92;
+        }
+    }
+    return signer.calls == 1 ? 0 : 90;
 }
 
 int observationsTest(

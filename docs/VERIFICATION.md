@@ -405,3 +405,13 @@ Base 4db80fc. Fixed 129-byte reconciliation-only identity with OBTX header/versi
 Final record session 49bc00fb-684b-4efe-baae-3db8954bf17d exited 0: installed neutral 2/2, ASan/UBSan 26/26 (leaks off), combined crypto 28/28, actual graph PASS and installed real-provider checksum fixture 1/1. No new dependency, filesystem persistence or live transaction; hosted baseline/formatting pending. Actual storage commit/crash recovery and read-only restart query are not yet verified.
 
 Recovery record candidate 4b10c60 run 48824732709: baseline 150122753358 PASS, formatting 150122754084 FAIL on signing.cpp and signing_tests.cpp. All six exact hosted formatting hunks applied; resulting blob prefixes 7080f55 and d9b25d2 match. No semantic edits. Requalification pending.
+
+Recovery record e76924ffc3e70afcbc394697e5d90756b75f392f run 48825090018 baseline 150124027704 and formatting 150124028453 PASS; fast-forward main and exact remote HEAD confirmed. ADR-0032 accepted for bounded development.
+
+## 2026-12-11: journal reservation boundary (unverified)
+
+Base e76924f; AttemptJournal and opt-in JournaledSubmissionSession, explicit reserve before RPC and fail-closed on duplicate, failure, unknown commit or exception; scripted tests added. No actual storage implementation, cross-process/crash durability, or live submission. Initial start_process rejected because maximum active process sessions (2) were occupied by unrelated workloads; no test result, commit or push for this increment. Preserve other workloads. Exact recovery action in EXECUTION_STATE.md.
+
+On resume initial journal session f6938a13-c43f-4d89-88c6-59c2cc7d7fa3 exited 0: RPC 40/40 and lexical/actual graph PASS. Final installed, RPC ASan/UBSan (leaks off), neutral/installed and negative graph session 2dfb244a-5987-4504-9c17-14f251ffeeda active. Main recovery record baseline 48825395039 PASS; security 48825392857 FAIL solely provenance; all three diagnostics PASS.
+
+Final journal reservation session 2dfb244a-5987-4504-9c17-14f251ffeeda exited 0: installed RPC 7/7, RPC ASan/UBSan 40/40 (leaks off), neutral 26/26, installed ordinary 2/2, actual/negative graph and diff check PASS. Local qualification complete; hosted baseline/formatter pending. Journal double models reservation outcomes only, not persistence or cross-process durability. No live submission.

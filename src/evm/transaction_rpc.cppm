@@ -196,6 +196,48 @@ private:
     std::shared_ptr<Pending> m_pending{};
 };
 
+/** @brief Preserve journal failure separately from existing RPC submission failures. */
+using JournaledSubmissionFailure = std::variant<SubmissionRpcFailure, signing::JournalError>;
+
+/**
+ * @brief Opt-in journal-gated submission; no request before durable reservation succeeds.
+ * @note Exclusively borrow journal, Client and tracker, which must outlive this session.
+ * Serialize access; journal must not reenter the session or mutate the borrowed owners.
+ * One synchronous reservation before the first RPC. Journal failure or exception
+ * is terminal locally, including unknown commit. Never release a reservation
+ * automatically, even when the subsequent write is definitely not sent.
+ * No default persistence, credentials, retry or storage durability proof.
+ */
+class JournaledSubmissionSession final {
+public:
+    JournaledSubmissionSession(
+        onchain::rpc::client::Client& client,
+        signing::SubmissionTracker& tracker,
+        signing::AttemptJournal& journal,
+        transport::Options options) noexcept;
+
+    JournaledSubmissionSession(const JournaledSubmissionSession&) = delete;
+    auto operator=(const JournaledSubmissionSession&) -> JournaledSubmissionSession& = delete;
+
+    /** @brief Require explicit authorization and reserve before delegating to SubmissionSession. */
+    [[nodiscard]] auto advance(
+        signing::BlockObservation current,
+        signing::SubmissionDecision decision)
+        -> std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
+
+    [[nodiscard]] auto phase() const noexcept -> SubmissionPhase;
+
+private:
+    using Result = std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
+
+    signing::SubmissionTracker& m_tracker;
+    signing::AttemptJournal& m_journal;
+    transport::Options m_options;
+    SubmissionSession m_session;
+    bool m_reserved{};
+    bool m_failed{};
+};
+
 /** @brief Read-only reconciliation failures. */
 enum class ObservationError {
     InvalidState,

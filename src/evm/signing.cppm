@@ -359,6 +359,31 @@ private:
     RecoveryIdentity m_identity;
 };
 
+/** @brief Durable reservation failures; unknown commit must never be retried automatically. */
+enum class JournalError {
+    AlreadyReserved,
+    Unavailable,
+    UnknownCommit,
+    InvalidRecord
+};
+
+/**
+ * @brief Explicit caller-selected persistent attempt journal.
+ * @note Implementations must atomically reserve chain/sender/nonce (not just hash)
+ * across processes, durably commit the exact record before reporting success,
+ * and reject duplicates even for the same hash. No automatic release or retry.
+ * Unknown commit requires read-only reconciliation. Implementations may block or
+ * throw; document storage durability, authentication and concurrency contracts.
+ */
+class AttemptJournal {
+public:
+    virtual ~AttemptJournal() = default;
+
+    /** @brief Reserve one durable attempt; the borrowed record is valid only for this call. */
+    [[nodiscard]] virtual auto reserve(const RecoveryRecord& record)
+        -> std::expected<void, JournalError> = 0;
+};
+
 /** @brief Explicit caller decision for a single submission attempt, distinct from signing. */
 enum class SubmissionDecision {
     Undecided,

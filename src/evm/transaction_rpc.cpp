@@ -440,6 +440,71 @@ auto SubmissionSession::phase() const noexcept -> SubmissionPhase
     return m_phase;
 }
 
+JournaledSubmissionSession::JournaledSubmissionSession(
+    client::Client& client,
+    signing::SubmissionTracker& tracker,
+    signing::AttemptJournal& journal,
+    transport::Options options) noexcept
+    : m_tracker{tracker}, m_journal{journal}, m_options{options}, m_session{client, tracker, options}
+{
+}
+
+auto JournaledSubmissionSession::advance(
+    signing::BlockObservation current,
+    signing::SubmissionDecision decision) -> Result
+{
+    const auto failure = [](SubmissionRpcFailure error) -> Result {
+        return std::unexpected{JournaledSubmissionFailure{std::move(error)}};
+    };
+    if (m_failed) {
+        return failure(SubmissionRpcFailure{SubmissionRpcError::InvalidState});
+    }
+    if (!m_reserved) {
+        m_failed = true;
+        if (m_tracker.state() != signing::SubmissionState::Ready) {
+            return failure(SubmissionRpcFailure{signing::SubmissionError::InvalidState});
+        }
+        if (decision != signing::SubmissionDecision::Authorize) {
+            return failure(SubmissionRpcFailure{signing::SubmissionError::NotAuthorized});
+        }
+        const auto transaction = m_tracker.transaction();
+        if (const auto checked = transaction.verifiedSignature().approval().checkCurrent(current);
+            !checked) {
+            return failure(SubmissionRpcFailure{checked.error()});
+        }
+        const auto control = [this]() -> std::optional<transport::Error> {
+            if (m_options.cancellation.stop_requested()) {
+                return transport::Error::Cancelled;
+            }
+            if (transport::Clock::now() >= m_options.deadline) {
+                return transport::Error::DeadlineExceeded;
+            }
+            return std::nullopt;
+        }();
+        if (control) {
+            return failure(SubmissionRpcFailure{client::Failure{
+                .cause = *control, .delivery = transport::Delivery::NotSent}});
+        }
+        const auto record = signing::RecoveryRecord::capture(transaction);
+        const auto reserved = m_journal.reserve(record);
+        if (!reserved) {
+            return std::unexpected{JournaledSubmissionFailure{reserved.error()}};
+        }
+        m_reserved = true;
+        m_failed = false;
+    }
+    auto result = m_session.advance(current, decision);
+    if (!result) {
+        return failure(std::move(result.error()));
+    }
+    return *result;
+}
+
+auto JournaledSubmissionSession::phase() const noexcept -> SubmissionPhase
+{
+    return m_failed ? SubmissionPhase::Failed : m_session.phase();
+}
+
 namespace {
 
 auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
