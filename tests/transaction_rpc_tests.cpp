@@ -134,7 +134,10 @@ bool error(
            std::get<simulation::Error>(result.error()) == expected;
 }
 
-int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signing::BlockObservation& block)
+int submissionTest(
+    const UInt256& chain,
+    const UInt256& wrongChain,
+    const signing::BlockObservation& block)
 {
     using signing::SubmissionDecision;
     using signing::SubmissionError;
@@ -151,8 +154,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
     const FixtureRecovery recovery;
     FixtureSigner signer;
     const tx::Fields fields{.chainId = chain, .gasLimit = 1};
-    const auto prepared = signing::PreparedTransaction::capture(
-        chain, fields, Address{Address::Bytes{}}, hash);
+    const auto prepared =
+        signing::PreparedTransaction::capture(chain, fields, Address{Address::Bytes{}}, hash);
     if (!prepared) {
         return 30;
     }
@@ -166,7 +169,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
     if (!approved) {
         return 32;
     }
-    const auto verified = signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
+    const auto verified =
+        signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
     if (!verified) {
         return 33;
     }
@@ -179,8 +183,10 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
         return !result && std::holds_alternative<decltype(cause)>(result.error()) &&
                std::get<decltype(cause)>(result.error()) == cause;
     };
-    const auto ack = response(2, R"("0x0000000000000000000000000000000000000000000000000000000000000000")");
-    const auto expectedWire = R"({"jsonrpc":"2.0","id":"2","method":"eth_sendRawTransaction","params":["0x02cf83014a3480808001808080c0800101"]})";
+    const auto ack =
+        response(2, R"("0x0000000000000000000000000000000000000000000000000000000000000000")");
+    const auto expectedWire =
+        R"({"jsonrpc":"2.0","id":"2","method":"eth_sendRawTransaction","params":["0x02cf83014a3480808001808080c0800101"]})";
     const auto chainReply = response(1, R"("0x14a34")");
     const auto attempt = [&](auto test) {
         ScriptedTransport backend;
@@ -194,118 +200,152 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
     auto nextBlock = block;
     ++nextBlock.number;
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        const auto denied = session.advance(block, SubmissionDecision::Reject);
-        return hasError(denied, SubmissionError::NotAuthorized) &&
-               tracker.state() == SubmissionState::Ready && backend.requests.empty();
-    }) || !attempt([&](auto& backend, auto& tracker, auto& session) {
-        const auto wrong = session.advance(wrongBlock, SubmissionDecision::Authorize);
-        return hasError(wrong, signing::ApprovalError::ChainMismatch) &&
-               tracker.state() == SubmissionState::Ready && backend.requests.empty();
-    })) {
+            const auto denied = session.advance(block, SubmissionDecision::Reject);
+            return hasError(denied, SubmissionError::NotAuthorized) &&
+                   tracker.state() == SubmissionState::Ready && backend.requests.empty();
+        }) ||
+        !attempt([&](auto& backend, auto& tracker, auto& session) {
+            const auto wrong = session.advance(wrongBlock, SubmissionDecision::Authorize);
+            return hasError(wrong, signing::ApprovalError::ChainMismatch) &&
+                   tracker.state() == SubmissionState::Ready && backend.requests.empty();
+        })) {
         return 35;
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        return session.advance(block, SubmissionDecision::Authorize) &&
-               backend.finish(response(1, R"("0x2105")")) &&
-               hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::ChainMismatch) &&
-               tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
-    }) || !attempt([&](auto& backend, auto& tracker, auto& session) {
-        return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-               hasError(session.advance(nextBlock, SubmissionDecision::Authorize), signing::ApprovalError::BlockChanged) &&
-               tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
-    }) || !attempt([&](auto& backend, auto& tracker, auto& session) {
-        return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-               hasError(session.advance(block, SubmissionDecision::Reject), SubmissionError::NotAuthorized) &&
-               tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
-    })) {
+            return session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(response(1, R"("0x2105")")) &&
+                   hasError(
+                       session.advance(block, SubmissionDecision::Authorize),
+                       SubmissionRpcError::ChainMismatch) &&
+                   tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
+        }) ||
+        !attempt([&](auto& backend, auto& tracker, auto& session) {
+            return session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(chainReply) &&
+                   hasError(
+                       session.advance(nextBlock, SubmissionDecision::Authorize),
+                       signing::ApprovalError::BlockChanged) &&
+                   tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
+        }) ||
+        !attempt([&](auto& backend, auto& tracker, auto& session) {
+            return session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(chainReply) &&
+                   hasError(
+                       session.advance(block, SubmissionDecision::Reject),
+                       SubmissionError::NotAuthorized) &&
+                   tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
+        })) {
         return 36;
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        const auto started = session.advance(block, SubmissionDecision::Authorize);
-        const auto pending = session.advance(block, SubmissionDecision::Authorize);
-        if (!started || *started || !pending || *pending ||
-            session.phase() != SubmissionPhase::ChainPending ||
-            tracker.state() != SubmissionState::AwaitingOutcome ||
-            backend.requests.size() != 1 || !backend.finish(chainReply) ||
-            !session.advance(block, SubmissionDecision::Authorize) ||
-            session.phase() != SubmissionPhase::SubmissionPending ||
-            backend.requests.size() != 2 || backend.requests[1] != expectedWire ||
-            !backend.finish(ack)) {
-            return false;
-        }
-        // Once sent, consume the known acknowledgement even if approval has
-        // since changed; reconciliation is not a second write authorization.
-        const auto accepted = session.advance(nextBlock, SubmissionDecision::Reject);
-        return accepted && *accepted && (**accepted).value == envelope->hash().value &&
-               tracker.state() == SubmissionState::Acknowledged &&
-               session.phase() == SubmissionPhase::Complete &&
-               hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidState) &&
-               tracker.transaction().wire() == envelope->wire() && backend.requests.size() == 2;
-    })) {
+            const auto started = session.advance(block, SubmissionDecision::Authorize);
+            const auto pending = session.advance(block, SubmissionDecision::Authorize);
+            if (!started || *started || !pending || *pending ||
+                session.phase() != SubmissionPhase::ChainPending ||
+                tracker.state() != SubmissionState::AwaitingOutcome ||
+                backend.requests.size() != 1 || !backend.finish(chainReply) ||
+                !session.advance(block, SubmissionDecision::Authorize) ||
+                session.phase() != SubmissionPhase::SubmissionPending ||
+                backend.requests.size() != 2 || backend.requests[1] != expectedWire ||
+                !backend.finish(ack)) {
+                return false;
+            }
+            // Once sent, consume the known acknowledgement even if approval has
+            // since changed; reconciliation is not a second write authorization.
+            const auto accepted = session.advance(nextBlock, SubmissionDecision::Reject);
+            return accepted && *accepted && (**accepted).value == envelope->hash().value &&
+                   tracker.state() == SubmissionState::Acknowledged &&
+                   session.phase() == SubmissionPhase::Complete &&
+                   hasError(
+                       session.advance(block, SubmissionDecision::Authorize),
+                       SubmissionRpcError::InvalidState) &&
+                   tracker.transaction().wire() == envelope->wire() && backend.requests.size() == 2;
+        })) {
         return 37;
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-               session.advance(block, SubmissionDecision::Authorize) &&
-               backend.finish(response(2, R"("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")")) &&
-               hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionError::HashMismatch) &&
-               tracker.state() == SubmissionState::Unknown && backend.requests.size() == 2 &&
-               !tracker.begin(block, SubmissionDecision::Authorize);
-    }) || !attempt([&](auto& backend, auto& tracker, auto& session) {
-        return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-               session.advance(block, SubmissionDecision::Authorize) && backend.finish(response(2, "null")) &&
-               hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidAcknowledgement) &&
-               tracker.state() == SubmissionState::Unknown;
-    })) {
+            return session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(chainReply) &&
+                   session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(response(
+                       2,
+                       R"("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")")) &&
+                   hasError(
+                       session.advance(block, SubmissionDecision::Authorize),
+                       SubmissionError::HashMismatch) &&
+                   tracker.state() == SubmissionState::Unknown && backend.requests.size() == 2 &&
+                   !tracker.begin(block, SubmissionDecision::Authorize);
+        }) ||
+        !attempt([&](auto& backend, auto& tracker, auto& session) {
+            return session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(chainReply) &&
+                   session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(response(2, "null")) &&
+                   hasError(
+                       session.advance(block, SubmissionDecision::Authorize),
+                       SubmissionRpcError::InvalidAcknowledgement) &&
+                   tracker.state() == SubmissionState::Unknown;
+        })) {
         return 38;
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        if (!session.advance(block, SubmissionDecision::Authorize) || !backend.finish(chainReply) ||
-            !session.advance(block, SubmissionDecision::Authorize) ||
-            !backend.finish(R"({"jsonrpc":"2.0","id":"2","error":{"code":-32000,"message":"already known"}})")) {
-            return false;
-        }
-        const auto result = session.advance(block, SubmissionDecision::Authorize);
-        return !result && std::holds_alternative<codec::RemoteError>(result.error()) &&
-               std::get<codec::RemoteError>(result.error()).code == -32000 &&
-               tracker.state() == SubmissionState::Unknown;
-    })) {
-        return 39;
-    }
-    for (const auto delivery : {transport::Delivery::Unknown, transport::Delivery::NotSent,
-                                transport::Delivery::ReplyReceived}) {
-        if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-            if (!session.advance(block, SubmissionDecision::Authorize) || !backend.finish(chainReply) ||
+            if (!session.advance(block, SubmissionDecision::Authorize) ||
+                !backend.finish(chainReply) ||
                 !session.advance(block, SubmissionDecision::Authorize) ||
-                !backend.finish(std::unexpected{transport::Failure{
-                    .code = transport::Error::IoFailure, .delivery = delivery}})) {
+                !backend.finish(
+                    R"({"jsonrpc":"2.0","id":"2","error":{"code":-32000,"message":"already known"}})")) {
                 return false;
             }
             const auto result = session.advance(block, SubmissionDecision::Authorize);
-            const auto* failure = result ? nullptr : std::get_if<client::Failure>(&result.error());
-            const auto expectedState = delivery == transport::Delivery::NotSent
-                ? SubmissionState::NotSent : SubmissionState::Unknown;
-            return failure && failure->delivery == delivery && tracker.state() == expectedState &&
-                   backend.requests.size() == 2 && !tracker.begin(block, SubmissionDecision::Authorize);
+            return !result && std::holds_alternative<codec::RemoteError>(result.error()) &&
+                   std::get<codec::RemoteError>(result.error()).code == -32000 &&
+                   tracker.state() == SubmissionState::Unknown;
         })) {
+        return 39;
+    }
+    for (const auto delivery :
+         {transport::Delivery::Unknown,
+          transport::Delivery::NotSent,
+          transport::Delivery::ReplyReceived}) {
+        if (!attempt([&](auto& backend, auto& tracker, auto& session) {
+                if (!session.advance(block, SubmissionDecision::Authorize) ||
+                    !backend.finish(chainReply) ||
+                    !session.advance(block, SubmissionDecision::Authorize) ||
+                    !backend.finish(std::unexpected{transport::Failure{
+                        .code = transport::Error::IoFailure, .delivery = delivery}})) {
+                    return false;
+                }
+                const auto result = session.advance(block, SubmissionDecision::Authorize);
+                const auto* failure =
+                    result ? nullptr : std::get_if<client::Failure>(&result.error());
+                const auto expectedState = delivery == transport::Delivery::NotSent
+                                               ? SubmissionState::NotSent
+                                               : SubmissionState::Unknown;
+                return failure && failure->delivery == delivery &&
+                       tracker.state() == expectedState && backend.requests.size() == 2 &&
+                       !tracker.begin(block, SubmissionDecision::Authorize);
+            })) {
             return 40;
         }
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        if (!session.advance(block, SubmissionDecision::Authorize) || !backend.finish(chainReply)) {
-            return false;
-        }
-        backend.reject = true;
-        const auto result = session.advance(block, SubmissionDecision::Authorize);
-        return !result && std::holds_alternative<client::Failure>(result.error()) &&
-               tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
-    }) || !attempt([&](auto& backend, auto& tracker, auto& session) {
-        return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-               session.advance(block, SubmissionDecision::Authorize) &&
-               backend.finish(response(99, R"("0x00")")) &&
-               !session.advance(block, SubmissionDecision::Authorize) &&
-               tracker.state() == SubmissionState::Unknown;
-    })) {
+            if (!session.advance(block, SubmissionDecision::Authorize) ||
+                !backend.finish(chainReply)) {
+                return false;
+            }
+            backend.reject = true;
+            const auto result = session.advance(block, SubmissionDecision::Authorize);
+            return !result && std::holds_alternative<client::Failure>(result.error()) &&
+                   tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
+        }) ||
+        !attempt([&](auto& backend, auto& tracker, auto& session) {
+            return session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(chainReply) &&
+                   session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(response(99, R"("0x00")")) &&
+                   !session.advance(block, SubmissionDecision::Authorize) &&
+                   tracker.state() == SubmissionState::Unknown;
+        })) {
         return 41;
     }
     // The callback owns its result independently of either abandoned session.
@@ -318,23 +358,26 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
             if (!session.advance(block, SubmissionDecision::Authorize)) {
                 return 42;
             }
-            if (writePending &&
-                (!backend.finish(chainReply) || !session.advance(block, SubmissionDecision::Authorize))) {
+            if (writePending && (!backend.finish(chainReply) ||
+                                 !session.advance(block, SubmissionDecision::Authorize))) {
                 return 43;
             }
         }
-        if (tracker.state() != (writePending ? SubmissionState::Unknown : SubmissionState::NotSent) ||
+        if (tracker.state() !=
+                (writePending ? SubmissionState::Unknown : SubmissionState::NotSent) ||
             !backend.finish(writePending ? ack : chainReply) ||
             tracker.transaction().hash().value != envelope->hash().value) {
             return 44;
         }
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        return session.advance(block, SubmissionDecision::Authorize) &&
-               backend.finish(response(1, R"("0x014a34")")) &&
-               hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidChainReply) &&
-               tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
-    })) {
+            return session.advance(block, SubmissionDecision::Authorize) &&
+                   backend.finish(response(1, R"("0x014a34")")) &&
+                   hasError(
+                       session.advance(block, SubmissionDecision::Authorize),
+                       SubmissionRpcError::InvalidChainReply) &&
+                   tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
+        })) {
         return 46;
     }
     {
@@ -359,18 +402,19 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
         }
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-        backend.inlineReply.emplace(chainReply);
-        if (!session.advance(block, SubmissionDecision::Authorize) || backend.pending) {
-            return false;
-        }
-        backend.inlineReply.emplace(ack);
-        if (!session.advance(block, SubmissionDecision::Authorize) || backend.pending) {
-            return false;
-        }
-        const auto result = session.advance(block, SubmissionDecision::Authorize);
-        return result && *result && tracker.state() == SubmissionState::Acknowledged &&
-               backend.requests.size() == 2;
-    }) || signer.calls != 1) {
+            backend.inlineReply.emplace(chainReply);
+            if (!session.advance(block, SubmissionDecision::Authorize) || backend.pending) {
+                return false;
+            }
+            backend.inlineReply.emplace(ack);
+            if (!session.advance(block, SubmissionDecision::Authorize) || backend.pending) {
+                return false;
+            }
+            const auto result = session.advance(block, SubmissionDecision::Authorize);
+            return result && *result && tracker.state() == SubmissionState::Acknowledged &&
+                   backend.requests.size() == 2;
+        }) ||
+        signer.calls != 1) {
         return 45;
     }
     return 0;

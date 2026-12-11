@@ -299,8 +299,8 @@ auto SubmissionSession::dispatch(std::string_view method, std::string_view param
 {
     auto pending = std::make_shared<Pending>();
     static_assert(std::is_nothrow_move_constructible_v<client::Result>);
-    const auto accepted = m_client.submit(
-        method, params, m_options, [pending](client::Result result) noexcept {
+    const auto accepted =
+        m_client.submit(method, params, m_options, [pending](client::Result result) noexcept {
             pending->result.emplace(std::move(result));
         });
     if (!accepted) {
@@ -336,9 +336,11 @@ auto SubmissionSession::advance(
         const auto reserved = m_tracker.begin(current, decision);
         if (!reserved) {
             m_phase = SubmissionPhase::Failed;
-            return std::visit([](auto error) -> Result {
-                return std::unexpected{SubmissionRpcFailure{error}};
-            }, reserved.error());
+            return std::visit(
+                [](auto error) -> Result {
+                    return std::unexpected{SubmissionRpcFailure{error}};
+                },
+                reserved.error());
         }
         m_phase = SubmissionPhase::ChainPending;
         try {
@@ -352,8 +354,7 @@ auto SubmissionSession::advance(
         }
         return std::nullopt;
     }
-    if (m_phase != SubmissionPhase::ChainPending &&
-        m_phase != SubmissionPhase::SubmissionPending) {
+    if (m_phase != SubmissionPhase::ChainPending && m_phase != SubmissionPhase::SubmissionPending) {
         return std::unexpected{SubmissionRpcFailure{SubmissionRpcError::InvalidState}};
     }
     if (!m_pending->result) {
@@ -365,38 +366,38 @@ auto SubmissionSession::advance(
     m_pending.reset();
     if (!result) {
         const auto failure = result.error();
-        const signing::SubmissionEvidence delivery = chainPhase ||
-                failure.delivery == transport::Delivery::NotSent
-            ? signing::SubmissionEvidence{signing::NotSent{}}
-            : signing::SubmissionEvidence{signing::UnknownDelivery{}};
+        const signing::SubmissionEvidence delivery =
+            chainPhase || failure.delivery == transport::Delivery::NotSent
+                ? signing::SubmissionEvidence{signing::NotSent{}}
+                : signing::SubmissionEvidence{signing::UnknownDelivery{}};
         return fail(SubmissionRpcFailure{failure}, delivery);
     }
     if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
-        const signing::SubmissionEvidence delivery = chainPhase
-            ? signing::SubmissionEvidence{signing::NotSent{}}
-            : signing::SubmissionEvidence{signing::UnknownDelivery{}};
+        const signing::SubmissionEvidence delivery =
+            chainPhase ? signing::SubmissionEvidence{signing::NotSent{}}
+                       : signing::SubmissionEvidence{signing::UnknownDelivery{}};
         return fail(SubmissionRpcFailure{std::move(*remote)}, delivery);
     }
     const auto text = stringResult(std::get<codec::Success>(*result).json);
     if (chainPhase) {
         if (!text) {
-            return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply},
-                signing::NotSent{});
+            return fail(
+                SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply}, signing::NotSent{});
         }
         const auto chain = core::UInt256::fromQuantity(*text);
         if (!chain) {
-            return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply},
-                signing::NotSent{});
+            return fail(
+                SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply}, signing::NotSent{});
         }
         const auto transaction = m_tracker.transaction();
         const auto approval = transaction.verifiedSignature().approval();
         if (*chain != approval.prepared().chainId()) {
-            return fail(SubmissionRpcFailure{SubmissionRpcError::ChainMismatch},
-                signing::NotSent{});
+            return fail(
+                SubmissionRpcFailure{SubmissionRpcError::ChainMismatch}, signing::NotSent{});
         }
         if (decision != signing::SubmissionDecision::Authorize) {
-            return fail(SubmissionRpcFailure{signing::SubmissionError::NotAuthorized},
-                signing::NotSent{});
+            return fail(
+                SubmissionRpcFailure{signing::SubmissionError::NotAuthorized}, signing::NotSent{});
         }
         if (const auto checked = approval.checkCurrent(current); !checked) {
             return fail(SubmissionRpcFailure{checked.error()}, signing::NotSent{});
@@ -416,12 +417,14 @@ auto SubmissionSession::advance(
     }
 
     if (!text) {
-        return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
+        return fail(
+            SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
             signing::UnknownDelivery{});
     }
     const auto hash = core::Hash256::fromHex(*text);
     if (!hash) {
-        return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
+        return fail(
+            SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
             signing::UnknownDelivery{});
     }
     const signing::TransactionHash acknowledgement{.value = *hash};
