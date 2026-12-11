@@ -138,12 +138,42 @@ def security(work, compiler, c_compiler):
     build_and_test(fuzz, env)
 
 
+def rpc_diagnostics(work, compiler, boost_prefix):
+    if not boost_prefix:
+        raise SystemExit("RPC diagnostics require an explicit installed Boost prefix")
+    options = ["-DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON",
+               f"-DONCHAIN_BOOST_JSON_PREFIX={boost_prefix}"]
+    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
+               UBSAN_OPTIONS="halt_on_error=1")
+    build, prefix = work / "sdk", work / "prefix"
+    configure(ROOT, build, compiler, *options, "-DONCHAIN_ENABLE_SANITIZERS=ON")
+    build_and_test(build, env)
+    run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
+        "--config", "Debug", "--profile", "rpc")
+    run(sys.executable, "tests/architecture_negative.py", build, "--profile", "rpc")
+    run("cmake", "--install", build, "--prefix", prefix)
+    run(sys.executable, "tests/rpc_profile_negative.py", build, prefix, compiler)
+    consumer = work / "rpc-consumer"
+    configure(ROOT / "tests/consumer/rpc", consumer, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}", f"-DOnchainBaseSdk_BOOST_JSON_PREFIX={boost_prefix}")
+    build_and_test(consumer, env)
+    ordinary = work / "ordinary-consumer"
+    configure(ROOT / "tests/consumer", ordinary, compiler, f"-DCMAKE_PREFIX_PATH={prefix}")
+    build_and_test(ordinary, env)
+    fuzz = work / "fuzz"
+    configure(ROOT / "tests/fuzz", fuzz, compiler, *options)
+    run("cmake", "--build", fuzz, "--target", "fuzz_rpc", "--parallel", "2")
+    run("ctest", "--test-dir", fuzz, "-R", "^fuzz.rpc$", "--output-on-failure",
+        "--timeout", "120", "--no-tests=error", env=env)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["baseline", "security", "provenance"])
+    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc"])
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
+    parser.add_argument("--boost-prefix", type=Path)
     args = parser.parse_args()
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -155,5 +185,7 @@ if __name__ == "__main__":
         baseline(work, args.cxx)
     elif args.mode == "security":
         security(work, args.cxx, args.cc)
+    elif args.mode == "rpc":
+        rpc_diagnostics(work, args.cxx, args.boost_prefix)
     else:
         provenance(work)

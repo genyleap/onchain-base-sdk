@@ -83,3 +83,17 @@ cmake -E env ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_e
 ```
 
 Observed 4,012/4,012 checks and CTest 1/1 with instrumented SDK and native C archive. No new production dependency, automatic download, or system install. Independent source authenticity and leak qualification remain open; upstream full suite remains not run.
+
+## JSON-RPC candidate (2026-12-11)
+
+Host has /usr/include/boost/json.hpp, BOOST_LIB_VERSION 1_83 and libboost_json.so.1.83.0, exact installed Boost CMake config 1.83.0. Upstream JSON tag boost-1.83.0 observed at e084a2918cc121528bcf58e04d026f5cbb89e262; newer tag boost-1.92.0 observed at c57359dff379f278d7d5f8fa332d3dea684ba5fa. No source checkout, full transitive dependency lock, source/binary correspondence or independent verification claimed. BSL-1.0. Neither version approved for production. The installed older version is an explicit candidate to validate SAX capabilities and module/package boundaries. No installation on development host. A maintained full Boost candidate must be pinned and qualified before release.
+
+```sh
+cmake -S . -B build/p02-rpc -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 \
+  -DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON -DONCHAIN_BOOST_JSON_PREFIX=/usr
+cmake --build build/p02-rpc --parallel 2
+ctest --test-dir build/p02-rpc --timeout 20 --output-on-failure --no-tests=error
+```
+
+Explicit installed component uses COMPONENTS RpcCodec and OnchainBaseSdk_BOOST_JSON_PREFIX. SDK and instantiated SAX parser templates instrumented by SDK sanitizer/fuzz builds; prebuilt Boost library not instrumented. No mandatory dependency for regular consumers. See ADR-0012.

@@ -55,6 +55,24 @@
         "verifiedAt": "2025-02-13T16:25:09Z",
         "localIndependentVerification": false
       }
+    },
+    {
+      "name": "Boost.JSON",
+      "version": "1.83.0",
+      "source": "https://github.com/boostorg/json.git",
+      "tag": "boost-1.83.0",
+      "tagObject": "e084a2918cc121528bcf58e04d026f5cbb89e262",
+      "commit": "e084a2918cc121528bcf58e04d026f5cbb89e262",
+      "license": "BSL-1.0",
+      "scope": "Experimental offline JSON-RPC codec, installed distribution package only",
+      "status": "host-candidate",
+      "provenance": "Exact upstream tag observed by git ls-remote; local installed binary is not independently verified against that source. No source checkout/build or production approval.",
+      "newerCandidate": {
+        "version": "1.92.0",
+        "tag": "boost-1.92.0",
+        "observedTagObject": "c57359dff379f278d7d5f8fa332d3dea684ba5fa",
+        "status": "observed only; full dependency tree, provenance, build and compatibility not qualified"
+      }
     }
   ]
 }

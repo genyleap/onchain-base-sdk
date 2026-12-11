@@ -24,7 +24,8 @@
       "onchain.core",
       "onchain.crypto"
     ],
-    "onchain.transport": []
+    "onchain.transport": [],
+    "onchain.rpc.codec": []
   },
   "targets": {
     "onchain_core": [],
@@ -79,6 +80,10 @@
     "onchain_transport": [],
     "onchain_transport_tests": [
       "onchain_transport"
+    ],
+    "onchain_rpc_codec": [],
+    "onchain_rpc_codec_tests": [
+      "onchain_rpc_codec"
     ]
   },
   "scanner_targets": {
@@ -97,7 +102,9 @@
     "onchain_keccak": "onchain.crypto.keccak",
     "onchain_keccak_tests": "@keccak_consumer",
     "onchain_transport": "onchain.transport",
-    "onchain_transport_tests": "@transport_consumer"
+    "onchain_transport_tests": "@transport_consumer",
+    "onchain_rpc_codec": "onchain.rpc.codec",
+    "onchain_rpc_codec_tests": "@rpc_codec_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -131,6 +138,9 @@
     ],
     "@transport_consumer": [
       "onchain.transport"
+    ],
+    "@rpc_codec_consumer": [
+      "onchain.rpc.codec"
     ]
   },
   "implementation_units": {
@@ -157,6 +167,9 @@
     ],
     "onchain_transport": [
       "src/transport/transport.cpp"
+    ],
+    "onchain_rpc_codec": [
+      "src/rpc/codec.cpp"
     ]
   },
   "optional_profiles": {
@@ -167,6 +180,10 @@
     "keccak": [
       "onchain_keccak",
       "onchain_keccak_tests"
+    ],
+    "rpc": [
+      "onchain_rpc_codec",
+      "onchain_rpc_codec_tests"
     ]
   }
 }

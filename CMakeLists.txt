@@ -216,6 +216,35 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     target_compile_options(onchain_keccak PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
+option(ONCHAIN_ENABLE_EXPERIMENTAL_RPC "Build candidate Boost.JSON RPC codec" OFF)
+set(ONCHAIN_BOOST_JSON_PREFIX "" CACHE PATH "Explicit installed Boost 1.83.0 prefix")
+if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+    if(NOT ONCHAIN_BOOST_JSON_PREFIX OR NOT IS_DIRECTORY "${ONCHAIN_BOOST_JSON_PREFIX}")
+        message(FATAL_ERROR "Experimental RPC requires an explicit installed Boost prefix.")
+    endif()
+    find_package(Boost 1.83.0 EXACT CONFIG REQUIRED COMPONENTS json
+        PATHS "${ONCHAIN_BOOST_JSON_PREFIX}" NO_DEFAULT_PATH)
+    file(REAL_PATH "${ONCHAIN_BOOST_JSON_PREFIX}" boostPrefix)
+    foreach(configDirectory IN ITEMS Boost_DIR boost_json_DIR)
+        file(REAL_PATH "${${configDirectory}}" boostConfigDir)
+        cmake_path(IS_PREFIX boostPrefix "${boostConfigDir}" NORMALIZE boostWithinPrefix)
+        if(NOT boostWithinPrefix)
+            message(FATAL_ERROR "Selected Boost config is outside the explicit prefix.")
+        endif()
+    endforeach()
+    add_library(onchain_rpc_codec STATIC)
+    add_library(OnchainBaseSdk::RpcCodec ALIAS onchain_rpc_codec)
+    target_compile_features(onchain_rpc_codec PUBLIC cxx_std_26)
+    set_target_properties(onchain_rpc_codec PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME RpcCodec)
+    target_sources(onchain_rpc_codec
+        PUBLIC FILE_SET CXX_MODULES FILES src/rpc/codec.cppm
+        PRIVATE src/rpc/codec.cpp)
+    target_link_libraries(onchain_rpc_codec PRIVATE Boost::json)
+    target_compile_options(onchain_rpc_codec PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -252,6 +281,15 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
         CXX_MODULES_DIRECTORY keccak-modules
     )
 endif()
+if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+    install(TARGETS onchain_rpc_codec EXPORT OnchainBaseSdkRpcTargets
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
+    install(EXPORT OnchainBaseSdkRpcTargets
+        NAMESPACE OnchainBaseSdk::
+        DESTINATION "${packageDirectory}"
+        CXX_MODULES_DIRECTORY rpc-modules)
+endif()
 configure_package_config_file(
     cmake/OnchainBaseSdkConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
@@ -282,6 +320,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        target_compile_options(onchain_rpc_codec PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_rpc_codec INTERFACE -fsanitize=address,undefined)
+    endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
         target_compile_options(onchain_keccak PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_keccak INTERFACE -fsanitize=address,undefined)
@@ -366,6 +408,19 @@ if(BUILD_TESTING)
             target_compile_options(onchain_keccak_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
         add_test(NAME crypto.keccak COMMAND onchain_keccak_tests)
+    endif()
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        add_executable(onchain_rpc_codec_tests tests/rpc_codec_tests.cpp)
+        target_link_libraries(onchain_rpc_codec_tests PRIVATE OnchainBaseSdk::RpcCodec)
+        set_target_properties(onchain_rpc_codec_tests PROPERTIES
+            CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_rpc_codec_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_rpc_codec_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS request response malformed limits)
+            add_test(NAME rpc.codec.${case} COMMAND onchain_rpc_codec_tests ${case})
+        endforeach()
     endif()
     add_executable(onchain_transport_tests tests/transport_tests.cpp)
     target_link_libraries(onchain_transport_tests PRIVATE OnchainBaseSdk::Transport)

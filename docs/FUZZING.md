@@ -25,3 +25,15 @@ The CTest seed fixture writes public, deterministic canonical/malformed corpus f
 Input limit 4,096 bytes, seed 20261211, single input timeout 5 s, RSS 1,024 MiB, per-harness CTest timeout 120 s. Fuzz assertions use abort rather than assert disabled by NDEBUG. Canonical seeds include accepted nested ABI tuples and arrays, bad offset/width/UTF-8, RLP nesting, signature and hash boundaries. This is a bounded smoke campaign, not exhaustive coverage, an independent cryptographic proof, or a security audit. Coverage counters are libFuzzer counters, not source-line percentages. Larger wire boundaries are covered by existing unit tests; expanded schema fuzzing, differential reference oracles, longer campaigns and further platforms remain future work. SDK and external C sanitizers ran with leak detection disabled due documented runner failure. Do not interpret absent leaks from this run.
 
 SYN-013: private harness namespace aliases retain qualified call lookup; no exported declarations or new module ownership. Fuzz build has separate test-only graph and is not claimed to pass the main-build CMake/P1689 checker.
+
+## RPC codec campaign (2026-12-11)
+
+Optional rpc profile, build against exact installed Boost 1.83.0 with explicit /usr prefix. Harness tests arbitrary input as response or request params; accepted normalized success JSON must be idempotent under decode/re-encode envelope, accepted params must remain valid structured JSON. Public seed corpus includes large integer/decimal tokens, duplicate escaped keys, null, wrong ID types and nested structures. No network. SDK and header-instantiated SAX code coverage-instrumented; separately built distribution library not instrumented. Run:
+```sh
+cmake -S tests/fuzz -B build/p02-rpc-fuzz -G Ninja \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 \
+  -DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON -DONCHAIN_BOOST_JSON_PREFIX=/usr
+cmake --build build/p02-rpc-fuzz --target fuzz_rpc --parallel 2
+ctest --test-dir build/p02-rpc-fuzz -R '^fuzz.rpc$' -V --timeout 120 --no-tests=error
+```
+Session 5f027d52-5b1c-4218-a606-3bf1e0e93640 exited 0: 25,000 executions, 2/2 CTest including corpus setup, no detected failures, 17 s campaign, peak RSS 176 MiB, observed coverage counters 1010/features 2742 (not percentage or completeness). Leak detection disabled for fuzz as before. Earlier 80,000 executions were on prior P01 revision, not rerun by this targeted campaign.

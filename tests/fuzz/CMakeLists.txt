@@ -42,3 +42,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1 AND ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     onchain_fuzz(fuzz_crypto crypto.cpp 5000 OnchainBaseSdk::Secp256k1Recovery OnchainBaseSdk::Keccak
         OnchainBaseSdk::Crypto OnchainBaseSdk::Core)
 endif()
+
+if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+    onchain_fuzz(fuzz_rpc rpc.cpp 25000 OnchainBaseSdk::RpcCodec)
+endif()

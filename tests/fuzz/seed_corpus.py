@@ -52,4 +52,14 @@ seeds("crypto", [
     signature + b"\x00", signature + b"\x01",
     word(5) + word(1) + b"\x00", bytes(65),
 ])
+seeds("rpc", [
+    b'[]', b'{"x":9007199254740993}', b'{"a":1,"\\u0061":2}',
+    b'{"jsonrpc":"2.0","id":"42","result":"0x14a34"}',
+    b'{"jsonrpc":"2.0","id":"42","result":[18446744073709551616,1.234567890123456789e-9]}',
+    b'{"jsonrpc":"2.0","id":"42","error":{"code":-32601,"message":"Missing","data":null}}',
+    b'{"jsonrpc":"2.0","id":"42","result":{"a":[1,false,null,"\\u0000"]}}',
+    b'{"jsonrpc":"2.0","id":42,"result":null}',
+    b'{"jsonrpc":"2.0","id":"42","result":null,"error":null}',
+    b'[' * 32 + b'0' + b']' * 32,
+])
 print(f"Seed corpora ready under {root}")
