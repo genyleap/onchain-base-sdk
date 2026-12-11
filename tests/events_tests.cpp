@@ -16,8 +16,8 @@ using onchain::evm::events::BlockCursor;
 using onchain::evm::events::BlockHeader;
 using onchain::evm::events::CursorError;
 using onchain::evm::events::LogPosition;
-using onchain::evm::events::Observation;
 using onchain::evm::events::maximumBlockHistory;
+using onchain::evm::events::Observation;
 
 auto hash(std::uint64_t value) noexcept -> Hash256
 {
@@ -36,8 +36,11 @@ auto chain(std::uint8_t value) noexcept -> UInt256
     return UInt256{bytes};
 }
 
-auto header(std::uint64_t height, std::uint64_t identity, std::uint64_t parent,
-            std::uint8_t chainId = 1) noexcept -> BlockHeader
+auto header(
+    std::uint64_t height,
+    std::uint64_t identity,
+    std::uint64_t parent,
+    std::uint8_t chainId = 1) noexcept -> BlockHeader
 {
     return {{chain(chainId), height, hash(identity)}, hash(parent)};
 }
@@ -74,8 +77,8 @@ int continuity()
     }
     if (!failed(cursor->rewind(header(11, 101, 100, 2).position), CursorError::ChainMismatch) ||
         !failed(cursor->rewind(header(11, 999, 100).position), CursorError::HistoryUnavailable) ||
-        cursor->failure() != CursorError::Gap ||
-        cursor->rewind(next.position) != std::size_t{0} || cursor->failure()) {
+        cursor->failure() != CursorError::Gap || cursor->rewind(next.position) != std::size_t{0} ||
+        cursor->failure()) {
         return 5;
     }
     const auto third = header(12, 102, 101);
@@ -129,12 +132,13 @@ int history()
         cursor->tip() != header(newest, newest + 1, newest)) {
         return 22;
     }
-    if (!failed(cursor->observe(header(oldest - 1, oldest, oldest - 1)),
-                CursorError::HistoryUnavailable) ||
+    if (!failed(
+            cursor->observe(header(oldest - 1, oldest, oldest - 1)),
+            CursorError::HistoryUnavailable) ||
         !failed(cursor->rewind(header(0, 1, 0).position), CursorError::HistoryUnavailable) ||
         cursor->failure() != CursorError::HistoryUnavailable ||
-        cursor->rewind(cursor->oldest()) != maximumBlockHistory - 1 ||
-        cursor->failure() || cursor->size() != 1 ||
+        cursor->rewind(cursor->oldest()) != maximumBlockHistory - 1 || cursor->failure() ||
+        cursor->size() != 1 ||
         cursor->observe(header(oldest + 1, 1000, oldest + 1)) != Observation::Advanced) {
         return 23;
     }

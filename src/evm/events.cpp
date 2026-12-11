@@ -47,8 +47,9 @@ auto BlockCursor::observe(const BlockHeader& header) noexcept
             if (header == known) {
                 return Observation::Duplicate;
             }
-            return fail(header.position.hash == known.position.hash
-                ? CursorError::ConflictingHeader : CursorError::Fork);
+            return fail(
+                header.position.hash == known.position.hash ? CursorError::ConflictingHeader
+                                                            : CursorError::Fork);
         }
         if (header.position.hash == known.position.hash) {
             return fail(CursorError::ConflictingHeader);
