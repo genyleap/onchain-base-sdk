@@ -62,6 +62,88 @@ auto PreparedTransaction::preimage() const -> transaction::Preimage
     return m_state->preimage;
 }
 
+auto PreparedTransaction::sameCapture(const PreparedTransaction& other) const noexcept -> bool
+{
+    return m_state == other.m_state;
+}
+
+SimulationEvidence::SimulationEvidence(
+    const PreparedTransaction& prepared,
+    const BlockObservation& block) noexcept : m_prepared{prepared}, m_block{block}
+{
+}
+
+auto SimulationEvidence::record(
+    const PreparedTransaction& prepared,
+    const BlockObservation& block,
+    SimulationOutcome outcome) noexcept -> std::expected<SimulationEvidence, ApprovalError>
+{
+    if (prepared.chainId() != block.chainId) {
+        return std::unexpected{ApprovalError::ChainMismatch};
+    }
+    if (outcome != SimulationOutcome::Succeeded) {
+        return std::unexpected{ApprovalError::SimulationUnsuccessful};
+    }
+    return SimulationEvidence{prepared, block};
+}
+
+auto SimulationEvidence::prepared() const noexcept -> PreparedTransaction
+{
+    return m_prepared;
+}
+
+auto SimulationEvidence::block() const noexcept -> BlockObservation
+{
+    return m_block;
+}
+
+ApprovedTransaction::ApprovedTransaction(const SimulationEvidence& evidence) noexcept
+    : m_evidence{evidence}
+{
+}
+
+auto ApprovedTransaction::approve(
+    const PreparedTransaction& prepared,
+    const SimulationEvidence& evidence,
+    const BlockObservation& current,
+    ApprovalDecision decision) noexcept -> std::expected<ApprovedTransaction, ApprovalError>
+{
+    if (decision != ApprovalDecision::Approve) {
+        return std::unexpected{ApprovalError::NotApproved};
+    }
+    if (!prepared.sameCapture(evidence.prepared())) {
+        return std::unexpected{ApprovalError::SnapshotMismatch};
+    }
+    const ApprovedTransaction candidate{evidence};
+    if (const auto checked = candidate.checkCurrent(current); !checked) {
+        return std::unexpected{checked.error()};
+    }
+    return candidate;
+}
+
+auto ApprovedTransaction::prepared() const noexcept -> PreparedTransaction
+{
+    return m_evidence.prepared();
+}
+
+auto ApprovedTransaction::evidence() const noexcept -> SimulationEvidence
+{
+    return m_evidence;
+}
+
+auto ApprovedTransaction::checkCurrent(const BlockObservation& current) const noexcept
+    -> std::expected<void, ApprovalError>
+{
+    const auto approvedBlock = m_evidence.block();
+    if (approvedBlock.chainId != current.chainId) {
+        return std::unexpected{ApprovalError::ChainMismatch};
+    }
+    if (approvedBlock != current) {
+        return std::unexpected{ApprovalError::BlockChanged};
+    }
+    return {};
+}
+
 auto deriveSigningDigest(
     const core::UInt256& expectedChainId,
     const transaction::Fields& fields,

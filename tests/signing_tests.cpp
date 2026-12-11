@@ -143,5 +143,88 @@ int main()
         unavailable.calls() != 2) {
         return 8;
     }
+    using signing::ApprovalDecision;
+    using signing::ApprovalError;
+    using signing::ApprovedTransaction;
+    using signing::SimulationEvidence;
+    using signing::SimulationOutcome;
+
+    static_assert(!std::is_default_constructible_v<SimulationEvidence>);
+    static_assert(!std::is_default_constructible_v<ApprovedTransaction>);
+    static_assert(!std::is_copy_assignable_v<ApprovedTransaction>);
+    const signing::BlockObservation block{
+        .chainId = *chain, .number = 42, .hash = Hash256{expected}};
+    auto wrongBlock = block;
+    wrongBlock.chainId = *wrongChain;
+    const auto wrongSimulation = SimulationEvidence::record(
+        *captured, wrongBlock, SimulationOutcome::Succeeded);
+    const auto reverted = SimulationEvidence::record(
+        *captured, block, SimulationOutcome::Reverted);
+    const auto unknown = SimulationEvidence::record(
+        *captured, block, SimulationOutcome::Unknown);
+    if (wrongSimulation || wrongSimulation.error() != ApprovalError::ChainMismatch ||
+        reverted || reverted.error() != ApprovalError::SimulationUnsuccessful ||
+        unknown || unknown.error() != ApprovalError::SimulationUnsuccessful) {
+        return 9;
+    }
+    const auto evidence = SimulationEvidence::record(
+        *captured, block, SimulationOutcome::Succeeded);
+    if (!evidence || !evidence->prepared().sameCapture(copied) || evidence->block() != block) {
+        return 10;
+    }
+    const auto approved = ApprovedTransaction::approve(
+        copied, *evidence, block, ApprovalDecision::Approve);
+    if (!approved || !approved->prepared().sameCapture(*captured) ||
+        !approved->checkCurrent(block)) {
+        return 11;
+    }
+    for (const auto decision : {ApprovalDecision::Reject, ApprovalDecision::Undecided}) {
+        const auto denied = ApprovedTransaction::approve(copied, *evidence, block, decision);
+        if (denied || denied.error() != ApprovalError::NotApproved) {
+            return 12;
+        }
+    }
+    const auto different = signing::PreparedTransaction::capture(*chain, fields, signer, provider);
+    if (!different || different->signingDigest().value != captured->signingDigest().value ||
+        different->sameCapture(*captured)) {
+        return 13;
+    }
+    const auto substituted = ApprovedTransaction::approve(
+        *different, *evidence, block, ApprovalDecision::Approve);
+    if (substituted || substituted.error() != ApprovalError::SnapshotMismatch) {
+        return 14;
+    }
+    const auto wrongChainApproval = ApprovedTransaction::approve(
+        copied, *evidence, wrongBlock, ApprovalDecision::Approve);
+    if (wrongChainApproval || wrongChainApproval.error() != ApprovalError::ChainMismatch) {
+        return 15;
+    }
+    auto nextBlock = block;
+    ++nextBlock.number;
+    auto reorg = block;
+    reorg.hash = Hash256{Hash256::Bytes{}};
+    for (const auto& changed : {nextBlock, reorg}) {
+        const auto stale = ApprovedTransaction::approve(
+            copied, *evidence, changed, ApprovalDecision::Approve);
+        const auto current = approved->checkCurrent(changed);
+        if (stale || stale.error() != ApprovalError::BlockChanged ||
+            current || current.error() != ApprovalError::BlockChanged) {
+            return 16;
+        }
+    }
+    const auto recaptured = signing::PreparedTransaction::capture(*chain, fields, signer, provider);
+    const auto otherEvidence = SimulationEvidence::record(
+        *different, block, SimulationOutcome::Succeeded);
+    if (!recaptured || !otherEvidence || recaptured->preimage() != different->preimage() ||
+        recaptured->sameCapture(*different)) {
+        return 17;
+    }
+    const auto repeated = ApprovedTransaction::approve(
+        *recaptured, *otherEvidence, block, ApprovalDecision::Approve);
+    const auto wrongCurrent = approved->checkCurrent(wrongBlock);
+    if (repeated || repeated.error() != ApprovalError::SnapshotMismatch ||
+        wrongCurrent || wrongCurrent.error() != ApprovalError::ChainMismatch) {
+        return 18;
+    }
     return 0;
 }

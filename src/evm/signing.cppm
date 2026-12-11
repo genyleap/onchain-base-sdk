@@ -1,5 +1,6 @@
 module;
 
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <variant>
@@ -52,6 +53,9 @@ public:
     /** @brief Return an independent owning copy of the canonical unsigned bytes. */
     [[nodiscard]] auto preimage() const -> transaction::Preimage;
 
+    /** @brief True only for handles to the same immutable capture, including copies. */
+    [[nodiscard]] auto sameCapture(const PreparedTransaction& other) const noexcept -> bool;
+
 private:
     struct State final {
         core::UInt256 chainId;
@@ -63,6 +67,75 @@ private:
     explicit PreparedTransaction(std::shared_ptr<const State> state) noexcept;
 
     std::shared_ptr<const State> m_state;
+};
+
+/** @brief Caller-observed block identity; not independent proof of canonicality. */
+struct BlockObservation final {
+    core::UInt256 chainId;
+    std::uint64_t number{};
+    core::Hash256 hash;
+
+    [[nodiscard]] auto operator==(const BlockObservation&) const noexcept -> bool = default;
+};
+
+enum class SimulationOutcome { Unknown, Succeeded, Reverted };
+
+enum class ApprovalDecision { Undecided, Approve, Reject };
+
+/** @brief Rejected evidence, approval, or subsequent block observation. */
+enum class ApprovalError {
+    ChainMismatch,
+    SimulationUnsuccessful,
+    SnapshotMismatch,
+    NotApproved,
+    BlockChanged
+};
+
+/**
+ * @brief Caller-attested successful simulation bound to one exact immutable capture and block.
+ * @note Recording does not run a simulation or independently verify provider evidence.
+ */
+class SimulationEvidence final {
+public:
+    [[nodiscard]] static auto record(
+        const PreparedTransaction& prepared,
+        const BlockObservation& block,
+        SimulationOutcome outcome) noexcept -> std::expected<SimulationEvidence, ApprovalError>;
+
+    [[nodiscard]] auto prepared() const noexcept -> PreparedTransaction;
+    [[nodiscard]] auto block() const noexcept -> BlockObservation;
+
+private:
+    SimulationEvidence(const PreparedTransaction& prepared, const BlockObservation& block) noexcept;
+
+    PreparedTransaction m_prepared;
+    BlockObservation m_block;
+};
+
+/**
+ * @brief Explicit caller approval of the same successful simulation capture at the same block.
+ * @note No signing or submission. Caller must authenticate observations and approval input.
+ * A changed block requires fresh simulation and approval, even if only its height changed.
+ */
+class ApprovedTransaction final {
+public:
+    [[nodiscard]] static auto approve(
+        const PreparedTransaction& prepared,
+        const SimulationEvidence& evidence,
+        const BlockObservation& current,
+        ApprovalDecision decision) noexcept -> std::expected<ApprovedTransaction, ApprovalError>;
+
+    [[nodiscard]] auto prepared() const noexcept -> PreparedTransaction;
+    [[nodiscard]] auto evidence() const noexcept -> SimulationEvidence;
+
+    /** @brief Compare a newly supplied observation with the approved block, fail closed. */
+    [[nodiscard]] auto checkCurrent(const BlockObservation& current) const noexcept
+        -> std::expected<void, ApprovalError>;
+
+private:
+    explicit ApprovedTransaction(const SimulationEvidence& evidence) noexcept;
+
+    SimulationEvidence m_evidence;
 };
 
 /**
