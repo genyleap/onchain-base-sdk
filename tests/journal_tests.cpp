@@ -96,6 +96,104 @@ auto record(
     return decoded ? std::optional{*decoded} : std::nullopt;
 }
 
+// Fixed v1 interoperability fixture. The expected bytes and filename are
+// independent of the production serializer and native backend.
+int verifyPortableFormat(
+    FileJournal& journal,
+    const fs::path& directory,
+    const UInt256& chain,
+    const Address& sender,
+    const Checksum& checksum)
+{
+    const auto original = record(chain, sender, 11, 0x77, checksum);
+    const auto otherChain = UInt256::fromQuantity("0x14a35");
+    const auto otherSender = Address::fromHex("0x2222222222222222222222222222222222222222");
+    if (!original || !otherChain || !otherSender) {
+        return 30;
+    }
+    const auto chainRecord = record(*otherChain, sender, 11, 0x78, checksum);
+    const auto senderRecord = record(chain, *otherSender, 11, 0x79, checksum);
+    if (!chainRecord || !senderRecord || !journal.reserve(*original) ||
+        !journal.reserve(*chainRecord) || !journal.reserve(*senderRecord)) {
+        return 31;
+    }
+
+    constexpr std::string_view prefix{
+        "v1-0000000000000000000000000000000000000000000000000000000000014a34-"};
+    constexpr std::string_view senderName{"1111111111111111111111111111111111111111"};
+    constexpr std::string_view nonceName{"-000000000000000b"};
+    const auto path =
+        directory / (std::string{prefix} + std::string{senderName} + std::string{nonceName});
+    std::array<std::uint8_t, 129> expected{};
+    expected[0] = 0x4f;
+    expected[1] = 0x42;
+    expected[2] = 0x54;
+    expected[3] = 0x58;
+    expected[4] = 1;
+    expected[34] = 1;
+    expected[35] = 0x4a;
+    expected[36] = 0x34;
+    std::fill_n(expected.begin() + 37, 20, std::uint8_t{0x11});
+    expected[64] = 11;
+    expected[96] = 0x77;
+    constexpr std::array<std::uint8_t, 32> digest{
+        0x33, 0x42, 0x55, 0x12, 0x35, 0x11, 0x11, 0x11,
+        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+        0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    std::ranges::copy(digest, expected.begin() + 97);
+    {
+        std::ifstream input{path, std::ios::binary};
+        std::array<std::uint8_t, 129> actual{};
+        input.read(
+            reinterpret_cast<char*>(actual.data()), static_cast<std::streamsize>(actual.size()));
+        if (!input || actual != expected || input.peek() != std::char_traits<char>::eof()) {
+            return 32;
+        }
+    }
+    const auto chainLoaded = journal.load(*otherChain, sender, 11);
+    const auto senderLoaded = journal.load(chain, *otherSender, 11);
+    if (!chainLoaded || !*chainLoaded || (**chainLoaded).identity() != chainRecord->identity() ||
+        !senderLoaded || !*senderLoaded || (**senderLoaded).identity() != senderRecord->identity()) {
+        return 33;
+    }
+
+    // A valid record stored under another identity is not a valid reservation.
+    // These writes are deliberately confined to disposable test fixtures.
+    const auto wrongPath = directory /
+                           (std::string{prefix} + "2222222222222222222222222222222222222222" +
+                            std::string{nonceName});
+    {
+        std::ofstream output{wrongPath, std::ios::binary | std::ios::trunc};
+        output.write(
+            reinterpret_cast<const char*>(expected.data()),
+            static_cast<std::streamsize>(expected.size()));
+        output.close();
+        if (!output) {
+            return 34;
+        }
+    }
+    const auto wrong = journal.load(chain, *otherSender, 11);
+    const auto blocked = journal.reserve(*senderRecord);
+    if (wrong || wrong.error() != JournalError::InvalidRecord || blocked ||
+        blocked.error() != JournalError::AlreadyReserved) {
+        return 35;
+    }
+    {
+        std::ofstream output{path, std::ios::binary | std::ios::app};
+        output.put('\0');
+        output.close();
+        if (!output) {
+            return 36;
+        }
+    }
+    const auto trailing = journal.load(chain, sender, 11);
+    if (trailing || trailing.error() != JournalError::InvalidRecord) {
+        return 37;
+    }
+    return 0;
+}
+
 #if defined(_WIN32)
 
 auto utf8Path(const fs::path& path) -> std::string
@@ -380,7 +478,7 @@ int main()
         blocked.error() != JournalError::AlreadyReserved) {
         return 20;
     }
-    return 0;
+    return verifyPortableFormat(**opened, directory, *chain, *sender, checksum);
 }
 
 #else
@@ -529,7 +627,7 @@ int wmain(int argc, wchar_t** argv)
         blocked.error() != JournalError::AlreadyReserved) {
         return 22;
     }
-    return 0;
+    return verifyPortableFormat(**opened, directory, *chain, *sender, checksum);
 }
 
 #endif
