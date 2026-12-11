@@ -194,12 +194,17 @@ if(ONCHAIN_ENABLE_JOURNAL)
         CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
         EXPORT_NAME Journal)
     target_sources(onchain_journal
-        PUBLIC FILE_SET CXX_MODULES FILES src/evm/journal.cppm
-        PRIVATE src/evm/journal.cpp)
+        PUBLIC FILE_SET CXX_MODULES FILES src/evm/journal/journal.cppm
+        PRIVATE FILE_SET journal_private_modules TYPE CXX_MODULES
+            FILES src/evm/journal/journal_backend.cppm
+        PRIVATE src/evm/journal/journal.cpp)
     target_link_libraries(onchain_journal PUBLIC OnchainBaseSdk::TransactionSigning
         OnchainBaseSdk::Core OnchainBaseSdk::Crypto)
     if(WIN32)
+        target_sources(onchain_journal PRIVATE src/evm/journal/platform/windows.cpp)
         target_link_libraries(onchain_journal PRIVATE advapi32)
+    elseif(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
+        target_sources(onchain_journal PRIVATE src/evm/journal/platform/posix.cpp)
     endif()
     target_compile_options(onchain_journal PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()

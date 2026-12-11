@@ -429,7 +429,7 @@
       "src/transport/websocket.cpp"
     ],
     "onchain_journal": [
-      "src/evm/journal.cpp"
+      "src/evm/journal/journal.cpp"
     ],
     "onchain_events": [
       "src/evm/events.cpp"
@@ -473,5 +473,29 @@
     "journal_rpc": [
       "onchain_journal_rpc_tests"
     ]
+  },
+  "platform_implementation_units": {
+    "onchain_journal": {
+      "Linux": [
+        "src/evm/journal/platform/posix.cpp"
+      ],
+      "Darwin": [
+        "src/evm/journal/platform/posix.cpp"
+      ],
+      "Windows": [
+        "src/evm/journal/platform/windows.cpp"
+      ]
+    }
+  },
+  "private_partitions": {
+    "onchain.evm.transaction.journal:backend": {
+      "target": "onchain_journal",
+      "source": "src/evm/journal/journal_backend.cppm",
+      "importers": [
+        "src/evm/journal/journal.cpp",
+        "src/evm/journal/platform/posix.cpp",
+        "src/evm/journal/platform/windows.cpp"
+      ]
+    }
   }
 }

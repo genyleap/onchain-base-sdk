@@ -111,13 +111,15 @@ bool createDirectory(const fs::path& path, bool shared = false)
     if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) {
         return false;
     }
+
     struct TokenBuffer {
         TOKEN_USER user{};
         std::array<std::byte, SECURITY_MAX_SID_SIZE> sid{};
     } buffer;
+
     DWORD size{};
-    const auto read = ::GetTokenInformation(
-        token, TokenUser, &buffer, static_cast<DWORD>(sizeof(buffer)), &size);
+    const auto read =
+        ::GetTokenInformation(token, TokenUser, &buffer, static_cast<DWORD>(sizeof(buffer)), &size);
     static_cast<void>(::CloseHandle(token));
     if (!read) {
         return false;
@@ -128,8 +130,7 @@ bool createDirectory(const fs::path& path, bool shared = false)
     }
     const std::wstring sid{rawSid};
     static_cast<void>(::LocalFree(rawSid));
-    const auto sddl = L"O:" + sid + L"D:P(A;;FA;;;" + sid + L")" +
-                      (shared ? L"(A;;FR;;;WD)" : L"");
+    const auto sddl = L"O:" + sid + L"D:P(A;;FA;;;" + sid + L")" + (shared ? L"(A;;FR;;;WD)" : L"");
     PSECURITY_DESCRIPTOR descriptor{};
     if (!::ConvertStringSecurityDescriptorToSecurityDescriptorW(
             sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) {
@@ -164,8 +165,8 @@ public:
     bool start(const fs::path& directory, std::wstring_view mode)
     {
         std::array<wchar_t, 32768> executable{};
-        const auto length = ::GetModuleFileNameW(
-            nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+        const auto length =
+            ::GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
         if (length == 0 || length >= executable.size()) {
             return false;
         }
@@ -173,8 +174,17 @@ public:
                        directory.native() + L"\" " + std::wstring{mode};
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
-        return ::CreateProcessW(executable.data(), command.data(), nullptr, nullptr, FALSE,
-                                CREATE_SUSPENDED, nullptr, nullptr, &startup, &m_info) != 0;
+        return ::CreateProcessW(
+                   executable.data(),
+                   command.data(),
+                   nullptr,
+                   nullptr,
+                   FALSE,
+                   CREATE_SUSPENDED,
+                   nullptr,
+                   nullptr,
+                   &startup,
+                   &m_info) != 0;
     }
 
     bool resume() const noexcept
@@ -290,8 +300,8 @@ int main()
     }
     // The compatibility class must read the exact same on-disk format.
 #if defined(__linux__)
-    const auto legacy = onchain::evm::transaction::journal::LinuxJournal::open(
-        directory.string(), checksum);
+    const auto legacy =
+        onchain::evm::transaction::journal::LinuxJournal::open(directory.string(), checksum);
     if (!legacy) {
         return 21;
     }
@@ -419,8 +429,8 @@ int wmain(int argc, wchar_t** argv)
     fs::path root;
     for (unsigned attempt{}; attempt < 16; ++attempt) {
         auto candidate = fs::temp_directory_path() /
-                         (L"onchain-journal-" + std::to_wstring(::GetCurrentProcessId()) +
-                          L"-" + std::to_wstring(attempt));
+                         (L"onchain-journal-" + std::to_wstring(::GetCurrentProcessId()) + L"-" +
+                          std::to_wstring(attempt));
         if (createDirectory(candidate)) {
             root = std::move(candidate);
             break;
@@ -476,8 +486,8 @@ int wmain(int argc, wchar_t** argv)
 
     Child left;
     Child right;
-    if (!left.start(directory, L"left") || !right.start(directory, L"right") ||
-        !left.resume() || !right.resume()) {
+    if (!left.start(directory, L"left") || !right.start(directory, L"right") || !left.resume() ||
+        !right.resume()) {
         return 15;
     }
     const auto leftResult = left.result();

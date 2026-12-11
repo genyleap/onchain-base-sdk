@@ -80,3 +80,77 @@ with tempfile.TemporaryDirectory() as directory:
     else:
         raise SystemExit("Synthetic target hid an unexpected dependency")
 print("Generated standard-library leaf normalization and rejection verified.")
+
+# A private implementation partition is visible only to its declared source owners.
+with tempfile.TemporaryDirectory() as directory:
+    fixture = Path(directory)
+    partition = "onchain.journal:backend"
+    private = {partition: {"target": "journal", "source": "backend.cppm",
+                           "importers": ["journal.cpp", "platform/posix.cpp",
+                                         "platform/windows.cpp"]}}
+    implementations = {"journal": ["journal.cpp", "platform/posix.cpp"]}
+    mapping = {"journal": "onchain.journal"}
+    base = fixture / "CMakeFiles/journal.dir"
+
+    def ddi(source, provides=(), requires=(), interface=True):
+        path = base / (source + ".o.ddi")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "version": 1, "revision": 0, "rules": [{
+                "provides": [{"logical-name": name, "is-interface": interface}
+                             for name in provides],
+                "requires": [{"logical-name": name} for name in requires],
+            }]}), encoding="utf-8")
+        return path
+
+    ddi("journal.cppm", ["onchain.journal"])
+    ddi("backend.cppm", [partition], interface=False)
+    ddi("journal.cpp", requires=["onchain.journal", partition])
+    ddi("platform/posix.cpp", requires=["onchain.journal", partition])
+    expected = {"onchain.journal": set()}
+    if checker.scanner_graph(fixture, mapping, implementations, private) != expected:
+        raise SystemExit("Private partition normalization failed")
+
+    def reject(message):
+        try:
+            checker.scanner_graph(fixture, mapping, implementations, private)
+        except ValueError as error:
+            if message not in str(error):
+                raise
+        else:
+            raise SystemExit("Accepted invalid private partition or platform graph")
+
+    wrong = ddi("platform/windows.cpp", requires=["onchain.journal", partition])
+    reject("Unexpected module owner")
+    wrong.unlink()
+    ddi("journal.cppm", ["onchain.journal"], [partition])
+    reject("Forbidden private partition import")
+    ddi("journal.cppm", ["onchain.journal"])
+    ddi("backend.cppm", [partition], interface=True)
+    reject("Unexpected private partition provider")
+    ddi("backend.cppm", [partition], interface=False)
+    ddi("journal.cpp", requires=["onchain.journal"])
+    reject("Missing private partition import")
+    ddi("journal.cpp", requires=["onchain.journal", partition])
+    (base / "backend.cppm.o.ddi").unlink()
+    reject("Missing private partition scan")
+print("Private partition isolation and exclusive platform implementation verified.")
+
+with tempfile.TemporaryDirectory() as directory:
+    fixture = Path(directory)
+    system_file = fixture / "CMakeFiles/4.5.1/CMakeSystem.cmake"
+    system_file.parent.mkdir(parents=True)
+    system_file.write_text('set(CMAKE_HOST_SYSTEM_NAME "Linux")\n'
+                           'set(CMAKE_SYSTEM_NAME "Windows")\n', encoding="utf-8")
+    if checker.configured_system(fixture) != "Windows":
+        raise SystemExit("Platform selection must use the configured target, not the host")
+    other = fixture / "CMakeFiles/4.6.0/CMakeSystem.cmake"
+    other.parent.mkdir(parents=True)
+    other.write_text('set(CMAKE_SYSTEM_NAME "Darwin")\n', encoding="utf-8")
+    try:
+        checker.configured_system(fixture)
+    except ValueError:
+        pass
+    else:
+        raise SystemExit("Ambiguous configured target system was accepted")
+print("Configured target OS selection verified independently of the host.")

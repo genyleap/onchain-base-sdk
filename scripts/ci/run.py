@@ -72,7 +72,11 @@ def journal_diagnostics(work, compiler, sanitizers=True):
     build_and_test(build, env)
     run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
         "--config", "Debug", "--profile", "journal")
+    run(sys.executable, "scripts/check-architecture.py", "architecture.json")
+    run(sys.executable, "tests/architecture_negative.py", build, "--profile", "journal")
     run("cmake", "--install", build, "--prefix", prefix)
+    if list(prefix.rglob("journal_backend.cppm")):
+        raise SystemExit("Private journal partition escaped into the installed package")
     configure(ROOT / "tests/consumer/journal", work / "journal-consumer", compiler,
               f"-DCMAKE_PREFIX_PATH={prefix}")
     build_and_test(work / "journal-consumer", env)

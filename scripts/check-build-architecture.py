@@ -3,6 +3,7 @@
 """Check scoped CMake codemodel and P1689 compiler dependency scan evidence."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 
@@ -83,7 +84,8 @@ def codemodel_graph(build, allowed, config, disabled=()):
     return graph
 
 
-def scanner_graph(build, mapping, implementation_units):
+def scanner_graph(build, mapping, implementation_units, private_partitions=None):
+    private_partitions = private_partitions or {}
     graph = {}
     for target, expected_owner in mapping.items():
         # CMake/Ninja scan data layout; scope to each named target only.
@@ -93,6 +95,9 @@ def scanner_graph(build, mapping, implementation_units):
         found = False
         interface_found = False
         observed_implementations = set()
+        observed_partitions = set()
+        partitions = {name: item for name, item in private_partitions.items()
+                      if item['target'] == target}
         for path in scans:
             data = read(path)
             # GCC emits version 0/revision 0; Clang emits version 1/revision 0.
@@ -107,6 +112,30 @@ def scanner_graph(build, mapping, implementation_units):
                     f"Unsupported P1689 scan (version={version}, revision={revision}): {path}")
             for rule in data["rules"]:
                 provides = {v["logical-name"] for v in rule.get("provides", [])}
+                relative = path.relative_to(build / "CMakeFiles" / f"{target}.dir").as_posix()
+                source = relative.removesuffix(".o.ddi").removesuffix(".obj.ddi")
+                dependencies = {v["logical-name"] for v in rule.get("requires", [])}
+                for dependency in dependencies & private_partitions.keys():
+                    if (dependency not in partitions
+                            or source not in partitions[dependency]["importers"]):
+                        raise ValueError(f"Forbidden private partition import: {path} -> {dependency}")
+                expected_partitions = {name for name, item in partitions.items()
+                                       if source in item["importers"]}
+                if not expected_partitions <= dependencies:
+                    raise ValueError(f"Missing private partition import: {path}")
+                dependencies -= partitions.keys()
+                provided_partition = provides & partitions.keys()
+                if provided_partition:
+                    if len(provides) != 1:
+                        raise ValueError(f"Ambiguous private partition provider: {path}")
+                    name = next(iter(provided_partition))
+                    if (source != partitions[name]["source"] or name in observed_partitions
+                            or any(v.get("is-interface") is not False for v in rule.get("provides", []))):
+                        raise ValueError(f"Unexpected private partition provider: {path}")
+                    observed_partitions.add(name)
+                    graph.setdefault(expected_owner, set()).update(dependencies)
+                    found = True
+                    continue
                 if expected_owner.startswith("@"):
                     if provides:
                         raise ValueError(f"Unexpected module provider in consumer: {path}")
@@ -122,7 +151,6 @@ def scanner_graph(build, mapping, implementation_units):
                     matches = [unit for unit in units
                                if path.relative_to(build / "CMakeFiles" / f"{target}.dir").as_posix()
                                in (unit + ".o.ddi", unit + ".obj.ddi")]
-                    dependencies = {v["logical-name"] for v in rule.get("requires", [])}
                     if provides or len(matches) != 1 or expected_owner not in dependencies:
                         raise ValueError(f"Unexpected module owner in {path}: {provides}")
                     observed_implementations.add(matches[0])
@@ -131,15 +159,26 @@ def scanner_graph(build, mapping, implementation_units):
                     found = True
                     continue
                 found = True
-                dependencies = {v["logical-name"] for v in rule.get("requires", [])}
                 graph.setdefault(expected_owner, set()).update(dependencies)
         if not found:
             raise ValueError(f"No scanner rules for {target}")
         if not expected_owner.startswith("@") and not interface_found:
             raise ValueError(f"No interface provider for {target}")
+        if observed_partitions != set(partitions):
+            raise ValueError(f"Missing private partition scan for {target}")
         if observed_implementations != set(implementation_units.get(target, [])):
             raise ValueError(f"Missing implementation scan for {target}")
     return graph
+
+
+def configured_system(build):
+    systems = set()
+    for path in (build / "CMakeFiles").glob("*/CMakeSystem.cmake"):
+        systems.update(re.findall(r'^set\(CMAKE_SYSTEM_NAME "([^"]+)"\)$',
+                                  path.read_text(encoding="utf-8"), re.M))
+    if len(systems) != 1:
+        raise ValueError("Missing or ambiguous configured target system")
+    return next(iter(systems))
 
 
 def verify(build, manifest, config, selected_profiles=()):
@@ -161,8 +200,25 @@ def verify(build, manifest, config, selected_profiles=()):
         del targets[target]
         del modules[mapping.pop(target)]
         implementations.pop(target, None)
+    conditional = manifest.get("platform_implementation_units", {})
+    for target, choices in conditional.items():
+        if target not in manifest["targets"]:
+            raise ValueError(f"Unknown platform implementation owner: {target}")
+        if target not in targets:
+            continue
+        system = configured_system(build)
+        if system not in choices:
+            raise ValueError(f"No implementation policy for {target} on {system}")
+        implementations[target] = implementations.get(target, []) + choices[system]
+    partitions = manifest.get("private_partitions", {})
+    for name, item in partitions.items():
+        if (item["target"] not in manifest["scanner_targets"]
+                or name.split(":", 1)[0] != manifest["scanner_targets"][item["target"]]):
+            raise ValueError(f"Invalid private partition owner: {name}")
     actual_targets = codemodel_graph(build, targets, config, disabled)
-    actual_modules = scanner_graph(build, mapping, implementations)
+    actual_modules = scanner_graph(build, mapping, implementations,
+                                  {name: item for name, item in partitions.items()
+                                   if item["target"] in targets})
     errors = compare(actual_targets, targets, "codemodel")
     errors.extend(compare(actual_modules, modules, "compiler scan"))
     for name, deps in sorted(actual_targets.items()):

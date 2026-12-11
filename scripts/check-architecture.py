@@ -43,6 +43,8 @@ def inspect(root, manifest):
     prefix = manifest["prefix"]
     graph = {name: set() for name in allowed}
     found = set()
+    partitions = manifest.get("private_partitions", {})
+    partition_sources = set()
     errors = []
     files = sorted({p for glob in manifest["sources"] for p in root.glob(glob)})
     if not files:
@@ -54,15 +56,34 @@ def inspect(root, manifest):
             errors.append(f"missing named module: {path}")
             continue
         owner = owner_match.group(1)
+        relative = path.relative_to(root).as_posix()
+        primary = owner.split(":", 1)[0]
+        if owner in partitions:
+            if relative != partitions[owner]["source"] or re.search(
+                    r"(?m)^\s*export\s+module\s+", code):
+                errors.append(f"invalid private partition provider: {relative}")
+            partition_sources.add(owner)
+            owner = primary
+        else:
+            found.add(owner)
         if owner not in allowed:
             errors.append(f"unknown owner: {owner}")
             continue
-        found.add(owner)
         for dep in IMPORT.findall(code):
-            if dep.startswith(prefix):
+            resolved = primary + dep if dep.startswith(":") else dep
+            if resolved in partitions:
+                if (primary != resolved.split(":", 1)[0]
+                        or relative not in partitions[resolved]["importers"]
+                        or re.search(r"(?m)^\s*export\s+import\s+" + re.escape(dep) + r"\s*;", code)):
+                    errors.append(f"forbidden private partition import: {relative} -> {resolved}")
+                continue
+            if dep.startswith(":"):
+                errors.append(f"unknown partition import: {relative} -> {dep}")
+            elif dep.startswith(prefix):
                 graph[owner].add(dep)
                 if dep not in allowed:
                     errors.append(f"unknown dependency: {dep}")
+    errors.extend(f"missing private partition: {name}" for name in sorted(set(partitions) - partition_sources))
     errors.extend(f"missing source owner: {name}" for name in sorted(set(allowed) - found))
     for owner, deps in allowed.items():
         errors.extend(f"unknown allowed dependency: {owner} -> {dep}" for dep in deps if dep not in allowed)
