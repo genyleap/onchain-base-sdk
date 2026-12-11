@@ -9,6 +9,9 @@
     "onchain.encoding.rlp": [],
     "onchain.encoding.abi": [
       "onchain.core"
+    ],
+    "onchain.encoding.abi.aggregate": [
+      "onchain.encoding.abi"
     ]
   },
   "targets": {
@@ -26,6 +29,15 @@
     "onchain_abi_tests": [
       "onchain_abi",
       "onchain_core"
+    ],
+    "onchain_abi_aggregate": [
+      "onchain_abi",
+      "onchain_core"
+    ],
+    "onchain_abi_aggregate_tests": [
+      "onchain_abi_aggregate",
+      "onchain_abi",
+      "onchain_core"
     ]
   },
   "scanner_targets": {
@@ -34,7 +46,9 @@
     "onchain_rlp": "onchain.encoding.rlp",
     "onchain_rlp_tests": "@rlp_consumer",
     "onchain_abi": "onchain.encoding.abi",
-    "onchain_abi_tests": "@abi_consumer"
+    "onchain_abi_tests": "@abi_consumer",
+    "onchain_abi_aggregate": "onchain.encoding.abi.aggregate",
+    "onchain_abi_aggregate_tests": "@aggregate_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -44,6 +58,11 @@
       "onchain.encoding.rlp"
     ],
     "@abi_consumer": [
+      "onchain.encoding.abi",
+      "onchain.core"
+    ],
+    "@aggregate_consumer": [
+      "onchain.encoding.abi.aggregate",
       "onchain.encoding.abi",
       "onchain.core"
     ]
@@ -57,6 +76,9 @@
     ],
     "onchain_abi": [
       "src/encoding/abi.cpp"
+    ],
+    "onchain_abi_aggregate": [
+      "src/encoding/abi_aggregate.cpp"
     ]
   }
 }

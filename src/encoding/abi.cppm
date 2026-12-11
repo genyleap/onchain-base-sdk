@@ -89,6 +89,9 @@ struct ScalarType final {
     std::uint16_t width{};
 };
 
+/** @brief Validate the kind/width combination without inspecting a value. */
+[[nodiscard]] bool isValidScalarType(ScalarType type) noexcept;
+
 /** @brief Exact sign-extended 256-bit two's-complement representation. */
 struct SignedWord final {
     Word bytes{};

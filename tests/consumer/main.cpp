@@ -6,6 +6,7 @@
 import onchain.core;
 import onchain.encoding.rlp;
 import onchain.encoding.abi;
+import onchain.encoding.abi.aggregate;
 
 int main()
 {
@@ -58,5 +59,25 @@ int main()
         return 1;
     }
     const auto scalarDecoded = abi::decodeScalars(scalarTypes, *scalarWire);
-    return scalarDecoded && *scalarDecoded == scalarValues ? 0 : 1;
+    if (!scalarDecoded || *scalarDecoded != scalarValues) {
+        return 1;
+    }
+
+    namespace aggregate = onchain::encoding::abi::aggregate;
+
+    const aggregate::Schema schema{
+        .kind = aggregate::Kind::Tuple,
+        .children = {
+            {.kind = aggregate::Kind::DynamicArray,
+             .children = {{.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::Unsigned, 16}}}},
+            {.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::String, 0}}}};
+    const aggregate::Node aggregateValue{aggregate::Node::Children{
+        aggregate::Node{aggregate::Node::Children{aggregate::Node{abi::ScalarValue{*value}}}},
+        aggregate::Node{abi::ScalarValue{std::string{"Base"}}}}};
+    const auto aggregateWire = aggregate::encode(schema, aggregateValue);
+    if (!aggregateWire) {
+        return 1;
+    }
+    const auto aggregateDecoded = aggregate::decode(schema, *aggregateWire);
+    return aggregateDecoded && *aggregateDecoded == aggregateValue ? 0 : 1;
 }

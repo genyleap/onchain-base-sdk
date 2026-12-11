@@ -77,12 +77,28 @@ target_sources(onchain_abi
 target_link_libraries(onchain_abi PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_abi PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_abi_aggregate STATIC)
+add_library(OnchainBaseSdk::AbiAggregate ALIAS onchain_abi_aggregate)
+target_compile_features(onchain_abi_aggregate PUBLIC cxx_std_26)
+set_target_properties(onchain_abi_aggregate PROPERTIES
+    CXX_EXTENSIONS OFF
+    CXX_SCAN_FOR_MODULES ON
+    POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME AbiAggregate
+)
+target_sources(onchain_abi_aggregate
+    PUBLIC FILE_SET CXX_MODULES FILES src/encoding/abi_aggregate.cppm
+    PRIVATE src/encoding/abi_aggregate.cpp
+)
+target_link_libraries(onchain_abi_aggregate PUBLIC OnchainBaseSdk::Abi)
+target_compile_options(onchain_abi_aggregate PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -115,6 +131,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_rlp INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_abi PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_abi INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_abi_aggregate PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_abi_aggregate INTERFACE -fsanitize=address,undefined)
 endif()
 
 if(BUILD_TESTING)
@@ -148,6 +166,19 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_abi_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
+    add_executable(onchain_abi_aggregate_tests tests/abi_aggregate_tests.cpp)
+    target_link_libraries(onchain_abi_aggregate_tests PRIVATE OnchainBaseSdk::AbiAggregate OnchainBaseSdk::Abi OnchainBaseSdk::Core)
+    set_target_properties(onchain_abi_aggregate_tests PROPERTIES
+        CXX_EXTENSIONS OFF
+        CXX_SCAN_FOR_MODULES ON
+    )
+    target_compile_options(onchain_abi_aggregate_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_abi_aggregate_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS mixed arrays limits)
+        add_test(NAME abi.aggregate.${case} COMMAND onchain_abi_aggregate_tests ${case})
+    endforeach()
     foreach(case IN ITEMS static dynamic limits widths strings)
         add_test(NAME abi.${case} COMMAND onchain_abi_tests ${case})
     endforeach()

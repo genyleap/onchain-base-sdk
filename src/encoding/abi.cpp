@@ -224,7 +224,7 @@ auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded)
 
 namespace {
 
-[[nodiscard]] auto baseType(ScalarType type) -> std::expected<Type, Error>
+[[nodiscard]] auto baseType(ScalarType type) noexcept -> std::expected<Type, Error>
 {
     switch (type.kind) {
     case ScalarKind::Unsigned:
@@ -437,6 +437,11 @@ namespace {
     return std::unexpected{Error::InvalidType};
 }
 
+}
+
+bool isValidScalarType(ScalarType type) noexcept
+{
+    return baseType(type).has_value();
 }
 
 auto encodeScalars(std::span<const ScalarType> types, std::span<const ScalarValue> values)
