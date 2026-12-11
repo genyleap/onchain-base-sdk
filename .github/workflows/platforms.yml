@@ -82,6 +82,10 @@ jobs:
       if: runner.os == 'macOS'
       shell: bash
       run: python scripts/ci/run.py baseline --work build/ci-platform
+    - name: Verify native journal and installed consumers (macOS candidate)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: python scripts/ci/run.py journal-native --work build/ci-journal-platform
     - name: Build, test, architecture, install and import (Windows candidate)
       if: runner.os == 'Windows'
       shell: cmd

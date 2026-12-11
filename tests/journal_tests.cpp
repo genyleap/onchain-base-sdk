@@ -28,7 +28,7 @@ namespace signing = onchain::evm::transaction::signing;
 using onchain::core::Address;
 using onchain::core::Hash256;
 using onchain::core::UInt256;
-using onchain::evm::transaction::journal::LinuxJournal;
+using onchain::evm::transaction::journal::FileJournal;
 using signing::JournalError;
 using signing::RecoveryRecord;
 
@@ -121,16 +121,16 @@ int main()
     }
     const auto symlink = temporary.path / "alias";
     if (::symlink(directory.c_str(), symlink.c_str()) != 0 ||
-        LinuxJournal::open(symlink.string(), checksum) ||
-        LinuxJournal::open((temporary.path / "missing").string(), checksum)) {
+        FileJournal::open(symlink.string(), checksum) ||
+        FileJournal::open((temporary.path / "missing").string(), checksum)) {
         return 5;
     }
-    if (::chmod(directory.c_str(), 0755) != 0 || LinuxJournal::open(directory.string(), checksum) ||
+    if (::chmod(directory.c_str(), 0755) != 0 || FileJournal::open(directory.string(), checksum) ||
         ::chmod(directory.c_str(), 0700) != 0) {
         return 6;
     }
     {
-        const auto opened = LinuxJournal::open(directory.string(), checksum);
+        const auto opened = FileJournal::open(directory.string(), checksum);
         if (!opened) {
             return 7;
         }
@@ -153,7 +153,7 @@ int main()
     // New process, fresh open and exit without running destructors.
     const auto child = ::fork();
     if (child == 0) {
-        const auto opened = LinuxJournal::open(directory.string(), checksum);
+        const auto opened = FileJournal::open(directory.string(), checksum);
         if (!opened) {
             ::_exit(1);
         }
@@ -166,10 +166,22 @@ int main()
     if (childResult(child) != 0) {
         return 11;
     }
-    const auto opened = LinuxJournal::open(directory.string(), checksum);
+    const auto opened = FileJournal::open(directory.string(), checksum);
     if (!opened) {
         return 12;
     }
+    // The compatibility class must read the exact same on-disk format.
+#if defined(__linux__)
+    const auto legacy = onchain::evm::transaction::journal::LinuxJournal::open(
+        directory.string(), checksum);
+    if (!legacy) {
+        return 21;
+    }
+    const auto legacyLoaded = (*legacy)->load(*chain, *sender, 8);
+    if (!legacyLoaded || !*legacyLoaded || (**legacyLoaded).identity() != second->identity()) {
+        return 22;
+    }
+#endif
     const auto loaded = (*opened)->load(*chain, *sender, 8);
     if (!loaded || !*loaded || (**loaded).identity() != second->identity()) {
         return 13;
@@ -193,7 +205,7 @@ int main()
                 ::_exit(3);
             }
             static_cast<void>(::close(start[0]));
-            const auto journal = LinuxJournal::open(directory.string(), checksum);
+            const auto journal = FileJournal::open(directory.string(), checksum);
             if (!journal) {
                 ::_exit(4);
             }

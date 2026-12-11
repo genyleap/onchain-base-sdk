@@ -41,7 +41,7 @@ namespace tx = onchain::evm::transaction;
 namespace signing = tx::signing;
 namespace simulation = tx::rpc;
 namespace fs = std::filesystem;
-using tx::journal::LinuxJournal;
+using tx::journal::FileJournal;
 namespace client = onchain::rpc::client;
 namespace codec = onchain::rpc::codec;
 namespace transport = onchain::transport;
@@ -238,7 +238,7 @@ int main()
     // SIGKILL after accepted mock dispatch ensures no session/descriptor destructor runs.
     const auto child = ::fork();
     if (child == 0) {
-        const auto journal = LinuxJournal::open(temporary.path.string(), hash);
+        const auto journal = FileJournal::open(temporary.path.string(), hash);
         if (!journal) {
             ::_exit(8);
         }
@@ -267,7 +267,7 @@ int main()
         WTERMSIG(status) != SIGKILL) {
         return 12;
     }
-    const auto reopened = LinuxJournal::open(temporary.path.string(), hash);
+    const auto reopened = FileJournal::open(temporary.path.string(), hash);
     if (!reopened) {
         return 13;
     }

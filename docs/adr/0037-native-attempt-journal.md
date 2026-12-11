@@ -1,0 +1,16 @@
+# ADR-0037 — Native attempt journal boundary and migration
+
+Status: candidate implementation; cross-platform evidence pending.
+Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af (PLT-001–005, SYN-013). Supersedes the platform naming of ADR-0035; preserves the existing reservation contract and v1 wire format.
+
+## Decision
+
+The user requested a platform-neutral journal and prefers bounded preprocessor selection rather than duplicating whole OS files. The public module name is unchanged. New consumers use `FileJournal`, `OnchainBaseSdk::Journal` and `ONCHAIN_ENABLE_JOURNAL`. Native descriptors are hidden by a private owning state. The original LinuxJournal declaration, layout and methods remain available, and the old CMake component and option are mapped on Linux. The archive and internal build-target names become neutral; direct references to the previous archive filename must migrate. This is an additive public API change, not a claim of independent binary ABI comparison.
+
+The shared POSIX implementation resides in journal.cpp; platform conditions are confined to access validation and the final synchronization boundary. Linux retains its existing behavior. macOS requires a local APFS volume, no extended ACL (reject non-null ACLs and retrieval errors other than absent ACL), the same ownership/private mode/link checks, and successful file fsync, directory fsync, F_FULLFSYNC and close. Any uncertain result after exclusive creation is UnknownCommit; no retry or cleanup is introduced. Apple documentation: https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/fcntl.2.html and https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/acl_get_fd.3.html. Actual device/power-loss behavior remains unverified. Caller still protects ancestors, directory identity and storage.
+
+Windows is explicitly rejected for this optional backend until native ACL, reparse-point, exclusive creation, and durable metadata semantics are implemented and verified. A weak standard-stream fallback is not permitted. The SDK baseline and caller-owned AttemptJournal are unaffected. A distinct adapter implementation unit is preferred under PLT-003 if the native code grows substantially; small bounded conditional branches in one implementation are appropriate for shared POSIX behavior.
+
+## Verification
+
+The existing independent process, competing reservation, malformed-record, provider-failure and installed-consumer tests now exercise FileJournal. On Linux the legacy class also reads the same record, and the installed legacy target is checked. CI uses the new option; macOS adds a separate ordinary journal profile and install/import check after baseline qualification. Linux retains sanitizer and journal/RPC restart gates. Local Linux Clang 23.1.6 session 20731912-ea3d-4a32-a444-a0ee117149c9 exited 0: fresh build, CTest 29/29 (including native journal and legacy read), actual architecture profile, install and independent journal consumer 1/1, ordinary consumer isolation 4/4 passed. Initial configure failed because the renamed CTest property referenced the old test name; corrected and rerun. Hosted/macOS/Windows/power-loss qualification and production approval are not claimed.

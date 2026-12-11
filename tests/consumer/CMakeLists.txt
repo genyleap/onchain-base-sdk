@@ -6,7 +6,7 @@ if(TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
    TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak OR
    TARGET OnchainBaseSdk::RpcCodec OR TARGET OnchainBaseSdk::RpcClient OR TARGET OnchainBaseSdk::TransactionRpc OR TARGET Boost::json OR
    TARGET OnchainBaseSdk::Https OR TARGET OnchainBaseSdk::Wss OR TARGET OpenSSL::SSL OR
-   TARGET OnchainBaseSdk::LinuxJournal)
+   TARGET OnchainBaseSdk::LinuxJournal OR TARGET OnchainBaseSdk::Journal)
     message(FATAL_ERROR "Ordinary consumer unexpectedly loaded the experimental provider.")
 endif()
 add_executable(onchain_consumer main.cpp)

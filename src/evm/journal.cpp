@@ -9,10 +9,16 @@ module;
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#if defined(__APPLE__)
+#include <sys/acl.h>
+#include <sys/mount.h>
+#endif
 
 module onchain.evm.transaction.journal;
 
@@ -38,6 +44,10 @@ public:
         if (m_value >= 0) {
             static_cast<void>(::close(m_value));
         }
+    }
+
+    Descriptor(Descriptor&& other) noexcept : m_value{other.release()}
+    {
     }
 
     Descriptor(const Descriptor&) = delete;
@@ -91,12 +101,34 @@ bool sync(int fd) noexcept
     return result == 0;
 }
 
+bool privateAccess(int fd) noexcept
+{
+#if defined(__APPLE__)
+    // Extended ACLs can grant access beyond the POSIX permission bits.
+    // Reject all extended ACLs and non-local/non-APFS storage in this candidate.
+    struct statfs volume {};
+    if (::fstatfs(fd, &volume) != 0 || (volume.f_flags & MNT_LOCAL) == 0 ||
+        std::string_view{volume.f_fstypename} != "apfs") {
+        return false;
+    }
+    const auto acl = ::acl_get_fd_np(fd, ACL_TYPE_EXTENDED);
+    if (acl) {
+        static_cast<void>(::acl_free(acl));
+        return false;
+    }
+    return errno == ENOENT;
+#else
+    static_cast<void>(fd);
+    return true;
+#endif
+}
+
 bool privateDirectory(int fd) noexcept
 {
     struct stat info {};
 
     return ::fstat(fd, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == ::geteuid() &&
-           (info.st_mode & 07777) == 0700;
+           (info.st_mode & 07777) == 0700 && privateAccess(fd);
 }
 
 bool privateRecord(int fd) noexcept
@@ -104,23 +136,10 @@ bool privateRecord(int fd) noexcept
     struct stat info {};
 
     return ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == ::geteuid() &&
-           (info.st_mode & 07777) == 0600 && info.st_nlink == 1;
+           (info.st_mode & 07777) == 0600 && info.st_nlink == 1 && privateAccess(fd);
 }
 
-}
-
-LinuxJournal::LinuxJournal(int directory, const crypto::KeccakProvider& provider) noexcept
-    : m_directory{directory}, m_provider{provider}
-{
-}
-
-LinuxJournal::~LinuxJournal()
-{
-    static_cast<void>(::close(m_directory));
-}
-
-auto LinuxJournal::open(std::string_view directory, const crypto::KeccakProvider& provider)
-    -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
+auto openDirectory(std::string_view directory) -> std::expected<Descriptor, JournalError>
 {
     if (directory.empty() || directory.find('\0') != std::string_view::npos) {
         return std::unexpected{JournalError::Unavailable};
@@ -130,25 +149,25 @@ auto LinuxJournal::open(std::string_view directory, const crypto::KeccakProvider
     if (fd.get() < 0 || !privateDirectory(fd.get())) {
         return std::unexpected{JournalError::Unavailable};
     }
-    // Allocation precedes transfer of ownership, so exceptions cannot leak fd.
-    auto journal = std::unique_ptr<LinuxJournal>{new LinuxJournal{fd.get(), provider}};
-    static_cast<void>(fd.release());
-    return journal;
+    return fd;
 }
 
-auto LinuxJournal::reserve(const RecoveryRecord& record) -> std::expected<void, JournalError>
+auto reserveRecord(
+    int directory,
+    const crypto::KeccakProvider& provider,
+    const RecoveryRecord& record) -> std::expected<void, JournalError>
 {
     const auto identity = record.identity();
     const auto name = keyName(identity.chainId, identity.sender, identity.nonce);
-    const auto encoded = record.encode(m_provider);
+    const auto encoded = record.encode(provider);
     if (!encoded) {
         return std::unexpected{JournalError::InvalidRecord};
     }
-    if (!privateDirectory(m_directory)) {
+    if (!privateDirectory(directory)) {
         return std::unexpected{JournalError::Unavailable};
     }
     Descriptor file{::openat(
-        m_directory, name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)};
+        directory, name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)};
     if (file.get() < 0) {
         return std::unexpected{
             errno == EEXIST ? JournalError::AlreadyReserved : JournalError::Unavailable};
@@ -169,23 +188,31 @@ auto LinuxJournal::reserve(const RecoveryRecord& record) -> std::expected<void, 
         }
         offset += static_cast<std::size_t>(count);
     }
-    if (!sync(file.get()) || ::close(file.release()) != 0 || !sync(m_directory)) {
+#if defined(__APPLE__)
+    // APFS: synchronize directory metadata before requesting device flush.
+    if (!sync(file.get()) || !sync(directory) || ::fcntl(file.get(), F_FULLFSYNC) != 0 ||
+        ::close(file.release()) != 0) {
+#else
+    if (!sync(file.get()) || ::close(file.release()) != 0 || !sync(directory)) {
+#endif
         return std::unexpected{JournalError::UnknownCommit};
     }
     return {};
 }
 
-auto LinuxJournal::load(
+auto loadRecord(
+    int directory,
+    const crypto::KeccakProvider& provider,
     const core::UInt256& chain,
     const core::Address& sender,
-    std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
+    std::uint64_t nonce) -> std::expected<std::optional<RecoveryRecord>, JournalError>
 {
-    if (!privateDirectory(m_directory)) {
+    if (!privateDirectory(directory)) {
         return std::unexpected{JournalError::Unavailable};
     }
     const auto name = keyName(chain, sender, nonce);
     Descriptor file{
-        ::openat(m_directory, name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
+        ::openat(directory, name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
     if (file.get() < 0) {
         if (errno == ENOENT) {
             return std::nullopt;
@@ -213,7 +240,7 @@ auto LinuxJournal::load(
     if (offset != RecoveryRecord::encodedSize) {
         return std::unexpected{JournalError::InvalidRecord};
     }
-    const auto record = RecoveryRecord::decode({bytes.data(), offset}, m_provider);
+    const auto record = RecoveryRecord::decode({bytes.data(), offset}, provider);
     if (!record) {
         return std::unexpected{JournalError::InvalidRecord};
     }
@@ -222,6 +249,78 @@ auto LinuxJournal::load(
         return std::unexpected{JournalError::InvalidRecord};
     }
     return *record;
+}
+
+}
+
+struct FileJournal::State final {
+    Descriptor directory;
+    const crypto::KeccakProvider& provider;
+};
+
+FileJournal::FileJournal(std::unique_ptr<State> state) noexcept : m_state{std::move(state)}
+{
+}
+
+FileJournal::~FileJournal() = default;
+
+auto FileJournal::open(std::string_view directory, const crypto::KeccakProvider& provider)
+    -> std::expected<std::unique_ptr<FileJournal>, JournalError>
+{
+    auto fd = openDirectory(directory);
+    if (!fd) {
+        return std::unexpected{fd.error()};
+    }
+    auto state = std::unique_ptr<State>{new State{std::move(*fd), provider}};
+    return std::unique_ptr<FileJournal>{new FileJournal{std::move(state)}};
+}
+
+auto FileJournal::reserve(const RecoveryRecord& record) -> std::expected<void, JournalError>
+{
+    return reserveRecord(m_state->directory.get(), m_state->provider, record);
+}
+
+auto FileJournal::load(
+    const core::UInt256& chain,
+    const core::Address& sender,
+    std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
+{
+    return loadRecord(m_state->directory.get(), m_state->provider, chain, sender, nonce);
+}
+
+LinuxJournal::LinuxJournal(int directory, const crypto::KeccakProvider& provider) noexcept
+    : m_directory{directory}, m_provider{provider}
+{
+}
+
+LinuxJournal::~LinuxJournal()
+{
+    static_cast<void>(::close(m_directory));
+}
+
+auto LinuxJournal::open(std::string_view directory, const crypto::KeccakProvider& provider)
+    -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
+{
+    auto fd = openDirectory(directory);
+    if (!fd) {
+        return std::unexpected{fd.error()};
+    }
+    auto journal = std::unique_ptr<LinuxJournal>{new LinuxJournal{fd->get(), provider}};
+    static_cast<void>(fd->release());
+    return journal;
+}
+
+auto LinuxJournal::reserve(const RecoveryRecord& record) -> std::expected<void, JournalError>
+{
+    return reserveRecord(m_directory, m_provider, record);
+}
+
+auto LinuxJournal::load(
+    const core::UInt256& chain,
+    const core::Address& sender,
+    std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
+{
+    return loadRecord(m_directory, m_provider, chain, sender, nonce);
 }
 
 }

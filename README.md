@@ -32,7 +32,7 @@ The installed SDK has successfully queried the public Base Sepolia endpoint usin
 
 ## Platform support
 
-The SDK is designed for native cross-platform use, not Linux-only use. Linux x86-64 is the currently verified development baseline; macOS and Windows (x64/arm64) are automatic CI qualification candidates. Other targets and optional components require separate evidence before support is claimed. The opt-in Linux journal is a native implementation of the platform-independent transaction reservation contract; it does not restrict the core SDK to Linux. See [Compatibility](docs/COMPATIBILITY.md) for the platform boundaries.
+The SDK is designed for native cross-platform use, not Linux-only use. Linux x86-64 is the currently verified development baseline; macOS and Windows (x64/arm64) are automatic CI qualification candidates. Other targets and optional components require separate evidence before support is claimed. The opt-in native `FileJournal` (`OnchainBaseSdk::Journal`) implements the platform-independent transaction reservation contract; Linux is the established backend and macOS is a candidate. Other platforms may supply their own `AttemptJournal` until native storage is qualified. See [Compatibility](docs/COMPATIBILITY.md) for the platform boundaries.
 
 ## Development
 

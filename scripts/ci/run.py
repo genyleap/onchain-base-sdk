@@ -63,12 +63,12 @@ def baseline(work, compiler):
     build_and_test(consumer)
 
 
-def journal_diagnostics(work, compiler):
+def journal_diagnostics(work, compiler, sanitizers=True):
     build, prefix = work / "sdk", work / "prefix"
-    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
-               UBSAN_OPTIONS="halt_on_error=1")
-    configure(ROOT, build, compiler, "-DONCHAIN_ENABLE_LINUX_JOURNAL=ON",
-              "-DONCHAIN_ENABLE_SANITIZERS=ON")
+    env = (dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
+                UBSAN_OPTIONS="halt_on_error=1") if sanitizers else None)
+    configure(ROOT, build, compiler, "-DONCHAIN_ENABLE_JOURNAL=ON",
+              f"-DONCHAIN_ENABLE_SANITIZERS={'ON' if sanitizers else 'OFF'}")
     build_and_test(build, env)
     run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
         "--config", "Debug", "--profile", "journal")
@@ -87,7 +87,7 @@ def journal_rpc_diagnostics(work, compiler, boost_prefix):
     build, prefix = work / "sdk", work / "prefix"
     env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
                UBSAN_OPTIONS="halt_on_error=1")
-    configure(ROOT, build, compiler, "-DONCHAIN_ENABLE_LINUX_JOURNAL=ON",
+    configure(ROOT, build, compiler, "-DONCHAIN_ENABLE_JOURNAL=ON",
               "-DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON",
               f"-DONCHAIN_BOOST_JSON_PREFIX={boost_prefix}",
               "-DONCHAIN_ENABLE_SANITIZERS=ON")
@@ -273,7 +273,7 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc", "https", "journal", "journal-rpc"])
+    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc", "https", "journal", "journal-native", "journal-rpc"])
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
@@ -290,6 +290,8 @@ if __name__ == "__main__":
         baseline(work, args.cxx)
     elif args.mode == "journal":
         journal_diagnostics(work, args.cxx)
+    elif args.mode == "journal-native":
+        journal_diagnostics(work, args.cxx, sanitizers=False)
     elif args.mode == "journal-rpc":
         journal_rpc_diagnostics(work, args.cxx, args.boost_prefix)
     elif args.mode == "security":
