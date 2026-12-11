@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "policy": "Explicit project-local provisioning only; no automatic fetch/install; release pins require provenance and runtime verification before production use.",
+  "providers": [
+    {
+      "name": "OpenSSL",
+      "version": "3.5.10",
+      "source": "https://github.com/openssl/openssl.git",
+      "tag": "openssl-3.5.10",
+      "tagObject": "777d7e2866af4d21e9b1080c696ba5422b953d4f",
+      "commit": "938b2b47eb2a7c2d12fd0f23aa14b560249883ca",
+      "license": "Apache-2.0",
+      "scope": "Keccak-256 candidate and future TLS",
+      "status": "candidate",
+      "releaseDate": "2026-12-01",
+      "supportUntil": "2030-04-08"
+    },
+    {
+      "name": "libsecp256k1",
+      "version": "0.8.0",
+      "source": "https://github.com/bitcoin-core/secp256k1.git",
+      "tag": "v0.8.0",
+      "tagObject": "18f07c42218765cd46148d74d9fe575795f56dce",
+      "commit": "6e2c8bc4ecdc6e71dbe7a368f360d8d453ce435d",
+      "license": "MIT",
+      "scope": "ECDSA verification and recovery candidate",
+      "status": "candidate",
+      "releaseDate": "2026-08-03"
+    }
+  ]
+}
