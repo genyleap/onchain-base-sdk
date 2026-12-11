@@ -24,7 +24,7 @@ int main()
 }
 ```
 
-Current implementation: deterministic core values, checked arithmetic, and canonical RLP byte-string encoding/decoding (`onchain.encoding.rlp`, `OnchainBaseSdk::Rlp`). Nested RLP lists, networking, signing and Base services are planned, not yet available.
+Current implementation: deterministic core values, checked arithmetic, and bounded canonical RLP byte strings, nested lists and unsigned 256-bit integer encoding (`onchain.encoding.rlp`, `OnchainBaseSdk::Rlp`). ABI, networking, signing and Base services are planned, not yet available.
 
 ## Development
 

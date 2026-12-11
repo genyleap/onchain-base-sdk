@@ -72,3 +72,19 @@ P00 remains verified; P01 remains in progress. No new commit or push.
 ## 2026-12-11: SYN-013 policy refresh and audit
 
 New authority: efea260e0e1412bf476f5b90ec66551ec159e6af. See [namespace audit](NAMESPACE_AUDIT.md). Production source unchanged by this audit; existing five CTest cases passed, independent installed consumer rebuilt and passed 1/1, all architecture checks and negative cases passed. No ABI comparison tool executed; no production symbol changes from this audit. Earlier sanitizer result retained for the unchanged library/tests. Initial neutral API and RLP work plus audited consumer delivered as a coherent checkpoint, not P01 completion.
+
+## 2026-12-11: P01 bounded RLP lists and unsigned integers
+
+Added canonical list framing, recursive descendant validation, bounded depth/item counts, and 256-bit unsigned integer encoding/decoding. Existing byte-string exports and enum ordering retained. Resource policies and alternatives recorded in ADR-0002. SYN-013 reviewed: owning implementation namespace, private frame helpers, selective consumer declaration and qualified RLP alias; no broad directives or changed lookup/ADL.
+
+Incremental build/p01-rlp configure/build completed, CTest 7/7 (rlp.bytes, rlp.lists, rlp.unsigned, four core tests). List tests cover empty/nested golden vectors, 55/56-byte boundary, malformed/trailing child frames, depth 32/33 and item count 65,536/65,537 including root. Unsigned tests cover zero, leading zeros, 256-bit maximum and oversized values. Lexical, actual CMake/P1689 and negative architecture checks passed. Install/export and independent installed consumer with both modules passed 1/1. Formatter --apply passed for all four affected C++ files; git diff --check passed. Repeated full formatter invocation timed out on the loaded host, so no new all-file check is claimed.
+
+Sanitizer build in build/neutral-sanitizer was started after installed consumer PASS, but compilation remained slow on the shared host (observed compiler CPU progress ~10–12% each, no final result). Stopped the owned process 36a99e23-19d5-4564-861a-ec8a218874f3 via SIGTERM after ~349 seconds; Ninja reported interruption. ASan/UBSan for the new RLP increment NOT VERIFIED. Earlier 5/5 sanitizer result applies only to prior checkpoint. No LeakSanitizer or fuzz qualification. Resume sanitizer build with existing compatible tree, then bounded tests, before accepting/pushing this increment. P01 remains in progress.
+
+## 2026-12-11: resumed RLP acceptance
+
+Local and remote main reconciled at 4455e00cb24a55cc7b34a9a392cc8dee1510abc0; authority checkout at efea260e0e1412bf476f5b90ec66551ec159e6af. Full seven-file source layout gate and git diff --check completed successfully. Sanitizer restart denied by Remote Operations: maximum active process session count reached (2). Both sessions belong to /opt/playarc-next; neither was interrupted. No new sanitizer result or commit/push claimed. Resume once a process slot is available; no alternate execution path used to bypass the limit.
+
+## 2026-12-11: RLP list/integer acceptance recovered
+
+Session e52555f4-c9d7-41a0-af5d-4fa86f999e29 succeeded (exit 0) after a slot became available. Reused build/neutral-sanitizer with --parallel 1 to reduce shared-host contention; remaining four build steps completed. ASan/UBSan CTest 7/7 passed (0.57 seconds) with ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 and UBSAN_OPTIONS=halt_on_error=1, timeout 15. Combined with previous ordinary, architecture, installed-consumer and full seven-file format gates, the bounded RLP increment is accepted for the current Linux toolchain. LeakSanitizer, fuzz qualification and other toolchains remain NOT VERIFIED. P01 still requires ABI and cryptography.

@@ -20,7 +20,7 @@ Canonical baseline: 12 non-overlapping acceptance packages (P00–P11); unweight
 | P11 · Release qualification | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | **Overall** | **1/12** | **8.3%** `░░░░░░░░░░` | In progress |
 
-Active: P01. P00 verified; initial RLP byte-string slice built and tested (5/5 total, installed consumer 1/1, ASan/UBSan 5/5 with leak detection disabled). Next: bounded nested RLP lists and integer interpretation, then ABI and cryptography. Brand direction: [BRAND.md](BRAND.md); neutral API applied. Last observed authority revision: efea260e0e1412bf476f5b90ec66551ec159e6af. SYN-013 audit: [NAMESPACE_AUDIT.md](NAMESPACE_AUDIT.md). [Evidence](VERIFICATION.md) · [Checkpoint](EXECUTION_STATE.md).
+Active: P01. P00 verified. SYN-013 audited and initial baseline pushed (4455e00). Bounded RLP lists/unsigned integer slice accepted: ordinary and ASan/UBSan tests 7/7 (leak detection off), installed consumer 1/1, architecture checks and full seven-file formatting passed. Next: ABI codec and cryptography. Brand direction: [BRAND.md](BRAND.md); neutral API applied. Last observed authority revision: efea260e0e1412bf476f5b90ec66551ec159e6af. SYN-013 audit: [NAMESPACE_AUDIT.md](NAMESPACE_AUDIT.md). [Evidence](VERIFICATION.md) · [Checkpoint](EXECUTION_STATE.md).
 
 ```mermaid
 flowchart TD
