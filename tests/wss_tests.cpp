@@ -191,6 +191,167 @@ int controls(const std::filesystem::path& path)
     return failed(sent, Error::Cancelled, Delivery::Unknown) ? 0 : 42;
 }
 
+using transport::WssSession;
+
+using transport::SessionState;
+
+struct StatusObservation final {
+    std::size_t calls{};
+    std::optional<transport::SessionStatus> result{};
+
+    [[nodiscard]] transport::SessionCompletion callback()
+    {
+        return [this](transport::SessionStatus status) noexcept {
+            ++calls;
+            result.emplace(std::move(status));
+        };
+    }
+
+    [[nodiscard]] bool succeeded() const
+    {
+        return calls == 1 && result && *result;
+    }
+};
+
+transport::Options controls(std::size_t limit = 1024)
+{
+    return {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit};
+}
+
+bool pumpSession(Fixture& server, WssSession& session)
+{
+    const auto end = Clock::now() + std::chrono::seconds{5};
+    while (Clock::now() < end) {
+        session.poll();
+        server.poll();
+        if (!session.busy()) {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+    return false;
+}
+
+int sessionTest(const std::filesystem::path& path)
+{
+    StatusObservation opened{}, closed{};
+    Fixture server{"", path, false, true};
+    auto session = WssSession::create(endpoint(server));
+    if (!server.good || !session || (*session)->state() != SessionState::Idle ||
+        (*session)->send("before", controls(), opened.callback()) ||
+        !(*session)->connect(controls(), opened.callback()) ||
+        (*session)->state() != SessionState::Connecting || opened.calls != 0 ||
+        (*session)->connect(controls(), opened.callback()) || !pumpSession(server, **session) ||
+        !opened.succeeded() || (*session)->state() != SessionState::Open) {
+        return 50;
+    }
+    for (const std::string_view message : {"first", "second", "third"}) {
+        StatusObservation sent{};
+        Observation received{};
+        auto payload = std::string{message};
+        if (!(*session)->send(payload, controls(), sent.callback()) ||
+            (*session)->receive(controls(), received.callback())) {
+            return 51;
+        }
+        payload.clear();
+        if (!pumpSession(server, **session) || !sent.succeeded() ||
+            (*session)->state() != SessionState::Open ||
+            !(*session)->receive(controls(), received.callback()) ||
+            !pumpSession(server, **session) || received.calls != 1 || !received.result ||
+            !*received.result || **received.result != message ||
+            (*session)->state() != SessionState::Open) {
+            return 52;
+        }
+    }
+    if (server.messages != 3 || !(*session)->close(controls(), closed.callback()) ||
+        (*session)->state() != SessionState::Closing || !pumpSession(server, **session) ||
+        !closed.succeeded() || (*session)->state() != SessionState::Closed ||
+        (*session)->connect(controls(), opened.callback())) {
+        return 53;
+    }
+    (*session)->poll();
+    return closed.calls == 1 ? 0 : 54;
+}
+
+int sessionFailureTest(const std::filesystem::path& path)
+{
+    // A bounded receive failure terminates the logical connection.
+    {
+        StatusObservation opened{}, sent{};
+        Observation received{};
+        Fixture server{std::string(128, 'x'), path, false, true};
+        auto session = WssSession::create(endpoint(server));
+        if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+            !pumpSession(server, **session) || !opened.succeeded() ||
+            !(*session)->send("request", controls(), sent.callback()) ||
+            !pumpSession(server, **session) || !sent.succeeded() ||
+            !(*session)->receive(controls(4), received.callback()) ||
+            !pumpSession(server, **session) ||
+            !failed(received, Error::SizeLimit, Delivery::Unknown) ||
+            (*session)->state() != SessionState::Failed ||
+            (*session)->receive(controls(), received.callback())) {
+            return 60;
+        }
+    }
+    // Abort before the accepted send starts: no application bytes were sent.
+    {
+        StatusObservation opened{}, sent{};
+        Fixture server{"", path};
+        auto session = WssSession::create(endpoint(server));
+        if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+            !pumpSession(server, **session) || !opened.succeeded() ||
+            !(*session)->send("request", controls(), sent.callback())) {
+            return 61;
+        }
+        (*session)->abort();
+        (*session)->poll();
+        (*session)->poll();
+        if (sent.calls != 1 || !sent.result || *sent.result ||
+            sent.result->error() != transport::Failure{Error::Cancelled, Delivery::NotSent} ||
+            (*session)->state() != SessionState::Failed || server.read) {
+            return 62;
+        }
+    }
+    // The destructor cancels and drains an accepted pending receive.
+    {
+        StatusObservation opened{}, sent{};
+        Observation received{};
+        Fixture server{"", path};
+        auto session = WssSession::create(endpoint(server));
+        if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+            !pumpSession(server, **session) || !opened.succeeded() ||
+            !(*session)->send("request", controls(), sent.callback()) ||
+            !pumpSession(server, **session) || !sent.succeeded() ||
+            !(*session)->receive(controls(), received.callback())) {
+            return 63;
+        }
+        (*session)->poll();
+        session->reset();
+        if (!failed(received, Error::Cancelled, Delivery::Unknown)) {
+            return 64;
+        }
+    }
+    return 0;
+}
+
+int sessionPeerTest(const std::filesystem::path& path)
+{
+    StatusObservation opened{}, sent{};
+    Observation received{};
+    Fixture server{"", path, false, false, true};
+    auto session = WssSession::create(endpoint(server));
+    if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
+        !pumpSession(server, **session) || !opened.succeeded() ||
+        !(*session)->send("request", controls(), sent.callback()) ||
+        !pumpSession(server, **session) || !sent.succeeded() ||
+        !(*session)->receive(controls(), received.callback()) || !pumpSession(server, **session) ||
+        !failed(received, Error::PeerClosed, Delivery::Unknown) ||
+        (*session)->state() != SessionState::Closed) {
+        return 70;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -211,6 +372,15 @@ int main(int argc, char** argv)
     }
     if (test == "controls") {
         return controls(path);
+    }
+    if (test == "session") {
+        return sessionTest(path);
+    }
+    if (test == "session-failure") {
+        return sessionFailureTest(path);
+    }
+    if (test == "session-peer") {
+        return sessionPeerTest(path);
     }
     return 1;
 }

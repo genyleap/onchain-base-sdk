@@ -10,6 +10,7 @@ module;
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
@@ -389,6 +390,382 @@ void WssTransport::cancel() noexcept
 bool WssTransport::idle() const noexcept
 {
     return !m_impl->exchange;
+}
+
+namespace {
+
+enum class SessionOperation {
+    Connect,
+    Send,
+    Receive,
+    Close
+};
+
+struct Operation final {
+    SessionOperation kind;
+    Options options;
+    std::string payload;
+    std::variant<SessionCompletion, Completion> completion;
+    std::optional<Result> result{};
+    Delivery delivery{Delivery::Unknown};
+};
+
+auto checkOptions(const Options& options) noexcept -> std::expected<void, Error>
+{
+    if (options.cancellation.stop_requested()) {
+        return std::unexpected{Error::Cancelled};
+    }
+    if (Clock::now() >= options.deadline) {
+        return std::unexpected{Error::DeadlineExceeded};
+    }
+    if (options.replyLimit == 0 || options.replyLimit > maximumPayloadSize) {
+        return std::unexpected{Error::InvalidLimit};
+    }
+    return {};
+}
+
+}
+
+struct WssSession::Impl final {
+    WssEndpoint endpoint;
+    tcp::endpoint destination;
+    net::io_context io{};
+    ssl::context context{ssl::context::tls_client};
+    // Construct the stream only after configuring the SSL context.
+    std::optional<ws::stream<ssl::stream<tcp::socket>, false>> stream{};
+    beast::flat_buffer buffer{maximumPayloadSize + 1};
+    std::string host;
+    std::optional<Operation> operation{};
+    SessionState state{SessionState::Idle};
+    Stage connectStage{Stage::Connect};
+    bool pending{};
+    bool destroying{};
+
+    Impl(WssEndpoint value, tcp::endpoint route)
+        : endpoint(std::move(value)), destination(route), host(endpoint.hostname)
+    {
+        if (endpoint.port != 443) {
+            host += ":" + std::to_string(endpoint.port);
+        }
+    }
+
+    void closeSocket() noexcept
+    {
+        if (stream) {
+            error_code ignored{};
+            stream->next_layer().next_layer().cancel(ignored);
+            stream->next_layer().next_layer().close(ignored);
+        }
+    }
+
+    void fail(Error error, SessionState terminal = SessionState::Failed) noexcept
+    {
+        if (operation && !operation->result) {
+            operation->result.emplace(std::unexpected{Failure{error, operation->delivery}});
+        }
+        state = terminal;
+        closeSocket();
+    }
+
+    bool validateProgress(error_code error, Error fallback) noexcept
+    {
+        pending = false;
+        if (!operation || operation->result) {
+            return false;
+        }
+        if (error == ws::error::closed) {
+            fail(Error::PeerClosed, SessionState::Closed);
+            return false;
+        }
+        if (error) {
+            fail(
+                error == ws::error::message_too_big || error == ws::error::buffer_overflow
+                    ? Error::SizeLimit
+                    : fallback);
+            return false;
+        }
+        if (const auto checked = checkOptions(operation->options); !checked) {
+            fail(checked.error());
+            return false;
+        }
+        return true;
+    }
+
+    void succeed(std::string payload = {}) noexcept
+    {
+        operation->result.emplace(std::move(payload));
+    }
+
+    void startConnect()
+    {
+        switch (connectStage) {
+        case Stage::Connect:
+            stream->next_layer().next_layer().async_connect(
+                destination, [this](error_code error) noexcept {
+                    if (validateProgress(error, Error::IoFailure)) {
+                        connectStage = Stage::Tls;
+                    }
+                });
+            break;
+        case Stage::Tls:
+            stream->next_layer().async_handshake(
+                ssl::stream_base::client, [this](error_code error) noexcept {
+                    if (validateProgress(error, Error::TlsFailure)) {
+                        connectStage = Stage::Upgrade;
+                    }
+                });
+            break;
+        case Stage::Upgrade:
+            stream->async_handshake(host, endpoint.target, [this](error_code error) noexcept {
+                if (validateProgress(error, Error::InvalidReply)) {
+                    state = SessionState::Open;
+                    succeed();
+                }
+            });
+            break;
+        default:
+            pending = false;
+            fail(Error::IoFailure);
+            break;
+        }
+    }
+
+    void start()
+    {
+        pending = true;
+        switch (operation->kind) {
+        case SessionOperation::Connect:
+            startConnect();
+            break;
+        case SessionOperation::Send:
+            operation->delivery = Delivery::Unknown;
+            stream->async_write(
+                net::buffer(operation->payload), [this](error_code error, std::size_t) noexcept {
+                    if (validateProgress(error, Error::IoFailure)) {
+                        succeed();
+                    }
+                });
+            break;
+        case SessionOperation::Receive:
+            stream->async_read_some(
+                buffer,
+                operation->options.replyLimit + 1 - buffer.size(),
+                [this](error_code error, std::size_t) noexcept {
+                    if (!error && !operation->result && stream->is_message_done()) {
+                        operation->delivery = Delivery::ReplyReceived;
+                    }
+                    if (!validateProgress(error, Error::InvalidReply)) {
+                        return;
+                    }
+                    if (buffer.size() > operation->options.replyLimit) {
+                        fail(Error::SizeLimit);
+                        return;
+                    }
+                    if (stream->is_message_done()) {
+                        if (!stream->got_text()) {
+                            fail(Error::InvalidReply);
+                            return;
+                        }
+                        try {
+                            succeed(beast::buffers_to_string(buffer.data()));
+                        } catch (...) {
+                            fail(Error::IoFailure);
+                        }
+                    }
+                });
+            break;
+        case SessionOperation::Close:
+            stream->async_close(ws::close_code::normal, [this](error_code error) noexcept {
+                if (validateProgress(error, Error::IoFailure)) {
+                    state = SessionState::Closed;
+                    closeSocket();
+                    succeed();
+                }
+            });
+            break;
+        }
+    }
+
+    auto accept(
+        SessionOperation kind,
+        Options options,
+        std::string payload,
+        std::variant<SessionCompletion, Completion> callback) -> std::expected<void, Error>
+    {
+        if (destroying || operation ||
+            state !=
+                (kind == SessionOperation::Connect ? SessionState::Idle : SessionState::Open)) {
+            return std::unexpected{Error::Unavailable};
+        }
+        if (!std::visit(
+                [](const auto& completion) {
+                    return static_cast<bool>(completion);
+                },
+                callback)) {
+            return std::unexpected{Error::InvalidCompletion};
+        }
+        if (const auto checked = checkOptions(options); !checked) {
+            return std::unexpected{checked.error()};
+        }
+        operation.emplace(Operation{kind, options, std::move(payload), std::move(callback)});
+        if (kind == SessionOperation::Connect || kind == SessionOperation::Send) {
+            operation->delivery = Delivery::NotSent;
+        }
+        if (kind == SessionOperation::Connect) {
+            state = SessionState::Connecting;
+        } else if (kind == SessionOperation::Close) {
+            state = SessionState::Closing;
+        }
+        return {};
+    }
+
+    void deliver() noexcept
+    {
+        if (!operation || !operation->result || pending) {
+            return;
+        }
+        auto completed = std::move(*operation);
+        operation.reset();
+        buffer.consume(buffer.size());
+        auto result = std::move(*completed.result);
+        if (auto* status = std::get_if<SessionCompletion>(&completed.completion)) {
+            if (result) {
+                (*status)({});
+            } else {
+                (*status)(std::unexpected{result.error()});
+            }
+        } else {
+            std::get<Completion>(completed.completion)(std::move(result));
+        }
+    }
+};
+
+WssSession::WssSession(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl))
+{
+}
+
+WssSession::~WssSession()
+{
+    m_impl->destroying = true;
+    abort();
+    while (m_impl->operation) {
+        poll();
+    }
+}
+
+auto WssSession::create(WssEndpoint endpoint)
+    -> std::expected<std::unique_ptr<WssSession>, WssError>
+{
+    if (endpoint.address.empty() || endpoint.address.size() > 64 ||
+        endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||
+        !validHostname(endpoint.hostname) || !validTarget(endpoint.target) ||
+        endpoint.caFile.find('\0') != std::string::npos) {
+        return std::unexpected{WssError::InvalidEndpoint};
+    }
+    error_code error{};
+    const auto address = net::ip::make_address(endpoint.address, error);
+    if (error) {
+        return std::unexpected{WssError::InvalidEndpoint};
+    }
+    const auto port = endpoint.port;
+    auto impl = std::make_unique<Impl>(std::move(endpoint), tcp::endpoint{address, port});
+    if (SSL_CTX_set_min_proto_version(impl->context.native_handle(), TLS1_2_VERSION) != 1) {
+        return std::unexpected{WssError::TrustConfiguration};
+    }
+    impl->context.set_verify_mode(ssl::verify_peer, error);
+    if (error) {
+        return std::unexpected{WssError::TrustConfiguration};
+    }
+    if (impl->endpoint.caFile.empty()) {
+        impl->context.set_default_verify_paths(error);
+    } else {
+        impl->context.load_verify_file(impl->endpoint.caFile, error);
+    }
+    if (error) {
+        return std::unexpected{WssError::TrustConfiguration};
+    }
+    impl->stream.emplace(impl->io, impl->context);
+    impl->stream->text(true);
+    impl->stream->read_message_max(maximumPayloadSize + 1);
+    auto* handle = impl->stream->next_layer().native_handle();
+    const auto* host = impl->endpoint.hostname.c_str();
+    SSL_set_hostflags(handle, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+    if (SSL_set_tlsext_host_name(handle, host) != 1 || SSL_set1_host(handle, host) != 1) {
+        return std::unexpected{WssError::TrustConfiguration};
+    }
+    return std::unique_ptr<WssSession>(new WssSession(std::move(impl)));
+}
+
+auto WssSession::connect(Options options, SessionCompletion completion)
+    -> std::expected<void, Error>
+{
+    return m_impl->accept(SessionOperation::Connect, options, {}, std::move(completion));
+}
+
+auto WssSession::send(std::string_view payload, Options options, SessionCompletion completion)
+    -> std::expected<void, Error>
+{
+    if (payload.empty()) {
+        return std::unexpected{Error::EmptyPayload};
+    }
+    if (payload.size() > maximumPayloadSize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    if (!validUtf8(payload)) {
+        return std::unexpected{Error::InvalidPayload};
+    }
+    return m_impl->accept(
+        SessionOperation::Send, options, std::string{payload}, std::move(completion));
+}
+
+auto WssSession::receive(Options options, Completion completion) -> std::expected<void, Error>
+{
+    return m_impl->accept(SessionOperation::Receive, options, {}, std::move(completion));
+}
+
+auto WssSession::close(Options options, SessionCompletion completion) -> std::expected<void, Error>
+{
+    return m_impl->accept(SessionOperation::Close, options, {}, std::move(completion));
+}
+
+void WssSession::poll() noexcept
+{
+    if (!m_impl->operation) {
+        return;
+    }
+    if (!m_impl->operation->result) {
+        if (const auto checked = checkOptions(m_impl->operation->options); !checked) {
+            m_impl->fail(checked.error());
+        }
+    }
+    if (!m_impl->operation->result && !m_impl->pending) {
+        try {
+            m_impl->start();
+        } catch (...) {
+            m_impl->pending = false;
+            m_impl->fail(Error::IoFailure);
+        }
+    }
+    m_impl->io.restart();
+    m_impl->io.poll_one();
+    m_impl->deliver();
+}
+
+void WssSession::abort() noexcept
+{
+    if (m_impl->state != SessionState::Closed && m_impl->state != SessionState::Failed) {
+        m_impl->fail(Error::Cancelled);
+    }
+}
+
+SessionState WssSession::state() const noexcept
+{
+    return m_impl->state;
+}
+
+bool WssSession::busy() const noexcept
+{
+    return m_impl->operation.has_value();
 }
 
 }

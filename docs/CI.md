@@ -69,3 +69,7 @@ Commit 407fa60feab00add4460da6890d97efe4f3e7f7e: baseline 48777210876 passed. Se
 ## Hosted one-shot RPC/WSS composition evidence
 
 Commit 80d6b3e62f3144f304cb44f0b967b60cb2baec59: baseline 48778823770 passed. Security run 48778823932 failed overall; provenance 149961582045 failed, diagnostics 149961581672, RPC 149961582174 and network 149961582083 passed. Observed Clang 23.1.8 network job logs: leak-enabled CTest 51/51, installed HTTPS 6/6, WSS 4/4, RPC/WSS 6/6, RPC/HTTPS 5/5 and ordinary 1/1. The inbound classification revision adds a codec test and extends the existing RPC fuzz harness; its hosted evidence is pending.
+
+## Hosted inbound classification evidence
+
+Commit a3dc5f72d630589acc9da18383f6a1ead1185b02: baseline 48780305910 passed; security run 48780305668 failed overall because provenance 149966682895 failed. Diagnostics 149966682828, RPC 149966682524 and network 149966683335 passed. Observed network logs Clang 23.1.8, leak-enabled 52/52 including inbound classification, installed HTTPS 6/6, WSS 4/4, RPC/WSS 6/6, RPC/HTTPS 5/5, ordinary 1/1. Persistent WSS session cases enter the existing optional WSS suite and installed WSS consumer. New hosted session results pending.

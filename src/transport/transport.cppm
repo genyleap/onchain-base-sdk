@@ -35,7 +35,8 @@ enum class Error {
     RateLimited,
     InvalidReply,
     RemoteRejected,
-    InvalidPayload
+    InvalidPayload,
+    PeerClosed
 };
 
 /** @brief Evidence of delivery, not a statement of remote transaction success. */

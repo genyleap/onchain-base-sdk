@@ -42,9 +42,54 @@ struct Fixture final {
     bool read{};
     bool good{};
     bool binary{};
+    bool persistent{};
+    bool closeOnRead{};
+    std::size_t messages{};
+    bool peerClosed{};
 
-    Fixture(std::string response, std::filesystem::path path, bool sendBinary = false)
-        : reply(std::move(response)), certificate(std::move(path)), binary(sendBinary)
+    void readNext()
+    {
+        stream.async_read(buffer, [this](error_code incoming, std::size_t) {
+            if (incoming) {
+                peerClosed = incoming == ws::error::closed;
+                return;
+            }
+            received = beast::buffers_to_string(buffer.data());
+            receivedText = stream.got_text();
+            read = true;
+            ++messages;
+            buffer.consume(buffer.size());
+            if (closeOnRead) {
+                stream.async_close(ws::close_code::normal, [this](error_code error) {
+                    peerClosed = !error;
+                });
+                return;
+            }
+            if (!reply.empty() || persistent) {
+                stream.binary(binary);
+                const auto& outgoing = persistent && reply.empty() ? received : reply;
+                stream.async_write(net::buffer(outgoing), [this](error_code error, std::size_t) {
+                    if (!error) {
+                        if (persistent) {
+                            readNext();
+                        } else {
+                            stream.async_read(buffer, [](error_code, std::size_t) {
+                            });
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    Fixture(
+        std::string response,
+        std::filesystem::path path,
+        bool sendBinary = false,
+        bool keepOpen = false,
+        bool closeAfterRead = false)
+        : reply(std::move(response)), certificate(std::move(path)), binary(sendBinary),
+          persistent(keepOpen), closeOnRead(closeAfterRead)
     {
         if (!onchain::test::configureTlsIdentity(
                 stream.next_layer().native_handle(), certificate)) {
@@ -64,25 +109,7 @@ struct Fixture final {
                     if (upgrade) {
                         return;
                     }
-                    stream.async_read(buffer, [this](error_code incoming, std::size_t) {
-                        if (incoming) {
-                            return;
-                        }
-                        received = beast::buffers_to_string(buffer.data());
-                        receivedText = stream.got_text();
-                        read = true;
-                        if (!reply.empty()) {
-                            stream.binary(binary);
-                            stream.async_write(
-                                net::buffer(reply), [this](error_code error, std::size_t) {
-                                    if (!error) {
-                                        buffer.consume(buffer.size());
-                                        stream.async_read(buffer, [](error_code, std::size_t) {
-                                        });
-                                    }
-                                });
-                        }
-                    });
+                    readNext();
                 });
             });
         });
