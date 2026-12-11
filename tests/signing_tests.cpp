@@ -3,7 +3,10 @@
 #include <cstddef>
 #include <expected>
 #include <span>
+#include <type_traits>
+#include <utility>
 #include <variant>
+#include <vector>
 
 import onchain.core;
 import onchain.crypto;
@@ -17,6 +20,8 @@ namespace tx = onchain::evm::transaction;
 namespace signing = tx::signing;
 
 namespace crypto = onchain::crypto;
+
+using onchain::core::Address;
 
 using onchain::core::Hash256;
 
@@ -34,7 +39,11 @@ public:
         ++m_calls;
         constexpr std::array<unsigned char, 11> expected{
             0x02, 0xc9, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0xc0};
-        m_matches = std::ranges::equal(bytes, std::as_bytes(std::span{expected}));
+        constexpr std::array<unsigned char, 13> withData{
+            0x02, 0xcb, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0};
+        m_matches = m_calls == 2 && !m_shouldFail
+            ? std::ranges::equal(bytes, std::as_bytes(std::span{withData}))
+            : std::ranges::equal(bytes, std::as_bytes(std::span{expected}));
         if (m_shouldFail) {
             return std::unexpected{crypto::Error::ProviderFailure};
         }
@@ -90,6 +99,44 @@ int main()
     if (failed || failed.error() != signing::DigestError{crypto::Error::ProviderFailure} ||
         unavailable.calls() != 1 || !unavailable.matches()) {
         return 4;
+    }
+    static_assert(!std::is_default_constructible_v<signing::PreparedTransaction>);
+    static_assert(!std::is_copy_assignable_v<signing::PreparedTransaction>);
+    static_assert(std::is_nothrow_copy_constructible_v<signing::PreparedTransaction>);
+
+    Address::Bytes signerBytes{};
+    signerBytes.back() = 0x42;
+    const Address signer{signerBytes};
+    std::array<unsigned char, 2> data{0xab, 0xcd};
+    auto snapshotFields = fields;
+    snapshotFields.calldata = data;
+    const auto wire = tx::prepare(*chain, snapshotFields);
+    const auto captured = signing::PreparedTransaction::capture(*chain, snapshotFields, signer, provider);
+    if (!wire || !captured || captured->preimage() != *wire || captured->chainId() != *chain ||
+        captured->expectedSigner() != signer || captured->signingDigest().value != Hash256{expected} ||
+        provider.calls() != 2 || !provider.matches()) {
+        return 5;
+    }
+    data[0] = 0;
+    snapshotFields.chainId = *wrongChain;
+    snapshotFields.gasLimit = 0;
+    auto exported = captured->preimage();
+    exported[0] = 0;
+    auto copied = *captured;
+    const auto moved = std::move(copied);
+    if (captured->preimage() != *wire || copied.preimage() != *wire || moved.preimage() != *wire ||
+        copied.signingDigest().value != Hash256{expected}) {
+        return 6;
+    }
+    const auto rejected = signing::PreparedTransaction::capture(*wrongChain, fields, signer, provider);
+    if (rejected || rejected.error() != signing::DigestError{tx::Error::ChainMismatch} ||
+        provider.calls() != 2) {
+        return 7;
+    }
+    const auto providerFailed = signing::PreparedTransaction::capture(*chain, fields, signer, unavailable);
+    if (providerFailed || providerFailed.error() != signing::DigestError{crypto::Error::ProviderFailure} ||
+        unavailable.calls() != 2) {
+        return 8;
     }
     return 0;
 }

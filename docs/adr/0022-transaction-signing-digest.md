@@ -1,6 +1,6 @@
 # ADR-0022 — Provider-independent transaction signing digest
 
-Status: Implemented and locally verified; hosted qualification pending.
+Status: Accepted for bounded development at dfe896c; hosted baseline and formatter 48801236354 passed. Not production approval.
 Date: 2026-12-11.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 Related: P03, ADR-0008, ADR-0021.
