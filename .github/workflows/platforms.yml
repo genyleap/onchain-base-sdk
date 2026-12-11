@@ -94,3 +94,5 @@ jobs:
         if errorlevel 1 exit /b 1
         set "PATH=%RUNNER_TEMP%\onchain-ci\Scripts;%ONCHAIN_LLVM_BIN%;%PATH%"
         python scripts\ci\run.py baseline --work build\ci-platform
+        if errorlevel 1 exit /b 1
+        python scripts\ci\run.py journal-native --work build\ci-journal-platform

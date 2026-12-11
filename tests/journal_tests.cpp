@@ -10,10 +10,23 @@
 #include <span>
 #include <string>
 #include <system_error>
+#include <string_view>
+#include <utility>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <sddl.h>
+#else
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 import onchain.core;
 import onchain.crypto;
@@ -83,6 +96,108 @@ auto record(
     return decoded ? std::optional{*decoded} : std::nullopt;
 }
 
+#if defined(_WIN32)
+
+auto utf8Path(const fs::path& path) -> std::string
+{
+    const auto encoded = path.u8string();
+    return {reinterpret_cast<const char*>(encoded.data()), encoded.size()};
+}
+
+// Independent fixture: construct a private protected DACL from the current SID.
+bool createDirectory(const fs::path& path, bool shared = false)
+{
+    HANDLE token{};
+    if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return false;
+    }
+    struct TokenBuffer {
+        TOKEN_USER user{};
+        std::array<std::byte, SECURITY_MAX_SID_SIZE> sid{};
+    } buffer;
+    DWORD size{};
+    const auto read = ::GetTokenInformation(
+        token, TokenUser, &buffer, static_cast<DWORD>(sizeof(buffer)), &size);
+    static_cast<void>(::CloseHandle(token));
+    if (!read) {
+        return false;
+    }
+    LPWSTR rawSid{};
+    if (!::ConvertSidToStringSidW(buffer.user.User.Sid, &rawSid)) {
+        return false;
+    }
+    const std::wstring sid{rawSid};
+    static_cast<void>(::LocalFree(rawSid));
+    const auto sddl = L"O:" + sid + L"D:P(A;;FA;;;" + sid + L")" +
+                      (shared ? L"(A;;FR;;;WD)" : L"");
+    PSECURITY_DESCRIPTOR descriptor{};
+    if (!::ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) {
+        return false;
+    }
+    SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+    const auto created = ::CreateDirectoryW(path.c_str(), &attributes);
+    static_cast<void>(::LocalFree(descriptor));
+    return created != 0;
+}
+
+class Child final {
+public:
+    Child() = default;
+    Child(const Child&) = delete;
+    auto operator=(const Child&) -> Child& = delete;
+
+    ~Child()
+    {
+        if (m_info.hProcess) {
+            if (::WaitForSingleObject(m_info.hProcess, 0) == WAIT_TIMEOUT) {
+                static_cast<void>(::TerminateProcess(m_info.hProcess, 99));
+                static_cast<void>(::WaitForSingleObject(m_info.hProcess, 5000));
+            }
+            static_cast<void>(::CloseHandle(m_info.hProcess));
+        }
+        if (m_info.hThread) {
+            static_cast<void>(::CloseHandle(m_info.hThread));
+        }
+    }
+
+    bool start(const fs::path& directory, std::wstring_view mode)
+    {
+        std::array<wchar_t, 32768> executable{};
+        const auto length = ::GetModuleFileNameW(
+            nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+        if (length == 0 || length >= executable.size()) {
+            return false;
+        }
+        auto command = std::wstring{L"\""} + executable.data() + L"\" --child \"" +
+                       directory.native() + L"\" " + std::wstring{mode};
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        return ::CreateProcessW(executable.data(), command.data(), nullptr, nullptr, FALSE,
+                                CREATE_SUSPENDED, nullptr, nullptr, &startup, &m_info) != 0;
+    }
+
+    bool resume() const noexcept
+    {
+        return ::ResumeThread(m_info.hThread) != static_cast<DWORD>(-1);
+    }
+
+    auto result() const noexcept -> int
+    {
+        DWORD code{};
+        if (::WaitForSingleObject(m_info.hProcess, 15000) != WAIT_OBJECT_0 ||
+            !::GetExitCodeProcess(m_info.hProcess, &code) || code > 99) {
+            return -1;
+        }
+        return static_cast<int>(code);
+    }
+
+private:
+    PROCESS_INFORMATION m_info{};
+};
+
+#else
+
 auto childResult(pid_t child) -> int
 {
     int status{};
@@ -92,8 +207,11 @@ auto childResult(pid_t child) -> int
     return WEXITSTATUS(status);
 }
 
+#endif
+
 }
 
+#if !defined(_WIN32)
 int main()
 {
     std::array<char, 40> pattern{"/tmp/onchain-journal-XXXXXX"};
@@ -254,3 +372,154 @@ int main()
     }
     return 0;
 }
+
+#else
+
+int wmain(int argc, wchar_t** argv)
+{
+    const auto chain = UInt256::fromQuantity("0x14a34");
+    const auto sender = Address::fromHex("0x1111111111111111111111111111111111111111");
+    Checksum checksum;
+    if (!chain || !sender) {
+        return 3;
+    }
+    const auto first = record(*chain, *sender, 7, 1, checksum);
+    const auto conflict = record(*chain, *sender, 7, 2, checksum);
+    const auto second = record(*chain, *sender, 8, 3, checksum);
+    const auto interrupted = record(*chain, *sender, 9, 4, checksum);
+    const auto racing = record(*chain, *sender, 10, 5, checksum);
+    const auto racingConflict = record(*chain, *sender, 10, 6, checksum);
+    if (!first || !conflict || !second || !interrupted || !racing || !racingConflict) {
+        return 4;
+    }
+
+    if (argc == 4 && std::wstring_view{argv[1]} == L"--child") {
+        const auto journal = FileJournal::open(utf8Path(fs::path{argv[2]}), checksum);
+        if (!journal) {
+            ::ExitProcess(4);
+        }
+        const std::wstring_view mode{argv[3]};
+        if (mode == L"reopen") {
+            const auto loaded = (*journal)->load(*chain, *sender, 7);
+            if (!loaded || !*loaded || (**loaded).identity() != first->identity()) {
+                ::ExitProcess(2);
+            }
+            ::ExitProcess((*journal)->reserve(*second) ? 0 : 3);
+        }
+        if (mode != L"left" && mode != L"right") {
+            ::ExitProcess(5);
+        }
+        const auto result = (*journal)->reserve(mode == L"left" ? *racing : *racingConflict);
+        ::ExitProcess(result ? 0 : result.error() == JournalError::AlreadyReserved ? 1 : 2);
+    }
+    if (argc != 1) {
+        return 100;
+    }
+
+    fs::path root;
+    for (unsigned attempt{}; attempt < 16; ++attempt) {
+        auto candidate = fs::temp_directory_path() /
+                         (L"onchain-journal-" + std::to_wstring(::GetCurrentProcessId()) +
+                          L"-" + std::to_wstring(attempt));
+        if (createDirectory(candidate)) {
+            root = std::move(candidate);
+            break;
+        }
+    }
+    if (root.empty()) {
+        return 1;
+    }
+    const TempDirectory temporary{std::move(root)};
+    const auto directory = temporary.path / L"private";
+    const auto shared = temporary.path / L"shared";
+    if (!createDirectory(directory) || !createDirectory(shared, true)) {
+        return 2;
+    }
+    if (FileJournal::open(utf8Path(shared), checksum) ||
+        FileJournal::open(utf8Path(temporary.path / L"missing"), checksum)) {
+        return 5;
+    }
+    {
+        const auto opened = FileJournal::open(utf8Path(directory), checksum);
+        if (!opened) {
+            return 7;
+        }
+        const auto missing = (*opened)->load(*chain, *sender, 7);
+        if (!missing || *missing) {
+            return 8;
+        }
+        checksum.fail = true;
+        const auto rejected = (*opened)->reserve(*first);
+        checksum.fail = false;
+        if (rejected || rejected.error() != JournalError::InvalidRecord ||
+            !fs::is_empty(directory) || !(*opened)->reserve(*first)) {
+            return 9;
+        }
+        const auto duplicate = (*opened)->reserve(*conflict);
+        if (duplicate || duplicate.error() != JournalError::AlreadyReserved) {
+            return 10;
+        }
+    }
+
+    Child reopened;
+    if (!reopened.start(directory, L"reopen") || !reopened.resume() || reopened.result() != 0) {
+        return 11;
+    }
+    const auto opened = FileJournal::open(utf8Path(directory), checksum);
+    if (!opened) {
+        return 12;
+    }
+    const auto loaded = (*opened)->load(*chain, *sender, 8);
+    if (!loaded || !*loaded || (**loaded).identity() != second->identity()) {
+        return 13;
+    }
+
+    Child left;
+    Child right;
+    if (!left.start(directory, L"left") || !right.start(directory, L"right") ||
+        !left.resume() || !right.resume()) {
+        return 15;
+    }
+    const auto leftResult = left.result();
+    const auto rightResult = right.result();
+    if (!((leftResult == 0 && rightResult == 1) || (leftResult == 1 && rightResult == 0))) {
+        return 16;
+    }
+    const auto winner = (*opened)->load(*chain, *sender, 10);
+    if (!winner || !*winner ||
+        (**winner).identity() !=
+            (leftResult == 0 ? racing->identity() : racingConflict->identity())) {
+        return 17;
+    }
+
+    if (!(*opened)->reserve(*interrupted)) {
+        return 18;
+    }
+    fs::path partial;
+    for (const auto& entry : fs::directory_iterator(directory)) {
+        if (entry.path().filename().wstring().ends_with(L"-0000000000000009")) {
+            partial = entry.path();
+        }
+    }
+    if (partial.empty()) {
+        return 19;
+    }
+    const auto link = directory / L"hardlink-fixture";
+    if (!::CreateHardLinkW(link.c_str(), partial.c_str(), nullptr)) {
+        return 20;
+    }
+    const auto linked = (*opened)->load(*chain, *sender, 9);
+    if (linked || linked.error() != JournalError::InvalidRecord || !fs::remove(link)) {
+        return 21;
+    }
+    fs::resize_file(partial, 17);
+    const auto damaged = (*opened)->load(*chain, *sender, 9);
+    const auto blocked = (*opened)->reserve(*interrupted);
+    if (damaged || damaged.error() != JournalError::InvalidRecord || blocked ||
+        blocked.error() != JournalError::AlreadyReserved) {
+        return 22;
+    }
+    return 0;
+}
+
+#endif

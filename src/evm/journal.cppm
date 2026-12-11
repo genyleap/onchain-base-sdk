@@ -33,7 +33,7 @@ public:
     FileJournal(const FileJournal&) = delete;
     auto operator=(const FileJournal&) -> FileJournal& = delete;
 
-    /** @brief Success only after file and directory sync. No automatic retry. */
+    /** @brief Success only after native durable commit. No automatic retry. */
     [[nodiscard]] auto reserve(const signing::RecoveryRecord& record)
         -> std::expected<void, signing::JournalError> override;
 

@@ -1,6 +1,6 @@
-# ADR-0037 — Native attempt journal boundary and migration
+# ADR-0038 — Native attempt journal boundary and migration
 
-Status: candidate implementation; cross-platform evidence pending.
+Status: candidate implementation; cross-platform evidence pending. The Windows candidate is extended by ADR-0039.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af (PLT-001–005, SYN-013). Supersedes the platform naming of ADR-0035; preserves the existing reservation contract and v1 wire format.
 
 ## Decision
