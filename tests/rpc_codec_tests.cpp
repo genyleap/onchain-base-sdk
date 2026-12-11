@@ -473,8 +473,8 @@ int queueTest()
         return !result && result.error() == error;
     };
     NotificationQueue queue;
-    if (!queue.active() || queue.failure() || queue.size() != 0 ||
-        queue.queuedBytes() != 0 || queue.pop()) {
+    if (!queue.active() || queue.failure() || queue.size() != 0 || queue.queuedBytes() != 0 ||
+        queue.pop()) {
         return 80;
     }
     rpc::SessionRouter router;
@@ -492,8 +492,8 @@ int queueTest()
     const auto second = router.route(
         R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"sub","result":null}})");
     if (!second || !queue.push(std::get<SubscriptionNotification>(*second)) ||
-        !router.route(R"({"jsonrpc":"2.0","id":"1","result":"0x14a34"})") ||
-        router.pending() || queue.size() != 3 || queue.queuedBytes() != 53) {
+        !router.route(R"({"jsonrpc":"2.0","id":"1","result":"0x14a34"})") || router.pending() ||
+        queue.size() != 3 || queue.queuedBytes() != 53) {
         return 83;
     }
     for (const auto expected : {"18446744073709551616", "18446744073709551616", "null"}) {
@@ -530,7 +530,8 @@ int queueTest()
     }
     NotificationQueue capacity;
     const auto large = SubscriptionNotification{
-        "a", rpc::Success{"\"" + std::string(rpc::maximumQueuedNotificationBytes / 4 - 3, 'x') + "\""}};
+        "a",
+        rpc::Success{"\"" + std::string(rpc::maximumQueuedNotificationBytes / 4 - 3, 'x') + "\""}};
     for (int i{}; i < 4; ++i) {
         if (!capacity.push(large)) {
             return 90;
@@ -551,7 +552,8 @@ int queueTest()
         return 93;
     }
     NotificationQueue malformed;
-    if (!rejected(malformed.push({"bad id", rpc::Success{"null"}}), QueueError::InvalidNotification) ||
+    if (!rejected(
+            malformed.push({"bad id", rpc::Success{"null"}}), QueueError::InvalidNotification) ||
         malformed.active() || malformed.size() != 0) {
         return 94;
     }
@@ -564,8 +566,8 @@ int queueTest()
         return 96;
     }
     closed.close();
-    if (!rejected(closed.push({"a", rpc::Success{"0"}}), QueueError::Closed) ||
-        closed.failure() || !closed.pop() || closed.pop() || closed.queuedBytes() != 0) {
+    if (!rejected(closed.push({"a", rpc::Success{"0"}}), QueueError::Closed) || closed.failure() ||
+        !closed.pop() || closed.pop() || closed.queuedBytes() != 0) {
         return 97;
     }
     return 0;

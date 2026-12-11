@@ -397,7 +397,9 @@ private:
 [[nodiscard]] bool validSubscription(std::string_view id) noexcept
 {
     return !id.empty() && id.size() <= maximumSubscriptionIdSize &&
-           std::ranges::all_of(id, [](char c) { return c >= 0x21 && c <= 0x7e; });
+           std::ranges::all_of(id, [](char c) {
+               return c >= 0x21 && c <= 0x7e;
+           });
 }
 
 [[nodiscard]] auto decodeReply(const Node* result, const Node* error) -> std::expected<Reply, Error>
