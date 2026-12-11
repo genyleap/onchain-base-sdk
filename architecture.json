@@ -24,6 +24,10 @@
       "onchain.core",
       "onchain.crypto"
     ],
+    "onchain.evm.transaction": [
+      "onchain.core",
+      "onchain.encoding.rlp"
+    ],
     "onchain.transport": [],
     "onchain.rpc.codec": [],
     "onchain.rpc.client": [
@@ -87,6 +91,15 @@
       "onchain_crypto",
       "onchain_core"
     ],
+    "onchain_transaction": [
+      "onchain_core",
+      "onchain_rlp"
+    ],
+    "onchain_transaction_tests": [
+      "onchain_transaction",
+      "onchain_core",
+      "onchain_rlp"
+    ],
     "onchain_transport": [],
     "onchain_transport_tests": [
       "onchain_transport"
@@ -146,6 +159,8 @@
     "onchain_secp256k1_tests": "@secp_consumer",
     "onchain_keccak": "onchain.crypto.keccak",
     "onchain_keccak_tests": "@keccak_consumer",
+    "onchain_transaction": "onchain.evm.transaction",
+    "onchain_transaction_tests": "@transaction_consumer",
     "onchain_transport": "onchain.transport",
     "onchain_transport_tests": "@transport_consumer",
     "onchain_rpc_codec": "onchain.rpc.codec",
@@ -188,6 +203,10 @@
       "onchain.core",
       "onchain.crypto",
       "onchain.crypto.keccak"
+    ],
+    "@transaction_consumer": [
+      "onchain.core",
+      "onchain.evm.transaction"
     ],
     "@transport_consumer": [
       "onchain.transport"
@@ -242,6 +261,9 @@
     ],
     "onchain_keccak": [
       "src/crypto/keccak.cpp"
+    ],
+    "onchain_transaction": [
+      "src/evm/transaction.cpp"
     ],
     "onchain_transport": [
       "src/transport/transport.cpp"

@@ -11,6 +11,7 @@ import onchain.encoding.abi;
 import onchain.encoding.abi.aggregate;
 import onchain.crypto;
 import onchain.transport;
+import onchain.evm.transaction;
 
 int main()
 {
@@ -109,6 +110,13 @@ int main()
     compact[63] = 1;
     const auto signature = Signature::fromCompact(compact, 0);
     if (!signature || signature->bytes() != compact || signature->parity() != 0) {
+        return 1;
+    }
+
+    namespace transaction = onchain::evm::transaction;
+    const transaction::Fields fields{.chainId = *value, .gasLimit = 21000};
+    const auto preimage = transaction::prepare(*value, fields);
+    if (!preimage || preimage->empty() || preimage->front() != 0x02) {
         return 1;
     }
 

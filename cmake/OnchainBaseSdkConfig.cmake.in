@@ -1,6 +1,7 @@
 @PACKAGE_INIT@
 
 include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkTargets.cmake")
+set(OnchainBaseSdk_Transaction_FOUND TRUE)
 set(OnchainBaseSdk_Secp256k1_FOUND FALSE)
 if("Secp256k1" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1@)
     if(OnchainBaseSdk_SECP256K1_PREFIX AND IS_DIRECTORY "${OnchainBaseSdk_SECP256K1_PREFIX}")

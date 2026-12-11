@@ -131,6 +131,22 @@ target_sources(onchain_crypto
 target_link_libraries(onchain_crypto PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_crypto PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_transaction STATIC)
+add_library(OnchainBaseSdk::Transaction ALIAS onchain_transaction)
+target_compile_features(onchain_transaction PUBLIC cxx_std_26)
+set_target_properties(onchain_transaction PROPERTIES
+    CXX_EXTENSIONS OFF
+    CXX_SCAN_FOR_MODULES ON
+    POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Transaction
+)
+target_sources(onchain_transaction
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/transaction.cppm
+    PRIVATE src/evm/transaction.cpp
+)
+target_link_libraries(onchain_transaction PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
+target_compile_options(onchain_transaction PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_transport STATIC)
 add_library(OnchainBaseSdk::Transport ALIAS onchain_transport)
 target_compile_features(onchain_transport PUBLIC cxx_std_26)
@@ -323,7 +339,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -409,6 +425,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_abi_aggregate INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_crypto PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_transaction PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
     if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
@@ -436,6 +454,16 @@ if(ONCHAIN_ENABLE_SANITIZERS)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(onchain_transaction_tests tests/transaction_tests.cpp)
+    target_link_libraries(onchain_transaction_tests PRIVATE OnchainBaseSdk::Transaction OnchainBaseSdk::Core)
+    set_target_properties(onchain_transaction_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_transaction_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_transaction_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS golden invalid ownership)
+        add_test(NAME transaction.${case} COMMAND onchain_transaction_tests ${case})
+    endforeach()
     add_executable(onchain_core_tests tests/core_tests.cpp)
     target_link_libraries(onchain_core_tests PRIVATE OnchainBaseSdk::Core)
     set_target_properties(onchain_core_tests PROPERTIES
