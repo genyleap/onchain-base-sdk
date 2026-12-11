@@ -1,6 +1,6 @@
 # ADR-0021 — Offline EIP-1559 transaction preparation boundary
 
-Status: Proposed (implementation and qualification pending).
+Status: Accepted for bounded development (not production approval).
 Date: 2026-12-11.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 Related: P03, Q01–Q03, Q05, ADR-0002, ADR-0008, ADR-0011, ADR-0013.
@@ -9,7 +9,7 @@ Related: P03, Q01–Q03, Q05, ADR-0002, ADR-0008, ADR-0011, ADR-0013.
 
 The SDK already owns exact address, hash and UInt256 values, bounded canonical RLP, and caller-selected cryptographic providers. P02 established a read-only RPC chain identity check; it does not authenticate chain state independently. Transaction intent must not be confused with approval, a signed envelope, or evidence of delivery.
 
-## Proposed decision
+## Decision
 
 Introduce an independently testable EVM transaction module (candidate name onchain.evm.transaction) with explicit Core and RLP edges only for its first increment. Retain the existing owners of exact quantities and canonical integer/list encoding. No network, concrete crypto provider, signer, key storage, Qt or implicit global state in this initial boundary. Return owning preimage bytes after validation; no mutable alias to the caller's calldata. The bytes are mutable and are not an immutable approval artifact; the later lifecycle must bind and validate approval independently.
 
@@ -34,4 +34,4 @@ A later composition boundary must bind simulation evidence and explicit approval
 
 ## References and revisit
 
-EIP-1559: https://eips.ethereum.org/EIPS/eip-1559 (consulted 2026-12-11). Revisit the narrow access-list policy and resource budget with independent conformance vectors before expanding the codec. This proposal records design intent, not a passed acceptance gate or a new production API.
+EIP-1559: https://eips.ethereum.org/EIPS/eip-1559 (consulted 2026-12-11). Revisit the narrow access-list policy and resource budget with independent conformance vectors before expanding the codec. Initial preparation delivered at f87f830; hosted baseline and formatting run 48799283860 passed. Local ASan/UBSan 25/25 (leaks off), installed consumer 1/1 and actual/negative architecture passed. Production approval and full P03 exit remain pending.

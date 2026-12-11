@@ -16,3 +16,7 @@ set_target_properties(onchain_consumer PROPERTIES
 )
 enable_testing()
 add_test(NAME installed.core COMMAND onchain_consumer)
+add_executable(onchain_signing_consumer ../signing_tests.cpp)
+target_link_libraries(onchain_signing_consumer PRIVATE OnchainBaseSdk::TransactionSigning)
+set_target_properties(onchain_signing_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+add_test(NAME installed.signing_digest COMMAND onchain_signing_consumer)

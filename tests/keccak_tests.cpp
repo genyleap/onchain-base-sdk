@@ -9,6 +9,8 @@
 import onchain.core;
 import onchain.crypto;
 import onchain.crypto.keccak;
+import onchain.evm.transaction;
+import onchain.evm.transaction.signing;
 
 namespace {
 
@@ -67,6 +69,19 @@ int main()
     const auto selector = crypto::deriveFunctionSelector(provider, transfer);
     if (!selector || *selector != crypto::Selector{0xa9, 0x05, 0x9c, 0xbb}) {
         return 4;
+    }
+
+    namespace tx = onchain::evm::transaction;
+    const auto chain = onchain::core::UInt256::fromQuantity("0x1");
+    const auto expectedDigest =
+        Hash256::fromHex("0xd1105519f56c57e63dd7f0bf743feda38357b3649d76c82251687a1bd71ecd12");
+    if (!chain || !expectedDigest) {
+        return 7;
+    }
+    const tx::Fields fields{.chainId = *chain, .gasLimit = 1};
+    const auto signing = tx::signing::deriveSigningDigest(*chain, fields, provider);
+    if (!signing || signing->value != *expectedDigest) {
+        return 8;
     }
 
     std::vector<std::byte> bounded(crypto::maximumKeccakInputSize, std::byte{0});

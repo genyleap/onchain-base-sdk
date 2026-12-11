@@ -28,6 +28,11 @@
       "onchain.core",
       "onchain.encoding.rlp"
     ],
+    "onchain.evm.transaction.signing": [
+      "onchain.core",
+      "onchain.crypto",
+      "onchain.evm.transaction"
+    ],
     "onchain.transport": [],
     "onchain.rpc.codec": [],
     "onchain.rpc.client": [
@@ -89,7 +94,10 @@
     "onchain_keccak_tests": [
       "onchain_keccak",
       "onchain_crypto",
-      "onchain_core"
+      "onchain_core",
+      "onchain_transaction_signing",
+      "onchain_transaction",
+      "onchain_rlp"
     ],
     "onchain_transaction": [
       "onchain_core",
@@ -97,6 +105,19 @@
     ],
     "onchain_transaction_tests": [
       "onchain_transaction",
+      "onchain_core",
+      "onchain_rlp"
+    ],
+    "onchain_transaction_signing": [
+      "onchain_transaction",
+      "onchain_crypto",
+      "onchain_core",
+      "onchain_rlp"
+    ],
+    "onchain_transaction_signing_tests": [
+      "onchain_transaction_signing",
+      "onchain_transaction",
+      "onchain_crypto",
       "onchain_core",
       "onchain_rlp"
     ],
@@ -161,6 +182,8 @@
     "onchain_keccak_tests": "@keccak_consumer",
     "onchain_transaction": "onchain.evm.transaction",
     "onchain_transaction_tests": "@transaction_consumer",
+    "onchain_transaction_signing": "onchain.evm.transaction.signing",
+    "onchain_transaction_signing_tests": "@transaction_signing_consumer",
     "onchain_transport": "onchain.transport",
     "onchain_transport_tests": "@transport_consumer",
     "onchain_rpc_codec": "onchain.rpc.codec",
@@ -202,11 +225,19 @@
     "@keccak_consumer": [
       "onchain.core",
       "onchain.crypto",
-      "onchain.crypto.keccak"
+      "onchain.crypto.keccak",
+      "onchain.evm.transaction",
+      "onchain.evm.transaction.signing"
     ],
     "@transaction_consumer": [
       "onchain.core",
       "onchain.evm.transaction"
+    ],
+    "@transaction_signing_consumer": [
+      "onchain.core",
+      "onchain.crypto",
+      "onchain.evm.transaction",
+      "onchain.evm.transaction.signing"
     ],
     "@transport_consumer": [
       "onchain.transport"
@@ -264,6 +295,9 @@
     ],
     "onchain_transaction": [
       "src/evm/transaction.cpp"
+    ],
+    "onchain_transaction_signing": [
+      "src/evm/signing.cpp"
     ],
     "onchain_transport": [
       "src/transport/transport.cpp"

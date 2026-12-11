@@ -147,6 +147,19 @@ target_sources(onchain_transaction
 target_link_libraries(onchain_transaction PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
 target_compile_options(onchain_transaction PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_transaction_signing STATIC)
+add_library(OnchainBaseSdk::TransactionSigning ALIAS onchain_transaction_signing)
+target_compile_features(onchain_transaction_signing PUBLIC cxx_std_26)
+set_target_properties(onchain_transaction_signing PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME TransactionSigning)
+target_sources(onchain_transaction_signing
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/signing.cppm
+    PRIVATE src/evm/signing.cpp)
+target_link_libraries(onchain_transaction_signing PUBLIC OnchainBaseSdk::Transaction
+    OnchainBaseSdk::Crypto OnchainBaseSdk::Core)
+target_compile_options(onchain_transaction_signing PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_transport STATIC)
 add_library(OnchainBaseSdk::Transport ALIAS onchain_transport)
 target_compile_features(onchain_transport PUBLIC cxx_std_26)
@@ -339,7 +352,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -427,6 +440,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_transaction_signing PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_transaction_signing INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
     if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
@@ -454,6 +469,15 @@ if(ONCHAIN_ENABLE_SANITIZERS)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(onchain_transaction_signing_tests tests/signing_tests.cpp)
+    target_link_libraries(onchain_transaction_signing_tests PRIVATE OnchainBaseSdk::TransactionSigning
+        OnchainBaseSdk::Transaction OnchainBaseSdk::Crypto OnchainBaseSdk::Core)
+    set_target_properties(onchain_transaction_signing_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_transaction_signing_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_transaction_signing_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    add_test(NAME transaction.signing_digest COMMAND onchain_transaction_signing_tests)
     add_executable(onchain_transaction_tests tests/transaction_tests.cpp)
     target_link_libraries(onchain_transaction_tests PRIVATE OnchainBaseSdk::Transaction OnchainBaseSdk::Core)
     set_target_properties(onchain_transaction_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
@@ -530,6 +554,7 @@ if(BUILD_TESTING)
         add_executable(onchain_keccak_tests tests/keccak_tests.cpp)
         target_link_libraries(onchain_keccak_tests
             PRIVATE OnchainBaseSdk::Keccak OnchainBaseSdk::Crypto OnchainBaseSdk::Core
+            OnchainBaseSdk::TransactionSigning OnchainBaseSdk::Transaction
         )
         set_target_properties(onchain_keccak_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
         target_compile_options(onchain_keccak_tests PRIVATE -Wall -Wextra -Wpedantic)
