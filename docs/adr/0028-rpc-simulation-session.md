@@ -1,6 +1,6 @@
 # ADR-0028 — Read-only RPC simulation composition
 
-Status: Implemented and locally verified; hosted qualification pending.
+Status: Accepted for bounded development at f68beb5; hosted run 48815373733 passed. Main RPC diagnostics and real-node qualification are separate. Not production approval.
 Date: 2026-12-11.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 Related: P03, ADR-0023–0027, Q03.
