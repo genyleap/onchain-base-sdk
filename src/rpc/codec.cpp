@@ -6,6 +6,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <set>
 #include <string>
@@ -522,6 +523,127 @@ auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>
         return std::unexpected{reply.error()};
     }
     return Inbound{Response{RequestId{value}, std::move(*reply)}};
+}
+
+SessionRouter::SessionRouter(std::uint64_t first) noexcept : m_next(first)
+{
+}
+
+auto SessionRouter::begin(std::string_view method, std::string_view params)
+    -> std::expected<PendingRequest, RoutingFailure>
+{
+    if (!m_active) {
+        return std::unexpected{RoutingFailure{RoutingError::Closed}};
+    }
+    if (m_pending) {
+        return std::unexpected{RoutingFailure{RoutingError::Busy}};
+    }
+    if (m_next == 0) {
+        return std::unexpected{RoutingFailure{RoutingError::Exhausted}};
+    }
+    const RequestId id{m_next};
+    try {
+        auto wire = encodeRequest(id, method, params);
+        if (!wire) {
+            return std::unexpected{RoutingFailure{wire.error()}};
+        }
+        m_pending = id;
+        m_next = m_next == std::numeric_limits<std::uint64_t>::max() ? 0 : m_next + 1;
+        return PendingRequest{id, std::move(*wire)};
+    } catch (...) {
+        return std::unexpected{RoutingFailure{RoutingError::ResourceFailure}};
+    }
+}
+
+auto SessionRouter::registerSubscription(std::string_view id) -> std::expected<void, RoutingError>
+{
+    if (!m_active) {
+        return std::unexpected{RoutingError::Closed};
+    }
+    if (id.empty() || id.size() > maximumSubscriptionIdSize || !std::ranges::all_of(id, [](char c) {
+            return c >= 0x21 && c <= 0x7e;
+        })) {
+        return std::unexpected{RoutingError::InvalidSubscription};
+    }
+    if (std::ranges::find(m_subscriptions, id) != m_subscriptions.end()) {
+        return std::unexpected{RoutingError::DuplicateSubscription};
+    }
+    if (m_subscriptions.size() == maximumSubscriptions) {
+        return std::unexpected{RoutingError::SubscriptionLimit};
+    }
+    try {
+        m_subscriptions.emplace_back(id);
+        return {};
+    } catch (...) {
+        return std::unexpected{RoutingError::ResourceFailure};
+    }
+}
+
+auto SessionRouter::removeSubscription(std::string_view id) -> std::expected<void, RoutingError>
+{
+    if (!m_active) {
+        return std::unexpected{RoutingError::Closed};
+    }
+    const auto found = std::ranges::find(m_subscriptions, id);
+    if (found == m_subscriptions.end()) {
+        return std::unexpected{RoutingError::UnknownSubscription};
+    }
+    m_subscriptions.erase(found);
+    return {};
+}
+
+auto SessionRouter::route(std::string_view payload) -> std::expected<Inbound, RoutingFailure>
+{
+    if (!m_active) {
+        return std::unexpected{RoutingFailure{RoutingError::Closed}};
+    }
+    try {
+        auto message = decodeInbound(payload);
+        if (!message) {
+            invalidate();
+            return std::unexpected{RoutingFailure{message.error()}};
+        }
+        if (const auto* response = std::get_if<Response>(&*message)) {
+            if (!m_pending || response->id != *m_pending) {
+                invalidate();
+                return std::unexpected{RoutingFailure{RoutingError::UnexpectedResponse}};
+            }
+            m_pending.reset();
+        } else {
+            const auto& notification = std::get<SubscriptionNotification>(*message);
+            if (std::ranges::find(m_subscriptions, notification.subscription) ==
+                m_subscriptions.end()) {
+                invalidate();
+                return std::unexpected{RoutingFailure{RoutingError::UnknownSubscription}};
+            }
+        }
+        return std::move(*message);
+    } catch (...) {
+        invalidate();
+        return std::unexpected{RoutingFailure{RoutingError::ResourceFailure}};
+    }
+}
+
+void SessionRouter::invalidate() noexcept
+{
+    m_active = false;
+    m_pending.reset();
+    m_subscriptions.clear();
+}
+
+bool SessionRouter::active() const noexcept
+{
+    return m_active;
+}
+
+std::optional<RequestId> SessionRouter::pending() const noexcept
+{
+    return m_pending;
+}
+
+std::size_t SessionRouter::subscriptionCount() const noexcept
+{
+    return m_subscriptions.size();
 }
 
 }

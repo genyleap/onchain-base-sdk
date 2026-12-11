@@ -310,6 +310,119 @@ int inboundTest()
     return 0;
 }
 
+bool routingFailed(const auto& result, rpc::RoutingError error)
+{
+    return !result && std::holds_alternative<rpc::RoutingError>(result.error()) &&
+           std::get<rpc::RoutingError>(result.error()) == error;
+}
+
+int routerTest()
+{
+    using rpc::RoutingError;
+    using rpc::SessionRouter;
+    SessionRouter router{};
+    const auto rejected = router.begin("");
+    if (rejected || !std::holds_alternative<Error>(rejected.error()) ||
+        std::get<Error>(rejected.error()) != Error::InvalidMethod || router.pending()) {
+        return 50;
+    }
+    std::string subscription{"0x00A"};
+    if (!router.registerSubscription(subscription)) {
+        return 51;
+    }
+    subscription.clear();
+    const auto first = router.begin("eth_chainId");
+    if (!first || first->id.value != 1 ||
+        first->wire != R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})" ||
+        !routingFailed(router.begin("eth_chainId"), RoutingError::Busy)) {
+        return 52;
+    }
+    const auto note = router.route(
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x00\u0041","result":18446744073709551616}})");
+    if (!note || !std::holds_alternative<rpc::SubscriptionNotification>(*note) ||
+        std::get<rpc::SubscriptionNotification>(*note).result.json != "18446744073709551616" ||
+        !router.pending() || router.pending()->value != 1) {
+        return 53;
+    }
+    const auto reply = router.route(R"({"jsonrpc":"2.0","id":"1","result":"0x14a34"})");
+    if (!reply || !std::holds_alternative<rpc::Response>(*reply) || router.pending() ||
+        !router.active() || router.subscriptionCount() != 1) {
+        return 54;
+    }
+    const auto next = router.begin("eth_chainId");
+    if (!next || next->id.value != 2) {
+        return 55;
+    }
+    const auto remote =
+        router.route(R"({"jsonrpc":"2.0","id":"2","error":{"code":-32601,"message":"Missing"}})");
+    if (!remote || !std::holds_alternative<rpc::Response>(*remote) ||
+        !std::holds_alternative<rpc::RemoteError>(std::get<rpc::Response>(*remote).reply) ||
+        router.pending()) {
+        return 56;
+    }
+    if (!router.removeSubscription("0x00A") || router.subscriptionCount() != 0 ||
+        !routingFailed(
+            router.route(
+                R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x00A","result":null}})"),
+            RoutingError::UnknownSubscription) ||
+        router.active() || !routingFailed(router.begin("eth_chainId"), RoutingError::Closed)) {
+        return 57;
+    }
+
+    SessionRouter capacity{};
+    for (std::size_t i{}; i < rpc::maximumSubscriptions; ++i) {
+        if (!capacity.registerSubscription("sub" + std::to_string(i))) {
+            return 58;
+        }
+    }
+    const auto duplicate = capacity.registerSubscription("sub0");
+    const auto overflow = capacity.registerSubscription("new");
+    const auto invalid = capacity.registerSubscription("a b");
+    const auto longId =
+        capacity.registerSubscription(std::string(rpc::maximumSubscriptionIdSize + 1, 'a'));
+    if (duplicate || duplicate.error() != RoutingError::DuplicateSubscription || overflow ||
+        overflow.error() != RoutingError::SubscriptionLimit || invalid ||
+        invalid.error() != RoutingError::InvalidSubscription || longId ||
+        longId.error() != RoutingError::InvalidSubscription ||
+        !capacity.removeSubscription("sub0") || !capacity.registerSubscription("new")) {
+        return 59;
+    }
+    capacity.invalidate();
+    if (capacity.active() || capacity.pending() || capacity.subscriptionCount() != 0) {
+        return 60;
+    }
+
+    SessionRouter exhausted{std::numeric_limits<std::uint64_t>::max()};
+    const auto last = exhausted.begin("eth_chainId");
+    if (!last || last->id != id ||
+        !exhausted.route(R"({"jsonrpc":"2.0","id":"18446744073709551615","result":null})") ||
+        !routingFailed(exhausted.begin("eth_chainId"), RoutingError::Exhausted)) {
+        return 61;
+    }
+    SessionRouter wrong{};
+    if (!wrong.begin("eth_chainId") || !wrong.registerSubscription("sub") ||
+        !routingFailed(
+            wrong.route(R"({"jsonrpc":"2.0","id":"2","result":null})"),
+            RoutingError::UnexpectedResponse) ||
+        wrong.active() || wrong.pending() || wrong.subscriptionCount() != 0) {
+        return 62;
+    }
+    SessionRouter unsolicited{};
+    if (!routingFailed(
+            unsolicited.route(R"({"jsonrpc":"2.0","id":"1","result":null})"),
+            RoutingError::UnexpectedResponse) ||
+        unsolicited.active()) {
+        return 63;
+    }
+    SessionRouter malformed{};
+    const auto bad = malformed.route("[]");
+    if (bad || !std::holds_alternative<Error>(bad.error()) ||
+        std::get<Error>(bad.error()) != Error::InvalidEnvelope || malformed.active()) {
+        return 64;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -332,6 +445,9 @@ int main(int argc, char** argv)
     }
     if (test == "inbound") {
         return inboundTest();
+    }
+    if (test == "router") {
+        return routerTest();
     }
     return 1;
 }

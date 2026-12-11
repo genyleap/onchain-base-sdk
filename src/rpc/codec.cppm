@@ -7,6 +7,7 @@ module;
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 export module onchain.rpc.codec;
 
@@ -113,5 +114,72 @@ using Inbound = std::variant<Response, SubscriptionNotification>;
  * Returned data is owned; allocation failure may throw.
  */
 [[nodiscard]] auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>;
+
+/** @brief Maximum registered subscription IDs per logical connection. */
+inline constexpr std::size_t maximumSubscriptions{64};
+
+/** @brief Local routing-state failure, distinct from JSON decoding errors. */
+enum class RoutingError {
+    Closed,
+    Busy,
+    Exhausted,
+    InvalidSubscription,
+    DuplicateSubscription,
+    SubscriptionLimit,
+    UnknownSubscription,
+    UnexpectedResponse,
+    ResourceFailure
+};
+
+using RoutingFailure = std::variant<Error, RoutingError>;
+
+/** @brief Owning wire request reserved against the single pending ID. */
+struct PendingRequest final {
+    RequestId id{};
+    std::string wire{};
+};
+
+/**
+ * @brief Bounded single-flight routing state for one logical message connection.
+ * @note No I/O, callbacks or queue. Serialize calls; deliver returned events
+ * before reading another message. Explicitly register IDs only after a
+ * successful subscribe response has been checked by the caller. Invalidate
+ * on transport failure or abandonment, and abort the associated session on
+ * route failure. Never reuse this router for a new connection.
+ */
+class SessionRouter final {
+public:
+    /** @brief First request ID; zero means exhausted. */
+    explicit SessionRouter(std::uint64_t first = 1) noexcept;
+    SessionRouter(const SessionRouter&) = delete;
+    SessionRouter& operator=(const SessionRouter&) = delete;
+
+    /** @brief Encode and reserve one request; no implicit send or retry. */
+    [[nodiscard]] auto begin(std::string_view method, std::string_view params = "[]")
+        -> std::expected<PendingRequest, RoutingFailure>;
+
+    /** @brief Register a decoded opaque ID; no remote operation. */
+    [[nodiscard]] auto registerSubscription(std::string_view id)
+        -> std::expected<void, RoutingError>;
+
+    /** @brief Remove a local ID after confirmed unsubscription. */
+    [[nodiscard]] auto removeSubscription(std::string_view id) -> std::expected<void, RoutingError>;
+
+    /** @brief Match a response or registered notification, fail closed otherwise. */
+    [[nodiscard]] auto route(std::string_view payload) -> std::expected<Inbound, RoutingFailure>;
+
+    /** @brief Permanently discard connection-local routing state. */
+    void invalidate() noexcept;
+
+    [[nodiscard]] bool active() const noexcept;
+    [[nodiscard]] std::optional<RequestId> pending() const noexcept;
+    [[nodiscard]] std::size_t subscriptionCount() const noexcept;
+
+private:
+    std::uint64_t m_next{};
+    std::optional<RequestId> m_pending{};
+    std::vector<std::string> m_subscriptions{};
+    bool m_active{true};
+};
 
 }

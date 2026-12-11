@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
@@ -46,6 +47,22 @@ struct Fixture final {
     bool closeOnRead{};
     std::size_t messages{};
     bool peerClosed{};
+    std::vector<std::vector<std::string>> scriptedReplies{};
+
+    void writeScripted(std::size_t index)
+    {
+        const auto& batch = scriptedReplies[messages - 1];
+        if (index == batch.size()) {
+            readNext();
+            return;
+        }
+        stream.text(true);
+        stream.async_write(net::buffer(batch[index]), [this, index](error_code error, std::size_t) {
+            if (!error) {
+                writeScripted(index + 1);
+            }
+        });
+    }
 
     void readNext()
     {
@@ -63,6 +80,12 @@ struct Fixture final {
                 stream.async_close(ws::close_code::normal, [this](error_code error) {
                     peerClosed = !error;
                 });
+                return;
+            }
+            if (!scriptedReplies.empty()) {
+                if (messages <= scriptedReplies.size()) {
+                    writeScripted(0);
+                }
                 return;
             }
             if (!reply.empty() || persistent) {
@@ -87,9 +110,10 @@ struct Fixture final {
         std::filesystem::path path,
         bool sendBinary = false,
         bool keepOpen = false,
-        bool closeAfterRead = false)
+        bool closeAfterRead = false,
+        std::vector<std::vector<std::string>> script = {})
         : reply(std::move(response)), certificate(std::move(path)), binary(sendBinary),
-          persistent(keepOpen), closeOnRead(closeAfterRead)
+          persistent(keepOpen), closeOnRead(closeAfterRead), scriptedReplies(std::move(script))
     {
         if (!onchain::test::configureTlsIdentity(
                 stream.next_layer().native_handle(), certificate)) {

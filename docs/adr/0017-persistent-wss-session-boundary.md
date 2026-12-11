@@ -1,6 +1,6 @@
 # ADR-0017 — Persistent WebSocket session boundary
 
-Status: proposed next development design, not an implemented or verified capability.
+Status: partially implemented by ADR-0019 (sequential session) and ADR-0020 (bounded caller-driven routing); concurrent I/O and automatic dispatch remain proposed.
 Date: 2026-12-11.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 
@@ -14,4 +14,4 @@ Keep the existing one-shot Transport and WssTransport contracts unchanged. Intro
 
 Start with a bounded single-flight RPC coordinator above the message session rather than treating every inbound frame as a request reply. Parse once using the existing strict bounded JSON tree machinery; classify correlated responses and narrowly supported eth_subscription notifications. Reject malformed or ambiguous mixed envelopes, duplicate decoded keys, wrong version and invalid ID/subscription type. Keep numeric result token spelling. A notification must never consume a pending response. Require an explicitly known subscription ID for routing; handle unknown IDs under a documented fail-closed policy. Do not invent an event queue: first design callback backpressure, maximum subscriptions, outstanding requests and message processing budget. Preserve nonwrapping request IDs for a logical connection; after connection loss return terminal failure, never replay a request or silently resubscribe.
 
-Implementation and API review remain pending. No persistent session, subscription delivery, automatic reconnection, production TLS/security qualification or external network access is claimed by this ADR.
+ADR-0019 implements the narrower sequential persistent transport, and ADR-0020 implements the first explicit routing slice. This historical design does not establish concurrent send/receive, automatic subscription dispatch, reconnection, production TLS/security qualification or external network access. Consult the later ADRs and verification records for actual acceptance scope.
