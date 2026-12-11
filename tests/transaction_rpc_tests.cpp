@@ -84,8 +84,8 @@ public:
 
 auto response(std::uint64_t id, std::string_view value) -> std::string
 {
-    return std::string{R"({"jsonrpc":"2.0","id":")"} + std::to_string(id) +
-        R"(","result":)" + std::string{value} + "}";
+    return std::string{R"({"jsonrpc":"2.0","id":")"} + std::to_string(id) + R"(","result":)" +
+           std::string{value} + "}";
 }
 
 auto controls() -> transport::Options
@@ -93,11 +93,12 @@ auto controls() -> transport::Options
     return {.deadline = transport::Clock::now() + std::chrono::seconds{30}};
 }
 
-bool error(const std::expected<std::optional<simulation::SimulationResult>, simulation::Failure>& result,
-           simulation::Error expected)
+bool error(
+    const std::expected<std::optional<simulation::SimulationResult>, simulation::Failure>& result,
+    simulation::Error expected)
 {
     return !result && std::holds_alternative<simulation::Error>(result.error()) &&
-        std::get<simulation::Error>(result.error()) == expected;
+           std::get<simulation::Error>(result.error()) == expected;
 }
 
 }
@@ -108,7 +109,8 @@ int main()
     const auto wrongChain = UInt256::fromQuantity("0x2105");
     const auto sender = Address::fromHex("0x1111111111111111111111111111111111111111");
     const auto destination = Address::fromHex("0x2222222222222222222222222222222222222222");
-    const auto hash = Hash256::fromHex("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    const auto hash =
+        Hash256::fromHex("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     if (!chain || !wrongChain || !sender || !destination || !hash) {
         return 1;
     }
@@ -121,9 +123,14 @@ int main()
     std::array<std::uint8_t, 2> calldata{0xab, 0xcd};
     const FixtureHash keccak;
     const tx::Fields fields{
-        .chainId = *chain, .nonce = 7, .maxPriorityFeePerGas = *priority,
-        .maxFeePerGas = *fee, .gasLimit = 21000, .destination = *destination,
-        .value = *value, .calldata = calldata};
+        .chainId = *chain,
+        .nonce = 7,
+        .maxPriorityFeePerGas = *priority,
+        .maxFeePerGas = *fee,
+        .gasLimit = 21000,
+        .destination = *destination,
+        .value = *value,
+        .calldata = calldata};
     const auto prepared = signing::PreparedTransaction::capture(*chain, fields, *sender, keccak);
     if (!prepared) {
         return 3;
@@ -132,18 +139,17 @@ int main()
     const signing::BlockObservation block{.chainId = *chain, .number = 42, .hash = *hash};
     ScriptedTransport backend;
     client::Client client{backend};
-    const auto session = simulation::SimulationSession::create(client, *prepared, block, controls());
-    if (!session || (*session)->state() != simulation::State::Ready ||
-        !(*session)->advance() || (*session)->state() != simulation::State::ChainPending ||
-        backend.requests.size() != 1 ||
+    const auto session =
+        simulation::SimulationSession::create(client, *prepared, block, controls());
+    if (!session || (*session)->state() != simulation::State::Ready || !(*session)->advance() ||
+        (*session)->state() != simulation::State::ChainPending || backend.requests.size() != 1 ||
         backend.requests[0] != R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})") {
         return 4;
     }
     const auto pending = (*session)->advance();
     if (!pending || *pending || backend.requests.size() != 1 ||
-        !backend.finish(response(1, R"("0x14a34")")) ||
-        !(*session)->advance() || (*session)->state() != simulation::State::CallPending ||
-        backend.requests.size() != 2) {
+        !backend.finish(response(1, R"("0x14a34")")) || !(*session)->advance() ||
+        (*session)->state() != simulation::State::CallPending || backend.requests.size() != 2) {
         return 5;
     }
     const std::string expectedWire =
@@ -162,17 +168,20 @@ int main()
 
     auto invalidBlock = block;
     invalidBlock.chainId = *wrongChain;
-    const auto wrongBlock = simulation::SimulationSession::create(client, *prepared, invalidBlock, controls());
+    const auto wrongBlock =
+        simulation::SimulationSession::create(client, *prepared, invalidBlock, controls());
     if (wrongBlock || wrongBlock.error() != simulation::Error::ChainMismatch) {
         return 8;
     }
-    const auto mismatch = simulation::SimulationSession::create(client, *prepared, block, controls());
+    const auto mismatch =
+        simulation::SimulationSession::create(client, *prepared, block, controls());
     if (!mismatch || !(*mismatch)->advance() || !backend.finish(response(3, R"("0x2105")")) ||
         !error((*mismatch)->advance(), simulation::Error::ChainMismatch) ||
         (*mismatch)->state() != simulation::State::Failed || backend.requests.size() != 3) {
         return 9;
     }
-    const auto malformed = simulation::SimulationSession::create(client, *prepared, block, controls());
+    const auto malformed =
+        simulation::SimulationSession::create(client, *prepared, block, controls());
     if (!malformed || !(*malformed)->advance() || !backend.finish(response(4, R"("0x014a34")")) ||
         !error((*malformed)->advance(), simulation::Error::InvalidChainReply) ||
         backend.requests.size() != 4) {
@@ -182,7 +191,8 @@ int main()
     const auto revert = simulation::SimulationSession::create(client, *prepared, block, controls());
     if (!revert || !(*revert)->advance() || !backend.finish(response(5, R"("0x14a34")")) ||
         !(*revert)->advance() ||
-        !backend.finish(R"({"jsonrpc":"2.0","id":"6","error":{"code":3,"message":"execution reverted","data":"0x"}})")) {
+        !backend.finish(
+            R"({"jsonrpc":"2.0","id":"6","error":{"code":3,"message":"execution reverted","data":"0x"}})")) {
         return 11;
     }
     const auto failure = (*revert)->advance();
@@ -191,7 +201,8 @@ int main()
         (*revert)->state() != simulation::State::Failed || backend.requests.size() != 6) {
         return 12;
     }
-    const auto invalidOutput = simulation::SimulationSession::create(client, *prepared, block, controls());
+    const auto invalidOutput =
+        simulation::SimulationSession::create(client, *prepared, block, controls());
     if (!invalidOutput || !(*invalidOutput)->advance() ||
         !backend.finish(response(7, R"("0x14a34")")) || !(*invalidOutput)->advance() ||
         !backend.finish(response(8, R"("0x0")")) ||
@@ -220,8 +231,11 @@ int main()
     };
     const auto expired = simulation::SimulationSession::create(
         client, *prepared, block, {.deadline = transport::Clock::now()});
-    if (!expired || !rpcFailure((*expired)->advance(), transport::Error::DeadlineExceeded,
-                               transport::Delivery::NotSent) ||
+    if (!expired ||
+        !rpcFailure(
+            (*expired)->advance(),
+            transport::Error::DeadlineExceeded,
+            transport::Delivery::NotSent) ||
         backend.requests.size() != 9) {
         return 16;
     }
@@ -229,13 +243,12 @@ int main()
     auto options = controls();
     options.cancellation = cancellation.get_token();
     const auto cancelled = simulation::SimulationSession::create(client, *prepared, block, options);
-    if (!cancelled || !(*cancelled)->advance() ||
-        !backend.finish(response(10, R"("0x14a34")"))) {
+    if (!cancelled || !(*cancelled)->advance() || !backend.finish(response(10, R"("0x14a34")"))) {
         return 17;
     }
     cancellation.request_stop();
-    if (!rpcFailure((*cancelled)->advance(), transport::Error::Cancelled,
-                    transport::Delivery::NotSent) ||
+    if (!rpcFailure(
+            (*cancelled)->advance(), transport::Error::Cancelled, transport::Delivery::NotSent) ||
         backend.requests.size() != 10) {
         return 18;
     }
@@ -248,19 +261,23 @@ int main()
         return 19;
     }
     afterReply.request_stop();
-    if (!rpcFailure((*late)->advance(), transport::Error::Cancelled,
-                    transport::Delivery::ReplyReceived) ||
+    if (!rpcFailure(
+            (*late)->advance(), transport::Error::Cancelled, transport::Delivery::ReplyReceived) ||
         (*late)->state() != simulation::State::Failed) {
         return 20;
     }
-    const auto wrongId = simulation::SimulationSession::create(client, *prepared, block, controls());
+    const auto wrongId =
+        simulation::SimulationSession::create(client, *prepared, block, controls());
     if (!wrongId || !(*wrongId)->advance() || !backend.finish(response(99, R"("0x14a34")")) ||
-        !rpcFailure((*wrongId)->advance(), codec::Error::CorrelationMismatch,
-                    transport::Delivery::ReplyReceived) ||
+        !rpcFailure(
+            (*wrongId)->advance(),
+            codec::Error::CorrelationMismatch,
+            transport::Delivery::ReplyReceived) ||
         backend.requests.size() != 13) {
         return 21;
     }
-    const auto inlineSession = simulation::SimulationSession::create(client, *prepared, block, controls());
+    const auto inlineSession =
+        simulation::SimulationSession::create(client, *prepared, block, controls());
     backend.inlineReply.emplace(response(14, R"("0x14a34")"));
     if (!inlineSession || !(*inlineSession)->advance() || backend.pending) {
         return 22;
@@ -273,10 +290,12 @@ int main()
     if (!inlineResult || !*inlineResult || !(**inlineResult).output.empty()) {
         return 24;
     }
-    const auto oversized = simulation::SimulationSession::create(client, *prepared, block, controls());
+    const auto oversized =
+        simulation::SimulationSession::create(client, *prepared, block, controls());
     if (!oversized || !(*oversized)->advance() || !backend.finish(response(16, R"("0x14a34")")) ||
         !(*oversized)->advance() ||
-        !backend.finish(response(17, "\"0x" + std::string(2 * (simulation::maximumReturnDataSize + 1), 'a') + "\"")) ||
+        !backend.finish(response(
+            17, "\"0x" + std::string(2 * (simulation::maximumReturnDataSize + 1), 'a') + "\"")) ||
         !error((*oversized)->advance(), simulation::Error::InvalidCallReply)) {
         return 25;
     }

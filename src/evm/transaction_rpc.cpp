@@ -187,8 +187,8 @@ auto SimulationSession::dispatch(std::string_view method, std::string_view param
     m_state = State::Failed;
     auto pending = std::make_shared<Pending>();
     static_assert(std::is_nothrow_move_constructible_v<client::Result>);
-    const auto accepted = m_client.submit(
-        method, params, m_options, [pending](client::Result result) noexcept {
+    const auto accepted =
+        m_client.submit(method, params, m_options, [pending](client::Result result) noexcept {
             pending->result.emplace(std::move(result));
         });
     if (!accepted) {
@@ -250,8 +250,8 @@ auto SimulationSession::advance() -> std::expected<std::optional<SimulationResul
         return std::nullopt;
     };
     const auto replyFailure = [](transport::Error cause) {
-        return std::unexpected{Failure{client::Failure{
-            .cause = cause, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{Failure{
+            client::Failure{.cause = cause, .delivery = transport::Delivery::ReplyReceived}}};
     };
     if (const auto stopped = controlFailure()) {
         return replyFailure(*stopped);
@@ -263,8 +263,8 @@ auto SimulationSession::advance() -> std::expected<std::optional<SimulationResul
     if (const auto stopped = controlFailure()) {
         return replyFailure(*stopped);
     }
-    const auto evidence =
-        signing::SimulationEvidence::record(m_prepared, m_block, signing::SimulationOutcome::Succeeded);
+    const auto evidence = signing::SimulationEvidence::record(
+        m_prepared, m_block, signing::SimulationOutcome::Succeeded);
     if (!evidence) {
         return std::unexpected{Failure{evidence.error()}};
     }
