@@ -59,6 +59,15 @@ def codemodel_graph(build, allowed, config, disabled=()):
         raise ValueError("Specify the exact built configuration")
     targets = configurations[0]["targets"]
     names = {t["id"]: t["name"] for t in targets}
+    # CMake 4.5 emits a reserved synthetic standard-library target on Windows.
+    # Exclude only this observed generated leaf; never hide its dependencies.
+    synthetic = set()
+    for target in targets:
+        if target["name"] == "@cmake_cxx_std@synth_0":
+            data = read(replies / target["jsonFile"])
+            if data.get("dependencies"):
+                raise ValueError("Unexpected dependencies on CMake standard-library synthetic target")
+            synthetic.add(target["id"])
     graph = {}
     for target in targets:
         name = target["name"]
@@ -69,7 +78,8 @@ def codemodel_graph(build, allowed, config, disabled=()):
         if name in graph:
             raise ValueError(f"Ambiguous target name {name}")
         data = read(replies / target["jsonFile"])
-        graph[name] = {names[d["id"]] for d in data.get("dependencies", [])}
+        graph[name] = {names[d["id"]] for d in data.get("dependencies", [])
+                       if d["id"] not in synthetic}
     return graph
 
 
