@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainRpcWssConsumer LANGUAGES CXX)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS RpcClient Wss)
+if(TARGET OnchainBaseSdk::Https OR TARGET ethash::keccak OR TARGET libsecp256k1::secp256k1)
+    message(FATAL_ERROR "RPC/WSS consumer unexpectedly loaded other components.")
+endif()
+add_executable(rpc_wss_consumer ../../rpc_wss_tests.cpp)
+target_link_libraries(rpc_wss_consumer PRIVATE OnchainBaseSdk::RpcClient OnchainBaseSdk::Wss
+    Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+set_target_properties(rpc_wss_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+enable_testing()
+foreach(case IN ITEMS success remote-error correlation cancel notification binary)
+    add_test(NAME installed.rpc.wss.${case} COMMAND rpc_wss_consumer ${case}
+        "${CMAKE_CURRENT_BINARY_DIR}/rpc-wss-${case}-ca.pem")
+    set_tests_properties(installed.rpc.wss.${case} PROPERTIES TIMEOUT 20)
+endforeach()

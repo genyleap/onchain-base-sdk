@@ -9,33 +9,14 @@
 #include <thread>
 #include <utility>
 
-#include <boost/asio.hpp>
-#include <boost/asio/ssl.hpp>
-#include <boost/beast/core/buffers_to_string.hpp>
-#include <boost/beast/core/flat_buffer.hpp>
-#include <boost/beast/websocket.hpp>
-#include <boost/beast/websocket/ssl.hpp>
-
-#include "support/tls_identity.hpp"
+#include "support/wss_fixture.hpp"
 
 import onchain.transport;
 import onchain.transport.websocket;
 
 namespace {
 
-namespace net = boost::asio;
-
-namespace ssl = net::ssl;
-
-namespace beast = boost::beast;
-
-namespace ws = beast::websocket;
-
 namespace transport = onchain::transport;
-
-using net::ip::tcp;
-
-using boost::system::error_code;
 
 using transport::Clock;
 
@@ -47,92 +28,17 @@ using transport::WssEndpoint;
 
 using transport::WssTransport;
 
-struct Fixture final {
-    net::io_context io{};
-    ssl::context context{ssl::context::tls_server};
-    tcp::acceptor acceptor{io, tcp::endpoint{net::ip::address_v4::loopback(), 0}};
-    ws::stream<ssl::stream<tcp::socket>, false> stream{io, context};
-    beast::flat_buffer buffer{1024};
-    std::string reply;
-    std::string received{};
-    bool receivedText{};
-    std::filesystem::path certificate;
-    bool read{};
-    bool good{};
-    bool binary{};
+using onchain::test::wss::Fixture;
 
-    Fixture(std::string response, std::filesystem::path path, bool sendBinary = false)
-        : reply(std::move(response)), certificate(std::move(path)), binary(sendBinary)
-    {
-        if (!onchain::test::configureTlsIdentity(
-                stream.next_layer().native_handle(), certificate)) {
-            return;
-        }
-        good = true;
-        stream.read_message_max(1024);
-        acceptor.async_accept(stream.next_layer().next_layer(), [this](error_code error) {
-            if (error) {
-                return;
-            }
-            stream.next_layer().async_handshake(ssl::stream_base::server, [this](error_code tls) {
-                if (tls) {
-                    return;
-                }
-                stream.async_accept([this](error_code upgrade) {
-                    if (upgrade) {
-                        return;
-                    }
-                    stream.async_read(buffer, [this](error_code incoming, std::size_t) {
-                        if (incoming) {
-                            return;
-                        }
-                        received = beast::buffers_to_string(buffer.data());
-                        receivedText = stream.got_text();
-                        read = true;
-                        if (!reply.empty()) {
-                            stream.binary(binary);
-                            stream.async_write(
-                                net::buffer(reply), [this](error_code error, std::size_t) {
-                                    if (!error) {
-                                        buffer.consume(buffer.size());
-                                        stream.async_read(buffer, [](error_code, std::size_t) {
-                                        });
-                                    }
-                                });
-                        }
-                    });
-                });
-            });
-        });
-    }
-
-    ~Fixture()
-    {
-        error_code ignored{};
-        acceptor.close(ignored);
-        stream.next_layer().next_layer().close(ignored);
-        io.restart();
-        io.poll();
-        std::error_code fsError{};
-        std::filesystem::remove(certificate, fsError);
-    }
-
-    [[nodiscard]] WssEndpoint endpoint() const
-    {
-        return {
-            .address = "127.0.0.1",
-            .hostname = "localhost",
-            .target = "/rpc",
-            .port = acceptor.local_endpoint().port(),
-            .caFile = certificate.string()};
-    }
-
-    void poll()
-    {
-        io.restart();
-        io.poll();
-    }
-};
+WssEndpoint endpoint(const Fixture& server)
+{
+    return {
+        .address = "127.0.0.1",
+        .hostname = "localhost",
+        .target = "/rpc",
+        .port = server.port(),
+        .caFile = server.certificate.string()};
+}
 
 struct Observation final {
     std::size_t calls{};
@@ -183,7 +89,7 @@ int success(const std::filesystem::path& path)
 {
     Observation observed{};
     Fixture server{"reply", path};
-    auto client = WssTransport::create(server.endpoint());
+    auto client = WssTransport::create(endpoint(server));
     auto value = request();
     const auto invalid = transport::Request::create(
         std::string(1, static_cast<char>(0xff)),
@@ -214,7 +120,7 @@ int limits(const std::filesystem::path& path)
     for (const bool binary : {false, true}) {
         Observation observed{};
         Fixture server{binary ? "abcd" : std::string(128, 'x'), path, binary};
-        auto client = WssTransport::create(server.endpoint());
+        auto client = WssTransport::create(endpoint(server));
         auto value = request(4);
         if (!server.good || !client || !value || !(*client)->submit(*value, observed.callback()) ||
             !pump(server, **client, observed) ||
@@ -249,13 +155,13 @@ int trust(const std::filesystem::path& path)
     for (const bool wrongHostname : {false, true}) {
         Observation observed{};
         Fixture server{"reply", path};
-        auto endpoint = server.endpoint();
+        auto route = endpoint(server);
         if (wrongHostname) {
-            endpoint.hostname = "wrong.invalid";
+            route.hostname = "wrong.invalid";
         } else {
-            endpoint.caFile.clear();
+            route.caFile.clear();
         }
-        auto client = WssTransport::create(endpoint);
+        auto client = WssTransport::create(route);
         auto value = request();
         if (!server.good || !client || !value || !(*client)->submit(*value, observed.callback()) ||
             !pump(server, **client, observed) ||
@@ -270,7 +176,7 @@ int controls(const std::filesystem::path& path)
 {
     Observation cancelled{}, sent{};
     Fixture server{"", path};
-    auto client = WssTransport::create(server.endpoint());
+    auto client = WssTransport::create(endpoint(server));
     auto value = request();
     if (!server.good || !client || !value || !(*client)->submit(*value, cancelled.callback())) {
         return 40;

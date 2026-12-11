@@ -123,6 +123,12 @@
     "onchain_wss_tests": [
       "onchain_wss",
       "onchain_transport"
+    ],
+    "onchain_rpc_wss_tests": [
+      "onchain_wss",
+      "onchain_transport",
+      "onchain_rpc_client",
+      "onchain_rpc_codec"
     ]
   },
   "scanner_targets": {
@@ -150,7 +156,8 @@
     "onchain_https_tests": "@https_consumer",
     "onchain_rpc_https_tests": "@rpc_https_consumer",
     "onchain_wss": "onchain.transport.websocket",
-    "onchain_wss_tests": "@wss_consumer"
+    "onchain_wss_tests": "@wss_consumer",
+    "onchain_rpc_wss_tests": "@rpc_wss_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -206,6 +213,12 @@
     "@wss_consumer": [
       "onchain.transport",
       "onchain.transport.websocket"
+    ],
+    "@rpc_wss_consumer": [
+      "onchain.transport",
+      "onchain.transport.websocket",
+      "onchain.rpc.client",
+      "onchain.rpc.codec"
     ]
   },
   "implementation_units": {
@@ -271,6 +284,9 @@
     "wss": [
       "onchain_wss",
       "onchain_wss_tests"
+    ],
+    "rpc_wss": [
+      "onchain_rpc_wss_tests"
     ]
   }
 }

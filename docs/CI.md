@@ -61,3 +61,7 @@ Commit 26365a93e8ef2030e2e0e8944333bf5bf1f3f8e8: baseline 48774597832 succeeded.
 ## WSS qualification path
 
 The existing HTTPS diagnostic job now also enables the separately opt-in WSS target, adds the wss actual/negative architecture profile, missing-prefix/profile negatives and independent WSS installed consumer. HTTPS-only and ordinary imports continue to check component isolation. Hosted CI uses the same exact distribution candidate versions and leak-enabled test invocation; no new dependency provisioning or public service. WSS hosted evidence is pending.
+
+## Hosted WSS evidence
+
+Commit 407fa60feab00add4460da6890d97efe4f3e7f7e: baseline 48777210876 passed. Security run 48777210952 failed overall, provenance 149956063432 failed; diagnostics 149956063780, RPC 149956063726 and combined HTTPS/RPC/WSS 149956063842 succeeded. Observed Clang 23.1.8 logs: leak-enabled network suite 45/45, installed HTTPS 6/6, WSS 4/4, combined RPC/HTTPS 5/5, ordinary 1/1. The next revision extends the combined job with the rpc_wss architecture profile and an independent RPC/WSS installed consumer; its hosted evidence is pending.

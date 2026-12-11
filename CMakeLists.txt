@@ -582,6 +582,23 @@ if(BUILD_TESTING)
             set_tests_properties(wss.${case} PROPERTIES TIMEOUT 20)
         endforeach()
     endif()
+    if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS AND ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        add_executable(onchain_rpc_wss_tests tests/rpc_wss_tests.cpp)
+        target_link_libraries(onchain_rpc_wss_tests PRIVATE
+            OnchainBaseSdk::Wss OnchainBaseSdk::Transport
+            OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec
+            Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+        set_target_properties(onchain_rpc_wss_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_rpc_wss_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_rpc_wss_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS success remote-error correlation cancel notification binary)
+            add_test(NAME rpc.wss.${case} COMMAND onchain_rpc_wss_tests ${case}
+                "${CMAKE_CURRENT_BINARY_DIR}/rpc-wss-${case}-ca.pem")
+            set_tests_properties(rpc.wss.${case} PROPERTIES TIMEOUT 20)
+        endforeach()
+    endif()
     add_executable(onchain_transport_tests tests/transport_tests.cpp)
     target_link_libraries(onchain_transport_tests PRIVATE OnchainBaseSdk::Transport)
     set_target_properties(onchain_transport_tests PROPERTIES

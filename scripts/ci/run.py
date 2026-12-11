@@ -187,13 +187,13 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
     build_and_test(build, env)
     run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
         "--config", "Debug", "--profile", "https", "--profile", "rpc", "--profile", "rpc_https",
-        "--profile", "wss")
+        "--profile", "wss", "--profile", "rpc_wss")
     run(sys.executable, "tests/architecture_negative.py", build,
-        "--profile", "https", "--profile", "rpc", "--profile", "rpc_https", "--profile", "wss")
+        "--profile", "https", "--profile", "rpc", "--profile", "rpc_https", "--profile", "wss", "--profile", "rpc_wss")
     run("cmake", "--install", build, "--prefix", prefix)
     run(sys.executable, "tests/https_profile_negative.py", build, prefix, compiler)
     run(sys.executable, "tests/wss_profile_negative.py", build, prefix, compiler,
-        "https", "rpc", "rpc_https")
+        "https", "rpc", "rpc_https", "rpc_wss")
     consumer = work / "https-consumer"
     configure(ROOT / "tests/consumer/https", consumer, compiler,
               f"-DCMAKE_PREFIX_PATH={prefix}",
@@ -206,6 +206,13 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
               f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
               f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
     build_and_test(wss, env)
+    rpc_wss = work / "rpc-wss-consumer"
+    configure(ROOT / "tests/consumer/rpc-wss", rpc_wss, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}",
+              f"-DOnchainBaseSdk_BOOST_JSON_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
+    build_and_test(rpc_wss, env)
     integration = work / "rpc-https-consumer"
     configure(ROOT / "tests/consumer/rpc-https", integration, compiler,
               f"-DCMAKE_PREFIX_PATH={prefix}",
