@@ -1,5 +1,6 @@
 module;
 
+#include <cstdint>
 #include <expected>
 
 export module onchain.base.fees;
@@ -23,6 +24,30 @@ struct Breakdown final {
     core::UInt256 operatorFee;
     core::UInt256 totalFee;
 };
+
+/** @brief Caller-selected formula, not an inferred active fork. */
+enum class OperatorFormula {
+    Isthmus,
+    Jovian
+};
+
+struct OperatorInputs final {
+    std::uint64_t gas;
+    std::uint32_t scalar;
+    std::uint64_t constant;
+};
+
+enum class OperatorError {
+    UnsupportedFormula,
+    ArithmeticOverflow
+};
+
+/** @brief Compute the exact operator fee formula for explicit non-deposit gas inputs.
+ * @note Isthmus floors the product divided by 10^6; Jovian multiplies it by 100.
+ * No chain/fork detection, gas/refund inference, or proof of a charged fee.
+ */
+[[nodiscard]] auto operatorFee(OperatorFormula formula, const OperatorInputs& inputs) noexcept
+    -> std::expected<core::UInt256, OperatorError>;
 
 enum class Error {
     ExecutionFeeOverflow,

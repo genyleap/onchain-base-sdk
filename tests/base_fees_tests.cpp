@@ -1,6 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <string_view>
 
 import onchain.core;
@@ -70,6 +71,39 @@ auto boundaries() -> int
     return 0;
 }
 
+auto operatorFormulas() -> int
+{
+    using fees::OperatorFormula;
+    const fees::OperatorInputs sample{21001, 1234567, 99};
+    const auto isthmus = fees::operatorFee(OperatorFormula::Isthmus, sample);
+    const auto jovian = fees::operatorFee(OperatorFormula::Jovian, sample);
+    if (isthmus != quantity("0x65aa") || jovian != quantity("0x25ba9ce6aff")) {
+        return 7;
+    }
+    for (const auto formula : {OperatorFormula::Isthmus, OperatorFormula::Jovian}) {
+        if (fees::operatorFee(formula, {0, 0, 0}) != UInt256{} ||
+            fees::operatorFee(formula, {0, 123, 42}) != quantity("0x2a") ||
+            fees::operatorFee(formula, {999, 0, 42}) != quantity("0x2a")) {
+            return 8;
+        }
+    }
+    const auto below = fees::operatorFee(OperatorFormula::Isthmus, {999999, 1, 0});
+    const auto exact = fees::operatorFee(OperatorFormula::Isthmus, {1000000, 1, 0});
+    const auto above = fees::operatorFee(OperatorFormula::Isthmus, {1000001, 1, 0});
+    if (below != UInt256{} || exact != quantity("0x1") || above != quantity("0x1")) {
+        return 9;
+    }
+    const fees::OperatorInputs max{
+        std::numeric_limits<std::uint64_t>::max(), std::numeric_limits<std::uint32_t>::max(),
+        std::numeric_limits<std::uint64_t>::max()};
+    if (fees::operatorFee(OperatorFormula::Isthmus, max) != quantity("0x10c7f7a0a5269595ee12") ||
+        fees::operatorFee(OperatorFormula::Jovian, max) != quantity("0x63ffffff9cffffff9c00000063")) {
+        return 10;
+    }
+    const auto invalid = fees::operatorFee(static_cast<OperatorFormula>(99), sample);
+    return !invalid && invalid.error() == fees::OperatorError::UnsupportedFormula ? 0 : 11;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -80,6 +114,9 @@ int main(int argc, char** argv)
     const std::string_view test{argv[1]};
     if (test == "composition") {
         return composition();
+    }
+    if (test == "operator") {
+        return operatorFormulas();
     }
     if (test == "boundaries") {
         return boundaries();

@@ -837,7 +837,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_base_fees_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS composition boundaries)
+    foreach(case IN ITEMS composition boundaries operator)
         add_test(NAME base.fees.${case} COMMAND onchain_base_fees_tests ${case})
     endforeach()
 

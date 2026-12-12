@@ -44,6 +44,53 @@ auto multiply(const core::UInt256& lhs, const core::UInt256& rhs) noexcept
     return core::UInt256{bytes};
 }
 
+auto fromUint64(std::uint64_t value) noexcept -> core::UInt256
+{
+    core::UInt256::Bytes bytes{};
+    for (auto it = bytes.rbegin(); it != bytes.rend(); ++it) {
+        *it = static_cast<std::uint8_t>(value & 0xffu);
+        value >>= 8u;
+    }
+    return core::UInt256{bytes};
+}
+
+auto divideMillion(const core::UInt256& value) noexcept -> core::UInt256
+{
+    auto bytes = value.bytes();
+    std::uint32_t remainder{};
+    for (auto& byte : bytes) {
+        const auto current = (remainder << 8u) | byte;
+        byte = static_cast<std::uint8_t>(current / 1000000u);
+        remainder = current % 1000000u;
+    }
+    return core::UInt256{bytes};
+}
+
+}
+
+auto operatorFee(OperatorFormula formula, const OperatorInputs& inputs) noexcept
+    -> std::expected<core::UInt256, OperatorError>
+{
+    if (formula != OperatorFormula::Isthmus && formula != OperatorFormula::Jovian) {
+        return std::unexpected{OperatorError::UnsupportedFormula};
+    }
+    auto product = multiply(fromUint64(inputs.gas), fromUint64(inputs.scalar));
+    if (!product) {
+        return std::unexpected{OperatorError::ArithmeticOverflow};
+    }
+    if (formula == OperatorFormula::Isthmus) {
+        *product = divideMillion(*product);
+    } else {
+        product = multiply(*product, fromUint64(100));
+        if (!product) {
+            return std::unexpected{OperatorError::ArithmeticOverflow};
+        }
+    }
+    const auto total = product->checkedAdd(fromUint64(inputs.constant));
+    if (!total) {
+        return std::unexpected{OperatorError::ArithmeticOverflow};
+    }
+    return *total;
 }
 
 auto compose(const Inputs& inputs) noexcept -> std::expected<Breakdown, Error>

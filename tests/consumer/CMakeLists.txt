@@ -53,7 +53,7 @@ endforeach()
 add_executable(onchain_base_fees_consumer ../base_fees_tests.cpp)
 target_link_libraries(onchain_base_fees_consumer PRIVATE OnchainBaseSdk::BaseFees)
 set_target_properties(onchain_base_fees_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
-foreach(case IN ITEMS composition boundaries)
+foreach(case IN ITEMS composition boundaries operator)
     add_test(NAME installed.base.fees.${case} COMMAND onchain_base_fees_consumer ${case})
 endforeach()
 
