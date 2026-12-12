@@ -58,3 +58,22 @@ recovery, not a live signer. No private key, network access or broadcast.
 Linux x86_64 with Qt 6.12.1 and Clang 23.1.6 is the observed development
 candidate; other Qt versions/platforms, asynchronous scheduling, mobile,
 WASM and package export remain unqualified. See docs/P09_EXIT_REVIEW.md.
+
+## Caller-driven asynchronous session
+
+`AsyncSession` owns one immutable approval and a caller-unique, non-null QUuid.
+`begin(current, keccak)` validates the current block and digest before returning
+an owning `AsyncRequest`. Treat handoff as potentially dispatched, even before
+actual transport submission. Deliver a correlated `AsyncReply` on the same
+serialized owner thread using `complete(reply, current, keccak, recovery)`;
+the SDK validates the compact signature, rechecks block/digest, and recovers
+the expected address using the existing verification path. No external signing
+operation is invoked by completion. `cancel()` before handoff is terminal local
+cancellation; after handoff it requires reconciliation. An authenticated explicit
+rejection is terminal; malformed, mismatched, unknown, unavailable or otherwise
+failed replies require reconciliation. Duplicate/early/late replies cannot
+restart or change a terminal attempt. The caller owns the UUID uniqueness,
+transport authentication, timing, external cancellation, serialized event
+routing and durable reconciliation evidence. No worker, implicit timer, retry,
+remote cancellation guarantee or live wallet is supplied. Qt event-loop tests
+use QTimer delivery with an owned session and public fixed signature fixture.

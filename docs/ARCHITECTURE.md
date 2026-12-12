@@ -72,3 +72,9 @@ The CMake build compiles a generated fixture as a real C++ module and tests exac
 ## P09 optional Qt external signer boundary
 
 The source-built standalone `adapters/qt` target exposes `onchain.adapters.qt.signer`, a Qt Core callback adapter over the existing synchronous `TransactionSigning::Signer` contract. Its named module imports Core, Crypto and TransactionSigning only; the base SDK does not import or discover Qt. Canonical binary request data is copied to owning QByteArray values, and the compact signature reply is checked by Crypto before the caller's VerifiedSignature digest/address verification. The callback owns authorization, signing and custody. There is no implicit scheduling, retry, key storage, broadcast or root package export. Concrete cryptographic providers are only discovered for opt-in integration tests. See ADR-0070 and P09_EXIT_REVIEW.md.
+
+The Qt adapter also exposes a caller-driven single-use AsyncSession (ADR-0071).
+It owns the approval, correlates requests and replies using a caller-unique UUID,
+validates before handoff and verifies after reply via the existing signing module.
+It retains no callbacks/providers or worker, and treats post-handoff cancellation
+and ambiguous failures as requiring reconciliation. No new module edges.

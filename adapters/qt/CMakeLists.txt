@@ -56,4 +56,19 @@ if(ONCHAIN_QT_SIGNER_TESTS)
         add_test(NAME installed.qt.signer.${case} COMMAND onchain_qt_signer_tests ${case})
         set_tests_properties(installed.qt.signer.${case} PROPERTIES TIMEOUT 15)
     endforeach()
+    add_executable(onchain_qt_async_signer_tests async_signer_tests.cpp)
+    target_link_libraries(onchain_qt_async_signer_tests PRIVATE OnchainBaseSdk::QtSigner
+        OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)
+    set_target_properties(onchain_qt_async_signer_tests PROPERTIES CXX_EXTENSIONS OFF
+        CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON)
+    onchain_qt_diagnostics(onchain_qt_async_signer_tests)
+    if(ONCHAIN_QT_SIGNER_SANITIZERS)
+        target_link_options(onchain_qt_async_signer_tests PRIVATE -fsanitize=address,undefined)
+    endif()
+    foreach(case IN ITEMS success cancel-before cancel-after stale-before stale-after wrong-id
+            null-id rejected unavailable unknown malformed wrong-signer digest-before
+            digest-after exception-before exception-after early-reply)
+        add_test(NAME installed.qt.async-signer.${case} COMMAND onchain_qt_async_signer_tests ${case})
+        set_tests_properties(installed.qt.async-signer.${case} PROPERTIES TIMEOUT 15)
+    endforeach()
 endif()
