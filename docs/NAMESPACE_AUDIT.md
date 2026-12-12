@@ -40,3 +40,16 @@ RPC simulation module: exported namespace remains owning onchain::evm::transacti
 No name-lookup migration was needed. The abi alias is implementation-local and preserves qualified lookup; it does not introduce unqualified calls or new ADL candidates. The Failure/PreparedCall aliases are deliberate public type vocabulary, not namespace imports. Module ownership, overload resolution, exported API and ABI were not changed by namespace cleanup. The CMake/P1689 graph confirms Contract -> Core + ABI and Erc20 -> Core + ABI + Contract, with independent installed importers.
 
 Verification: combined normal and ASan/UBSan CTest 65/65 each (LeakSanitizer disabled due runner limitations), installed consumer 13/13, actual/negative architecture graph PASS across secp256k1, keccak, rpc, journal and journal_rpc profiles; default actual/negative graph PASS. Additional focused rerun: ERC-20 ASan/UBSan 3/3 and installed ERC-20 consumer 3/3. Formatting remains hosted-CI evidence; local clang-format-18 invocation is not permitted by the remote command policy. No separate binary ABI comparison or non-Linux qualification is claimed.
+
+## P04 ERC-721 and ERC-1155 modules (2026-12-12)
+
+| Unit | Classification | Decision |
+|---|---|---|
+| src/evm/contract/erc721.cppm | Module interface | Owning exported onchain::evm::contract::erc721 namespace; explicit imported project types; no using-directives |
+| src/evm/contract/erc721.cpp | Module implementation | Owning namespace; implementation-local ABI alias and Selector type alias in unnamed namespace; qualified codec calls |
+| src/evm/contract/erc1155.cppm | Module interface | Owning exported onchain::evm::contract::erc1155 namespace; public bounded batch constant and local error enum; no re-exports |
+| src/evm/contract/erc1155.cpp | Module implementation | Private ABI/aggregate aliases, Selector type alias and schema helpers in unnamed namespace; no broad directives |
+| tests/erc721_tests.cpp | Private test TU | Narrow Core/ABI/Contract/ERC-721 aliases inside unnamed namespace |
+| tests/erc1155_tests.cpp | Private test TU | Narrow Core/ABI/Contract/ERC-1155 aliases inside unnamed namespace |
+
+No namespace migration was required. Aliases remain translation-unit local and preserve qualified lookup. No using-directives, public namespace imports, module re-exports, ADL candidate changes, overload changes or ownership/linkage changes were introduced. Erc1155's dependency on AbiAggregate is explicit in both CMake and the architecture manifest. Verification: combined normal and ASan/UBSan CTest 71/71 each (LeakSanitizer disabled due runner limitation), installed consumer 19/19, and lexical/actual/negative graph checks PASS across all enabled profiles. No separate binary ABI comparison or non-Linux qualification is claimed.

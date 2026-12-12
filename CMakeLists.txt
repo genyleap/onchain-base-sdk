@@ -171,6 +171,31 @@ target_sources(onchain_erc20
 target_link_libraries(onchain_erc20 PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi)
 target_compile_options(onchain_erc20 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_erc721 STATIC)
+add_library(OnchainBaseSdk::Erc721 ALIAS onchain_erc721)
+target_compile_features(onchain_erc721 PUBLIC cxx_std_26)
+set_target_properties(onchain_erc721 PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Erc721)
+target_sources(onchain_erc721
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/contract/erc721.cppm
+    PRIVATE src/evm/contract/erc721.cpp)
+target_link_libraries(onchain_erc721 PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi)
+target_compile_options(onchain_erc721 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+add_library(onchain_erc1155 STATIC)
+add_library(OnchainBaseSdk::Erc1155 ALIAS onchain_erc1155)
+target_compile_features(onchain_erc1155 PUBLIC cxx_std_26)
+set_target_properties(onchain_erc1155 PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Erc1155)
+target_sources(onchain_erc1155
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/contract/erc1155.cppm
+    PRIVATE src/evm/contract/erc1155.cpp)
+target_link_libraries(onchain_erc1155 PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core
+    OnchainBaseSdk::Abi OnchainBaseSdk::AbiAggregate)
+target_compile_options(onchain_erc1155 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_events STATIC)
 add_library(OnchainBaseSdk::Events ALIAS onchain_events)
 target_compile_features(onchain_events PUBLIC cxx_std_26)
@@ -452,7 +477,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -551,6 +576,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_contract INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_erc20 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_erc20 INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_erc721 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_erc721 INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_erc1155 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_erc1155 INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_events PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_events INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction_signing PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -599,6 +628,26 @@ if(BUILD_TESTING)
     endif()
     foreach(case IN ITEMS calls results limits)
         add_test(NAME erc20.${case} COMMAND onchain_erc20_tests ${case})
+    endforeach()
+    add_executable(onchain_erc721_tests tests/erc721_tests.cpp)
+    target_link_libraries(onchain_erc721_tests PRIVATE OnchainBaseSdk::Erc721)
+    set_target_properties(onchain_erc721_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_erc721_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_erc721_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS calls results limits)
+        add_test(NAME erc721.${case} COMMAND onchain_erc721_tests ${case})
+    endforeach()
+    add_executable(onchain_erc1155_tests tests/erc1155_tests.cpp)
+    target_link_libraries(onchain_erc1155_tests PRIVATE OnchainBaseSdk::Erc1155)
+    set_target_properties(onchain_erc1155_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_erc1155_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_erc1155_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS calls results limits)
+        add_test(NAME erc1155.${case} COMMAND onchain_erc1155_tests ${case})
     endforeach()
     add_executable(onchain_events_tests tests/events_tests.cpp)
     target_link_libraries(onchain_events_tests PRIVATE OnchainBaseSdk::Events)

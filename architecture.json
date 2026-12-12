@@ -78,6 +78,17 @@
       "onchain.rpc.codec",
       "onchain.rpc.client",
       "onchain.transport"
+    ],
+    "onchain.evm.contract.erc721": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.evm.contract"
+    ],
+    "onchain.evm.contract.erc1155": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.encoding.abi.aggregate",
+      "onchain.evm.contract"
     ]
   },
   "targets": {
@@ -282,6 +293,30 @@
       "onchain_rpc_codec",
       "onchain_rpc_client",
       "onchain_transport"
+    ],
+    "onchain_erc721": [
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi"
+    ],
+    "onchain_erc721_tests": [
+      "onchain_erc721",
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi"
+    ],
+    "onchain_erc1155": [
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi",
+      "onchain_abi_aggregate"
+    ],
+    "onchain_erc1155_tests": [
+      "onchain_erc1155",
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi",
+      "onchain_abi_aggregate"
     ]
   },
   "scanner_targets": {
@@ -326,7 +361,11 @@
     "onchain_events": "onchain.evm.events",
     "onchain_events_tests": "@events_consumer",
     "onchain_events_rpc": "onchain.evm.events.rpc",
-    "onchain_events_rpc_tests": "@events_rpc_consumer"
+    "onchain_events_rpc_tests": "@events_rpc_consumer",
+    "onchain_erc721": "onchain.evm.contract.erc721",
+    "onchain_erc721_tests": "@erc721_consumer",
+    "onchain_erc1155": "onchain.evm.contract.erc1155",
+    "onchain_erc1155_tests": "@erc1155_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -445,6 +484,19 @@
       "onchain.rpc.codec",
       "onchain.rpc.client",
       "onchain.transport"
+    ],
+    "@erc721_consumer": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.evm.contract",
+      "onchain.evm.contract.erc721"
+    ],
+    "@erc1155_consumer": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.encoding.abi.aggregate",
+      "onchain.evm.contract",
+      "onchain.evm.contract.erc1155"
     ]
   },
   "implementation_units": {
@@ -507,6 +559,12 @@
     ],
     "onchain_events_rpc": [
       "src/evm/events_rpc.cpp"
+    ],
+    "onchain_erc721": [
+      "src/evm/contract/erc721.cpp"
+    ],
+    "onchain_erc1155": [
+      "src/evm/contract/erc1155.cpp"
     ]
   },
   "optional_profiles": {
