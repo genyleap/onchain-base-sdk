@@ -22,6 +22,13 @@ target_link_libraries(onchain_signing_consumer PRIVATE OnchainBaseSdk::Transacti
 set_target_properties(onchain_signing_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 add_test(NAME installed.signing_digest COMMAND onchain_signing_consumer)
 
+add_executable(onchain_erc20_consumer ../erc20_tests.cpp)
+target_link_libraries(onchain_erc20_consumer PRIVATE OnchainBaseSdk::Erc20)
+set_target_properties(onchain_erc20_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+foreach(case IN ITEMS calls results limits)
+    add_test(NAME installed.erc20.${case} COMMAND onchain_erc20_consumer ${case})
+endforeach()
+
 add_executable(onchain_events_consumer ../events_tests.cpp)
 target_link_libraries(onchain_events_consumer PRIVATE OnchainBaseSdk::Events)
 set_target_properties(onchain_events_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)

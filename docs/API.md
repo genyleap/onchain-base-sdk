@@ -168,3 +168,22 @@ On interrupted delivery, call `BlockLogCursor::interrupt` to freeze advancement.
 Optional `OnchainBaseSdk::EventsRpc` (`import onchain.evm.events.rpc;`) converts correlated RPC results to typed observations using the same strict codec. `decodeHeader` validates the mined header identity, `decodeLog` retains the genuine JSON `removed` flag, and `decodeBlockLogs` validates a complete ordered non-removed batch against the caller-attested block. The codec's resource budgets still apply. No network dispatch, automatic cursor mutation, payload authentication or proof of canonicality. See [ADR-0042](adr/0042-typed-event-rpc-observations.md).
 
 `BlockReadSession` in the same optional module composes `RpcClient` and the decoders into four explicit read-only calls: `eth_chainId`, `eth_getBlockByHash` (hash and false), `eth_getLogs` (blockHash, unfiltered), and `eth_getBlockByNumber` (observed height and false). It returns one owning `BlockBatch` only if the final header still matches. A single cancellation token and absolute deadline cover every exchange; no retry, partial result, implicit cursor update or finality guarantee. The caller serializes and drains transport operations, authenticates the provider and applies application effects. See [ADR-0043](adr/0043-block-rpc-read-session.md).
+
+## Contract and ERC-20 preparation
+
+Import `onchain.evm.contract` and link `OnchainBaseSdk::Contract`. `Target` binds caller-selected chain ID and address; `bindCall` prefixes a four-byte selector to previously encoded ABI parameters, rejecting a zero chain, non-word-aligned input and parameters beyond the 1 MiB ABI limit. Returned `Call` owns calldata; this does not authenticate deployed code or the ABI schema. Transaction and transport limits remain independent.
+
+Import `onchain.evm.contract.erc20` and link `OnchainBaseSdk::Erc20`. Prepare `totalSupply`, `balanceOf`, `allowance`, `transfer`, `approve`, `transferFrom`, and optional `name`, `symbol`, `decimals` queries, all with an explicit target. Amounts are exact `core::UInt256` base units. `decodeAmount`, `decodeSuccess`, `decodeDecimals` and `decodeText` enforce canonical ABI results; false is not success and empty/nonstandard results are not silently accepted. No default decimals, balance checks, approval-race mitigation, signing or dispatch. Callers verify target identity and approve any subsequent transaction separately. See [ADR-0052](adr/0052-passive-contract-calls-and-erc20.md).
+
+
+## Passive contract calls and ERC-20 (P04 first slice)
+
+Import `onchain.core`, `onchain.encoding.abi`, `onchain.evm.contract` and `onchain.evm.contract.erc20`; link `OnchainBaseSdk::Contract` and `OnchainBaseSdk::Erc20` (or request the matching `Contract` and `Erc20` package components).
+
+`contract::Target` is the explicit chain ID and contract address. `contract::bindCall` prefixes a four-byte selector to already encoded ABI parameters and returns an owning `contract::Call`. It rejects zero chain ID, non-word-aligned parameters and parameters larger than the existing 1 MiB ABI tuple limit. The selector is not included in that tuple limit; transaction preparation and transport retain their own independent limits.
+
+The ERC-20 module prepares `totalSupply`, `balanceOf`, `allowance`, `transfer`, `approve`, `transferFrom`, and optional metadata calls `name`, `symbol` and `decimals`. Amounts are exact raw token units (`UInt256`), never display units or floating point. `approve` encodes the exact requested allowance; it does not read current allowance, authorize the change or mitigate allowance races. Read and write calls are passive data only and perform no network operation.
+
+`decodeAmount`, `decodeSuccess`, `decodeDecimals` and `decodeText` reuse the strict canonical ABI decoders. Boolean false is a valid negative simulation result; missing, malformed or noncanonical words return typed ABI failures. Metadata strings must be canonical ABI strings with valid UTF-8; no fallback metadata or default decimals are supplied.
+
+This increment does not prove contract deployment, token identity/compliance, chain authenticity, method support, authorization, simulation, mining or finality. No RPC, signer, wallet, custody or submission dependency is added. ABI JSON binding generation and ERC-721/ERC-1155 are still outstanding P04 scope. See [ADR-0052](adr/0052-passive-contract-calls-and-erc20.md).

@@ -60,6 +60,15 @@
       "onchain.crypto",
       "onchain.evm.transaction.signing"
     ],
+    "onchain.evm.contract": [
+      "onchain.core",
+      "onchain.encoding.abi"
+    ],
+    "onchain.evm.contract.erc20": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.evm.contract"
+    ],
     "onchain.evm.events": [
       "onchain.core"
     ],
@@ -237,6 +246,21 @@
       "onchain_rpc_codec",
       "onchain_transport"
     ],
+    "onchain_contract": [
+      "onchain_core",
+      "onchain_abi"
+    ],
+    "onchain_erc20": [
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi"
+    ],
+    "onchain_erc20_tests": [
+      "onchain_erc20",
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi"
+    ],
     "onchain_events": [
       "onchain_core"
     ],
@@ -296,6 +320,9 @@
     "onchain_journal": "onchain.evm.transaction.journal",
     "onchain_journal_tests": "@journal_consumer",
     "onchain_journal_rpc_tests": "@journal_rpc_consumer",
+    "onchain_contract": "onchain.evm.contract",
+    "onchain_erc20": "onchain.evm.contract.erc20",
+    "onchain_erc20_tests": "@erc20_consumer",
     "onchain_events": "onchain.evm.events",
     "onchain_events_tests": "@events_consumer",
     "onchain_events_rpc": "onchain.evm.events.rpc",
@@ -401,6 +428,12 @@
       "onchain.transport",
       "onchain.evm.transaction.journal"
     ],
+    "@erc20_consumer": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.evm.contract",
+      "onchain.evm.contract.erc20"
+    ],
     "@events_consumer": [
       "onchain.core",
       "onchain.evm.events"
@@ -462,6 +495,12 @@
     ],
     "onchain_journal": [
       "src/evm/journal/journal.cpp"
+    ],
+    "onchain_contract": [
+      "src/evm/contract/contract.cpp"
+    ],
+    "onchain_erc20": [
+      "src/evm/contract/erc20.cpp"
     ],
     "onchain_events": [
       "src/evm/events.cpp"

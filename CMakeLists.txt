@@ -147,6 +147,30 @@ target_sources(onchain_transaction
 target_link_libraries(onchain_transaction PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
 target_compile_options(onchain_transaction PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_contract STATIC)
+add_library(OnchainBaseSdk::Contract ALIAS onchain_contract)
+target_compile_features(onchain_contract PUBLIC cxx_std_26)
+set_target_properties(onchain_contract PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Contract)
+target_sources(onchain_contract
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/contract/contract.cppm
+    PRIVATE src/evm/contract/contract.cpp)
+target_link_libraries(onchain_contract PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Abi)
+target_compile_options(onchain_contract PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+add_library(onchain_erc20 STATIC)
+add_library(OnchainBaseSdk::Erc20 ALIAS onchain_erc20)
+target_compile_features(onchain_erc20 PUBLIC cxx_std_26)
+set_target_properties(onchain_erc20 PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Erc20)
+target_sources(onchain_erc20
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/contract/erc20.cppm
+    PRIVATE src/evm/contract/erc20.cpp)
+target_link_libraries(onchain_erc20 PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi)
+target_compile_options(onchain_erc20 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_events STATIC)
 add_library(OnchainBaseSdk::Events ALIAS onchain_events)
 target_compile_features(onchain_events PUBLIC cxx_std_26)
@@ -428,7 +452,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -523,6 +547,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_contract PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_contract INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_erc20 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_erc20 INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_events PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_events INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction_signing PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -562,6 +590,16 @@ if(ONCHAIN_ENABLE_SANITIZERS)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(onchain_erc20_tests tests/erc20_tests.cpp)
+    target_link_libraries(onchain_erc20_tests PRIVATE OnchainBaseSdk::Erc20)
+    set_target_properties(onchain_erc20_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_erc20_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_erc20_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS calls results limits)
+        add_test(NAME erc20.${case} COMMAND onchain_erc20_tests ${case})
+    endforeach()
     add_executable(onchain_events_tests tests/events_tests.cpp)
     target_link_libraries(onchain_events_tests PRIVATE OnchainBaseSdk::Events)
     set_target_properties(onchain_events_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
