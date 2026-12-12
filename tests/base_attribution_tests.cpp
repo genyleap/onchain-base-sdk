@@ -161,6 +161,83 @@ int structured()
     return empty && *empty == framed(hex("a0")) ? 0 : 15;
 }
 
+// Pinned ox upstream test snapshots and ERC-8021 draft test vectors.
+// See ADR-0069 for immutable source and deliberately stricter SDK boundaries.
+int referenceVectors()
+{
+    struct CompactVector final {
+        attr::Attribution value;
+        std::string_view suffix;
+    };
+    const std::array compact{
+        CompactVector{{{"baseapp", "morpho"}, {}},
+            "626173656170702c6d6f7270686f0e0080218021802180218021802180218021"},
+        CompactVector{{{"base", "uniswap", "cowswap"}, {}},
+            "626173652c756e69737761702c636f7773776170140080218021802180218021802180218021"},
+        CompactVector{{{"app123", "test456"}, {}},
+            "6170703132332c746573743435360e0080218021802180218021802180218021"},
+        CompactVector{{{"app-name", "test_code"}, {}},
+            "6170702d6e616d652c746573745f636f6465120080218021802180218021802180218021"},
+        CompactVector{{{"BaseApp", "MorphoProtocol"}, {}},
+            "426173654170702c4d6f7270686f50726f746f636f6c160080218021802180218021802180218021"},
+        CompactVector{{{"baseapp", "morpho"}, attr::Registry{
+            UInt256::fromQuantity("0x2105").value(),
+            Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
+            "cccccccccccccccccccccccccccccccccccccccc210502626173656170702c6d6f7270686f0e01"
+            "80218021802180218021802180218021"}
+    };
+    for (const auto& item : compact) {
+        const auto encoded = attr::encode(item.value);
+        const auto suffix = hex(item.suffix);
+        if (!encoded || *encoded != suffix) {
+            return 26;
+        }
+        auto data = hex("dddddddd");
+        data.insert(data.end(), suffix.begin(), suffix.end());
+        const auto decoded = attr::decode(data);
+        if (!decoded || !*decoded || (**decoded).suffixOffset != 4 ||
+            (**decoded).attribution != item.value) {
+            return 27;
+        }
+    }
+
+    // The shared full draft/ox vector uses noncanonical map order and mixed-case address text.
+    const auto full = hex(
+        "dddddddda46161676261736561707061776570726976796172a16161a26163663078323130356161782a"
+        "307842636632423935393845633037383165453439323330436141434630464233433838314235313935"
+        "616da26c75746d5f63616d706169676e6c77696e7465722d70726f6d6f66736f7572636566776562617070"
+        "007b0280218021802180218021802180218021");
+    const attr::StructuredAttribution expected{
+        .application = "baseapp",
+        .wallet = "privy",
+        .applicationRegistry = attr::Registry{
+            UInt256::fromQuantity("0x2105").value(),
+            Address::fromHex("0xBcf2B9598Ec0781eE49230CaACF0FB3C881B5195").value()},
+        .metadata = hex("a26c75746d5f63616d706169676e6c77696e7465722d70726f6d6f"
+                        "66736f7572636566776562617070")};
+    const auto decoded = attr::decodeStructured(full);
+    if (!decoded || !*decoded || (**decoded).suffixOffset != 4 ||
+        (**decoded).attribution != expected) {
+        return 28;
+    }
+    const auto encoded = attr::encodeStructured(expected);
+    if (!encoded || encoded->size() != 123 + 19) {
+        return 29;
+    }
+    const auto redecoded = attr::decodeStructured(*encoded);
+    if (!redecoded || !*redecoded || (**redecoded).suffixOffset != 0 ||
+        (**redecoded).attribution != expected) {
+        return 30;
+    }
+
+    // The upstream empty-list snapshot is intentionally outside the SDK profile.
+    if (!fails(attr::decode(hex("000080218021802180218021802180218021")),
+               Error::InvalidCode)) {
+        return 31;
+    }
+    return 0;
+}
+
 int structuredInvalid()
 {
     for (const auto& [payload, error] : std::array{
@@ -251,6 +328,9 @@ int main(int argc, char** argv)
     if (test == "boundaries") return boundaries();
     if (test == "invalid") return invalid();
     if (test == "structured") return structured();
+    if (test == "reference_vectors") {
+        return referenceVectors();
+    }
     if (test == "structured_invalid") return structuredInvalid();
     if (test == "structured_limits") return structuredLimits();
     return 101;

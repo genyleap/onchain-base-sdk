@@ -2,7 +2,7 @@
 
 - Date: 2026-12-12
 - Status: Implemented for schemas 0 and 1; P05 remains open
-- Reference profile: ERC-8021 draft PR 1209 cross-chain registry layout, reviewed 2026-12-12 (https://raw.githubusercontent.com/ethereum/ERCs/refs/pull/1209/head/ERCS/erc-8021.md). This is a moving draft, not a finalized standard or an immutable commit reference.
+- Reference profile: ERC-8021 draft PR 1209 cross-chain registry layout, reviewed 2026-12-12 (https://github.com/ilikesymmetry/ERCs/blob/457532f5c064a4619868ee5e4950f0cc32a7917e/ERCS/erc-8021.md). This is an immutable draft revision, not a finalized standard. Pin and external reference-vector evidence recorded in ADR-0069.
 
 ## Decision
 

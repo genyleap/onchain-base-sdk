@@ -1,0 +1,20 @@
+# P05 — Base extensions development exit review
+
+Date: 2026-12-12. Authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
+Decision: keep P05 in progress. Functional increments delivered; outstanding independent qualification evidence is not waived.
+
+| Canonical criterion | Evidence and limits |
+|---|---|
+| L2 fees | ADR-0058/0066/0067/0068: checked uint256 composition, typed type-2 receipt observation, explicit Isthmus and Jovian formulas, absent versus explicit receipt parameters. Same-block public Base Sepolia comparison with L1Block and GasPriceOracle passed for zero parameters at finalized height 70733210. Nonzero independent integer fixtures pass; independent EVM execution or nonzero live comparison remains open. |
+| Finality | ADR-0061/0062: passive classification, block-pinned RPC observation and identity recheck; installed live Sepolia and synthetic mismatch cases passed 2/2. Provider evidence is not independent consensus proof. |
+| ERC-8021 | ADR-0063/0064/0065/0069: bounded schemas 0/1/2, explicit unsigned attribution preparation, independent RLP vectors, immutable draft pin and Ox published exact vectors. New normal and instrumented SDK 63/63 each, installed consumer 38/38. Executable external encoder/decoder qualification remains open. Draft PR 1209 remains unmerged; SDK profile is not full standard or wallet integration. |
+| Documented Base RPC extensions with versioned conformance | ADR-0059/0060/0062/0066/0068: typed read-only GasPriceOracle, finality and receipt observations, chain and block identity checks. Installed public Sepolia smoke tests passed and full network regression 126/126 at 6dda833. |
+
+## Remaining functional evidence
+
+1. Nonzero operator parameters: compare SDK formula results with independent deployed EVM logic or a canonical nonzero live observation. Explicit fork/profile; no automatic inference from zero.
+2. Execute an independently versioned ERC-8021 encoder/decoder against the bounded SDK profile using approved existing tooling or separately authorized test dependencies. Published external vectors do not establish executable interoperability. Previous isolated Python dependency installation was denied; no workaround attempted.
+
+Current independent production/release gates remain open: trusted-key dependency provenance, external audit, leak-enabled diagnostics, automated formatter, current desktop/platform qualification, complete release checks. No hosted CI claim, no public writes or production authorization. Overall accepted development packages 5/12 (41.7%). P07/P08 still require P05; P06 and P09 retain independent eligibility according to the canonical roadmap.
+
+Evidence: [VERIFICATION.md](VERIFICATION.md), [ROADMAP.md](ROADMAP.md), [ADR-0069](adr/0069-erc8021-reference-conformance.md).

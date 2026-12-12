@@ -39,7 +39,7 @@ endforeach()
 add_executable(onchain_base_attribution_consumer ../base_attribution_tests.cpp)
 target_link_libraries(onchain_base_attribution_consumer PRIVATE OnchainBaseSdk::BaseAttribution)
 set_target_properties(onchain_base_attribution_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
-foreach(case IN ITEMS vectors boundaries invalid structured structured_invalid structured_limits)
+foreach(case IN ITEMS vectors boundaries invalid structured structured_invalid structured_limits reference_vectors)
     add_test(NAME installed.base.attribution.${case} COMMAND onchain_base_attribution_consumer ${case})
 endforeach()
 
