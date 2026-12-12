@@ -1,0 +1,8 @@
+# ADR-0065: Explicit Base attribution transaction integration
+
+- Date: 2026-12-12
+- Status: Implemented; interoperability qualification limited to independent reference vectors
+
+Introduce onchain.base.attribution.transaction / OnchainBaseSdk::BaseAttributionTransaction. Depend only on Core, BaseAttribution and Transaction (transitively RLP). Keep the generic EVM transaction API unchanged. The caller explicitly supplies an attribution value and attests target compatibility with trailing bytes. Base Mainnet and Sepolia only; reject wrong chain, absent destination (creation), unverified compatibility, any trailing ERC-8021 marker (including malformed or unsupported suffix), and combined calldata exceeding the existing 64 KiB limit. Preserve attribution and transaction preparation errors. Return owning attributed calldata and the canonical unsigned type-2 preimage without mutating inputs. No implicit gas adjustment, hash, signing, submission, registry lookup or execution guarantee. Use the resulting calldata for subsequent explicit transaction capture and simulation; do not reuse approval for a different preimage.
+
+Tests compare all three schemas to independently calculated RLP fixture bytes, decode the attached suffix and verify the exact original boundary, input ownership, duplicate protection, size limits, Base chain scope and error propagation. Fixture RLP vectors were calculated independently of the C++ SDK; this is not a third-party wallet or contract integration qualification. Existing ERC-8021 draft restrictions remain (ADR-0063/0064). Third-party encoder/decoder interoperability and immutable draft pin remain open. Next: versioned interoperability and Base RPC extensions.

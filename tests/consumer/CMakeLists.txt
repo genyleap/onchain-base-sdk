@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainBaseSdkConsumer LANGUAGES CXX)
 
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20 Erc721 Erc1155 BaseFees BaseOracle BaseFinality BaseAttribution)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20 Erc721 Erc1155 BaseFees BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction)
 if(TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
    TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak OR
    TARGET OnchainBaseSdk::RpcCodec OR TARGET OnchainBaseSdk::RpcClient OR TARGET OnchainBaseSdk::TransactionRpc OR TARGET Boost::json OR
@@ -27,6 +27,13 @@ target_link_libraries(onchain_base_oracle_consumer PRIVATE OnchainBaseSdk::BaseO
 set_target_properties(onchain_base_oracle_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 foreach(case IN ITEMS calls limits results)
     add_test(NAME installed.base.oracle.${case} COMMAND onchain_base_oracle_consumer ${case})
+endforeach()
+
+add_executable(onchain_base_attribution_transaction_consumer ../base_attribution_transaction_tests.cpp)
+target_link_libraries(onchain_base_attribution_transaction_consumer PRIVATE OnchainBaseSdk::BaseAttributionTransaction)
+set_target_properties(onchain_base_attribution_transaction_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+foreach(case IN ITEMS vectors invalid ownership)
+    add_test(NAME installed.base.attribution.transaction.${case} COMMAND onchain_base_attribution_transaction_consumer ${case})
 endforeach()
 
 add_executable(onchain_base_attribution_consumer ../base_attribution_tests.cpp)
