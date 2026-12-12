@@ -23,11 +23,11 @@ The runner deploys both fixtures to the pinned network-none Anvil container usin
 ## Explicit Non-Goals
 
 - These contracts are deterministic test fixtures, not production implementations or full EIP conformance suites.
-- Event topic0 emission is checked for successful writes, but indexed event arguments and data payloads are not exhaustively decoded or validated.
+- The core events emitted by these fixtures are checked exactly (topic0, indexed topics and non-indexed data), but this does not cover every event or every EIP edge case.
 - Receiver callbacks are exercised with accepting and rejecting contracts, but the fixtures are not production hardened and do not cover every standard edge case or adversarial reentrancy scenario.
 - No public chain, fork URL, external RPC, wallet, production token or real asset is used.
 - The SDK does not sign or submit transactions. Anvil's unlocked accounts are test-harness-only.
-- This does not replace external interoperability tests against independently deployed production-grade ERC implementations.
+- The separate OpenZeppelin 5.2.0 profile tests an independently maintained implementation in the isolated local EVM. It does not claim compatibility with every deployed contract or public-chain production qualification.
 
 ## Verification
 

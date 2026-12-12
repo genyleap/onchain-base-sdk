@@ -78,4 +78,8 @@ The C++ consumer prepares and decodes calls with the SDK's handwritten Erc721/Er
 
 Observed: stateful token semantics CTest 1/1 normal and 1/1 ASan/UBSan. The separate dispatcher smoke also passes 1/1 normal and 1/1 ASan/UBSan. LeakSanitizer is disabled because of the documented runner ptrace limitation. Both fixtures use the pinned Foundry image, no network, no published ports and disposable local Anvil accounts.
 
-These deliberately small fixtures implement the core event topics and receiver callbacks needed by the tested paths, but the runner does not exhaustively decode every indexed event argument or data payload. They remain semantic integration fixtures, not complete EIP conformance or production-token audits. See ADR-0057.
+These deliberately small fixtures implement the core event topics and receiver callbacks needed by the tested paths. The runner checks exact event topics, indexed topics and non-indexed data against the transaction calldata, but the fixture set does not cover every standard event or edge case. They remain semantic integration fixtures, not complete EIP conformance or production-token audits. See ADR-0057.
+
+### Independent implementation profile
+
+The optional `ONCHAIN_TEST_OPENZEPPELIN=ON` profile deploys thin wrappers around OpenZeppelin Contracts 5.2.0 in the same isolated Anvil environment. Its C++ module bindings are generated from its own Solidity ABI artifacts, not the minimal fixture ABI. The same consumer checks state transitions, authorization, exact receipt event data/topics, receiver acceptance/rejection and rollback. Normal and ASan/UBSan CTest each passed 1/1 on Linux with Clang 23.1.6; leak detection remains disabled by the runner limitation. The pinned source digest and upstream MIT license are retained with the fixture artifacts. OpenZeppelin and Solidity are fixture-generation dependencies only, not SDK runtime dependencies.

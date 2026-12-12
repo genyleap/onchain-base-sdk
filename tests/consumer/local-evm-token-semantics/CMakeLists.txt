@@ -7,8 +7,18 @@ option(ONCHAIN_FIXTURE_SANITIZERS "Instrument the local EVM consumer with ASan a
 find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc721 Erc1155)
 
 set(GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
-set(ERC721_ABI "${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/contracts/TestERC721.json")
-set(ERC1155_ABI "${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/contracts/TestERC1155.json")
+option(ONCHAIN_TEST_OPENZEPPELIN "Use pinned OpenZeppelin token implementations" OFF)
+if(ONCHAIN_TEST_OPENZEPPELIN)
+    set(TOKEN_PROFILE openzeppelin)
+    set(ERC721_NAME OpenZeppelinERC721Fixture)
+    set(ERC1155_NAME OpenZeppelinERC1155Fixture)
+else()
+    set(TOKEN_PROFILE minimal)
+    set(ERC721_NAME TestERC721)
+    set(ERC1155_NAME TestERC1155)
+endif()
+set(ERC721_ABI "${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/contracts/${ERC721_NAME}.json")
+set(ERC1155_ABI "${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/contracts/${ERC1155_NAME}.json")
 set(ERC721_INTERFACE "${GENERATED_DIR}/test_erc721.cppm")
 set(ERC721_IMPLEMENTATION "${GENERATED_DIR}/test_erc721.cpp")
 set(ERC1155_INTERFACE "${GENERATED_DIR}/test_erc1155.cppm")
@@ -91,6 +101,6 @@ if(ONCHAIN_RUN_ISOLATED_EVM)
         NAME local-evm.token-semantics
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/run.py
-            $<TARGET_FILE:onchain_local_evm_token_semantics>)
+            $<TARGET_FILE:onchain_local_evm_token_semantics> "${TOKEN_PROFILE}")
     set_tests_properties(local-evm.token-semantics PROPERTIES TIMEOUT 240)
 endif()

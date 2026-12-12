@@ -44,6 +44,66 @@ def event_topic(contract_name: str, event_name: str) -> str:
     return "0x" + keccak256(signature.encode("ascii")).hex()
 
 
+def expected_event_payload(contract_name: str, sender: str, calldata: str):
+    raw = bytes.fromhex(calldata[2:])
+    token_kind = (
+        "TestERC721" if contract_name == "OpenZeppelinERC721Fixture"
+        else "TestERC1155" if contract_name == "OpenZeppelinERC1155Fixture"
+        else contract_name
+    )
+    event_name = EVENTS_BY_FUNCTION.get(token_kind, {}).get(raw[:4])
+    if event_name is None:
+        return None
+    arguments = raw[4:]
+
+    def word_at(index: int) -> bytes:
+        start = index * 32
+        value = arguments[start:start + 32]
+        require(len(value) == 32, "truncated token transaction arguments")
+        return value
+
+    def uint_word(value: int) -> bytes:
+        return value.to_bytes(32, "big")
+
+    def dynamic_array(offset: int) -> list[bytes]:
+        require(offset + 32 <= len(arguments), "invalid dynamic-array offset")
+        count = int.from_bytes(arguments[offset:offset + 32], "big")
+        end = offset + 32 + count * 32
+        require(end <= len(arguments), "truncated dynamic array")
+        return [
+            arguments[offset + 32 + index * 32:offset + 64 + index * 32]
+            for index in range(count)
+        ]
+
+    topic0 = bytes.fromhex(event_topic(contract_name, event_name)[2:])
+    sender_word = bytes(12) + bytes.fromhex(sender[2:])
+    if token_kind == "TestERC721":
+        if event_name == "Approval":
+            topics = [topic0, sender_word, word_at(0), word_at(1)]
+            data = b""
+        elif event_name == "ApprovalForAll":
+            topics = [topic0, sender_word, word_at(0)]
+            data = word_at(1)
+        else:
+            topics = [topic0, word_at(0), word_at(1), word_at(2)]
+            data = b""
+    elif event_name == "ApprovalForAll":
+        topics = [topic0, sender_word, word_at(0)]
+        data = word_at(1)
+    elif event_name == "TransferSingle":
+        topics = [topic0, sender_word, word_at(0), word_at(1)]
+        data = word_at(2) + word_at(3)
+    else:
+        topics = [topic0, sender_word, word_at(0), word_at(1)]
+        ids = dynamic_array(int.from_bytes(word_at(2), "big"))
+        amounts = dynamic_array(int.from_bytes(word_at(3), "big"))
+        require(len(ids) == len(amounts), "batch event input arrays have different lengths")
+        ids_tail = uint_word(len(ids)) + b"".join(ids)
+        amounts_tail = uint_word(len(amounts)) + b"".join(amounts)
+        data = uint_word(64) + uint_word(64 + len(ids_tail)) + ids_tail + amounts_tail
+    return event_name, topics, data
+
+
 def deploy(name: str, account: str, bytecode: str) -> str:
     require(bytecode.startswith("0x") and len(bytecode) > 2, f"{name} bytecode is missing")
     transaction_hash = rpc(
@@ -81,6 +141,13 @@ def load_bytecode(contract_name: str) -> str:
         artifact.get("evmVersion") == "cancun",
         f"unexpected compiler settings for {contract_name}",
     )
+    if contract_name.startswith("OpenZeppelin"):
+        require(
+            artifact.get("openzeppelinVersion") == "5.2.0" and
+            artifact.get("openzeppelinSourcesSha256") ==
+            "ef3e63e6d36a9551c347dd5d54fe32393d4916dcfc209a7db36616abe25efb4b",
+            f"unexpected OpenZeppelin provenance metadata for {contract_name}",
+        )
     bytecode = artifact.get("bytecode")
     require(
         isinstance(bytecode, str) and bytecode.startswith("0x") and
@@ -103,19 +170,21 @@ def load_bytecode(contract_name: str) -> str:
     return bytecode
 
 
-def serve(name: str, executable: str) -> None:
+def serve(name: str, executable: str, profile: str) -> None:
     require(rpc(name, "eth_chainId", []) == "0x7a69", "unexpected local chain id")
     accounts = rpc(name, "eth_accounts", [])
     require(isinstance(accounts, list) and len(accounts) >= 3,
             "Anvil did not expose three local accounts")
-    token721 = deploy(name, accounts[0], load_bytecode("TestERC721"))
-    token1155 = deploy(name, accounts[0], load_bytecode("TestERC1155"))
+    token721_name = "OpenZeppelinERC721Fixture" if profile == "openzeppelin" else "TestERC721"
+    token1155_name = "OpenZeppelinERC1155Fixture" if profile == "openzeppelin" else "TestERC1155"
+    token721 = deploy(name, accounts[0], load_bytecode(token721_name))
+    token1155 = deploy(name, accounts[0], load_bytecode(token1155_name))
     receiver = deploy(name, accounts[0], load_bytecode("AcceptingTokenReceiver"))
     rejecting_receiver = deploy(name, accounts[0], load_bytecode("RejectingTokenReceiver"))
-    token_contracts = {token721.lower(): "TestERC721", token1155.lower(): "TestERC1155"}
+    token_contracts = {token721.lower(): token721_name, token1155.lower(): token1155_name}
 
     process = subprocess.Popen(
-        [executable],
+        [executable, profile],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
@@ -180,18 +249,28 @@ def serve(name: str, executable: str) -> None:
                     require(status == "0x1", "prepared token transaction reverted")
                     contract_name = token_contracts.get(destination.lower())
                     if contract_name:
-                        selector_bytes = bytes.fromhex(calldata[2:10])
-                        event_name = EVENTS_BY_FUNCTION.get(contract_name, {}).get(selector_bytes)
-                        if event_name:
-                            expected_topic = event_topic(contract_name, event_name)
+                        expected_event = expected_event_payload(contract_name, sender, calldata)
+                        if expected_event:
+                            event_name, expected_topics, expected_data = expected_event
                             matching = [
                                 log for log in receipt.get("logs", [])
-                                if log.get("topics") and
-                                log["topics"][0].lower() == expected_topic.lower()
+                                if log.get("address", "").lower() == destination.lower()
                             ]
                             require(
                                 len(matching) == 1,
-                                f"{contract_name} did not emit exactly one {event_name} event",
+                                f"{contract_name} did not emit exactly one {event_name} log",
+                            )
+                            actual_topics = [
+                                bytes.fromhex(topic[2:]) for topic in matching[0].get("topics", [])
+                            ]
+                            actual_data = bytes.fromhex(matching[0].get("data", "0x")[2:])
+                            require(
+                                actual_topics == expected_topics,
+                                f"{contract_name} {event_name} indexed topics do not match calldata",
+                            )
+                            require(
+                                actual_data == expected_data,
+                                f"{contract_name} {event_name} data does not match calldata",
                             )
                     response = "OK"
             else:
@@ -208,11 +287,15 @@ def serve(name: str, executable: str) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: run.py <consumer-executable>", file=sys.stderr)
+    if len(sys.argv) != 3 or sys.argv[2] not in {"minimal", "openzeppelin"}:
+        print("usage: run.py <consumer-executable> <minimal|openzeppelin>", file=sys.stderr)
         return 2
     try:
-        with_node("onchain-sdk-token-semantics-", lambda name: serve(name, sys.argv[1]), accounts=3)
+        with_node(
+            "onchain-sdk-token-semantics-",
+            lambda name: serve(name, sys.argv[1], sys.argv[2]),
+            accounts=3,
+        )
     except (RuntimeError, subprocess.SubprocessError, ValueError) as error:
         print(f"local ERC token semantics test failed: {error}", file=sys.stderr)
         return 1

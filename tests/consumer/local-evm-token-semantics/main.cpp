@@ -173,7 +173,8 @@ auto runErc721(
     const core::Address& operatorAddress,
     const core::Address& recipient,
     const core::Address& receiver,
-    const core::Address& rejectingReceiver) -> int
+    const core::Address& rejectingReceiver,
+    bool openzeppelin) -> int
 {
     const auto tokenId = uint256("0x1");
     const auto one = uint256("0x1");
@@ -256,14 +257,15 @@ auto runErc721(
                                                       [](const auto& bytes) {
                                                           return erc721::decodeText(bytes);
                                                       },
-                                                      std::string{"Base SDK Test NFT"})) {
+                                                      std::string{openzeppelin ? "Base OZ NFT"
+                                                                               : "Base SDK Test NFT"})) {
         return 17;
     }
     const auto nameBytes = execute(nameCall, owner);
     const auto generatedName =
         nameBytes ? generated721::decodeResult_name(*nameBytes)
                   : std::expected<std::string, abi::Error>{std::unexpected{abi::Error::Truncated}};
-    if (!generatedName || *generatedName != "Base SDK Test NFT") {
+    if (!generatedName || *generatedName != (openzeppelin ? "Base OZ NFT" : "Base SDK Test NFT")) {
         return 18;
     }
 
@@ -274,7 +276,7 @@ auto runErc721(
             [](const auto& bytes) {
                 return erc721::decodeText(bytes);
             },
-            std::string{"BST"})) {
+            std::string{openzeppelin ? "BOZ" : "BST"})) {
         return 19;
     }
     auto uriCall = erc721::tokenUri(token, *tokenId);
@@ -285,7 +287,7 @@ auto runErc721(
                                                     [](const auto& bytes) {
                                                         return erc721::decodeText(bytes);
                                                     },
-                                                    std::string{"ipfs://base/1"})) {
+                                                    std::string{openzeppelin ? "ipfs://oz/1" : "ipfs://base/1"})) {
         return 20;
     }
 
@@ -439,7 +441,8 @@ auto runErc1155(
     const core::Address& operatorAddress,
     const core::Address& recipient,
     const core::Address& receiver,
-    const core::Address& rejectingReceiver) -> int
+    const core::Address& rejectingReceiver,
+    bool openzeppelin) -> int
 {
     const auto idOne = uint256("0x1");
     const auto idTwo = uint256("0x2");
@@ -499,7 +502,7 @@ auto runErc1155(
                                                     [](const auto& bytes) {
                                                         return erc1155::decodeText(bytes);
                                                     },
-                                                    std::string{"ipfs://items/{id}.json"})) {
+                                                    std::string{openzeppelin ? "ipfs://oz/{id}.json" : "ipfs://items/{id}.json"})) {
         return 44;
     }
 
@@ -667,7 +670,7 @@ auto runErc1155(
     return generatedEmptyResult ? 0 : 53;
 }
 
-int run()
+int run(bool openzeppelin)
 {
     const auto chain = uint256("0x7a69");
     const auto owner = addressFrom("ACCOUNT0");
@@ -683,17 +686,29 @@ int run()
     }
     const contract::Target token721{*chain, *token721Address};
     const contract::Target token1155{*chain, *token1155Address};
-    const auto erc721Result =
-        runErc721(token721, *owner, *operatorAddress, *recipient, *receiver, *rejectingReceiver);
+    const auto erc721Result = runErc721(
+        token721, *owner, *operatorAddress, *recipient, *receiver, *rejectingReceiver, openzeppelin);
     return erc721Result == 0
-               ? runErc1155(
-                     token1155, *owner, *operatorAddress, *recipient, *receiver, *rejectingReceiver)
+               ? runErc1155(token1155,
+                            *owner,
+                            *operatorAddress,
+                            *recipient,
+                            *receiver,
+                            *rejectingReceiver,
+                            openzeppelin)
                : erc721Result;
 }
 
 }
 
-int main()
+int main(int argc, char** argv)
 {
-    return run();
+    if (argc != 2) {
+        return 2;
+    }
+    const std::string_view profile{argv[1]};
+    if (profile != "minimal" && profile != "openzeppelin") {
+        return 2;
+    }
+    return run(profile == "openzeppelin");
 }
