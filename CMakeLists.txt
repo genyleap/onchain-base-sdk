@@ -334,6 +334,19 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_link_libraries(onchain_rpc_client PUBLIC OnchainBaseSdk::RpcCodec OnchainBaseSdk::Transport)
     target_compile_options(onchain_rpc_client PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+    add_library(onchain_events_rpc STATIC)
+    add_library(OnchainBaseSdk::EventsRpc ALIAS onchain_events_rpc)
+    target_compile_features(onchain_events_rpc PUBLIC cxx_std_26)
+    set_target_properties(onchain_events_rpc PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME EventsRpc)
+    target_sources(onchain_events_rpc
+        PUBLIC FILE_SET CXX_MODULES FILES src/evm/events_rpc.cppm
+        PRIVATE src/evm/events_rpc.cpp)
+    target_link_libraries(onchain_events_rpc PUBLIC OnchainBaseSdk::Events
+        OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec)
+    target_compile_options(onchain_events_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
     add_library(onchain_transaction_rpc STATIC)
     add_library(OnchainBaseSdk::TransactionRpc ALIAS onchain_transaction_rpc)
     target_compile_features(onchain_transaction_rpc PUBLIC cxx_std_26)
@@ -447,7 +460,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -535,6 +548,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_rpc_client INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_transaction_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_transaction_rpc INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_events_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_events_rpc INTERFACE -fsanitize=address,undefined)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
         target_compile_options(onchain_keccak PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -685,6 +700,16 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS deferred failures controls lifecycle)
             add_test(NAME rpc.client.${case} COMMAND onchain_rpc_client_tests ${case})
+        endforeach()
+        add_executable(onchain_events_rpc_tests tests/events_rpc_tests.cpp)
+        target_link_libraries(onchain_events_rpc_tests PRIVATE OnchainBaseSdk::EventsRpc)
+        set_target_properties(onchain_events_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_events_rpc_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_events_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS decode invalid replay)
+            add_test(NAME events.rpc.${case} COMMAND onchain_events_rpc_tests ${case})
         endforeach()
         add_executable(onchain_transaction_rpc_tests tests/transaction_rpc_tests.cpp)
         target_link_libraries(onchain_transaction_rpc_tests PRIVATE OnchainBaseSdk::TransactionRpc)

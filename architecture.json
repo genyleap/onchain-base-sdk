@@ -62,6 +62,11 @@
     ],
     "onchain.evm.events": [
       "onchain.core"
+    ],
+    "onchain.evm.events.rpc": [
+      "onchain.core",
+      "onchain.evm.events",
+      "onchain.rpc.codec"
     ]
   },
   "targets": {
@@ -236,6 +241,17 @@
     "onchain_events_tests": [
       "onchain_events",
       "onchain_core"
+    ],
+    "onchain_events_rpc": [
+      "onchain_events",
+      "onchain_core",
+      "onchain_rpc_codec"
+    ],
+    "onchain_events_rpc_tests": [
+      "onchain_events_rpc",
+      "onchain_events",
+      "onchain_core",
+      "onchain_rpc_codec"
     ]
   },
   "scanner_targets": {
@@ -275,7 +291,9 @@
     "onchain_journal_tests": "@journal_consumer",
     "onchain_journal_rpc_tests": "@journal_rpc_consumer",
     "onchain_events": "onchain.evm.events",
-    "onchain_events_tests": "@events_consumer"
+    "onchain_events_tests": "@events_consumer",
+    "onchain_events_rpc": "onchain.evm.events.rpc",
+    "onchain_events_rpc_tests": "@events_rpc_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -380,6 +398,12 @@
     "@events_consumer": [
       "onchain.core",
       "onchain.evm.events"
+    ],
+    "@events_rpc_consumer": [
+      "onchain.core",
+      "onchain.evm.events",
+      "onchain.evm.events.rpc",
+      "onchain.rpc.codec"
     ]
   },
   "implementation_units": {
@@ -433,6 +457,9 @@
     ],
     "onchain_events": [
       "src/evm/events.cpp"
+    ],
+    "onchain_events_rpc": [
+      "src/evm/events_rpc.cpp"
     ]
   },
   "optional_profiles": {
@@ -450,7 +477,9 @@
       "onchain_rpc_client",
       "onchain_rpc_client_tests",
       "onchain_transaction_rpc",
-      "onchain_transaction_rpc_tests"
+      "onchain_transaction_rpc_tests",
+      "onchain_events_rpc",
+      "onchain_events_rpc_tests"
     ],
     "https": [
       "onchain_https",
