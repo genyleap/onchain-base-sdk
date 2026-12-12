@@ -5,6 +5,7 @@ set_and_check(OnchainBaseSdk_ABI_CODEGEN_EXECUTABLE
     "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/OnchainBaseSdk/tools/abi_codegen.py")
 set(OnchainBaseSdk_BaseOracle_FOUND TRUE)
 set(OnchainBaseSdk_BaseFees_FOUND TRUE)
+set(OnchainBaseSdk_BaseFinality_FOUND TRUE)
 set(OnchainBaseSdk_Events_FOUND TRUE)
 set(OnchainBaseSdk_Contract_FOUND TRUE)
 set(OnchainBaseSdk_Erc20_FOUND TRUE)
