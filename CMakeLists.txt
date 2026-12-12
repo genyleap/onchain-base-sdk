@@ -1017,7 +1017,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_base_receipt_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS values invalid)
+        foreach(case IN ITEMS values invalid operator)
             add_test(NAME base.receipt.rpc.${case} COMMAND onchain_base_receipt_rpc_tests ${case})
         endforeach()
 

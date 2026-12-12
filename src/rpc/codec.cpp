@@ -506,6 +506,43 @@ auto projectStrings(const Success& result, std::span<const std::string_view> key
     return output;
 }
 
+auto projectOptionalStrings(const Success& result, std::span<const std::string_view> keys)
+    -> std::expected<std::vector<std::optional<std::string>>, Error>
+{
+    if (keys.size() > maximumProjectionFields) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    const auto parsed = parse(result.json);
+    if (!parsed) {
+        return std::unexpected{parsed.error()};
+    }
+    if (parsed->kind != Kind::Object) {
+        return std::unexpected{Error::InvalidResult};
+    }
+    std::array<ProjectionField, maximumProjectionFields> fields{};
+    for (std::size_t index{}; index < keys.size(); ++index) {
+        fields[index].key = keys[index];
+    }
+    const auto schema = std::span{fields}.first(keys.size());
+    std::vector<std::optional<std::string>> output;
+    output.reserve(keys.size());
+    for (std::size_t index{}; index < keys.size(); ++index) {
+        const auto valid = validateProjectionField(schema, index);
+        if (!valid) {
+            return std::unexpected{valid.error()};
+        }
+        const auto* member = field(*parsed, keys[index]);
+        if (!member) {
+            output.emplace_back(std::nullopt);
+        } else if (member->kind == Kind::String) {
+            output.emplace_back(member->text);
+        } else {
+            return std::unexpected{Error::InvalidResult};
+        }
+    }
+    return output;
+}
+
 auto projectFields(const Success& result, std::span<const ProjectionField> fields)
     -> std::expected<ProjectedRow, Error>
 {

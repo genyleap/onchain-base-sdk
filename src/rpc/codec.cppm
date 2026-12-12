@@ -72,6 +72,16 @@ using Reply = std::variant<Success, RemoteError>;
 [[nodiscard]] auto projectStrings(const Success& result, std::span<const std::string_view> keys)
     -> std::expected<std::vector<std::string>, Error>;
 
+/**
+ * @brief Extract optional string-valued members of one result object in requested order.
+ * @note Missing members produce nullopt; present null or non-string values fail.
+ * Same bounded, duplicate-aware parsing and distinct-key limit as projectStrings.
+ * Inputs are borrowed during the call; returned strings are owned.
+ */
+[[nodiscard]] auto projectOptionalStrings(
+    const Success& result, std::span<const std::string_view> keys)
+    -> std::expected<std::vector<std::optional<std::string>>, Error>;
+
 /** @brief Exact JSON scalar kinds supported by typed projections. */
 enum class ProjectionKind {
     String,

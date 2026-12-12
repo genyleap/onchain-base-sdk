@@ -1,7 +1,10 @@
 module;
 
 #include <array>
+#include <charconv>
+#include <cstdint>
 #include <expected>
+#include <system_error>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -61,6 +64,49 @@ auto decodeFees(const core::UInt256& chain, const core::Hash256& expectedTransac
     }
     return FeeObservation{chain, *transaction, *block, *height, *gas, *price, *l1,
                           *status != core::UInt256{}};
+}
+
+auto decodeFeesWithOperatorParameters(const core::UInt256& chain,
+    const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result)
+    -> std::expected<std::optional<ExtendedFeeObservation>, Failure>
+{
+    const auto fees = decodeFees(chain, expectedTransaction, result);
+    if (!fees) {
+        return std::unexpected{fees.error()};
+    }
+    if (!*fees) {
+        return std::nullopt;
+    }
+    constexpr std::array<std::string_view, 2> keys{
+        "operatorFeeScalar", "operatorFeeConstant"};
+    const auto values = onchain::rpc::codec::projectOptionalStrings(result, keys);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    const auto& scalarText = (*values)[0];
+    const auto& constantText = (*values)[1];
+    if (scalarText.has_value() != constantText.has_value()) {
+        return std::unexpected{Failure{Error::IncompleteOperatorParameters}};
+    }
+    if (!scalarText) {
+        return ExtendedFeeObservation{.fees = **fees};
+    }
+    if (!core::UInt256::fromQuantity(*scalarText) ||
+        !core::UInt256::fromQuantity(*constantText)) {
+        return std::unexpected{Failure{Error::InvalidQuantity}};
+    }
+    OperatorParameters parameters{};
+    const auto* scalarEnd = scalarText->data() + scalarText->size();
+    const auto [scalarPtr, scalarError] =
+        std::from_chars(scalarText->data() + 2, scalarEnd, parameters.scalar, 16);
+    const auto* constantEnd = constantText->data() + constantText->size();
+    const auto [constantPtr, constantError] =
+        std::from_chars(constantText->data() + 2, constantEnd, parameters.constant, 16);
+    if (scalarError != std::errc{} || constantError != std::errc{} ||
+        scalarPtr != scalarEnd || constantPtr != constantEnd) {
+        return std::unexpected{Failure{Error::InvalidQuantity}};
+    }
+    return ExtendedFeeObservation{.fees = **fees, .operatorParameters = parameters};
 }
 
 }

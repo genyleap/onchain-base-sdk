@@ -1,5 +1,6 @@
 module;
 
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <variant>
@@ -29,7 +30,8 @@ enum class Error {
     TransactionMismatch,
     UnsupportedType,
     InvalidQuantity,
-    InvalidStatus
+    InvalidStatus,
+    IncompleteOperatorParameters
 };
 
 using Failure = std::variant<Error, onchain::rpc::codec::Error>;
@@ -42,5 +44,28 @@ using Failure = std::variant<Error, onchain::rpc::codec::Error>;
 [[nodiscard]] auto decodeFees(const core::UInt256& chain,
     const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result)
     -> std::expected<std::optional<FeeObservation>, Failure>;
+
+/** @brief Explicit receipt operator parameters, in protocol-width units. */
+struct OperatorParameters final {
+    std::uint32_t scalar{};
+    std::uint64_t constant{};
+};
+
+/** @brief Correlated receipt and optional explicit operator parameter pair. */
+struct ExtendedFeeObservation final {
+    FeeObservation fees;
+    std::optional<OperatorParameters> operatorParameters{};
+};
+
+/**
+ * @brief Decode the existing type-2 fee profile plus operator fee parameters.
+ * @note Null receipt yields no observation. A missing pair is unobserved, not zero.
+ * Both fields must be present together as canonical quantities of uint32/uint64
+ * width; partial pairs and malformed values fail. No fork or charge inference.
+ * The result owns all values; the input is borrowed only during this call.
+ */
+[[nodiscard]] auto decodeFeesWithOperatorParameters(const core::UInt256& chain,
+    const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result)
+    -> std::expected<std::optional<ExtendedFeeObservation>, Failure>;
 
 }

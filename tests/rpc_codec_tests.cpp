@@ -156,6 +156,25 @@ int projectionTest()
     if (!fails(rpc::projectStrings(rpc::Success{"{}"}, tooMany), Error::SizeLimit)) {
         return 73;
     }
+    const auto optional = rpc::projectOptionalStrings(
+        rpc::Success{R"({"number":"0x0","other":true})"}, keys);
+    if (!optional || optional->size() != 2 || (*optional)[0] ||
+        (*optional)[1] != "0x0") {
+        return 74;
+    }
+    for (const std::string_view value :
+         {"null", "[]", R"({"hash":null})", R"({"number":0})", R"({"hash":true})"}) {
+        if (!fails(rpc::projectOptionalStrings({std::string{value}}, keys),
+                   Error::InvalidResult)) {
+            return 75;
+        }
+    }
+    if (!fails(rpc::projectOptionalStrings({"{}"}, duplicate), Error::InvalidResult) ||
+        !fails(rpc::projectOptionalStrings({"{}"}, tooMany), Error::SizeLimit) ||
+        !fails(rpc::projectOptionalStrings({R"({"other":{"x":1,"x":2}})"}, keys),
+               Error::DuplicateKey)) {
+        return 76;
+    }
     return 0;
 }
 
