@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <utility>
 
 import onchain.core;
 import onchain.base.attribution;
@@ -110,6 +111,134 @@ int invalid()
                  Error::InvalidRegistry) ? 0 : 9;
 }
 
+auto framed(attr::Bytes payload) -> attr::Bytes
+{
+    const auto size = payload.size();
+    payload.push_back(static_cast<std::uint8_t>(size >> 8u));
+    payload.push_back(static_cast<std::uint8_t>(size));
+    payload.push_back(2);
+    const auto magic = hex(marker);
+    payload.insert(payload.end(), magic.begin(), magic.end());
+    return payload;
+}
+
+int structured()
+{
+    attr::StructuredAttribution simple;
+    simple.application = "baseapp";
+    const auto encoded = attr::encodeStructured(simple);
+    const auto golden = hex("a161616762617365617070000b02" + std::string{marker});
+    if (!encoded || *encoded != golden) {
+        return 11;
+    }
+    // Independent draft vector: app, wallet and service codes in non-sorted key order.
+    auto external = hex("a361616762617365617070617765707269767961738269666c617368626f747365746974616e002602" + std::string{marker});
+    auto full = hex("deadbeef");
+    full.insert(full.end(), external.begin(), external.end());
+    const auto decoded = attr::decodeStructured(full);
+    if (!decoded || !*decoded || (**decoded).suffixOffset != 4 ||
+        (**decoded).attribution.application != "baseapp" ||
+        (**decoded).attribution.wallet != "privy" ||
+        (**decoded).attribution.services != std::vector<std::string>{"flashbots", "titan"}) {
+        return 12;
+    }
+    auto complex = (**decoded).attribution;
+    complex.applicationRegistry = attr::Registry{UInt256::fromQuantity("0x2105").value(),
+        Address::fromHex("0xBcf2B9598Ec0781eE49230CaACF0FB3C881B5195").value()};
+    complex.walletRegistry = attr::Registry{UInt256::fromQuantity("0x14a34").value(),
+        Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()};
+    // Metadata: {"x": [true, null, -1, 256, h'00ff', "é", {"k": 1}]}.
+    complex.metadata = hex("a1617887f5f6201901004200ff62c3a9a1616b01");
+    const auto bytes = attr::encodeStructured(complex);
+    if (!bytes) {
+        return 13;
+    }
+    const auto round = attr::decodeStructured(*bytes);
+    if (!round || !*round || (**round).suffixOffset != 0 || (**round).attribution != complex) {
+        return 14;
+    }
+    const auto empty = attr::encodeStructured({});
+    return empty && *empty == framed(hex("a0")) ? 0 : 15;
+}
+
+int structuredInvalid()
+{
+    for (const auto& [payload, error] : std::array{
+        std::pair{"a26161617861616179", Error::InvalidCbor},
+        std::pair{"a1616160", Error::InvalidCode},
+        std::pair{"a1616163612c62", Error::InvalidCode},
+        std::pair{"a1616101", Error::InvalidCbor},
+        std::pair{"a161736178", Error::InvalidCbor},
+        std::pair{"a161738101", Error::InvalidCbor},
+        std::pair{"a1617a00", Error::UnsupportedField},
+        std::pair{"a16172a1617a00", Error::UnsupportedField},
+        std::pair{"a16172a16161a0", Error::InvalidRegistry},
+        std::pair{"a1616d80", Error::InvalidCbor},
+        std::pair{"a1616da2617801617802", Error::InvalidCbor},
+        std::pair{"a1616da1617862c080", Error::InvalidCbor},
+        std::pair{"a1616da161781801", Error::InvalidCbor},
+        std::pair{"a1616da161789f01ff", Error::InvalidCbor},
+        std::pair{"a1616da16178f93c00", Error::InvalidCbor},
+        std::pair{"a1616da16178c001", Error::InvalidCbor},
+        std::pair{"a000", Error::InvalidCbor},
+        std::pair{"a161616578", Error::Truncated}
+    }) {
+        if (!fails(attr::decodeStructured(framed(hex(payload))), error)) {
+            return 16;
+        }
+    }
+    const auto absent = attr::decodeStructured(hex("deadbeef"));
+    if (!absent || *absent ||
+        !fails(attr::decodeStructured(hex("02" + std::string{marker})), Error::Truncated) ||
+        !fails(attr::decodeStructured(hex("ffff02" + std::string{marker})), Error::Truncated) ||
+        !fails(attr::decodeStructured(hex("00" + std::string{marker})), Error::UnsupportedSchema)) {
+        return 17;
+    }
+    attr::StructuredAttribution invalid;
+    invalid.metadata = hex("a000");
+    if (!fails(attr::encodeStructured(invalid), Error::InvalidCbor)) {
+        return 18;
+    }
+    invalid.metadata.reset();
+    invalid.application = "bad,code";
+    if (!fails(attr::encodeStructured(invalid), Error::InvalidCode)) {
+        return 19;
+    }
+    invalid.application.reset();
+    invalid.applicationRegistry = attr::Registry{UInt256{}, Address{Address::Bytes{}}};
+    return fails(attr::encodeStructured(invalid), Error::InvalidRegistry) ? 0 : 20;
+}
+
+int structuredLimits()
+{
+    attr::StructuredAttribution value;
+    // Map, key and 3-byte text head consume six bytes.
+    value.application = std::string(attr::maximumCborSize - 6, 'x');
+    const auto encoded = attr::encodeStructured(value);
+    if (!encoded || encoded->size() != attr::maximumCborSize + 19) {
+        return 21;
+    }
+    const auto decoded = attr::decodeStructured(*encoded);
+    if (!decoded || !*decoded || (**decoded).attribution != value) {
+        return 22;
+    }
+    value.application->push_back('x');
+    if (!fails(attr::encodeStructured(value), Error::SizeLimit)) {
+        return 23;
+    }
+    value.application.reset();
+    value.services.assign(4096, "x");
+    if (!fails(attr::encodeStructured(value), Error::SizeLimit)) {
+        return 24;
+    }
+    value.services.clear();
+    auto deep = hex("a16178");
+    deep.insert(deep.end(), 17, 0x81);
+    deep.push_back(0xf6);
+    value.metadata = deep;
+    return fails(attr::encodeStructured(value), Error::SizeLimit) ? 0 : 25;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -121,5 +250,8 @@ int main(int argc, char** argv)
     if (test == "vectors") return vectors();
     if (test == "boundaries") return boundaries();
     if (test == "invalid") return invalid();
+    if (test == "structured") return structured();
+    if (test == "structured_invalid") return structuredInvalid();
+    if (test == "structured_limits") return structuredLimits();
     return 101;
 }

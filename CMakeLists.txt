@@ -775,7 +775,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_base_attribution_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS vectors boundaries invalid)
+    foreach(case IN ITEMS vectors boundaries invalid structured structured_invalid structured_limits)
         add_test(NAME base.attribution.${case} COMMAND onchain_base_attribution_tests ${case})
     endforeach()
 
