@@ -72,6 +72,41 @@ using Reply = std::variant<Success, RemoteError>;
 [[nodiscard]] auto projectStrings(const Success& result, std::span<const std::string_view> keys)
     -> std::expected<std::vector<std::string>, Error>;
 
+/** @brief Exact JSON scalar kinds supported by typed projections. */
+enum class ProjectionKind {
+    String,
+    Boolean
+};
+
+/** @brief Required member name and exact kind; key borrowed during projection only. */
+struct ProjectionField final {
+    std::string_view key{};
+    ProjectionKind kind{ProjectionKind::String};
+};
+
+/** @brief Owning projected scalar, with JSON booleans distinct from strings. */
+using ProjectedValue = std::variant<std::string, bool>;
+
+/** @brief Required fields in caller-specified order. */
+using ProjectedRow = std::vector<ProjectedValue>;
+
+/**
+ * @brief Extract required string and boolean members of one complete result object.
+ * @note At most 16 distinct keys. No type coercion; unknown members are validated
+ * and ignored. Returned values are owned; allocation failure may propagate.
+ */
+[[nodiscard]] auto projectFields(const Success& result, std::span<const ProjectionField> fields)
+    -> std::expected<ProjectedRow, Error>;
+
+/**
+ * @brief Extract required fields from every object in a complete result array.
+ * @note Same parser budgets as projectFields. Preserve row order; empty arrays
+ * are valid. Validate the schema even when no rows exist. Any malformed row
+ * rejects the entire result; no partial output or implicit missing values.
+ */
+[[nodiscard]] auto projectRows(const Success& result, std::span<const ProjectionField> fields)
+    -> std::expected<std::vector<ProjectedRow>, Error>;
+
 /** @brief SDK byte limit for decoded opaque subscription identifiers. */
 inline constexpr std::size_t maximumSubscriptionIdSize{256};
 

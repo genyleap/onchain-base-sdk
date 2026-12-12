@@ -159,6 +159,77 @@ int projectionTest()
     return 0;
 }
 
+int rowProjectionTest()
+{
+    using rpc::ProjectionKind;
+    constexpr std::array fields{
+        rpc::ProjectionField{"hash", ProjectionKind::String},
+        rpc::ProjectionField{"removed", ProjectionKind::Boolean}};
+    const auto result = rpc::projectRows(
+        rpc::Success{
+            R"([{"removed":false,"hash":"first","other":{"n":18446744073709551616}},{"hash":"second","removed":true}])"},
+        fields);
+    if (!result || result->size() != 2 || (*result)[0].size() != 2 ||
+        (*result)[1].size() != 2 ||
+        (*result)[0][0] != rpc::ProjectedValue{std::string{"first"}} ||
+        (*result)[0][1] != rpc::ProjectedValue{false} ||
+        (*result)[1][0] != rpc::ProjectedValue{std::string{"second"}} ||
+        (*result)[1][1] != rpc::ProjectedValue{true}) {
+        return 80;
+    }
+    const auto single = rpc::projectFields(
+        rpc::Success{R"({"hash":"second","removed":true})"}, fields);
+    const auto empty = rpc::projectRows(rpc::Success{"[]"}, fields);
+    if (!single || *single != (*result)[1] || !empty || !empty->empty()) {
+        return 81;
+    }
+    for (const std::string_view value :
+         {"null",
+          "{}",
+          "[null]",
+          R"([{"hash":"x","removed":false},{"hash":"y"}])",
+          R"([{"hash":"x","removed":"false"}])",
+          R"([{"hash":"x","removed":0}])",
+          R"([{"hash":false,"removed":true}])",
+          R"([{"hash":"x","removed":null}])"}) {
+        if (!fails(rpc::projectRows(rpc::Success{std::string{value}}, fields),
+                   Error::InvalidResult)) {
+            return 82;
+        }
+    }
+    constexpr std::array duplicate{
+        rpc::ProjectionField{"hash", ProjectionKind::String},
+        rpc::ProjectionField{"hash", ProjectionKind::Boolean}};
+    const std::array invalid{
+        rpc::ProjectionField{"hash", static_cast<ProjectionKind>(99)}};
+    const std::array<rpc::ProjectionField, 17> tooMany{};
+    const std::string oversizedKey(257, 'a');
+    const std::array longKey{rpc::ProjectionField{oversizedKey, ProjectionKind::String}};
+    if (!fails(rpc::projectRows(rpc::Success{"[]"}, duplicate), Error::InvalidResult) ||
+        !fails(rpc::projectRows(rpc::Success{"[]"}, invalid), Error::InvalidResult) ||
+        !fails(rpc::projectRows(rpc::Success{"[]"}, tooMany), Error::SizeLimit) ||
+        !fails(rpc::projectRows(rpc::Success{"[]"}, longKey), Error::SizeLimit) ||
+        !fails(rpc::projectFields(rpc::Success{"[]"}, fields), Error::InvalidResult) ||
+        !fails(
+            rpc::projectRows(
+                rpc::Success{R"([{"hash":"x","removed":false,"unknown":{"x":1,"x":2}}])"}, fields),
+            Error::DuplicateKey)) {
+        return 83;
+    }
+    std::string large{"["};
+    for (std::size_t index{}; index < 1025; ++index) {
+        if (index != 0) {
+            large += ',';
+        }
+        large += R"({"hash":"x","removed":false})";
+    }
+    large += ']';
+    if (!fails(rpc::projectRows(rpc::Success{large}, fields), Error::SizeLimit)) {
+        return 84;
+    }
+    return 0;
+}
+
 int malformedTest()
 {
     const auto check = [](std::string_view input, Error error) {
@@ -589,6 +660,9 @@ int main(int argc, char** argv)
     }
     if (test == "projection") {
         return projectionTest();
+    }
+    if (test == "rows") {
+        return rowProjectionTest();
     }
     if (test == "malformed") {
         return malformedTest();

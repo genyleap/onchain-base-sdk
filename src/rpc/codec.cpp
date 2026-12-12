@@ -1,6 +1,7 @@
 module;
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +37,8 @@ constexpr std::size_t maximumKeySize{256};
 constexpr std::size_t maximumStringSize{256 * 1024};
 
 constexpr std::size_t maximumNumberSize{128};
+
+constexpr std::size_t maximumProjectionFields{16};
 
 enum class Kind {
     Null,
@@ -434,36 +437,118 @@ private:
     return Reply{std::move(remote)};
 }
 
+[[nodiscard]] auto validateProjectionField(
+    std::span<const ProjectionField> fields,
+    std::size_t index) noexcept -> std::expected<void, Error>
+{
+    const auto& spec = fields[index];
+    if (spec.key.size() > maximumKeySize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    if ((spec.kind != ProjectionKind::String && spec.kind != ProjectionKind::Boolean) ||
+        std::ranges::find(fields.first(index), spec.key, &ProjectionField::key) !=
+            fields.first(index).end()) {
+        return std::unexpected{Error::InvalidResult};
+    }
+    return {};
+}
+
+[[nodiscard]] auto projectRow(const Node& node, std::span<const ProjectionField> fields)
+    -> std::expected<ProjectedRow, Error>
+{
+    if (node.kind != Kind::Object) {
+        return std::unexpected{Error::InvalidResult};
+    }
+    ProjectedRow output;
+    output.reserve(fields.size());
+    for (std::size_t index{}; index < fields.size(); ++index) {
+        const auto valid = validateProjectionField(fields, index);
+        if (!valid) {
+            return std::unexpected{valid.error()};
+        }
+        const auto& spec = fields[index];
+        const auto* member = field(node, spec.key);
+        if (!member) {
+            return std::unexpected{Error::InvalidResult};
+        }
+        if (spec.kind == ProjectionKind::String && member->kind == Kind::String) {
+            output.emplace_back(member->text);
+        } else if (spec.kind == ProjectionKind::Boolean && member->kind == Kind::Bool) {
+            output.emplace_back(member->text == "true");
+        } else {
+            return std::unexpected{Error::InvalidResult};
+        }
+    }
+    return output;
+}
+
 }
 
 auto projectStrings(const Success& result, std::span<const std::string_view> keys)
     -> std::expected<std::vector<std::string>, Error>
 {
-    if (keys.size() > 16) {
+    if (keys.size() > maximumProjectionFields) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    std::array<ProjectionField, maximumProjectionFields> fields{};
+    for (std::size_t index{}; index < keys.size(); ++index) {
+        fields[index].key = keys[index];
+    }
+    auto row = projectFields(result, std::span{fields}.first(keys.size()));
+    if (!row) {
+        return std::unexpected{row.error()};
+    }
+    std::vector<std::string> output;
+    output.reserve(row->size());
+    for (auto& member : *row) {
+        output.push_back(std::get<std::string>(std::move(member)));
+    }
+    return output;
+}
+
+auto projectFields(const Success& result, std::span<const ProjectionField> fields)
+    -> std::expected<ProjectedRow, Error>
+{
+    if (fields.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
     }
     const auto parsed = parse(result.json);
     if (!parsed) {
         return std::unexpected{parsed.error()};
     }
-    if (parsed->kind != Kind::Object) {
+    return projectRow(*parsed, fields);
+}
+
+auto projectRows(const Success& result, std::span<const ProjectionField> fields)
+    -> std::expected<std::vector<ProjectedRow>, Error>
+{
+    if (fields.size() > maximumProjectionFields) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    const auto parsed = parse(result.json);
+    if (!parsed) {
+        return std::unexpected{parsed.error()};
+    }
+    if (parsed->kind != Kind::Array) {
         return std::unexpected{Error::InvalidResult};
     }
-    std::vector<std::string> output;
-    output.reserve(keys.size());
-    for (std::size_t index{}; index < keys.size(); ++index) {
-        const auto key = keys[index];
-        if (key.size() > maximumKeySize) {
-            return std::unexpected{Error::SizeLimit};
+    // An empty result must not conceal an invalid caller schema.
+    if (parsed->children.empty()) {
+        for (std::size_t index{}; index < fields.size(); ++index) {
+            const auto valid = validateProjectionField(fields, index);
+            if (!valid) {
+                return std::unexpected{valid.error()};
+            }
         }
-        if (std::ranges::find(keys.first(index), key) != keys.first(index).end()) {
-            return std::unexpected{Error::InvalidResult};
+    }
+    std::vector<ProjectedRow> output;
+    output.reserve(parsed->children.size());
+    for (const auto& child : parsed->children) {
+        auto row = projectRow(child, fields);
+        if (!row) {
+            return std::unexpected{row.error()};
         }
-        const auto* member = field(*parsed, key);
-        if (!member || member->kind != Kind::String) {
-            return std::unexpected{Error::InvalidResult};
-        }
-        output.push_back(member->text);
+        output.push_back(std::move(*row));
     }
     return output;
 }
