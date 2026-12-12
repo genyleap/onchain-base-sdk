@@ -28,7 +28,7 @@ def block(name, number):
 
 
 
-def with_node(prefix, execute):
+def with_node(prefix, execute, accounts=2):
     name = prefix + uuid.uuid4().hex[:12]
     command("docker", "run", "-d", "--rm", "--name", name, "--pull", "never",
             "--network", "none", "--read-only", "--cap-drop", "ALL",
@@ -36,7 +36,7 @@ def with_node(prefix, execute):
             "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m", "--memory", "512m",
             "--cpus", "1", "--pids-limit", "128", "--entrypoint", "anvil", IMAGE,
             "--host", "127.0.0.1", "--port", "8545", "--chain-id", "31337",
-            "--accounts", "2", "--no-mining", "--silent")
+            "--accounts", str(accounts), "--no-mining", "--silent")
     try:
         info = json.loads(command("docker", "inspect", name))[0]
         require(info["HostConfig"]["NetworkMode"] == "none" and

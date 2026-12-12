@@ -1,0 +1,32 @@
+# ADR-0057: Stateful ERC-721 / ERC-1155 Local Semantic Fixtures
+
+- Status: Accepted for bounded integration qualification
+- Date: 2026-12-12
+- Scope: P04 token storage, approval and transfer integration tests
+
+## Context
+
+The selector-dispatch smoke test proved that prepared calldata reaches an executing EVM and that ABI result decoders compose with return bytes. It did not exercise token storage, ownership, approval authorization or transfer state transitions. Those behaviors need a deterministic deployed-contract fixture, while preserving the no-public-RPC and no-runtime-provider boundary.
+
+## Decision
+
+Add `tests/consumer/local-evm-token-semantics` with two small, self-contained Solidity fixtures:
+
+- `TestERC721.sol`: deterministic constructor mint, owner/balance mappings, token and operator approvals, transferFrom, both safeTransferFrom overloads, metadata and ERC-165.
+- `TestERC1155.sol`: deterministic constructor mints, per-ID balances, operator approvals, balanceOfBatch, single/batch safe transfers, URI and ERC-165.
+
+Compile with solc 0.8.30, optimizer 200 runs, Cancun EVM target and metadata bytecode hash disabled. Check in source, ABI, creation/runtime bytecode, compiler settings, source SHA-256 and creation/runtime bytecode SHA-256. `scripts/compile_test_contract_fixtures.py` regenerates artifacts when the pinned solcjs npm package is supplied. The runner verifies compiler settings and all hashes before deploying.
+
+The runner deploys both fixtures to the pinned network-none Anvil container using disposable local accounts. C++ tests invoke the SDK's handwritten ERC modules through a bounded line-oriented JSON-RPC bridge, assert state transitions and expected reverts, and compare generated ABI bindings and result decoders against the same deployed contracts.
+
+## Explicit Non-Goals
+
+- These contracts are deterministic test fixtures, not production implementations or full EIP conformance suites.
+- Event emission, ERC-721 onERC721Received and ERC-1155 receiver hooks are omitted. Safe transfers are tested only to EOAs.
+- No public chain, fork URL, external RPC, wallet, production token or real asset is used.
+- The SDK does not sign or submit transactions. Anvil's unlocked accounts are test-harness-only.
+- This does not replace external interoperability tests against independently deployed production-grade ERC implementations.
+
+## Verification
+
+Stateful token semantics CTest passed 1/1 normal and 1/1 ASan/UBSan. The selector/result dispatcher smoke separately passed 1/1 normal and 1/1 ASan/UBSan. Both use the pinned network-none image; LeakSanitizer remains disabled due the runner ptrace limitation. See `docs/LOCAL_EVM.md` and `docs/VERIFICATION.md`.

@@ -578,3 +578,14 @@ Exact local CI-equivalent scripts also passed: `scripts/ci/run.py baseline` (def
 ## Hosted CI requalification status
 
 Commits `c9de4246db8fccd320a99500299e09a2774a7c59` (ABI generator), `8a4ba98a30961c33650633868b70fa64cb13f296` (isolated EVM smoke) and `a8cc444f0767578c3ff900a480ec44472c829aa4` (strict ABI result decoders) were pushed to `main`. GitHub Actions for those commits: 48934060937/48934060907/48934060963, 48935360756/48935360718/48935360813 and 48937397303/48937397347/48937397328 (baseline/security/platforms respectively). All three sets concluded failure. Job records exposed `logs_url=null` and `steps=null` for every failed job; fetching logs returned no log blob, and reruns of the first set returned the same state. The available evidence cannot identify a source-code failure or establish whether account quota, runner allocation or another GitHub-side issue caused it. No hosted pass is claimed. Local baseline, journal-native, normal, sanitizer, architecture, installed-consumer and isolated EVM results above are independent server-side evidence.
+
+
+## 2026-12-12: P04 stateful ERC token semantics
+
+The opt-in installed consumer `tests/consumer/local-evm-token-semantics` deployed checked-in TestERC721 and TestERC1155 bytecode to the pinned network-none Anvil node. The C++ consumer used the SDK's handwritten ERC-721/1155 modules and generated bindings from each fixture's ABI, compared generated and handwritten calldata, and decoded actual contract return bytes.
+
+Observed stateful coverage: ERC-721 initial mint/balance/owner, token approval, approved transferFrom, operator approval, both safeTransferFrom overloads, approval clearing, metadata and ERC-165; ERC-1155 initial mints, single and batch balances, operator approval, single and batch safe transfers, URI and ERC-165. Expected reverts were confirmed for unauthorized ERC-721 transfer, unauthorized ERC-1155 transfer and insufficient ERC-1155 balance.
+
+Normal token-semantics CTest: 1/1 passed. ASan/UBSan token-semantics CTest: 1/1 passed, with leak detection disabled due the runner ptrace limitation. The separate selector/result dispatcher smoke also passed 1/1 normal and 1/1 ASan/UBSan.
+
+Solidity fixtures are compiled with solc 0.8.30, optimizer 200 runs, Cancun target and metadata bytecode hash disabled. Checked-in artifacts include source and creation/runtime bytecode SHA-256 digests; the runner verifies all hashes/settings before deployment. A regeneration script is provided. These minimal contracts intentionally omit event emission and receiver hooks; safe transfers are exercised only to EOAs. This is semantic integration coverage, not full EIP conformance or a production-token audit.

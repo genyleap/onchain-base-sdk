@@ -1,6 +1,6 @@
 # Isolated local EVM qualification environment
 
-Status: owner-authorized provisioning and node readiness verified on 2026-12-12; P03 installed SDK lifecycle and P04 ERC-721/ERC-1155 EVM smoke fixtures locally verified. Full ERC contract storage/authorization compatibility remains open. This environment is strictly for local development, never a public chain or production service.
+Status: owner-authorized provisioning and node readiness verified on 2026-12-12; P03 installed SDK lifecycle, P04 ERC-721/ERC-1155 dispatcher smoke and P04 minimal stateful token semantics fixtures locally verified. Full EIP conformance (including receiver callbacks and event behavior) remains open. This environment is strictly for local development, never a public chain or production service.
 
 ## Version and source
 
@@ -62,3 +62,18 @@ ctest --test-dir build/local-evm-contracts --output-on-failure
 ```
 
 Docker must already have the pinned Foundry image cached locally. The runner uses `--pull never` and `--network none`. See ADR-0055.
+
+
+## P04 stateful ERC-721 / ERC-1155 token semantics
+
+The opt-in consumer at `tests/consumer/local-evm-token-semantics` deploys real, minimal Solidity fixtures from checked-in creation bytecode and ABI artifacts. It exercises actual EVM storage and authorization rather than a selector-only dispatcher:
+
+- ERC-721 constructor mint, balances, ownerOf, getApproved, isApprovedForAll, approve, operator approval, transferFrom by token-approved account, safeTransferFrom by approved operator (both overloads), approval clearing, name/symbol/tokenURI and ERC-165.
+- ERC-1155 constructor mint, balanceOf, dynamic balanceOfBatch, operator approval, safeTransferFrom, safeBatchTransferFrom, URI and ERC-165.
+- Expected reverts for unauthorized ERC-721 transfer, unauthorized ERC-1155 transfer and insufficient ERC-1155 balance.
+
+The C++ consumer prepares and decodes calls with the SDK's handwritten Erc721/Erc1155 modules, imports generated bindings from the checked-in Solidity ABI artifacts, compares generated calldata to handwritten calldata, and exercises generated output decoders against the deployed contracts' real return bytes. The runner verifies each artifact's compiler version, settings, Solidity source SHA-256 and creation/runtime bytecode SHA-256 before deployment.
+
+Observed: stateful token semantics CTest 1/1 normal and 1/1 ASan/UBSan. The separate dispatcher smoke also passes 1/1 normal and 1/1 ASan/UBSan. LeakSanitizer is disabled because of the documented runner ptrace limitation. Both fixtures use the pinned Foundry image, no network, no published ports and disposable local Anvil accounts.
+
+These deliberately small fixtures omit event emission and ERC-721/ERC-1155 receiver callbacks. The ERC-721 safe-transfer fixture therefore exercises the EOA path only; the ERC-1155 fixture likewise does not implement receiver hooks. They are semantic integration fixtures, not complete EIP conformance or production-token audits. See ADR-0057.
