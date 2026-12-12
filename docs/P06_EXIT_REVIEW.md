@@ -24,6 +24,6 @@ Use the approved version-pinned isolated local EVM environment also required by 
 
 ## Independent production gates
 
-Application-specific store qualification, physical power-loss testing, independent provider/finality and security review, leak-enabled verification, current native platform qualification and independent dependency provenance remain outstanding. The public read-only smoke attests provider replies, not independent canonicality/finality. The SQLite fixture uses a synthetic effect, not a production store or exactly-once guarantee for external irreversible effects. Hosted workflows at 38558f4 failed; cause remains unconfirmed. P06 is 0/1 accepted packages, overall 3/12; P10/P11 remain blocked.
+Application-specific store qualification, physical power-loss testing, independent provider/finality and security review, leak-enabled verification, current native platform qualification and independent dependency provenance remain outstanding. The public read-only smoke attests provider replies, not independent canonicality/finality. The SQLite fixture uses a synthetic effect, not a production store or exactly-once guarantee for external irreversible effects. Hosted workflows at 38558f4 failed; cause remains unconfirmed. P06 is 0/1 accepted packages, overall 4/12 after P03 development acceptance; P10/P11 remain blocked.
 
 Evidence: [VERIFICATION.md](VERIFICATION.md), [ROADMAP.md](ROADMAP.md), [ADR-0036 through ADR-0051](adr/), [P03 exit review](P03_EXIT_REVIEW.md).
