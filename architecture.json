@@ -7,6 +7,7 @@
     "build/**/generated/abi-codegen/*.cpp"
   ],
   "modules": {
+    "onchain.base.fees": ["onchain.core"],
     "onchain.core": [],
     "onchain.encoding.rlp": [],
     "onchain.encoding.abi": [
@@ -100,6 +101,8 @@
     ]
   },
   "targets": {
+    "onchain_base_fees": ["onchain_core"],
+    "onchain_base_fees_tests": ["onchain_base_fees", "onchain_core"],
     "onchain_core": [],
     "onchain_core_tests": [
       "onchain_core"
@@ -341,6 +344,8 @@
     ]
   },
   "scanner_targets": {
+    "onchain_base_fees": "onchain.base.fees",
+    "onchain_base_fees_tests": "@base_fees_consumer",
     "onchain_core": "onchain.core",
     "onchain_core_tests": "@consumer",
     "onchain_rlp": "onchain.encoding.rlp",
@@ -391,6 +396,7 @@
     "onchain_codegen_tests": "@codegen_consumer"
   },
   "consumer_imports": {
+    "@base_fees_consumer": ["onchain.core", "onchain.base.fees"],
     "@consumer": [
       "onchain.core"
     ],
@@ -530,6 +536,7 @@
     ]
   },
   "implementation_units": {
+    "onchain_base_fees": ["src/base/fees.cpp"],
     "onchain_core": [
       "src/core/core.cpp"
     ],

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainBaseSdkConsumer LANGUAGES CXX)
 
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20 Erc721 Erc1155)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20 Erc721 Erc1155 BaseFees)
 if(TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
    TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak OR
    TARGET OnchainBaseSdk::RpcCodec OR TARGET OnchainBaseSdk::RpcClient OR TARGET OnchainBaseSdk::TransactionRpc OR TARGET Boost::json OR
@@ -21,6 +21,13 @@ add_executable(onchain_signing_consumer ../signing_tests.cpp)
 target_link_libraries(onchain_signing_consumer PRIVATE OnchainBaseSdk::TransactionSigning)
 set_target_properties(onchain_signing_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 add_test(NAME installed.signing_digest COMMAND onchain_signing_consumer)
+
+add_executable(onchain_base_fees_consumer ../base_fees_tests.cpp)
+target_link_libraries(onchain_base_fees_consumer PRIVATE OnchainBaseSdk::BaseFees)
+set_target_properties(onchain_base_fees_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+foreach(case IN ITEMS composition boundaries)
+    add_test(NAME installed.base.fees.${case} COMMAND onchain_base_fees_consumer ${case})
+endforeach()
 
 add_executable(onchain_erc20_consumer ../erc20_tests.cpp)
 target_link_libraries(onchain_erc20_consumer PRIVATE OnchainBaseSdk::Erc20)

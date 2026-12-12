@@ -147,6 +147,18 @@ target_sources(onchain_transaction
 target_link_libraries(onchain_transaction PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
 target_compile_options(onchain_transaction PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_base_fees STATIC)
+add_library(OnchainBaseSdk::BaseFees ALIAS onchain_base_fees)
+target_compile_features(onchain_base_fees PUBLIC cxx_std_26)
+set_target_properties(onchain_base_fees PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME BaseFees)
+target_sources(onchain_base_fees
+    PUBLIC FILE_SET CXX_MODULES FILES src/base/fees.cppm
+    PRIVATE src/base/fees.cpp)
+target_link_libraries(onchain_base_fees PUBLIC OnchainBaseSdk::Core)
+target_compile_options(onchain_base_fees PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_contract STATIC)
 add_library(OnchainBaseSdk::Contract ALIAS onchain_contract)
 target_compile_features(onchain_contract PUBLIC cxx_std_26)
@@ -477,7 +489,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -575,6 +587,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_base_fees PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_base_fees INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_contract PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_contract INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_erc20 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -668,6 +682,17 @@ if(BUILD_TESTING)
     add_test(NAME abi.codegen.generated COMMAND onchain_codegen_tests)
     add_test(NAME abi.codegen.parser
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_abi_codegen.py")
+
+    add_executable(onchain_base_fees_tests tests/base_fees_tests.cpp)
+    target_link_libraries(onchain_base_fees_tests PRIVATE OnchainBaseSdk::BaseFees)
+    set_target_properties(onchain_base_fees_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_base_fees_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_base_fees_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS composition boundaries)
+        add_test(NAME base.fees.${case} COMMAND onchain_base_fees_tests ${case})
+    endforeach()
 
     add_executable(onchain_erc20_tests tests/erc20_tests.cpp)
     target_link_libraries(onchain_erc20_tests PRIVATE OnchainBaseSdk::Erc20)
