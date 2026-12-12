@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: TLS/WebSocket subscription composition (P06)
+
+Server actual loopback integration, ADR-0044: targeted build f9c11ac7-9de2-4ca3-9028-a159913135fb exited 0, RPC/WSS 10/10. Full network build a23743ed-1c52-4e1a-a491-2c35f5b3c510 and CTest cf33375a-4530-41f2-ada4-21eb1081564e exited 0, 84/84. Actual and negative architecture checks PASS; install PASS; independent installed WSS consumer 2520a1e7-b9d5-4beb-ba0d-2fef0461793e exited 0, 10/10. New integration tests verify exact subscription and unsubscribe requests, interleaved FIFO notifications, normal close, stop-token cancellation during unsubscribe acknowledgement and terminal abandonment with retained admitted event. No production source change in this increment. New WSS cases not sanitizer-qualified. No live EVM, reconnect or durable application checkpoint claim. Hosted runs for 26af2ea failed; quota exhaustion unconfirmed. Local formatter restricted. No phase exit claim.
+
 ## 2026-12-12: dedicated RPC subscription lifecycle (P06)
 
 V3 SubscriptionSession (ADR-0044). Server builds: RPC 9d730abf-fb1f-4824-a897-ff2b7852eb93 exited 0, 53/53; installed RPC e606def0-855f-492f-872d-76ac757f6841 exited 0, 15/15; combined Journal/RPC 83f90a04-f76b-4252-8933-de6cee1b8baa exited 0, 55/55. Lexical, actual and negative graph and RPC profile negatives PASS. ASan/UBSan target build 4fcc52fd-c4f0-4de9-bb6c-0a5134ca9b5d exited 0, targeted codec/event RPC 15/15 with detect_leaks=0. Explicit leak-enabled subscription test (10 s timeout) failed with ptrace/seccomp warning and child signal 31; no leak claim. Hosted 32ce4c7 all workflows failed without Linux step records; cause unknown, no quota diagnosis. Local formatter commands rejected by restricted execution policy. Owner requested continuing server verification; no new dependency, no native desktop requalification or phase exit claim.

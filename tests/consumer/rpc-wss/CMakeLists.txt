@@ -9,7 +9,7 @@ target_link_libraries(rpc_wss_consumer PRIVATE OnchainBaseSdk::RpcClient Onchain
     Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
 set_target_properties(rpc_wss_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
-foreach(case IN ITEMS success remote-error correlation cancel notification binary session-route session-unknown)
+foreach(case IN ITEMS success remote-error correlation cancel notification binary session-route session-unknown subscription-session subscription-cancel)
     add_test(NAME installed.rpc.wss.${case} COMMAND rpc_wss_consumer ${case}
         "${CMAKE_CURRENT_BINARY_DIR}/rpc-wss-${case}-ca.pem")
     set_tests_properties(installed.rpc.wss.${case} PROPERTIES TIMEOUT 20)

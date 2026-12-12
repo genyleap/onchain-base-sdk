@@ -2,11 +2,13 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <variant>
+#include <vector>
 #include <expected>
 
 #include "support/wss_fixture.hpp"
@@ -211,6 +213,112 @@ int routedSession(const std::filesystem::path& certificate, bool unknown)
     return (*session)->state() == transport::SessionState::Closed ? 0 : 17;
 }
 
+int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
+{
+    const std::string first{
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x01","result":{"number":"0x2"}}})"};
+    const std::string second{
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x01","result":{"number":"0x3"}}})"};
+    Fixture server{
+        "",
+        certificate,
+        false,
+        true,
+        false,
+        {{R"({"jsonrpc":"2.0","id":"1","result":"0x01"})", first},
+         cancel ? std::vector<std::string>{}
+                : std::vector<std::string>{
+                      second, R"({"jsonrpc":"2.0","id":"2","result":true})"}}};
+    std::optional<transport::SessionStatus> status{};
+    std::optional<transport::Result> received{};
+    auto session = transport::WssSession::create(
+        {.address = "127.0.0.1",
+         .hostname = "localhost",
+         .target = "/rpc",
+         .port = server.port(),
+         .caFile = server.certificate.string()});
+    codec::SubscriptionSession lifecycle;
+    const auto options = [](std::stop_token stop = {}) {
+        return transport::Options{
+            .deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop};
+    };
+    const auto done = [&](transport::SessionStatus result) noexcept {
+        status.emplace(std::move(result));
+    };
+    const auto send = [&](const auto& request) {
+        status.reset();
+        if (!request || !(*session)->send(request->wire, options(), done) ||
+            !pumpSession(server, **session) || !status || !*status) {
+            lifecycle.abandon();
+            (*session)->abort();
+            return false;
+        }
+        return true;
+    };
+    const auto receive = [&] {
+        received.reset();
+        if (!(*session)->receive(
+                options(), [&](transport::Result result) noexcept {
+                    received.emplace(std::move(result));
+                }) ||
+            !pumpSession(server, **session) || !received || !*received ||
+            !lifecycle.receive(**received)) {
+            lifecycle.abandon();
+            (*session)->abort();
+            return false;
+        }
+        return true;
+    };
+    if (!server.good || !session || !(*session)->connect(options(), done) ||
+        !pumpSession(server, **session) || !status || !*status ||
+        !send(lifecycle.subscribe(R"(["newHeads"])")) || !receive() ||
+        lifecycle.phase() != codec::SubscriptionPhase::Active || !receive() ||
+        lifecycle.queued() != 1 ||
+        server.received != R"({"jsonrpc":"2.0","id":"1","method":"eth_subscribe","params":["newHeads"]})" ||
+        !send(lifecycle.unsubscribe()) ||
+        lifecycle.phase() != codec::SubscriptionPhase::UnsubscribePending) {
+        return 20;
+    }
+    if (cancel) {
+        std::stop_source stop;
+        received.reset();
+        if (!(*session)->receive(
+                options(stop.get_token()), [&](transport::Result result) noexcept {
+                    received.emplace(std::move(result));
+                }) ||
+            !stop.request_stop() || !pumpSession(server, **session) || !received || *received ||
+            received->error().code != transport::Error::Cancelled) {
+            return 21;
+        }
+        lifecycle.abandon();
+        (*session)->abort();
+        const auto event = lifecycle.pop();
+        return lifecycle.phase() == codec::SubscriptionPhase::Failed && event &&
+                       event->result.json == R"({"number":"0x2"})" && !lifecycle.pop() &&
+                       !lifecycle.subscribe(R"(["newHeads"])") &&
+                       (*session)->state() == transport::SessionState::Failed
+                   ? 0
+                   : 22;
+    }
+    if (!receive() || lifecycle.queued() != 2 || !receive() ||
+        lifecycle.phase() != codec::SubscriptionPhase::Closed || server.messages != 2 ||
+        server.received != R"({"jsonrpc":"2.0","id":"2","method":"eth_unsubscribe","params":["0x01"]})") {
+        return 23;
+    }
+    const auto firstEvent = lifecycle.pop();
+    const auto secondEvent = lifecycle.pop();
+    if (!firstEvent || !secondEvent || firstEvent->result.json != R"({"number":"0x2"})" ||
+        secondEvent->result.json != R"({"number":"0x3"})" || lifecycle.pop()) {
+        return 24;
+    }
+    status.reset();
+    if (!(*session)->close(options(), done) || !pumpSession(server, **session) || !status ||
+        !*status || (*session)->state() != transport::SessionState::Closed) {
+        return 25;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -278,6 +386,12 @@ int main(int argc, char** argv)
     }
     if (test == "session-unknown") {
         return routedSession(certificate, true);
+    }
+    if (test == "subscription-session") {
+        return subscriptionSession(certificate, false);
+    }
+    if (test == "subscription-cancel") {
+        return subscriptionSession(certificate, true);
     }
     return 1;
 }

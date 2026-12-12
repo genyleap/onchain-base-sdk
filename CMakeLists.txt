@@ -792,7 +792,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_rpc_wss_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS success remote-error correlation cancel notification binary session-route session-unknown)
+        foreach(case IN ITEMS success remote-error correlation cancel notification binary session-route session-unknown subscription-session subscription-cancel)
             add_test(NAME rpc.wss.${case} COMMAND onchain_rpc_wss_tests ${case}
                 "${CMAKE_CURRENT_BINARY_DIR}/rpc-wss-${case}-ca.pem")
             set_tests_properties(rpc.wss.${case} PROPERTIES TIMEOUT 20)
