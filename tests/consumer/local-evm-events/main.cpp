@@ -1,6 +1,7 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <expected>
 #include <optional>
@@ -10,6 +11,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 import onchain.core;
 import onchain.evm.events;
@@ -67,6 +69,94 @@ auto control(std::string_view command) -> std::optional<core::Hash256>
     return *hash;
 }
 
+// Test-only store adapter. The supervisor owns the SQLite transaction and
+// independently checks the exact checkpoint/effect identities against node receipts.
+using Bytes = std::vector<std::uint8_t>;
+
+auto hex(std::span<const std::uint8_t> bytes) -> std::string
+{
+    constexpr std::string_view digits{"0123456789abcdef"};
+    std::string result;
+    result.reserve(bytes.size() * 2);
+    for (const auto byte : bytes) {
+        result.push_back(digits[byte >> 4u]);
+        result.push_back(digits[byte & 0x0fu]);
+    }
+    return result;
+}
+
+auto unhex(std::string_view text) -> std::optional<Bytes>
+{
+    constexpr std::string_view digits{"0123456789abcdef"};
+    if (text.empty() || text.size() % 2 != 0 ||
+        text.size() > events::maximumCheckpointBytes * 2) {
+        return std::nullopt;
+    }
+    Bytes result;
+    result.reserve(text.size() / 2);
+    for (std::size_t index{}; index < text.size(); index += 2) {
+        const auto high = digits.find(text[index]);
+        const auto low = digits.find(text[index + 1]);
+        if (high == std::string_view::npos || low == std::string_view::npos) {
+            return std::nullopt;
+        }
+        result.push_back(static_cast<std::uint8_t>(high * 16 + low));
+    }
+    return result;
+}
+
+class Store final : public events::CheckpointStore {
+public:
+    Store(core::UInt256 chain, core::Hash256 stream) : m_chain{chain}, m_stream{stream} {}
+
+    auto commit(events::CheckpointChange change,
+                std::span<const events::CheckpointBlock> before,
+                std::span<const events::CheckpointBlock> after) noexcept
+        -> events::CommitOutcome override
+    {
+        try {
+            const auto expected = events::encodeCheckpoint(m_chain, m_stream, before);
+            const auto replacement = events::encodeCheckpoint(m_chain, m_stream, after);
+            if (!expected || !replacement) {
+                return events::CommitOutcome::Unknown;
+            }
+            const auto verb = change == events::CheckpointChange::Advance ? "ADVANCE " : "ROLLBACK ";
+            const auto reply = exchange(verb + hex(*expected) + " " + hex(*replacement));
+            if (reply == "OK") {
+                return events::CommitOutcome::Committed;
+            }
+            if (reply == "CONFLICT") {
+                return events::CommitOutcome::Conflict;
+            }
+        } catch (...) {
+            // An exception cannot establish whether the durable transaction committed.
+        }
+        return events::CommitOutcome::Unknown;
+    }
+
+    auto reload() const -> std::optional<events::BlockLogCursor>
+    {
+        const auto reply = exchange("LOAD");
+        const auto bytes = reply ? unhex(*reply) : std::nullopt;
+        if (!bytes) {
+            return std::nullopt;
+        }
+        const auto blocks = events::decodeCheckpoint(m_chain, m_stream, *bytes);
+        if (!blocks) {
+            return std::nullopt;
+        }
+        auto cursor = events::BlockLogCursor::restore(m_chain, *blocks);
+        if (!cursor) {
+            return std::nullopt;
+        }
+        return std::move(*cursor);
+    }
+
+private:
+    core::UInt256 m_chain;
+    core::Hash256 m_stream;
+};
+
 int run()
 {
     const auto chain = core::UInt256::fromQuantity("0x7a69");
@@ -83,29 +173,24 @@ int run()
         return 11;
     }
     auto cursor = events::BlockLogCursor::start(anchor->header, anchor->logs);
-    if (!cursor ||
-        cursor->observe(original->header, original->logs) != events::Observation::Advanced ||
-        cursor->observe(original->header, original->logs) != events::Observation::Duplicate) {
+    if (!cursor) {
         return 12;
     }
-    const auto stream = *anchorHash;
     const auto checkpoint = cursor->checkpoint();
     if (!checkpoint) {
         return 13;
     }
-    const auto encoded = events::encodeCheckpoint(*chain, stream, *checkpoint);
-    if (!encoded) {
+    const auto encoded = events::encodeCheckpoint(*chain, *anchorHash, *checkpoint);
+    if (!encoded || exchange("INIT " + hex(*encoded)) != "OK") {
         return 14;
     }
-    const auto decoded = events::decodeCheckpoint(*chain, stream, *encoded);
-    if (!decoded) {
+    Store store{*chain, *anchorHash};
+    events::ReplayCommitter replay{std::move(*cursor), store};
+    if (replay.apply(original->header, original->logs) != events::Observation::Advanced ||
+        replay.apply(original->header, original->logs) != events::Observation::Duplicate) {
         return 15;
     }
-
-    // The test supervisor drops one reply after actual node execution, then
-    // reverts the original branch and mines a different log-producing block.
-    const auto drop = exchange("DROP");
-    if (!drop || *drop != "OK") {
+    if (exchange("DROP") != "OK") {
         return 16;
     }
     const auto interrupted = readBlock(bridge, client, *chain, *originalHash);
@@ -113,49 +198,55 @@ int run()
     if (!failure || failure->delivery != transport::Delivery::Unknown) {
         return 17;
     }
-    auto restored = events::BlockLogCursor::restore(*chain, *decoded);
-    const auto replacementHash = control("REPLACE");
-    if (!restored || !replacementHash || *replacementHash == *originalHash ||
-        restored->observe(original->header, original->logs)) {
+    replay.interrupt();
+    if (replay.apply(original->header, original->logs)) {
         return 18;
+    }
+    auto restored = store.reload();
+    const auto replacementHash = control("REPLACE");
+    if (!restored || restored->tip() != original->header || !replacementHash ||
+        *replacementHash == *originalHash) {
+        return 19;
     }
     Bridge fresh;
     rpc::Client freshClient{fresh};
     const auto replacement = readBlock(fresh, freshClient, *chain, *replacementHash);
+    const auto rechecked = readBlock(fresh, freshClient, *chain, *anchorHash);
     if (!replacement || replacement->logs.size() != 1 ||
         replacement->header.position.number != original->header.position.number ||
-        replacement->logs.front().transactionHash == original->logs.front().transactionHash) {
-        return 19;
-    }
-    const auto rechecked = readBlock(fresh, freshClient, *chain, *anchorHash);
-    if (!rechecked || rechecked->header != anchor->header || !rechecked->logs.empty()) {
+        replacement->logs.front().transactionHash == original->logs.front().transactionHash ||
+        !rechecked || rechecked->header != anchor->header || !rechecked->logs.empty()) {
         return 20;
     }
     const std::array path{replacement->header, rechecked->header};
-    const auto plan = restored->planRecovery(replacement->header.position.number, path);
-    if (!plan || plan->ancestor != anchor->header.position || plan->discardedBlocks != 1 ||
-        restored->rewind(plan->ancestor) != std::size_t{1} ||
-        restored->observe(replacement->header, replacement->logs) !=
-            events::Observation::Advanced ||
-        restored->observe(replacement->header, replacement->logs) !=
-            events::Observation::Duplicate ||
-        restored->tip() != replacement->header || restored->failure()) {
+    events::ReplayCommitter recovery{std::move(*restored), store};
+    // Supervisor commits the rollback but drops its acknowledgement. The
+    // coordinator must freeze rather than retry with an uncertain checkpoint.
+    const auto lost = recovery.recover(replacement->header.position.number, path);
+    if (lost || lost.error() != events::ReplayFailure{events::CommitError::Unknown} ||
+        !recovery.requiresReload() ||
+        recovery.recover(replacement->header.position.number, path) !=
+            std::unexpected{events::ReplayFailure{events::CommitError::ReloadRequired}}) {
         return 21;
     }
-    const auto finalCheckpoint = restored->checkpoint();
-    if (!finalCheckpoint || finalCheckpoint->size() != 2 ||
-        finalCheckpoint->back().logs.size() != 1 ||
-        finalCheckpoint->back().logs.front() != replacement->logs.front()) {
+    auto committed = store.reload();
+    if (!committed || committed->tip() != anchor->header) {
         return 22;
     }
-    std::println(
-        stderr,
-        "EVM replay height={} old={} new={} oldLog={} newLog={} rollback=1 duplicate=verified",
-        replacement->header.position.number,
-        originalHash->toHex(),
-        replacementHash->toHex(),
-        original->logs.front().transactionHash.toHex(),
-        replacement->logs.front().transactionHash.toHex());
+    events::ReplayCommitter resumed{std::move(*committed), store};
+    const std::array retainedPath{rechecked->header};
+    if (resumed.recover(replacement->header.position.number, retainedPath) != std::size_t{0} ||
+        resumed.apply(replacement->header, replacement->logs) != events::Observation::Advanced ||
+        resumed.apply(replacement->header, replacement->logs) != events::Observation::Duplicate ||
+        resumed.tip() != replacement->header || resumed.requiresReload()) {
+        return 23;
+    }
+    const auto final = store.reload();
+    if (!final || final->tip() != replacement->header) {
+        return 24;
+    }
+    std::println(stderr, "EVM replay height={} old={} new={} durable rollback and duplicate verified",
+                 replacement->header.position.number, originalHash->toHex(), replacementHash->toHex());
     return 0;
 }
 

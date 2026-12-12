@@ -3,9 +3,12 @@
 import json
 import os
 import selectors
+import sqlite3
 import subprocess
 import sys
 import time
+import tempfile
+from contextlib import closing
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -28,7 +31,120 @@ def emit(name, sender, data):
     return receipt
 
 
-def serve(name, executable):
+def raw_hash(value):
+    result = bytes.fromhex(value.removeprefix("0x"))
+    require(len(result) == 32, "Invalid reference hash")
+    return result
+
+
+def reference_checkpoint(anchor, entries):
+    # Independent exact v1 encoding for the bounded, two-block fixture.
+    result = b"OBEC" + bytes([1]) + (31337).to_bytes(32, "big") + raw_hash(anchor["hash"])
+    result += bytes([len(entries)])
+    for header, logs in entries:
+        result += int(header["number"], 16).to_bytes(8, "big")
+        result += raw_hash(header["hash"]) + raw_hash(header["parentHash"])
+        result += len(logs).to_bytes(2, "big")
+        for log in logs:
+            result += raw_hash(log["transactionHash"])
+            result += int(log["logIndex"], 16).to_bytes(8, "big")
+    return result
+
+
+def effects(entries):
+    return [(raw_hash(header["hash"]), raw_hash(log["transactionHash"]),
+             int(log["logIndex"], 16))
+            for header, logs in entries for log in logs]
+
+
+class DurableFixture:
+    """Single-stream disposable store; fresh SQLite connection per operation."""
+
+    def __init__(self, path, anchor, original, original_header):
+        self.path = path
+        self.anchor = anchor
+        self.initial = [(anchor, [])]
+        self.old = self.initial + [(original_header, original["logs"])]
+        self.new = None
+        self.phase = 0
+        self.loads = 0
+
+    def connect(self):
+        db = sqlite3.connect(self.path, timeout=2)
+        try:
+            require(db.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",),
+                    "Wrong SQLite journal mode")
+            db.execute("PRAGMA synchronous=FULL")
+            require(db.execute("PRAGMA synchronous").fetchone() == (2,),
+                    "Wrong SQLite synchronous mode")
+            return db
+        except BaseException:
+            db.close()
+            raise
+
+    def check(self, db, entries):
+        expected = reference_checkpoint(self.anchor, entries)
+        require(db.execute("SELECT data FROM checkpoint WHERE id=1").fetchone() == (expected,),
+                "Durable checkpoint differs from node reference")
+        require(db.execute("SELECT block,tx,idx FROM effects").fetchall() == effects(entries),
+                "Durable effects differ from node reference")
+        require(db.execute("PRAGMA integrity_check").fetchone() == ("ok",),
+                "SQLite integrity failure")
+        return expected
+
+    def initialize(self, value):
+        require(self.phase == 0 and not self.path.exists(), "Unexpected store initialization")
+        require(bytes.fromhex(value) == reference_checkpoint(self.anchor, self.initial),
+                "Initial SDK checkpoint differs")
+        with closing(self.connect()) as db, db:
+            db.execute("CREATE TABLE checkpoint(id INTEGER PRIMARY KEY CHECK(id=1), data BLOB NOT NULL)")
+            db.execute("CREATE TABLE effects(block BLOB,tx BLOB,idx INTEGER,PRIMARY KEY(block,tx,idx))")
+            db.execute("INSERT INTO checkpoint VALUES(1,?)", (bytes.fromhex(value),))
+            self.check(db, self.initial)
+        self.phase = 1
+        return "OK"
+
+    def commit(self, verb, before, after):
+        transitions = {
+            1: ("ADVANCE", self.initial, self.old),
+            2: ("ROLLBACK", self.old, self.initial),
+            3: ("ROLLBACK", self.initial, self.initial),
+            4: ("ADVANCE", self.initial, self.new),
+        }
+        require(self.phase in transitions, "Unexpected commit or duplicate write")
+        expected_verb, prior, next_entries = transitions[self.phase]
+        require(next_entries is not None and verb == expected_verb, "Unexpected transition")
+        require(bytes.fromhex(before) == reference_checkpoint(self.anchor, prior)
+                and bytes.fromhex(after) == reference_checkpoint(self.anchor, next_entries),
+                "SDK transition differs from independently observed node state")
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            self.check(db, prior)
+            for row in reversed(effects(prior)):
+                if row not in effects(next_entries):
+                    require(db.execute("DELETE FROM effects WHERE block=? AND tx=? AND idx=?", row)
+                            .rowcount == 1, "Missing rollback effect")
+            for row in effects(next_entries):
+                if row not in effects(prior):
+                    db.execute("INSERT INTO effects VALUES(?,?,?)", row)
+            require(db.execute("UPDATE checkpoint SET data=? WHERE id=1 AND data=?",
+                               (bytes.fromhex(after), bytes.fromhex(before))).rowcount == 1,
+                    "Checkpoint CAS failed")
+            self.check(db, next_entries)
+        self.phase += 1
+        # Commit succeeded, but the SDK must treat the lost acknowledgement as unknown.
+        return "UNKNOWN" if self.phase == 3 else "OK"
+
+    def load(self):
+        states = {2: self.old, 3: self.initial, 5: self.new}
+        require(self.phase in states, "Unexpected durable reload")
+        with closing(self.connect()) as db:
+            result = self.check(db, states[self.phase])
+        self.loads += 1
+        return result.hex()
+
+
+def serve(name, executable, database):
     for attempt in range(20):
         try:
             if rpc(name, "eth_chainId", []) == "0x7a69":
@@ -47,6 +163,7 @@ def serve(name, executable):
     accounts = rpc(name, "eth_accounts", [])
     original = emit(name, accounts[0], "0x01")
     require(original["blockNumber"] == "0x2", "Unexpected first event height")
+    store = DurableFixture(database, anchor, original, block(name, original["blockNumber"]))
     dropped = False
     drop_next = False
     replaced = False
@@ -75,6 +192,12 @@ def serve(name, executable):
                             answer = anchor["hash"]
                         elif text == "ORIGINAL":
                             answer = original["blockHash"]
+                        elif text.startswith("INIT "):
+                            answer = store.initialize(text.split(" ")[1])
+                        elif text.startswith(("ADVANCE ", "ROLLBACK ")):
+                            answer = store.commit(*text.split(" "))
+                        elif text == "LOAD":
+                            answer = store.load()
                         elif text == "DROP":
                             require(not dropped and not drop_next, "Unexpected repeated drop")
                             drop_next = True
@@ -90,6 +213,8 @@ def serve(name, executable):
                             require(replacement["blockNumber"] == original["blockNumber"]
                                     and replacement["blockHash"] != original["blockHash"],
                                     "Replacement branch must differ at same height")
+                            store.new = store.initial + [(block(name, replacement["blockNumber"]),
+                                                          replacement["logs"])]
                             answer = replacement["blockHash"]
                             replaced = True
                         else:
@@ -113,9 +238,12 @@ def serve(name, executable):
                         require(len(payload) <= LIMIT, "Oversized RPC response")
                         child.stdin.write(payload)
                         child.stdin.flush()
-            require(child.wait(timeout=5) == 0, "SDK fixture failed")
+            code = child.wait(timeout=5)
+            require(code == 0, f"SDK fixture failed: exit={code}, phase={store.phase}, loads={store.loads}, reads={count}")
             require(dropped and replaced and count == 17, "Incomplete real RPC sequence")
-            print(f"isolated EVM: {count} real RPC reads, one dropped reply, one replacement")
+            require(store.phase == 5 and store.loads == 3, "Incomplete durable recovery")
+            print(f"isolated EVM: {count} real RPC reads, one dropped reply, one replacement; "
+                  "four atomic commits, three SQLite reloads, one lost commit acknowledgement")
         finally:
             if child.poll() is None:
                 child.kill()
@@ -123,7 +251,9 @@ def serve(name, executable):
 
 
 def main():
-    with_node("onchain-sdk-events-", lambda name: serve(name, sys.argv[1]))
+    with tempfile.TemporaryDirectory(prefix="onchain-evm-effects-") as directory:
+        database = Path(directory) / "effects.sqlite"
+        with_node("onchain-sdk-events-", lambda name: serve(name, sys.argv[1], database))
 
 
 if __name__ == "__main__":
