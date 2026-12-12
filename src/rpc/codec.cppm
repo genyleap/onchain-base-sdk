@@ -279,4 +279,67 @@ private:
     bool m_active{true};
 };
 
+/** @brief Lifecycle of one subscription on one dedicated connection. */
+enum class SubscriptionPhase {
+    Ready,
+    SubscribePending,
+    Active,
+    UnsubscribePending,
+    Closed,
+    Failed
+};
+
+enum class SubscriptionError {
+    InvalidState,
+    InvalidReply,
+    UnsubscribeRejected,
+    ResourceFailure
+};
+
+using SubscriptionFailure =
+    std::variant<SubscriptionError, RoutingFailure, QueueError, RemoteError>;
+
+/**
+ * @brief Correlate subscribe/unsubscribe replies and bound interleaved notifications.
+ * @note Dedicated connection, exactly one subscription, serialized calls. Caller
+ * establishes the endpoint and chain, sends each returned request once, supplies
+ * complete inbound messages, and calls abandon on cancellation, transport failure,
+ * or uncertain send. Failed state requires connection abort and replay reconciliation.
+ * No I/O, implicit retry, reconnect, or finality guarantee.
+ * Queued notifications remain drainable after closure or failure; after failure
+ * they are not evidence of a complete stream.
+ */
+class SubscriptionSession final {
+public:
+    SubscriptionSession() = default;
+    SubscriptionSession(const SubscriptionSession&) = delete;
+    auto operator=(const SubscriptionSession&) -> SubscriptionSession& = delete;
+
+    /** @brief Reserve eth_subscribe with caller-specified JSON array parameters. */
+    [[nodiscard]] auto subscribe(std::string_view params)
+        -> std::expected<PendingRequest, SubscriptionFailure>;
+
+    /** @brief Reserve eth_unsubscribe for the exact registered opaque ID. */
+    [[nodiscard]] auto unsubscribe() -> std::expected<PendingRequest, SubscriptionFailure>;
+
+    /** @brief Consume a correlated reply or queue a registered notification. */
+    [[nodiscard]] auto receive(std::string_view payload)
+        -> std::expected<void, SubscriptionFailure>;
+
+    /** @brief Drain the oldest notification, including after terminal state. */
+    [[nodiscard]] auto pop() noexcept -> std::optional<SubscriptionNotification>;
+
+    /** @brief Invalidate a connection with uncertain continuity; no network operation. */
+    void abandon() noexcept;
+
+    [[nodiscard]] SubscriptionPhase phase() const noexcept;
+    [[nodiscard]] std::size_t queued() const noexcept;
+
+private:
+    SessionRouter m_router{};
+    NotificationQueue m_queue{};
+    std::string m_subscription{};
+    SubscriptionPhase m_phase{SubscriptionPhase::Ready};
+};
+
 }

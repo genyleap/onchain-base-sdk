@@ -642,6 +642,121 @@ int queueTest()
     return 0;
 }
 
+int subscriptionTest()
+{
+    using rpc::SubscriptionError;
+    using rpc::SubscriptionPhase;
+    using rpc::SubscriptionSession;
+
+    constexpr std::string_view notification{
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"a\"b\\c","result":{"n":1}}})"};
+    constexpr std::string_view second{
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"a\"b\\c","result":{"n":2}}})"};
+    constexpr std::string_view subscribed{R"({"jsonrpc":"2.0","id":"1","result":"a\"b\\c"})"};
+    constexpr std::string_view unsubscribed{R"({"jsonrpc":"2.0","id":"2","result":true})"};
+
+    SubscriptionSession session;
+    const auto request = session.subscribe(R"(["logs"])");
+    const auto expected = rpc::encodeRequest({1}, "eth_subscribe", R"(["logs"])");
+    if (!request || !expected || request->wire != *expected ||
+        session.phase() != SubscriptionPhase::SubscribePending || session.subscribe("[]") ||
+        session.unsubscribe() || !session.receive(subscribed) ||
+        session.phase() != SubscriptionPhase::Active || !session.receive(notification)) {
+        return 101;
+    }
+    const auto stop = session.unsubscribe();
+    const auto expectedStop = rpc::encodeRequest({2}, "eth_unsubscribe", R"(["a\"b\\c"])");
+    if (!stop || !expectedStop || stop->wire != *expectedStop ||
+        session.phase() != SubscriptionPhase::UnsubscribePending ||
+        !session.receive(second) || !session.receive(unsubscribed) ||
+        session.phase() != SubscriptionPhase::Closed || session.queued() != 2 ||
+        session.receive(notification) || session.unsubscribe()) {
+        return 102;
+    }
+    const auto firstItem = session.pop();
+    const auto secondItem = session.pop();
+    if (!firstItem || !secondItem || firstItem->subscription != "a\"b\\c" ||
+        firstItem->result.json != R"({"n":1})" || secondItem->result.json != R"({"n":2})" ||
+        session.pop()) {
+        return 103;
+    }
+    session.abandon();
+    if (session.phase() != SubscriptionPhase::Closed) {
+        return 104;
+    }
+
+    const auto start = [&](SubscriptionSession& candidate) {
+        return candidate.subscribe(R"(["logs"])") && candidate.receive(subscribed);
+    };
+    SubscriptionSession early;
+    if (!early.subscribe(R"(["logs"])") || early.receive(notification) ||
+        early.phase() != SubscriptionPhase::Failed || early.queued() != 0) {
+        return 105;
+    }
+    for (const std::string_view invalid :
+         {R"({"jsonrpc":"2.0","id":"1","result":false})",
+          R"({"jsonrpc":"2.0","id":"1","result":""})",
+          R"({"jsonrpc":"2.0","id":"1","result":"bad id"})",
+          R"({"jsonrpc":"2.0","id":"2","result":"ok"})"}) {
+        SubscriptionSession candidate;
+        if (!candidate.subscribe(R"(["logs"])") || candidate.receive(invalid) ||
+            candidate.phase() != SubscriptionPhase::Failed) {
+            return 106;
+        }
+    }
+    SubscriptionSession reject;
+    if (!start(reject) || !reject.receive(notification) || !reject.unsubscribe()) {
+        return 107;
+    }
+    const auto rejected = reject.receive(R"({"jsonrpc":"2.0","id":"2","result":false})");
+    if (rejected || std::get_if<SubscriptionError>(&rejected.error()) == nullptr ||
+        std::get<SubscriptionError>(rejected.error()) != SubscriptionError::UnsubscribeRejected ||
+        reject.phase() != SubscriptionPhase::Failed || reject.queued() != 1 || !reject.pop()) {
+        return 108;
+    }
+    SubscriptionSession overflow;
+    if (!start(overflow)) {
+        return 109;
+    }
+    for (std::size_t index{}; index < rpc::maximumQueuedNotifications; ++index) {
+        if (!overflow.receive(notification)) {
+            return 110;
+        }
+    }
+    const auto full = overflow.receive(second);
+    if (full || std::get_if<rpc::QueueError>(&full.error()) == nullptr ||
+        std::get<rpc::QueueError>(full.error()) != rpc::QueueError::CountLimit ||
+        overflow.phase() != SubscriptionPhase::Failed ||
+        overflow.queued() != rpc::maximumQueuedNotifications) {
+        return 111;
+    }
+    SubscriptionSession abandoned;
+    if (!start(abandoned) || !abandoned.receive(notification) || !abandoned.unsubscribe()) {
+        return 112;
+    }
+    abandoned.abandon();
+    if (abandoned.phase() != SubscriptionPhase::Failed || abandoned.receive(unsubscribed) ||
+        !abandoned.pop() || abandoned.subscribe("[]")) {
+        return 113;
+    }
+    SubscriptionSession remote;
+    if (!remote.subscribe(R"(["logs"])")) {
+        return 114;
+    }
+    const auto error =
+        remote.receive(R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"unsupported"}})");
+    if (error || std::get_if<rpc::RemoteError>(&error.error()) == nullptr ||
+        std::get<rpc::RemoteError>(error.error()).code != -32601 ||
+        remote.phase() != SubscriptionPhase::Failed) {
+        return 115;
+    }
+    SubscriptionSession wrongParams;
+    if (wrongParams.subscribe("{}") || wrongParams.phase() != SubscriptionPhase::Failed) {
+        return 116;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -676,6 +791,9 @@ int main(int argc, char** argv)
     }
     if (test == "queue") {
         return queueTest();
+    }
+    if (test == "subscription") {
+        return subscriptionTest();
     }
     return 1;
 }

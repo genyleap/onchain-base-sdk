@@ -834,4 +834,145 @@ auto NotificationQueue::queuedBytes() const noexcept -> std::size_t
     return m_bytes;
 }
 
+auto SubscriptionSession::subscribe(std::string_view params)
+    -> std::expected<PendingRequest, SubscriptionFailure>
+{
+    if (m_phase != SubscriptionPhase::Ready) {
+        return std::unexpected{SubscriptionFailure{SubscriptionError::InvalidState}};
+    }
+    try {
+        const auto parsed = parse(params);
+        if (!parsed || parsed->kind != Kind::Array) {
+            abandon();
+            return std::unexpected{SubscriptionFailure{
+                RoutingFailure{parsed ? Error::InvalidParams : parsed.error()}}};
+        }
+        auto request = m_router.begin("eth_subscribe", params);
+        if (!request) {
+            abandon();
+            return std::unexpected{SubscriptionFailure{request.error()}};
+        }
+        m_phase = SubscriptionPhase::SubscribePending;
+        return std::move(*request);
+    } catch (...) {
+        abandon();
+        return std::unexpected{SubscriptionFailure{SubscriptionError::ResourceFailure}};
+    }
+}
+
+auto SubscriptionSession::unsubscribe() -> std::expected<PendingRequest, SubscriptionFailure>
+{
+    if (m_phase != SubscriptionPhase::Active) {
+        return std::unexpected{SubscriptionFailure{SubscriptionError::InvalidState}};
+    }
+    try {
+        std::string params{"["};
+        if (!appendString(params, m_subscription)) {
+            abandon();
+            return std::unexpected{SubscriptionFailure{SubscriptionError::ResourceFailure}};
+        }
+        params += ']';
+        auto request = m_router.begin("eth_unsubscribe", params);
+        if (!request) {
+            abandon();
+            return std::unexpected{SubscriptionFailure{request.error()}};
+        }
+        m_phase = SubscriptionPhase::UnsubscribePending;
+        return std::move(*request);
+    } catch (...) {
+        abandon();
+        return std::unexpected{SubscriptionFailure{SubscriptionError::ResourceFailure}};
+    }
+}
+
+auto SubscriptionSession::receive(std::string_view payload)
+    -> std::expected<void, SubscriptionFailure>
+{
+    const auto fail = [this](SubscriptionFailure error) -> std::expected<void, SubscriptionFailure> {
+        abandon();
+        return std::unexpected{std::move(error)};
+    };
+    if (m_phase == SubscriptionPhase::Closed || m_phase == SubscriptionPhase::Failed) {
+        return std::unexpected{SubscriptionFailure{SubscriptionError::InvalidState}};
+    }
+    if (m_phase == SubscriptionPhase::Ready) {
+        return fail(SubscriptionError::InvalidState);
+    }
+    try {
+        auto message = m_router.route(payload);
+        if (!message) {
+            return fail(message.error());
+        }
+        if (const auto* notification = std::get_if<SubscriptionNotification>(&*message)) {
+            const auto queued = m_queue.push(*notification);
+            if (!queued) {
+                return fail(queued.error());
+            }
+            return {};
+        }
+        auto& response = std::get<Response>(*message);
+        if (auto* remote = std::get_if<RemoteError>(&response.reply)) {
+            return fail(std::move(*remote));
+        }
+        auto parsed = parse(std::get<Success>(response.reply).json);
+        if (!parsed) {
+            return fail(RoutingFailure{parsed.error()});
+        }
+        if (m_phase == SubscriptionPhase::SubscribePending) {
+            if (parsed->kind != Kind::String || !validSubscription(parsed->text)) {
+                return fail(SubscriptionError::InvalidReply);
+            }
+            const auto registered = m_router.registerSubscription(parsed->text);
+            if (!registered) {
+                return fail(RoutingFailure{registered.error()});
+            }
+            m_subscription = std::move(parsed->text);
+            m_phase = SubscriptionPhase::Active;
+            return {};
+        }
+        if (m_phase != SubscriptionPhase::UnsubscribePending || parsed->kind != Kind::Bool) {
+            return fail(SubscriptionError::InvalidReply);
+        }
+        if (parsed->text != "true") {
+            return fail(SubscriptionError::UnsubscribeRejected);
+        }
+        const auto removed = m_router.removeSubscription(m_subscription);
+        if (!removed) {
+            return fail(RoutingFailure{removed.error()});
+        }
+        m_router.invalidate();
+        m_queue.close();
+        m_subscription.clear();
+        m_phase = SubscriptionPhase::Closed;
+        return {};
+    } catch (...) {
+        return fail(SubscriptionError::ResourceFailure);
+    }
+}
+
+auto SubscriptionSession::pop() noexcept -> std::optional<SubscriptionNotification>
+{
+    return m_queue.pop();
+}
+
+void SubscriptionSession::abandon() noexcept
+{
+    if (m_phase != SubscriptionPhase::Closed) {
+        m_router.invalidate();
+        m_queue.close();
+        m_subscription.clear();
+        m_phase = SubscriptionPhase::Failed;
+    }
+}
+
+SubscriptionPhase SubscriptionSession::phase() const noexcept
+{
+    return m_phase;
+}
+
+std::size_t SubscriptionSession::queued() const noexcept
+{
+    return m_queue.size();
+}
+
 }
