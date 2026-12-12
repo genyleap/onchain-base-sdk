@@ -10,7 +10,7 @@ owner-directed framework-neutral migration (ADR-0072).
 | Core independence | Default build and CTest 63/63 normal and 63/63 ASan/UBSan (detect_leaks=0); lexical, actual and negative graph checks PASS; existing module and target edges unchanged |
 | External asynchronous lifecycle | PASS: provider-independent lifecycle exercised by existing signing test; 29 ported signer cases with real Keccak/recovery passed in installed crypto consumer (30/30 normal and 30/30 SDK/provider/consumer ASan/UBSan, including existing fixture; detect_leaks=0) |
 | Installed component | PASS: installed neutral consumer 38/38, installed crypto consumer 30/30, combined SDK regression 100/100 normal and 100/100 ASan/UBSan; existing TransactionSigning component, no separate framework package |
-| Linux GCC candidate | PASS, bounded signing scope: fresh GCC 16.2.0/CMake 4.5.1/Ninja configure, required STL feature probes, TransactionSigning and test target build, transaction.signing_digest 1/1; no full GCC baseline or installed GCC consumer claim |
+| Linux GCC baseline | PASS: GCC 16.2.0/CMake 4.5.1/Ninja full default profile build, CTest 63/63, lexical/actual/negative architecture checks, installed default consumer configure/build/CTest 38/38; five test-only direct variant includes corrected; Clang default regression 63/63. Optional GCC provider/network/journal profiles remain unverified |
 | Android | NOT VERIFIED; Android SDK/NDK not found in previously inspected standard paths |
 | iOS | NOT VERIFIED; Linux host, no Apple toolchain execution |
 | WASM | NOT VERIFIED; Emscripten not found in previously inspected paths |
