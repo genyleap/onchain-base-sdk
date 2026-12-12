@@ -7,6 +7,7 @@
     "build/**/generated/abi-codegen/*.cpp"
   ],
   "modules": {
+    "onchain.base.receipt.rpc": ["onchain.core", "onchain.rpc.codec"],
     "onchain.base.attribution.transaction": ["onchain.core", "onchain.base.attribution", "onchain.evm.transaction"],
     "onchain.base.attribution": ["onchain.core"],
     "onchain.base.finality.rpc": ["onchain.core", "onchain.evm.events", "onchain.evm.events.rpc", "onchain.base.finality", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
@@ -107,6 +108,8 @@
     ]
   },
   "targets": {
+    "onchain_base_receipt_rpc": ["onchain_core", "onchain_rpc_codec"],
+    "onchain_base_receipt_rpc_tests": ["onchain_base_receipt_rpc", "onchain_core", "onchain_rpc_codec"],
     "onchain_base_attribution_transaction": ["onchain_core", "onchain_base_attribution", "onchain_transaction", "onchain_rlp"],
     "onchain_base_attribution_transaction_tests": ["onchain_base_attribution_transaction", "onchain_core", "onchain_base_attribution", "onchain_transaction", "onchain_rlp"],
     "onchain_base_attribution": ["onchain_core"],
@@ -362,6 +365,8 @@
     ]
   },
   "scanner_targets": {
+    "onchain_base_receipt_rpc": "onchain.base.receipt.rpc",
+    "onchain_base_receipt_rpc_tests": "@base_receipt_rpc_consumer",
     "onchain_base_attribution_transaction": "onchain.base.attribution.transaction",
     "onchain_base_attribution_transaction_tests": "@base_attribution_transaction_consumer",
     "onchain_base_attribution": "onchain.base.attribution",
@@ -426,6 +431,7 @@
     "onchain_codegen_tests": "@codegen_consumer"
   },
   "consumer_imports": {
+    "@base_receipt_rpc_consumer": ["onchain.core", "onchain.rpc.codec", "onchain.base.receipt.rpc"],
     "@base_attribution_transaction_consumer": ["onchain.core", "onchain.base.attribution", "onchain.base.attribution.transaction", "onchain.evm.transaction"],
     "@base_attribution_consumer": ["onchain.core", "onchain.base.attribution"],
     "@base_finality_rpc_consumer": ["onchain.core", "onchain.evm.events", "onchain.base.finality", "onchain.base.finality.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
@@ -572,6 +578,7 @@
     ]
   },
   "implementation_units": {
+    "onchain_base_receipt_rpc": ["src/base/receipt_rpc.cpp"],
     "onchain_base_attribution_transaction": ["src/base/attribution_transaction.cpp"],
     "onchain_base_attribution": ["src/base/attribution.cpp"],
     "onchain_base_finality_rpc": ["src/base/finality_rpc.cpp"],
@@ -659,6 +666,8 @@
       "onchain_keccak_tests"
     ],
     "rpc": [
+      "onchain_base_receipt_rpc",
+      "onchain_base_receipt_rpc_tests",
       "onchain_base_finality_rpc",
       "onchain_base_finality_rpc_tests",
       "onchain_base_oracle_rpc",
