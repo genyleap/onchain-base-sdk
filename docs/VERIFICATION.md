@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: block RPC read session (P06)
+
+V3 BlockReadSession, ADR-0043, adds explicit four-read sequence on existing EventsRpc target. Initial local build 1e298165-ad40-417d-a6ec-8da74134eb60 failed missing direct chrono include; corrected c42dabd7-bdb0-4a04-9963-3d064178cffc and final e50a7790-5dd4-4a23-a98c-6124ead8f615 exited 0. Full RPC CTest 52/52, installed RPC consumer 14/14, actual/lexical/negative graph and profile-negative PASS. Targeted ASan/UBSan build 7c315450-3d90-4795-854b-3538e6a6b4d1 and final rerun passed 5/5 (detect_leaks=0). Scripted transport tests: exact method/params and correlation, wrong chain/hash, reorg between reads, cancellation before dispatch/after final completion, inline completion, transport and remote failures, destruction with pending result. Hosted 1b1d016 runs 48911059475, 48911059264, 48911059353 failed with empty step records; baseline log BlobNotFound. Cause unconfirmed; no hosted PASS claim. Physical/live-chain/subscription and formatter/leak qualification remain outstanding. No phase acceptance change.
+
 ## 2026-12-12: typed event RPC observations (P06)
 
 Baseline 64451cb: desktop 48909607787 passed; Linux 48909607776 baseline and journal passed, formatting-only failure corrected in dfac9b1. Security 48909607711 diagnostics/RPC/HTTPS passed, provenance failed. New optional EventsRpc, ADR-0042: full local RPC build and final targeted rebuild exited 0 (01d540b4-c4a7-492c-8a2c-723f84919a45, 81bea2de-7ec8-4cf5-b1c6-9ce6eb3436d6); 50/50 tests, installed 12/12, instrumented targeted event RPC 3/3 (detect_leaks=0), lexical/actual/negative graph and disabled-profile checks passed. First compile failed missing direct optional header in tests and was repaired. No new dependency; default Events unchanged. Hosted formatting/leak qualification and read/subscription orchestration remain pending. No phase acceptance change.

@@ -344,7 +344,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         PUBLIC FILE_SET CXX_MODULES FILES src/evm/events_rpc.cppm
         PRIVATE src/evm/events_rpc.cpp)
     target_link_libraries(onchain_events_rpc PUBLIC OnchainBaseSdk::Events
-        OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec)
+        OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport)
     target_compile_options(onchain_events_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_transaction_rpc STATIC)
@@ -708,7 +708,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_events_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS decode invalid replay)
+        foreach(case IN ITEMS decode invalid replay read read_failures)
             add_test(NAME events.rpc.${case} COMMAND onchain_events_rpc_tests ${case})
         endforeach()
         add_executable(onchain_transaction_rpc_tests tests/transaction_rpc_tests.cpp)
