@@ -15,7 +15,7 @@ Canonical baseline: 12 non-overlapping development acceptance packages (P00–P1
 | P06 · Events and indexing | 1/1 | 100% `██████████` | Development verified; security open |
 | P07 · Payments and x402 | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P08 · Identity and financial APIs | 0/1 | 0% `░░░░░░░░░░` | Planned |
-| P09 · Wallet and platform adapters | 0/1 | 0% `░░░░░░░░░░` | In progress; GCC full enabled SDK 131/131, installed network consumers 34/34, neutral ASan/UBSan 63/63 + 38/38, combined ASan/UBSan 100/100 + Crypto consumer 30/30; other platforms open |
+| P09 · Wallet and platform adapters | 0/1 | 0% `░░░░░░░░░░` | In progress; GCC full enabled SDK 131/131, installed network consumers 34/34, neutral ASan/UBSan 63/63 + 38/38, combined ASan/UBSan 100/100 + installed consumers 65/65; other platforms open |
 | P10 · Security and performance | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P11 · Release qualification | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | **Overall** | **6/12** | **50%** `█████░░░░░` | Development in progress; release blocked |
