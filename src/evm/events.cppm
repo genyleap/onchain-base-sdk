@@ -217,6 +217,47 @@ private:
     std::unique_ptr<State> m_state;
 };
 
+/** @brief Version-one checkpoint byte limit (64 blocks, 1024 log identities each). */
+inline constexpr std::size_t maximumCheckpointBytes{
+    70 + maximumBlockHistory * (74 + maximumLogsPerBlock * 40)};
+
+/** @brief Structural failures of the portable checkpoint encoding. */
+enum class CheckpointEncodingError {
+    InvalidSize,
+    InvalidHeader,
+    UnsupportedVersion,
+    StreamMismatch,
+    TrailingBytes
+};
+
+/** @brief Preserve cursor validation errors separately from byte format errors. */
+using CheckpointEncodingFailure = std::variant<CheckpointEncodingError, CursorError>;
+
+/**
+ * @brief Encode validated checkpoint identities into the portable version-one format.
+ * @note The caller supplies the expected chain and stable stream/filter identifier.
+ * Output owns its bytes. Inputs are borrowed only during the call. No raw object
+ * representations, payloads, authentication, checksum, encryption or storage I/O.
+ * Allocation failure may propagate. The enclosing storage must protect integrity.
+ */
+[[nodiscard]] auto encodeCheckpoint(
+    const core::UInt256& chain,
+    const core::Hash256& stream,
+    std::span<const CheckpointBlock> blocks)
+    -> std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure>;
+
+/**
+ * @brief Decode an entire bounded checkpoint with exact expected chain and stream.
+ * @note Reject unknown versions, truncation, trailing bytes, excessive counts and
+ * invalid cursor history. Structural validation does not authenticate the bytes.
+ * Returned blocks own identities. Use restore to begin interrupted recovery.
+ */
+[[nodiscard]] auto decodeCheckpoint(
+    const core::UInt256& chain,
+    const core::Hash256& stream,
+    std::span<const std::uint8_t> bytes)
+    -> std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure>;
+
 /** @brief Application effect transition to commit with the replacement checkpoint. */
 enum class CheckpointChange {
     Advance,

@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: versioned portable event checkpoint encoding (P06)
+
+ADR-0048, V3 additive Events API. Combined build 1c7a69c5-10c5-421a-b442-9f7e9b54a5eb exited 0, 60/60 CTest; lexical/actual/negative graph and install PASS. Installed ordinary f7880663-0298-496c-93a6-48d707ca0c83 exited 0, 10/10. Instrumented 4e41b703-725a-4f5e-9d08-9f8b3e674e6b exited 0, targeted Events/EventsRpc CTest 14/14 with detect_leaks=0. Installed RPC 224fe2d7-6114-490e-b93d-b7d727f94928 exited 0, 16/16. Independent 258-byte golden fixture, all truncated prefixes, chain/stream mismatch, version/magic/count/parent errors, trailing bytes, exact maximum window (64 x 1024) and UINT64_MAX log index. No checksum/authentication or durable store; native desktop and leak/formatter verification pending. No phase exit.
+
 ## 2026-12-12: atomic event replay coordination (P06)
 
 ADR-0047, V3 additive Events API. `cmake --build build/p03-journal-rpc --parallel 2` (e6ceaa5f-a927-4685-84d4-e7bfea2dad0f) exited 0; `ctest --test-dir build/p03-journal-rpc --output-on-failure --timeout 30 --no-tests=error` 59/59. Lexical/actual/negative graph and install PASS. Ordinary installed build 711b99e1-b66f-4cee-832e-87b8447b035a exited 0, 9/9; RPC installed build 9180aa73-8e1a-4941-b581-82dcbe715b79 exited 0, 16/16. Targeted instrumented build 1361b14e-9ae5-4c9c-9bce-555be8d60963 exited 0; `cmake -E env ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/p03-journal-rpc-sanitizer -R '^events\\.' --output-on-failure --timeout 20 --no-tests=error` 13/13. In-memory transaction model covers duplicate, definite noncommit, reorg rollback, zero-block recovery, committed-but-unacknowledged result, restart/reload, full checkpoint conflict including log identities, history eviction and invalid outcome. No durable engine or end-to-end exactly-once claim. Native desktop, formatter and leak-enabled verification outstanding. No phase exit.

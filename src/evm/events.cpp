@@ -399,6 +399,147 @@ auto BlockLogCursor::failure() const noexcept -> std::optional<CursorError>
     return m_state ? m_state->fault : std::optional{CursorError::RecoveryRequired};
 }
 
+namespace {
+
+// The on-disk format uses exact big-endian widths, independent of object layout.
+constexpr std::array<std::uint8_t, 4> checkpointMagic{0x4f, 0x42, 0x45, 0x43};
+constexpr std::uint8_t checkpointVersion{1};
+constexpr std::size_t checkpointHeaderSize{70};
+constexpr std::size_t checkpointBlockSize{74};
+constexpr std::size_t checkpointLogSize{40};
+
+void appendInteger(std::vector<std::uint8_t>& bytes, std::uint64_t value, unsigned width)
+{
+    for (unsigned shift = width * 8; shift != 0;) {
+        shift -= 8;
+        bytes.push_back(static_cast<std::uint8_t>((value >> shift) & 0xffU));
+    }
+}
+
+void appendBytes(std::vector<std::uint8_t>& bytes, std::span<const std::uint8_t> value)
+{
+    bytes.insert(bytes.end(), value.begin(), value.end());
+}
+
+auto readInteger(std::span<const std::uint8_t> bytes) noexcept -> std::uint64_t
+{
+    std::uint64_t value{};
+    for (const auto byte : bytes) {
+        value = (value << 8U) | byte;
+    }
+    return value;
+}
+
+auto readHash(std::span<const std::uint8_t, 32> bytes) noexcept -> core::Hash256
+{
+    core::Hash256::Bytes hash{};
+    std::ranges::copy(bytes, hash.begin());
+    return core::Hash256{hash};
+}
+
+}
+
+auto encodeCheckpoint(
+    const core::UInt256& chain,
+    const core::Hash256& stream,
+    std::span<const CheckpointBlock> blocks)
+    -> std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure>
+{
+    // Reuse the existing canonical cursor validator rather than duplicating its rules.
+    const auto validated = BlockLogCursor::restore(chain, blocks);
+    if (!validated) {
+        return std::unexpected{CheckpointEncodingFailure{validated.error()}};
+    }
+    std::size_t size{checkpointHeaderSize};
+    for (const auto& block : blocks) {
+        size += checkpointBlockSize + block.logs.size() * checkpointLogSize;
+    }
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(size);
+    appendBytes(bytes, checkpointMagic);
+    bytes.push_back(checkpointVersion);
+    appendBytes(bytes, chain.bytes());
+    appendBytes(bytes, stream.bytes());
+    bytes.push_back(static_cast<std::uint8_t>(blocks.size()));
+    for (const auto& block : blocks) {
+        appendInteger(bytes, block.header.position.number, 8);
+        appendBytes(bytes, block.header.position.hash.bytes());
+        appendBytes(bytes, block.header.parentHash.bytes());
+        appendInteger(bytes, block.logs.size(), 2);
+        for (const auto& log : block.logs) {
+            appendBytes(bytes, log.transactionHash.bytes());
+            appendInteger(bytes, log.logIndex, 8);
+        }
+    }
+    return bytes;
+}
+
+auto decodeCheckpoint(
+    const core::UInt256& chain,
+    const core::Hash256& stream,
+    std::span<const std::uint8_t> bytes)
+    -> std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure>
+{
+    if (chain == core::UInt256{}) {
+        return std::unexpected{CheckpointEncodingFailure{CursorError::InvalidChain}};
+    }
+    if (bytes.size() < checkpointHeaderSize || bytes.size() > maximumCheckpointBytes) {
+        return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::InvalidSize}};
+    }
+    if (!std::ranges::equal(bytes.first<checkpointMagic.size()>(), checkpointMagic)) {
+        return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::InvalidHeader}};
+    }
+    if (bytes[4] != checkpointVersion) {
+        return std::unexpected{CheckpointEncodingFailure{
+            CheckpointEncodingError::UnsupportedVersion}};
+    }
+    if (!std::ranges::equal(bytes.subspan<5, 32>(), chain.bytes())) {
+        return std::unexpected{CheckpointEncodingFailure{CursorError::ChainMismatch}};
+    }
+    if (readHash(bytes.subspan<37, 32>()) != stream) {
+        return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::StreamMismatch}};
+    }
+    const auto count = static_cast<std::size_t>(bytes[69]);
+    if (count == 0 || count > maximumBlockHistory) {
+        return std::unexpected{CheckpointEncodingFailure{CursorError::InvalidCheckpoint}};
+    }
+    bytes = bytes.subspan(checkpointHeaderSize);
+    std::vector<CheckpointBlock> blocks;
+    blocks.reserve(count);
+    for (std::size_t index{}; index < count; ++index) {
+        if (bytes.size() < checkpointBlockSize) {
+            return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::InvalidSize}};
+        }
+        const BlockPosition position{
+            chain, readInteger(bytes.first<8>()), readHash(bytes.subspan<8, 32>())};
+        const BlockHeader header{position, readHash(bytes.subspan<40, 32>())};
+        const auto logCount = readInteger(bytes.subspan<72, 2>());
+        if (logCount > maximumLogsPerBlock) {
+            return std::unexpected{CheckpointEncodingFailure{CursorError::LogLimit}};
+        }
+        bytes = bytes.subspan(checkpointBlockSize);
+        if (logCount > bytes.size() / checkpointLogSize) {
+            return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::InvalidSize}};
+        }
+        CheckpointBlock block{header, {}};
+        block.logs.reserve(static_cast<std::size_t>(logCount));
+        for (std::uint64_t logIndex{}; logIndex < logCount; ++logIndex) {
+            block.logs.push_back(
+                {position, readHash(bytes.first<32>()), readInteger(bytes.subspan<32, 8>())});
+            bytes = bytes.subspan(checkpointLogSize);
+        }
+        blocks.push_back(std::move(block));
+    }
+    if (!bytes.empty()) {
+        return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::TrailingBytes}};
+    }
+    const auto validated = BlockLogCursor::restore(chain, blocks);
+    if (!validated) {
+        return std::unexpected{CheckpointEncodingFailure{validated.error()}};
+    }
+    return blocks;
+}
+
 ReplayCommitter::ReplayCommitter(BlockLogCursor cursor, CheckpointStore& store) noexcept
     : m_cursor{std::move(cursor)}, m_store{store}
 {

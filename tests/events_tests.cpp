@@ -696,6 +696,154 @@ int atomicReplay()
     return 0;
 }
 
+int checkpointEncoding()
+{
+    using onchain::evm::events::CheckpointEncodingError;
+    using onchain::evm::events::CheckpointEncodingFailure;
+    using onchain::evm::events::decodeCheckpoint;
+    using onchain::evm::events::encodeCheckpoint;
+    using onchain::evm::events::maximumCheckpointBytes;
+
+    const auto selectedChain = chain(1);
+    const auto stream = hash(0x42);
+    const auto first = header(0x102, 0x21, 0x20);
+    const auto second = header(0x103, 0x22, 0x21);
+    const auto max = std::numeric_limits<std::uint64_t>::max();
+    const std::array blocks{
+        CheckpointBlock{first, {{first.position, hash(0x33), max}}},
+        CheckpointBlock{second, {}}};
+    const auto encoded = encodeCheckpoint(selectedChain, stream, blocks);
+    // Independent v1 golden fixture: explicit offsets and exact big-endian bytes.
+    std::array<std::uint8_t, 258> expected{};
+    expected[0] = 0x4f;
+    expected[1] = 0x42;
+    expected[2] = 0x45;
+    expected[3] = 0x43;
+    expected[4] = 1;
+    expected[36] = 1;
+    expected[68] = 0x42;
+    expected[69] = 2;
+    expected[76] = 1;
+    expected[77] = 2;
+    expected[109] = 0x21;
+    expected[141] = 0x20;
+    expected[143] = 1;
+    expected[175] = 0x33;
+    for (std::size_t index{176}; index < 184; ++index) {
+        expected[index] = 0xff;
+    }
+    expected[190] = 1;
+    expected[191] = 3;
+    expected[223] = 0x22;
+    expected[255] = 0x21;
+    if (!encoded || encoded->size() != expected.size()) {
+        return 100;
+    }
+    for (std::size_t index{}; index < expected.size(); ++index) {
+        if ((*encoded)[index] != expected[index]) {
+            return 101;
+        }
+    }
+    const auto decoded = decodeCheckpoint(selectedChain, stream, expected);
+    if (!decoded || !sameCheckpoint(*decoded, blocks)) {
+        return 102;
+    }
+    const auto reencoded = encodeCheckpoint(selectedChain, stream, *decoded);
+    if (!reencoded || *reencoded != *encoded) {
+        return 103;
+    }
+    auto restored = BlockLogCursor::restore(selectedChain, *decoded);
+    const std::array path{second};
+    if (!restored || restored->failure() != CursorError::RecoveryRequired ||
+        !restored->planRecovery(second.position.number, path) ||
+        restored->rewind(second.position) != std::size_t{0} ||
+        restored->observe(first, blocks.front().logs) != Observation::Duplicate) {
+        return 104;
+    }
+    const auto invalid = [](const auto& result, auto error) {
+        return !result && result.error() == CheckpointEncodingFailure{error};
+    };
+    if (!invalid(decodeCheckpoint(chain(0), stream, expected), CursorError::InvalidChain) ||
+        !invalid(decodeCheckpoint(chain(2), stream, expected), CursorError::ChainMismatch) ||
+        !invalid(decodeCheckpoint(selectedChain, hash(0x43), expected),
+                 CheckpointEncodingError::StreamMismatch) ||
+        !invalid(encodeCheckpoint(selectedChain, stream, {}), CursorError::InvalidCheckpoint) ||
+        !invalid(encodeCheckpoint(chain(2), stream, blocks), CursorError::ChainMismatch)) {
+        return 105;
+    }
+    for (std::size_t size{}; size < expected.size(); ++size) {
+        if (!invalid(decodeCheckpoint(selectedChain, stream, std::span{expected}.first(size)),
+                     CheckpointEncodingError::InvalidSize)) {
+            return 106;
+        }
+    }
+    auto bad = expected;
+    bad[0] = 0;
+    if (!invalid(decodeCheckpoint(selectedChain, stream, bad), CheckpointEncodingError::InvalidHeader)) {
+        return 107;
+    }
+    bad = expected;
+    bad[4] = 2;
+    if (!invalid(decodeCheckpoint(selectedChain, stream, bad),
+                 CheckpointEncodingError::UnsupportedVersion)) {
+        return 108;
+    }
+    bad = expected;
+    bad[69] = 65;
+    if (!invalid(decodeCheckpoint(selectedChain, stream, bad), CursorError::InvalidCheckpoint)) {
+        return 109;
+    }
+    bad = expected;
+    bad[142] = 4;
+    bad[143] = 1;
+    if (!invalid(decodeCheckpoint(selectedChain, stream, bad), CursorError::LogLimit)) {
+        return 110;
+    }
+    bad = expected;
+    bad[255] = 0x44;
+    if (!invalid(decodeCheckpoint(selectedChain, stream, bad), CursorError::Fork)) {
+        return 111;
+    }
+    auto trailing = *encoded;
+    trailing.push_back(0);
+    if (!invalid(decodeCheckpoint(selectedChain, stream, trailing),
+                 CheckpointEncodingError::TrailingBytes)) {
+        return 112;
+    }
+    auto wrongLog = blocks;
+    wrongLog.front().logs.front().block = second.position;
+    if (!invalid(encodeCheckpoint(selectedChain, stream, wrongLog), CursorError::InvalidLogPosition)) {
+        return 113;
+    }
+
+    // Exercise the complete supported window and its exact wire-size ceiling.
+    std::vector<CheckpointBlock> maximum;
+    maximum.reserve(maximumBlockHistory);
+    for (std::size_t index{}; index < maximumBlockHistory; ++index) {
+        const auto block = header(index, index + 1, index);
+        CheckpointBlock batch{block, {}};
+        batch.logs.reserve(maximumLogsPerBlock);
+        for (std::size_t logIndex{}; logIndex < maximumLogsPerBlock; ++logIndex) {
+            batch.logs.push_back({block.position, hash(7), logIndex});
+        }
+        maximum.push_back(std::move(batch));
+    }
+    auto full = encodeCheckpoint(selectedChain, stream, maximum);
+    if (!full || full->size() != maximumCheckpointBytes) {
+        return 114;
+    }
+    const auto roundtrip = decodeCheckpoint(selectedChain, stream, *full);
+    if (!roundtrip || !sameCheckpoint(*roundtrip, maximum)) {
+        return 115;
+    }
+    full->push_back(0);
+    if (!invalid(decodeCheckpoint(selectedChain, stream, *full),
+                 CheckpointEncodingError::InvalidSize)) {
+        return 116;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -724,6 +872,9 @@ int main(int argc, char** argv)
     }
     if (name == "atomic_replay") {
         return atomicReplay();
+    }
+    if (name == "checkpoint_encoding") {
+        return checkpointEncoding();
     }
     return 101;
 }
