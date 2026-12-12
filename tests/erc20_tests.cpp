@@ -41,9 +41,11 @@ auto addressWord(const core::Address& account) -> abi::Word
     return bytes;
 }
 
-bool matches(const erc20::PreparedCall& result, const contract::Target& target,
-             std::array<std::uint8_t, 4> selector,
-             std::initializer_list<abi::Word> words)
+bool matches(
+    const erc20::PreparedCall& result,
+    const contract::Target& target,
+    std::array<std::uint8_t, 4> selector,
+    std::initializer_list<abi::Word> words)
 {
     std::vector<std::uint8_t> expected(selector.begin(), selector.end());
     for (const auto& word : words) {
@@ -64,20 +66,38 @@ int calls()
     const core::UInt256 amount{full};
     const abi::Word zero{};
     if (!matches(erc20::totalSupply(token), token, {0x18, 0x16, 0x0d, 0xdd}, {}) ||
-        !matches(erc20::balanceOf(token, owner), token, {0x70, 0xa0, 0x82, 0x31},
-                 {addressWord(owner)}) ||
-        !matches(erc20::allowance(token, owner, spender), token, {0xdd, 0x62, 0xed, 0x3e},
-                 {addressWord(owner), addressWord(spender)})) {
+        !matches(
+            erc20::balanceOf(token, owner),
+            token,
+            {0x70, 0xa0, 0x82, 0x31},
+            {addressWord(owner)}) ||
+        !matches(
+            erc20::allowance(token, owner, spender),
+            token,
+            {0xdd, 0x62, 0xed, 0x3e},
+            {addressWord(owner), addressWord(spender)})) {
         return 1;
     }
-    if (!matches(erc20::transfer(token, recipient, amount), token, {0xa9, 0x05, 0x9c, 0xbb},
-                 {addressWord(recipient), full}) ||
-        !matches(erc20::transfer(token, recipient, core::UInt256{}), token,
-                 {0xa9, 0x05, 0x9c, 0xbb}, {addressWord(recipient), zero}) ||
-        !matches(erc20::approve(token, spender, amount), token, {0x09, 0x5e, 0xa7, 0xb3},
-                 {addressWord(spender), full}) ||
-        !matches(erc20::transferFrom(token, owner, recipient, amount), token,
-                 {0x23, 0xb8, 0x72, 0xdd}, {addressWord(owner), addressWord(recipient), full})) {
+    if (!matches(
+            erc20::transfer(token, recipient, amount),
+            token,
+            {0xa9, 0x05, 0x9c, 0xbb},
+            {addressWord(recipient), full}) ||
+        !matches(
+            erc20::transfer(token, recipient, core::UInt256{}),
+            token,
+            {0xa9, 0x05, 0x9c, 0xbb},
+            {addressWord(recipient), zero}) ||
+        !matches(
+            erc20::approve(token, spender, amount),
+            token,
+            {0x09, 0x5e, 0xa7, 0xb3},
+            {addressWord(spender), full}) ||
+        !matches(
+            erc20::transferFrom(token, owner, recipient, amount),
+            token,
+            {0x23, 0xb8, 0x72, 0xdd},
+            {addressWord(owner), addressWord(recipient), full})) {
         return 2;
     }
     if (!matches(erc20::name(token), token, {0x06, 0xfd, 0xde, 0x03}, {}) ||
@@ -97,8 +117,8 @@ int results()
     abi::Word word{};
     word.fill(0xff);
     if (erc20::decodeAmount(word) != core::UInt256{word} ||
-        erc20::decodeAmount(std::span{word}.first<31>()) ||
-        erc20::decodeDecimals(word) || erc20::decodeSuccess(word)) {
+        erc20::decodeAmount(std::span{word}.first<31>()) || erc20::decodeDecimals(word) ||
+        erc20::decodeSuccess(word)) {
         return 10;
     }
     word.fill(0);
@@ -173,9 +193,9 @@ int limits()
     const auto oversized = contract::bindCall(token, selector, bytes);
     const auto unaligned = contract::bindCall(token, selector, std::span{bytes}.first<1>());
     const auto empty = contract::bindCall(token, selector, {});
-    if (oversized || oversized.error() != contract::Error::SizeLimit ||
-        unaligned || unaligned.error() != contract::Error::InvalidAlignment ||
-        !empty || !std::ranges::equal(empty->calldata, selector)) {
+    if (oversized || oversized.error() != contract::Error::SizeLimit || unaligned ||
+        unaligned.error() != contract::Error::InvalidAlignment || !empty ||
+        !std::ranges::equal(empty->calldata, selector)) {
         return 22;
     }
     return 0;

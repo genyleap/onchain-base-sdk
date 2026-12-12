@@ -148,8 +148,8 @@ public:
      * Allocation failure may propagate; invalid input produces no cursor.
      */
     [[nodiscard]] static auto restore(
-        const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
-        -> std::expected<BlockLogCursor, CursorError>;
+        const core::UInt256& chain,
+        std::span<const CheckpointBlock> blocks) -> std::expected<BlockLogCursor, CursorError>;
 
     /**
      * @brief Copy the healthy cursor's complete retained history in ascending order.
@@ -211,8 +211,7 @@ private:
     friend class ReplayCommitter;
     struct State;
     explicit BlockLogCursor(std::unique_ptr<State> state) noexcept;
-    [[nodiscard]] auto snapshot() const
-        -> std::expected<std::vector<CheckpointBlock>, CursorError>;
+    [[nodiscard]] auto snapshot() const -> std::expected<std::vector<CheckpointBlock>, CursorError>;
 
     std::unique_ptr<State> m_state;
 };
@@ -335,8 +334,8 @@ public:
      * @note Caller verifies retained effects/log identities before invoking recovery.
      */
     [[nodiscard]] auto recover(
-        std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending)
-        -> std::expected<std::size_t, ReplayFailure>;
+        std::uint64_t canonicalTipHeight,
+        std::span<const BlockHeader> descending) -> std::expected<std::size_t, ReplayFailure>;
 
     /** @brief Last locally confirmed tip, possibly stale after uncertain commit. */
     [[nodiscard]] auto tip() const noexcept -> std::optional<BlockHeader>;

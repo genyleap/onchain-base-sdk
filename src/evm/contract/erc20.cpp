@@ -112,8 +112,7 @@ auto decimals(Target token) -> PreparedCall
     return prepare(token, decimalsSelector, {});
 }
 
-auto decodeAmount(std::span<const std::uint8_t> bytes)
-    -> std::expected<core::UInt256, abi::Error>
+auto decodeAmount(std::span<const std::uint8_t> bytes) -> std::expected<core::UInt256, abi::Error>
 {
     const std::array schema{abi::Type::UInt256};
     auto result = abi::decode(schema, bytes);
@@ -133,8 +132,7 @@ auto decodeSuccess(std::span<const std::uint8_t> bytes) -> std::expected<bool, a
     return std::get<bool>(result->front());
 }
 
-auto decodeDecimals(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::uint8_t, abi::Error>
+auto decodeDecimals(std::span<const std::uint8_t> bytes) -> std::expected<std::uint8_t, abi::Error>
 {
     const std::array schema{abi::ScalarType{abi::ScalarKind::Unsigned, 8}};
     const auto result = abi::decodeScalars(schema, bytes);

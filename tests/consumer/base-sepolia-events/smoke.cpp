@@ -48,14 +48,20 @@ auto streamId() noexcept -> core::Hash256
 }
 
 auto query(
-    rpc::Client& client, transport::HttpsTransport& backend,
-    std::string_view method, std::string_view params, Clock::time_point deadline)
-    -> std::optional<codec::Success>
+    rpc::Client& client,
+    transport::HttpsTransport& backend,
+    std::string_view method,
+    std::string_view params,
+    Clock::time_point deadline) -> std::optional<codec::Success>
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     const auto accepted = client.submit(
-        method, params, {.deadline = deadline, .replyLimit = codec::maximumMessageSize},
-        [reply](rpc::Result result) noexcept { reply->emplace(std::move(result)); });
+        method,
+        params,
+        {.deadline = deadline, .replyLimit = codec::maximumMessageSize},
+        [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        });
     if (!accepted) {
         std::println(stderr, "{} dispatch rejected", method);
         return std::nullopt;
@@ -81,17 +87,23 @@ auto query(
 }
 
 auto readBlock(
-    rpc::Client& client, transport::HttpsTransport& backend,
-    const core::Hash256& hash, Clock::time_point deadline) -> std::optional<read::BlockBatch>
+    rpc::Client& client,
+    transport::HttpsTransport& backend,
+    const core::Hash256& hash,
+    Clock::time_point deadline) -> std::optional<read::BlockBatch>
 {
-    read::BlockReadSession session{client, selectedChain(), hash,
+    read::BlockReadSession session{
+        client,
+        selectedChain(),
+        hash,
         {.deadline = deadline, .replyLimit = codec::maximumMessageSize}};
     while (Clock::now() < deadline) {
         backend.poll();
         if (backend.idle()) {
             auto result = session.advance();
             if (!result) {
-                std::println(stderr, "BlockReadSession failure category={}", result.error().index());
+                std::println(
+                    stderr, "BlockReadSession failure category={}", result.error().index());
                 return std::nullopt;
             }
             if (*result) {
@@ -151,8 +163,8 @@ int live()
         std::println(stderr, "Wrong or unavailable chain");
         return 3;
     }
-    const auto reply = query(client, **backend, "eth_getBlockByNumber",
-                             R"(["finalized",false])", deadline);
+    const auto reply =
+        query(client, **backend, "eth_getBlockByNumber", R"(["finalized",false])", deadline);
     if (!reply) {
         return 4;
     }
@@ -168,10 +180,15 @@ int live()
     if (!tip || tip->header != *header || !replay(*parent, *tip)) {
         return 6;
     }
-    std::println("endpoint=https://{} chainId=0x14a34 parent={} hash={} logs={} tip={} hash={} logs={} checkpoint=restored duplicate=verified",
-                 hostname, parent->header.position.number, parent->header.position.hash.toHex(),
-                 parent->logs.size(), tip->header.position.number, tip->header.position.hash.toHex(),
-                 tip->logs.size());
+    std::println(
+        "endpoint=https://{} chainId=0x14a34 parent={} hash={} logs={} tip={} hash={} logs={} checkpoint=restored duplicate=verified",
+        hostname,
+        parent->header.position.number,
+        parent->header.position.hash.toHex(),
+        parent->logs.size(),
+        tip->header.position.number,
+        tip->header.position.hash.toHex(),
+        tip->logs.size());
     return 0;
 }
 
@@ -183,8 +200,9 @@ int offline()
         "0x0000000000000000000000000000000000000000000000000000000000000002");
     const auto zeroHash = core::Hash256{core::Hash256::Bytes{}};
     const read::BlockBatch parent{{{selectedChain(), 1, parentHash}, zeroHash}, {}};
-    const read::BlockBatch tip{{{selectedChain(), 2, tipHash}, parentHash},
-                               {{{selectedChain(), 2, tipHash}, parentHash, 0}}};
+    const read::BlockBatch tip{
+        {{selectedChain(), 2, tipHash}, parentHash},
+        {{{selectedChain(), 2, tipHash}, parentHash, 0}}};
     auto wrong = tip;
     wrong.header.parentHash = zeroHash;
     return replay(parent, tip) && !replay(parent, wrong) ? 0 : 7;

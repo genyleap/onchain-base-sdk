@@ -1,5 +1,13 @@
 # Verification evidence
 
+## 2026-12-12: P04 Solidity ABI JSON code generation
+
+The generator fixture is built as a real C++26 module by Clang 23.1.6, not merely inspected as text. `cmake --build build/p03-local-crypto-rpc --parallel 2` exited 0; full combined CTest 73/73. This includes generated-module calldata tests and Python parser/CLI tests (18/18). Golden tests cover Ethereum Keccak-256, transfer selector and static words, overloaded selectors, ERC-1155-style nested dynamic arrays, tuple struct layout, dynamic bytes, signed/fixed/function scalar forms, fixed-array cardinality, owning-copy behavior and preflight rejection of excessive dynamic bytes and expanded value-node counts.
+
+Lexical architecture, actual CMake/P1689 target/import graph and negative forbidden-edge/cycle checks passed across secp256k1, keccak, rpc, journal and journal_rpc profiles. The generated module owner and generated implementation unit are declared explicitly in architecture.json. The generator is installed as a developer tool under `share/OnchainBaseSdk/tools/abi_codegen.py`; it is not linked into the SDK and creates no Python runtime dependency.
+
+Combined ASan/UBSan CTest passed 73/73 with ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 and UBSAN_OPTIONS=halt_on_error=1; default no-provider ASan/UBSan CTest passed 45/45 under the same settings. LeakSanitizer remains disabled due the documented runner limitation. Fresh install placed the executable generator at share/OnchainBaseSdk/tools/abi_codegen.py; the installed script generated a second module fixture, and the independent installed consumer compiled/imported that generated module and passed 20/20 CTest. `clang-format-18 --dry-run --Werror` passed for all 95 C++ translation units; `git diff --check` passed. Hosted CI requalification remains pending. No deployed-contract execution or generated return-value decoder is claimed.
+
 ## 2026-12-12: P04 ERC-721 and ERC-1155 call preparation
 
 Combined Crypto/RPC/Journal normal build in build/p03-local-crypto-rpc exited 0; CTest 71/71. Combined ASan/UBSan build in build/p03-local-crypto-rpc-sanitizer exited 0; CTest 71/71 with ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 and UBSAN_OPTIONS=halt_on_error=1. Default no-provider ASan/UBSan build build/p04-nft-default-sanitizer exited 0; CTest 43/43. LeakSanitizer remains disabled due the documented runner limitation. Fresh installed SDK prefix build/p04-nft-prefix and independent tests/consumer build/p04-nft-consumer exited 0; CTest 19/19. The default no-provider installed prefix and consumer also exited 0; CTest 19/19 with leaks disabled for the instrumented installed binaries. This includes separate importers for Erc721 and Erc1155 from the installed package, not source-tree linkage.

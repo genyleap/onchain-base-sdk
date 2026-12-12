@@ -49,3 +49,38 @@ set_target_properties(onchain_events_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_
 foreach(case IN ITEMS continuity history replay replay_limits recovery checkpoint atomic_replay checkpoint_encoding)
     add_test(NAME installed.events.${case} COMMAND onchain_events_consumer ${case})
 endforeach()
+
+find_package(Python3 3.10 COMPONENTS Interpreter REQUIRED)
+set(ONCHAIN_CONSUMER_CODEGEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/abi-codegen")
+set(ONCHAIN_CONSUMER_CODEGEN_INTERFACE "${ONCHAIN_CONSUMER_CODEGEN_DIR}/sample.cppm")
+set(ONCHAIN_CONSUMER_CODEGEN_IMPLEMENTATION "${ONCHAIN_CONSUMER_CODEGEN_DIR}/sample.cpp")
+add_custom_command(
+    OUTPUT "${ONCHAIN_CONSUMER_CODEGEN_INTERFACE}" "${ONCHAIN_CONSUMER_CODEGEN_IMPLEMENTATION}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${ONCHAIN_CONSUMER_CODEGEN_DIR}"
+    COMMAND ${Python3_EXECUTABLE} "${OnchainBaseSdk_ABI_CODEGEN_EXECUTABLE}"
+        --input "${CMAKE_CURRENT_SOURCE_DIR}/../fixtures/generated_sample_abi.json"
+        --module-name onchain.generated.sample
+        --output-dir "${ONCHAIN_CONSUMER_CODEGEN_DIR}"
+        --stem sample
+    DEPENDS
+        "${OnchainBaseSdk_ABI_CODEGEN_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../fixtures/generated_sample_abi.json"
+    VERBATIM
+)
+add_library(onchain_codegen_bindings STATIC)
+target_compile_features(onchain_codegen_bindings PUBLIC cxx_std_26)
+set_target_properties(onchain_codegen_bindings PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+target_sources(onchain_codegen_bindings
+    PUBLIC FILE_SET CXX_MODULES BASE_DIRS "${ONCHAIN_CONSUMER_CODEGEN_DIR}"
+    FILES "${ONCHAIN_CONSUMER_CODEGEN_INTERFACE}"
+    PRIVATE "${ONCHAIN_CONSUMER_CODEGEN_IMPLEMENTATION}")
+target_link_libraries(onchain_codegen_bindings PUBLIC
+    OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi
+    OnchainBaseSdk::AbiAggregate)
+
+add_executable(onchain_codegen_consumer ../abi_codegen_tests.cpp)
+target_link_libraries(onchain_codegen_consumer PRIVATE onchain_codegen_bindings)
+set_target_properties(onchain_codegen_consumer PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+add_test(NAME installed.abi.codegen COMMAND onchain_codegen_consumer)

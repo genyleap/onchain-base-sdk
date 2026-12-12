@@ -68,16 +68,14 @@ auto quantity(std::uint64_t value) -> std::string
 
 auto headerJson(const events::BlockHeader& block) -> std::string
 {
-    return "{\"number\":\"" + quantity(block.position.number) +
-           "\",\"hash\":\"" + block.position.hash.toHex() +
-           "\",\"parentHash\":\"" + block.parentHash.toHex() + "\"}";
+    return "{\"number\":\"" + quantity(block.position.number) + "\",\"hash\":\"" +
+           block.position.hash.toHex() + "\",\"parentHash\":\"" + block.parentHash.toHex() + "\"}";
 }
 
 auto logJson(const events::BlockHeader& block, std::uint8_t transaction) -> std::string
 {
-    return "[{\"blockNumber\":\"" + quantity(block.position.number) +
-           "\",\"blockHash\":\"" + block.position.hash.toHex() +
-           "\",\"transactionHash\":\"" + hash(transaction).toHex() +
+    return "[{\"blockNumber\":\"" + quantity(block.position.number) + "\",\"blockHash\":\"" +
+           block.position.hash.toHex() + "\",\"transactionHash\":\"" + hash(transaction).toHex() +
            "\",\"logIndex\":\"0x0\",\"removed\":false}]";
 }
 
@@ -95,11 +93,12 @@ auto notification(std::string_view id, const events::BlockHeader& block) -> std:
 
 auto endpoint(const Fixture& server) -> transport::WssEndpoint
 {
-    return {.address = "127.0.0.1",
-            .hostname = "localhost",
-            .target = "/rpc",
-            .port = server.port(),
-            .caFile = server.certificate.string()};
+    return {
+        .address = "127.0.0.1",
+        .hostname = "localhost",
+        .target = "/rpc",
+        .port = server.port(),
+        .caFile = server.certificate.string()};
 }
 
 auto options() -> transport::Options
@@ -127,7 +126,8 @@ class Subscription final {
 public:
     explicit Subscription(Fixture& server) : m_server{server}
     {
-        if (auto session = transport::WssSession::create(endpoint(server)); session && server.good) {
+        if (auto session = transport::WssSession::create(endpoint(server));
+            session && server.good) {
             m_session = std::move(*session);
         }
     }
@@ -135,18 +135,23 @@ public:
     bool start()
     {
         if (!m_session ||
-            !m_session->connect(options(), [this](transport::SessionStatus status) noexcept {
-                m_status.emplace(std::move(status));
-            }) ||
+            !m_session->connect(
+                options(),
+                [this](transport::SessionStatus status) noexcept {
+                    m_status.emplace(std::move(status));
+                }) ||
             !pump(m_server, *m_session) || !m_status || !*m_status) {
             return false;
         }
         const auto request = m_codec.subscribe(R"(["newHeads"])");
         m_status.reset();
         return request &&
-               m_session->send(request->wire, options(), [this](transport::SessionStatus status) noexcept {
-                   m_status.emplace(std::move(status));
-               }) &&
+               m_session->send(
+                   request->wire,
+                   options(),
+                   [this](transport::SessionStatus status) noexcept {
+                       m_status.emplace(std::move(status));
+                   }) &&
                pump(m_server, *m_session) && m_status && *m_status && receive() &&
                m_codec.phase() == codec::SubscriptionPhase::Active &&
                m_server.received ==
@@ -157,9 +162,11 @@ public:
     {
         m_received.reset();
         if (!m_session ||
-            !m_session->receive(options(), [this](transport::Result result) noexcept {
-                m_received.emplace(std::move(result));
-            }) ||
+            !m_session->receive(
+                options(),
+                [this](transport::Result result) noexcept {
+                    m_received.emplace(std::move(result));
+                }) ||
             !pump(m_server, *m_session) || !m_received || !*m_received ||
             !m_codec.receive(**m_received)) {
             m_codec.abandon();
@@ -207,10 +214,13 @@ public:
     {
         const auto blockHash = block.position.hash.toHex();
         const std::array methods{
-            std::string{"eth_chainId"}, std::string{"eth_getBlockByHash"},
-            std::string{"eth_getLogs"}, std::string{"eth_getBlockByNumber"}};
+            std::string{"eth_chainId"},
+            std::string{"eth_getBlockByHash"},
+            std::string{"eth_getLogs"},
+            std::string{"eth_getBlockByNumber"}};
         const std::array params{
-            std::string{"[]"}, "[\"" + blockHash + "\",false]",
+            std::string{"[]"},
+            "[\"" + blockHash + "\",false]",
             "[{\"blockHash\":\"" + blockHash + "\"}]",
             "[\"" + quantity(block.position.number) + "\",false]"};
         const std::array replies{
@@ -220,17 +230,17 @@ public:
             certificate += "-" + std::to_string(index) + ".pem";
             const auto id = static_cast<unsigned>(index + 1);
             m_peers[index] = std::make_unique<Peer>(
-                response(id, replies[index]), certificate,
-                "{\"jsonrpc\":\"2.0\",\"id\":\"" + std::to_string(id) +
-                    "\",\"method\":\"" + methods[index] + "\",\"params\":" + params[index] + "}");
+                response(id, replies[index]),
+                certificate,
+                "{\"jsonrpc\":\"2.0\",\"id\":\"" + std::to_string(id) + "\",\"method\":\"" +
+                    methods[index] + "\",\"params\":" + params[index] + "}");
         }
     }
 
     auto submit(transport::Request request, transport::Completion completion)
         -> std::expected<void, transport::Error> override
     {
-        if (m_next >= m_peers.size() || !idle() ||
-            request.payload() != m_peers[m_next]->wire) {
+        if (m_next >= m_peers.size() || !idle() || request.payload() != m_peers[m_next]->wire) {
             return std::unexpected{transport::Error::Unavailable};
         }
         auto result = m_peers[m_next]->backend->submit(std::move(request), std::move(completion));
@@ -267,8 +277,8 @@ public:
             return false;
         }
         for (const auto& peer : m_peers) {
-            if (!peer->server.read || !peer->server.receivedText ||
-                peer->server.messages != 1 || peer->server.received != peer->wire) {
+            if (!peer->server.read || !peer->server.receivedText || peer->server.messages != 1 ||
+                peer->server.received != peer->wire) {
                 return false;
             }
         }
@@ -300,13 +310,15 @@ auto readBlock(
     const std::filesystem::path& path,
     const events::BlockHeader& block,
     std::string logs,
-    const events::BlockHeader& rechecked)
-    -> std::expected<read::BlockBatch, read::ReadFailure>
+    const events::BlockHeader& rechecked) -> std::expected<read::BlockBatch, read::ReadFailure>
 {
     ReadPeers peers{path, block, std::move(logs), rechecked};
     rpc::Client client{peers};
     read::BlockReadSession session{
-        client, chain(), block.position.hash, {.deadline = Clock::now() + std::chrono::seconds{15}}};
+        client,
+        chain(),
+        block.position.hash,
+        {.deadline = Clock::now() + std::chrono::seconds{15}}};
     const auto end = Clock::now() + std::chrono::seconds{16};
     while (Clock::now() < end) {
         peers.poll();
@@ -349,12 +361,18 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
         return 10;
     }
     const auto oldBatch = readBlock(suffix(base, "-old-read"), old, logJson(old, 11), old);
-    if (!oldBatch || cursor->observe(oldBatch->header, oldBatch->logs) != events::Observation::Advanced) {
+    if (!oldBatch ||
+        cursor->observe(oldBatch->header, oldBatch->logs) != events::Observation::Advanced) {
         return 11;
     }
     {
-        Fixture server{"", suffix(base, "-old.pem"), false, true, false,
-                       {{response(1, R"("old")"), notification("old", old)}}};
+        Fixture server{
+            "",
+            suffix(base, "-old.pem"),
+            false,
+            true,
+            false,
+            {{response(1, R"("old")"), notification("old", old)}}};
         Subscription lost{server};
         if (!lost.start() || !lost.receive()) {
             return 12;
@@ -375,9 +393,13 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
         }
     }
 
-    Fixture server{"", suffix(base, "-fresh.pem"), false, true, false,
-                   {{response(1, R"("new")"), notification("new", latest),
-                     notification("old", old)}}};
+    Fixture server{
+        "",
+        suffix(base, "-fresh.pem"),
+        false,
+        true,
+        false,
+        {{response(1, R"("new")"), notification("new", latest), notification("old", old)}}};
     Subscription fresh{server};
     if (!fresh.start() || !fresh.receive()) {
         return 16;
@@ -391,13 +413,14 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
     // Resolve the replacement block and latest batch through independent read-only
     // TLS RPC connections. The subscription hint never authorizes advancement.
     const auto candidate = readBlock(
-        suffix(base, "-replacement-read"), replacement,
+        suffix(base, "-replacement-read"),
+        replacement,
         logJson(replacement, test == "gap" ? 11 : 12),
         test == "changed-header" ? old : replacement);
     if (test == "changed-header") {
         const auto* cause = candidate ? nullptr : std::get_if<read::ReadError>(&candidate.error());
-        return cause && *cause == read::ReadError::NoncanonicalBlock &&
-                       cursor->tip() == old && cursor->failure() == events::CursorError::RecoveryRequired
+        return cause && *cause == read::ReadError::NoncanonicalBlock && cursor->tip() == old &&
+                       cursor->failure() == events::CursorError::RecoveryRequired
                    ? 0
                    : 18;
     }

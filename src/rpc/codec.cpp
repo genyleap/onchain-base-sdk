@@ -888,7 +888,8 @@ auto SubscriptionSession::unsubscribe() -> std::expected<PendingRequest, Subscri
 auto SubscriptionSession::receive(std::string_view payload)
     -> std::expected<void, SubscriptionFailure>
 {
-    const auto fail = [this](SubscriptionFailure error) -> std::expected<void, SubscriptionFailure> {
+    const auto fail =
+        [this](SubscriptionFailure error) -> std::expected<void, SubscriptionFailure> {
         abandon();
         return std::unexpected{std::move(error)};
     };

@@ -53,3 +53,18 @@ Before implementation: establish allowed edges per introduced target/module, tes
 ## P04 NFT call boundaries
 
 `onchain.evm.contract.erc721` composes Contract, Core and ABI for ERC-721 read, approval, transfer, metadata and ERC-165 calls. `onchain.evm.contract.erc1155` composes Contract, Core, ABI and AbiAggregate for ERC-1155 reads, operator approvals, single/batch safe transfers, URI and ERC-165 calls. The latter retains bounded dynamic array handling (1,024 items) and strict ABI result decoding. Both remain offline call-preparation modules; neither depends on RPC, transport, signing, wallet or storage. See ADR-0053.
+
+
+## Solidity ABI JSON code generation
+
+`tools/abi_codegen.py` is a Python 3.10+ developer utility, not an SDK runtime component. It reads a standard Solidity ABI array or a compiler artifact containing an `abi` array, derives canonical function signatures and Ethereum Keccak selectors, and writes a C++26 module interface plus implementation. The generated module composes `onchain.encoding.abi.aggregate` and `onchain.evm.contract`, producing owning selector-prefixed calls only.
+
+The generator supports scalar address/bool/int/uint/fixed-bytes/dynamic-bytes/string/function types, tuples and nested fixed/dynamic arrays. Generated functions preflight expanded value-node and aggregate dynamic-byte budgets before allocating owning ABI nodes. The aggregate codec remains the authority for canonical offsets, fixed-array lengths, total encoded size and expanded node limits; schema nodes are capped at the codec's 4,096-node limit. Parsing rejects duplicate JSON keys, duplicate signatures, four-byte selector collisions, malformed parameter objects, unsupported types, excessive ABI size/count/depth and payable methods (the current `contract::Call` has no value field). Generated functions are call-preparation only: return decoders and event/error/constructor bindings are not generated. No RPC, signing, network or submission code is emitted.
+
+The script is installed under `share/OnchainBaseSdk/tools/abi_codegen.py` and can also be used from a source checkout:
+
+```sh
+python3 tools/abi_codegen.py --input Token.json --module-name onchain.generated.token --output-dir generated --stem token
+```
+
+The CMake build compiles a generated fixture as a real C++ module and tests exact selector/calldata bytes, tuple/array layout and ownership. Python parser tests cover the CLI and malformed/ambiguous inputs. Python is required only to run the generator or SDK test suite; the installed SDK libraries have no Python runtime dependency.

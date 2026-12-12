@@ -2,7 +2,9 @@
   "prefix": "onchain.",
   "sources": [
     "src/**/*.cppm",
-    "src/**/*.cpp"
+    "src/**/*.cpp",
+    "build/**/generated/abi-codegen/*.cppm",
+    "build/**/generated/abi-codegen/*.cpp"
   ],
   "modules": {
     "onchain.core": [],
@@ -85,6 +87,12 @@
       "onchain.evm.contract"
     ],
     "onchain.evm.contract.erc1155": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.encoding.abi.aggregate",
+      "onchain.evm.contract"
+    ],
+    "onchain.generated.sample": [
       "onchain.core",
       "onchain.encoding.abi",
       "onchain.encoding.abi.aggregate",
@@ -317,6 +325,19 @@
       "onchain_core",
       "onchain_abi",
       "onchain_abi_aggregate"
+    ],
+    "onchain_codegen_sample": [
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi",
+      "onchain_abi_aggregate"
+    ],
+    "onchain_codegen_tests": [
+      "onchain_codegen_sample",
+      "onchain_contract",
+      "onchain_core",
+      "onchain_abi",
+      "onchain_abi_aggregate"
     ]
   },
   "scanner_targets": {
@@ -365,7 +386,9 @@
     "onchain_erc721": "onchain.evm.contract.erc721",
     "onchain_erc721_tests": "@erc721_consumer",
     "onchain_erc1155": "onchain.evm.contract.erc1155",
-    "onchain_erc1155_tests": "@erc1155_consumer"
+    "onchain_erc1155_tests": "@erc1155_consumer",
+    "onchain_codegen_sample": "onchain.generated.sample",
+    "onchain_codegen_tests": "@codegen_consumer"
   },
   "consumer_imports": {
     "@consumer": [
@@ -497,6 +520,13 @@
       "onchain.encoding.abi.aggregate",
       "onchain.evm.contract",
       "onchain.evm.contract.erc1155"
+    ],
+    "@codegen_consumer": [
+      "onchain.core",
+      "onchain.encoding.abi",
+      "onchain.encoding.abi.aggregate",
+      "onchain.evm.contract",
+      "onchain.generated.sample"
     ]
   },
   "implementation_units": {
@@ -565,6 +595,9 @@
     ],
     "onchain_erc1155": [
       "src/evm/contract/erc1155.cpp"
+    ],
+    "onchain_codegen_sample": [
+      "generated/abi-codegen/sample.cpp"
     ]
   },
   "optional_profiles": {

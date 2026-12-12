@@ -56,9 +56,11 @@ auto sizeWord(std::size_t value) -> abi::Word
     return word;
 }
 
-bool matches(const erc1155::PreparedCall& result, const contract::Target& target,
-             std::array<std::uint8_t, 4> selector,
-             std::initializer_list<abi::Word> words)
+bool matches(
+    const erc1155::PreparedCall& result,
+    const contract::Target& target,
+    std::array<std::uint8_t, 4> selector,
+    std::initializer_list<abi::Word> words)
 {
     std::vector<std::uint8_t> expected(selector.begin(), selector.end());
     for (const auto& word : words) {
@@ -82,36 +84,44 @@ int calls()
     const std::array interfaceId{
         std::uint8_t{0xd9}, std::uint8_t{0xb6}, std::uint8_t{0x7a}, std::uint8_t{0x26}};
 
-    if (!matches(erc1155::balanceOf(token, owner, idOne), token,
-                 {0x00, 0xfd, 0xd5, 0x8e},
-                 {addressWord(owner), amountWord(idOne)})) {
+    if (!matches(
+            erc1155::balanceOf(token, owner, idOne),
+            token,
+            {0x00, 0xfd, 0xd5, 0x8e},
+            {addressWord(owner), amountWord(idOne)})) {
         return 1;
     }
-    if (!matches(erc1155::isApprovedForAll(token, owner, operatorAddress), token,
-                 {0xe9, 0x85, 0xe9, 0xc5},
-                 {addressWord(owner), addressWord(operatorAddress)})) {
+    if (!matches(
+            erc1155::isApprovedForAll(token, owner, operatorAddress),
+            token,
+            {0xe9, 0x85, 0xe9, 0xc5},
+            {addressWord(owner), addressWord(operatorAddress)})) {
         return 2;
     }
-    if (!matches(erc1155::setApprovalForAll(token, operatorAddress, true), token,
-                 {0xa2, 0x2c, 0xb4, 0x65}, {addressWord(operatorAddress), yes})) {
+    if (!matches(
+            erc1155::setApprovalForAll(token, operatorAddress, true),
+            token,
+            {0xa2, 0x2c, 0xb4, 0x65},
+            {addressWord(operatorAddress), yes})) {
         return 3;
     }
-    if (!matches(erc1155::uri(token, idOne), token, {0x0e, 0x89, 0x34, 0x1c},
-                 {amountWord(idOne)})) {
+    if (!matches(
+            erc1155::uri(token, idOne), token, {0x0e, 0x89, 0x34, 0x1c}, {amountWord(idOne)})) {
         return 4;
     }
-    if (!matches(erc1155::supportsInterface(token, interfaceId), token,
-                 {0x01, 0xff, 0xc9, 0xa7},
-                 {abi::Word{0xd9, 0xb6, 0x7a, 0x26}})) {
+    if (!matches(
+            erc1155::supportsInterface(token, interfaceId),
+            token,
+            {0x01, 0xff, 0xc9, 0xa7},
+            {abi::Word{0xd9, 0xb6, 0x7a, 0x26}})) {
         return 5;
     }
 
     const std::array owners{owner, recipient};
     const std::array ids{idOne, idTwo};
     auto batch = erc1155::balanceOfBatch(token, owners, ids);
-    if (!batch || batch->calldata.size() != 4 + 8 * 32 ||
-        batch->calldata[4 + 31] != 64 || batch->calldata[4 + 63] != 160 ||
-        batch->calldata[4 + 64 + 31] != 2 ||
+    if (!batch || batch->calldata.size() != 4 + 8 * 32 || batch->calldata[4 + 31] != 64 ||
+        batch->calldata[4 + 63] != 160 || batch->calldata[4 + 64 + 31] != 2 ||
         !std::ranges::equal(std::span{batch->calldata}.subspan(4 + 96, 32), addressWord(owner)) ||
         !std::ranges::equal(
             std::span{batch->calldata}.subspan(4 + 128, 32), addressWord(recipient)) ||
@@ -121,23 +131,21 @@ int calls()
 
     const std::array data{std::uint8_t{0xaa}, std::uint8_t{0xbb}};
     auto single = erc1155::safeTransferFrom(token, owner, recipient, idOne, amountOne, data);
-    if (!single || single->calldata.size() != 4 + 5 * 32 + 64 ||
-        single->calldata[3] != 0x2a || single->calldata[4 + 4 * 32 + 31] != 160 ||
-        single->calldata[4 + 5 * 32 + 31] != 2 ||
-        single->calldata[4 + 6 * 32] != 0xaa ||
-        single->calldata[4 + 6 * 32 + 1] != 0xbb) {
+    if (!single || single->calldata.size() != 4 + 5 * 32 + 64 || single->calldata[3] != 0x2a ||
+        single->calldata[4 + 4 * 32 + 31] != 160 || single->calldata[4 + 5 * 32 + 31] != 2 ||
+        single->calldata[4 + 6 * 32] != 0xaa || single->calldata[4 + 6 * 32 + 1] != 0xbb) {
         return 3;
     }
 
-    auto batchTransfer = erc1155::safeBatchTransferFrom(token, owner, recipient, ids,
-                                                        std::array{amountOne, amountTwo}, data);
+    auto batchTransfer = erc1155::safeBatchTransferFrom(
+        token, owner, recipient, ids, std::array{amountOne, amountTwo}, data);
     if (!batchTransfer || batchTransfer->calldata.size() != 4 + 13 * 32 ||
-        !std::ranges::equal(std::span{batchTransfer->calldata}.subspan(4 + 2 * 32, 32),
-                            sizeWord(160)) ||
-        !std::ranges::equal(std::span{batchTransfer->calldata}.subspan(4 + 3 * 32, 32),
-                            sizeWord(256)) ||
-        !std::ranges::equal(std::span{batchTransfer->calldata}.subspan(4 + 4 * 32, 32),
-                            sizeWord(352))) {
+        !std::ranges::equal(
+            std::span{batchTransfer->calldata}.subspan(4 + 2 * 32, 32), sizeWord(160)) ||
+        !std::ranges::equal(
+            std::span{batchTransfer->calldata}.subspan(4 + 3 * 32, 32), sizeWord(256)) ||
+        !std::ranges::equal(
+            std::span{batchTransfer->calldata}.subspan(4 + 4 * 32, 32), sizeWord(352))) {
         return 4;
     }
 
@@ -153,8 +161,7 @@ int results()
     abi::Word word{};
     word.fill(0xff);
     if (erc1155::decodeAmount(word) != core::UInt256{word} ||
-        erc1155::decodeAmount(std::span{word}.first<31>()) ||
-        erc1155::decodeSuccess(word)) {
+        erc1155::decodeAmount(std::span{word}.first<31>()) || erc1155::decodeSuccess(word)) {
         return 10;
     }
     word.fill(0);
@@ -181,7 +188,8 @@ int results()
     std::ranges::copy(second, encoded.begin() + 96);
     const auto decoded = erc1155::decodeAmounts(encoded);
     if (!decoded || *decoded != std::vector<core::UInt256>{
-            *core::UInt256::fromQuantity("0x1234"), *core::UInt256::fromQuantity("0x5678")}) {
+                                    *core::UInt256::fromQuantity("0x1234"),
+                                    *core::UInt256::fromQuantity("0x5678")}) {
         return 14;
     }
     std::vector<std::uint8_t> empty(64, 0);
@@ -235,8 +243,8 @@ int limits()
     const std::array noOwners{address(0)};
     const std::array noIds{core::UInt256{}};
 
-    const auto mismatch = erc1155::balanceOfBatch(
-        token, noOwners, std::span<const core::UInt256>{});
+    const auto mismatch =
+        erc1155::balanceOfBatch(token, noOwners, std::span<const core::UInt256>{});
     if (mismatch || mismatch.error() != erc1155::Failure{erc1155::Error::MismatchedBatch}) {
         return 30;
     }
@@ -257,16 +265,15 @@ int limits()
         mismatchTransfer.error() != erc1155::Failure{erc1155::Error::MismatchedBatch}) {
         return 33;
     }
-    const auto tooManyTransfer = erc1155::safeBatchTransferFrom(
-        token, owner, recipient, tooManyIds, tooManyIds);
-    if (tooManyTransfer ||
-        tooManyTransfer.error() != erc1155::Failure{erc1155::Error::SizeLimit}) {
+    const auto tooManyTransfer =
+        erc1155::safeBatchTransferFrom(token, owner, recipient, tooManyIds, tooManyIds);
+    if (tooManyTransfer || tooManyTransfer.error() != erc1155::Failure{erc1155::Error::SizeLimit}) {
         return 34;
     }
 
     std::vector<std::uint8_t> data{0x42};
-    const auto result = erc1155::safeTransferFrom(token, owner, recipient, oneId.front(),
-                                                  oneAmount.front(), data);
+    const auto result =
+        erc1155::safeTransferFrom(token, owner, recipient, oneId.front(), oneAmount.front(), data);
     if (!result || result->calldata[4 + 6 * 32] != 0x42) {
         return 35;
     }
@@ -275,10 +282,9 @@ int limits()
         return 36;
     }
     data.resize(abi::maximumEncodedSize + 1);
-    const auto tooMuchData = erc1155::safeTransferFrom(
-        token, owner, recipient, oneId.front(), oneAmount.front(), data);
-    if (tooMuchData ||
-        tooMuchData.error() != erc1155::Failure{abi::Error::SizeLimit}) {
+    const auto tooMuchData =
+        erc1155::safeTransferFrom(token, owner, recipient, oneId.front(), oneAmount.front(), data);
+    if (tooMuchData || tooMuchData.error() != erc1155::Failure{abi::Error::SizeLimit}) {
         return 37;
     }
     return 0;

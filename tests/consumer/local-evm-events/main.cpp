@@ -33,8 +33,11 @@ using transport::Clock;
 using onchain::test::local_evm::Bridge;
 using onchain::test::local_evm::exchange;
 
-auto readBlock(Bridge& bridge, rpc::Client& client, const core::UInt256& chain,
-               const core::Hash256& hash) -> std::expected<read::BlockBatch, read::ReadFailure>
+auto readBlock(
+    Bridge& bridge,
+    rpc::Client& client,
+    const core::UInt256& chain,
+    const core::Hash256& hash) -> std::expected<read::BlockBatch, read::ReadFailure>
 {
     read::BlockReadSession session{
         client, chain, hash, {.deadline = Clock::now() + std::chrono::seconds{20}}};
@@ -80,7 +83,8 @@ int run()
         return 11;
     }
     auto cursor = events::BlockLogCursor::start(anchor->header, anchor->logs);
-    if (!cursor || cursor->observe(original->header, original->logs) != events::Observation::Advanced ||
+    if (!cursor ||
+        cursor->observe(original->header, original->logs) != events::Observation::Advanced ||
         cursor->observe(original->header, original->logs) != events::Observation::Duplicate) {
         return 12;
     }
@@ -131,8 +135,10 @@ int run()
     const auto plan = restored->planRecovery(replacement->header.position.number, path);
     if (!plan || plan->ancestor != anchor->header.position || plan->discardedBlocks != 1 ||
         restored->rewind(plan->ancestor) != std::size_t{1} ||
-        restored->observe(replacement->header, replacement->logs) != events::Observation::Advanced ||
-        restored->observe(replacement->header, replacement->logs) != events::Observation::Duplicate ||
+        restored->observe(replacement->header, replacement->logs) !=
+            events::Observation::Advanced ||
+        restored->observe(replacement->header, replacement->logs) !=
+            events::Observation::Duplicate ||
         restored->tip() != replacement->header || restored->failure()) {
         return 21;
     }
@@ -142,10 +148,14 @@ int run()
         finalCheckpoint->back().logs.front() != replacement->logs.front()) {
         return 22;
     }
-    std::println(stderr, "EVM replay height={} old={} new={} oldLog={} newLog={} rollback=1 duplicate=verified",
-                 replacement->header.position.number, originalHash->toHex(),
-                 replacementHash->toHex(), original->logs.front().transactionHash.toHex(),
-                 replacement->logs.front().transactionHash.toHex());
+    std::println(
+        stderr,
+        "EVM replay height={} old={} new={} oldLog={} newLog={} rollback=1 duplicate=verified",
+        replacement->header.position.number,
+        originalHash->toHex(),
+        replacementHash->toHex(),
+        original->logs.front().transactionHash.toHex(),
+        replacement->logs.front().transactionHash.toHex());
     return 0;
 }
 

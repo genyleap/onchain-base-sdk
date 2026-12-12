@@ -667,10 +667,9 @@ int subscriptionTest()
     const auto stop = session.unsubscribe();
     const auto expectedStop = rpc::encodeRequest({2}, "eth_unsubscribe", R"(["a\"b\\c"])");
     if (!stop || !expectedStop || stop->wire != *expectedStop ||
-        session.phase() != SubscriptionPhase::UnsubscribePending ||
-        !session.receive(second) || !session.receive(unsubscribed) ||
-        session.phase() != SubscriptionPhase::Closed || session.queued() != 2 ||
-        session.receive(notification) || session.unsubscribe()) {
+        session.phase() != SubscriptionPhase::UnsubscribePending || !session.receive(second) ||
+        !session.receive(unsubscribed) || session.phase() != SubscriptionPhase::Closed ||
+        session.queued() != 2 || session.receive(notification) || session.unsubscribe()) {
         return 102;
     }
     const auto firstItem = session.pop();
@@ -743,8 +742,8 @@ int subscriptionTest()
     if (!remote.subscribe(R"(["logs"])")) {
         return 114;
     }
-    const auto error =
-        remote.receive(R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"unsupported"}})");
+    const auto error = remote.receive(
+        R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"unsupported"}})");
     if (error || std::get_if<rpc::RemoteError>(&error.error()) == nullptr ||
         std::get<rpc::RemoteError>(error.error()).code != -32601 ||
         remote.phase() != SubscriptionPhase::Failed) {

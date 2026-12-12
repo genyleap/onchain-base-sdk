@@ -112,8 +112,7 @@ auto BlockCursor::oldest() const noexcept -> BlockPosition
     return m_history.front()->position;
 }
 
-auto BlockCursor::retainedHeader(std::uint64_t height) const noexcept
-    -> std::optional<BlockHeader>
+auto BlockCursor::retainedHeader(std::uint64_t height) const noexcept -> std::optional<BlockHeader>
 {
     const auto first = oldest().number;
     if (height < first || height - first >= m_size) {
@@ -187,8 +186,7 @@ auto BlockLogCursor::start(const BlockHeader& anchor, std::span<const LogPositio
     return BlockLogCursor{std::move(state)};
 }
 
-auto BlockLogCursor::restore(
-    const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
+auto BlockLogCursor::restore(const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
     -> std::expected<BlockLogCursor, CursorError>
 {
     if (chain == core::UInt256{}) {
@@ -217,8 +215,7 @@ auto BlockLogCursor::restore(
     return cursor;
 }
 
-auto BlockLogCursor::checkpoint() const
-    -> std::expected<std::vector<CheckpointBlock>, CursorError>
+auto BlockLogCursor::checkpoint() const -> std::expected<std::vector<CheckpointBlock>, CursorError>
 {
     if (!m_state || m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -226,8 +223,7 @@ auto BlockLogCursor::checkpoint() const
     return snapshot();
 }
 
-auto BlockLogCursor::snapshot() const
-    -> std::expected<std::vector<CheckpointBlock>, CursorError>
+auto BlockLogCursor::snapshot() const -> std::expected<std::vector<CheckpointBlock>, CursorError>
 {
     if (!m_state) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -377,9 +373,10 @@ auto BlockLogCursor::planRecovery(
         }
     }
     if (!result) {
-        return std::unexpected{descending.back().position.number == oldestHeight
-                                   ? CursorError::HistoryUnavailable
-                                   : CursorError::RecoveryPathIncomplete};
+        return std::unexpected{
+            descending.back().position.number == oldestHeight
+                ? CursorError::HistoryUnavailable
+                : CursorError::RecoveryPathIncomplete};
     }
     return *result;
 }
@@ -490,8 +487,8 @@ auto decodeCheckpoint(
         return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::InvalidHeader}};
     }
     if (bytes[4] != checkpointVersion) {
-        return std::unexpected{CheckpointEncodingFailure{
-            CheckpointEncodingError::UnsupportedVersion}};
+        return std::unexpected{
+            CheckpointEncodingFailure{CheckpointEncodingError::UnsupportedVersion}};
     }
     if (!std::ranges::equal(bytes.subspan<5, 32>(), chain.bytes())) {
         return std::unexpected{CheckpointEncodingFailure{CursorError::ChainMismatch}};
@@ -576,8 +573,8 @@ void ReplayCommitter::interrupt() noexcept
 }
 
 auto ReplayCommitter::recover(
-    std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending)
-    -> std::expected<std::size_t, ReplayFailure>
+    std::uint64_t canonicalTipHeight,
+    std::span<const BlockHeader> descending) -> std::expected<std::size_t, ReplayFailure>
 {
     if (m_requiresReload) {
         return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};

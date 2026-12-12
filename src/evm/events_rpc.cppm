@@ -43,16 +43,15 @@ struct LogObservation final {
  * No independent verification of canonicality, block contents or finality.
  */
 [[nodiscard]] auto decodeHeader(
-    const core::UInt256& chain, const onchain::rpc::codec::Success& result)
-    -> std::expected<BlockHeader, Failure>;
+    const core::UInt256& chain,
+    const onchain::rpc::codec::Success& result) -> std::expected<BlockHeader, Failure>;
 
 /**
  * @brief Decode a mined log identity, preserving a genuine JSON removal flag.
  * @note Accepts removed logs as observations, not as canonical replay input.
  * Pending/null identities are rejected; payload is not interpreted.
  */
-[[nodiscard]] auto decodeLog(
-    const core::UInt256& chain, const onchain::rpc::codec::Success& result)
+[[nodiscard]] auto decodeLog(const core::UInt256& chain, const onchain::rpc::codec::Success& result)
     -> std::expected<LogObservation, Failure>;
 
 /**
@@ -63,8 +62,8 @@ struct LogObservation final {
  * The caller attests the chain, filter and completeness, and owns payload validation.
  */
 [[nodiscard]] auto decodeBlockLogs(
-    const BlockPosition& block, const onchain::rpc::codec::Success& result)
-    -> std::expected<std::vector<LogPosition>, Failure>;
+    const BlockPosition& block,
+    const onchain::rpc::codec::Success& result) -> std::expected<std::vector<LogPosition>, Failure>;
 
 /** @brief Owning unfiltered block identity batch, with a final provider header recheck. */
 struct BlockBatch final {
@@ -81,8 +80,8 @@ enum class ReadError {
     NoncanonicalBlock
 };
 
-using ReadFailure = std::variant<ReadError, Failure, onchain::rpc::client::Failure,
-                                 onchain::rpc::codec::RemoteError>;
+using ReadFailure = std::
+    variant<ReadError, Failure, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
 
 /** @brief Caller-driven read session phases. */
 enum class ReadPhase {
@@ -128,8 +127,7 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    [[nodiscard]] auto dispatch(
-        std::string_view method, std::string_view params, ReadPhase next)
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, ReadPhase next)
         -> std::expected<void, ReadFailure>;
 
     onchain::rpc::client::Client& m_client;

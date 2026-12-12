@@ -61,8 +61,8 @@ public:
         m_pending.reset();
         const auto checked = pending.request.check(Clock::now());
         if (!checked) {
-            pending.completion(std::unexpected{
-                transport::Failure{checked.error(), transport::Delivery::NotSent}});
+            pending.completion(
+                std::unexpected{transport::Failure{checked.error(), transport::Delivery::NotSent}});
             return;
         }
         const auto reply = exchange(pending.request.payload());

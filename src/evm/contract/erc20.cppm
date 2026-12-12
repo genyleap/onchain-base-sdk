@@ -27,20 +27,22 @@ using PreparedCall = std::expected<contract::Call, Failure>;
 [[nodiscard]] auto balanceOf(Target token, const core::Address& owner) -> PreparedCall;
 
 /** @brief Prepare allowance(address,address), in owner/spender order. */
-[[nodiscard]] auto allowance(
-    Target token, const core::Address& owner, const core::Address& spender) -> PreparedCall;
+[[nodiscard]] auto allowance(Target token, const core::Address& owner, const core::Address& spender)
+    -> PreparedCall;
 
 /** @brief Prepare transfer(address,uint256); amount is raw token units, not display units. */
 [[nodiscard]] auto transfer(
-    Target token, const core::Address& recipient, const core::UInt256& amount) -> PreparedCall;
+    Target token,
+    const core::Address& recipient,
+    const core::UInt256& amount) -> PreparedCall;
 
 /**
  * @brief Prepare approve(address,uint256) with an exact allowance.
  * @note Does not read current allowance, decide authorization, mitigate allowance
  * races or submit. Caller must explicitly evaluate and approve the intended change.
  */
-[[nodiscard]] auto approve(
-    Target token, const core::Address& spender, const core::UInt256& amount) -> PreparedCall;
+[[nodiscard]] auto approve(Target token, const core::Address& spender, const core::UInt256& amount)
+    -> PreparedCall;
 
 /** @brief Prepare transferFrom(address,address,uint256) in owner/recipient/amount order. */
 [[nodiscard]] auto transferFrom(

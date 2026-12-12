@@ -34,7 +34,9 @@ using core::Hash256;
 using core::UInt256;
 
 constexpr std::array headerFields{
-    std::string_view{"number"}, std::string_view{"hash"}, std::string_view{"parentHash"}};
+    std::string_view{"number"},
+    std::string_view{"hash"},
+    std::string_view{"parentHash"}};
 
 constexpr std::array logFields{
     codec::ProjectionField{"blockNumber", codec::ProjectionKind::String},
@@ -155,8 +157,7 @@ BlockReadSession::BlockReadSession(
 {
 }
 
-auto BlockReadSession::dispatch(
-    std::string_view method, std::string_view params, ReadPhase next)
+auto BlockReadSession::dispatch(std::string_view method, std::string_view params, ReadPhase next)
     -> std::expected<void, ReadFailure>
 {
     m_phase = ReadPhase::Failed;
@@ -205,14 +206,14 @@ auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, Rea
     const auto controls = [this]() -> std::optional<ReadFailure> {
         const auto cause = m_options.cancellation.stop_requested()
                                ? std::optional{transport::Error::Cancelled}
-                               : transport::Clock::now() >= m_options.deadline
-                                     ? std::optional{transport::Error::DeadlineExceeded}
-                                     : std::nullopt;
+                           : transport::Clock::now() >= m_options.deadline
+                               ? std::optional{transport::Error::DeadlineExceeded}
+                               : std::nullopt;
         if (!cause) {
             return std::nullopt;
         }
-        return ReadFailure{client::Failure{
-            .cause = *cause, .delivery = transport::Delivery::ReplyReceived}};
+        return ReadFailure{
+            client::Failure{.cause = *cause, .delivery = transport::Delivery::ReplyReceived}};
     };
     if (const auto stopped = controls()) {
         return std::unexpected{*stopped};
@@ -235,8 +236,10 @@ auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, Rea
         if (*chain != m_chain) {
             return std::unexpected{ReadFailure{ReadError::ChainMismatch}};
         }
-        return send("eth_getBlockByHash", "[\"" + m_blockHash.toHex() + "\",false]",
-                    ReadPhase::HeaderPending);
+        return send(
+            "eth_getBlockByHash",
+            "[\"" + m_blockHash.toHex() + "\",false]",
+            ReadPhase::HeaderPending);
     }
     case ReadPhase::HeaderPending: {
         const auto header = decodeHeader(m_chain, success);
@@ -247,8 +250,10 @@ auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, Rea
             return std::unexpected{ReadFailure{ReadError::UnexpectedHeader}};
         }
         m_header = *header;
-        return send("eth_getLogs", "[{\"blockHash\":\"" + m_blockHash.toHex() + "\"}]",
-                    ReadPhase::LogsPending);
+        return send(
+            "eth_getLogs",
+            "[{\"blockHash\":\"" + m_blockHash.toHex() + "\"}]",
+            ReadPhase::LogsPending);
     }
     case ReadPhase::LogsPending: {
         auto logs = decodeBlockLogs(m_header->position, success);

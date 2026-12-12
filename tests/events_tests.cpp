@@ -326,8 +326,9 @@ int recovery()
         !failed(cursor->planRecovery(12, invalidTail), CursorError::ConflictingHeader) ||
         !failed(cursor->planRecovery(12, entirelyDifferent), CursorError::HistoryUnavailable) ||
         !failed(cursor->planRecovery(9, {}), CursorError::HistoryUnavailable) ||
-        !failed(cursor->planRecovery(12, std::span{replacementPath}.first(2)),
-                CursorError::RecoveryPathIncomplete) ||
+        !failed(
+            cursor->planRecovery(12, std::span{replacementPath}.first(2)),
+            CursorError::RecoveryPathIncomplete) ||
         cursor->tip() != tip || cursor->failure() != CursorError::RecoveryRequired) {
         return 53;
     }
@@ -373,8 +374,8 @@ int checkpoint()
     const auto anchor = header(10, 100, 99);
     const auto next = header(11, 101, 100);
     const auto last = header(12, 102, 101);
-    const std::array logs{LogPosition{next.position, hash(1), 0},
-                          LogPosition{next.position, hash(2), 4}};
+    const std::array logs{
+        LogPosition{next.position, hash(1), 0}, LogPosition{next.position, hash(2), 4}};
     auto cursor = BlockLogCursor::start(anchor, {});
     if (!cursor || cursor->observe(next, logs) != Observation::Advanced ||
         cursor->observe(last, {}) != Observation::Advanced) {
@@ -450,8 +451,7 @@ int checkpoint()
         return 71;
     }
     auto moved = std::move(*restored);
-    if (!failed(restored->checkpoint(), CursorError::RecoveryRequired) ||
-        !moved.checkpoint()) {
+    if (!failed(restored->checkpoint(), CursorError::RecoveryRequired) || !moved.checkpoint()) {
         return 72;
     }
 
@@ -492,8 +492,7 @@ using onchain::evm::events::CommitOutcome;
 using onchain::evm::events::ReplayCommitter;
 using onchain::evm::events::ReplayFailure;
 
-bool sameCheckpoint(
-    std::span<const CheckpointBlock> left, std::span<const CheckpointBlock> right)
+bool sameCheckpoint(std::span<const CheckpointBlock> left, std::span<const CheckpointBlock> right)
 {
     if (left.size() != right.size()) {
         return false;
@@ -547,12 +546,10 @@ public:
                 stagedEffects.push_back(replacement.back().header);
             } else {
                 const auto height = replacement.back().header.position.number;
-                while (!stagedEffects.empty() &&
-                       stagedEffects.back().position.number > height) {
+                while (!stagedEffects.empty() && stagedEffects.back().position.number > height) {
                     stagedEffects.pop_back();
                 }
-                if (stagedEffects.empty() ||
-                    stagedEffects.back() != replacement.back().header) {
+                if (stagedEffects.empty() || stagedEffects.back() != replacement.back().header) {
                     return CommitOutcome::NotCommitted;
                 }
             }
@@ -634,8 +631,8 @@ int atomicReplay()
     // Simulate losing the acknowledgement after the atomic transaction committed.
     store.nextOutcome = CommitOutcome::Unknown;
     store.commitOnUnknown = true;
-    if (!commitFailed(replay.apply(last, {}), CommitError::Unknown) ||
-        !replay.requiresReload() || replay.tip() != replacement || store.effects.back() != last ||
+    if (!commitFailed(replay.apply(last, {}), CommitError::Unknown) || !replay.requiresReload() ||
+        replay.tip() != replacement || store.effects.back() != last ||
         store.blocks.back().header != last || store.calls != 7 ||
         !commitFailed(replay.apply(last, {}), CommitError::ReloadRequired) ||
         !commitFailed(replay.recover(11, current), CommitError::ReloadRequired) ||
@@ -683,9 +680,8 @@ int atomicReplay()
     }
     bounded.interrupt();
     const std::array oldest{windowStore.blocks.front().header};
-    if (bounded.recover(12, oldest) != maximumBlockHistory - 1 ||
-        windowStore.effects.size() != 3 || windowStore.effects.front() != anchor ||
-        windowStore.blocks.size() != 1) {
+    if (bounded.recover(12, oldest) != maximumBlockHistory - 1 || windowStore.effects.size() != 3 ||
+        windowStore.effects.front() != anchor || windowStore.blocks.size() != 1) {
         return 95;
     }
     windowStore.nextOutcome = static_cast<CommitOutcome>(99);
@@ -710,8 +706,7 @@ int checkpointEncoding()
     const auto second = header(0x103, 0x22, 0x21);
     const auto max = std::numeric_limits<std::uint64_t>::max();
     const std::array blocks{
-        CheckpointBlock{first, {{first.position, hash(0x33), max}}},
-        CheckpointBlock{second, {}}};
+        CheckpointBlock{first, {{first.position, hash(0x33), max}}}, CheckpointBlock{second, {}}};
     const auto encoded = encodeCheckpoint(selectedChain, stream, blocks);
     // Independent v1 golden fixture: explicit offsets and exact big-endian bytes.
     std::array<std::uint8_t, 258> expected{};
@@ -765,27 +760,31 @@ int checkpointEncoding()
     };
     if (!invalid(decodeCheckpoint(chain(0), stream, expected), CursorError::InvalidChain) ||
         !invalid(decodeCheckpoint(chain(2), stream, expected), CursorError::ChainMismatch) ||
-        !invalid(decodeCheckpoint(selectedChain, hash(0x43), expected),
-                 CheckpointEncodingError::StreamMismatch) ||
+        !invalid(
+            decodeCheckpoint(selectedChain, hash(0x43), expected),
+            CheckpointEncodingError::StreamMismatch) ||
         !invalid(encodeCheckpoint(selectedChain, stream, {}), CursorError::InvalidCheckpoint) ||
         !invalid(encodeCheckpoint(chain(2), stream, blocks), CursorError::ChainMismatch)) {
         return 105;
     }
     for (std::size_t size{}; size < expected.size(); ++size) {
-        if (!invalid(decodeCheckpoint(selectedChain, stream, std::span{expected}.first(size)),
-                     CheckpointEncodingError::InvalidSize)) {
+        if (!invalid(
+                decodeCheckpoint(selectedChain, stream, std::span{expected}.first(size)),
+                CheckpointEncodingError::InvalidSize)) {
             return 106;
         }
     }
     auto bad = expected;
     bad[0] = 0;
-    if (!invalid(decodeCheckpoint(selectedChain, stream, bad), CheckpointEncodingError::InvalidHeader)) {
+    if (!invalid(
+            decodeCheckpoint(selectedChain, stream, bad), CheckpointEncodingError::InvalidHeader)) {
         return 107;
     }
     bad = expected;
     bad[4] = 2;
-    if (!invalid(decodeCheckpoint(selectedChain, stream, bad),
-                 CheckpointEncodingError::UnsupportedVersion)) {
+    if (!invalid(
+            decodeCheckpoint(selectedChain, stream, bad),
+            CheckpointEncodingError::UnsupportedVersion)) {
         return 108;
     }
     bad = expected;
@@ -806,13 +805,15 @@ int checkpointEncoding()
     }
     auto trailing = *encoded;
     trailing.push_back(0);
-    if (!invalid(decodeCheckpoint(selectedChain, stream, trailing),
-                 CheckpointEncodingError::TrailingBytes)) {
+    if (!invalid(
+            decodeCheckpoint(selectedChain, stream, trailing),
+            CheckpointEncodingError::TrailingBytes)) {
         return 112;
     }
     auto wrongLog = blocks;
     wrongLog.front().logs.front().block = second.position;
-    if (!invalid(encodeCheckpoint(selectedChain, stream, wrongLog), CursorError::InvalidLogPosition)) {
+    if (!invalid(
+            encodeCheckpoint(selectedChain, stream, wrongLog), CursorError::InvalidLogPosition)) {
         return 113;
     }
 
@@ -837,8 +838,8 @@ int checkpointEncoding()
         return 115;
     }
     full->push_back(0);
-    if (!invalid(decodeCheckpoint(selectedChain, stream, *full),
-                 CheckpointEncodingError::InvalidSize)) {
+    if (!invalid(
+            decodeCheckpoint(selectedChain, stream, *full), CheckpointEncodingError::InvalidSize)) {
         return 116;
     }
     return 0;

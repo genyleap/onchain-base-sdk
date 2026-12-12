@@ -227,8 +227,7 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
         false,
         {{R"({"jsonrpc":"2.0","id":"1","result":"0x01"})", first},
          cancel ? std::vector<std::string>{}
-                : std::vector<std::string>{
-                      second, R"({"jsonrpc":"2.0","id":"2","result":true})"}}};
+                : std::vector<std::string>{second, R"({"jsonrpc":"2.0","id":"2","result":true})"}}};
     std::optional<transport::SessionStatus> status{};
     std::optional<transport::Result> received{};
     auto session = transport::WssSession::create(
@@ -258,7 +257,8 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
     const auto receive = [&] {
         received.reset();
         if (!(*session)->receive(
-                options(), [&](transport::Result result) noexcept {
+                options(),
+                [&](transport::Result result) noexcept {
                     received.emplace(std::move(result));
                 }) ||
             !pumpSession(server, **session) || !received || !*received ||
@@ -274,7 +274,8 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
         !send(lifecycle.subscribe(R"(["newHeads"])")) || !receive() ||
         lifecycle.phase() != codec::SubscriptionPhase::Active || !receive() ||
         lifecycle.queued() != 1 ||
-        server.received != R"({"jsonrpc":"2.0","id":"1","method":"eth_subscribe","params":["newHeads"]})" ||
+        server.received !=
+            R"({"jsonrpc":"2.0","id":"1","method":"eth_subscribe","params":["newHeads"]})" ||
         !send(lifecycle.unsubscribe()) ||
         lifecycle.phase() != codec::SubscriptionPhase::UnsubscribePending) {
         return 20;
@@ -283,7 +284,8 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
         std::stop_source stop;
         received.reset();
         if (!(*session)->receive(
-                options(stop.get_token()), [&](transport::Result result) noexcept {
+                options(stop.get_token()),
+                [&](transport::Result result) noexcept {
                     received.emplace(std::move(result));
                 }) ||
             !stop.request_stop() || !pumpSession(server, **session) || !received || *received ||
@@ -302,7 +304,8 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
     }
     if (!receive() || lifecycle.queued() != 2 || !receive() ||
         lifecycle.phase() != codec::SubscriptionPhase::Closed || server.messages != 2 ||
-        server.received != R"({"jsonrpc":"2.0","id":"2","method":"eth_unsubscribe","params":["0x01"]})") {
+        server.received !=
+            R"({"jsonrpc":"2.0","id":"2","method":"eth_unsubscribe","params":["0x01"]})") {
         return 23;
     }
     const auto firstEvent = lifecycle.pop();

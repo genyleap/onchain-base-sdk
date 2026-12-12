@@ -1,0 +1,130 @@
+[
+  {
+    "type": "function",
+    "name": "transfer",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {"name": "to", "type": "address"},
+      {"name": "value", "type": "uint256"}
+    ],
+    "outputs": [{"name": "success", "type": "bool"}]
+  },
+  {
+    "type": "function",
+    "name": "balanceOfBatch",
+    "stateMutability": "view",
+    "inputs": [
+      {"name": "owners", "type": "address[]"},
+      {"name": "ids", "type": "uint256[]"}
+    ],
+    "outputs": [{"name": "balances", "type": "uint256[]"}]
+  },
+  {
+    "type": "function",
+    "name": "setPair",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {
+        "name": "pair",
+        "type": "tuple",
+        "components": [
+          {"name": "owner", "type": "address"},
+          {"name": "id", "type": "uint256"}
+        ]
+      }
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "setData",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {"name": "to", "type": "address"},
+      {"name": "data", "type": "bytes"}
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "setApprovalForAll",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {"name": "operator", "type": "address"},
+      {"name": "approved", "type": "bool"}
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "foo",
+    "stateMutability": "view",
+    "inputs": [{"name": "value", "type": "uint256"}],
+    "outputs": [{"type": "uint256"}]
+  },
+  {
+    "type": "function",
+    "name": "foo",
+    "stateMutability": "view",
+    "inputs": [{"name": "account", "type": "address"}],
+    "outputs": [{"type": "uint256"}]
+  },
+  {
+    "type": "function",
+    "name": "totalSupply",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [{"name": "supply", "type": "uint256"}]
+  },
+  {
+    "type": "function",
+    "name": "setSigned",
+    "stateMutability": "nonpayable",
+    "inputs": [{"name": "value", "type": "int128"}],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "setFixed",
+    "stateMutability": "nonpayable",
+    "inputs": [{"name": "value", "type": "bytes4"}],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "setCallback",
+    "stateMutability": "nonpayable",
+    "inputs": [{"name": "callback", "type": "function"}],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "setFixedArray",
+    "stateMutability": "nonpayable",
+    "inputs": [{"name": "values", "type": "uint256[2]"}],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "setText",
+    "stateMutability": "nonpayable",
+    "inputs": [{"name": "text", "type": "string"}],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "setNested",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {
+        "name": "groups",
+        "type": "tuple[][2]",
+        "components": [
+          {"name": "owner", "type": "address"},
+          {"name": "amount", "type": "uint256"}
+        ]
+      }
+    ],
+    "outputs": []
+  }
+]

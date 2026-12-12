@@ -80,14 +80,18 @@ auto getApproved(Target token, const core::UInt256& tokenId) -> PreparedCall
 }
 
 auto isApprovedForAll(
-    Target token, const core::Address& owner, const core::Address& operatorAddress) -> PreparedCall
+    Target token,
+    const core::Address& owner,
+    const core::Address& operatorAddress) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{operatorAddress}};
     return prepare(token, isApprovedForAllSelector, values);
 }
 
 auto transferFrom(
-    Target token, const core::Address& owner, const core::Address& recipient,
+    Target token,
+    const core::Address& owner,
+    const core::Address& recipient,
     const core::UInt256& tokenId) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId}};
@@ -95,7 +99,9 @@ auto transferFrom(
 }
 
 auto safeTransferFrom(
-    Target token, const core::Address& owner, const core::Address& recipient,
+    Target token,
+    const core::Address& owner,
+    const core::Address& recipient,
     const core::UInt256& tokenId) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId}};
@@ -103,14 +109,19 @@ auto safeTransferFrom(
 }
 
 auto safeTransferFrom(
-    Target token, const core::Address& owner, const core::Address& recipient,
-    const core::UInt256& tokenId, std::span<const std::uint8_t> data) -> PreparedCall
+    Target token,
+    const core::Address& owner,
+    const core::Address& recipient,
+    const core::UInt256& tokenId,
+    std::span<const std::uint8_t> data) -> PreparedCall
 {
     if (data.size() > abi::maximumEncodedSize) {
         return std::unexpected{Failure{abi::Error::SizeLimit}};
     }
     const std::array values{
-        abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId},
+        abi::Value{owner},
+        abi::Value{recipient},
+        abi::Value{tokenId},
         abi::Value{abi::Bytes(data.begin(), data.end())}};
     return prepare(token, safeTransferFromDataSelector, values);
 }
@@ -145,8 +156,7 @@ auto tokenUri(Target token, const core::UInt256& tokenId) -> PreparedCall
     return prepare(token, tokenUriSelector, values);
 }
 
-auto supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceId)
-    -> PreparedCall
+auto supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceId) -> PreparedCall
 {
     const std::array schema{abi::ScalarType{abi::ScalarKind::FixedBytes, 4}};
     const abi::ScalarValues values{abi::Bytes{interfaceId.begin(), interfaceId.end()}};
@@ -161,8 +171,7 @@ auto supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceI
     return std::move(*call);
 }
 
-auto decodeAmount(std::span<const std::uint8_t> bytes)
-    -> std::expected<core::UInt256, abi::Error>
+auto decodeAmount(std::span<const std::uint8_t> bytes) -> std::expected<core::UInt256, abi::Error>
 {
     auto result = decodeScalar(bytes, abi::Type::UInt256);
     if (!result) {
@@ -171,8 +180,7 @@ auto decodeAmount(std::span<const std::uint8_t> bytes)
     return std::get<core::UInt256>(*result);
 }
 
-auto decodeAddress(std::span<const std::uint8_t> bytes)
-    -> std::expected<core::Address, abi::Error>
+auto decodeAddress(std::span<const std::uint8_t> bytes) -> std::expected<core::Address, abi::Error>
 {
     auto result = decodeScalar(bytes, abi::Type::Address);
     if (!result) {

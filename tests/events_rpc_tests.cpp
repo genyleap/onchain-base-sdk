@@ -45,8 +45,9 @@ auto chain() -> UInt256
 
 auto header(std::string_view number, Hash256 block, Hash256 parent) -> codec::Success
 {
-    return {R"({"number":")" + std::string{number} + R"(","hash":")" + block.toHex() +
-            R"(","parentHash":")" + parent.toHex() + R"("})"};
+    return {
+        R"({"number":")" + std::string{number} + R"(","hash":")" + block.toHex() +
+        R"(","parentHash":")" + parent.toHex() + R"("})"};
 }
 
 auto log(
@@ -56,10 +57,11 @@ auto log(
     std::string_view index,
     std::string_view removed = "false") -> codec::Success
 {
-    return {R"({"blockNumber":")" + std::string{number} + R"(","blockHash":")" +
-            block.toHex() + R"(","transactionHash":")" + transaction.toHex() +
-            R"(","logIndex":")" + std::string{index} + R"(","removed":)" +
-            std::string{removed} + R"(,"data":"0x","topics":[]})"};
+    return {
+        R"({"blockNumber":")" + std::string{number} + R"(","blockHash":")" + block.toHex() +
+        R"(","transactionHash":")" + transaction.toHex() + R"(","logIndex":")" +
+        std::string{index} + R"(","removed":)" + std::string{removed} +
+        R"(,"data":"0x","topics":[]})"};
 }
 
 template <typename T, typename E>
@@ -76,7 +78,8 @@ int decode()
         block->position.hash != hash(2) || block->parentHash != hash(1)) {
         return 1;
     }
-    const auto observed = rpc::decodeLog(chain(), log("0xffffffffffffffff", hash(2), hash(3), "0x0"));
+    const auto observed =
+        rpc::decodeLog(chain(), log("0xffffffffffffffff", hash(2), hash(3), "0x0"));
     const auto removed =
         rpc::decodeLog(chain(), log("0xffffffffffffffff", hash(2), hash(3), "0x0", "true"));
     if (!observed || observed->removed || observed->position.block != block->position ||
@@ -100,23 +103,29 @@ int invalid()
     const events::BlockPosition block{chain(), 1, hash(2)};
     for (const std::string_view quantity :
          {"0x", "0x00", "0x01", "1", "0X1", "0x-1", "0x+1", "0xg", "0x10000000000000000"}) {
-        if (!fails(rpc::decodeHeader(chain(), header(quantity, hash(2), hash(1))),
-                   rpc::Error::InvalidHeader) ||
-            !fails(rpc::decodeLog(chain(), log("0x1", hash(2), hash(3), quantity)),
-                   rpc::Error::InvalidLog)) {
+        if (!fails(
+                rpc::decodeHeader(chain(), header(quantity, hash(2), hash(1))),
+                rpc::Error::InvalidHeader) ||
+            !fails(
+                rpc::decodeLog(chain(), log("0x1", hash(2), hash(3), quantity)),
+                rpc::Error::InvalidLog)) {
             return 4;
         }
     }
-    if (!fails(rpc::decodeHeader(UInt256{}, header("0x1", hash(2), hash(1))),
-               rpc::Error::InvalidChain) ||
-        !fails(rpc::decodeLog(UInt256{}, log("0x1", hash(2), hash(3), "0x0")),
-               rpc::Error::InvalidChain) ||
+    if (!fails(
+            rpc::decodeHeader(UInt256{}, header("0x1", hash(2), hash(1))),
+            rpc::Error::InvalidChain) ||
+        !fails(
+            rpc::decodeLog(UInt256{}, log("0x1", hash(2), hash(3), "0x0")),
+            rpc::Error::InvalidChain) ||
         !fails(rpc::decodeBlockLogs({UInt256{}, 1, hash(2)}, {"[]"}), rpc::Error::InvalidChain) ||
         !fails(rpc::decodeHeader(chain(), {"null"}), codec::Error::InvalidResult) ||
-        !fails(rpc::decodeHeader(chain(), {R"({"number":"0x1","hash":"0x00","parentHash":"0x00"})"}),
-               rpc::Error::InvalidHeader) ||
-        !fails(rpc::decodeLog(chain(), log("0x1", hash(2), hash(3), "0x0", "\"false\"")),
-               codec::Error::InvalidResult) ||
+        !fails(
+            rpc::decodeHeader(chain(), {R"({"number":"0x1","hash":"0x00","parentHash":"0x00"})"}),
+            rpc::Error::InvalidHeader) ||
+        !fails(
+            rpc::decodeLog(chain(), log("0x1", hash(2), hash(3), "0x0", "\"false\"")),
+            codec::Error::InvalidResult) ||
         !fails(rpc::decodeLog(chain(), {R"({"blockNumber":null})"}), codec::Error::InvalidResult)) {
         return 5;
     }
@@ -134,7 +143,8 @@ int invalid()
         !fails(rpc::decodeBlockLogs(block, batch(good)), rpc::Error::LogOrder) ||
         !fails(rpc::decodeBlockLogs(block, batch(earlier)), rpc::Error::LogOrder) ||
         !fails(rpc::decodeBlockLogs(block, batch({"null"})), codec::Error::InvalidResult) ||
-        !fails(rpc::decodeBlockLogs(block, batch({R"({"x":1,"x":2})"})), codec::Error::DuplicateKey)) {
+        !fails(
+            rpc::decodeBlockLogs(block, batch({R"({"x":1,"x":2})"})), codec::Error::DuplicateKey)) {
         return 6;
     }
     // A complete JSON array is still subject to the codec's stricter node budget.
@@ -205,8 +215,7 @@ int reconnect()
     const auto oldLog = log("0x2", hash(3), hash(6), "0x0");
     const auto oldLogs = rpc::decodeBlockLogs(old->position, {"[" + oldLog.json + "]"});
     auto cursor = events::BlockLogCursor::start(*anchor, {});
-    if (!oldLogs || !cursor ||
-        cursor->observe(*old, *oldLogs) != events::Observation::Advanced) {
+    if (!oldLogs || !cursor || cursor->observe(*old, *oldLogs) != events::Observation::Advanced) {
         return 41;
     }
 
@@ -242,8 +251,8 @@ int reconnect()
     }
     const auto hintHeader = rpc::decodeHeader(chain(), hint->result);
     // Notifications are hints only, never complete block batches.
-    if (!hintHeader || *hintHeader != *latest ||
-        cursor->observe(*hintHeader, {}) || cursor->tip() != *old) {
+    if (!hintHeader || *hintHeader != *latest || cursor->observe(*hintHeader, {}) ||
+        cursor->tip() != *old) {
         return 47;
     }
 
@@ -320,8 +329,9 @@ auto response(std::uint64_t id, std::string_view value) -> std::string
 
 auto controls(std::stop_token cancellation = {}) -> transport::Options
 {
-    return {.deadline = transport::Clock::now() + std::chrono::seconds{30},
-            .cancellation = cancellation};
+    return {
+        .deadline = transport::Clock::now() + std::chrono::seconds{30},
+        .cancellation = cancellation};
 }
 
 bool pending(const std::expected<std::optional<rpc::BlockBatch>, rpc::ReadFailure>& result)
@@ -339,9 +349,8 @@ int read()
     if (!pending(session.advance()) || !pending(session.advance()) ||
         session.phase() != rpc::ReadPhase::ChainPending || io.requests.size() != 1 ||
         !io.finish(response(1, R"("0x1")")) || !pending(session.advance()) ||
-        session.phase() != rpc::ReadPhase::HeaderPending ||
-        !io.finish(response(2, block.json)) || !pending(session.advance()) ||
-        session.phase() != rpc::ReadPhase::LogsPending ||
+        session.phase() != rpc::ReadPhase::HeaderPending || !io.finish(response(2, block.json)) ||
+        !pending(session.advance()) || session.phase() != rpc::ReadPhase::LogsPending ||
         !io.finish(response(3, "[" + event.json + "]")) || !pending(session.advance()) ||
         session.phase() != rpc::ReadPhase::CanonicalPending ||
         !io.finish(response(4, block.json))) {
@@ -358,12 +367,14 @@ int read()
         return codec::encodeRequest({id}, method, params);
     };
     const auto chainRequest = request(1, "eth_chainId", "[]");
-    const auto blockRequest = request(2, "eth_getBlockByHash", "[\"" + hash(2).toHex() + "\",false]");
-    const auto logsRequest = request(3, "eth_getLogs", "[{\"blockHash\":\"" + hash(2).toHex() + "\"}]");
+    const auto blockRequest =
+        request(2, "eth_getBlockByHash", "[\"" + hash(2).toHex() + "\",false]");
+    const auto logsRequest =
+        request(3, "eth_getLogs", "[{\"blockHash\":\"" + hash(2).toHex() + "\"}]");
     const auto canonicalRequest = request(4, "eth_getBlockByNumber", R"(["0xa",false])");
     if (!chainRequest || !blockRequest || !logsRequest || !canonicalRequest ||
-        io.requests != std::vector<std::string>{*chainRequest, *blockRequest, *logsRequest,
-                                                *canonicalRequest}) {
+        io.requests != std::vector<std::string>{
+                           *chainRequest, *blockRequest, *logsRequest, *canonicalRequest}) {
         return 22;
     }
     return 0;
@@ -382,14 +393,13 @@ int readFailures()
         }
         auto result = session.advance();
         if (!wrongChain) {
-            if (!pending(result) ||
-                !io.finish(response(2, header("0x1", hash(9), hash(1)).json))) {
+            if (!pending(result) || !io.finish(response(2, header("0x1", hash(9), hash(1)).json))) {
                 return 24;
             }
             result = session.advance();
         }
-        const auto error = wrongChain ? rpc::ReadError::ChainMismatch
-                                      : rpc::ReadError::UnexpectedHeader;
+        const auto error =
+            wrongChain ? rpc::ReadError::ChainMismatch : rpc::ReadError::UnexpectedHeader;
         if (result || std::get_if<rpc::ReadError>(&result.error()) == nullptr ||
             std::get<rpc::ReadError>(result.error()) != error ||
             session.phase() != rpc::ReadPhase::Failed || session.advance() ||
@@ -473,7 +483,8 @@ int readFailures()
         client::Client endpoint{io};
         rpc::BlockReadSession session{endpoint, chain(), hash(2), controls()};
         if (!pending(session.advance()) ||
-            !io.finish(R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"unsupported"}})")) {
+            !io.finish(
+                R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"unsupported"}})")) {
             return 34;
         }
         const auto result = session.advance();

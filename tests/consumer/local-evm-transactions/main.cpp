@@ -58,12 +58,12 @@ auto controls() -> transport::Options
     return {.deadline = transport::Clock::now() + std::chrono::seconds{20}};
 }
 
-auto query(rpc::Client& client, Bridge& bridge, std::string_view method,
-           std::string_view params) -> codec::Success
+auto query(rpc::Client& client, Bridge& bridge, std::string_view method, std::string_view params)
+    -> codec::Success
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    const auto accepted = client.submit(
-        method, params, controls(), [reply](rpc::Result result) noexcept {
+    const auto accepted =
+        client.submit(method, params, controls(), [reply](rpc::Result result) noexcept {
             reply->emplace(std::move(result));
         });
     require(accepted.has_value(), "RPC dispatch failed");
@@ -132,15 +132,19 @@ private:
     unsigned m_calls{};
 };
 
-void blockedDuplicate(rpc::Client& client, const signing::SignedTransaction& signedTx,
-                      signing::AttemptJournal& store, const signing::BlockObservation& approval)
+void blockedDuplicate(
+    rpc::Client& client,
+    const signing::SignedTransaction& signedTx,
+    signing::AttemptJournal& store,
+    const signing::BlockObservation& approval)
 {
     signing::SubmissionTracker duplicate{signedTx};
     lifecycle::JournaledSubmissionSession retry{client, duplicate, store, controls()};
     const auto result = retry.advance(approval, signing::SubmissionDecision::Authorize);
     const auto* error = result ? nullptr : std::get_if<signing::JournalError>(&result.error());
-    require(error && *error == signing::JournalError::AlreadyReserved &&
-        duplicate.state() == signing::SubmissionState::Ready,
+    require(
+        error && *error == signing::JournalError::AlreadyReserved &&
+            duplicate.state() == signing::SubmissionState::Ready,
         "Duplicate attempt was not blocked by journal");
 }
 
@@ -159,22 +163,30 @@ int run(std::string_view path, bool unknown)
     const crypto::EthashKeccak keccak;
     const crypto::Secp256k1Recovery recovery;
     const tx::Fields fields{
-        .chainId = *chain, .nonce = 0, .maxPriorityFeePerGas = *priority,
-        .maxFeePerGas = *fee, .gasLimit = 100000, .destination = *destination, .calldata = input};
+        .chainId = *chain,
+        .nonce = 0,
+        .maxPriorityFeePerGas = *priority,
+        .maxFeePerGas = *fee,
+        .gasLimit = 100000,
+        .destination = *destination,
+        .calldata = input};
     const auto prepared = signing::PreparedTransaction::capture(*chain, fields, *sender, keccak);
     require(prepared.has_value(), "Prepare failed");
     auto simulation = lifecycle::SimulationSession::create(client, *prepared, initial, controls());
     require(simulation.has_value(), "Simulation creation failed");
     const auto simulated = drive(**simulation, bridge);
-    require(simulated && *simulated && std::ranges::equal((**simulated).output, input) &&
-        (**simulated).evidence.prepared().sameCapture(*prepared), "Simulation failed");
+    require(
+        simulated && *simulated && std::ranges::equal((**simulated).output, input) &&
+            (**simulated).evidence.prepared().sameCapture(*prepared),
+        "Simulation failed");
     const auto current = latest(client, bridge, *chain);
     require(current == initial, "Approval block changed");
     const auto approved = signing::ApprovedTransaction::approve(
         *prepared, (**simulated).evidence, current, signing::ApprovalDecision::Approve);
     require(approved.has_value(), "Approval failed");
     ExternalTestSigner signer;
-    const auto verified = signing::VerifiedSignature::request(*approved, current, signer, keccak, recovery);
+    const auto verified =
+        signing::VerifiedSignature::request(*approved, current, signer, keccak, recovery);
     require(verified && signer.calls() == 1, "Signature recovery failed");
     const auto signedTx = signing::SignedTransaction::assemble(*verified, keccak);
     require(signedTx.has_value(), "Signed envelope failed");
@@ -187,17 +199,20 @@ int run(std::string_view path, bool unknown)
         lifecycle::JournaledSubmissionSession session{client, tracker, **opened, controls()};
         bool completed{};
         for (unsigned step{}; step < 8; ++step) {
-            const auto result = session.advance(dispatchBlock, signing::SubmissionDecision::Authorize);
+            const auto result =
+                session.advance(dispatchBlock, signing::SubmissionDecision::Authorize);
             if (!result) {
-                require(unknown && tracker.state() == signing::SubmissionState::Unknown,
-                        "Unexpected submission failure");
+                require(
+                    unknown && tracker.state() == signing::SubmissionState::Unknown,
+                    "Unexpected submission failure");
                 completed = true;
                 break;
             }
             if (*result) {
-                require(!unknown && (**result).value == signedTx->hash().value &&
+                require(
+                    !unknown && (**result).value == signedTx->hash().value &&
                         tracker.state() == signing::SubmissionState::Acknowledged,
-                        "Unexpected acknowledgement");
+                    "Unexpected acknowledgement");
                 completed = true;
                 break;
             }
@@ -210,9 +225,10 @@ int run(std::string_view path, bool unknown)
     auto reopened = journal::FileJournal::open(path, keccak);
     require(reopened.has_value(), "Journal reopen failed");
     const auto record = (*reopened)->load(*chain, *sender, 0);
-    require(record && *record &&
+    require(
+        record && *record &&
             (**record).identity() == signing::RecoveryRecord::capture(*signedTx).identity(),
-            "Reserved identity missing or changed");
+        "Reserved identity missing or changed");
     blockedDuplicate(client, *signedTx, **reopened, current);
 
     const auto mined = exchange("MINE");
@@ -220,37 +236,48 @@ int run(std::string_view path, bool unknown)
     const auto includedBlock = latest(client, bridge, *chain);
     lifecycle::RecoveryObservationSession restart{client, **record, includedBlock, controls()};
     const auto observed = drive(restart, bridge);
-    require(observed && *observed && (**observed).receipt &&
+    require(
+        observed && *observed && (**observed).receipt &&
             (**observed).receipt->outcome == signing::ReceiptOutcome::Succeeded &&
-            (**observed).receipt->block == includedBlock &&
-            (**observed).accountNonce == 1, "Receipt/nonce observation failed");
+            (**observed).receipt->block == includedBlock && (**observed).accountNonce == 1,
+        "Receipt/nonce observation failed");
     const auto assessment = lifecycle::applyReconciliation(tracker, **observed);
-    require(assessment && assessment->state == signing::SubmissionState::IncludedSuccess &&
+    require(
+        assessment && assessment->state == signing::SubmissionState::IncludedSuccess &&
             assessment->nonceRelation == lifecycle::NonceRelation::AboveTransaction,
-            "Inclusion reconciliation failed");
+        "Inclusion reconciliation failed");
 
     const auto reorg = exchange("REORG");
     require(reorg && *reorg == "OK", "Reorg failed");
     const auto replacement = latest(client, bridge, *chain);
-    require(replacement.number == includedBlock.number && replacement.hash != includedBlock.hash,
-            "Replacement block identity invalid");
+    require(
+        replacement.number == includedBlock.number && replacement.hash != includedBlock.hash,
+        "Replacement block identity invalid");
     lifecycle::ReconciliationSession reconcile{client, *signedTx, replacement, controls()};
     const auto absent = drive(reconcile, bridge);
-    require(absent && *absent && !(**absent).receipt && (**absent).accountNonce == 0,
-            "Missing receipt and restored nonce not observed");
+    require(
+        absent && *absent && !(**absent).receipt && (**absent).accountNonce == 0,
+        "Missing receipt and restored nonce not observed");
     const auto withoutReplacement = lifecycle::applyReconciliation(tracker, **absent);
-    require(withoutReplacement &&
+    require(
+        withoutReplacement &&
             withoutReplacement->state == signing::SubmissionState::IncludedSuccess,
-            "Absent receipt improperly cleared inclusion");
+        "Absent receipt improperly cleared inclusion");
     const auto rolledBack = lifecycle::applyReconciliation(tracker, **absent, replacement);
-    require(rolledBack && rolledBack->state == signing::SubmissionState::Reorged &&
+    require(
+        rolledBack && rolledBack->state == signing::SubmissionState::Reorged &&
             rolledBack->nonceRelation == lifecycle::NonceRelation::EqualToTransaction &&
-            !tracker.receipt(), "Reorg reconciliation failed");
+            !tracker.receipt(),
+        "Reorg reconciliation failed");
     blockedDuplicate(client, *signedTx, **reopened, current);
-    std::println(stderr,
+    std::println(
+        stderr,
         "local transaction mode={} digest={} hash={} included={} replacement={} nonce=1->0 duplicate=blocked",
-        unknown ? "unknown" : "acknowledged", prepared->signingDigest().value.toHex(),
-        signedTx->hash().value.toHex(), includedBlock.hash.toHex(), replacement.hash.toHex());
+        unknown ? "unknown" : "acknowledged",
+        prepared->signingDigest().value.toHex(),
+        signedTx->hash().value.toHex(),
+        includedBlock.hash.toHex(),
+        replacement.hash.toHex());
     return 0;
 }
 

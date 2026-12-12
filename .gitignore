@@ -6,3 +6,7 @@
 /CMakeUserPresets.json
 *.pem
 *.key
+
+# Python developer tooling and tests
+__pycache__/
+*.py[cod]

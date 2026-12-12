@@ -557,6 +557,9 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfigVersion.cmake"
     DESTINATION "${packageDirectory}"
 )
+install(PROGRAMS tools/abi_codegen.py
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/OnchainBaseSdk/tools"
+)
 
 option(ONCHAIN_ENABLE_SANITIZERS "Enable address and undefined behavior diagnostics" OFF)
 if(ONCHAIN_ENABLE_SANITIZERS)
@@ -619,6 +622,53 @@ if(ONCHAIN_ENABLE_SANITIZERS)
 endif()
 
 if(BUILD_TESTING)
+    find_package(Python3 3.10 COMPONENTS Interpreter REQUIRED)
+    set(ONCHAIN_ABI_CODEGEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/abi-codegen")
+    set(ONCHAIN_ABI_CODEGEN_INTERFACE "${ONCHAIN_ABI_CODEGEN_DIR}/sample.cppm")
+    set(ONCHAIN_ABI_CODEGEN_IMPLEMENTATION "${ONCHAIN_ABI_CODEGEN_DIR}/sample.cpp")
+    add_custom_command(
+        OUTPUT "${ONCHAIN_ABI_CODEGEN_INTERFACE}" "${ONCHAIN_ABI_CODEGEN_IMPLEMENTATION}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${ONCHAIN_ABI_CODEGEN_DIR}"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/abi_codegen.py"
+            --input "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/generated_sample_abi.json"
+            --module-name onchain.generated.sample
+            --output-dir "${ONCHAIN_ABI_CODEGEN_DIR}"
+            --stem sample
+        DEPENDS
+            tools/abi_codegen.py
+            tests/fixtures/generated_sample_abi.json
+        VERBATIM)
+
+    add_library(onchain_codegen_sample STATIC)
+    target_compile_features(onchain_codegen_sample PUBLIC cxx_std_26)
+    set_target_properties(onchain_codegen_sample PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON)
+    target_sources(onchain_codegen_sample
+        PUBLIC FILE_SET CXX_MODULES BASE_DIRS "${ONCHAIN_ABI_CODEGEN_DIR}"
+        FILES "${ONCHAIN_ABI_CODEGEN_INTERFACE}"
+        PRIVATE "${ONCHAIN_ABI_CODEGEN_IMPLEMENTATION}")
+    target_link_libraries(onchain_codegen_sample PUBLIC
+        OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi
+        OnchainBaseSdk::AbiAggregate)
+    target_compile_options(onchain_codegen_sample PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+    add_executable(onchain_codegen_tests tests/abi_codegen_tests.cpp)
+    target_link_libraries(onchain_codegen_tests PRIVATE onchain_codegen_sample)
+    set_target_properties(onchain_codegen_tests PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_codegen_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_codegen_sample PRIVATE -fsanitize=address,undefined
+            -fno-omit-frame-pointer)
+        target_link_options(onchain_codegen_sample INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_codegen_tests PRIVATE -fsanitize=address,undefined
+            -fno-omit-frame-pointer)
+    endif()
+    add_test(NAME abi.codegen.generated COMMAND onchain_codegen_tests)
+    add_test(NAME abi.codegen.parser
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_abi_codegen.py")
+
     add_executable(onchain_erc20_tests tests/erc20_tests.cpp)
     target_link_libraries(onchain_erc20_tests PRIVATE OnchainBaseSdk::Erc20)
     set_target_properties(onchain_erc20_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
