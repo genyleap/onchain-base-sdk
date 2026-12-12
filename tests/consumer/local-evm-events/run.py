@@ -31,6 +31,36 @@ def emit(name, sender, data):
     return receipt
 
 
+def subscribe_and_emit(name, sender, data):
+    # Cast owns a real plain-WebSocket connection inside the isolated node namespace.
+    # The container-local timeout terminates the subscriber, not just its host-side pipe.
+    command = ["docker", "exec", "-t", name, "timeout", "-k", "1s", "8s", "cast", "logs",
+               "--subscribe", "--address", CONTRACT,
+               "--rpc-url", "ws://127.0.0.1:8545", "--no-proxy", "--rpc-timeout", "4",
+               "--color", "never"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True) as subscriber:
+        try:
+            # The actual matching live event is required; startup timing alone is not evidence.
+            time.sleep(1.0)
+            if subscriber.poll() is not None:
+                output, errors = subscriber.communicate(timeout=5)
+                raise RuntimeError(f"Subscriber exited before mining: {subscriber.returncode}: {output!r} {errors!r}")
+            receipt = emit(name, sender, data)
+            output, errors = subscriber.communicate(timeout=10)
+            require(subscriber.returncode == 124,
+                    f"Expected timed WebSocket client termination: {subscriber.returncode}: {errors}")
+            require(receipt["transactionHash"].lower() in output.lower()
+                    and receipt["blockHash"].lower() in output.lower(),
+                    f"Missing matching subscription log: {output!r} {errors!r}")
+            print(f"WebSocket subscription observed {receipt['transactionHash']}; client terminated")
+            return receipt
+        finally:
+            if subscriber.poll() is None:
+                subscriber.kill()
+                subscriber.communicate(timeout=5)
+
+
 def raw_hash(value):
     result = bytes.fromhex(value.removeprefix("0x"))
     require(len(result) == 32, "Invalid reference hash")
@@ -161,7 +191,7 @@ def serve(name, executable, database):
     anchor = block(name, "latest")
     snapshot = rpc(name, "evm_snapshot", [])
     accounts = rpc(name, "eth_accounts", [])
-    original = emit(name, accounts[0], "0x01")
+    original = subscribe_and_emit(name, accounts[0], "0x01")
     require(original["blockNumber"] == "0x2", "Unexpected first event height")
     store = DurableFixture(database, anchor, original, block(name, original["blockNumber"]))
     dropped = False
@@ -209,7 +239,7 @@ def serve(name, executable, database):
                                         [original["transactionHash"]]) is None,
                                     "Old receipt survived revert")
                             rpc(name, "evm_increaseTime", [60])
-                            replacement = emit(name, accounts[0], "0x02")
+                            replacement = subscribe_and_emit(name, accounts[0], "0x02")
                             require(replacement["blockNumber"] == original["blockNumber"]
                                     and replacement["blockHash"] != original["blockHash"],
                                     "Replacement branch must differ at same height")
