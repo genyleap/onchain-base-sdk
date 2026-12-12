@@ -7,6 +7,7 @@
     "build/**/generated/abi-codegen/*.cpp"
   ],
   "modules": {
+    "onchain.base.finality.rpc": ["onchain.core", "onchain.evm.events", "onchain.evm.events.rpc", "onchain.base.finality", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "onchain.base.finality": ["onchain.core", "onchain.evm.events"],
     "onchain.base.gas_price_oracle.rpc": ["onchain.core", "onchain.evm.contract", "onchain.base.gas_price_oracle", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "onchain.base.gas_price_oracle": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract"],
@@ -104,6 +105,8 @@
     ]
   },
   "targets": {
+    "onchain_base_finality_rpc": ["onchain_base_finality", "onchain_events_rpc", "onchain_events", "onchain_core", "onchain_rpc_client", "onchain_rpc_codec", "onchain_transport"],
+    "onchain_base_finality_rpc_tests": ["onchain_base_finality_rpc", "onchain_base_finality", "onchain_events_rpc", "onchain_events", "onchain_core", "onchain_rpc_client", "onchain_rpc_codec", "onchain_transport"],
     "onchain_base_finality": ["onchain_core", "onchain_events"],
     "onchain_base_finality_tests": ["onchain_base_finality", "onchain_core", "onchain_events"],
     "onchain_base_oracle_rpc": ["onchain_base_oracle", "onchain_core", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_transport"],
@@ -353,6 +356,8 @@
     ]
   },
   "scanner_targets": {
+    "onchain_base_finality_rpc": "onchain.base.finality.rpc",
+    "onchain_base_finality_rpc_tests": "@base_finality_rpc_consumer",
     "onchain_base_finality": "onchain.base.finality",
     "onchain_base_finality_tests": "@base_finality_consumer",
     "onchain_base_oracle_rpc": "onchain.base.gas_price_oracle.rpc",
@@ -411,6 +416,7 @@
     "onchain_codegen_tests": "@codegen_consumer"
   },
   "consumer_imports": {
+    "@base_finality_rpc_consumer": ["onchain.core", "onchain.evm.events", "onchain.base.finality", "onchain.base.finality.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "@base_finality_consumer": ["onchain.core", "onchain.evm.events", "onchain.base.finality"],
     "@base_oracle_rpc_consumer": ["onchain.core", "onchain.evm.contract", "onchain.base.gas_price_oracle", "onchain.base.gas_price_oracle.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "@base_oracle_consumer": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract", "onchain.base.gas_price_oracle"],
@@ -554,6 +560,7 @@
     ]
   },
   "implementation_units": {
+    "onchain_base_finality_rpc": ["src/base/finality_rpc.cpp"],
     "onchain_base_finality": ["src/base/finality.cpp"],
     "onchain_base_oracle_rpc": ["src/base/oracle_rpc.cpp"],
     "onchain_base_oracle": ["src/base/gas_price_oracle.cpp"],
@@ -638,6 +645,8 @@
       "onchain_keccak_tests"
     ],
     "rpc": [
+      "onchain_base_finality_rpc",
+      "onchain_base_finality_rpc_tests",
       "onchain_base_oracle_rpc",
       "onchain_base_oracle_rpc_tests",
       "onchain_rpc_codec",
