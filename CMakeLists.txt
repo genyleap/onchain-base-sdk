@@ -407,6 +407,20 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_link_libraries(onchain_rpc_client PUBLIC OnchainBaseSdk::RpcCodec OnchainBaseSdk::Transport)
     target_compile_options(onchain_rpc_client PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+    add_library(onchain_base_oracle_rpc STATIC)
+    add_library(OnchainBaseSdk::BaseOracleRpc ALIAS onchain_base_oracle_rpc)
+    target_compile_features(onchain_base_oracle_rpc PUBLIC cxx_std_26)
+    set_target_properties(onchain_base_oracle_rpc PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME BaseOracleRpc)
+    target_sources(onchain_base_oracle_rpc
+        PUBLIC FILE_SET CXX_MODULES FILES src/base/oracle_rpc.cppm
+        PRIVATE src/base/oracle_rpc.cpp)
+    target_link_libraries(onchain_base_oracle_rpc PUBLIC OnchainBaseSdk::BaseOracle
+        OnchainBaseSdk::Core OnchainBaseSdk::Contract OnchainBaseSdk::RpcCodec
+        OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport)
+    target_compile_options(onchain_base_oracle_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
     add_library(onchain_events_rpc STATIC)
     add_library(OnchainBaseSdk::EventsRpc ALIAS onchain_events_rpc)
     target_compile_features(onchain_events_rpc PUBLIC cxx_std_26)
@@ -533,7 +547,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_base_oracle_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -636,6 +650,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_rpc_client INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_transaction_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_transaction_rpc INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_base_oracle_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_base_oracle_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_events_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_events_rpc INTERFACE -fsanitize=address,undefined)
     endif()
@@ -888,6 +904,17 @@ if(BUILD_TESTING)
         foreach(case IN ITEMS deferred failures controls lifecycle)
             add_test(NAME rpc.client.${case} COMMAND onchain_rpc_client_tests ${case})
         endforeach()
+        add_executable(onchain_base_oracle_rpc_tests tests/base_oracle_rpc_tests.cpp)
+        target_link_libraries(onchain_base_oracle_rpc_tests PRIVATE OnchainBaseSdk::BaseOracleRpc)
+        set_target_properties(onchain_base_oracle_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_base_oracle_rpc_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_base_oracle_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS reads failures cancellation)
+            add_test(NAME base.oracle.rpc.${case} COMMAND onchain_base_oracle_rpc_tests ${case})
+        endforeach()
+
         add_executable(onchain_events_rpc_tests tests/events_rpc_tests.cpp)
         target_link_libraries(onchain_events_rpc_tests PRIVATE OnchainBaseSdk::EventsRpc)
         set_target_properties(onchain_events_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
