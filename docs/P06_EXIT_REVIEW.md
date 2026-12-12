@@ -16,7 +16,7 @@ Decision: functional slices delivered and independently exercised. Preserve the 
 | Public chain read-only integration | 94b230e; ADR-0051; Base Sepolia chain 84532, parent 70600462 with 130 logs and provider-reported finalized tip 70600463 with 16 logs, exact header recheck, checkpoint restore, duplicate replay; offline/live 1/1 each |
 | Regression and installed packaging | Full enabled network/crypto SDK ASan/UBSan 91/91 (detect_leaks=0), normal network 89/89, installed consumers and actual/negative graph PASS; exact commands and sessions in VERIFICATION.md |
 | Supplemental checkpoint property tests | Local standalone fuzz_events campaign: 25,000 executions, 2/2 CTest including seed setup, ASan/UBSan with leaks off; see FUZZING.md. Not an acceptance substitute. |
-| Actual isolated EVM fault/reorg replay | NOT VERIFIED. Loopback provider is controlled JSON, not EVM execution; live read-only test does not induce a reorg. PATH inspection found no anvil/geth/evm/cast/hardhat/podman/reth/op-geth; Docker image inventory has no EVM node candidate. No system provisioning performed. |
+| Actual isolated EVM fault/reorg replay | NOT VERIFIED. Loopback provider is controlled JSON, not EVM execution; live read-only test does not induce a reorg. Initial PATH and image inventory lacked a node. Owner-authorized isolated Anvil 1.7.1 is now provisioned; actual snapshot/mine/revert/replacement block smoke passed (LOCAL_EVM.md). SDK-driven event replay, nonempty actual logs and atomic effect recovery on that node remain unverified. |
 
 ## Outstanding development gate
 

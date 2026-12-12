@@ -1,0 +1,42 @@
+# Isolated local EVM qualification environment
+
+Status: owner-authorized provisioning and node readiness verified on 2026-12-12; SDK acceptance tests pending. This environment is strictly for local development, never a public chain or production service.
+
+## Version and source
+
+- Foundry/Anvil 1.7.1, Linux x86-64, commit 4072e48705af9d93e3c0f6e29e93b5e9a40caed8, build profile dist.
+- Official release: https://github.com/foundry-rs/foundry/releases/tag/v1.7.1
+- Archive: foundry_v1.7.1_linux_amd64.tar.gz, 98,596,412 bytes. SHA-256: cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b. Remote file checksum matched both the publisher's sidecar and GitHub release asset API digest (asset 415095756). Archive and verification sidecars cached under ignored build/anvil-v1.7.1; archive not executed or extracted.
+- GitHub API reported three attestations for this archive digest. Installed gh does not support attestation verify; no cryptographic attestation verification claimed. Independent provenance is an outstanding release gate. The server policy disallowed unshare and sha256sum; used the approved file-checksum tool and Docker isolation instead.
+- Official container pinned by digest (not a mutable tag): ghcr.io/foundry-rs/foundry@sha256:8347b728d5d393dac1c018691b36f506d23b9dcd78341d40ea0fcb11c3a19cdd. Docker pull completed and RepoDigests and anvil --version were observed. Container artifact attestation remains unverified.
+
+## Reproduce the isolated node
+
+Run only on the approved test host with the image already pulled. Do not expose ports, mount operational data or enable fork URLs. No host-wide installation is needed.
+
+```sh
+docker run --rm --name onchain-sdk-anvil-qualification-171 \
+  --network none --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --user 65534:65534 \
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+  --memory 512m --cpus 1 --pids-limit 128 --entrypoint anvil \
+  ghcr.io/foundry-rs/foundry@sha256:8347b728d5d393dac1c018691b36f506d23b9dcd78341d40ea0fcb11c3a19cdd \
+  --host 127.0.0.1 --port 8545 --chain-id 31337 --accounts 2 --no-mining --silent
+```
+
+The RPC address exists only within the isolated container's loopback namespace. Use only the named test container for test RPC, never a public provider. Dispose of the node with docker stop onchain-sdk-anvil-qualification-171. The --rm option removes the container, including its ephemeral test state.
+
+## Observed readiness evidence
+
+Docker inspect confirmed NetworkMode=none, ReadonlyRootfs=true, no published ports, User=65534:65534. Anvil reported 1.7.1 and the expected commit. Cast read chain 31337 and initial height zero. Snapshot 0x0, mine, revert and mine replacement after timestamp change all succeeded. Height-one hashes differed:
+
+- Original: 0x27827340d6032554799426de796245e11392e23514dd9fd765683a7d6d77d077
+- Replacement: 0xf9da2db6e17ba5ca8da215c39974bea5d1feea3d9f57036ed599cc56f439d9f7
+
+A second snapshot (0x1) preceded a test-only 1 wei transfer between disposable default Anvil accounts. Cast sent with the node's unlocked test account (not an SDK signer). Transaction hash 0x1e3de25b4af9675df9277c41eabd89ed126568641531fea45b11b091b78806c3. After explicit mining: type 0x2, status 0x1, height 2, block hash 0x81eeee09fbf02273a00292cb9785643306eba6a13caded58a4443b4f752bea06, gas used 0x5208, sender nonce 1. Revert returned true, receipt became null and sender nonce returned to 0. No public write or real funds. No private key or credential recorded.
+
+The temporary container was stopped and absence confirmed via Docker inventory. Only the pinned image and downloaded archive/sidecars remain cached. No persistent service or operational data mutation.
+
+## Remaining acceptance
+
+This is node readiness, not SDK transaction signing or event qualification. P03 requires an installed SDK fixture exercising real prepare/simulate/approve/sign/journal/submit/receipt/nonce and ambiguous delivery/reorg without duplicate dispatch. P06 requires actual nonempty EVM logs, recovery across a controlled fork and connection interruption, replay and consistent atomic application effects/checkpoints. Run all interactions inside the isolated test boundary; do not relax the no-public-route constraint to connect the SDK. No phase acceptance, independent security review, power-loss or native desktop claim. See P03_EXIT_REVIEW.md and P06_EXIT_REVIEW.md.
