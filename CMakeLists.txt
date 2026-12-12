@@ -147,6 +147,18 @@ target_sources(onchain_transaction
 target_link_libraries(onchain_transaction PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Rlp)
 target_compile_options(onchain_transaction PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_base_attribution STATIC)
+add_library(OnchainBaseSdk::BaseAttribution ALIAS onchain_base_attribution)
+target_compile_features(onchain_base_attribution PUBLIC cxx_std_26)
+set_target_properties(onchain_base_attribution PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME BaseAttribution)
+target_sources(onchain_base_attribution
+    PUBLIC FILE_SET CXX_MODULES FILES src/base/attribution.cppm
+    PRIVATE src/base/attribution.cpp)
+target_link_libraries(onchain_base_attribution PUBLIC OnchainBaseSdk::Core)
+target_compile_options(onchain_base_attribution PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_base_finality STATIC)
 add_library(OnchainBaseSdk::BaseFinality ALIAS onchain_base_finality)
 target_compile_features(onchain_base_finality PUBLIC cxx_std_26)
@@ -541,7 +553,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -641,6 +653,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_oracle PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_base_oracle INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_base_attribution PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_base_attribution INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_finality PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_base_finality INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_fees PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -752,6 +766,17 @@ if(BUILD_TESTING)
     endif()
     foreach(case IN ITEMS calls limits results)
         add_test(NAME base.oracle.${case} COMMAND onchain_base_oracle_tests ${case})
+    endforeach()
+
+    add_executable(onchain_base_attribution_tests tests/base_attribution_tests.cpp)
+    target_link_libraries(onchain_base_attribution_tests PRIVATE OnchainBaseSdk::BaseAttribution)
+    set_target_properties(onchain_base_attribution_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_base_attribution_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_base_attribution_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS vectors boundaries invalid)
+        add_test(NAME base.attribution.${case} COMMAND onchain_base_attribution_tests ${case})
     endforeach()
 
     add_executable(onchain_base_finality_tests tests/base_finality_tests.cpp)

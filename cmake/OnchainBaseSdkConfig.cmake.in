@@ -6,6 +6,7 @@ set_and_check(OnchainBaseSdk_ABI_CODEGEN_EXECUTABLE
 set(OnchainBaseSdk_BaseOracle_FOUND TRUE)
 set(OnchainBaseSdk_BaseFees_FOUND TRUE)
 set(OnchainBaseSdk_BaseFinality_FOUND TRUE)
+set(OnchainBaseSdk_BaseAttribution_FOUND TRUE)
 set(OnchainBaseSdk_Events_FOUND TRUE)
 set(OnchainBaseSdk_Contract_FOUND TRUE)
 set(OnchainBaseSdk_Erc20_FOUND TRUE)
