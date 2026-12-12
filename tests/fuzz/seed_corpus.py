@@ -67,4 +67,18 @@ seeds("rpc", [
     b'{"jsonrpc":"2.0","id":"42","result":null,"error":null}',
     b'[' * 32 + b'0' + b']' * 32,
 ])
+# Independent public OBEC v1 fixtures, matching the documented field widths.
+checkpoint_header = b"OBEC" + bytes([1]) + word(1) + word(42)
+block_one = (10).to_bytes(8, "big") + word(11) + word(9) + bytes(2)
+block_two = ((11).to_bytes(8, "big") + word(12) + word(11) + bytes([0, 1])
+             + word(31) + (7).to_bytes(8, "big"))
+checkpoint = checkpoint_header + bytes([2]) + block_one + block_two
+seeds("events", [
+    checkpoint_header + bytes([1]) + block_one,
+    checkpoint,
+    checkpoint[:-1],
+    checkpoint + bytes(1),
+    checkpoint_header + bytes([0]),
+    checkpoint_header + bytes([1]) + block_one[:-1],
+])
 print(f"Seed corpora ready under {root}")

@@ -15,6 +15,7 @@ Decision: functional slices delivered and independently exercised. Preserve the 
 | Actual connection replacement and typed replay | 38558f4; ADR-0050; installed Events/WSS gap, reorg and changed-header 3/3, actual TCP/TLS with controlled provider responses; fresh SDK/fixture ASan/UBSan build b55f52e4-13a7-4e82-95b9-ac5256da7f8e and test 3e7a2a60-676e-42ed-be5c-ca384627c823 passed 3/3 with detect_leaks=0 |
 | Public chain read-only integration | 94b230e; ADR-0051; Base Sepolia chain 84532, parent 70600462 with 130 logs and provider-reported finalized tip 70600463 with 16 logs, exact header recheck, checkpoint restore, duplicate replay; offline/live 1/1 each |
 | Regression and installed packaging | Full enabled network/crypto SDK ASan/UBSan 91/91 (detect_leaks=0), normal network 89/89, installed consumers and actual/negative graph PASS; exact commands and sessions in VERIFICATION.md |
+| Supplemental checkpoint property tests | Local standalone fuzz_events campaign: 25,000 executions, 2/2 CTest including seed setup, ASan/UBSan with leaks off; see FUZZING.md. Not an acceptance substitute. |
 | Actual isolated EVM fault/reorg replay | NOT VERIFIED. Loopback provider is controlled JSON, not EVM execution; live read-only test does not induce a reorg. PATH inspection found no anvil/geth/evm/cast/hardhat/podman/reth/op-geth; Docker image inventory has no EVM node candidate. No system provisioning performed. |
 
 ## Outstanding development gate

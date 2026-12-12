@@ -13,7 +13,7 @@ cmake --build build/p01-fuzz --parallel 2
 ctest --test-dir build/p01-fuzz -V --no-tests=error
 ```
 
-The CTest seed fixture writes public, deterministic canonical/malformed corpus files into the build directory. Use a fresh build directory for a fresh campaign; repeated runs retain discovered corpus entries. Never place secret material in a fuzz corpus. Four harnesses exercise these properties:
+The CTest seed fixture writes public, deterministic canonical/malformed corpus files into the build directory. Use a fresh build directory for a fresh campaign; repeated runs retain discovered corpus entries. Never place secret material in a fuzz corpus. The original four harnesses exercise these properties; later campaigns are listed below:
 
 | Harness | Budget | Oracle |
 |---|---:|---|
@@ -25,6 +25,19 @@ The CTest seed fixture writes public, deterministic canonical/malformed corpus f
 Input limit 4,096 bytes, seed 20261211, single input timeout 5 s, RSS 1,024 MiB, per-harness CTest timeout 120 s. Fuzz assertions use abort rather than assert disabled by NDEBUG. Canonical seeds include accepted nested ABI tuples and arrays, bad offset/width/UTF-8, RLP nesting, signature and hash boundaries. This is a bounded smoke campaign, not exhaustive coverage, an independent cryptographic proof, or a security audit. Coverage counters are libFuzzer counters, not source-line percentages. Larger wire boundaries are covered by existing unit tests; expanded schema fuzzing, differential reference oracles, longer campaigns and further platforms remain future work. SDK and external C sanitizers ran with leak detection disabled due documented runner failure. Do not interpret absent leaks from this run.
 
 SYN-013: private harness namespace aliases retain qualified call lookup; no exported declarations or new module ownership. Fuzz build has separate test-only graph and is not claimed to pass the main-build CMake/P1689 checker.
+
+## Event checkpoint campaign (2026-12-12)
+
+The default standalone fuzz project now includes `fuzz_events`, linking only Core and Events. Public deterministic OBEC v1 seeds include one- and two-block checkpoints, empty and nonempty log lists, and invalid sizes/counts. For each accepted input, the harness requires exact byte round-trip, rejection under a different stream identity, an interrupted restore, explicit zero-block recovery, duplicate detection for every retained batch, and a byte-identical healthy checkpoint. No network or persistent application effect is involved. This extends existing deterministic golden-vector and maximum-window tests without changing the SDK or its production dependencies.
+
+```sh
+cmake -S tests/fuzz -B build/p06-events-fuzz -G Ninja \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=<approved-clang>
+cmake --build build/p06-events-fuzz --target fuzz_events --parallel 2
+ctest --test-dir build/p06-events-fuzz -R '^fuzz.events$' -V --timeout 120 --no-tests=error
+```
+
+Clang 23.1.6; fresh configure passed, build session 13879c2a-1fea-4a57-bd4d-07ea4158ac6c exited 0; test session 6306fa6c-d9ee-4b93-9359-971e00958a10 exited 0, 2/2 including corpus setup and 25,000 executions. Final coverage counters 433, features 718, peak RSS 73 MiB; configured input cap 4096 bytes, not exhaustive testing of every length or the complete format ceiling. ASan/UBSan with detect_leaks=0; no detected failure. The existing full hosted fuzz build includes the new target by construction, but no new hosted run is qualified. This is local defensive property testing, not independent security audit, isolated chain execution, or production acceptance.
 
 ## RPC codec campaign (2026-12-11)
 

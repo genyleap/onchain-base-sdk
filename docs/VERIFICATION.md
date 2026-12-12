@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: supplemental event checkpoint property testing
+
+V3 isolated test-build topology only; no SDK source/API/production dependency change. Fresh `cmake -S tests/fuzz -B build/p06-events-fuzz -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=<approved-clang>` passed (Clang 23.1.6). `cmake --build build/p06-events-fuzz --target fuzz_events --parallel 2` session 13879c2a-1fea-4a57-bd4d-07ea4158ac6c exited 0. `ctest --test-dir build/p06-events-fuzz -R '^fuzz.events$' -V --timeout 120 --no-tests=error` session 6306fa6c-d9ee-4b93-9359-971e00958a10 exited 0, 2/2 including seed setup, 25,000 executions, final coverage counters 433/features 718, peak RSS 73 MiB. Instrumented Core/Events and harness, detect_leaks=0. Exact accepted wire round-trip, stream separation, interrupted restore, recovery and retained duplicate replay properties; independent public canonical/malformed seeds. Existing maximum-window unit evidence unchanged. No live chain, leak-enabled, native desktop or hosted qualification; no phase exit.
+
 ## 2026-12-12: instrumented installed Events/WSS recovery
 
 Fresh configure of tests/consumer/events-wss into build/p06-events-wss-sanitizer using Clang 23.1.6, Ninja, Debug, build/p06-network-sanitizer-prefix, explicit Boost/OpenSSL prefixes and ONCHAIN_FIXTURE_SANITIZERS=ON passed. Build b55f52e4-13a7-4e82-95b9-ac5256da7f8e exited 0. `cmake -E env ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/p06-events-wss-sanitizer --output-on-failure --no-tests=error` session 3e7a2a60-676e-42ed-be5c-ca384627c823 exited 0, gap/reorg/changed-header 3/3. Both fixture and SDK instrumented; system provider libraries not independently instrumented. P06 exit review remains blocked on isolated EVM fault/replay evidence; no phase exit or production qualification.
