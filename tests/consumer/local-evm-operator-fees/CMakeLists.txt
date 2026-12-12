@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 4.0)
+project(OnchainBaseSdkLocalEvmOperatorFees LANGUAGES CXX)
+
+option(ONCHAIN_RUN_ISOLATED_EVM "Run the pinned, network-disabled Anvil fee fixture" OFF)
+option(ONCHAIN_FIXTURE_SANITIZERS "Instrument the local EVM consumer with ASan and UBSan" OFF)
+
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS BaseFees)
+add_executable(onchain_local_evm_operator_fees main.cpp)
+target_compile_features(onchain_local_evm_operator_fees PRIVATE cxx_std_26)
+target_link_libraries(onchain_local_evm_operator_fees PRIVATE OnchainBaseSdk::BaseFees)
+set_target_properties(onchain_local_evm_operator_fees PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+if(MSVC)
+    target_compile_options(onchain_local_evm_operator_fees PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(onchain_local_evm_operator_fees PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+if(ONCHAIN_FIXTURE_SANITIZERS AND NOT MSVC)
+    target_compile_options(onchain_local_evm_operator_fees PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_local_evm_operator_fees PRIVATE -fsanitize=address,undefined)
+endif()
+if(ONCHAIN_RUN_ISOLATED_EVM)
+    find_package(Python3 3.10 COMPONENTS Interpreter REQUIRED)
+    enable_testing()
+    add_test(NAME local-evm.operator-fees
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run.py
+        $<TARGET_FILE:onchain_local_evm_operator_fees>)
+    set_tests_properties(local-evm.operator-fees PROPERTIES TIMEOUT 180)
+endif()
