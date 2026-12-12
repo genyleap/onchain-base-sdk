@@ -11,7 +11,7 @@ Canonical baseline: 12 non-overlapping development acceptance packages (P00–P1
 | P02 · Network and RPC | 1/1 | 100% `██████████` | Development verified; security open |
 | P03 · Transactions and signing | 1/1 | 100% `██████████` | Development verified; security open |
 | P04 · Contracts and tokens | 1/1 | 100% `██████████` | Development verified; security open |
-| P05 · Base extensions | 0/1 | 0% `░░░░░░░░░░` | In progress; live Oracle/finality, ERC-8021 preparation and Base receipt fees |
+| P05 · Base extensions | 0/1 | 0% `░░░░░░░░░░` | In progress; live Oracle/finality/receipt qualification and ERC-8021 preparation |
 | P06 · Events and indexing | 0/1 | 0% `░░░░░░░░░░` | Exit blocked on isolated EVM fault/replay evidence |
 | P07 · Payments and x402 | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P08 · Identity and financial APIs | 0/1 | 0% `░░░░░░░░░░` | Planned |
