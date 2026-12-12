@@ -198,7 +198,9 @@ def serve(name, executable, database):
     drop_next = False
     replaced = False
     count = 0
-    with subprocess.Popen([executable], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+    certificate = database.with_name("loopback.pem")
+    with subprocess.Popen([executable, str(certificate)], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as child:
         try:
             with selectors.DefaultSelector() as selector:
                 selector.register(child.stdout, selectors.EVENT_READ)
@@ -254,7 +256,12 @@ def serve(name, executable, database):
                                     isinstance(request["id"], str) and
                                     isinstance(request["params"], list),
                                     "Unexpected SDK request")
-                            result = rpc(name, request["method"], request["params"])
+                            result = json.loads(subprocess.run(
+                                ["docker", "exec", name, "cast", "rpc", "--no-proxy",
+                                 "--rpc-timeout", "5", "--rpc-url", "ws://127.0.0.1:8545",
+                                 "--raw", request["method"],
+                                 json.dumps(request["params"], separators=(",", ":"))],
+                                check=True, capture_output=True, text=True, timeout=10).stdout)
                             count += 1
                             if drop_next:
                                 require(request["method"] == "eth_chainId", "Wrong drop stage")
@@ -272,7 +279,8 @@ def serve(name, executable, database):
             require(code == 0, f"SDK fixture failed: exit={code}, phase={store.phase}, loads={store.loads}, reads={count}")
             require(dropped and replaced and count == 17, "Incomplete real RPC sequence")
             require(store.phase == 5 and store.loads == 3, "Incomplete durable recovery")
-            print(f"isolated EVM: {count} real RPC reads, one dropped reply, one replacement; "
+            print(f"isolated EVM: {count} actual WebSocket RPC reads through SDK WSS, "
+                  "one abrupt SDK peer TCP close, one replacement; "
                   "four atomic commits, three SQLite reloads, one lost commit acknowledgement")
         finally:
             if child.poll() is None:

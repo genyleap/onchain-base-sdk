@@ -4,14 +4,19 @@
 #include <cstdint>
 #include <cstdio>
 #include <expected>
+#include <filesystem>
+#include <memory>
 #include <optional>
 #include <print>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include "../../support/wss_fixture.hpp"
 
 import onchain.core;
 import onchain.evm.events;
@@ -19,6 +24,7 @@ import onchain.evm.events.rpc;
 import onchain.rpc.client;
 import onchain.rpc.codec;
 import onchain.transport;
+import onchain.transport.websocket;
 
 #include "../../support/local_evm_bridge.hpp"
 
@@ -32,8 +38,63 @@ namespace codec = onchain::rpc::codec;
 namespace transport = onchain::transport;
 using transport::Clock;
 
-using onchain::test::local_evm::Bridge;
 using onchain::test::local_evm::exchange;
+using onchain::test::wss::Fixture;
+
+// One real authenticated WSS exchange per SDK RPC. The supervisor executes the
+// received read-only request on Anvil's WebSocket service inside network-none.
+class Bridge final : public transport::Transport {
+public:
+    explicit Bridge(std::filesystem::path certificate) : m_certificate{std::move(certificate)} {}
+
+    auto submit(transport::Request request, transport::Completion completion)
+        -> std::expected<void, transport::Error> override
+    {
+        if (m_backend && !m_backend->idle()) {
+            return std::unexpected{transport::Error::Unavailable};
+        }
+        m_backend.reset();
+        m_peer.reset();
+        m_peer = std::make_unique<Fixture>("", m_certificate);
+        if (!m_peer->good) {
+            return std::unexpected{transport::Error::Unavailable};
+        }
+        m_peer->respond = [](std::string_view wire) -> std::optional<std::string> {
+            auto reply = exchange(wire);
+            if (!reply || *reply == "DISCONNECTED") {
+                return std::nullopt;
+            }
+            return reply;
+        };
+        auto backend = transport::WssTransport::create({
+            .address = "127.0.0.1", .hostname = "localhost", .target = "/rpc",
+            .port = m_peer->port(), .caFile = m_peer->certificate.string()});
+        if (!backend) {
+            return std::unexpected{transport::Error::Unavailable};
+        }
+        m_backend = std::move(*backend);
+        return m_backend->submit(std::move(request), std::move(completion));
+    }
+
+    void poll()
+    {
+        const auto deadline = Clock::now() + std::chrono::seconds{20};
+        while (m_backend && !m_backend->idle() && Clock::now() < deadline) {
+            m_backend->poll();
+            m_peer->poll();
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+        }
+        if (m_backend && !m_backend->idle()) {
+            m_backend->cancel();
+            m_backend->poll();
+        }
+    }
+
+private:
+    std::filesystem::path m_certificate;
+    std::unique_ptr<Fixture> m_peer;
+    std::unique_ptr<transport::WssTransport> m_backend;
+};
 
 auto readBlock(
     Bridge& bridge,
@@ -157,7 +218,7 @@ private:
     core::Hash256 m_stream;
 };
 
-int run()
+int run(const std::filesystem::path& certificate)
 {
     const auto chain = core::UInt256::fromQuantity("0x7a69");
     const auto anchorHash = control("ANCHOR");
@@ -165,7 +226,7 @@ int run()
     if (!chain || !anchorHash || !originalHash) {
         return 10;
     }
-    Bridge bridge;
+    Bridge bridge{certificate};
     rpc::Client client{bridge};
     const auto anchor = readBlock(bridge, client, *chain, *anchorHash);
     const auto original = readBlock(bridge, client, *chain, *originalHash);
@@ -195,7 +256,10 @@ int run()
     }
     const auto interrupted = readBlock(bridge, client, *chain, *originalHash);
     const auto* failure = interrupted ? nullptr : std::get_if<rpc::Failure>(&interrupted.error());
-    if (!failure || failure->delivery != transport::Delivery::Unknown) {
+    // One-shot WSS classifies an incomplete reply after a peer TCP close as InvalidReply.
+    if (!failure || failure->delivery != transport::Delivery::Unknown ||
+        std::get_if<transport::Error>(&failure->cause) == nullptr ||
+        std::get<transport::Error>(failure->cause) != transport::Error::InvalidReply) {
         return 17;
     }
     replay.interrupt();
@@ -208,7 +272,9 @@ int run()
         *replacementHash == *originalHash) {
         return 19;
     }
-    Bridge fresh;
+    auto freshCertificate = certificate;
+    freshCertificate += ".fresh";
+    Bridge fresh{freshCertificate};
     rpc::Client freshClient{fresh};
     const auto replacement = readBlock(fresh, freshClient, *chain, *replacementHash);
     const auto rechecked = readBlock(fresh, freshClient, *chain, *anchorHash);
@@ -252,7 +318,7 @@ int run()
 
 }
 
-int main()
+int main(int argc, char** argv)
 {
-    return run();
+    return argc == 2 ? run(argv[1]) : 100;
 }

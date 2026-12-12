@@ -3,7 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -50,6 +53,8 @@ struct Fixture final {
     std::vector<std::vector<std::string>> scriptedReplies{};
     bool fragmentFirst{};
     bool pongReceived{};
+    // Optional test-local response from the observed request; null closes TCP.
+    std::function<std::optional<std::string>(std::string_view)> respond{};
 
     void writeFragmented(const std::string& message, std::size_t index)
     {
@@ -109,6 +114,15 @@ struct Fixture final {
             read = true;
             ++messages;
             buffer.consume(buffer.size());
+            if (respond) {
+                auto result = receivedText ? respond(received) : std::nullopt;
+                if (!result) {
+                    error_code ignored{};
+                    stream.next_layer().next_layer().close(ignored);
+                    return;
+                }
+                reply = std::move(*result);
+            }
             if (closeOnRead) {
                 stream.async_close(ws::close_code::normal, [this](error_code error) {
                     peerClosed = !error;
