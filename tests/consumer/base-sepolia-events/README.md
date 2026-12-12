@@ -1,0 +1,7 @@
+# Installed Base Sepolia Events smoke
+
+Independent installed consumer of EventsRpc and Https. The default offline test uses fixed identities and a negative parent-link case. Live access is explicitly opt-in, never enabled by hosted CI. The only live endpoint is the public read-only HTTPS Base Sepolia endpoint; the test validates chain 84532 before obtaining a provider-reported finalized header, reads it and its parent with BlockReadSession (chain, hash, unfiltered logs and height recheck), and validates consecutive identities, checkpoint encoding/decoding, interrupted restore, explicit zero-block recovery and exact duplicate replay. No credentials, signer, transfer, transaction submission, database write or automatic retry. Oversized or inconsistent results fail closed under the existing codec/cursor budgets.
+
+Configure with approved compiler and installed SDK, Boost and OpenSSL prefixes. Set ONCHAIN_RUN_LIVE_SEPOLIA=ON only for an explicitly authorized live smoke. Run ctest --test-dir <build> --output-on-failure --no-tests=error. For live evidence use -R live --verbose to retain observed block identities and counts.
+
+This is provider-attested read-only evidence, not independent finality verification, local-chain reorg/fault qualification, payload interpretation or production indexing guarantees. The fixed stream ID is fixture-local; applications must assign and authenticate their own stream/filter identity.

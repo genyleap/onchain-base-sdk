@@ -1,0 +1,204 @@
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <print>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <utility>
+#include <variant>
+#include <vector>
+
+import onchain.core;
+import onchain.evm.events;
+import onchain.evm.events.rpc;
+import onchain.rpc.client;
+import onchain.rpc.codec;
+import onchain.transport;
+import onchain.transport.https;
+
+namespace {
+
+namespace core = onchain::core;
+namespace events = onchain::evm::events;
+namespace read = onchain::evm::events::rpc;
+namespace rpc = onchain::rpc::client;
+namespace codec = onchain::rpc::codec;
+namespace transport = onchain::transport;
+using transport::Clock;
+
+constexpr std::string_view hostname{"sepolia.base.org"};
+
+auto selectedChain() -> core::UInt256
+{
+    return *core::UInt256::fromQuantity("0x14a34");
+}
+
+// Test-local stream identity: unfiltered block logs on the selected chain.
+auto streamId() noexcept -> core::Hash256
+{
+    core::Hash256::Bytes bytes{};
+    bytes.back() = 1;
+    return core::Hash256{bytes};
+}
+
+auto query(
+    rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
+    -> std::optional<codec::Success>
+{
+    auto reply = std::make_shared<std::optional<rpc::Result>>();
+    const auto accepted = client.submit(
+        method, params, {.deadline = deadline, .replyLimit = codec::maximumMessageSize},
+        [reply](rpc::Result result) noexcept { reply->emplace(std::move(result)); });
+    if (!accepted) {
+        std::println(stderr, "{} dispatch rejected", method);
+        return std::nullopt;
+    }
+    while (Clock::now() < deadline && (!*reply || !backend.idle())) {
+        backend.poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+    if (!*reply || !backend.idle()) {
+        backend.cancel();
+        std::println(stderr, "{} deadline or drain failed", method);
+        return std::nullopt;
+    }
+    if (!**reply) {
+        std::println(stderr, "{} RPC failure category={}", method, (**reply).error().cause.index());
+        return std::nullopt;
+    }
+    if (const auto* success = std::get_if<codec::Success>(&***reply)) {
+        return *success;
+    }
+    std::println(stderr, "{} remote error", method);
+    return std::nullopt;
+}
+
+auto readBlock(
+    rpc::Client& client, transport::HttpsTransport& backend,
+    const core::Hash256& hash, Clock::time_point deadline) -> std::optional<read::BlockBatch>
+{
+    read::BlockReadSession session{client, selectedChain(), hash,
+        {.deadline = deadline, .replyLimit = codec::maximumMessageSize}};
+    while (Clock::now() < deadline) {
+        backend.poll();
+        if (backend.idle()) {
+            auto result = session.advance();
+            if (!result) {
+                std::println(stderr, "BlockReadSession failure category={}", result.error().index());
+                return std::nullopt;
+            }
+            if (*result) {
+                return std::move(**result);
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+    backend.cancel();
+    std::println(stderr, "BlockReadSession deadline expired");
+    return std::nullopt;
+}
+
+bool replay(const read::BlockBatch& parent, const read::BlockBatch& tip)
+{
+    auto cursor = events::BlockLogCursor::start(parent.header, parent.logs);
+    if (!cursor || cursor->observe(tip.header, tip.logs) != events::Observation::Advanced ||
+        cursor->observe(tip.header, tip.logs) != events::Observation::Duplicate) {
+        return false;
+    }
+    const auto snapshot = cursor->checkpoint();
+    if (!snapshot || snapshot->size() != 2) {
+        return false;
+    }
+    const auto bytes = events::encodeCheckpoint(selectedChain(), streamId(), *snapshot);
+    if (!bytes) {
+        return false;
+    }
+    const auto decoded = events::decodeCheckpoint(selectedChain(), streamId(), *bytes);
+    if (!decoded) {
+        return false;
+    }
+    auto restored = events::BlockLogCursor::restore(selectedChain(), *decoded);
+    const std::array path{tip.header, parent.header};
+    if (!restored || restored->failure() != events::CursorError::RecoveryRequired ||
+        restored->observe(tip.header, tip.logs)) {
+        return false;
+    }
+    const auto plan = restored->planRecovery(tip.header.position.number, path);
+    return plan && plan->ancestor == tip.header.position && plan->discardedBlocks == 0 &&
+           restored->rewind(plan->ancestor) == std::size_t{0} &&
+           restored->observe(parent.header, parent.logs) == events::Observation::Duplicate &&
+           restored->observe(tip.header, tip.logs) == events::Observation::Duplicate &&
+           restored->tip() == tip.header && !restored->failure();
+}
+
+int live()
+{
+    auto backend = transport::HttpsTransport::createResolved({.hostname = std::string{hostname}});
+    if (!backend) {
+        return 2;
+    }
+    rpc::Client client{**backend};
+    const auto deadline = Clock::now() + std::chrono::seconds{75};
+    const auto chainReply = query(client, **backend, "eth_chainId", "[]", deadline);
+    if (!chainReply || chainReply->json != R"("0x14a34")") {
+        std::println(stderr, "Wrong or unavailable chain");
+        return 3;
+    }
+    const auto reply = query(client, **backend, "eth_getBlockByNumber",
+                             R"(["finalized",false])", deadline);
+    if (!reply) {
+        return 4;
+    }
+    const auto header = read::decodeHeader(selectedChain(), *reply);
+    if (!header || header->position.number == 0) {
+        return 5;
+    }
+    const auto parent = readBlock(client, **backend, header->parentHash, deadline);
+    if (!parent) {
+        return 6;
+    }
+    const auto tip = readBlock(client, **backend, header->position.hash, deadline);
+    if (!tip || tip->header != *header || !replay(*parent, *tip)) {
+        return 6;
+    }
+    std::println("endpoint=https://{} chainId=0x14a34 parent={} hash={} logs={} tip={} hash={} logs={} checkpoint=restored duplicate=verified",
+                 hostname, parent->header.position.number, parent->header.position.hash.toHex(),
+                 parent->logs.size(), tip->header.position.number, tip->header.position.hash.toHex(),
+                 tip->logs.size());
+    return 0;
+}
+
+int offline()
+{
+    const auto parentHash = *core::Hash256::fromHex(
+        "0x0000000000000000000000000000000000000000000000000000000000000001");
+    const auto tipHash = *core::Hash256::fromHex(
+        "0x0000000000000000000000000000000000000000000000000000000000000002");
+    const auto zeroHash = core::Hash256{core::Hash256::Bytes{}};
+    const read::BlockBatch parent{{{selectedChain(), 1, parentHash}, zeroHash}, {}};
+    const read::BlockBatch tip{{{selectedChain(), 2, tipHash}, parentHash},
+                               {{{selectedChain(), 2, tipHash}, parentHash, 0}}};
+    auto wrong = tip;
+    wrong.header.parentHash = zeroHash;
+    return replay(parent, tip) && !replay(parent, wrong) ? 0 : 7;
+}
+
+}
+
+int main(int argc, char** argv)
+{
+    if (argc == 2 && std::string_view{argv[1]} == "--offline") {
+        return offline();
+    }
+    if (argc == 2 && std::string_view{argv[1]} == "--live") {
+        return live();
+    }
+    return 1;
+}
