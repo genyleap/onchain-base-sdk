@@ -63,6 +63,7 @@ class Function:
     selector: bytes
     signature: str
     inputs: list[tuple[str, TypeNode]]
+    outputs: list[tuple[str, TypeNode]]
     helper_prefix: str
 
 
@@ -100,7 +101,12 @@ def parse_abi_text(text: str) -> list[dict[str, Any]]:
     for index, entry in enumerate(root):
         if not isinstance(entry, dict):
             raise AbiCodegenError(f"ABI entry {index} must be an object")
-        if entry.get("type", "function") == "function":
+        entry_type = entry.get("type", "function")
+        if not isinstance(entry_type, str) or entry_type not in {
+            "function", "event", "error", "constructor", "fallback", "receive"
+        }:
+            raise AbiCodegenError(f"ABI entry {index} has an invalid type")
+        if entry_type == "function":
             entries.append(entry)
     return entries
 
@@ -346,8 +352,10 @@ def parse_type(
     return node
 
 
-def _function_records(entries: list[dict[str, Any]]) -> list[tuple[str, list[dict[str, Any]], bytes, str]]:
-    records: list[tuple[str, list[dict[str, Any]], bytes, str]] = []
+def _function_records(
+    entries: list[dict[str, Any]],
+) -> list[tuple[str, list[dict[str, Any]], list[dict[str, Any]], bytes, str]]:
+    records: list[tuple[str, list[dict[str, Any]], list[dict[str, Any]], bytes, str]] = []
     seen_signatures: set[str] = set()
     seen_selectors: set[bytes] = set()
     for index, entry in enumerate(entries):
@@ -356,7 +364,9 @@ def _function_records(entries: list[dict[str, Any]]) -> list[tuple[str, list[dic
             raise AbiCodegenError(f"function entry {index} has no valid Solidity identifier")
         mutability = entry.get("stateMutability", "nonpayable")
         legacy_payable = entry.get("payable", False)
-        if mutability not in {"pure", "view", "nonpayable", "payable"}:
+        if not isinstance(mutability, str) or mutability not in {
+            "pure", "view", "nonpayable", "payable"
+        }:
             raise AbiCodegenError(f"function {name} has invalid stateMutability")
         if not isinstance(legacy_payable, bool):
             raise AbiCodegenError(f"function {name} has invalid legacy payable flag")
@@ -370,10 +380,13 @@ def _function_records(entries: list[dict[str, Any]]) -> list[tuple[str, list[dic
             raise AbiCodegenError(f"function {name} exceeds {MAX_PARAMETERS} inputs or outputs")
         if any(not isinstance(parameter, dict) for parameter in inputs + outputs):
             raise AbiCodegenError(f"function {name} parameters and outputs must be objects")
+        function_name = _identifier(name, "function")
         canonical = [
-            parse_type(param, _identifier(name, "function"), f"p{param_index}").canonical
+            parse_type(param, function_name, f"p{param_index}").canonical
             for param_index, param in enumerate(inputs)
         ]
+        for output_index, output in enumerate(outputs):
+            parse_type(output, function_name, f"o{output_index}")
         signature = f"{name}({','.join(canonical)})"
         if signature in seen_signatures:
             raise AbiCodegenError(f"duplicate ABI function signature: {signature}")
@@ -382,7 +395,7 @@ def _function_records(entries: list[dict[str, Any]]) -> list[tuple[str, list[dic
             raise AbiCodegenError(f"four-byte selector collision: {signature}")
         seen_signatures.add(signature)
         seen_selectors.add(selector_bytes)
-        records.append((name, inputs, selector_bytes, signature))
+        records.append((name, inputs, outputs, selector_bytes, signature))
     if len(records) > MAX_FUNCTIONS:
         raise AbiCodegenError(f"ABI has more than {MAX_FUNCTIONS} functions")
     return records
@@ -393,15 +406,15 @@ def _make_functions(entries: list[dict[str, Any]]) -> list[Function]:
     safe_names = [_identifier(record[0], "function") for record in records]
     safe_names = [
         f"function_{name}"
-        if name in {"Failure", "PreparedCall", "prepare", "abi", "aggregate", "Selector"}
-        or name.startswith(("Tuple_", "selector_", "schema_", "node_", "validate_"))
+        if name in {"Failure", "PreparedCall", "prepare", "abi", "aggregate", "core", "Selector"}
+        or name.startswith(("Tuple_", "Result_", "decodeResult_", "extract_", "selector_", "schema_", "node_", "validate_"))
         else name
         for name in safe_names
     ]
     name_counts = Counter(safe_names)
     functions: list[Function] = []
     used_names: set[str] = set()
-    for index, (original, inputs, selector_bytes, signature) in enumerate(records):
+    for index, (original, inputs, outputs, selector_bytes, signature) in enumerate(records):
         base_name = safe_names[index]
         name = (
             f"{base_name}_{selector_bytes.hex()}"
@@ -430,13 +443,28 @@ def _make_functions(entries: list[dict[str, Any]]) -> list[Function]:
             ))
             for param_index, param in enumerate(inputs)
         ]
-        schema_nodes = 1 + sum(_schema_node_count(node) for _, node in parsed)
-        if schema_nodes > MAX_SCHEMA_NODES:
+        input_schema_nodes = 1 + sum(_schema_node_count(node) for _, node in parsed)
+        if input_schema_nodes > MAX_SCHEMA_NODES:
             raise AbiCodegenError(
-                f"function {original} schema exceeds {MAX_SCHEMA_NODES} nodes"
+                f"function {original} input schema exceeds {MAX_SCHEMA_NODES} nodes"
             )
+        output_names = _field_names(outputs)
+        parsed_outputs = [
+            (output_names[output_index], parse_type(output, name, f"o{output_index}"))
+            for output_index, output in enumerate(outputs)
+        ]
+        if parsed_outputs:
+            output_schema_nodes = 1 + sum(
+                _schema_node_count(node) for _, node in parsed_outputs
+            )
+            if output_schema_nodes > MAX_SCHEMA_NODES:
+                raise AbiCodegenError(
+                    f"function {original} output schema exceeds {MAX_SCHEMA_NODES} nodes"
+                )
         functions.append(
-            Function(original, name, selector_bytes, signature, parsed, f"{name}_p")
+            Function(
+                original, name, selector_bytes, signature, parsed, parsed_outputs, f"{name}_p"
+            )
         )
     return functions
 
@@ -550,6 +578,14 @@ def _schema_node_count(node: TypeNode) -> int:
     return 1 + sum(_schema_node_count(child) for child in node.children)
 
 
+def _result_type(function: Function) -> str:
+    if not function.outputs:
+        return "void"
+    if len(function.outputs) == 1:
+        return function.outputs[0][1].cpp_type
+    return f"Result_{function.name}"
+
+
 def _helper_code(node: TypeNode, prefix: str) -> list[str]:
     lines: list[str] = []
     if node.kind == "scalar":
@@ -627,6 +663,165 @@ def _helper_code(node: TypeNode, prefix: str) -> list[str]:
     return lines
 
 
+def _schema_code(node: TypeNode, prefix: str) -> list[str]:
+    lines: list[str] = []
+    if node.kind == "scalar":
+        return [
+            f"auto {_schema_name(prefix)}() -> aggregate::Schema",
+            "{",
+            "    return aggregate::Schema{",
+            "        .kind = aggregate::Kind::Scalar,",
+            f"        .scalar = abi::ScalarType{{abi::ScalarKind::{node.scalar_kind}, {node.width}}}}};",
+            "}",
+        ]
+    if node.kind == "array":
+        child_prefix = prefix + "_element"
+        lines.extend(_schema_code(node.children[0], child_prefix))
+        kind = "DynamicArray" if node.count == 0 else "FixedArray"
+        lines.extend(
+            [
+                f"auto {_schema_name(prefix)}() -> aggregate::Schema",
+                "{",
+                "    return aggregate::Schema{",
+                f"        .kind = aggregate::Kind::{kind},",
+                f"        .count = {node.count},",
+                f"        .children = {{{_schema_name(child_prefix)}()}}}};",
+                "}",
+            ]
+        )
+        return lines
+    child_prefixes = [f"{prefix}_c{index}" for index in range(len(node.children))]
+    for child, child_prefix in zip(node.children, child_prefixes):
+        lines.extend(_schema_code(child, child_prefix))
+    schema_children = ", ".join(f"{_schema_name(child)}()" for child in child_prefixes)
+    lines.extend(
+        [
+            f"auto {_schema_name(prefix)}() -> aggregate::Schema",
+            "{",
+            "    return aggregate::Schema{",
+            "        .kind = aggregate::Kind::Tuple,",
+            f"        .children = {{{schema_children}}}}};",
+            "}",
+        ]
+    )
+    return lines
+
+
+def _extract_code(node: TypeNode, prefix: str) -> list[str]:
+    name = f"extract_{prefix}"
+    lines: list[str] = []
+    if node.kind == "scalar":
+        lines.extend(
+            [
+                f"auto {name}(aggregate::Node& node) -> std::expected<{node.cpp_type}, abi::Error>",
+                "{",
+                "    auto* scalar = std::get_if<abi::ScalarValue>(&node.data);",
+                "    if (!scalar) {",
+                "        return std::unexpected{abi::Error::InvalidType};",
+                "    }",
+            ]
+        )
+        if node.scalar_kind in ("FixedBytes", "Function"):
+            width = node.width if node.scalar_kind == "FixedBytes" else 24
+            lines.extend(
+                [
+                    "    auto* bytes = std::get_if<abi::Bytes>(scalar);",
+                    f"    if (!bytes || bytes->size() != {width}) {{",
+                    "        return std::unexpected{abi::Error::InvalidType};",
+                    "    }",
+                    f"    std::array<std::uint8_t, {width}> result{{}};",
+                    "    for (std::size_t index{}; index < bytes->size(); ++index) {",
+                    "        result[index] = (*bytes)[index];",
+                    "    }",
+                    "    return result;",
+                ]
+            )
+        else:
+            value_type = {
+                "Unsigned": "core::UInt256",
+                "Signed": "abi::SignedWord",
+                "Address": "core::Address",
+                "Bool": "bool",
+                "DynamicBytes": "abi::Bytes",
+                "String": "std::string",
+            }[node.scalar_kind]
+            lines.extend(
+                [
+                    f"    auto* value = std::get_if<{value_type}>(scalar);",
+                    "    if (!value) {",
+                    "        return std::unexpected{abi::Error::InvalidType};",
+                    "    }",
+                    "    return std::move(*value);",
+                ]
+            )
+        lines.append("}")
+        return lines
+
+    if node.kind == "array":
+        child_prefix = prefix + "_element"
+        lines.extend(_extract_code(node.children[0], child_prefix))
+        lines.extend(
+            [
+                f"auto {name}(aggregate::Node& node) -> std::expected<{node.cpp_type}, abi::Error>",
+                "{",
+                "    auto* children = std::get_if<aggregate::Node::Children>(&node.data);",
+                "    if (!children) {",
+                "        return std::unexpected{abi::Error::InvalidType};",
+                "    }",
+            ]
+        )
+        if node.count > 0:
+            lines.extend(
+                [
+                    f"    if (children->size() != {node.count}) {{",
+                    "        return std::unexpected{abi::Error::InvalidType};",
+                    "    }",
+                ]
+            )
+        lines.extend(
+            [
+                f"    {node.cpp_type} result{{}};",
+                "    result.reserve(children->size());",
+                "    for (auto& child : *children) {",
+                f"        auto value = extract_{child_prefix}(child);",
+                "        if (!value) {",
+                "            return std::unexpected{value.error()};",
+                "        }",
+                "        result.push_back(std::move(*value));",
+                "    }",
+                "    return result;",
+                "}",
+            ]
+        )
+        return lines
+
+    child_prefixes = [f"{prefix}_c{index}" for index in range(len(node.children))]
+    for child, child_prefix in zip(node.children, child_prefixes):
+        lines.extend(_extract_code(child, child_prefix))
+    lines.extend(
+        [
+            f"auto {name}(aggregate::Node& node) -> std::expected<{node.cpp_type}, abi::Error>",
+            "{",
+            "    auto* children = std::get_if<aggregate::Node::Children>(&node.data);",
+            f"    if (!children || children->size() != {len(node.children)}) {{",
+            "        return std::unexpected{abi::Error::InvalidType};",
+            "    }",
+        ]
+    )
+    for index, (child_prefix, _) in enumerate(zip(child_prefixes, node.fields)):
+        lines.extend(
+            [
+                f"    auto field_{index} = extract_{child_prefix}((*children)[{index}]);",
+                f"    if (!field_{index}) {{",
+                f"        return std::unexpected{{field_{index}.error()}};",
+                "    }",
+            ]
+        )
+    values = ", ".join(f"std::move(*field_{index})" for index in range(len(node.fields)))
+    lines.extend([f"    return {node.cpp_type}{{{values}}};", "}"])
+    return lines
+
+
 def generate(
     entries: list[dict[str, Any]],
     module_name: str,
@@ -640,7 +835,7 @@ def generate(
 
     structs: list[TypeNode] = []
     for function in functions:
-        for _, node in function.inputs:
+        for _, node in function.inputs + function.outputs:
             _collect_structs(node, structs)
 
     interface = [
@@ -649,6 +844,7 @@ def generate(
         "#include <array>",
         "#include <cstdint>",
         "#include <expected>",
+        "#include <span>",
         "#include <string>",
         "#include <variant>",
         "#include <vector>",
@@ -672,6 +868,12 @@ def generate(
             interface.append(f"    {child.cpp_type} {field_name};")
         interface.extend(["};", ""])
     for function in functions:
+        if len(function.outputs) > 1:
+            interface.append(f"struct Result_{function.name} final {{")
+            for field_name, node in function.outputs:
+                interface.append(f"    {node.cpp_type} {field_name};")
+            interface.extend(["};", ""])
+    for function in functions:
         parameters = ["onchain::evm::contract::Target token"]
         for name, node in function.inputs:
             if node.cpp_type == "bool":
@@ -684,6 +886,10 @@ def generate(
                 "    " + ",\n    ".join(parameters),
                 ") -> PreparedCall;",
                 "",
+                f"[[nodiscard]] auto decodeResult_{function.name}(",
+                "    std::span<const std::uint8_t> encoded)",
+                f"    -> std::expected<{_result_type(function)}, onchain::encoding::abi::Error>;",
+                "",
             ]
         )
     interface.extend(["}", ""])
@@ -695,6 +901,7 @@ def generate(
         "#include <cstddef>",
         "#include <cstdint>",
         "#include <expected>",
+        "#include <span>",
         "#include <string>",
         "#include <utility>",
         "#include <variant>",
@@ -713,6 +920,7 @@ def generate(
         "",
         "namespace abi = onchain::encoding::abi;",
         "namespace aggregate = onchain::encoding::abi::aggregate;",
+        "namespace core = onchain::core;",
         "using Selector = std::array<std::uint8_t, 4>;",
         "",
         "auto prepare(",
@@ -737,6 +945,13 @@ def generate(
             implementation.extend(_validation_code(node, prefix))
             implementation.append("")
             implementation.extend(_helper_code(node, prefix))
+            implementation.append("")
+    for function in functions:
+        for index, (_, node) in enumerate(function.outputs):
+            prefix = f"{function.name}_o{index}"
+            implementation.extend(_schema_code(node, prefix))
+            implementation.append("")
+            implementation.extend(_extract_code(node, prefix))
             implementation.append("")
     for function in functions:
         selector_values = ", ".join(f"0x{value:02x}" for value in function.selector)
@@ -795,6 +1010,71 @@ def generate(
                 "",
             ]
         )
+    for function in functions:
+        if not function.outputs:
+            implementation.extend(
+                [
+                    f"auto decodeResult_{function.name}(std::span<const std::uint8_t> encoded)",
+                    "    -> std::expected<void, abi::Error>",
+                    "{",
+                    "    if (!encoded.empty()) {",
+                    "        return std::unexpected{abi::Error::TrailingData};",
+                    "    }",
+                    "    return {};",
+                    "}",
+                    "",
+                ]
+            )
+            continue
+
+        output_schema = ", ".join(
+            f"schema_{function.name}_o{index}()"
+            for index in range(len(function.outputs))
+        )
+        implementation.extend(
+            [
+                f"auto decodeResult_{function.name}(std::span<const std::uint8_t> encoded)",
+                f"    -> std::expected<{_result_type(function)}, abi::Error>",
+                "{",
+                "    const auto resultSchema = aggregate::Schema{",
+                "        .kind = aggregate::Kind::Tuple,",
+                f"        .children = {{{output_schema}}}}};",
+                "    auto decoded = aggregate::decode(resultSchema, encoded);",
+                "    if (!decoded) {",
+                "        return std::unexpected{decoded.error()};",
+                "    }",
+                "    auto* outputValues = std::get_if<aggregate::Node::Children>(&decoded->data);",
+                f"    if (!outputValues || outputValues->size() != {len(function.outputs)}) {{",
+                "        return std::unexpected{abi::Error::InvalidType};",
+                "    }",
+            ]
+        )
+        if len(function.outputs) == 1:
+            implementation.extend(
+                [
+                    f"    return extract_{function.name}_o0(outputValues->front());",
+                    "}",
+                    "",
+                ]
+            )
+        else:
+            for index, _ in enumerate(function.outputs):
+                implementation.extend(
+                    [
+                        f"    auto value_{index} = extract_{function.name}_o{index}(",
+                        f"        (*outputValues)[{index}]);",
+                        f"    if (!value_{index}) {{",
+                        f"        return std::unexpected{{value_{index}.error()}};",
+                        "    }",
+                    ]
+                )
+            result_values = ", ".join(
+                f"std::move(*value_{index})" for index in range(len(function.outputs))
+            )
+            implementation.extend(
+                [f"    return Result_{function.name}{{{result_values}}};", "}", ""]
+            )
+
     implementation.extend(["}", ""])
     return "\n".join(interface), "\n".join(implementation)
 

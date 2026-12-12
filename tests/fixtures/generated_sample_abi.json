@@ -126,5 +126,75 @@
       }
     ],
     "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "getPair",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "pair",
+        "type": "tuple",
+        "components": [
+          {"name": "owner", "type": "address"},
+          {"name": "id", "type": "uint256"}
+        ]
+      }
+    ]
+  },
+  {
+    "type": "function",
+    "name": "getMetadata",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [
+      {"name": "name", "type": "string"},
+      {"name": "owner", "type": "address"}
+    ]
+  },
+  {
+    "type": "function",
+    "name": "getSigned",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [{"name": "value", "type": "int128"}]
+  },
+  {
+    "type": "function",
+    "name": "getFixed",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [{"name": "value", "type": "bytes4"}]
+  },
+  {
+    "type": "function",
+    "name": "getCallback",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [{"name": "callback", "type": "function"}]
+  },
+  {
+    "type": "function",
+    "name": "getData",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [{"name": "data", "type": "bytes"}]
+  },
+  {
+    "type": "function",
+    "name": "getPairs",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "pairs",
+        "type": "tuple[]",
+        "components": [
+          {"name": "owner", "type": "address"},
+          {"name": "id", "type": "uint256"}
+        ]
+      }
+    ]
   }
 ]

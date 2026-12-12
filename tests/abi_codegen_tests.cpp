@@ -215,6 +215,123 @@ int mainTests()
     if (invalidFixed || invalidFixed.error() != sample::Failure{abi::Error::InvalidType}) {
         return 12;
     }
+
+    const auto decodedTransfer = sample::decodeResult_transfer(sizeWord(1));
+    if (!decodedTransfer || !*decodedTransfer) {
+        return 13;
+    }
+    std::vector<std::uint8_t> amountResults{};
+    appendWord(amountResults, sizeWord(32));
+    appendWord(amountResults, sizeWord(2));
+    appendWord(amountResults, amountWord(idOne));
+    appendWord(amountResults, amountWord(idTwo));
+    const auto decodedAmounts = sample::decodeResult_balanceOfBatch(amountResults);
+    if (!decodedAmounts || *decodedAmounts != std::vector<core::UInt256>{idOne, idTwo}) {
+        return 14;
+    }
+
+    std::vector<std::uint8_t> pairResult{};
+    appendWord(pairResult, addressWord(owner));
+    appendWord(pairResult, amountWord(idOne));
+    const auto decodedPair = sample::decodeResult_getPair(pairResult);
+    if (!decodedPair || decodedPair->owner != owner || decodedPair->id != idOne) {
+        return 15;
+    }
+
+    std::vector<std::uint8_t> metadataResult{};
+    appendWord(metadataResult, sizeWord(64));
+    appendWord(metadataResult, addressWord(owner));
+    appendWord(metadataResult, sizeWord(4));
+    abi::Word nameWord{};
+    nameWord[0] = 'B';
+    nameWord[1] = 'a';
+    nameWord[2] = 's';
+    nameWord[3] = 'e';
+    appendWord(metadataResult, nameWord);
+    const auto decodedMetadata = sample::decodeResult_getMetadata(metadataResult);
+    if (!decodedMetadata || decodedMetadata->name != "Base" || decodedMetadata->owner != owner) {
+        return 16;
+    }
+
+    if (!sample::decodeResult_setPair(std::span<const std::uint8_t>{})) {
+        return 17;
+    }
+    const std::array extraByte{std::uint8_t{0}};
+    const auto unexpectedOutput = sample::decodeResult_setPair(extraByte);
+    if (unexpectedOutput || unexpectedOutput.error() != abi::Error::TrailingData) {
+        return 18;
+    }
+    const std::array<std::uint8_t, 31> truncated{};
+    const auto truncatedOutput = sample::decodeResult_transfer(truncated);
+    if (truncatedOutput || truncatedOutput.error() != abi::Error::Truncated) {
+        return 19;
+    }
+    amountResults.push_back(0);
+    const auto trailingArray = sample::decodeResult_balanceOfBatch(amountResults);
+    if (trailingArray || trailingArray.error() != abi::Error::TrailingData) {
+        return 20;
+    }
+
+    abi::Word signedResult{};
+    signedResult.fill(0xff);
+    const auto decodedSigned = sample::decodeResult_getSigned(signedResult);
+    if (!decodedSigned || !std::ranges::all_of(decodedSigned->bytes, [](std::uint8_t byte) {
+            return byte == 0xff;
+        })) {
+        return 21;
+    }
+
+    abi::Word fixedResult{};
+    fixedResult[0] = 0xaa;
+    fixedResult[1] = 0xbb;
+    fixedResult[2] = 0xcc;
+    fixedResult[3] = 0xdd;
+    const auto decodedFixed = sample::decodeResult_getFixed(fixedResult);
+    if (!decodedFixed || *decodedFixed != std::array<std::uint8_t, 4>{0xaa, 0xbb, 0xcc, 0xdd}) {
+        return 22;
+    }
+
+    abi::Word callbackResult{};
+    for (std::size_t index{}; index < 24; ++index) {
+        callbackResult[index] = static_cast<std::uint8_t>(index + 1);
+    }
+    const auto decodedCallback = sample::decodeResult_getCallback(callbackResult);
+    if (!decodedCallback) {
+        return 23;
+    }
+    for (std::size_t index{}; index < 24; ++index) {
+        if ((*decodedCallback)[index] != static_cast<std::uint8_t>(index + 1)) {
+            return 24;
+        }
+    }
+
+    std::vector<std::uint8_t> dynamicBytesResult{};
+    appendWord(dynamicBytesResult, sizeWord(32));
+    appendWord(dynamicBytesResult, sizeWord(4));
+    abi::Word dynamicBytesWord{};
+    dynamicBytesWord[0] = 'B';
+    dynamicBytesWord[1] = 'a';
+    dynamicBytesWord[2] = 's';
+    dynamicBytesWord[3] = 'e';
+    appendWord(dynamicBytesResult, dynamicBytesWord);
+    const auto decodedBytes = sample::decodeResult_getData(dynamicBytesResult);
+    if (!decodedBytes || *decodedBytes != std::vector<std::uint8_t>{'B', 'a', 's', 'e'}) {
+        return 25;
+    }
+
+    std::vector<std::uint8_t> pairArrayResult{};
+    appendWord(pairArrayResult, sizeWord(32));
+    appendWord(pairArrayResult, sizeWord(2));
+    appendWord(pairArrayResult, addressWord(owner));
+    appendWord(pairArrayResult, amountWord(idOne));
+    appendWord(pairArrayResult, addressWord(recipient));
+    appendWord(pairArrayResult, amountWord(idTwo));
+    const auto decodedPairs = sample::decodeResult_getPairs(pairArrayResult);
+    if (!decodedPairs || decodedPairs->size() != 2 || (*decodedPairs)[0].owner != owner ||
+        (*decodedPairs)[0].id != idOne || (*decodedPairs)[1].owner != recipient ||
+        (*decodedPairs)[1].id != idTwo) {
+        return 26;
+    }
     return 0;
 }
 

@@ -44,6 +44,10 @@ class AbiParsingTests(unittest.TestCase):
         with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "duplicate JSON object key"):
             abi_codegen.parse_abi_text('[{"type":"function","name":"a","name":"b"}]')
 
+    def test_invalid_abi_entry_type_is_rejected(self):
+        with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "invalid type"):
+            abi_codegen.parse_abi_text('[{"type":[],"name":"bad"}]')
+
     def test_non_ascii_signature_is_rejected(self):
         with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "must be ASCII"):
             abi_codegen.selector("tök()")
@@ -131,6 +135,17 @@ class AbiParsingTests(unittest.TestCase):
         with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "payable"):
             abi_codegen.generate(legacy, "onchain.generated.test", "onchain::generated::test")
 
+        malformed = [
+            {
+                "type": "function",
+                "name": "bad",
+                "stateMutability": [],
+                "inputs": [],
+            }
+        ]
+        with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "invalid stateMutability"):
+            abi_codegen.generate(malformed, "onchain.generated.test", "onchain::generated::test")
+
     def test_overloads_get_selector_suffixed_names(self):
         entries = [
             {"type": "function", "name": "foo", "inputs": [{"type": "uint256"}]},
@@ -163,6 +178,95 @@ class AbiParsingTests(unittest.TestCase):
         self.assertIn("generatedSchema", implementation)
         self.assertIn("generatedValue", implementation)
 
+    def test_output_decoders_cover_scalars_tuples_and_multiple_values(self):
+        entries = [
+            {
+                "type": "function",
+                "name": "flag",
+                "inputs": [],
+                "outputs": [{"name": "enabled", "type": "bool"}],
+            },
+            {
+                "type": "function",
+                "name": "pair",
+                "inputs": [],
+                "outputs": [
+                    {
+                        "name": "value",
+                        "type": "tuple",
+                        "components": [
+                            {"name": "owner", "type": "address"},
+                            {"name": "amount", "type": "uint256"},
+                        ],
+                    }
+                ],
+            },
+            {
+                "type": "function",
+                "name": "metadata",
+                "inputs": [],
+                "outputs": [
+                    {"name": "name", "type": "string"},
+                    {"name": "owner", "type": "address"},
+                ],
+            },
+            {"type": "function", "name": "mutate", "inputs": [], "outputs": []},
+            {
+                "type": "function",
+                "name": "signedValue",
+                "inputs": [],
+                "outputs": [{"name": "value", "type": "int128"}],
+            },
+            {
+                "type": "function",
+                "name": "fixedValue",
+                "inputs": [],
+                "outputs": [{"name": "value", "type": "bytes4"}],
+            },
+            {
+                "type": "function",
+                "name": "callback",
+                "inputs": [],
+                "outputs": [{"name": "value", "type": "function"}],
+            },
+            {
+                "type": "function",
+                "name": "data",
+                "inputs": [],
+                "outputs": [{"name": "value", "type": "bytes"}],
+            },
+        ]
+        interface, implementation = abi_codegen.generate(
+            entries, "onchain.generated.test", "example::bindings"
+        )
+        self.assertIn("decodeResult_flag", interface)
+        self.assertIn("Tuple_pair_o0", interface)
+        self.assertIn("Result_metadata", interface)
+        self.assertIn("decodeResult_mutate", interface)
+        self.assertIn("decodeResult_signedValue", interface)
+        self.assertIn("decodeResult_fixedValue", interface)
+        self.assertIn("decodeResult_callback", interface)
+        self.assertIn("decodeResult_data", interface)
+        self.assertIn("std::array<std::uint8_t, 4>", interface)
+        self.assertIn("std::array<std::uint8_t, 24>", interface)
+        self.assertIn("aggregate::decode(resultSchema, encoded)", implementation)
+        self.assertIn("extract_pair_o0", implementation)
+        self.assertIn("std::get_if<abi::SignedWord>", implementation)
+        self.assertIn("std::get_if<abi::Bytes>", implementation)
+        self.assertIn("std::move(*value_1)", implementation)
+
+    def test_unsupported_output_types_are_rejected(self):
+        entries = [
+            {
+                "type": "function",
+                "name": "bad",
+                "inputs": [],
+                "outputs": [{"name": "value", "type": "fixed"}],
+            }
+        ]
+        with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "unsupported Solidity ABI type"):
+            abi_codegen.generate(entries, "onchain.generated.test", "example::bindings")
+
     def test_array_nesting_is_bounded(self):
         maximum = {"type": "uint256" + "[]" * (abi_codegen.MAX_DEPTH - 2)}
         self.assertEqual(
@@ -189,7 +293,19 @@ class AbiParsingTests(unittest.TestCase):
             for index in range(256)
         ]
         entries = [{"type": "function", "name": "large", "inputs": inputs}]
-        with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "schema exceeds"):
+        with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "input schema exceeds"):
+            abi_codegen.generate(entries, "onchain.generated.test", "example::bindings")
+
+    def test_generated_output_schema_node_count_is_bounded(self):
+        components = [
+            {"name": f"field_{index}", "type": "uint256"} for index in range(16)
+        ]
+        outputs = [
+            {"name": f"item_{index}", "type": "tuple", "components": components}
+            for index in range(256)
+        ]
+        entries = [{"type": "function", "name": "large", "outputs": outputs}]
+        with self.assertRaisesRegex(abi_codegen.AbiCodegenError, "output schema exceeds"):
             abi_codegen.generate(entries, "onchain.generated.test", "example::bindings")
 
     def test_generated_function_names_cannot_collide_with_helpers(self):

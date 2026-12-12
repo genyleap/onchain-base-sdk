@@ -26,6 +26,9 @@ The parser rejects oversized input, duplicate JSON keys, malformed entries/param
 
 ## Alternatives
 
+The initial bounded slice deferred generated return decoders and result structs; ADR-0056 supersedes that deferral with strict output decoding based on the existing aggregate decoder.
+
+
 - Hand-authored selector constants and schema trees: rejected as repetitive and vulnerable to canonical-signature drift.
 - Runtime JSON parsing/reflection: rejected because it adds a runtime dependency and moves ABI interpretation into the application.
 - Generate a private ABI codec per contract: rejected because the existing aggregate codec already owns canonical nested offsets, bounds and validation.
