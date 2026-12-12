@@ -13,8 +13,10 @@
 import onchain.core;
 import onchain.encoding.abi;
 import onchain.evm.contract;
+import onchain.evm.contract.erc20;
 import onchain.evm.contract.erc721;
 import onchain.evm.contract.erc1155;
+import onchain.generated.test_erc20;
 import onchain.generated.test_erc721;
 import onchain.generated.test_erc1155;
 
@@ -23,8 +25,10 @@ namespace {
 namespace core = onchain::core;
 namespace abi = onchain::encoding::abi;
 namespace contract = onchain::evm::contract;
+namespace erc20 = onchain::evm::contract::erc20;
 namespace erc721 = onchain::evm::contract::erc721;
 namespace erc1155 = onchain::evm::contract::erc1155;
+namespace generated20 = onchain::generated::test_erc20;
 namespace generated721 = onchain::generated::test_erc721;
 namespace generated1155 = onchain::generated::test_erc1155;
 
@@ -165,6 +169,100 @@ auto uint256(std::string_view quantity) -> std::optional<core::UInt256>
 {
     const auto value = core::UInt256::fromQuantity(quantity);
     return value ? std::optional<core::UInt256>{*value} : std::nullopt;
+}
+
+auto runErc20(
+    const contract::Target& token,
+    const core::Address& owner,
+    const core::Address& spender,
+    const core::Address& recipient) -> int
+{
+    const auto supply = uint256("0x3e8");
+    const auto ten = uint256("0xa");
+    const auto twenty = uint256("0x14");
+    const auto thirty = uint256("0x1e");
+    const auto forty = uint256("0x28");
+    const auto nineSeventy = uint256("0x3ca");
+    const core::UInt256 zero{};
+    if (!supply || !ten || !twenty || !thirty || !forty || !nineSeventy) {
+        return 70;
+    }
+
+    const auto checkAmount = [&](const auto& call, const auto& expected) {
+        return expectDecoded(call, owner, erc20::decodeAmount, expected);
+    };
+    const auto checkBoth = [&](const auto& call, const auto& generated, const auto& decoder,
+                               const auto& generatedDecoder, const auto& expected) {
+        if (!sameCall(call, generated)) {
+            return false;
+        }
+        const auto bytes = execute(call, owner);
+        if (!bytes) {
+            return false;
+        }
+        const auto result = decoder(*bytes);
+        const auto generatedResult = generatedDecoder(*bytes);
+        return result && generatedResult && *result == expected && *generatedResult == expected;
+    };
+
+    if (!checkBoth(erc20::totalSupply(token), generated20::totalSupply(token),
+                   erc20::decodeAmount, generated20::decodeResult_totalSupply, *supply) ||
+        !checkBoth(erc20::balanceOf(token, owner), generated20::balanceOf(token, owner),
+                   erc20::decodeAmount, generated20::decodeResult_balanceOf, *supply) ||
+        !checkBoth(erc20::allowance(token, owner, spender),
+                   generated20::allowance(token, owner, spender),
+                   erc20::decodeAmount, generated20::decodeResult_allowance, zero)) {
+        return 71;
+    }
+    if (!checkBoth(erc20::name(token), generated20::name(token),
+                   erc20::decodeText, generated20::decodeResult_name,
+                   std::string{"Base OZ Token"}) ||
+        !checkBoth(erc20::symbol(token), generated20::symbol(token),
+                   erc20::decodeText, generated20::decodeResult_symbol, std::string{"BOT"})) {
+        return 72;
+    }
+    const auto decimalsCall = erc20::decimals(token);
+    const auto decimalsBytes = execute(decimalsCall, owner);
+    const auto eighteen = uint256("0x12");
+    if (!eighteen || !sameCall(decimalsCall, generated20::decimals(token)) || !decimalsBytes ||
+        erc20::decodeDecimals(*decimalsBytes) != std::uint8_t{18} ||
+        generated20::decodeResult_decimals(*decimalsBytes) != *eighteen) {
+        return 73;
+    }
+
+    const auto delegated = erc20::transferFrom(token, owner, recipient, *twenty);
+    if (!sameCall(delegated, generated20::transferFrom(token, owner, recipient, *twenty)) ||
+        !expectRevert(delegated, spender)) {
+        return 74;
+    }
+    const auto approval = erc20::approve(token, spender, *forty);
+    if (!checkBoth(approval, generated20::approve(token, spender, *forty),
+                   erc20::decodeSuccess, generated20::decodeResult_approve, true) ||
+        !send(approval, owner) ||
+        !checkAmount(erc20::allowance(token, owner, spender), *forty)) {
+        return 75;
+    }
+    const auto direct = erc20::transfer(token, recipient, *ten);
+    if (!checkBoth(direct, generated20::transfer(token, recipient, *ten),
+                   erc20::decodeSuccess, generated20::decodeResult_transfer, true) ||
+        !send(direct, owner) || !send(delegated, spender) ||
+        !checkAmount(erc20::balanceOf(token, owner), *nineSeventy) ||
+        !checkAmount(erc20::balanceOf(token, recipient), *thirty) ||
+        !checkAmount(erc20::allowance(token, owner, spender), *twenty)) {
+        return 76;
+    }
+    if (!expectRevert(erc20::transferFrom(token, owner, recipient, *thirty), spender) ||
+        !expectRevert(erc20::transfer(token, owner, *supply), recipient) ||
+        !send(erc20::approve(token, spender, zero), owner) ||
+        !expectRevert(delegated, spender) ||
+        !send(erc20::transfer(token, recipient, zero), owner) ||
+        !checkAmount(erc20::balanceOf(token, owner), *nineSeventy) ||
+        !checkAmount(erc20::balanceOf(token, recipient), *thirty) ||
+        !checkAmount(erc20::allowance(token, owner, spender), zero) ||
+        !checkAmount(erc20::totalSupply(token), *supply)) {
+        return 77;
+    }
+    return 0;
 }
 
 auto runErc721(
@@ -676,13 +774,19 @@ int run(bool openzeppelin)
     const auto owner = addressFrom("ACCOUNT0");
     const auto operatorAddress = addressFrom("ACCOUNT1");
     const auto recipient = addressFrom("ACCOUNT2");
+    const auto token20Address = addressFrom("TOKEN20");
     const auto token721Address = addressFrom("TOKEN721");
     const auto token1155Address = addressFrom("TOKEN1155");
     const auto receiver = addressFrom("RECEIVER");
     const auto rejectingReceiver = addressFrom("REJECTING_RECEIVER");
-    if (!chain || !owner || !operatorAddress || !recipient || !token721Address ||
+    if (!chain || !owner || !operatorAddress || !recipient || !token20Address || !token721Address ||
         !token1155Address || !receiver || !rejectingReceiver) {
         return 1;
+    }
+    const contract::Target token20{*chain, *token20Address};
+    const auto erc20Result = runErc20(token20, *owner, *operatorAddress, *recipient);
+    if (erc20Result != 0) {
+        return erc20Result;
     }
     const contract::Target token721{*chain, *token721Address};
     const contract::Target token1155{*chain, *token1155Address};

@@ -1,14 +1,15 @@
-# Isolated ERC-721 / ERC-1155 semantic integration
+# Isolated ERC-20 / ERC-721 / ERC-1155 semantic integration
 
-This opt-in installed-consumer test deploys deterministic token fixtures to the repository's pinned, network-disabled Anvil container. The default profile uses self-contained minimal contracts. Configure with `-DONCHAIN_TEST_OPENZEPPELIN=ON` in a separate build directory to use the thin wrappers around OpenZeppelin Contracts 5.2.0. Both profiles generate C++ bindings from their own compiled ABI and execute the same state, authorization, event and receiver checks.
+This opt-in installed-consumer test deploys deterministic token fixtures to the repository's pinned, network-disabled Anvil container. Both profiles use the pinned OpenZeppelin ERC-20 fixture. The default NFT profile uses self-contained minimal contracts. Configure with `-DONCHAIN_TEST_OPENZEPPELIN=ON` in a separate build directory to use the thin wrappers around OpenZeppelin Contracts 5.2.0. Both profiles generate C++ bindings from their own compiled ABI and execute the same state, authorization, event and receiver checks.
 
 The tests exercise actual EVM storage and authorization behavior:
 
+- ERC-20: constructor mint, supply/balances/allowance, metadata, approval, direct and delegated transfers, allowance consumption/revocation, zero transfer, insufficient allowance/balance reverts, state preservation and exact Transfer/Approval logs.
 - ERC-721: constructor mint, balance/owner reads, getApproved, operator approvals, approve, transferFrom by an approved address, safeTransferFrom by an approved operator (both overloads), approval clearing, metadata (name, symbol, tokenURI) and ERC-165.
 - ERC-1155: constructor mints, balanceOf, dynamic balanceOfBatch, operator approvals, single safe transfer, batch safe transfer, URI and ERC-165.
 - Negative transactions: unauthorized ERC-721 transfer, unauthorized ERC-1155 transfer and an authorized ERC-1155 transfer exceeding the available balance must revert.
 
-The C++ consumer uses the SDK's handwritten ERC-721/ERC-1155 modules to prepare calls and decode results. It also compiles bindings generated from each Solidity artifact's ABI, compares generated and handwritten calldata, and exercises generated result decoders against actual contract return bytes.
+The C++ consumer uses the SDK's handwritten ERC-20/ERC-721/ERC-1155 modules to prepare calls and decode results. It also compiles bindings generated from each Solidity artifact's ABI, compares generated and handwritten calldata, and exercises generated result decoders against actual contract return bytes.
 
 ## Reproducible contract artifacts
 

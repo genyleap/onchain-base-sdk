@@ -32,3 +32,7 @@ The runner deploys both fixtures to the pinned network-none Anvil container usin
 ## Verification
 
 Stateful token semantics CTest passed 1/1 normal and 1/1 ASan/UBSan, including accepting/rejecting receiver callbacks and event-topic checks. The selector/result dispatcher smoke separately passed 1/1 normal and 1/1 ASan/UBSan. Both use the pinned network-none image; LeakSanitizer remains disabled due the runner ptrace limitation. See `docs/LOCAL_EVM.md` and `docs/VERIFICATION.md`.
+
+## ERC-20 extension
+
+Both NFT profiles additionally deploy OpenZeppelinERC20Fixture from the pinned 5.2.0 source tree. The installed consumer compiles a separate generated ERC-20 module from its ABI and compares preparation and return decoding with the handwritten SDK. It exercises supply, balances, allowance, metadata, successful simulation, direct/delegated transfer, allowance consumption/revocation, zero amount and failed transfers, with exact Transfer/Approval logs and final state checks. No new runtime SDK dependencies or submission behavior; the same isolated test-only bridge is used. The OpenZeppelin profile passed normal and consumer/generated-binding ASan/UBSan 1/1 each. See VERIFICATION.md for evidence and limitations.

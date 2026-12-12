@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run installed ERC-721/1155 modules against real test-token contracts on isolated Anvil."""
+"""Run installed ERC-20/721/1155 modules against real test-token contracts on isolated Anvil."""
 
 from __future__ import annotations
 
@@ -19,6 +19,11 @@ from abi_codegen import keccak256, selector as function_selector
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "contracts"
 EVENTS_BY_FUNCTION = {
+    "OpenZeppelinERC20Fixture": {
+        function_selector("approve(address,uint256)"): "Approval",
+        function_selector("transfer(address,uint256)"): "Transfer",
+        function_selector("transferFrom(address,address,uint256)"): "Transfer",
+    },
     "TestERC721": {
         function_selector("approve(address,uint256)"): "Approval",
         function_selector("setApprovalForAll(address,bool)"): "ApprovalForAll",
@@ -77,7 +82,14 @@ def expected_event_payload(contract_name: str, sender: str, calldata: str):
 
     topic0 = bytes.fromhex(event_topic(contract_name, event_name)[2:])
     sender_word = bytes(12) + bytes.fromhex(sender[2:])
-    if token_kind == "TestERC721":
+    if token_kind == "OpenZeppelinERC20Fixture":
+        if raw[:4] == function_selector("transferFrom(address,address,uint256)"):
+            topics = [topic0, word_at(0), word_at(1)]
+            data = word_at(2)
+        else:
+            topics = [topic0, sender_word, word_at(0)]
+            data = word_at(1)
+    elif token_kind == "TestERC721":
         if event_name == "Approval":
             topics = [topic0, sender_word, word_at(0), word_at(1)]
             data = b""
@@ -177,11 +189,16 @@ def serve(name: str, executable: str, profile: str) -> None:
             "Anvil did not expose three local accounts")
     token721_name = "OpenZeppelinERC721Fixture" if profile == "openzeppelin" else "TestERC721"
     token1155_name = "OpenZeppelinERC1155Fixture" if profile == "openzeppelin" else "TestERC1155"
+    token20 = deploy(name, accounts[0], load_bytecode("OpenZeppelinERC20Fixture"))
     token721 = deploy(name, accounts[0], load_bytecode(token721_name))
     token1155 = deploy(name, accounts[0], load_bytecode(token1155_name))
     receiver = deploy(name, accounts[0], load_bytecode("AcceptingTokenReceiver"))
     rejecting_receiver = deploy(name, accounts[0], load_bytecode("RejectingTokenReceiver"))
-    token_contracts = {token721.lower(): token721_name, token1155.lower(): token1155_name}
+    token_contracts = {
+        token20.lower(): "OpenZeppelinERC20Fixture",
+        token721.lower(): token721_name,
+        token1155.lower(): token1155_name,
+    }
 
     process = subprocess.Popen(
         [executable, profile],
@@ -203,7 +220,9 @@ def serve(name: str, executable: str, profile: str) -> None:
                 break
             request = line.strip()
             parts = request.split(" ", 3)
-            if request == "TOKEN721":
+            if request == "TOKEN20":
+                response = token20
+            elif request == "TOKEN721":
                 response = token721
             elif request == "TOKEN1155":
                 response = token1155
@@ -277,7 +296,7 @@ def serve(name: str, executable: str, profile: str) -> None:
                 raise RuntimeError(f"invalid local token test request: {request!r}")
             process.stdin.write(response + "\n")
             process.stdin.flush()
-        require(process.wait(timeout=10) == 0, "ERC-721/1155 token semantics consumer failed")
+        require(process.wait(timeout=10) == 0, "ERC-20/721/1155 token semantics consumer failed")
     finally:
         selector.close()
         if process.poll() is None:

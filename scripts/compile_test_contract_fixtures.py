@@ -21,8 +21,13 @@ NAMES = (
     "RejectingTokenReceiver",
     "OpenZeppelinERC721Fixture",
     "OpenZeppelinERC1155Fixture",
+    "OpenZeppelinERC20Fixture",
 )
-OPENZEPPELIN_NAMES = {"OpenZeppelinERC721Fixture", "OpenZeppelinERC1155Fixture"}
+OPENZEPPELIN_NAMES = {
+    "OpenZeppelinERC20Fixture",
+    "OpenZeppelinERC721Fixture",
+    "OpenZeppelinERC1155Fixture",
+}
 OPENZEPPELIN_VERSION = "5.2.0"
 OPENZEPPELIN_SOURCES_SHA256 = "ef3e63e6d36a9551c347dd5d54fe32393d4916dcfc209a7db36616abe25efb4b"
 SOLC_VERSION = "0.8.30+commit.73712a01.Emscripten.clang"
