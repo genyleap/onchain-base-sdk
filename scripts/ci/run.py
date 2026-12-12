@@ -255,6 +255,14 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
               f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
               f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}")
     build_and_test(rpc_wss, env)
+    events_wss = work / "events-wss-consumer"
+    configure(ROOT / "tests/consumer/events-wss", events_wss, compiler,
+              f"-DCMAKE_PREFIX_PATH={prefix}",
+              f"-DOnchainBaseSdk_BOOST_JSON_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_BOOST_PREFIX={boost_prefix}",
+              f"-DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX={openssl_prefix}",
+              "-DONCHAIN_FIXTURE_SANITIZERS=ON")
+    build_and_test(events_wss, env)
     integration = work / "rpc-https-consumer"
     configure(ROOT / "tests/consumer/rpc-https", integration, compiler,
               f"-DCMAKE_PREFIX_PATH={prefix}",
