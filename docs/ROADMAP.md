@@ -15,7 +15,7 @@ Canonical baseline: 12 non-overlapping development acceptance packages (P00–P1
 | P06 · Events and indexing | 1/1 | 100% `██████████` | Development verified; security open |
 | P07 · Payments and x402 | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P08 · Identity and financial APIs | 0/1 | 0% `░░░░░░░░░░` | Planned |
-| P09 · Wallet and platform adapters | 0/1 | 0% `░░░░░░░░░░` | In progress; framework-neutral signer migration verified; platform qualification open |
+| P09 · Wallet and platform adapters | 0/1 | 0% `░░░░░░░░░░` | In progress; framework-neutral signer verified on Clang and targeted GCC; platform qualification open |
 | P10 · Security and performance | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P11 · Release qualification | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | **Overall** | **6/12** | **50%** `█████░░░░░` | Development in progress; release blocked |
