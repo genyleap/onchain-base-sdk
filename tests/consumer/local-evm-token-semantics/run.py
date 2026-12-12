@@ -13,8 +13,35 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support"))
 from isolated_evm import rpc, require, with_node
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from abi_codegen import keccak256, selector as function_selector
+
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "contracts"
+EVENTS_BY_FUNCTION = {
+    "TestERC721": {
+        function_selector("approve(address,uint256)"): "Approval",
+        function_selector("setApprovalForAll(address,bool)"): "ApprovalForAll",
+        function_selector("transferFrom(address,address,uint256)"): "Transfer",
+        function_selector("safeTransferFrom(address,address,uint256)"): "Transfer",
+        function_selector("safeTransferFrom(address,address,uint256,bytes)"): "Transfer",
+    },
+    "TestERC1155": {
+        function_selector("setApprovalForAll(address,bool)"): "ApprovalForAll",
+        function_selector("safeTransferFrom(address,address,uint256,uint256,bytes)"): "TransferSingle",
+        function_selector("safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)"): "TransferBatch",
+    },
+}
+
+
+def event_topic(contract_name: str, event_name: str) -> str:
+    artifact = json.loads((FIXTURES / f"{contract_name}.json").read_text(encoding="utf-8"))
+    event = next(
+        entry for entry in artifact["abi"]
+        if entry.get("type") == "event" and entry.get("name") == event_name
+    )
+    signature = f"{event_name}({','.join(param['type'] for param in event['inputs'])})"
+    return "0x" + keccak256(signature.encode("ascii")).hex()
 
 
 def deploy(name: str, account: str, bytecode: str) -> str:
@@ -83,6 +110,9 @@ def serve(name: str, executable: str) -> None:
             "Anvil did not expose three local accounts")
     token721 = deploy(name, accounts[0], load_bytecode("TestERC721"))
     token1155 = deploy(name, accounts[0], load_bytecode("TestERC1155"))
+    receiver = deploy(name, accounts[0], load_bytecode("AcceptingTokenReceiver"))
+    rejecting_receiver = deploy(name, accounts[0], load_bytecode("RejectingTokenReceiver"))
+    token_contracts = {token721.lower(): "TestERC721", token1155.lower(): "TestERC1155"}
 
     process = subprocess.Popen(
         [executable],
@@ -108,6 +138,10 @@ def serve(name: str, executable: str) -> None:
                 response = token721
             elif request == "TOKEN1155":
                 response = token1155
+            elif request == "RECEIVER":
+                response = receiver
+            elif request == "REJECTING_RECEIVER":
+                response = rejecting_receiver
             elif request in {"ACCOUNT0", "ACCOUNT1", "ACCOUNT2"}:
                 response = accounts[int(request[-1])]
             elif len(parts) == 4 and parts[0] == "CALL":
@@ -137,9 +171,28 @@ def serve(name: str, executable: str) -> None:
                 status = receipt.get("status")
                 if operation == "REVERT":
                     require(status in {"0x0", "0x1"}, "invalid transaction receipt status")
-                    response = "REVERT" if status == "0x0" else "OK"
+                    if status == "0x0":
+                        require(not receipt.get("logs"), "reverted token transaction emitted logs")
+                        response = "REVERT"
+                    else:
+                        response = "OK"
                 else:
                     require(status == "0x1", "prepared token transaction reverted")
+                    contract_name = token_contracts.get(destination.lower())
+                    if contract_name:
+                        selector_bytes = bytes.fromhex(calldata[2:10])
+                        event_name = EVENTS_BY_FUNCTION.get(contract_name, {}).get(selector_bytes)
+                        if event_name:
+                            expected_topic = event_topic(contract_name, event_name)
+                            matching = [
+                                log for log in receipt.get("logs", [])
+                                if log.get("topics") and
+                                log["topics"][0].lower() == expected_topic.lower()
+                            ]
+                            require(
+                                len(matching) == 1,
+                                f"{contract_name} did not emit exactly one {event_name} event",
+                            )
                     response = "OK"
             else:
                 raise RuntimeError(f"invalid local token test request: {request!r}")

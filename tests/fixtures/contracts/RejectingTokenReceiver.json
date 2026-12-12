@@ -1,0 +1,147 @@
+{
+  "contractName": "RejectingTokenReceiver",
+  "compiler": "solc 0.8.30+commit.73712a01",
+  "sourceSha256": "89175aaa973f7772c7bf2b02265a93c383c006c858167911779b0020c1c58339",
+  "creationBytecodeSha256": "0c65b471d79a881dba7bff5cd532e7cb58663c9bfb80b267bc2d5cb2faab2d7d",
+  "runtimeBytecodeSha256": "db700b88e38b3635302526cdfd1786af22ca221df267c017a7f8ad435f6c1cdb",
+  "optimizer": {
+    "enabled": true,
+    "runs": 200
+  },
+  "evmVersion": "cancun",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256[]",
+          "name": "",
+          "type": "uint256[]"
+        },
+        {
+          "internalType": "uint256[]",
+          "name": "",
+          "type": "uint256[]"
+        },
+        {
+          "internalType": "bytes",
+          "name": "",
+          "type": "bytes"
+        }
+      ],
+      "name": "onERC1155BatchReceived",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "bytes",
+          "name": "",
+          "type": "bytes"
+        }
+      ],
+      "name": "onERC1155Received",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "bytes",
+          "name": "",
+          "type": "bytes"
+        }
+      ],
+      "name": "onERC721Received",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        }
+      ],
+      "name": "supportsInterface",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x6080604052348015600e575f5ffd5b5061036b8061001c5f395ff3fe608060405234801561000f575f5ffd5b506004361061004a575f3560e01c806301ffc9a71461004e578063150b7a0214610076578063bc197c81146100af578063f23a6e61146100d2575b5f5ffd5b61006161005c3660046100f3565b505f90565b60405190151581526020015b60405180910390f35b610096610084366004610181565b6001600160e01b031995945050505050565b6040516001600160e01b0319909116815260200161006d565b6100966100bd36600461022c565b6001600160e01b031998975050505050505050565b6100966100e03660046102eb565b6001600160e01b03199695505050505050565b5f60208284031215610103575f5ffd5b81356001600160e01b03198116811461011a575f5ffd5b9392505050565b80356001600160a01b0381168114610137575f5ffd5b919050565b5f5f83601f84011261014c575f5ffd5b50813567ffffffffffffffff811115610163575f5ffd5b60208301915083602082850101111561017a575f5ffd5b9250929050565b5f5f5f5f5f60808688031215610195575f5ffd5b61019e86610121565b94506101ac60208701610121565b935060408601359250606086013567ffffffffffffffff8111156101ce575f5ffd5b6101da8882890161013c565b969995985093965092949392505050565b5f5f83601f8401126101fb575f5ffd5b50813567ffffffffffffffff811115610212575f5ffd5b6020830191508360208260051b850101111561017a575f5ffd5b5f5f5f5f5f5f5f5f60a0898b031215610243575f5ffd5b61024c89610121565b975061025a60208a01610121565b9650604089013567ffffffffffffffff811115610275575f5ffd5b6102818b828c016101eb565b909750955050606089013567ffffffffffffffff8111156102a0575f5ffd5b6102ac8b828c016101eb565b909550935050608089013567ffffffffffffffff8111156102cb575f5ffd5b6102d78b828c0161013c565b999c989b5096995094979396929594505050565b5f5f5f5f5f5f60a08789031215610300575f5ffd5b61030987610121565b955061031760208801610121565b94506040870135935060608701359250608087013567ffffffffffffffff811115610340575f5ffd5b61034c89828a0161013c565b979a969950949750929593949250505056fea164736f6c634300081e000a",
+  "deployedBytecode": "0x608060405234801561000f575f5ffd5b506004361061004a575f3560e01c806301ffc9a71461004e578063150b7a0214610076578063bc197c81146100af578063f23a6e61146100d2575b5f5ffd5b61006161005c3660046100f3565b505f90565b60405190151581526020015b60405180910390f35b610096610084366004610181565b6001600160e01b031995945050505050565b6040516001600160e01b0319909116815260200161006d565b6100966100bd36600461022c565b6001600160e01b031998975050505050505050565b6100966100e03660046102eb565b6001600160e01b03199695505050505050565b5f60208284031215610103575f5ffd5b81356001600160e01b03198116811461011a575f5ffd5b9392505050565b80356001600160a01b0381168114610137575f5ffd5b919050565b5f5f83601f84011261014c575f5ffd5b50813567ffffffffffffffff811115610163575f5ffd5b60208301915083602082850101111561017a575f5ffd5b9250929050565b5f5f5f5f5f60808688031215610195575f5ffd5b61019e86610121565b94506101ac60208701610121565b935060408601359250606086013567ffffffffffffffff8111156101ce575f5ffd5b6101da8882890161013c565b969995985093965092949392505050565b5f5f83601f8401126101fb575f5ffd5b50813567ffffffffffffffff811115610212575f5ffd5b6020830191508360208260051b850101111561017a575f5ffd5b5f5f5f5f5f5f5f5f60a0898b031215610243575f5ffd5b61024c89610121565b975061025a60208a01610121565b9650604089013567ffffffffffffffff811115610275575f5ffd5b6102818b828c016101eb565b909750955050606089013567ffffffffffffffff8111156102a0575f5ffd5b6102ac8b828c016101eb565b909550935050608089013567ffffffffffffffff8111156102cb575f5ffd5b6102d78b828c0161013c565b999c989b5096995094979396929594505050565b5f5f5f5f5f5f60a08789031215610300575f5ffd5b61030987610121565b955061031760208801610121565b94506040870135935060608701359250608087013567ffffffffffffffff811115610340575f5ffd5b61034c89828a0161013c565b979a969950949750929593949250505056fea164736f6c634300081e000a"
+}

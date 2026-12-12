@@ -14,7 +14,7 @@ The C++ consumer uses the SDK's handwritten ERC-721/ERC-1155 modules to prepare 
 
 TestERC721.sol and TestERC1155.sol are compiled with solc 0.8.30, optimizer enabled (200 runs), Cancun EVM target and metadata bytecode hash disabled. The checked-in JSON artifacts contain ABI, creation/runtime bytecode, compiler settings, the source SHA-256 and creation/runtime bytecode SHA-256 digests. The runner verifies compiler settings and all three hashes before deployment. No Solidity compiler or npm dependency is needed at test runtime. To regenerate the artifacts, install the pinned npm package and run the repository script: `npm install --prefix build/solc-toolchain --no-save --ignore-scripts solc@0.8.30` followed by `python scripts/compile_test_contract_fixtures.py --solcjs build/solc-toolchain/node_modules/solc/solc.js`.
 
-The contracts deliberately omit event emission, ERC-721/ERC-1155 receiver callbacks and production hardening. Their scope is state, approval, transfer and ABI behavior exercised by these SDK APIs. They do not prove full standard conformance or production-token compatibility.
+The fixtures emit the core ERC-721 Transfer/Approval/ApprovalForAll and ERC-1155 TransferSingle/TransferBatch/ApprovalForAll events; the runner checks the expected event topic for successful writes and confirms reverted writes have no logs. Accepting and rejecting receiver fixtures exercise ERC-721 onERC721Received plus ERC-1155 single/batch receiver callbacks, including state rollback on invalid receiver selectors. Event indexed arguments/data are not exhaustively decoded, and the contracts are not production hardened: this is not a full EIP conformance suite or a production-token audit.
 
 ## Build and run
 

@@ -1,8 +1,21 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+interface IERC721ReceiverTest {
+    function onERC721Received(
+        address operator,
+        address from,
+        uint256 tokenId,
+        bytes calldata data
+    ) external returns (bytes4);
+}
+
 /// @dev Small deterministic ERC-721 semantic fixture; not a production token.
 contract TestERC721 {
+    event Transfer(address indexed from, address indexed to, uint256 indexed tokenId);
+    event Approval(address indexed owner, address indexed approved, uint256 indexed tokenId);
+    event ApprovalForAll(address indexed owner, address indexed operator, bool approved);
+
     string public name = "Base SDK Test NFT";
     string public symbol = "BST";
     string private _baseURI = "ipfs://base/";
@@ -43,11 +56,13 @@ contract TestERC721 {
             "not authorized"
         );
         _tokenApprovals[tokenId] = approved;
+        emit Approval(owner, approved, tokenId);
     }
 
     function setApprovalForAll(address operator, bool approved) external {
         require(operator != msg.sender, "self approval");
         _operatorApprovals[msg.sender][operator] = approved;
+        emit ApprovalForAll(msg.sender, operator, approved);
     }
 
     function transferFrom(address from, address to, uint256 tokenId) public {
@@ -64,16 +79,19 @@ contract TestERC721 {
         _balances[from] -= 1;
         _balances[to] += 1;
         _owners[tokenId] = to;
+        emit Transfer(from, to, tokenId);
     }
 
     function safeTransferFrom(address from, address to, uint256 tokenId) external {
         transferFrom(from, to, tokenId);
+        _checkOnERC721Received(msg.sender, from, to, tokenId, bytes(""));
     }
 
-    function safeTransferFrom(address from, address to, uint256 tokenId, bytes calldata)
+    function safeTransferFrom(address from, address to, uint256 tokenId, bytes calldata data)
         external
     {
         transferFrom(from, to, tokenId);
+        _checkOnERC721Received(msg.sender, from, to, tokenId, data);
     }
 
     function tokenURI(uint256 tokenId) external view returns (string memory) {
@@ -93,6 +111,23 @@ contract TestERC721 {
         require(_owners[tokenId] == address(0), "already minted");
         _owners[tokenId] = to;
         _balances[to] += 1;
+        emit Transfer(address(0), to, tokenId);
+    }
+
+    function _checkOnERC721Received(
+        address operator,
+        address from,
+        address to,
+        uint256 tokenId,
+        bytes memory data
+    ) private {
+        if (to.code.length != 0) {
+            require(
+                IERC721ReceiverTest(to).onERC721Received(operator, from, tokenId, data) ==
+                    0x150b7a02,
+                "unsafe recipient"
+            );
+        }
     }
 
     function _toString(uint256 value) private pure returns (string memory) {

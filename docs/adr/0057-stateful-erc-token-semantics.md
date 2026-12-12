@@ -12,8 +12,9 @@ The selector-dispatch smoke test proved that prepared calldata reaches an execut
 
 Add `tests/consumer/local-evm-token-semantics` with two small, self-contained Solidity fixtures:
 
-- `TestERC721.sol`: deterministic constructor mint, owner/balance mappings, token and operator approvals, transferFrom, both safeTransferFrom overloads, metadata and ERC-165.
-- `TestERC1155.sol`: deterministic constructor mints, per-ID balances, operator approvals, balanceOfBatch, single/batch safe transfers, URI and ERC-165.
+- `TestERC721.sol`: deterministic constructor mint, owner/balance mappings, token and operator approvals, Transfer/Approval/ApprovalForAll events, transferFrom, both safeTransferFrom overloads with onERC721Received validation, metadata and ERC-165.
+- `TestERC1155.sol`: deterministic constructor mints, per-ID balances, operator approvals, ApprovalForAll/TransferSingle/TransferBatch events, balanceOfBatch, single/batch safe transfers with receiver callback validation, URI and ERC-165.
+- Accepting and rejecting receiver fixtures validate callback selectors and transaction rollback.
 
 Compile with solc 0.8.30, optimizer 200 runs, Cancun EVM target and metadata bytecode hash disabled. Check in source, ABI, creation/runtime bytecode, compiler settings, source SHA-256 and creation/runtime bytecode SHA-256. `scripts/compile_test_contract_fixtures.py` regenerates artifacts when the pinned solcjs npm package is supplied. The runner verifies compiler settings and all hashes before deploying.
 
@@ -22,11 +23,12 @@ The runner deploys both fixtures to the pinned network-none Anvil container usin
 ## Explicit Non-Goals
 
 - These contracts are deterministic test fixtures, not production implementations or full EIP conformance suites.
-- Event emission, ERC-721 onERC721Received and ERC-1155 receiver hooks are omitted. Safe transfers are tested only to EOAs.
+- Event topic0 emission is checked for successful writes, but indexed event arguments and data payloads are not exhaustively decoded or validated.
+- Receiver callbacks are exercised with accepting and rejecting contracts, but the fixtures are not production hardened and do not cover every standard edge case or adversarial reentrancy scenario.
 - No public chain, fork URL, external RPC, wallet, production token or real asset is used.
 - The SDK does not sign or submit transactions. Anvil's unlocked accounts are test-harness-only.
 - This does not replace external interoperability tests against independently deployed production-grade ERC implementations.
 
 ## Verification
 
-Stateful token semantics CTest passed 1/1 normal and 1/1 ASan/UBSan. The selector/result dispatcher smoke separately passed 1/1 normal and 1/1 ASan/UBSan. Both use the pinned network-none image; LeakSanitizer remains disabled due the runner ptrace limitation. See `docs/LOCAL_EVM.md` and `docs/VERIFICATION.md`.
+Stateful token semantics CTest passed 1/1 normal and 1/1 ASan/UBSan, including accepting/rejecting receiver callbacks and event-topic checks. The selector/result dispatcher smoke separately passed 1/1 normal and 1/1 ASan/UBSan. Both use the pinned network-none image; LeakSanitizer remains disabled due the runner ptrace limitation. See `docs/LOCAL_EVM.md` and `docs/VERIFICATION.md`.

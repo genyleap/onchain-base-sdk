@@ -171,7 +171,9 @@ auto runErc721(
     const contract::Target& token,
     const core::Address& owner,
     const core::Address& operatorAddress,
-    const core::Address& recipient) -> int
+    const core::Address& recipient,
+    const core::Address& receiver,
+    const core::Address& rejectingReceiver) -> int
 {
     const auto tokenId = uint256("0x1");
     const auto one = uint256("0x1");
@@ -391,6 +393,41 @@ auto runErc721(
         return 31;
     }
 
+    auto rejectingSafeTransfer =
+        erc721::safeTransferFrom(token, operatorAddress, rejectingReceiver, *tokenId);
+    if (!expectRevert(rejectingSafeTransfer, operatorAddress)) {
+        return 34;
+    }
+    ownerCall = erc721::ownerOf(token, *tokenId);
+    if (!expectDecoded(
+            ownerCall,
+            operatorAddress,
+            [](const auto& bytes) {
+                return erc721::decodeAddress(bytes);
+            },
+            operatorAddress)) {
+        return 35;
+    }
+
+    auto receiverSafeTransfer =
+        erc721::safeTransferFrom(token, operatorAddress, receiver, *tokenId);
+    auto generatedReceiverSafeTransfer =
+        generated721::safeTransferFrom_42842e0e(token, operatorAddress, receiver, *tokenId);
+    if (!sameCall(receiverSafeTransfer, generatedReceiverSafeTransfer) ||
+        !send(receiverSafeTransfer, operatorAddress)) {
+        return 36;
+    }
+    ownerCall = erc721::ownerOf(token, *tokenId);
+    if (!expectDecoded(
+            ownerCall,
+            receiver,
+            [](const auto& bytes) {
+                return erc721::decodeAddress(bytes);
+            },
+            receiver)) {
+        return 37;
+    }
+
     const auto generatedEmptyResult =
         generated721::decodeResult_transferFrom(std::span<const std::uint8_t>{});
     return generatedEmptyResult ? 0 : 32;
@@ -400,7 +437,9 @@ auto runErc1155(
     const contract::Target& token,
     const core::Address& owner,
     const core::Address& operatorAddress,
-    const core::Address& recipient) -> int
+    const core::Address& recipient,
+    const core::Address& receiver,
+    const core::Address& rejectingReceiver) -> int
 {
     const auto idOne = uint256("0x1");
     const auto idTwo = uint256("0x2");
@@ -570,6 +609,59 @@ auto runErc1155(
             finalBalances)) {
         return 52;
     }
+    const auto oneMore = uint256("0x1");
+    const auto receiverFive = uint256("0x5");
+    const auto receiverTen = uint256("0xa");
+    if (!oneMore || !receiverFive || !receiverTen) {
+        return 57;
+    }
+    const auto rejectingSingle =
+        erc1155::safeTransferFrom(token, owner, rejectingReceiver, *idOne, *oneMore);
+    if (!expectRevert(rejectingSingle, owner)) {
+        return 58;
+    }
+    const auto rejectingBatch = erc1155::safeBatchTransferFrom(
+        token, owner, rejectingReceiver, batchIds, std::vector<core::UInt256>{*oneMore, *oneMore});
+    if (!expectRevert(rejectingBatch, owner)) {
+        return 59;
+    }
+
+    auto receiverSingle = erc1155::safeTransferFrom(token, owner, receiver, *idOne, *receiverFive);
+    auto generatedReceiverSingle =
+        generated1155::safeTransferFrom(token, owner, receiver, *idOne, *receiverFive, emptyData);
+    if (!sameCall(receiverSingle, generatedReceiverSingle) || !send(receiverSingle, owner)) {
+        return 60;
+    }
+
+    const std::vector<core::UInt256> receiverBatchAmounts{*receiverFive, *receiverTen};
+    auto receiverBatch = erc1155::safeBatchTransferFrom(
+        token, owner, receiver, batchIds, receiverBatchAmounts, emptyData);
+    auto generatedReceiverBatch = generated1155::safeBatchTransferFrom(
+        token, owner, receiver, batchIds, receiverBatchAmounts, emptyData);
+    if (!sameCall(receiverBatch, generatedReceiverBatch) || !send(receiverBatch, owner)) {
+        return 61;
+    }
+
+    const std::vector<core::Address> receiverOwners{owner, owner, receiver, receiver};
+    const std::vector<core::UInt256> receiverIds{*idOne, *idTwo, *idOne, *idTwo};
+    const auto seventyFive = uint256("0x4b");
+    const auto oneSeventy = uint256("0xaa");
+    if (!seventyFive || !oneSeventy) {
+        return 63;
+    }
+    const std::vector<core::UInt256> receiverBalances{
+        *seventyFive, *oneSeventy, *receiverTen, *receiverTen};
+    const auto afterReceiverTransfers = erc1155::balanceOfBatch(token, receiverOwners, receiverIds);
+    if (!expectDecoded(
+            afterReceiverTransfers,
+            owner,
+            [](const auto& bytes) {
+                return erc1155::decodeAmounts(bytes);
+            },
+            receiverBalances)) {
+        return 62;
+    }
+
     const auto generatedEmptyResult =
         generated1155::decodeResult_safeBatchTransferFrom(std::span<const std::uint8_t>{});
     return generatedEmptyResult ? 0 : 53;
@@ -583,15 +675,20 @@ int run()
     const auto recipient = addressFrom("ACCOUNT2");
     const auto token721Address = addressFrom("TOKEN721");
     const auto token1155Address = addressFrom("TOKEN1155");
+    const auto receiver = addressFrom("RECEIVER");
+    const auto rejectingReceiver = addressFrom("REJECTING_RECEIVER");
     if (!chain || !owner || !operatorAddress || !recipient || !token721Address ||
-        !token1155Address) {
+        !token1155Address || !receiver || !rejectingReceiver) {
         return 1;
     }
     const contract::Target token721{*chain, *token721Address};
     const contract::Target token1155{*chain, *token1155Address};
-    const auto erc721Result = runErc721(token721, *owner, *operatorAddress, *recipient);
-    return erc721Result == 0 ? runErc1155(token1155, *owner, *operatorAddress, *recipient)
-                             : erc721Result;
+    const auto erc721Result =
+        runErc721(token721, *owner, *operatorAddress, *recipient, *receiver, *rejectingReceiver);
+    return erc721Result == 0
+               ? runErc1155(
+                     token1155, *owner, *operatorAddress, *recipient, *receiver, *rejectingReceiver)
+               : erc721Result;
 }
 
 }

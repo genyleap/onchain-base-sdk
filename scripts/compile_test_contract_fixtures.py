@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ROOT / "tests" / "fixtures" / "contracts"
-NAMES = ("TestERC721", "TestERC1155")
+NAMES = ("TestERC721", "TestERC1155", "AcceptingTokenReceiver", "RejectingTokenReceiver")
 SOLC_VERSION = "0.8.30+commit.73712a01.Emscripten.clang"
 SETTINGS = {
     "optimizer": {"enabled": True, "runs": 200},

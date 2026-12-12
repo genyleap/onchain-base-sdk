@@ -1,6 +1,6 @@
 # Isolated local EVM qualification environment
 
-Status: owner-authorized provisioning and node readiness verified on 2026-12-12; P03 installed SDK lifecycle, P04 ERC-721/ERC-1155 dispatcher smoke and P04 minimal stateful token semantics fixtures locally verified. Full EIP conformance (including receiver callbacks and event behavior) remains open. This environment is strictly for local development, never a public chain or production service.
+Status: owner-authorized provisioning and node readiness verified on 2026-12-12; P03 installed SDK lifecycle, P04 ERC-721/ERC-1155 dispatcher smoke and P04 minimal stateful token semantics fixtures locally verified. Full EIP conformance (including exhaustive event argument checks, broader edge cases and independent production-grade token interoperability) remains open. This environment is strictly for local development, never a public chain or production service.
 
 ## Version and source
 
@@ -70,10 +70,12 @@ The opt-in consumer at `tests/consumer/local-evm-token-semantics` deploys real, 
 
 - ERC-721 constructor mint, balances, ownerOf, getApproved, isApprovedForAll, approve, operator approval, transferFrom by token-approved account, safeTransferFrom by approved operator (both overloads), approval clearing, name/symbol/tokenURI and ERC-165.
 - ERC-1155 constructor mint, balanceOf, dynamic balanceOfBatch, operator approval, safeTransferFrom, safeBatchTransferFrom, URI and ERC-165.
-- Expected reverts for unauthorized ERC-721 transfer, unauthorized ERC-1155 transfer and insufficient ERC-1155 balance.
+- ERC-721 Transfer/Approval/ApprovalForAll and ERC-1155 TransferSingle/TransferBatch/ApprovalForAll event topics on successful writes; reverted writes must have no logs.
+- Accepting and rejecting receiver contracts for ERC-721 onERC721Received and ERC-1155 single/batch callbacks, including rollback when a receiver returns an invalid selector.
+- Expected reverts for unauthorized ERC-721 transfer, unauthorized ERC-1155 transfer, insufficient ERC-1155 balance and rejecting receiver callbacks.
 
 The C++ consumer prepares and decodes calls with the SDK's handwritten Erc721/Erc1155 modules, imports generated bindings from the checked-in Solidity ABI artifacts, compares generated calldata to handwritten calldata, and exercises generated output decoders against the deployed contracts' real return bytes. The runner verifies each artifact's compiler version, settings, Solidity source SHA-256 and creation/runtime bytecode SHA-256 before deployment.
 
 Observed: stateful token semantics CTest 1/1 normal and 1/1 ASan/UBSan. The separate dispatcher smoke also passes 1/1 normal and 1/1 ASan/UBSan. LeakSanitizer is disabled because of the documented runner ptrace limitation. Both fixtures use the pinned Foundry image, no network, no published ports and disposable local Anvil accounts.
 
-These deliberately small fixtures omit event emission and ERC-721/ERC-1155 receiver callbacks. The ERC-721 safe-transfer fixture therefore exercises the EOA path only; the ERC-1155 fixture likewise does not implement receiver hooks. They are semantic integration fixtures, not complete EIP conformance or production-token audits. See ADR-0057.
+These deliberately small fixtures implement the core event topics and receiver callbacks needed by the tested paths, but the runner does not exhaustively decode every indexed event argument or data payload. They remain semantic integration fixtures, not complete EIP conformance or production-token audits. See ADR-0057.
