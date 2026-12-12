@@ -1,6 +1,6 @@
 # ADR-0071 — Caller-driven asynchronous Qt signing lifecycle
 
-Status: development candidate; P09 remains open.
+Status: superseded by ADR-0072; lifecycle semantics migrated into framework-neutral TransactionSigning. Historical evidence only.
 Date: 2026-12-12.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 Related: ADR-0025, ADR-0070.

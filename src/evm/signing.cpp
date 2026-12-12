@@ -202,6 +202,148 @@ auto VerifiedSignature::signature() const noexcept -> crypto::Signature
     return m_signature;
 }
 
+namespace {
+
+auto makeRequest(const ApprovedTransaction& approved) -> SignerRequest
+{
+    const auto prepared = approved.prepared();
+    return {.preimage = prepared.preimage(),
+            .digest = prepared.signingDigest(),
+            .sender = prepared.expectedSigner(),
+            .block = approved.evidence().block()};
+}
+
+auto decodeReply(const SignerReply& reply) -> std::expected<crypto::Signature, SignerError>
+{
+    if (reply.compact.size() != crypto::Signature::Bytes{}.size() ||
+        (reply.parity != 0 && reply.parity != 1)) {
+        return std::unexpected{SignerError::Failed};
+    }
+    const auto signature = crypto::Signature::fromCompact(
+        reply.compact, static_cast<std::uint8_t>(reply.parity));
+    if (!signature) {
+        return std::unexpected{SignerError::Failed};
+    }
+    return *signature;
+}
+
+// This adapter only returns a previously received signature; no external action.
+class ReceivedSigner final : public Signer {
+public:
+    explicit ReceivedSigner(crypto::Signature signature) noexcept : m_signature{signature} {}
+
+    auto sign(const ApprovedTransaction&)
+        -> std::expected<crypto::Signature, SignerError> override
+    {
+        return m_signature;
+    }
+
+private:
+    crypto::Signature m_signature;
+};
+
+}
+
+CallbackSigner::CallbackSigner(SignerCallback callback) : m_callback{std::move(callback)}
+{
+}
+
+auto CallbackSigner::sign(const ApprovedTransaction& approved)
+    -> std::expected<crypto::Signature, SignerError>
+{
+    if (!m_callback) {
+        return std::unexpected{SignerError::Unavailable};
+    }
+    const auto response = m_callback(makeRequest(approved));
+    if (!response) {
+        return std::unexpected{response.error()};
+    }
+    return decodeReply(*response);
+}
+
+AsyncSession::AsyncSession(ApprovedTransaction approved, AttemptId id) noexcept
+    : m_approved{approved}, m_id{id}
+{
+}
+
+auto AsyncSession::begin(
+    BlockObservation current, const crypto::KeccakProvider& keccak)
+    -> std::expected<AsyncRequest, AsyncFailure>
+{
+    if (m_phase != AsyncPhase::Ready) {
+        return std::unexpected{AsyncFailure{AsyncError::InvalidState}};
+    }
+    m_phase = AsyncPhase::NotDispatched;
+    if (m_id == AttemptId{}) {
+        return std::unexpected{AsyncFailure{AsyncError::InvalidRequestId}};
+    }
+    if (const auto checked = m_approved.checkCurrent(current); !checked) {
+        return std::unexpected{AsyncFailure{SigningError{checked.error()}}};
+    }
+    const auto prepared = m_approved.prepared();
+    const auto preimage = prepared.preimage();
+    const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
+    if (!digest) {
+        return std::unexpected{AsyncFailure{SigningError{
+            DigestProviderError{digest.error()}}}};
+    }
+    if (*digest != prepared.signingDigest().value) {
+        return std::unexpected{AsyncFailure{SigningError{
+            SignatureVerificationError::DigestMismatch}}};
+    }
+    AsyncRequest request{.id = m_id, .request = makeRequest(m_approved)};
+    m_phase = AsyncPhase::AwaitingReply;
+    return request;
+}
+
+auto AsyncSession::complete(
+    const AsyncReply& reply, BlockObservation current,
+    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
+    -> std::expected<VerifiedSignature, AsyncFailure>
+{
+    if (m_phase != AsyncPhase::AwaitingReply) {
+        return std::unexpected{AsyncFailure{AsyncError::InvalidState}};
+    }
+    // Commit the conservative state before any potentially throwing provider call.
+    m_phase = AsyncPhase::RequiresReconciliation;
+    if (reply.id != m_id) {
+        return std::unexpected{AsyncFailure{AsyncError::CorrelationMismatch}};
+    }
+    if (!reply.result) {
+        if (reply.result.error() == SignerError::Rejected) {
+            m_phase = AsyncPhase::Rejected;
+        }
+        return std::unexpected{AsyncFailure{SigningError{reply.result.error()}}};
+    }
+    const auto signature = decodeReply(*reply.result);
+    if (!signature) {
+        return std::unexpected{AsyncFailure{SigningError{signature.error()}}};
+    }
+    ReceivedSigner signer{*signature};
+    const auto verified = VerifiedSignature::request(
+        m_approved, current, signer, keccak, recovery);
+    if (!verified) {
+        return std::unexpected{AsyncFailure{verified.error()}};
+    }
+    m_phase = AsyncPhase::Verified;
+    return *verified;
+}
+
+void AsyncSession::cancel() noexcept
+{
+    if (m_phase == AsyncPhase::Ready) {
+        m_phase = AsyncPhase::CancelledBeforeDispatch;
+    } else if (m_phase == AsyncPhase::AwaitingReply) {
+        m_phase = AsyncPhase::RequiresReconciliation;
+    }
+}
+
+auto AsyncSession::phase() const noexcept -> AsyncPhase
+{
+    return m_phase;
+}
+
+
 SignedTransaction::SignedTransaction(std::shared_ptr<const State> state) noexcept
     : m_state{std::move(state)}
 {

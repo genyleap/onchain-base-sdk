@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.5)
 project(OnchainBaseSdkConsumer LANGUAGES CXX)
 
 find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20 Erc721 Erc1155 BaseFees BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction)
-if(TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
+if(TARGET Qt6::Core OR TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
    TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak OR
    TARGET OnchainBaseSdk::RpcCodec OR TARGET OnchainBaseSdk::RpcClient OR TARGET OnchainBaseSdk::TransactionRpc OR TARGET Boost::json OR
    TARGET OnchainBaseSdk::Https OR TARGET OnchainBaseSdk::Wss OR TARGET OpenSSL::SSL OR

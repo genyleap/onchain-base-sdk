@@ -309,6 +309,49 @@ int main()
 
     static_assert(!std::is_default_constructible_v<VerifiedSignature>);
     static_assert(!std::is_copy_assignable_v<VerifiedSignature>);
+    // Provider-independent lifecycle smoke; real cryptographic vectors are also
+    // exercised by the installed optional crypto consumer.
+    {
+        TestVerificationHash hash;
+        TestRecovery recover;
+        signing::AsyncSession session{*approved, signing::AttemptId{{1}}};
+        auto request = session.begin(block, hash);
+        if (!request || request->request.preimage != captured->preimage() ||
+            request->request.sender != signer || request->request.block != block) {
+            return 56;
+        }
+        request->request.preimage.clear();
+        std::vector<std::uint8_t> compact(64);
+        compact[31] = 1;
+        compact[63] = 1;
+        const signing::AsyncReply reply{
+            .id = request->id, .result = signing::SignerReply{.compact = compact, .parity = 0}};
+        const auto verified = session.complete(reply, block, hash, recover);
+        if (!verified || !verified->approval().prepared().sameCapture(*captured) ||
+            session.phase() != signing::AsyncPhase::Verified ||
+            session.complete(reply, block, hash, recover) || session.begin(block, hash)) {
+            return 57;
+        }
+        signing::AsyncSession cancelled{*approved, signing::AttemptId{{2}}};
+        if (!cancelled.begin(block, hash)) {
+            return 58;
+        }
+        cancelled.cancel();
+        if (cancelled.phase() != signing::AsyncPhase::RequiresReconciliation ||
+            cancelled.begin(block, hash)) {
+            return 59;
+        }
+        signing::CallbackSigner callback{[&](signing::SignerRequest input)
+            -> std::expected<signing::SignerReply, SignerError> {
+            if (input.preimage != captured->preimage() || input.sender != signer) {
+                return std::unexpected{SignerError::Rejected};
+            }
+            return signing::SignerReply{.compact = compact, .parity = 0};
+        }};
+        if (!VerifiedSignature::request(*approved, block, callback, hash, recover)) {
+            return 60;
+        }
+    }
     TestSigner testSigner{*captured};
     TestVerificationHash verificationHash;
     TestRecovery recovery;

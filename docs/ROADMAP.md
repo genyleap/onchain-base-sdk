@@ -15,7 +15,7 @@ Canonical baseline: 12 non-overlapping development acceptance packages (P00–P1
 | P06 · Events and indexing | 1/1 | 100% `██████████` | Development verified; security open |
 | P07 · Payments and x402 | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P08 · Identity and financial APIs | 0/1 | 0% `░░░░░░░░░░` | Planned |
-| P09 · Wallet and platform adapters | 0/1 | 0% `░░░░░░░░░░` | In progress; Qt synchronous and asynchronous signer candidates verified on Linux |
+| P09 · Wallet and platform adapters | 0/1 | 0% `░░░░░░░░░░` | In progress; framework-neutral signer migration verified; platform qualification open |
 | P10 · Security and performance | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | P11 · Release qualification | 0/1 | 0% `░░░░░░░░░░` | Planned |
 | **Overall** | **6/12** | **50%** `█████░░░░░` | Development in progress; release blocked |
@@ -54,7 +54,7 @@ Text fallback: P00 → P01 → P02 → P03. P04/P05/P09 follow P03; P06 follows 
 | P06 | Events and indexing | P02 | Development verified | Subscriptions, bounded queues, replay, duplicate/reorg handling and cancellation fault tests | [Exit review](P06_EXIT_REVIEW.md) |
 | P07 | Payments and x402 | P04, P05 | Planned | Exact token payments, x402 protocol validation, explicit approval and test-chain integration | — |
 | P08 | Identity and financial APIs | P05 | Planned | SIWE, Basenames, Verify, Earn and Stocks contracts; verify current service access and schema independently; no implicit financial actions | — |
-| P09 | Wallet and platform adapters | P03 | In progress | External signer and optional Qt/mobile/WASM adapters, each build/import/behavior qualified on supported platform | [ADR-0070](adr/0070-qt-external-signer-adapter.md), [ADR-0071](adr/0071-qt-async-signer-lifecycle.md), [Exit review](P09_EXIT_REVIEW.md) |
+| P09 | Wallet and platform adapters | P03 | In progress | Framework-neutral external signer and SDK build/import/behavior on supported native/mobile/WASM platforms; framework-specific bindings outside this repository | [ADR-0072](adr/0072-framework-neutral-signing.md), [Exit review](P09_EXIT_REVIEW.md) |
 | P10 | Security and performance | P06, P07, P08, P09 | Planned | Threat-model review, fuzz/sanitizer/fault evidence (including independent LeakSanitizer), trusted-key dependency provenance, representative measured benchmarks and security review, including deferred P01 crypto gates | — |
 | P11 | Release qualification | P10 | Planned | Clean V4 build/test, install/export consumer on qualified platforms, documentation and release evidence; publication requires approval | — |
 

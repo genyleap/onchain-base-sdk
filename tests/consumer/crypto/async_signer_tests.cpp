@@ -1,11 +1,9 @@
-#include <QByteArray>
-#include <QCoreApplication>
-#include <QEventLoop>
-#include <QTimer>
-#include <QUuid>
-
+#include <array>
 #include <cstddef>
 #include <expected>
+#include <algorithm>
+#include <cstdint>
+#include <vector>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -13,7 +11,6 @@
 #include <type_traits>
 #include <variant>
 
-import onchain.adapters.qt.signer;
 import onchain.core;
 import onchain.crypto;
 import onchain.crypto.keccak;
@@ -27,13 +24,12 @@ namespace core = onchain::core;
 namespace crypto = onchain::crypto;
 namespace tx = onchain::evm::transaction;
 namespace signing = tx::signing;
-namespace qt = onchain::adapters::qt::signer;
-using qt::AsyncError;
-using qt::AsyncPhase;
+using signing::AsyncError;
+using signing::AsyncPhase;
 using signing::SignerError;
 
-static_assert(!std::is_copy_constructible_v<qt::AsyncSession>);
-static_assert(!std::is_move_constructible_v<qt::AsyncSession>);
+static_assert(!std::is_copy_constructible_v<signing::AsyncSession>);
+static_assert(!std::is_move_constructible_v<signing::AsyncSession>);
 
 class BadDigest final : public crypto::KeccakProvider {
 public:
@@ -52,10 +48,10 @@ private:
     bool m_throws;
 };
 
-using Result = std::expected<signing::VerifiedSignature, qt::AsyncFailure>;
+using Result = std::expected<signing::VerifiedSignature, signing::AsyncFailure>;
 
 template<typename T, typename Error>
-bool failed(const std::expected<T, qt::AsyncFailure>& result, Error expected)
+bool failed(const std::expected<T, signing::AsyncFailure>& result, Error expected)
 {
     if (result) {
         return false;
@@ -99,13 +95,15 @@ int run(std::string_view test)
     if (!approved) {
         return 4;
     }
-    const QUuid id{"{00000000-0000-4000-8000-000000000001}"};
-    const QUuid other{"{00000000-0000-4000-8000-000000000002}"};
-    qt::AsyncSession session{*approved, test == "null-id" ? QUuid{} : id};
-    const auto compact = QByteArray::fromHex(
-        "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
-        "4acebb98ef4913929378535542c6f8abcb44d3591bfc50bfeb889cea1de0a369");
-    qt::AsyncReply reply{.id = id, .result = qt::Reply{.compact = compact, .parity = 0}};
+    const signing::AttemptId id{{1}};
+    const signing::AttemptId other{{2}};
+    signing::AsyncSession session{*approved, test == "null-id" ? signing::AttemptId{} : id};
+    const std::vector<std::uint8_t> compact{
+        0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b, 0x07,
+        0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98,
+        0x4a, 0xce, 0xbb, 0x98, 0xef, 0x49, 0x13, 0x92, 0x93, 0x78, 0x53, 0x55, 0x42, 0xc6, 0xf8, 0xab,
+        0xcb, 0x44, 0xd3, 0x59, 0x1b, 0xfc, 0x50, 0xbf, 0xeb, 0x88, 0x9c, 0xea, 0x1d, 0xe0, 0xa3, 0x69};
+    signing::AsyncReply reply{.id = id, .result = signing::SignerReply{.compact = compact, .parity = 0}};
     if (session.phase() != AsyncPhase::Ready) {
         return 5;
     }
@@ -146,14 +144,15 @@ int run(std::string_view test)
     }
     auto request = session.begin(block, keccak);
     if (!request || request->id != id || session.phase() != AsyncPhase::AwaitingReply ||
-        request->request.digest.toHex() !=
-            "d1105519f56c57e63dd7f0bf743feda38357b3649d76c82251687a1bd71ecd12" ||
+        request->request.digest.value != prepared->signingDigest().value ||
+        request->request.sender != *sender || request->request.block != block ||
+        request->request.preimage != prepared->preimage() ||
         !failed(session.begin(block, keccak), AsyncError::InvalidState)) {
         return 12;
     }
     // Caller may modify its owning request, but cannot mutate the retained approval.
     request->request.preimage.clear();
-    request->request.digest.fill('\0');
+    request->request.digest.value = core::Hash256{core::Hash256::Bytes{}};
     if (test == "cancel-after") {
         session.cancel();
         session.cancel();
@@ -181,18 +180,14 @@ int run(std::string_view test)
     } else if (test == "unknown") {
         reply.result = std::unexpected{SignerError::UnknownOutcome};
     } else if (test == "malformed") {
-        reply.result = qt::Reply{.compact = QByteArray(63, '\0'), .parity = 0};
+        reply.result = signing::SignerReply{.compact = std::vector<std::uint8_t>(63, 0), .parity = 0};
     }
     const BadDigest bad{false};
-    std::optional<Result> result;
-    QEventLoop loop;
-    QTimer::singleShot(0, &loop, [&] {
-        result.emplace(session.complete(reply, test == "stale-after" ? stale : block,
-            test == "digest-after" ? static_cast<const crypto::KeccakProvider&>(bad) : keccak,
-            recovery));
-        loop.quit();
-    });
-    loop.exec();
+    // Delivery is a separate caller action; no framework or executor is required.
+    const std::optional<Result> result{session.complete(reply,
+        test == "stale-after" ? stale : block,
+        test == "digest-after" ? static_cast<const crypto::KeccakProvider&>(bad) : keccak,
+        recovery)};
     if (!result || !failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState) ||
         !failed(session.begin(block, keccak), AsyncError::InvalidState)) {
         return 17;
@@ -229,6 +224,5 @@ int run(std::string_view test)
 
 int main(int argc, char** argv)
 {
-    QCoreApplication app{argc, argv};
     return argc == 2 ? run(argv[1]) : 100;
 }

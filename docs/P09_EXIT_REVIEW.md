@@ -1,24 +1,26 @@
 # P09 — Wallet and platform adapters development exit review
 
 Date: 2026-12-12. Authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
-Reviewed base revision: 2a6f31b2ccead94788d01e0bef5d4106968c3fd6 plus the
-source-built Qt external signer increment. P09 remains in progress.
+Reviewed base revision: 600c8ddcdbc4fddaf23867d440e8ff1a3c440f63 plus the
+owner-directed framework-neutral migration (ADR-0072).
 
 | Criterion | Evidence / state |
 |---|---|
-| Explicit external signer, immutable approval, verified recovered address | ADR-0025; P03 accepted; reused without public API modification |
-| Optional Qt signer module | ADR-0070; Linux x86_64 Qt 6.12.1/Clang 23.1.6 installed-SDK source build; normal and ASan/UBSan 12/12 each, exact public fixture and failure cases |
-| Core independence | Adapter-only standalone build against default installed SDK prefix, no concrete crypto, RPC, transport or journal discovered; actual P1689 import sets verified; root lexical graph PASS |
-| External asynchronous lifecycle | Development candidate PASS: single-use caller-driven AsyncSession, pre/post handoff validation, UUID correlation, terminal cancellation and unknown outcomes, actual Qt event-loop reply delivery, 17 new cases; 29/29 normal and ASan/UBSan including synchronous regressions. No worker or live external wallet integration |
-| Optional adapter package export | NOT VERIFIED; source build and build-tree alias only |
-| Android | NOT VERIFIED; inspected local Qt installation contains no Android target; no Android SDK/NDK in inspected standard paths |
-| iOS | NOT VERIFIED; Linux host, no xcrun in inspected path, no Apple toolchain execution |
-| WASM | NOT VERIFIED; Qt 6.12.1 wasm_singlethread kit present, Emscripten executable/SDK not found in inspected paths; no configure/build/runtime evidence |
-| Production security | NOT VERIFIED; custody and authorization external, no provider provenance, LeakSanitizer or platform release sign-off implied |
+| Framework-neutral external signer | Existing Signer and VerifiedSignature retained; CallbackSigner and AsyncSession migrated into TransactionSigning; no Qt adapter or package remains |
+| Core independence | Default build and CTest 63/63 normal and 63/63 ASan/UBSan (detect_leaks=0); lexical, actual and negative graph checks PASS; existing module and target edges unchanged |
+| External asynchronous lifecycle | PASS: provider-independent lifecycle exercised by existing signing test; 29 ported signer cases with real Keccak/recovery passed in installed crypto consumer (30/30 including existing fixture) |
+| Installed component | PASS: installed neutral consumer 38/38, installed crypto consumer 30/30, combined SDK regression 100/100; existing TransactionSigning component, no separate framework package |
+| Android | NOT VERIFIED; Android SDK/NDK not found in previously inspected standard paths |
+| iOS | NOT VERIFIED; Linux host, no Apple toolchain execution |
+| WASM | NOT VERIFIED; Emscripten not found in previously inspected paths |
+| Windows/macOS | NOT VERIFIED for this increment |
+| Production security | NOT VERIFIED; custody, channel authentication, scheduling and reconciliation external; no live wallet or release qualification |
 
-Next: independently package/import the optional Qt module and qualify
-available native/mobile/WASM toolchains
-without silently falling back or installing unauthorized dependencies. Keep
-unsupported profiles explicit; no key custody, production wallet or public
-write. P05 executable ERC-8021 interoperability remains blocked independently.
+The owner clarified that Qt and other framework bindings belong outside the
+repository. Historical Qt-specific development evidence in ADR-0070 and
+ADR-0071 is superseded, not counted toward current qualification. The standard
+C++ API and installed package are the current integration surface. Platform
+portability is still an explicit verification task, not a claim inferred from
+STL use. No new provider, signing key, broadcast, or production gate waiver.
+P05 executable ERC-8021 interoperability remains blocked independently.
 P09 counts 0/1; overall remains 6/12 (50%).

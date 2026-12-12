@@ -1,6 +1,6 @@
 # ADR-0070 — Optional Qt external signer adapter
 
-Status: development candidate; P09 in progress.
+Status: superseded by ADR-0072 after owner-directed removal of Qt-specific adapters. Historical evidence only.
 Date: 2026-12-12.
 Authority: ai-for-modern-cpp efea260e0e1412bf476f5b90ec66551ec159e6af.
 Related: ADR-0025, ADR-0040, P09.

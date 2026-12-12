@@ -1,13 +1,14 @@
-#include <QByteArray>
-
+#include <array>
 #include <expected>
+#include <algorithm>
+#include <cstdint>
+#include <vector>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <variant>
 
-import onchain.adapters.qt.signer;
 import onchain.core;
 import onchain.crypto;
 import onchain.crypto.keccak;
@@ -21,7 +22,6 @@ namespace core = onchain::core;
 namespace crypto = onchain::crypto;
 namespace tx = onchain::evm::transaction;
 namespace signing = tx::signing;
-namespace qt = onchain::adapters::qt::signer;
 
 int run(std::string_view test)
 {
@@ -53,14 +53,16 @@ int run(std::string_view test)
     if (!approved) {
         return 4;
     }
-    const auto compact = QByteArray::fromHex(
-        "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
-        "4acebb98ef4913929378535542c6f8abcb44d3591bfc50bfeb889cea1de0a369");
+    const std::vector<std::uint8_t> compact{
+        0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b, 0x07,
+        0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98,
+        0x4a, 0xce, 0xbb, 0x98, 0xef, 0x49, 0x13, 0x92, 0x93, 0x78, 0x53, 0x55, 0x42, 0xc6, 0xf8, 0xab,
+        0xcb, 0x44, 0xd3, 0x59, 0x1b, 0xfc, 0x50, 0xbf, 0xeb, 0x88, 0x9c, 0xea, 0x1d, 0xe0, 0xa3, 0x69};
     unsigned calls{};
-    std::optional<qt::Request> captured{};
-    qt::Callback callback{};
+    std::optional<signing::SignerRequest> captured{};
+    signing::SignerCallback callback{};
     if (test != "unavailable") {
-        callback = [&](qt::Request request) -> std::expected<qt::Reply, SignerError> {
+        callback = [&](signing::SignerRequest request) -> std::expected<signing::SignerReply, SignerError> {
             ++calls;
             captured.emplace(std::move(request));
             if (test == "rejected") {
@@ -70,28 +72,28 @@ int run(std::string_view test)
                 return std::unexpected{SignerError::UnknownOutcome};
             }
             if (test == "malformed" || test == "oversized") {
-                return qt::Reply{.compact = QByteArray(test == "malformed" ? 63 : 65, '\0'),
+                return signing::SignerReply{.compact = std::vector<std::uint8_t>(test == "malformed" ? 63 : 65, 0),
                                  .parity = 0};
             }
             if (test == "parity") {
-                return qt::Reply{.compact = compact, .parity = 27};
+                return signing::SignerReply{.compact = compact, .parity = 27};
             }
             if (test == "scalar") {
-                return qt::Reply{.compact = QByteArray(64, '\0'), .parity = 0};
+                return signing::SignerReply{.compact = std::vector<std::uint8_t>(64, 0), .parity = 0};
             }
             if (test == "high-s") {
                 auto high = compact;
-                high.replace(32, 32, QByteArray::fromHex(
-                    "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140"));
-                return qt::Reply{.compact = std::move(high), .parity = 0};
+                const std::array<std::uint8_t, 32> highScalar{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfe, 0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41, 0x40};
+                std::ranges::copy(highScalar, high.begin() + 32);
+                return signing::SignerReply{.compact = std::move(high), .parity = 0};
             }
             if (test == "exception") {
                 throw std::runtime_error{"fixture callback failure"};
             }
-            return qt::Reply{.compact = compact, .parity = 0};
+            return signing::SignerReply{.compact = compact, .parity = 0};
         };
     }
-    qt::ExternalSigner signer{std::move(callback)};
+    signing::CallbackSigner signer{std::move(callback)};
     auto current = block;
     if (test == "stale") {
         ++current.number;
@@ -116,16 +118,12 @@ int run(std::string_view test)
         return failure && calls == 0 && *failure == SignerError::Unavailable ? 0 : 6;
     }
     if (calls != 1 || !captured ||
-        captured->digest.toHex() != "d1105519f56c57e63dd7f0bf743feda38357b3649d76c82251687a1bd71ecd12" ||
-        captured->chain.size() != 32 || captured->chain.back() != '\1' ||
-        captured->sender.toHex() != QByteArray::fromStdString(sender->toHex().substr(2)) ||
-        captured->blockNumber != 42 || captured->blockHash != QByteArray(32, '\0') ||
-        captured->preimage.isEmpty()) {
+        captured->digest.value != prepared->signingDigest().value ||
+        captured->sender != *sender || captured->block != block || captured->preimage.empty()) {
         return 7;
     }
     const auto original = prepared->preimage();
-    if (captured->preimage != QByteArray(
-            reinterpret_cast<const char*>(original.data()), static_cast<qsizetype>(original.size()))) {
+    if (captured->preimage != original) {
         return 8;
     }
     if (test == "wrong-signer") {

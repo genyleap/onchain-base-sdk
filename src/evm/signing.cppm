@@ -4,6 +4,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -229,6 +230,125 @@ private:
     ApprovedTransaction m_approved;
     crypto::Signature m_signature;
 };
+
+/**
+ * @brief Owning canonical request for a caller-selected external signer.
+ * @note Block evidence is caller-attested. All values are independent of the approval.
+ */
+struct SignerRequest final {
+    transaction::Preimage preimage;
+    SigningDigest digest;
+    core::Address sender;
+    BlockObservation block;
+};
+
+/** @brief External compact r || s (64 bytes) and recovery parity (0 or 1). */
+struct SignerReply final {
+    std::vector<std::uint8_t> compact;
+    int parity{};
+};
+
+using SignerCallback = std::move_only_function<std::expected<SignerReply, SignerError>(SignerRequest)>;
+
+/**
+ * @brief Optional synchronous callback boundary for a caller-owned signing implementation.
+ * @note No key storage, signing algorithm, network, retries or event-loop scheduling.
+ * Serialize calls on the callback's required thread; no recursive calls. The callback
+ * receives owned values and must independently enforce custody and authorization.
+ * Exceptions from the callback propagate; an ambiguous outcome must be reconciled.
+ * Use VerifiedSignature::request for current-block and recovered-address verification.
+ */
+class CallbackSigner final : public Signer {
+public:
+    explicit CallbackSigner(SignerCallback callback);
+
+    [[nodiscard]] auto sign(const ApprovedTransaction& approved)
+        -> std::expected<crypto::Signature, SignerError> override;
+
+private:
+    SignerCallback m_callback;
+};
+
+/** @brief Caller-correlated request; the identifier is not an authorization token. */
+struct AttemptId final {
+    std::array<std::uint8_t, 16> bytes{};
+    [[nodiscard]] auto operator==(const AttemptId&) const noexcept -> bool = default;
+};
+
+/** @brief Owning request for exactly one external signing attempt. */
+struct AsyncRequest final {
+    AttemptId id;
+    SignerRequest request;
+};
+
+/** @brief Owning response correlated by the external integration. */
+struct AsyncReply final {
+    AttemptId id;
+    std::expected<SignerReply, SignerError> result;
+};
+
+/** @brief One attempt's lifecycle; terminal states cannot be restarted. */
+enum class AsyncPhase {
+    Ready,
+    AwaitingReply,
+    NotDispatched,
+    CancelledBeforeDispatch,
+    Verified,
+    Rejected,
+    RequiresReconciliation
+};
+
+/** @brief Local lifecycle and correlation failures. */
+enum class AsyncError {
+    InvalidState,
+    InvalidRequestId,
+    CorrelationMismatch
+};
+
+using AsyncFailure = std::variant<AsyncError, SigningError>;
+
+/**
+ * @brief Single-use, caller-driven asynchronous external signer boundary.
+ * @note Owns the immutable approval; no retained provider references, callbacks or worker.
+ * The caller serializes operations on one thread, ensures a unique non-null identifier
+ * per attempt, authenticates the external channel and delivers replies on that thread.
+ * No reentry. Keep the session and reconciliation evidence alive until resolved.
+ * Returning a request marks a potentially dispatched attempt, even if the caller has not
+ * sent it yet. Cancellation after handoff cannot establish that signing did not occur.
+ */
+class AsyncSession final {
+public:
+    explicit AsyncSession(ApprovedTransaction approved, AttemptId id) noexcept;
+    AsyncSession(const AsyncSession&) = delete;
+    auto operator=(const AsyncSession&) -> AsyncSession& = delete;
+
+    /** @brief Validate the current block and digest before releasing one owning request. */
+    [[nodiscard]] auto begin(
+        BlockObservation current, const crypto::KeccakProvider& keccak)
+        -> std::expected<AsyncRequest, AsyncFailure>;
+
+    /**
+     * @brief Consume one correlated response, recheck the block/digest and recover the address.
+     * @note No external signer invocation. Exceptions after handoff leave reconciliation required.
+     * A trusted explicit rejection is terminal; every other failure after handoff is ambiguous.
+     */
+    [[nodiscard]] auto complete(
+        const AsyncReply& reply, BlockObservation current,
+        const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
+        -> std::expected<VerifiedSignature, AsyncFailure>;
+
+    /** @brief Abandon locally; no remote cancellation or proof of non-signing. */
+    void cancel() noexcept;
+
+    /** @brief Current phase; RequiresReconciliation must not trigger an automatic retry. */
+    [[nodiscard]] auto phase() const noexcept -> AsyncPhase;
+
+private:
+    ApprovedTransaction m_approved;
+    AttemptId m_id;
+    AsyncPhase m_phase{AsyncPhase::Ready};
+};
+
 
 /** @brief Owning signed type-2 wire bytes. */
 using SignedWire = std::vector<std::uint8_t>;

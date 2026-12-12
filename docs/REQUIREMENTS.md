@@ -2,14 +2,14 @@
 
 ## Approved intent
 
-onchain-base-sdk is a standalone native C++26 library, usable by independent C++ applications as well as Genyleap products. Base is the first network; EVM semantics remain independent of Base-specific APIs. The SDK has no mandatory Qt, JS runtime, database, service process, or wallet custody.
+onchain-base-sdk is a standalone native C++26 library, usable by independent C++ applications as well as Genyleap products. Base is the first network; EVM semantics remain independent of Base-specific APIs. The SDK is framework-neutral: no Qt dependency or framework-specific adapter in this repository, and no mandatory JS runtime, database, service process, or wallet custody.
 
 ## Actors and flows
 
 - Application developers: import selected modules; query balances, blocks, logs and contracts; construct typed transactions.
 - Wallet owners and authorized signers: inspect/approve/sign prepared requests; the SDK never silently authorizes or stores keys.
 - Infrastructure operators: configure endpoints, cancellation, deadlines, limits and telemetry without exposing secrets.
-- Integrators: use optional payment, attribution, identity, Base service and Qt adapters.
+- Integrators: use optional payment, attribution, identity, Base service and framework-neutral signer contracts; framework-specific bindings belong in independent integration projects.
 
 ## In-scope roadmap
 
