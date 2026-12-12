@@ -1,0 +1,5 @@
+# Installed Base Sepolia finality smoke
+
+Offline by default. Explicit opt-in ONCHAIN_RUN_LIVE_SEPOLIA=ON enables the public read-only TLS endpoint sepolia.base.org. The fixture validates chain 84532, obtains a provider-reported finalized header, uses its parent as a historical candidate, and executes the installed BaseFinalityRpc session for both the canonical identity and a deliberately modified synthetic hash at the same height. The expected results are Finalized and Noncanonical, respectively, with the exact canonical historical identity returned for both. The synthetic hash is only a local comparison value, not an actual fork or an attempt to change the chain. Head reads and rechecks are not atomic or independently verified consensus proof.
+
+Configure against the installed RPC/HTTPS SDK with explicit Boost/OpenSSL prefixes. Run ctest --test-dir <build> --output-on-failure; use -R live --verbose for observed block evidence. No signing, credentials, public writes, retries, or automatic fallback. Live tests remain off by default.
