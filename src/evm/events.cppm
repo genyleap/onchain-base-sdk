@@ -7,6 +7,7 @@ module;
 #include <memory>
 #include <optional>
 #include <span>
+#include <vector>
 
 export module onchain.evm.events;
 
@@ -55,7 +56,8 @@ enum class CursorError {
     LogLimit,
     ConflictingLogs,
     InvalidRecoveryPath,
-    RecoveryPathIncomplete
+    RecoveryPathIncomplete,
+    InvalidCheckpoint
 };
 
 enum class Observation {
@@ -116,6 +118,12 @@ struct RecoveryPlan final {
 /** @brief Maximum log identities accepted in one complete filtered block batch. */
 inline constexpr std::size_t maximumLogsPerBlock{1024};
 
+/** @brief Owning typed checkpoint block; not a serialized storage format. */
+struct CheckpointBlock final {
+    BlockHeader header;
+    std::vector<LogPosition> logs;
+};
+
 /**
  * @brief Bounded replay of complete, ordered log-identity batches for a single fixed filter.
  * @note Caller serializes access, attests headers and supplies the same complete filter
@@ -129,6 +137,27 @@ public:
     /** @brief Start at an explicitly attested anchor with its complete log identities. */
     [[nodiscard]] static auto start(const BlockHeader& anchor, std::span<const LogPosition> logs)
         -> std::expected<BlockLogCursor, CursorError>;
+
+    /**
+     * @brief Reconstruct a bounded checkpoint on an explicitly selected chain.
+     * @note Blocks must be in increasing contiguous order, with complete fixed-filter
+     * log identities. The caller authenticates the checkpoint, filter and committed
+     * effects. Restore always starts interrupted; attest the retained history and
+     * explicitly rewind before advancing. No durable storage, payload or finality proof.
+     * Allocation failure may propagate; invalid input produces no cursor.
+     */
+    [[nodiscard]] static auto restore(
+        const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
+        -> std::expected<BlockLogCursor, CursorError>;
+
+    /**
+     * @brief Copy the healthy cursor's complete retained history in ascending order.
+     * @note Caller must have committed the corresponding application effects.
+     * Returned vectors own their contents. No serialization or storage I/O.
+     * Interrupted or moved-from cursors cannot export a new checkpoint.
+     */
+    [[nodiscard]] auto checkpoint() const
+        -> std::expected<std::vector<CheckpointBlock>, CursorError>;
 
     ~BlockLogCursor();
     BlockLogCursor(BlockLogCursor&& other) noexcept;

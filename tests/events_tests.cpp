@@ -366,6 +366,123 @@ int recovery()
     return 0;
 }
 
+int checkpoint()
+{
+    using onchain::evm::events::CheckpointBlock;
+    const auto anchor = header(10, 100, 99);
+    const auto next = header(11, 101, 100);
+    const auto last = header(12, 102, 101);
+    const std::array logs{LogPosition{next.position, hash(1), 0},
+                          LogPosition{next.position, hash(2), 4}};
+    auto cursor = BlockLogCursor::start(anchor, {});
+    if (!cursor || cursor->observe(next, logs) != Observation::Advanced ||
+        cursor->observe(last, {}) != Observation::Advanced) {
+        return 60;
+    }
+    auto saved = cursor->checkpoint();
+    if (!saved || saved->size() != 3 || saved->front().header != anchor ||
+        !saved->front().logs.empty() || (*saved)[1].header != next ||
+        (*saved)[1].logs.size() != 2 || (*saved)[1].logs[0] != logs[0] ||
+        (*saved)[1].logs[1] != logs[1] || saved->back().header != last ||
+        !saved->back().logs.empty()) {
+        return 61;
+    }
+    auto restored = BlockLogCursor::restore(chain(1), *saved);
+    if (!restored || restored->tip() != last || restored->size() != 3 ||
+        restored->failure() != CursorError::RecoveryRequired ||
+        !failed(restored->checkpoint(), CursorError::RecoveryRequired) ||
+        !failed(restored->observe(next, logs), CursorError::RecoveryRequired)) {
+        return 62;
+    }
+    // The snapshot and restored state own their contents independently.
+    (*saved)[1].logs[0].transactionHash = hash(999);
+    const std::array path{last, next, anchor};
+    const auto plan = restored->planRecovery(12, path);
+    if (!plan || plan->ancestor != last.position || plan->discardedBlocks != 0 ||
+        restored->rewind(plan->ancestor) != std::size_t{0} ||
+        restored->observe(next, logs) != Observation::Duplicate ||
+        cursor->observe(next, logs) != Observation::Duplicate) {
+        return 63;
+    }
+    auto valid = cursor->checkpoint();
+    if (!valid) {
+        return 64;
+    }
+    const std::vector<CheckpointBlock> tooMany(maximumBlockHistory + 1, valid->front());
+    if (!failed(BlockLogCursor::restore(chain(0), *valid), CursorError::InvalidChain) ||
+        !failed(BlockLogCursor::restore(chain(2), *valid), CursorError::ChainMismatch) ||
+        !failed(BlockLogCursor::restore(chain(1), {}), CursorError::InvalidCheckpoint) ||
+        !failed(BlockLogCursor::restore(chain(1), tooMany), CursorError::InvalidCheckpoint)) {
+        return 65;
+    }
+    const std::array duplicates{valid->front(), valid->front()};
+    const std::array gap{valid->front(), valid->back()};
+    auto bad = *valid;
+    bad[1].header.position.chainId = chain(2);
+    if (!failed(BlockLogCursor::restore(chain(1), duplicates), CursorError::InvalidCheckpoint) ||
+        !failed(BlockLogCursor::restore(chain(1), gap), CursorError::Gap) ||
+        !failed(BlockLogCursor::restore(chain(1), bad), CursorError::ChainMismatch)) {
+        return 66;
+    }
+    bad = *valid;
+    bad[1].logs[0].block = anchor.position;
+    if (!failed(BlockLogCursor::restore(chain(1), bad), CursorError::InvalidLogPosition)) {
+        return 67;
+    }
+    bad = *valid;
+    bad[1].logs[1].logIndex = 0;
+    if (!failed(BlockLogCursor::restore(chain(1), bad), CursorError::LogOrder)) {
+        return 68;
+    }
+    bad = *valid;
+    bad[1].logs.resize(maximumLogsPerBlock + 1, logs[0]);
+    if (!failed(BlockLogCursor::restore(chain(1), bad), CursorError::LogLimit)) {
+        return 69;
+    }
+    bad = *valid;
+    bad[2].header.parentHash = hash(999);
+    if (!failed(BlockLogCursor::restore(chain(1), bad), CursorError::Fork)) {
+        return 70;
+    }
+    cursor->interrupt();
+    if (!failed(cursor->checkpoint(), CursorError::RecoveryRequired)) {
+        return 71;
+    }
+    auto moved = std::move(*restored);
+    if (!failed(restored->checkpoint(), CursorError::RecoveryRequired) ||
+        !moved.checkpoint()) {
+        return 72;
+    }
+
+    auto window = BlockLogCursor::start(header(0, 1, 0), {});
+    if (!window) {
+        return 73;
+    }
+    for (std::uint64_t height{1}; height <= maximumBlockHistory + 3; ++height) {
+        if (window->observe(header(height, height + 1, height), {}) != Observation::Advanced) {
+            return 74;
+        }
+    }
+    const auto retained = window->checkpoint();
+    if (!retained || retained->size() != maximumBlockHistory ||
+        retained->front().header.position.number != 4 ||
+        retained->back().header.position.number != maximumBlockHistory + 3) {
+        return 75;
+    }
+    const auto max = std::numeric_limits<std::uint64_t>::max();
+    auto boundary = BlockLogCursor::start(header(max - 1, 1, 0), {});
+    if (!boundary || boundary->observe(header(max, 2, 1), {}) != Observation::Advanced) {
+        return 76;
+    }
+    const auto boundarySaved = boundary->checkpoint();
+    if (!boundarySaved || boundarySaved->size() != 2 ||
+        boundarySaved->back().header.position.number != max ||
+        !BlockLogCursor::restore(chain(1), *boundarySaved)) {
+        return 77;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -388,6 +505,9 @@ int main(int argc, char** argv)
     }
     if (name == "recovery") {
         return recovery();
+    }
+    if (name == "checkpoint") {
+        return checkpoint();
     }
     return 101;
 }

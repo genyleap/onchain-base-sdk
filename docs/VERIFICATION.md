@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: typed event checkpoint snapshot/restore (P06)
+
+ADR-0046. Combined Journal/RPC build 36565bf0-4c39-48da-97bb-efbe3247c3ab exited 0, 58/58 CTest; lexical/actual/negative graph and install PASS. Installed ordinary 4ba71926-26cf-456f-8f92-524b36bdf3d3 exited 0, 8/8; installed RPC da75bbe7-1729-4414-b58a-d02e6ab9c654 exited 0, 16/16. Instrumented build 203ae3ff-e175-48b1-8df3-d3bf6a2f7a9f exited 0, targeted event tests 12/12 ASan/UBSan with detect_leaks=0. Snapshot/restore reuses the existing bounded cursor validation and restores interrupted. No durable persistence or atomic application effect claim; hosted native desktop, leak and formatter gates pending. No phase exit.
+
 ## 2026-12-12: interrupted replay recovery (P06)
 
 ADR-0045; additive Core-only Events APIs, no new dependency. Combined Journal/RPC builds 7f946ee3-04c0-4d8e-b796-463f39623d76 and 1f38ef3a-e678-457b-a9b5-7af4d912fde3 exited 0, CTest 57/57; lexical/actual/negative graph and install PASS. Fresh installed ordinary consumer 050b8e7e-d607-4be8-ade6-9fd8037e6dcd exited 0, 7/7; fresh RPC consumer c218eb6c-9bef-4e71-b1ad-3f456b806e45 exited 0, 16/16 after correcting the explicit Boost prefix from producer option to consumer option. Targeted ASan/UBSan build aa057de7-f82d-46fb-996f-72999e3a10c1 exited 0, Events/EventsRpc CTest 11/11 with detect_leaks=0. Scripted reconnect, typed replacement batches, bounded ancestor search and explicit rollback. No live transport reconnect, durable checkpoint or native desktop requalification claim; no phase exit.

@@ -3,6 +3,7 @@ module;
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -183,6 +184,57 @@ auto BlockLogCursor::start(const BlockHeader& anchor, std::span<const LogPositio
     auto state = std::make_unique<State>(State{*cursor});
     state->batches.front().assign(logs.begin(), logs.end());
     return BlockLogCursor{std::move(state)};
+}
+
+auto BlockLogCursor::restore(
+    const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
+    -> std::expected<BlockLogCursor, CursorError>
+{
+    if (chain == core::UInt256{}) {
+        return std::unexpected{CursorError::InvalidChain};
+    }
+    if (blocks.empty() || blocks.size() > maximumBlockHistory) {
+        return std::unexpected{CursorError::InvalidCheckpoint};
+    }
+    if (blocks.front().header.position.chainId != chain) {
+        return std::unexpected{CursorError::ChainMismatch};
+    }
+    auto cursor = start(blocks.front().header, blocks.front().logs);
+    if (!cursor) {
+        return std::unexpected{cursor.error()};
+    }
+    for (const auto& block : blocks.subspan(1)) {
+        const auto observed = cursor->observe(block.header, block.logs);
+        if (!observed) {
+            return std::unexpected{observed.error()};
+        }
+        if (*observed != Observation::Advanced) {
+            return std::unexpected{CursorError::InvalidCheckpoint};
+        }
+    }
+    cursor->interrupt();
+    return cursor;
+}
+
+auto BlockLogCursor::checkpoint() const
+    -> std::expected<std::vector<CheckpointBlock>, CursorError>
+{
+    if (!m_state || m_state->fault) {
+        return std::unexpected{CursorError::RecoveryRequired};
+    }
+    const auto& cursor = m_state->cursor;
+    const auto first = cursor.oldest().number;
+    std::vector<CheckpointBlock> blocks;
+    blocks.reserve(cursor.size());
+    for (std::size_t index{}; index < cursor.size(); ++index) {
+        // Retained heights are contiguous; first + index is bounded by tip.
+        const auto header = cursor.retainedHeader(first + index);
+        if (!header) {
+            return std::unexpected{CursorError::InvalidCheckpoint};
+        }
+        blocks.push_back(CheckpointBlock{*header, m_state->batches[index]});
+    }
+    return blocks;
 }
 
 auto BlockLogCursor::observe(const BlockHeader& header, std::span<const LogPosition> logs)
