@@ -9,6 +9,7 @@ module;
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 module onchain.evm.events;
@@ -222,6 +223,15 @@ auto BlockLogCursor::checkpoint() const
     if (!m_state || m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
     }
+    return snapshot();
+}
+
+auto BlockLogCursor::snapshot() const
+    -> std::expected<std::vector<CheckpointBlock>, CursorError>
+{
+    if (!m_state) {
+        return std::unexpected{CursorError::RecoveryRequired};
+    }
     const auto& cursor = m_state->cursor;
     const auto first = cursor.oldest().number;
     std::vector<CheckpointBlock> blocks;
@@ -387,6 +397,105 @@ std::size_t BlockLogCursor::size() const noexcept
 auto BlockLogCursor::failure() const noexcept -> std::optional<CursorError>
 {
     return m_state ? m_state->fault : std::optional{CursorError::RecoveryRequired};
+}
+
+ReplayCommitter::ReplayCommitter(BlockLogCursor cursor, CheckpointStore& store) noexcept
+    : m_cursor{std::move(cursor)}, m_store{store}
+{
+}
+
+auto ReplayCommitter::apply(const BlockHeader& header, std::span<const LogPosition> logs)
+    -> std::expected<Observation, ReplayFailure>
+{
+    if (m_requiresReload) {
+        return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};
+    }
+    if (m_cursor.failure()) {
+        return std::unexpected{ReplayFailure{CursorError::RecoveryRequired}};
+    }
+    auto candidate = BlockLogCursor{std::make_unique<BlockLogCursor::State>(*m_cursor.m_state)};
+    const auto observed = candidate.observe(header, logs);
+    if (!observed) {
+        m_cursor.m_state->fault = observed.error();
+        return std::unexpected{ReplayFailure{observed.error()}};
+    }
+    if (*observed == Observation::Duplicate) {
+        return *observed;
+    }
+    const auto committed = publish(CheckpointChange::Advance, std::move(candidate));
+    if (!committed) {
+        return std::unexpected{committed.error()};
+    }
+    return *observed;
+}
+
+void ReplayCommitter::interrupt() noexcept
+{
+    m_cursor.interrupt();
+}
+
+auto ReplayCommitter::recover(
+    std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending)
+    -> std::expected<std::size_t, ReplayFailure>
+{
+    if (m_requiresReload) {
+        return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};
+    }
+    const auto plan = m_cursor.planRecovery(canonicalTipHeight, descending);
+    if (!plan) {
+        return std::unexpected{ReplayFailure{plan.error()}};
+    }
+    auto candidate = BlockLogCursor{std::make_unique<BlockLogCursor::State>(*m_cursor.m_state)};
+    const auto discarded = candidate.rewind(plan->ancestor);
+    if (!discarded) {
+        return std::unexpected{ReplayFailure{discarded.error()}};
+    }
+    const auto committed = publish(CheckpointChange::Rollback, std::move(candidate));
+    if (!committed) {
+        return std::unexpected{committed.error()};
+    }
+    return *discarded;
+}
+
+auto ReplayCommitter::publish(CheckpointChange change, BlockLogCursor candidate)
+    -> std::expected<void, ReplayFailure>
+{
+    const auto before = m_cursor.snapshot();
+    if (!before) {
+        return std::unexpected{ReplayFailure{before.error()}};
+    }
+    const auto after = candidate.checkpoint();
+    if (!after) {
+        return std::unexpected{ReplayFailure{after.error()}};
+    }
+    const auto outcome = m_store.commit(change, *before, *after);
+    switch (outcome) {
+    case CommitOutcome::Committed:
+        m_cursor = std::move(candidate);
+        return {};
+    case CommitOutcome::NotCommitted:
+        return std::unexpected{ReplayFailure{CommitError::NotCommitted}};
+    case CommitOutcome::Conflict:
+        m_requiresReload = true;
+        m_cursor.interrupt();
+        return std::unexpected{ReplayFailure{CommitError::Conflict}};
+    case CommitOutcome::Unknown:
+        break;
+    }
+    // Unrecognized adapter values are also indeterminate.
+    m_requiresReload = true;
+    m_cursor.interrupt();
+    return std::unexpected{ReplayFailure{CommitError::Unknown}};
+}
+
+auto ReplayCommitter::tip() const noexcept -> std::optional<BlockHeader>
+{
+    return m_cursor.tip();
+}
+
+bool ReplayCommitter::requiresReload() const noexcept
+{
+    return m_requiresReload;
 }
 
 }

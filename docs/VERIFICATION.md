@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: atomic event replay coordination (P06)
+
+ADR-0047, V3 additive Events API. `cmake --build build/p03-journal-rpc --parallel 2` (e6ceaa5f-a927-4685-84d4-e7bfea2dad0f) exited 0; `ctest --test-dir build/p03-journal-rpc --output-on-failure --timeout 30 --no-tests=error` 59/59. Lexical/actual/negative graph and install PASS. Ordinary installed build 711b99e1-b66f-4cee-832e-87b8447b035a exited 0, 9/9; RPC installed build 9180aa73-8e1a-4941-b581-82dcbe715b79 exited 0, 16/16. Targeted instrumented build 1361b14e-9ae5-4c9c-9bce-555be8d60963 exited 0; `cmake -E env ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/p03-journal-rpc-sanitizer -R '^events\\.' --output-on-failure --timeout 20 --no-tests=error` 13/13. In-memory transaction model covers duplicate, definite noncommit, reorg rollback, zero-block recovery, committed-but-unacknowledged result, restart/reload, full checkpoint conflict including log identities, history eviction and invalid outcome. No durable engine or end-to-end exactly-once claim. Native desktop, formatter and leak-enabled verification outstanding. No phase exit.
+
 ## 2026-12-12: typed event checkpoint snapshot/restore (P06)
 
 ADR-0046. Combined Journal/RPC build 36565bf0-4c39-48da-97bb-efbe3247c3ab exited 0, 58/58 CTest; lexical/actual/negative graph and install PASS. Installed ordinary 4ba71926-26cf-456f-8f92-524b36bdf3d3 exited 0, 8/8; installed RPC da75bbe7-1729-4414-b58a-d02e6ab9c654 exited 0, 16/16. Instrumented build 203ae3ff-e175-48b1-8df3-d3bf6a2f7a9f exited 0, targeted event tests 12/12 ASan/UBSan with detect_leaks=0. Snapshot/restore reuses the existing bounded cursor validation and restores interrupted. No durable persistence or atomic application effect claim; hosted native desktop, leak and formatter gates pending. No phase exit.

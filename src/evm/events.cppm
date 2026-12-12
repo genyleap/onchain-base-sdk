@@ -7,6 +7,7 @@ module;
 #include <memory>
 #include <optional>
 #include <span>
+#include <variant>
 #include <vector>
 
 export module onchain.evm.events;
@@ -207,10 +208,108 @@ public:
     [[nodiscard]] auto failure() const noexcept -> std::optional<CursorError>;
 
 private:
+    friend class ReplayCommitter;
     struct State;
     explicit BlockLogCursor(std::unique_ptr<State> state) noexcept;
+    [[nodiscard]] auto snapshot() const
+        -> std::expected<std::vector<CheckpointBlock>, CursorError>;
 
     std::unique_ptr<State> m_state;
+};
+
+/** @brief Application effect transition to commit with the replacement checkpoint. */
+enum class CheckpointChange {
+    Advance,
+    Rollback
+};
+
+/** @brief Durable outcome reported by the application-owned transaction adapter. */
+enum class CommitOutcome {
+    Committed,
+    NotCommitted,
+    Conflict,
+    Unknown
+};
+
+/**
+ * @brief Atomically compare and replace one stream's checkpoint and application effects.
+ * @note The adapter owns storage, filter identity, payload/effect mapping and transaction
+ * isolation. It must compare the entire expected checkpoint and make all effects and
+ * the replacement durable in one transaction, including rollback of discarded effects.
+ * Advance applies only the new tip (not retained history or evicted history).
+ * Rollback reverses only blocks after the replacement tip, in reverse order.
+ * A zero-block rollback still checks the expected checkpoint.
+ * Committed means both effects and checkpoint are durable; NotCommitted means neither
+ * changed and the expected state still holds; Conflict means the expected state no
+ * longer holds; Unknown means the result cannot be established. Catch storage errors
+ * and report Unknown whenever commitment is uncertain. No separate irreversible
+ * side effects. Borrowed spans are valid only during the call. Do not reenter the
+ * coordinator. An adapter must be independently qualified for these guarantees.
+ */
+class CheckpointStore {
+public:
+    virtual ~CheckpointStore() = default;
+
+    [[nodiscard]] virtual auto commit(
+        CheckpointChange change,
+        std::span<const CheckpointBlock> expected,
+        std::span<const CheckpointBlock> replacement) noexcept -> CommitOutcome = 0;
+};
+
+/** @brief Transaction failures distinguished from cursor validation failures. */
+enum class CommitError {
+    NotCommitted,
+    Conflict,
+    Unknown,
+    ReloadRequired
+};
+
+using ReplayFailure = std::variant<CursorError, CommitError>;
+
+/**
+ * @brief Stage replay and recovery, publishing the cursor only after durable commit.
+ * @note Exclusive serialized writer for a single fixed stream; the supplied cursor
+ * must represent the authenticated committed checkpoint and effects in the store.
+ * Store must outlive this object. No concurrent writes or reentrant adapter calls.
+ * Conflict or Unknown is terminal: reload the authoritative checkpoint and effects
+ * and construct a new coordinator. No implicit retries. Allocation can fail before
+ * dispatch; there are no allocations on the coordinator's post-commit success path.
+ * The adapter, not the SDK, supplies actual durability and transaction isolation.
+ */
+class ReplayCommitter final {
+public:
+    ReplayCommitter(BlockLogCursor cursor, CheckpointStore& store) noexcept;
+    ReplayCommitter(const ReplayCommitter&) = delete;
+    auto operator=(const ReplayCommitter&) -> ReplayCommitter& = delete;
+
+    /** @brief Validate and commit a new batch; exact duplicate performs no write. */
+    [[nodiscard]] auto apply(const BlockHeader& header, std::span<const LogPosition> logs)
+        -> std::expected<Observation, ReplayFailure>;
+
+    /** @brief Freeze advancement following interrupted delivery. */
+    void interrupt() noexcept;
+
+    /**
+     * @brief Commit rollback and checkpoint together using an attested recovery path.
+     * @note Caller verifies retained effects/log identities before invoking recovery.
+     */
+    [[nodiscard]] auto recover(
+        std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending)
+        -> std::expected<std::size_t, ReplayFailure>;
+
+    /** @brief Last locally confirmed tip, possibly stale after uncertain commit. */
+    [[nodiscard]] auto tip() const noexcept -> std::optional<BlockHeader>;
+
+    /** @brief Whether authoritative reload is required before any further write. */
+    [[nodiscard]] bool requiresReload() const noexcept;
+
+private:
+    [[nodiscard]] auto publish(CheckpointChange change, BlockLogCursor candidate)
+        -> std::expected<void, ReplayFailure>;
+
+    BlockLogCursor m_cursor;
+    CheckpointStore& m_store;
+    bool m_requiresReload{};
 };
 
 }

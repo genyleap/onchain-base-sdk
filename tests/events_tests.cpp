@@ -7,6 +7,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 import onchain.core;
@@ -483,6 +484,218 @@ int checkpoint()
     return 0;
 }
 
+using onchain::evm::events::CheckpointBlock;
+using onchain::evm::events::CheckpointChange;
+using onchain::evm::events::CheckpointStore;
+using onchain::evm::events::CommitError;
+using onchain::evm::events::CommitOutcome;
+using onchain::evm::events::ReplayCommitter;
+using onchain::evm::events::ReplayFailure;
+
+bool sameCheckpoint(
+    std::span<const CheckpointBlock> left, std::span<const CheckpointBlock> right)
+{
+    if (left.size() != right.size()) {
+        return false;
+    }
+    for (std::size_t index{}; index < left.size(); ++index) {
+        if (left[index].header != right[index].header ||
+            left[index].logs.size() != right[index].logs.size()) {
+            return false;
+        }
+        for (std::size_t logIndex{}; logIndex < left[index].logs.size(); ++logIndex) {
+            if (left[index].logs[logIndex] != right[index].logs[logIndex]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// In-memory test double only: models all-or-nothing effect and checkpoint publication.
+class MemoryStore final : public CheckpointStore {
+public:
+    explicit MemoryStore(const BlockHeader& anchor) : blocks{{anchor, {}}}, effects{anchor}
+    {
+    }
+
+    auto commit(
+        CheckpointChange change,
+        std::span<const CheckpointBlock> expected,
+        std::span<const CheckpointBlock> replacement) noexcept -> CommitOutcome override
+    {
+        ++calls;
+        if (!sameCheckpoint(blocks, expected)) {
+            return CommitOutcome::Conflict;
+        }
+        if (replacement.empty() || expected.empty()) {
+            return CommitOutcome::NotCommitted;
+        }
+        const auto result = nextOutcome;
+        nextOutcome = CommitOutcome::Committed;
+        if (result == CommitOutcome::NotCommitted || result == CommitOutcome::Conflict ||
+            (result == CommitOutcome::Unknown && !commitOnUnknown)) {
+            return result;
+        }
+        if (result != CommitOutcome::Committed && result != CommitOutcome::Unknown) {
+            return result;
+        }
+        try {
+            auto stagedEffects = effects;
+            std::vector<CheckpointBlock> stagedBlocks(replacement.begin(), replacement.end());
+            if (change == CheckpointChange::Advance) {
+                stagedEffects.push_back(replacement.back().header);
+            } else {
+                const auto height = replacement.back().header.position.number;
+                while (!stagedEffects.empty() &&
+                       stagedEffects.back().position.number > height) {
+                    stagedEffects.pop_back();
+                }
+                if (stagedEffects.empty() ||
+                    stagedEffects.back() != replacement.back().header) {
+                    return CommitOutcome::NotCommitted;
+                }
+            }
+            blocks.swap(stagedBlocks);
+            effects.swap(stagedEffects);
+            return result;
+        } catch (...) {
+            return CommitOutcome::NotCommitted;
+        }
+    }
+
+    std::vector<CheckpointBlock> blocks;
+    std::vector<BlockHeader> effects;
+    std::size_t calls{};
+    CommitOutcome nextOutcome{CommitOutcome::Committed};
+    bool commitOnUnknown{};
+};
+
+template <typename T, typename E>
+bool commitFailed(const std::expected<T, ReplayFailure>& result, E error)
+{
+    return !result && result.error() == ReplayFailure{error};
+}
+
+int atomicReplay()
+{
+    const auto anchor = header(10, 100, 99);
+    const auto next = header(11, 101, 100);
+    const auto replacement = header(11, 201, 100);
+    const auto last = header(12, 202, 201);
+    const std::array logs{LogPosition{next.position, hash(1), 0}};
+    const std::array replacementLogs{LogPosition{replacement.position, hash(2), 0}};
+    MemoryStore store{anchor};
+    auto cursor = BlockLogCursor::start(anchor, {});
+    if (!cursor) {
+        return 80;
+    }
+    ReplayCommitter replay{std::move(*cursor), store};
+    if (replay.apply(anchor, {}) != Observation::Duplicate || store.calls != 0) {
+        return 81;
+    }
+    store.nextOutcome = CommitOutcome::NotCommitted;
+    if (!commitFailed(replay.apply(next, logs), CommitError::NotCommitted) ||
+        replay.tip() != anchor || store.effects.size() != 1 || store.blocks.size() != 1 ||
+        replay.requiresReload() || store.calls != 1) {
+        return 82;
+    }
+    if (replay.apply(next, logs) != Observation::Advanced || replay.tip() != next ||
+        store.calls != 2 || store.effects.size() != 2 || store.blocks.size() != 2 ||
+        store.blocks.back().logs.size() != 1 || store.blocks.back().logs.front() != logs.front() ||
+        replay.apply(next, logs) != Observation::Duplicate || store.calls != 2) {
+        return 83;
+    }
+    if (!commitFailed(replay.apply(replacement, replacementLogs), CursorError::Fork) ||
+        replay.tip() != next || store.calls != 2 ||
+        !commitFailed(replay.apply(next, logs), CursorError::RecoveryRequired)) {
+        return 84;
+    }
+    const std::array path{replacement, anchor};
+    store.nextOutcome = CommitOutcome::NotCommitted;
+    if (!commitFailed(replay.recover(11, path), CommitError::NotCommitted) ||
+        replay.tip() != next || store.effects.size() != 2 || store.calls != 3 ||
+        !commitFailed(replay.apply(next, logs), CursorError::RecoveryRequired)) {
+        return 85;
+    }
+    if (replay.recover(11, path) != std::size_t{1} || replay.tip() != anchor ||
+        store.effects.size() != 1 || store.blocks.size() != 1 || store.calls != 4 ||
+        replay.apply(replacement, replacementLogs) != Observation::Advanced ||
+        store.effects.back() != replacement || store.calls != 5) {
+        return 86;
+    }
+    replay.interrupt();
+    const std::array current{replacement};
+    if (replay.recover(11, current) != std::size_t{0} || store.calls != 6 ||
+        store.effects.size() != 2 || store.blocks.back().header != replacement) {
+        return 87;
+    }
+
+    // Simulate losing the acknowledgement after the atomic transaction committed.
+    store.nextOutcome = CommitOutcome::Unknown;
+    store.commitOnUnknown = true;
+    if (!commitFailed(replay.apply(last, {}), CommitError::Unknown) ||
+        !replay.requiresReload() || replay.tip() != replacement || store.effects.back() != last ||
+        store.blocks.back().header != last || store.calls != 7 ||
+        !commitFailed(replay.apply(last, {}), CommitError::ReloadRequired) ||
+        !commitFailed(replay.recover(11, current), CommitError::ReloadRequired) ||
+        store.calls != 7) {
+        return 88;
+    }
+    auto restored = BlockLogCursor::restore(chain(1), store.blocks);
+    if (!restored) {
+        return 89;
+    }
+    ReplayCommitter restarted{std::move(*restored), store};
+    const std::array recoveredPath{last};
+    if (restarted.recover(12, recoveredPath) != std::size_t{0} || store.calls != 8 ||
+        restarted.apply(last, {}) != Observation::Duplicate || store.effects.size() != 3 ||
+        store.calls != 8) {
+        return 90;
+    }
+    // Store compare fails if the expected state does not match, including log identities.
+    store.blocks[1].logs.front().transactionHash = hash(999);
+    const auto newer = header(13, 203, 202);
+    if (!commitFailed(restarted.apply(newer, {}), CommitError::Conflict) ||
+        !restarted.requiresReload() || restarted.tip() != last || store.calls != 9 ||
+        !commitFailed(restarted.apply(newer, {}), CommitError::ReloadRequired) ||
+        store.effects.size() != 3 || store.calls != 9) {
+        return 91;
+    }
+
+    MemoryStore windowStore{anchor};
+    auto window = BlockLogCursor::start(anchor, {});
+    if (!window) {
+        return 92;
+    }
+    ReplayCommitter bounded{std::move(*window), windowStore};
+    for (std::uint64_t offset{1}; offset <= maximumBlockHistory + 1; ++offset) {
+        if (bounded.apply(header(10 + offset, 100 + offset, 99 + offset), {}) !=
+            Observation::Advanced) {
+            return 93;
+        }
+    }
+    if (windowStore.blocks.size() != maximumBlockHistory ||
+        windowStore.effects.size() != maximumBlockHistory + 2 ||
+        windowStore.effects.front() != anchor ||
+        windowStore.blocks.front().header.position.number != 12) {
+        return 94;
+    }
+    bounded.interrupt();
+    const std::array oldest{windowStore.blocks.front().header};
+    if (bounded.recover(12, oldest) != maximumBlockHistory - 1 ||
+        windowStore.effects.size() != 3 || windowStore.effects.front() != anchor ||
+        windowStore.blocks.size() != 1) {
+        return 95;
+    }
+    windowStore.nextOutcome = static_cast<CommitOutcome>(99);
+    if (!commitFailed(bounded.apply(header(13, 103, 102), {}), CommitError::Unknown) ||
+        !bounded.requiresReload() || windowStore.effects.size() != 3) {
+        return 96;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -508,6 +721,9 @@ int main(int argc, char** argv)
     }
     if (name == "checkpoint") {
         return checkpoint();
+    }
+    if (name == "atomic_replay") {
+        return atomicReplay();
     }
     return 101;
 }
