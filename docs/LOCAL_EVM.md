@@ -1,6 +1,6 @@
 # Isolated local EVM qualification environment
 
-Status: owner-authorized provisioning and node readiness verified on 2026-12-12; SDK acceptance tests pending. This environment is strictly for local development, never a public chain or production service.
+Status: owner-authorized provisioning and node readiness verified on 2026-12-12; P03 installed SDK lifecycle and P04 ERC-721/ERC-1155 EVM smoke fixtures locally verified. Full ERC contract storage/authorization compatibility remains open. This environment is strictly for local development, never a public chain or production service.
 
 ## Version and source
 
@@ -40,3 +40,25 @@ The temporary container was stopped and absence confirmed via Docker inventory. 
 ## Remaining acceptance
 
 The standalone installed EventsRpc consumer under tests/consumer/local-evm-events now verifies actual EVM log replay and replacement-branch recovery via a test-only Cast stdio bridge. Each test owns a fresh network-disabled node, uses two disposable test transactions, drops one actual read reply, restores the checkpoint and replays the replacement block. Ordinary and ASan/UBSan fixtures passed 1/1 each (17 real RPC reads per run). This is SDK event replay evidence, not direct production transport, durable application effect integration, or SDK transaction signing qualification. P03 installed SDK fixture under tests/consumer/local-evm-transactions now exercises real prepare/simulate/approve/sign/journal/submit/receipt/nonce and ambiguous delivery/reorg without duplicate dispatch. Normal and instrumented 2/2; combined Crypto/RPC/Journal 62/62 in each build. Public scalar-one test signer funded only inside network-none nodes; actual SDK signing digest and recovered address verified, raw submission once, actual receipt and nonce reversion, reopened native journal and duplicate blocked. P03 development exit accepted; independent production gates remain. P06 requires actual nonempty EVM logs, recovery across a controlled fork and connection interruption, replay and consistent atomic application effects/checkpoints. Run all interactions inside the isolated test boundary; do not relax the no-public-route constraint to connect the SDK. No P06 phase acceptance, independent security review, power-loss or native desktop claim. See P03_EXIT_REVIEW.md and P06_EXIT_REVIEW.md.
+
+
+## P04 ERC-721 / ERC-1155 EVM selector and result smoke
+
+The opt-in consumer at `tests/consumer/local-evm-contracts` deploys a small test dispatcher to the isolated Anvil node using its disposable unlocked account. The runtime checks both the four-byte selector and exact calldata size; a mismatch reverts. The harness then uses `anvil_setCode` to install a fixed response fixture for each selector and calls the prepared SDK calldata through `eth_call`.
+
+The installed C++ consumer verifies ERC-721 `balanceOf`, `ownerOf`, `isApprovedForAll`, `name`, `transferFrom` and ERC-165; ERC-1155 `balanceOf`, `balanceOfBatch`, `uri`, `setApprovalForAll` and `safeTransferFrom`. It decodes ABI uint256, address, bool, string and dynamic uint256-array results using the SDK. Full argument words and dynamic offsets remain covered by golden calldata tests.
+
+Observed: normal local EVM CTest 1/1 passed (6.22 s); ASan/UBSan local EVM CTest 1/1 passed (6.03 s) with `detect_leaks=0` due the documented LeakSanitizer runner limitation. Both used the digest-pinned image, no network, no published ports and a disposable contract. This dispatcher is not an ERC-721/ERC-1155 storage or authorization implementation; it proves selector/size dispatch and the prepared-call/result-decoder path through an executing EVM, not token semantic compatibility.
+
+Reproduce after installing the SDK:
+
+```sh
+cmake -S tests/consumer/local-evm-contracts -B build/local-evm-contracts \
+  -G Ninja -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_PREFIX_PATH=/path/to/sdk-prefix \
+  -DONCHAIN_RUN_ISOLATED_EVM=ON
+cmake --build build/local-evm-contracts
+ctest --test-dir build/local-evm-contracts --output-on-failure
+```
+
+Docker must already have the pinned Foundry image cached locally. The runner uses `--pull never` and `--network none`. See ADR-0055.
