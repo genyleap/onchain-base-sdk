@@ -1,5 +1,9 @@
 # Verification evidence
 
+## 2026-12-12: interrupted replay recovery (P06)
+
+ADR-0045; additive Core-only Events APIs, no new dependency. Combined Journal/RPC builds 7f946ee3-04c0-4d8e-b796-463f39623d76 and 1f38ef3a-e678-457b-a9b5-7af4d912fde3 exited 0, CTest 57/57; lexical/actual/negative graph and install PASS. Fresh installed ordinary consumer 050b8e7e-d607-4be8-ade6-9fd8037e6dcd exited 0, 7/7; fresh RPC consumer c218eb6c-9bef-4e71-b1ad-3f456b806e45 exited 0, 16/16 after correcting the explicit Boost prefix from producer option to consumer option. Targeted ASan/UBSan build aa057de7-f82d-46fb-996f-72999e3a10c1 exited 0, Events/EventsRpc CTest 11/11 with detect_leaks=0. Scripted reconnect, typed replacement batches, bounded ancestor search and explicit rollback. No live transport reconnect, durable checkpoint or native desktop requalification claim; no phase exit.
+
 ## 2026-12-12: TLS/WebSocket subscription composition (P06)
 
 Server actual loopback integration, ADR-0044: targeted build f9c11ac7-9de2-4ca3-9028-a159913135fb exited 0, RPC/WSS 10/10. Full network build a23743ed-1c52-4e1a-a491-2c35f5b3c510 and CTest cf33375a-4530-41f2-ada4-21eb1081564e exited 0, 84/84. Actual and negative architecture checks PASS; install PASS; independent installed WSS consumer 2520a1e7-b9d5-4beb-ba0d-2fef0461793e exited 0, 10/10. New integration tests verify exact subscription and unsubscribe requests, interleaved FIFO notifications, normal close, stop-token cancellation during unsubscribe acknowledgement and terminal abandonment with retained admitted event. No production source change in this increment. New WSS cases not sanitizer-qualified. No live EVM, reconnect or durable application checkpoint claim. Hosted runs for 26af2ea failed; quota exhaustion unconfirmed. Local formatter restricted. No phase exit claim.

@@ -277,6 +277,95 @@ int replayLimits()
     return cursor->observe(replacement, replacementLogs) == Observation::Advanced ? 0 : 45;
 }
 
+int recovery()
+{
+    const auto anchor = header(10, 100, 99);
+    const auto middle = header(11, 101, 100);
+    const auto tip = header(12, 102, 101);
+    const auto replacement = header(11, 201, 100);
+    const auto replacementTip = header(12, 202, 201);
+    const std::array replacementPath{replacementTip, replacement, anchor};
+    const std::array currentPath{tip};
+    auto cursor = BlockLogCursor::start(anchor, {});
+    if (!cursor || cursor->observe(middle, {}) != Observation::Advanced ||
+        cursor->observe(tip, {}) != Observation::Advanced ||
+        !failed(cursor->planRecovery(12, currentPath), CursorError::RecoveryRequired)) {
+        return 50;
+    }
+    cursor->interrupt();
+    cursor->interrupt();
+    if (cursor->failure() != CursorError::RecoveryRequired ||
+        !failed(cursor->observe(tip, {}), CursorError::RecoveryRequired)) {
+        return 51;
+    }
+    const auto unchanged = cursor->planRecovery(15, currentPath);
+    const std::array shorterPath{middle};
+    const auto shorter = cursor->planRecovery(11, shorterPath);
+    const auto plan = cursor->planRecovery(12, replacementPath);
+    if (!unchanged || unchanged->ancestor != tip.position || unchanged->discardedBlocks != 0 ||
+        !shorter || shorter->ancestor != middle.position || shorter->discardedBlocks != 1 ||
+        !plan || plan->ancestor != anchor.position || plan->discardedBlocks != 2 ||
+        cursor->tip() != tip || cursor->size() != 3 ||
+        cursor->failure() != CursorError::RecoveryRequired) {
+        return 52;
+    }
+    const std::array broken{replacementTip, header(11, 999, 100), anchor};
+    const std::array skipped{replacementTip, anchor};
+    const std::array wrongChain{header(12, 202, 201, 2), replacement, anchor};
+    const std::array conflicting{header(12, 102, 999)};
+    const std::array invalidTail{tip, header(11, 101, 999)};
+    const std::array entirelyDifferent{
+        header(12, 302, 301), header(11, 301, 300), header(10, 300, 299)};
+    if (!failed(cursor->planRecovery(12, {}), CursorError::InvalidRecoveryPath) ||
+        !failed(cursor->planRecovery(12, shorterPath), CursorError::InvalidRecoveryPath) ||
+        !failed(cursor->planRecovery(12, broken), CursorError::InvalidRecoveryPath) ||
+        !failed(cursor->planRecovery(12, skipped), CursorError::InvalidRecoveryPath) ||
+        !failed(cursor->planRecovery(12, wrongChain), CursorError::ChainMismatch) ||
+        !failed(cursor->planRecovery(12, conflicting), CursorError::ConflictingHeader) ||
+        !failed(cursor->planRecovery(12, invalidTail), CursorError::ConflictingHeader) ||
+        !failed(cursor->planRecovery(12, entirelyDifferent), CursorError::HistoryUnavailable) ||
+        !failed(cursor->planRecovery(9, {}), CursorError::HistoryUnavailable) ||
+        !failed(cursor->planRecovery(12, std::span{replacementPath}.first(2)),
+                CursorError::RecoveryPathIncomplete) ||
+        cursor->tip() != tip || cursor->failure() != CursorError::RecoveryRequired) {
+        return 53;
+    }
+    // The application has now rolled back its effects. Planning itself changed nothing.
+    if (cursor->rewind(plan->ancestor) != plan->discardedBlocks || cursor->failure() ||
+        cursor->observe(replacement, {}) != Observation::Advanced ||
+        cursor->observe(replacementTip, {}) != Observation::Advanced ||
+        !failed(cursor->observe(tip, {}), CursorError::Fork)) {
+        return 54;
+    }
+    cursor->interrupt();
+    if (cursor->failure() != CursorError::Fork) {
+        return 55;
+    }
+
+    constexpr auto max = std::numeric_limits<std::uint64_t>::max();
+    const auto last = header(max, 2, 1);
+    const std::array lastPath{last};
+    auto boundary = BlockLogCursor::start(last, {});
+    if (!boundary) {
+        return 56;
+    }
+    boundary->interrupt();
+    const auto atMaximum = boundary->planRecovery(max, lastPath);
+    if (!atMaximum || atMaximum->discardedBlocks != 0 || atMaximum->ancestor != last.position) {
+        return 57;
+    }
+
+    auto history = BlockCursor::start(anchor);
+    if (!history || history->observe(middle) != Observation::Advanced ||
+        history->observe(tip) != Observation::Advanced || history->retainedHeader(9) ||
+        history->retainedHeader(13) || history->retainedHeader(max) ||
+        history->retainedHeader(10) != anchor || history->retainedHeader(12) != tip ||
+        history->rewind(middle.position) != std::size_t{1} || history->retainedHeader(12)) {
+        return 58;
+    }
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -296,6 +385,9 @@ int main(int argc, char** argv)
     }
     if (name == "replay_limits") {
         return replayLimits();
+    }
+    if (name == "recovery") {
+        return recovery();
     }
     return 101;
 }

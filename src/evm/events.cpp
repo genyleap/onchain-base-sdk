@@ -1,5 +1,6 @@
 module;
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <expected>
@@ -107,6 +108,16 @@ auto BlockCursor::tip() const noexcept -> BlockHeader
 auto BlockCursor::oldest() const noexcept -> BlockPosition
 {
     return m_history.front()->position;
+}
+
+auto BlockCursor::retainedHeader(std::uint64_t height) const noexcept
+    -> std::optional<BlockHeader>
+{
+    const auto first = oldest().number;
+    if (height < first || height - first >= m_size) {
+        return std::nullopt;
+    }
+    return m_history[static_cast<std::size_t>(height - first)];
 }
 
 auto BlockCursor::size() const noexcept -> std::size_t
@@ -240,6 +251,74 @@ auto BlockLogCursor::rewind(const BlockPosition& ancestor) noexcept
         m_state->batches[index] = std::vector<LogPosition>{};
     }
     m_state->fault.reset();
+    return *result;
+}
+
+void BlockLogCursor::interrupt() noexcept
+{
+    if (m_state && !m_state->fault) {
+        m_state->fault = CursorError::RecoveryRequired;
+    }
+}
+
+auto BlockLogCursor::planRecovery(
+    std::uint64_t canonicalTipHeight,
+    std::span<const BlockHeader> descending) const noexcept
+    -> std::expected<RecoveryPlan, CursorError>
+{
+    if (!m_state || !m_state->fault) {
+        return std::unexpected{CursorError::RecoveryRequired};
+    }
+    const auto& cursor = m_state->cursor;
+    const auto current = cursor.tip().position;
+    const auto oldestHeight = cursor.oldest().number;
+    const auto firstHeight = std::min(canonicalTipHeight, current.number);
+    if (firstHeight < oldestHeight) {
+        return std::unexpected{CursorError::HistoryUnavailable};
+    }
+    if (descending.empty() || descending.size() > cursor.size() ||
+        descending.front().position.number != firstHeight) {
+        return std::unexpected{CursorError::InvalidRecoveryPath};
+    }
+
+    std::optional<RecoveryPlan> result;
+    for (std::size_t index{}; index < descending.size(); ++index) {
+        const auto& header = descending[index];
+        if (header.position.chainId != current.chainId) {
+            return std::unexpected{CursorError::ChainMismatch};
+        }
+        if (index != 0) {
+            const auto& child = descending[index - 1];
+            if (header.position.number >= child.position.number ||
+                child.position.number - header.position.number != 1 ||
+                child.parentHash != header.position.hash) {
+                return std::unexpected{CursorError::InvalidRecoveryPath};
+            }
+        }
+        const auto known = cursor.retainedHeader(header.position.number);
+        if (!known) {
+            return std::unexpected{CursorError::InvalidRecoveryPath};
+        }
+        if (known->position == header.position && *known != header) {
+            return std::unexpected{CursorError::ConflictingHeader};
+        }
+        if (*known == header) {
+            if (!result) {
+                result = RecoveryPlan{
+                    header.position,
+                    static_cast<std::size_t>(current.number - header.position.number)};
+            }
+        } else if (result) {
+            // Once a common header is found, every supplied earlier header
+            // must also agree with the retained chain.
+            return std::unexpected{CursorError::InvalidRecoveryPath};
+        }
+    }
+    if (!result) {
+        return std::unexpected{descending.back().position.number == oldestHeight
+                                   ? CursorError::HistoryUnavailable
+                                   : CursorError::RecoveryPathIncomplete};
+    }
     return *result;
 }
 

@@ -53,7 +53,9 @@ enum class CursorError {
     InvalidLogPosition,
     LogOrder,
     LogLimit,
-    ConflictingLogs
+    ConflictingLogs,
+    InvalidRecoveryPath,
+    RecoveryPathIncomplete
 };
 
 enum class Observation {
@@ -91,6 +93,9 @@ public:
 
     [[nodiscard]] auto tip() const noexcept -> BlockHeader;
     [[nodiscard]] auto oldest() const noexcept -> BlockPosition;
+    /** @brief Copy a retained header at the given height, if present. */
+    [[nodiscard]] auto retainedHeader(std::uint64_t height) const noexcept
+        -> std::optional<BlockHeader>;
     [[nodiscard]] auto size() const noexcept -> std::size_t;
     [[nodiscard]] auto failure() const noexcept -> std::optional<CursorError>;
 
@@ -100,6 +105,12 @@ private:
     std::array<std::optional<BlockHeader>, maximumBlockHistory> m_history{};
     std::size_t m_size{1};
     std::optional<CursorError> m_failure{};
+};
+
+/** @brief Passive rollback recommendation; caller attests and commits external rollback. */
+struct RecoveryPlan final {
+    BlockPosition ancestor;
+    std::size_t discardedBlocks;
 };
 
 /** @brief Maximum log identities accepted in one complete filtered block batch. */
@@ -139,6 +150,25 @@ public:
      */
     [[nodiscard]] auto rewind(const BlockPosition& ancestor) noexcept
         -> std::expected<std::size_t, CursorError>;
+
+    /** @brief Freeze advancement after interrupted delivery; preserve the first fault. */
+    void interrupt() noexcept;
+
+    /**
+     * @brief Find the highest common retained header in a descending canonical path.
+     * @note Caller attests the canonical tip height and each header. Path starts at
+     * min(canonicalTipHeight, retained tip height), descends by one with exact parent
+     * links, and is limited to the retained window. Full path is validated before
+     * returning a plan. A short nonmatching path reports RecoveryPathIncomplete;
+     * exhaustion of retained history reports HistoryUnavailable. No state mutation,
+     * external rollback or canonicality proof. Caller must verify retained log
+     * identities/effects and serialize planning, rollback and rewind without
+     * intervening observations. A deeper fork requires an external checkpoint.
+     */
+    [[nodiscard]] auto planRecovery(
+        std::uint64_t canonicalTipHeight,
+        std::span<const BlockHeader> descending) const noexcept
+        -> std::expected<RecoveryPlan, CursorError>;
 
     /** @brief Last accepted header, or absent for a moved-from cursor. */
     [[nodiscard]] auto tip() const noexcept -> std::optional<BlockHeader>;

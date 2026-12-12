@@ -193,6 +193,87 @@ int replay()
     return cursor->tip() == *fork ? 0 : 11;
 }
 
+int reconnect()
+{
+    const auto anchor = rpc::decodeHeader(chain(), header("0x1", hash(2), hash(1)));
+    const auto old = rpc::decodeHeader(chain(), header("0x2", hash(3), hash(2)));
+    const auto replacement = rpc::decodeHeader(chain(), header("0x2", hash(4), hash(2)));
+    const auto latest = rpc::decodeHeader(chain(), header("0x3", hash(5), hash(4)));
+    if (!anchor || !old || !replacement || !latest) {
+        return 40;
+    }
+    const auto oldLog = log("0x2", hash(3), hash(6), "0x0");
+    const auto oldLogs = rpc::decodeBlockLogs(old->position, {"[" + oldLog.json + "]"});
+    auto cursor = events::BlockLogCursor::start(*anchor, {});
+    if (!oldLogs || !cursor ||
+        cursor->observe(*old, *oldLogs) != events::Observation::Advanced) {
+        return 41;
+    }
+
+    codec::SubscriptionSession lost;
+    if (!lost.subscribe(R"(["newHeads"])") ||
+        !lost.receive(R"({"jsonrpc":"2.0","id":"1","result":"old"})")) {
+        return 42;
+    }
+    const auto oldNotification =
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"old","result":)" +
+        header("0x2", hash(3), hash(2)).json + "}}";
+    if (!lost.receive(oldNotification)) {
+        return 43;
+    }
+    lost.abandon();
+    cursor->interrupt();
+
+    codec::SubscriptionSession fresh;
+    if (!fresh.subscribe(R"(["newHeads"])") ||
+        !fresh.receive(R"({"jsonrpc":"2.0","id":"1","result":"new"})")) {
+        return 44;
+    }
+    const auto newNotification =
+        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"new","result":)" +
+        header("0x3", hash(5), hash(4)).json + "}}";
+    if (!fresh.receive(newNotification) || lost.phase() != codec::SubscriptionPhase::Failed ||
+        !lost.pop() || lost.pop()) {
+        return 45;
+    }
+    const auto hint = fresh.pop();
+    if (!hint) {
+        return 46;
+    }
+    const auto hintHeader = rpc::decodeHeader(chain(), hint->result);
+    // Notifications are hints only, never complete block batches.
+    if (!hintHeader || *hintHeader != *latest ||
+        cursor->observe(*hintHeader, {}) || cursor->tip() != *old) {
+        return 47;
+    }
+
+    // The caller has independently attested these headers through read-only RPC.
+    const std::array path{*replacement, *anchor};
+    const auto plan = cursor->planRecovery(hintHeader->position.number, path);
+    if (!plan || plan->ancestor != anchor->position || plan->discardedBlocks != 1 ||
+        cursor->tip() != *old) {
+        return 48;
+    }
+    const auto replacementLog = log("0x2", hash(4), hash(7), "0x0");
+    const auto replacementLogs =
+        rpc::decodeBlockLogs(replacement->position, {"[" + replacementLog.json + "]"});
+    const auto latestLogs = rpc::decodeBlockLogs(latest->position, {"[]"});
+    // External effects are rolled back before the explicit cursor rewind.
+    if (!replacementLogs || !latestLogs ||
+        cursor->rewind(plan->ancestor) != plan->discardedBlocks ||
+        cursor->observe(*replacement, *replacementLogs) != events::Observation::Advanced ||
+        cursor->observe(*latest, *latestLogs) != events::Observation::Advanced ||
+        cursor->observe(*replacement, *replacementLogs) != events::Observation::Duplicate ||
+        cursor->tip() != *latest || cursor->failure()) {
+        return 49;
+    }
+    // A stale subscription ID invalidates the new connection as well.
+    if (fresh.receive(oldNotification) || fresh.phase() != codec::SubscriptionPhase::Failed) {
+        return 50;
+    }
+    return 0;
+}
+
 class ScriptedTransport final : public transport::Transport {
 public:
     auto submit(transport::Request request, transport::Completion completion)
@@ -444,6 +525,9 @@ int main(int argc, char** argv)
     }
     if (test == "read_failures") {
         return readFailures();
+    }
+    if (test == "reconnect") {
+        return reconnect();
     }
     return 101;
 }
