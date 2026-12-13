@@ -1,16 +1,21 @@
 module;
 
 #include <algorithm>
+#include <array>
+#include <optional>
+#include <span>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
 #include <variant>
+#include <utility>
 
 module onchain.identity.verify;
 
 import onchain.core;
+import onchain.identity.siwe;
 import onchain.encoding.json;
 
 namespace onchain::identity::verify {
@@ -32,6 +37,58 @@ bool validAction(std::string_view action)
            });
 }
 
+constexpr std::size_t maximumTraits{8};
+
+auto providerName(Provider provider) -> std::string_view
+{
+    switch (provider) {
+    case Provider::X:
+        return "x";
+    case Provider::Coinbase:
+        return "coinbase";
+    case Provider::Instagram:
+        return "instagram";
+    case Provider::TikTok:
+        return "tiktok";
+    }
+    return {};
+}
+
+auto operationName(Operation operation) -> std::string_view
+{
+    switch (operation) {
+    case Operation::Equal:
+        return "eq";
+    case Operation::Greater:
+        return "gt";
+    case Operation::GreaterEqual:
+        return "gte";
+    case Operation::Less:
+        return "lt";
+    case Operation::LessEqual:
+        return "lte";
+    }
+    return {};
+}
+
+bool validTrait(Provider provider, const Trait& trait)
+{
+    const bool boolean = (provider == Provider::X && trait.name == "verified") ||
+                         (provider == Provider::Coinbase && (trait.name == "coinbase_one_active" ||
+                                                             trait.name == "coinbase_one_billed"));
+    if (boolean) {
+        return trait.operation == Operation::Equal &&
+               (trait.value == "true" || trait.value == "false");
+    }
+    const bool integer = (provider == Provider::X && trait.name == "followers") ||
+                         (provider == Provider::Instagram && trait.name == "followers_count") ||
+                         (provider == Provider::TikTok &&
+                          (trait.name == "follower_count" || trait.name == "following_count" ||
+                           trait.name == "likes_count" || trait.name == "video_count"));
+    return integer && !operationName(trait.operation).empty() && trait.value.size() <= 20 &&
+           core::UInt256::fromDecimal(trait.value).has_value();
+}
+
 bool validToken(std::string_view token)
 {
     return !token.empty() && token.size() <= maximumTokenSize &&
@@ -46,6 +103,83 @@ auto stringField(const json::Node& object, std::string_view key) -> const json::
     return value && value->kind == json::Kind::String ? value : nullptr;
 }
 
+}
+
+auto validateRequest(std::string_view input, const RequestPolicy& policy)
+    -> std::expected<siwe::Message, RequestFailure>
+{
+    if (input.size() > siwe::maximumMessageSize) {
+        return std::unexpected{RequestFailure{RequestError::SizeLimit}};
+    }
+    const auto provider = providerName(policy.provider);
+    if (provider.empty() || !validAction(policy.action) || policy.action == "base_verify_token" ||
+        policy.traits.size() > maximumTraits) {
+        return std::unexpected{RequestFailure{RequestError::InvalidPolicy}};
+    }
+    std::array<std::string, maximumTraits + 2> expected{};
+    expected[0] = "urn:verify:provider:";
+    expected[0] += provider;
+    expected[1] = "urn:verify:action:";
+    expected[1] += policy.action;
+    for (std::size_t i{}; i < policy.traits.size(); ++i) {
+        const auto& trait = policy.traits[i];
+        if (!validTrait(policy.provider, trait) ||
+            std::ranges::any_of(policy.traits.first(i), [&](const Trait& prior) {
+                return prior.name == trait.name;
+            })) {
+            return std::unexpected{RequestFailure{RequestError::InvalidPolicy}};
+        }
+        auto& resource = expected[i + 2];
+        resource = expected[0];
+        resource += ':';
+        resource += trait.name;
+        resource += ':';
+        resource += operationName(trait.operation);
+        resource += ':';
+        resource += trait.value;
+    }
+    constexpr std::string_view marker{"\nResources:\n"};
+    const auto start = input.find(marker);
+    if (start == std::string_view::npos) {
+        return std::unexpected{RequestFailure{RequestError::InvalidResources}};
+    }
+    auto message = siwe::validate(input.substr(0, start), policy.identity);
+    if (!message) {
+        return std::unexpected{RequestFailure{message.error()}};
+    }
+    auto remaining = input.substr(start + marker.size());
+    std::array<bool, maximumTraits + 2> seen{};
+    const auto count = policy.traits.size() + 2;
+    while (true) {
+        const auto end = remaining.find('\n');
+        const auto line = remaining.substr(0, end);
+        if (!line.starts_with("- ")) {
+            return std::unexpected{RequestFailure{RequestError::InvalidResources}};
+        }
+        const auto resource = line.substr(2);
+        bool matched{};
+        for (std::size_t i{}; i < count; ++i) {
+            if (resource == expected[i] && !seen[i]) {
+                seen[i] = true;
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            return std::unexpected{RequestFailure{RequestError::ResourceMismatch}};
+        }
+        if (end == std::string_view::npos) {
+            break;
+        }
+        remaining.remove_prefix(end + 1);
+    }
+    if (!std::ranges::all_of(std::span{seen}.first(count), [](bool value) {
+            return value;
+        })) {
+        return std::unexpected{RequestFailure{RequestError::ResourceMismatch}};
+    }
+    message->text = input;
+    return std::move(*message);
 }
 
 auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)

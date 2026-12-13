@@ -170,3 +170,5 @@ Optional BasenamesResolverRpc composes the existing Resolver and RPC Client/Code
 BasenamesResolverRpc also correlates four caller-attested native observations in one selected block, reusing Basenames namehash and the passive Resolver methods to recompute expected calls. It has a private Basenames dependency and publicly exposes the abstract Crypto provider only; no concrete provider is loaded. See ADR-0110.
 
 Optional Verify owns passive bounded service-response projection using Core and the existing JSON owner. It introduces no transport, secret handling, identity proof or claim authorization. See ADR-0113.
+
+Verify now reuses the restricted Siwe owner for identity-prefix validation and owns exact service-specific resource-set correlation. It does not change the default SIWE grammar or provide a signature-verified request. See ADR-0114.

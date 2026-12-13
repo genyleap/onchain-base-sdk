@@ -1,3 +1,5 @@
+#include <array>
+#include <chrono>
 #include <cstdint>
 #include <expected>
 #include <string>
@@ -5,6 +7,7 @@
 #include <variant>
 
 import onchain.core;
+import onchain.identity.siwe;
 import onchain.identity.verify;
 import onchain.encoding.json;
 
@@ -30,8 +33,151 @@ bool fails(std::uint16_t status, std::string_view body, verify::Error error)
     return !result && result.error() == verify::Failure{error};
 }
 
+namespace siwe = onchain::identity::siwe;
+
+constexpr std::string_view prefix{
+    "example.invalid wants you to sign in with your Ethereum account:\n"
+    "0x0000000000000000000000000000000000000033\n\n\n"
+    "URI: https://example.invalid/login\n"
+    "Version: 1\n"
+    "Chain ID: 84532\n"
+    "Nonce: Fixture123\n"
+    "Issued At: 2024-02-29T00:00:00Z\n"
+    "Expiration Time: 2024-02-29T00:05:00Z"};
+
+constexpr std::string_view resources{"\nResources:\n- urn:verify:provider:x"
+                                     "\n- urn:verify:provider:x:verified:eq:true"
+                                     "\n- urn:verify:provider:x:followers:gte:100"
+                                     "\n- urn:verify:action:fixture_action"};
+
+constexpr std::array traits{
+    verify::Trait{"verified", verify::Operation::Equal, "true"},
+    verify::Trait{"followers", verify::Operation::GreaterEqual, "100"}};
+
+auto requestPolicy() -> verify::RequestPolicy
+{
+    namespace time = std::chrono;
+    return {
+        {policy().wallet,
+         core::UInt256::fromDecimal("84532").value(),
+         "example.invalid",
+         "https://example.invalid/login",
+         "Fixture123",
+         time::sys_days{time::year{2024} / 2 / 29} + time::minutes{1},
+         time::minutes{5}},
+        verify::Provider::X,
+        "fixture_action",
+        traits};
+}
+
+int resourceChecks()
+{
+    const auto expected = requestPolicy();
+    const auto input = std::string{prefix} + std::string{resources};
+    const auto result = verify::validateRequest(input, expected);
+    if (!result || result->text != input || result->account != expected.identity.account ||
+        siwe::validate(input, expected.identity)) {
+        return 11;
+    }
+    const auto reordered = std::string{prefix} + "\nResources:\n- urn:verify:action:fixture_action"
+                                                 "\n- urn:verify:provider:x:followers:gte:100"
+                                                 "\n- urn:verify:provider:x:verified:eq:true"
+                                                 "\n- urn:verify:provider:x";
+    if (!verify::validateRequest(reordered, expected)) {
+        return 12;
+    }
+    for (const auto& extra :
+         {"\n- urn:verify:provider:x",
+          "\n- urn:verify:action:other",
+          "\n- urn:verify:provider:coinbase",
+          "\n- urn:unknown:resource",
+          "\n- urn:verify:provider:x:followers:gte:1",
+          "\n",
+          "\r"}) {
+        if (verify::validateRequest(input + extra, expected)) {
+            return 13;
+        }
+    }
+    for (const auto& replacement :
+         {"followers:gte:1",
+          "followers:gt:100",
+          "followers:gte:0100",
+          "followers:gte:1000",
+          "followers:gte:100%20"}) {
+        auto modified = input;
+        const auto offset = modified.find("followers:gte:100");
+        modified.replace(offset, std::string_view{"followers:gte:100"}.size(), replacement);
+        if (verify::validateRequest(modified, expected)) {
+            return 14;
+        }
+    }
+    const auto missing = input.substr(0, input.rfind('\n'));
+    if (verify::validateRequest(missing, expected) || verify::validateRequest(prefix, expected)) {
+        return 15;
+    }
+    auto altered = input;
+    altered.replace(altered.find("Fixture123"), 10, "Fixture124");
+    const auto rejected = verify::validateRequest(altered, expected);
+    return !rejected && rejected.error() == verify::RequestFailure{siwe::Error::NonceMismatch} ? 0
+                                                                                               : 16;
+}
+
+int resourcePolicyChecks()
+{
+    auto expected = requestPolicy();
+    const auto input = std::string{prefix} + std::string{resources};
+    const auto invalid = [&] {
+        const auto result = verify::validateRequest(input, expected);
+        return !result &&
+               result.error() == verify::RequestFailure{verify::RequestError::InvalidPolicy};
+    };
+    for (const auto trait :
+         {verify::Trait{"verified", verify::Operation::Greater, "true"},
+          verify::Trait{"followers", verify::Operation::Equal, "01"},
+          verify::Trait{"followers", verify::Operation::Equal, "-1"},
+          verify::Trait{"followers", verify::Operation::Equal, "1:2"},
+          verify::Trait{"unknown", verify::Operation::Equal, "1"},
+          verify::Trait{"verified_type", verify::Operation::Equal, "blue"}}) {
+        const std::array list{trait};
+        expected.traits = list;
+        if (!invalid()) {
+            return 17;
+        }
+    }
+    const std::array duplicates{traits[0], traits[0]};
+    expected.traits = duplicates;
+    if (!invalid()) {
+        return 18;
+    }
+    expected = requestPolicy();
+    expected.action = "base_verify_token";
+    if (!invalid()) {
+        return 19;
+    }
+    expected = requestPolicy();
+    expected.traits = {};
+    const auto minimal =
+        std::string{prefix} +
+        "\nResources:\n- urn:verify:provider:x\n- urn:verify:action:fixture_action";
+    if (!verify::validateRequest(minimal, expected) || verify::validateRequest(input, expected)) {
+        return 20;
+    }
+    const auto oversized =
+        verify::validateRequest(std::string(siwe::maximumMessageSize + 1, 'x'), expected);
+    return !oversized &&
+                   oversized.error() == verify::RequestFailure{verify::RequestError::SizeLimit}
+               ? 0
+               : 21;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "resources") {
+        return resourceChecks();
+    }
+    if (scenario == "resource-policy") {
+        return resourcePolicyChecks();
+    }
     if (scenario == "reports") {
         const auto result = verify::decodeResponse(200, success, policy());
         if (!result || !std::holds_alternative<verify::TokenReport>(*result)) {
