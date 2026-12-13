@@ -64,8 +64,9 @@ def initialize(database):
         db.execute(INSERT, RECORD)
 
 
-def run(executable, database, mode, expected=0):
-    result = subprocess.run([executable, str(database), mode], timeout=10, check=False)
+def run(executable, database, mode, expected=0, *, checked=False):
+    selected_mode = "checked-" + mode if checked else mode
+    result = subprocess.run([executable, str(database), selected_mode], timeout=10, check=False)
     if result.returncode != expected:
         raise RuntimeError(f"{mode}: expected {expected}, observed {result.returncode}")
 
@@ -76,12 +77,12 @@ def check(database, consumed):
         assert db.execute("SELECT * FROM challenge").fetchall() == [RECORD[:-1] + (consumed,)]
 
 
-def race(executable, database):
+def race(executable, database, *, checked=False):
     workers = []
     try:
         for _ in range(2):
             workers.append(subprocess.Popen(
-                [executable, str(database), "race"], stdin=subprocess.PIPE
+                [executable, str(database), "checked-race" if checked else "race"], stdin=subprocess.PIPE
             ))
         for worker in workers:
             worker.stdin.write(b"g")
@@ -99,7 +100,8 @@ def race(executable, database):
 def main():
     global MESSAGE, RECORD
     executable, scenario, *profile = sys.argv[1:]
-    if profile:
+    checked = profile == ["checked"]
+    if profile and not checked:
         if profile != ["verify"]:
             raise ValueError("Unknown fixture profile")
         MESSAGE += ("\nResources:\n- urn:verify:provider:x"
@@ -112,21 +114,29 @@ def main():
         initialize(database)
         check(database, 0)
 
-        if scenario == "restart":
-            run(executable, database, "consume")
+        def invoke(mode, expected=0):
+            run(executable, database, mode, expected, checked=checked)
+
+        if scenario == "account-rejection" and checked:
+            for mode in ("nonempty-code", "stale-account", "wrong-head"):
+                invoke(mode, 15)
+                check(database, 0)
+            invoke("consume")
+        elif scenario == "restart":
+            invoke("consume")
         elif scenario == "concurrent":
-            race(executable, database)
+            race(executable, database, checked=checked)
         elif scenario == "before-commit":
-            run(executable, database, "before-commit", 71)
+            invoke("before-commit", 71)
             check(database, 0)
-            run(executable, database, "consume")
+            invoke("consume")
         elif scenario == "after-commit":
-            run(executable, database, "after-commit", 72)
+            invoke("after-commit", 72)
         elif scenario == "lost-ack":
-            run(executable, database, "lost-ack", 14)
+            invoke("lost-ack", 14)
         elif scenario == "binding":
-            run(executable, database, "wrong-session", 11)
-            run(executable, database, "wrong-party", 11)
+            invoke("wrong-session", 11)
+            invoke("wrong-party", 11)
             with connection(database) as db:
                 duplicate = list(RECORD)
                 duplicate[2] = "0x" + "03" * 32
@@ -151,36 +161,36 @@ def main():
             ):
                 with connection(database) as db:
                     db.execute(alter, (wrong,))
-                run(executable, database, "consume", 11)
+                invoke("consume", 11)
                 with connection(database) as db:
                     assert db.execute("SELECT consumed FROM challenge").fetchall() == [(0,)]
                     db.execute(restore, (original,))
                 check(database, 0)
-            run(executable, database, "consume")
+            invoke("consume")
         elif scenario == "clock":
-            run(executable, database, "expired", 12)
-            run(executable, database, "clock-rollback", 12)
+            invoke("expired", 12)
+            invoke("clock-rollback", 12)
             check(database, 0)
-            run(executable, database, "consume")
+            invoke("consume")
         elif scenario == "unavailable":
             with connection(database) as db:
                 db.execute("BEGIN IMMEDIATE")
-                run(executable, database, "consume", 13)
+                invoke("consume", 13)
                 db.rollback()
             check(database, 0)
             with connection(database) as db:
                 db.execute("PRAGMA user_version=2")
-            run(executable, database, "consume", 13)
+            invoke("consume", 13)
             with connection(database) as db:
                 db.execute("PRAGMA user_version=1")
             check(database, 0)
-            run(executable, database, "consume")
+            invoke("consume")
         else:
             raise ValueError(f"Unknown scenario: {scenario}")
 
         check(database, 1)
         # New process and database connection, not an automatic SDK retry.
-        run(executable, database, "consume", 10)
+        invoke("consume", 10)
         check(database, 1)
 
 

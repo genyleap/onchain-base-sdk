@@ -3,7 +3,7 @@
 - Date: 2026-12-13
 - Base: 117b299
 - Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and locally verified; installed GCC and targeted ASan/UBSan pass. Independent durable-store composition and production integration remain open.
+- Status: Implemented and locally verified; installed GCC and targeted ASan/UBSan pass. Independent disposable SQLite composition passes; production integration remains open.
 
 ## Decision
 
