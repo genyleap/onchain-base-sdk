@@ -28,14 +28,15 @@ def block(name, number):
 
 
 
-def with_node(prefix, execute, accounts=2):
+def with_node(prefix, execute, accounts=2, *, chain_id=31337):
+    require(chain_id in (31337, 84532), "Unsupported isolated test chain")
     name = prefix + uuid.uuid4().hex[:12]
     command("docker", "run", "-d", "--rm", "--name", name, "--pull", "never",
             "--network", "none", "--read-only", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges", "--user", "65534:65534",
             "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m", "--memory", "512m",
             "--cpus", "1", "--pids-limit", "128", "--entrypoint", "anvil", IMAGE,
-            "--host", "127.0.0.1", "--port", "8545", "--chain-id", "31337",
+            "--host", "127.0.0.1", "--port", "8545", "--chain-id", str(chain_id),
             "--accounts", str(accounts), "--no-mining", "--silent")
     try:
         info = json.loads(command("docker", "inspect", name))[0]
@@ -43,6 +44,7 @@ def with_node(prefix, execute, accounts=2):
                 info["HostConfig"]["ReadonlyRootfs"] and
                 not info["NetworkSettings"]["Ports"] and
                 info["Config"]["User"] == "65534:65534", "Isolation mismatch")
+        require(rpc(name, "eth_chainId", []) == hex(chain_id), "Isolated chain identity mismatch")
         execute(name)
     finally:
         command("docker", "stop", name)

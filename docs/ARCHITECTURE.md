@@ -136,7 +136,10 @@ receipt log budget without introducing a production dependency on RpcCodec.
 The combined TLS and crypto regression receives synthetic settlement and
 correlated receipt/block result envelopes over authenticated loopback HTTP,
 then reconciles against an independently verified offline authorization.
-See ADR-0074 through ADR-0096.
+An isolated Base-identity EVM read-only oracle independently checks the
+EIP-712 digest and recovered payer against the expired public test vector.
+No production chain policy or state-changing submission is added.
+See ADR-0074 through ADR-0097.
 
 ## P09 framework-neutral external signer boundary
 

@@ -18,6 +18,15 @@ foreach(case IN ITEMS valid signature policy)
     add_test(NAME installed.payment.x402.verification.crypto.${case} COMMAND onchain_x402_verification_crypto_consumer ${case})
 endforeach()
 
+option(ONCHAIN_RUN_ISOLATED_EVM "Run read-only x402 EVM qualification" OFF)
+if(ONCHAIN_RUN_ISOLATED_EVM)
+    find_package(Python3 3.10 COMPONENTS Interpreter REQUIRED)
+    add_test(NAME installed.payment.x402.verification.evm
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/x402_evm.py
+            $<TARGET_FILE:onchain_x402_verification_crypto_consumer>)
+    set_tests_properties(installed.payment.x402.verification.evm PROPERTIES TIMEOUT 180)
+endif()
+
 foreach(kind IN ITEMS external async)
     add_executable(onchain_${kind}_signer_consumer ${kind}_signer_tests.cpp)
     target_link_libraries(onchain_${kind}_signer_consumer PRIVATE
