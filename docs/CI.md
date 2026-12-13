@@ -28,6 +28,8 @@ python3 scripts/check-architecture.py architecture.json
 python3 scripts/check-build-architecture.py architecture.json build/p02-rpc --config Debug --profile rpc --profile keccak --profile https --profile rpc_https
 ```
 
+For non-system GCC toolchains, use the same approved compiler and matching C++ runtime for both SDK and installed consumer. If the consumer links successfully but fails at startup with a missing GLIBCXX symbol version, configure its local build with `-DCMAKE_BUILD_RPATH=<approved-compiler-runtime-directory>`, rebuild and rerun all affected tests. Keep this path in the local build configuration, not exported SDK targets. Do not replace host libraries. Ensure the installed module interfaces and archives match the tested revision before building consumers.
+
 For a clean baseline when resources permit:
 
 ```sh
