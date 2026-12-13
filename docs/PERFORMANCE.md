@@ -59,3 +59,18 @@ Baseline production revision: `974399a6f018d50a446001b5406efe51200f1a42`. Fresh 
 | Verify report | 107 | 5000 | 881.8 / 907.3 / 1343.7 | 986.3 / 1345.4 / 2179.8 |
 
 Wall times 2.81 s and 1.92 s. Run-to-run variability and the first cache maximum preclude a precise comparative claim. No affinity, frequency or background-load control established. Repeat with equivalent workloads under controlled conditions before deciding on an optimization. No performance threshold or security/release acceptance inferred.
+
+## Core and ABI extension
+
+The same optimized standalone benchmark now covers maximum UInt256 decimal and quantity parse/format round trips and strict ABI tuple decoding with 32-byte and 4096-byte dynamic payloads. ABI fixture construction and full tuple round-trip validation occur outside timing; each timed decode checks the result shape and payload endpoints. Integer round trips check the exact output text on every iteration. The existing reference workloads remain unchanged. The production SDK source and public API are unchanged.
+
+Local session `b885d652-3697-4ef1-b1dd-27a192bcd66c` completed with exit 0 using the existing Clang 23.1.6 Release build. Both CTest runs passed (2.48 s and 2.45 s), with all nine workload checksums matching expectations.
+
+| Workload | Input bytes | Iterations/batch | Run 1 min / median / max (ns/op) | Run 2 min / median / max (ns/op) |
+|---|---:|---:|---:|---:|
+| UInt256 maximum decimal round trip | 78 | 3000 | 8381.8 / 8790.1 / 22137.9 | 8275.8 / 8834.6 / 20221.5 |
+| UInt256 maximum quantity round trip | 66 | 10000 | 292.6 / 350.5 / 455.7 | 561.3 / 800.3 / 1596.5 |
+| ABI decode, 32-byte payload | 192 | 5000 | 135.2 / 138.6 / 210.6 | 134.9 / 368.5 / 682.9 |
+| ABI decode, 4096-byte payload | 4256 | 5000 | 217.1 / 222.6 / 562.1 | 219.5 / 228.5 / 283.1 |
+
+The dispersion in the small ABI and quantity cases warrants controlled repetition before any comparative claim. This is warm synthetic workload evidence, not a latency guarantee, independent ABI conformance result, or P10 exit.

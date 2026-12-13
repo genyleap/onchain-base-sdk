@@ -7,11 +7,13 @@
 #include <format>
 #include <optional>
 #include <print>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
 
 import onchain.core;
+import onchain.encoding.abi;
 import onchain.base.earn;
 import onchain.base.stocks;
 import onchain.identity.verify;
@@ -19,6 +21,8 @@ import onchain.identity.verify;
 namespace {
 
 namespace core = onchain::core;
+
+namespace abi = onchain::encoding::abi;
 
 namespace earn = onchain::base::earn;
 
@@ -37,10 +41,10 @@ void require(bool condition)
     }
 }
 
-template <typename Operation>
+template <typename Input, typename Operation>
 void measure(
     std::string_view name,
-    std::string_view input,
+    const Input& input,
     std::size_t iterations,
     std::size_t expected,
     Operation operation)
@@ -148,6 +152,46 @@ int main()
 
     std::println(
         "workload,bytes,iterations,samples,min_ns_per_op,median_ns_per_op,max_ns_per_op,checksum");
+    constexpr std::string_view decimal{
+        "115792089237316195423570985008687907853269984665640564039457584007913129639935"};
+    const auto maximum = core::UInt256::fromDecimal(decimal);
+    require(maximum && maximum->toDecimal() == decimal);
+    const auto quantity = maximum->toQuantity();
+    require(quantity == "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
+    measure("uint256_decimal_max_roundtrip", decimal, 3000, decimal.size(), [](std::string_view input) {
+        const auto value = core::UInt256::fromDecimal(input);
+        require(value.has_value());
+        const auto output = value->toDecimal();
+        require(output == input);
+        return output.size();
+    });
+    measure("uint256_quantity_max_roundtrip", std::string_view{quantity}, 10000, quantity.size(), [](std::string_view input) {
+        const auto value = core::UInt256::fromQuantity(input);
+        require(value.has_value());
+        const auto output = value->toQuantity();
+        require(output == input);
+        return output.size();
+    });
+
+    constexpr std::array types{abi::Type::UInt256, abi::Type::Address, abi::Type::Bool,
+                               abi::Type::DynamicBytes};
+    for (const std::size_t payloadSize : {std::size_t{32}, std::size_t{4096}}) {
+        const std::array<abi::Value, 4> values{*maximum, wallet, true, abi::Bytes(payloadSize, 0x5a)};
+        const auto encoded = abi::encode(values);
+        require(encoded && encoded->size() == 160 + payloadSize);
+        const auto decoded = abi::decode(types, *encoded);
+        require(decoded && std::ranges::equal(*decoded, values));
+        measure(payloadSize == 32 ? "abi_decode_32" : "abi_decode_4096",
+                std::span<const std::uint8_t>{*encoded}, 5000, payloadSize,
+                [&](std::span<const std::uint8_t> input) {
+                    const auto result = abi::decode(types, input);
+                    require(result && result->size() == values.size());
+                    const auto* bytes = std::get_if<abi::Bytes>(&result->back());
+                    require(bytes && !bytes->empty() && bytes->front() == 0x5a && bytes->back() == 0x5a);
+                    return bytes->size();
+                });
+    }
+
     const auto decodeStocks = [](std::string_view input) {
         const auto page = stocks::decodeCatalog(200, input);
         return page ? page->tokens.size() : std::size_t{};
