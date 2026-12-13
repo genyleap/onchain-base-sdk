@@ -134,6 +134,58 @@ std::string UInt256::toQuantity() const
     return text;
 }
 
+auto UInt256::fromDecimal(std::string_view text) noexcept -> std::expected<UInt256, DecimalError>
+{
+    if (text.empty()) {
+        return std::unexpected{DecimalError::InvalidLength};
+    }
+    if (text.size() > 78) {
+        return std::unexpected{DecimalError::Overflow};
+    }
+    if (text.size() > 1 && text.front() == '0') {
+        return std::unexpected{DecimalError::NonCanonical};
+    }
+
+    Bytes result{};
+    for (const char digit : text) {
+        if (digit < '0' || digit > '9') {
+            return std::unexpected{DecimalError::InvalidDigit};
+        }
+        auto carry = static_cast<unsigned>(digit - '0');
+        for (auto it = result.rbegin(); it != result.rend(); ++it) {
+            // The largest intermediate is 255 * 10 + 9.
+            const unsigned product = static_cast<unsigned>(*it) * 10u + carry;
+            *it = static_cast<std::uint8_t>(product & 0xffu);
+            carry = product >> 8;
+        }
+        if (carry != 0) {
+            return std::unexpected{DecimalError::Overflow};
+        }
+    }
+    return UInt256{result};
+}
+
+std::string UInt256::toDecimal() const
+{
+    auto remaining = m_bytes;
+    std::array<char, 78> digits{};
+    auto position = digits.size();
+    bool hasQuotient{};
+    do {
+        unsigned remainder{};
+        hasQuotient = false;
+        for (auto& byte : remaining) {
+            // The largest intermediate is 9 * 256 + 255.
+            const unsigned dividend = remainder * 256u + static_cast<unsigned>(byte);
+            byte = static_cast<std::uint8_t>(dividend / 10u);
+            remainder = dividend % 10u;
+            hasQuotient = hasQuotient || byte != 0;
+        }
+        digits[--position] = static_cast<char>('0' + remainder);
+    } while (hasQuotient);
+    return std::string{digits.data() + position, digits.size() - position};
+}
+
 auto UInt256::checkedAdd(const UInt256& other) const noexcept
     -> std::expected<UInt256, ArithmeticError>
 {

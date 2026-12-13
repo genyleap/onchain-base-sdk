@@ -1,4 +1,6 @@
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -11,6 +13,8 @@ namespace {
 using onchain::core::Address;
 
 using onchain::core::ArithmeticError;
+
+using onchain::core::DecimalError;
 
 using onchain::core::Hash256;
 
@@ -66,6 +70,53 @@ bool testQuantity()
            hasError(UInt256::fromQuantity("0x1" + std::string(64, '0')), HexError::Overflow);
 }
 
+bool testDecimal()
+{
+    constexpr std::string_view maximum{
+        "115792089237316195423570985008687907853269984665640564039457584007913129639935"};
+    constexpr std::string_view overflow{
+        "115792089237316195423570985008687907853269984665640564039457584007913129639936"};
+    const auto full = UInt256::fromDecimal(maximum);
+    const auto zero = UInt256::fromDecimal("0");
+    const auto amount = UInt256::fromDecimal("1000001");
+    const auto expected = UInt256::fromQuantity("0xf4241");
+    if (!full || full->toQuantity() != "0x" + std::string(64, 'f') ||
+        full->toDecimal() != maximum || !zero || zero->toDecimal() != "0" ||
+        !amount || !expected || *amount != *expected || amount->toDecimal() != "1000001") {
+        return false;
+    }
+    for (const auto text : {"-1", "+1", "1.0", "1e2", " 1", "1 ", "0x1", "1a"}) {
+        const auto result = UInt256::fromDecimal(text);
+        if (result) {
+            return false;
+        }
+    }
+    for (unsigned byte{0}; byte <= 255; ++byte) {
+        UInt256::Bytes bytes{};
+        bytes.back() = static_cast<std::uint8_t>(byte);
+        const auto value = UInt256{bytes};
+        const auto roundTrip = UInt256::fromDecimal(value.toDecimal());
+        if (!roundTrip || *roundTrip != value || value.toDecimal() != std::to_string(byte)) {
+            return false;
+        }
+    }
+    for (std::size_t index{0}; index < UInt256::Bytes{}.size(); ++index) {
+        UInt256::Bytes bytes{};
+        bytes[index] = 0xff;
+        const auto value = UInt256{bytes};
+        const auto roundTrip = UInt256::fromDecimal(value.toDecimal());
+        if (!roundTrip || *roundTrip != value) {
+            return false;
+        }
+    }
+    return hasError(UInt256::fromDecimal(""), DecimalError::InvalidLength) &&
+           hasError(UInt256::fromDecimal("00"), DecimalError::NonCanonical) &&
+           hasError(UInt256::fromDecimal("12a"), DecimalError::InvalidDigit) &&
+           hasError(UInt256::fromDecimal(std::string_view{"1\0", 2}), DecimalError::InvalidDigit) &&
+           hasError(UInt256::fromDecimal(overflow), DecimalError::Overflow) &&
+           hasError(UInt256::fromDecimal(std::string(79, '1')), DecimalError::Overflow);
+}
+
 bool testArithmetic()
 {
     const auto one = UInt256::fromQuantity("0x1");
@@ -103,6 +154,9 @@ int main(int argc, char** argv)
     }
     if (name == "quantity") {
         return testQuantity() ? 0 : 1;
+    }
+    if (name == "decimal") {
+        return testDecimal() ? 0 : 1;
     }
     if (name == "arithmetic") {
         return testArithmetic() ? 0 : 1;

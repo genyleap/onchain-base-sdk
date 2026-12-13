@@ -22,6 +22,10 @@ int main()
     namespace abi = onchain::encoding::abi;
 
     const auto value = UInt256::fromQuantity("0x100");
+    const auto decimal = UInt256::fromDecimal("256");
+    if (!value || !decimal || *decimal != *value || decimal->toDecimal() != "256") {
+        return 1;
+    }
     const auto encoded = rlp::encodeBytes({});
     const auto list = rlp::encodeList(rlp::EncodedItems{{0x80}, {0xc0}});
     if (!value || value->toQuantity() != "0x100" || !encoded || *encoded != rlp::Bytes{0x80} ||

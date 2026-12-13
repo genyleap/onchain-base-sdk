@@ -90,6 +90,14 @@ private:
     Bytes m_bytes;
 };
 
+/** @brief Recoverable failures from canonical decimal integer parsing. */
+enum class DecimalError {
+    InvalidLength,
+    InvalidDigit,
+    NonCanonical,
+    Overflow
+};
+
 /** @brief Failure from exact unsigned 256-bit arithmetic. */
 enum class ArithmeticError {
     Overflow,
@@ -117,6 +125,18 @@ public:
      */
     [[nodiscard]] static auto fromQuantity(std::string_view text) noexcept
         -> std::expected<UInt256, HexError>;
+
+    /**
+     * @brief Parse a canonical unsigned decimal integer in raw units.
+     * @note Accepts zero or 1–78 ASCII digits without leading zeros.
+     * Rejects signs, fractions, exponents and values above 2^256 - 1.
+     * Input is borrowed only during this call; no allocation or rounding.
+     */
+    [[nodiscard]] static auto fromDecimal(std::string_view text) noexcept
+        -> std::expected<UInt256, DecimalError>;
+
+    /** @brief Serialize as an owning canonical decimal integer in raw units. */
+    [[nodiscard]] std::string toDecimal() const;
 
     /** @brief Return an owning big-endian byte copy. */
     [[nodiscard]] constexpr Bytes bytes() const noexcept
