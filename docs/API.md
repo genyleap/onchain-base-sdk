@@ -375,3 +375,5 @@ Earn `decodeCatalogObservation(status, body)` provides an additive enriched disc
 Enriched Earn discovery: use `earn::CatalogReadRequest{}` with the ReadHttp or ReadHttps submit overload and `CatalogCompletion`. It returns `CatalogResult` containing the existing CatalogObservation, without changing the legacy ReadResult variant or issuing a second request. See ADR-0136.
 
 Earn unsigned response inspection: `inspectUnsignedBatch(status, body, BatchPolicy)` passively compares the restricted unsigned envelope with independently reviewed ordered call targets/calldata, wallet, provider/action and atomicity. Returns only a summary; nonempty capabilities and unknown fields are rejected. No semantic authorization, signing or submission. See ADR-0137.
+
+Stocks metadata descriptions support bounded JSON-validated UTF-8 and LF, not trusted display markup. The cached prospectus projection permits up to 512 entries subject to existing independent JSON/body limits, coalesces identical projected document references and rejects conflicting same-URL metadata. See ADR-0139.

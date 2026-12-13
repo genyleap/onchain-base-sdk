@@ -37,6 +37,14 @@ bool printable(std::string_view text, std::size_t maximum)
     });
 }
 
+/** @brief JSON-validated UTF-8 descriptive text, not trusted display markup. */
+bool descriptionText(std::string_view text)
+{
+    return !text.empty() && text.size() <= 4096 && std::ranges::all_of(text, [](unsigned char c) {
+        return c == '\n' || (c >= 0x20 && c != 0x7f);
+    });
+}
+
 bool isinSyntax(std::string_view text)
 {
     const auto upper = [](char c) {
@@ -577,7 +585,7 @@ auto decodeMetadata(std::uint16_t status, std::string_view body, const MetadataP
             "description",
             result.description,
             [](std::string_view value) {
-                return printable(value, 4096);
+                return descriptionText(value);
             }) ||
         !optionalString(*root, "adgm_isin", result.adgmIsin, isinSyntax) ||
         !optionalString(
@@ -610,7 +618,7 @@ auto decodeProspectuses(std::uint16_t status, std::string_view body)
         }
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
-    if (rows->children.size() > 256) {
+    if (rows->children.size() > 512) {
         return std::unexpected{Failure{Error::SizeLimit}};
     }
     for (const auto& row : rows->children) {
@@ -645,15 +653,19 @@ auto decodeProspectuses(std::uint16_t status, std::string_view body)
                 !approvalDate(date->text) || !url || !documentPath(url->text)) {
                 return std::unexpected{Failure{Error::InvalidSchema}};
             }
-            if (std::ranges::any_of(entry.documents, [&](const ProspectusDocument& prior) {
-                    return prior.url == url->text;
-                })) {
-                return std::unexpected{Failure{Error::DuplicateDocument}};
+            const auto documentType =
+                type->text == "primary" ? DocumentType::Primary : DocumentType::Supplementary;
+            const auto prior =
+                std::ranges::find_if(entry.documents, [&](const ProspectusDocument& item) {
+                    return item.url == url->text;
+                });
+            if (prior != entry.documents.end()) {
+                if (prior->type != documentType || prior->approvalDate != date->text) {
+                    return std::unexpected{Failure{Error::DuplicateDocument}};
+                }
+                continue;
             }
-            entry.documents.push_back(
-                {type->text == "primary" ? DocumentType::Primary : DocumentType::Supplementary,
-                 date->text,
-                 url->text});
+            entry.documents.push_back({documentType, date->text, url->text});
         }
         result.entries.push_back(std::move(entry));
     }

@@ -143,7 +143,7 @@ struct Metadata final {
 
 /**
  * @brief Match the reported address and ticker against independent policy.
- * @note Links are restricted to the documented stable API routes. No redirect
+ * @note Description is bounded JSON-validated UTF-8 with LF; other ASCII\n * controls and DEL are rejected. Text is not sanitized for display.\n * Links are restricted to the documented stable API routes. No redirect
  * is followed and no network, document authenticity or eligibility is implied.
  */
 [[nodiscard]] auto decodeMetadata(
@@ -177,7 +177,7 @@ struct Prospectuses final {
 /**
  * @brief Decode the bounded cached prospectus list.
  * @note Local profile accepts uppercase ASCII tickers, Gregorian dates,
- * and simple HTTPS PDF paths under the documented ADGM prospectus directory.
+ * and simple HTTPS PDF paths under the documented ADGM prospectus directory.\n * At most 512 entries; the shared 4096-node and 256 KiB budgets still apply.
  * No downloading, following redirects, trust decision or legal verification.
  */
 [[nodiscard]] auto decodeProspectuses(std::uint16_t status, std::string_view body)

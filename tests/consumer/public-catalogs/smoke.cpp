@@ -10,6 +10,7 @@
 #include <utility>
 #include <variant>
 
+import onchain.core;
 import onchain.base.earn;
 import onchain.base.stocks;
 import onchain.base.read_http;
@@ -46,6 +47,12 @@ void describe(const Failure& failure)
                     static_cast<int>(error.delivery));
             } else if constexpr (std::is_same_v<T, bridge::Error>) {
                 std::println(stderr, "local error={}", static_cast<int>(error));
+            } else if constexpr (std::is_enum_v<std::remove_cvref_t<decltype(error.failure)>>) {
+                std::println(
+                    stderr,
+                    "service status={} code={}",
+                    error.status,
+                    static_cast<int>(error.failure));
             } else {
                 std::visit(
                     [&](auto cause) {
@@ -142,6 +149,100 @@ int stocksCatalog()
         });
 }
 
+template <typename Value>
+int stocksRead(std::expected<stocks::ReadRequest, stocks::Failure> plan)
+{
+    if (!plan) {
+        return 9;
+    }
+    return read<bridge::StocksResult>(
+        "api.coinbase.com", std::move(*plan), [](const stocks::ReadResult& reply) {
+            const auto* result = std::get_if<Value>(&reply);
+            if (!result) {
+                return 10;
+            }
+            std::println("Stocks reference observation received");
+            return 0;
+        });
+}
+
+int earnDetail()
+{
+    return read<bridge::CatalogResult>(
+        "api.base.org", earn::CatalogReadRequest{}, [](const earn::CatalogObservation& catalog) {
+            if (catalog.vaults.empty()) {
+                return 11;
+            }
+            const auto& vault = catalog.vaults.front().vault;
+            // Same-service discovery is a correlation seed, not deployment evidence.
+            const earn::VaultPolicy policy{
+                vault.id,
+                vault.provider,
+                vault.address,
+                vault.asset.address,
+                vault.share.address,
+                vault.asset.decimals,
+                vault.share.decimals};
+            const auto plan = earn::ReadRequest::vault(policy);
+            if (!plan) {
+                return 12;
+            }
+            return read<bridge::EarnResult>(
+                "api.base.org", *plan, [](const earn::ReadResult& reply) {
+                    if (!std::holds_alternative<earn::VaultObservation>(reply)) {
+                        return 13;
+                    }
+                    std::println("Earn catalog/detail correlation observed");
+                    return 0;
+                });
+        });
+}
+
+int stocksDetail(std::string_view service)
+{
+    const auto discovery = stocks::ReadRequest::catalog(1, true);
+    if (!discovery) {
+        return 14;
+    }
+    return read<bridge::StocksResult>(
+        "api.coinbase.com", *discovery, [service](const stocks::ReadResult& reply) {
+            const auto* catalog = std::get_if<stocks::Catalog>(&reply);
+            if (!catalog || catalog->tokens.empty()) {
+                return 15;
+            }
+            const auto& token = catalog->tokens.front();
+            const stocks::TokenPolicy policy{
+                onchain::core::UInt256::fromDecimal("8453").value(), token.contract};
+            const stocks::MetadataPolicy metadata{policy, token.symbol};
+            if (service == "stocks-nav") {
+                return stocksRead<stocks::NavFeed>(stocks::ReadRequest::navFeed(policy));
+            }
+            if (service == "stocks-supply") {
+                return stocksRead<stocks::TotalSupply>(stocks::ReadRequest::supply(policy));
+            }
+            if (service == "stocks-metadata") {
+                return stocksRead<stocks::Metadata>(stocks::ReadRequest::metadata(metadata));
+            }
+            const auto kind =
+                service == "stocks-icon" ? stocks::AssetKind::Icon : stocks::AssetKind::Prospectus;
+            const auto plan = stocks::AssetReadRequest::create(kind, metadata);
+            if (!plan) {
+                return 16;
+            }
+            return read<bridge::AssetResult>(
+                "api.coinbase.com", *plan, [](const stocks::AssetObservation& result) {
+                    if (std::holds_alternative<stocks::AssetRedirect>(result)) {
+                        std::println("Asset reference reported (not followed)");
+                    } else {
+                        std::println(
+                            "Asset unavailable outcome={}",
+                            static_cast<int>(std::get<stocks::AssetUnavailable>(result)));
+                    }
+                    return 0;
+                });
+        });
+}
+
 }
 
 int main(int argc, char** argv)
@@ -155,6 +256,23 @@ int main(int argc, char** argv)
     }
     if (service == "stocks") {
         return stocksCatalog();
+    }
+    if (service == "earn-detail") {
+        return earnDetail();
+    }
+    if (service == "stocks-protocol") {
+        return stocksRead<stocks::ProtocolContracts>(
+            stocks::ReadRequest::protocol(onchain::core::UInt256::fromDecimal("8453").value()));
+    }
+    if (service == "stocks-prospectuses") {
+        return stocksRead<stocks::Prospectuses>(stocks::ReadRequest::prospectuses());
+    }
+    if (service == "stocks-actions") {
+        return stocksRead<stocks::CorporateActions>(stocks::ReadRequest::actions(1));
+    }
+    if (service == "stocks-nav" || service == "stocks-supply" || service == "stocks-metadata" ||
+        service == "stocks-icon" || service == "stocks-prospectus") {
+        return stocksDetail(service);
     }
     return 8;
 }

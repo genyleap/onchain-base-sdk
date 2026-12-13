@@ -209,6 +209,23 @@ int metadata()
         const auto decoded = stocks::decodeMetadata(200, data, expected);
         return !decoded && decoded.error() == stocks::Failure{error};
     };
+    const auto description = stocks::decodeMetadata(
+        200,
+        changed(input, "Fixture description", R"(First paragraph\nSecond \u2019 paragraph)"),
+        expected);
+    if (!description ||
+        description->description != "First paragraph\nSecond \xe2\x80\x99 paragraph" ||
+        !bad(
+            changed(input, "Fixture description", R"(Invalid\u0000text)"),
+            stocks::Error::InvalidSchema) ||
+        !bad(
+            changed(input, "Fixture description", R"(Invalid\u007ftext)"),
+            stocks::Error::InvalidSchema) ||
+        !bad(
+            changed(input, "Fixture description", std::string(4097, 'x')),
+            stocks::Error::InvalidSchema)) {
+        return 46;
+    }
     auto invalid = expected;
     invalid.ticker = "../BRK.BC";
     const auto badPolicy = stocks::decodeMetadata(200, input, invalid);
@@ -271,6 +288,33 @@ int prospectuses()
                 stocks::Error::InvalidSchema)) {
             return 26;
         }
+    }
+    const auto identical = stocks::decodeProspectuses(
+        200,
+        list(
+            "prospectuses",
+            R"({"ticker":"FIX","documents":[{"type":"primary","approval_date":"2024-02-29","url":"https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf"},{"type":"primary","approval_date":"2024-02-29","url":"https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf"}]})"));
+    if (!identical || identical->entries.size() != 1 ||
+        identical->entries.front().documents.size() != 1) {
+        return 49;
+    }
+    std::string many;
+    for (unsigned i{}; i < 513; ++i) {
+        if (i != 0) {
+            many += ',';
+        }
+        many +=
+            R"({"ticker":"FIX)" + std::to_string(i) +
+            R"(","documents":[{"type":"primary","approval_date":"2024-02-29","url":"https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf"}]})";
+        if (i == 511) {
+            const auto large = stocks::decodeProspectuses(200, list("prospectuses", many));
+            if (!large || large->entries.size() != 512) {
+                return 47;
+            }
+        }
+    }
+    if (!bad(list("prospectuses", many), stocks::Error::SizeLimit)) {
+        return 48;
     }
     return bad(list("prospectuses", changed(entry, "2024-02-29", "2025-02-29")),
                stocks::Error::InvalidSchema) &&
