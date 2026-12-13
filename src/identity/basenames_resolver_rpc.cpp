@@ -74,9 +74,12 @@ auto callParams(const evm::contract::Call& call, const Block& block) -> std::str
     return params;
 }
 
-}
+enum class ConfirmationProfile {
+    Alphanumeric,
+    ExtendedAscii
+};
 
-auto confirmPrimaryName(
+auto correlatePrimaryName(
     evm::contract::Target registry,
     const core::Address& account,
     Block block,
@@ -84,7 +87,8 @@ auto confirmPrimaryName(
     const Observation& reverseName,
     const Observation& forwardRegistry,
     const Observation& forwardAddress,
-    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+    const crypto::KeccakProvider& provider,
+    ConfirmationProfile profile) -> std::expected<PrimaryName, ConfirmationFailure>
 {
     using Failure = ConfirmationFailure;
     if (account == core::Address{core::Address::Bytes{}}) {
@@ -143,7 +147,9 @@ auto confirmPrimaryName(
     if (!name->name || name->name->empty()) {
         return std::unexpected{Failure{ConfirmationError::MissingName}};
     }
-    const auto forward = basenames::nameHash(*name->name, provider);
+    const auto forward = profile == ConfirmationProfile::ExtendedAscii
+                             ? basenames::nameHashExtendedAscii(*name->name, provider)
+                             : basenames::nameHash(*name->name, provider);
     if (!forward) {
         return std::unexpected{Failure{forward.error()}};
     }
@@ -166,6 +172,52 @@ auto confirmPrimaryName(
         return std::unexpected{Failure{ConfirmationError::AddressMismatch}};
     }
     return PrimaryName{account, registry, block, *name->name};
+}
+
+}
+
+auto confirmPrimaryName(
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const Observation& reverseRegistry,
+    const Observation& reverseName,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+{
+    return correlatePrimaryName(
+        registry,
+        account,
+        block,
+        reverseRegistry,
+        reverseName,
+        forwardRegistry,
+        forwardAddress,
+        provider,
+        ConfirmationProfile::Alphanumeric);
+}
+
+auto confirmPrimaryNameExtendedAscii(
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const Observation& reverseRegistry,
+    const Observation& reverseName,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+{
+    return correlatePrimaryName(
+        registry,
+        account,
+        block,
+        reverseRegistry,
+        reverseName,
+        forwardRegistry,
+        forwardAddress,
+        provider,
+        ConfirmationProfile::ExtendedAscii);
 }
 
 ReadSession::ReadSession(

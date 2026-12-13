@@ -101,6 +101,23 @@ struct PrimaryName final {
     const Observation& forwardAddress,
     const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
 
+/**
+ * @brief Correlate the same native observations using the extended ASCII profile.
+ * @note Explicit opt-in to nameHashExtendedAscii; the reverse name must already
+ * be canonical lowercase. No implicit normalization, changed trust requirements,
+ * full ENSIP-15, registration eligibility or authenticated identity claim.
+ * Same borrowed inputs, owned output and provider contract as confirmPrimaryName.
+ */
+[[nodiscard]] auto confirmPrimaryNameExtendedAscii(
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const Observation& reverseRegistry,
+    const Observation& reverseName,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
+
 /** @brief Local read-session validation and lifecycle failures. */
 enum class Error {
     InvalidState,

@@ -326,6 +326,8 @@ Explicit restricted ASCII normalization: `basenames::normalizeAsciiName(name)` l
 
 Extended ASCII is explicitly opt-in: `normalizeExtendedAsciiName` and `nameHashExtendedAscii` accept letters, digits, hyphens, dollar signs and leading underscores, with ENSIP-15 ASCII positional restrictions and existing local size limits. The hash function still requires canonical lowercase input. Legacy strict normalization, hashing, reverse-node and primary-name confirmation contracts are unchanged. This is not full Unicode normalization or a registration policy. See ADR-0143.
 
+`confirmPrimaryNameExtendedAscii` opts into the same extended canonical ASCII profile for passive same-block correlation. It retains all four observation, exact target/calldata, chain/block and address matching checks and never silently normalizes the reverse record. The original `confirmPrimaryName` remains strict. Neither operation authenticates an identity or proves registration or deployment provenance. See ADR-0144.
+
 ### Base Verify (restricted backend response projection)
 
 Opt into the existing RPC/JSON profile, request `Verify`, link `OnchainBaseSdk::Verify` and import `onchain.identity.verify`. `decodeResponse(status, body, policy)` yields an owning token report or a documented rejection, or a typed failure. Policy supplies independently selected wallet/action. Only strict documented response subset accepted; no token authenticity, authorization, replay consumption, request construction or network dispatch. The service requires backend-only credentials and exact SIWE resource/trait validation, which remain independent gates. See ADR-0113.

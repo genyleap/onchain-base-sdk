@@ -279,7 +279,7 @@ public:
     bool fail{};
 };
 
-int confirmation()
+int confirmation(bool extended = false)
 {
     namespace names = onchain::identity::basenames;
 
@@ -294,7 +294,11 @@ int confirmation()
         registry.chainId,
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value()};
     const auto reverse = names::reverseNode(account, registry.chainId, provider).value();
-    const auto forward = names::nameHash("fixture.basetest.eth", provider).value();
+    const std::string candidate = extended ? "_fixture-name.basetest.eth" : "fixture.basetest.eth";
+    const auto forward = (extended ? names::nameHashExtendedAscii(candidate, provider)
+                                   : names::nameHash(candidate, provider))
+                             .value();
+    const auto confirm = extended ? rpc::confirmPrimaryNameExtendedAscii : rpc::confirmPrimaryName;
     if (reverse == forward) {
         return 30;
     }
@@ -308,7 +312,7 @@ int confirmation()
             resolver::getName(reverseTarget, reverse).value(),
             reverse,
             block(),
-            rpc::NameRecord{"fixture.basetest.eth"}},
+            rpc::NameRecord{candidate}},
         rpc::Observation{
             resolver::getResolver(registry, forward).value(),
             forward,
@@ -320,7 +324,7 @@ int confirmation()
             block(),
             rpc::AddressRecord{account}}};
     const auto check = [&](const std::array<rpc::Observation, 4>& observations) {
-        return rpc::confirmPrimaryName(
+        return confirm(
             registry,
             account,
             block(),
@@ -333,8 +337,32 @@ int confirmation()
     const auto result = check(valid);
     if (!result || result->account != account || result->registry.address != registry.address ||
         result->registry.chainId != registry.chainId || result->block.hash != block().hash ||
-        result->block.number != block().number || result->name != "fixture.basetest.eth") {
+        result->block.number != block().number || result->name != candidate) {
         return 31;
+    }
+    if (extended) {
+        const auto strict = rpc::confirmPrimaryName(
+            registry, account, block(), valid[0], valid[1], valid[2], valid[3], provider);
+        if (strict ||
+            strict.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+            return 40;
+        }
+        for (const auto invalid :
+             {"xn--fixture.basetest.eth", "fixture_.basetest.eth", "_Fixture-name.basetest.eth"}) {
+            auto rejected = valid;
+            rejected[1].record = rpc::NameRecord{invalid};
+            const auto failure = check(rejected);
+            if (failure ||
+                failure.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+                return 41;
+            }
+        }
+        auto owned = valid;
+        const auto observation = check(owned);
+        owned[1].record = rpc::NameRecord{};
+        if (!observation || observation->name != candidate) {
+            return 42;
+        }
     }
     for (std::size_t i{}; i < valid.size(); ++i) {
         for (int mode{}; mode < 6; ++mode) {
@@ -409,7 +437,7 @@ int confirmation()
         badName.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
         return 37;
     }
-    const auto zeroAccount = rpc::confirmPrimaryName(
+    const auto zeroAccount = confirm(
         registry,
         onchain::core::Address{onchain::core::Address::Bytes{}},
         block(),
@@ -418,7 +446,7 @@ int confirmation()
         valid[2],
         valid[3],
         provider);
-    const auto zeroBlock = rpc::confirmPrimaryName(
+    const auto zeroBlock = confirm(
         registry,
         account,
         rpc::Block{block().number, Hash256{Hash256::Bytes{}}},
@@ -487,6 +515,9 @@ int main(int argc, char** argv)
     }
     if (test == "confirmation") {
         return confirmation();
+    }
+    if (test == "extended-confirmation") {
+        return confirmation(true);
     }
     if (test == "cancellation") {
         return cancellation();
