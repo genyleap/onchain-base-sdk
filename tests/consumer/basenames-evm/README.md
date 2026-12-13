@@ -1,0 +1,9 @@
+# Isolated Basenames integration consumer
+
+This standalone installed-package consumer exercises the native registry and resolver read-session APIs and same-block primary-name correlation with the existing Ethash Keccak adapter. It is not a deployed Basenames contract or ENS normalization conformance test.
+
+Requirements: an installed SDK built with experimental RPC and Keccak enabled, their existing explicit dependency prefixes, Python 3.10+, and the locally cached pinned Foundry image specified in `tests/support/isolated_evm.py`. Configure this directory with CMake 4.5 and the SDK's compatible C++26 compiler; pass `CMAKE_PREFIX_PATH`, `OnchainBaseSdk_BOOST_JSON_PREFIX` and `OnchainBaseSdk_KECCAK_PREFIX` explicitly. Build and run CTest with `--output-on-failure --no-tests=error`.
+
+The supervisor creates a disposable network-disabled node with no unlocked accounts. Fixture setup installs only three synthetic pure-function runtimes at predetermined addresses and mines one local block. After setup the bridge admits exactly twelve read requests with independently frozen expected nodes, targets, selectors, coin type, block identity, order and correlation IDs. All replies originate from the local node's actual results and are wrapped into correlated JSON-RPC envelopes. The SDK uses real Keccak, reads both registry/resolver pairs and checks the final name/address match. The harness rechecks the block and code after reading and destroys the node even on failure. No external network, signed transaction, real registration or production deployment.
+
+The frozen Solidity artifact may be reproduced by running `python3 compile_fixture.py /path/to/pinned/solc/solc.js` and comparing stdout to `../../fixtures/contracts/TestBasenames.json`. Compiler version, source and runtime digests are recorded in the artifact. Compilation requires the already available pinned solcjs toolchain; running the fixture does not.

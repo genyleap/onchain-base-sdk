@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainBasenamesEvmConsumer LANGUAGES CXX)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS BasenamesResolverRpc Basenames Keccak)
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_executable(basenames_evm main.cpp)
+target_link_libraries(basenames_evm PRIVATE OnchainBaseSdk::BasenamesResolverRpc OnchainBaseSdk::Basenames OnchainBaseSdk::Keccak)
+set_target_properties(basenames_evm PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+target_compile_options(basenames_evm PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+enable_testing()
+add_test(NAME installed.identity.basenames.evm
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run.py $<TARGET_FILE:basenames_evm>)
+set_tests_properties(installed.identity.basenames.evm PROPERTIES TIMEOUT 180)

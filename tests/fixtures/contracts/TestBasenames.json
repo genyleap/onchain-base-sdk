@@ -1,0 +1,104 @@
+{
+  "compiler": "0.8.30+commit.73712a01.Emscripten.clang",
+  "sourceSha256": "ed55992e551ee36d3b6d73773c9fa9d0d2377ff5b3cb972dcbb4f21f39c8bf0e",
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "metadata": {
+      "bytecodeHash": "none"
+    },
+    "evmVersion": "cancun",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "evm.deployedBytecode.object",
+          "abi"
+        ]
+      }
+    }
+  },
+  "contracts": {
+    "TestBasenamesRegistry": {
+      "abi": [
+        {
+          "inputs": [
+            {
+              "internalType": "bytes32",
+              "name": "node",
+              "type": "bytes32"
+            }
+          ],
+          "name": "resolver",
+          "outputs": [
+            {
+              "internalType": "address",
+              "name": "",
+              "type": "address"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        }
+      ],
+      "runtime": "0x6080604052348015600e575f5ffd5b50600436106026575f3560e01c80630178b8bf14602a575b5f5ffd5b6039603536600460bd565b6055565b6040516001600160a01b03909116815260200160405180910390f35b5f7fdc698cb1f4850635d707de2013a4a7112231de1ff882cbbae68f9b43a0d7abe382900360865750611002919050565b7fe06c8e1e2a09e9ecb62da148d74471b08dfd54eaa6e2c416d0f8f59135fca1af82900360b65750611003919050565b505f919050565b5f6020828403121560cc575f5ffd5b503591905056fea164736f6c634300081e000a",
+      "runtimeSha256": "1d1b4c3aca7fe956972727cefd49c24417ba603d7928adf7c6bac25d0bf507f1"
+    },
+    "TestBasenamesReverse": {
+      "abi": [
+        {
+          "inputs": [
+            {
+              "internalType": "bytes32",
+              "name": "node",
+              "type": "bytes32"
+            }
+          ],
+          "name": "name",
+          "outputs": [
+            {
+              "internalType": "string",
+              "name": "",
+              "type": "string"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        }
+      ],
+      "runtime": "0x608060405234801561000f575f5ffd5b5060043610610029575f3560e01c8063691f34311461002d575b5f5ffd5b61004061003b3660046100c3565b610056565b60405161004d91906100da565b60405180910390f35b60607fdc698cb1f4850635d707de2013a4a7112231de1ff882cbbae68f9b43a0d7abe38290036100b05750506040805180820190915260148152730ccd2f0e8eae4ca5cc4c2e6cae8cae6e85ccae8d60631b602082015290565b505060408051602081019091525f815290565b5f602082840312156100d3575f5ffd5b5035919050565b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f8301168401019150509291505056fea164736f6c634300081e000a",
+      "runtimeSha256": "43eaf49374ab125d3b3a046f8e9f66c8ca531fe839fa9a1bff3bec9351941b5d"
+    },
+    "TestBasenamesForward": {
+      "abi": [
+        {
+          "inputs": [
+            {
+              "internalType": "bytes32",
+              "name": "node",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "uint256",
+              "name": "coinType",
+              "type": "uint256"
+            }
+          ],
+          "name": "addr",
+          "outputs": [
+            {
+              "internalType": "bytes",
+              "name": "",
+              "type": "bytes"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        }
+      ],
+      "runtime": "0x608060405234801561000f575f5ffd5b5060043610610029575f3560e01c8063f1cb7e061461002d575b5f5ffd5b61004061003b3660046100cb565b610056565b60405161004d91906100eb565b60405180910390f35b60607fe06c8e1e2a09e9ecb62da148d74471b08dfd54eaa6e2c416d0f8f59135fca1af8314801561008a5750816380014a34145b156100b557604051603360601b602082015260340160405160208183030381529060405290506100c5565b5060408051602081019091525f81525b92915050565b5f5f604083850312156100dc575f5ffd5b50508035926020909101359150565b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f8301168401019150509291505056fea164736f6c634300081e000a",
+      "runtimeSha256": "2ef79426637f23c08e6304ba609fd47ef73fb7393cd21ab84f189d7d9a1f83c1"
+    }
+  }
+}

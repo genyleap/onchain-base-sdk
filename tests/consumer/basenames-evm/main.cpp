@@ -1,0 +1,147 @@
+#include <chrono>
+#include <expected>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+
+import onchain.core;
+import onchain.crypto;
+import onchain.crypto.keccak;
+import onchain.evm.contract;
+import onchain.identity.basenames;
+import onchain.identity.basenames.resolver;
+import onchain.identity.basenames.resolver.rpc;
+import onchain.rpc.client;
+import onchain.transport;
+
+#include "../../support/local_evm_bridge.hpp"
+
+namespace {
+
+namespace core = onchain::core;
+
+namespace names = onchain::identity::basenames;
+
+namespace rpc = names::resolver::rpc;
+
+namespace contract = onchain::evm::contract;
+
+namespace transport = onchain::transport;
+
+auto observe(
+    onchain::rpc::client::Client& client,
+    onchain::test::local_evm::Bridge& bridge,
+    contract::Target target,
+    const core::Hash256& node,
+    rpc::Method method,
+    rpc::Block block,
+    transport::Options options) -> std::optional<rpc::Observation>
+{
+    auto session = rpc::ReadSession::create(client, target, node, method, block, options);
+    if (!session) {
+        return std::nullopt;
+    }
+    for (int step{}; step < 4; ++step) {
+        auto result = (*session)->advance();
+        if (!result) {
+            return std::nullopt;
+        }
+        if (*result) {
+            return std::move(**result);
+        }
+        bridge.poll();
+    }
+    return std::nullopt;
+}
+
+int run(char** argv)
+{
+    const auto chain = core::UInt256::fromDecimal("84532").value();
+    const auto registryAddress = core::Address::fromHex(argv[1]);
+    const auto account = core::Address::fromHex(argv[2]);
+    const auto number = core::UInt256::fromQuantity(argv[3]);
+    const auto hash = core::Hash256::fromHex(argv[4]);
+    if (!registryAddress || !account || !number || !hash) {
+        return 1;
+    }
+    const contract::Target registry{chain, *registryAddress};
+    const rpc::Block block{*number, *hash};
+    const onchain::crypto::EthashKeccak provider;
+    const auto reverse = names::reverseNode(*account, chain, provider);
+    if (!reverse) {
+        return 2;
+    }
+    onchain::test::local_evm::Bridge bridge;
+    onchain::rpc::client::Client client{bridge};
+    const transport::Options options{
+        .deadline = transport::Clock::now() + std::chrono::seconds{90}};
+    const auto reverseRegistry =
+        observe(client, bridge, registry, *reverse, rpc::Method::RegistryResolver, block, options);
+    if (!reverseRegistry) {
+        return 3;
+    }
+    const auto* reverseRecord = std::get_if<rpc::RegistryRecord>(&reverseRegistry->record);
+    if (!reverseRecord || !reverseRecord->address) {
+        return 4;
+    }
+    const auto reverseName = observe(
+        client,
+        bridge,
+        {chain, *reverseRecord->address},
+        *reverse,
+        rpc::Method::ReverseName,
+        block,
+        options);
+    if (!reverseName) {
+        return 5;
+    }
+    const auto* name = std::get_if<rpc::NameRecord>(&reverseName->record);
+    if (!name || !name->name) {
+        return 6;
+    }
+    const auto forward = names::nameHash(*name->name, provider);
+    if (!forward) {
+        return 7;
+    }
+    const auto forwardRegistry =
+        observe(client, bridge, registry, *forward, rpc::Method::RegistryResolver, block, options);
+    if (!forwardRegistry) {
+        return 8;
+    }
+    const auto* forwardRecord = std::get_if<rpc::RegistryRecord>(&forwardRegistry->record);
+    if (!forwardRecord || !forwardRecord->address) {
+        return 9;
+    }
+    const auto forwardAddress = observe(
+        client,
+        bridge,
+        {chain, *forwardRecord->address},
+        *forward,
+        rpc::Method::ForwardAddress,
+        block,
+        options);
+    if (!forwardAddress) {
+        return 10;
+    }
+    const auto result = rpc::confirmPrimaryName(
+        registry,
+        *account,
+        block,
+        *reverseRegistry,
+        *reverseName,
+        *forwardRegistry,
+        *forwardAddress,
+        provider);
+    return result && result->name == "fixture.basetest.eth" && result->account == *account &&
+                   result->block.hash == *hash && result->block.number == *number
+               ? 0
+               : 11;
+}
+
+}
+
+int main(int argc, char** argv)
+{
+    return argc == 5 ? run(argv) : 12;
+}
