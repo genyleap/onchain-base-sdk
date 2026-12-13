@@ -442,13 +442,14 @@ int detailedErrors()
             return result.has_value() && calls == prior + 1 && !adapter.pending;
         };
     constexpr std::string_view envelope{
-        R"({"errorType":"fixture","errorMessage":"Unavailable","correlationId":"local-1"})"};
+        R"({"errorType":"fixture","errorMessage":"Unavailable \u00e9","correlationId":"local-1"})"};
     if (!exchange(429, jsonHeaders, envelope) || *result) {
         return 30;
     }
     const auto* rejection = std::get_if<earn::ServiceError>(&result->error());
     if (!rejection || rejection->status != earn::ServiceErrorStatus::RateLimited ||
-        rejection->type != "fixture" || rejection->correlationId != "local-1") {
+        rejection->type != "fixture" || rejection->message != "Unavailable \xc3\xa9" ||
+        rejection->correlationId != "local-1") {
         return 31;
     }
     if (!exchange(503, jsonHeaders, "{}") || *result) {

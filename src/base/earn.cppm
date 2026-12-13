@@ -101,8 +101,10 @@ struct ServiceError final {
 
 /**
  * @brief Decode a documented unsuccessful Earn response independently of success decoders.
- * @note Restricted local profile: 16 KiB body; nonempty printable ASCII type,
- * message and correlation ID up to 128, 2048 and 128 bytes respectively.
+ * @note Restricted local profile: 16 KiB body; nonempty printable ASCII type
+ * and correlation ID up to 128 bytes each. The nonempty message allows JSON-
+ * validated UTF-8 up to 2048 bytes, excluding C0/C1 controls, DEL and Unicode
+ * line/paragraph separators. Text remains untrusted and requires output escaping.
  * Unknown statuses and invalid envelopes return Failure; extra fields are ignored.
  * Input is borrowed synchronously; output owns its text. Allocation may throw.
  * Does not authenticate the reply, log, retry or authorize any financial action.

@@ -40,6 +40,25 @@ bool printable(std::string_view value, std::size_t maximum)
     });
 }
 
+/** @brief Validate a decoded JSON string, not arbitrary UTF-8 bytes. */
+bool diagnosticMessage(std::string_view value)
+{
+    if (value.empty() || value.size() > 2048 || !std::ranges::all_of(value, [](unsigned char c) {
+            return c >= 0x20 && c != 0x7f;
+        })) {
+        return false;
+    }
+    // Reject C1 control characters and Unicode line/paragraph separators.
+    for (std::size_t i{}; i + 1 < value.size(); ++i) {
+        const auto lead = static_cast<unsigned char>(value[i]);
+        const auto next = static_cast<unsigned char>(value[i + 1]);
+        if (lead == 0xc2 && next >= 0x80 && next <= 0x9f) {
+            return false;
+        }
+    }
+    return !value.contains("\xe2\x80\xa8") && !value.contains("\xe2\x80\xa9");
+}
+
 bool validId(std::string_view id)
 {
     if (id.size() != 36) {
@@ -520,7 +539,7 @@ auto decodeServiceError(std::uint16_t status, std::string_view body)
     const auto* message = fieldOf(*root, "errorMessage", json::Kind::String);
     const auto* correlation = fieldOf(*root, "correlationId", json::Kind::String);
     if (!type || !message || !correlation || !printable(type->text, 128) ||
-        !printable(message->text, 2048) || !printable(correlation->text, 128)) {
+        !diagnosticMessage(message->text) || !printable(correlation->text, 128)) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
     return ServiceError{code, type->text, message->text, correlation->text};

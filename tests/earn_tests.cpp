@@ -706,6 +706,43 @@ int serviceErrors()
             return 50;
         }
     }
+    const auto unicode = earn::decodeServiceError(
+        400,
+        R"({"errorType":"fixture","errorMessage":"\u00e9 \u4e2d \ud83d\ude00","correlationId":"id"})");
+    if (!unicode || unicode->message != "\xc3\xa9 \xe4\xb8\xad \xf0\x9f\x98\x80") {
+        return 52;
+    }
+    for (const auto invalid :
+         {R"({"errorType":"fixture","errorMessage":"bad\u0000","correlationId":"id"})",
+          R"({"errorType":"fixture","errorMessage":"bad\u007f","correlationId":"id"})",
+          R"({"errorType":"fixture","errorMessage":"bad\u0085","correlationId":"id"})",
+          R"({"errorType":"fixture","errorMessage":"bad\u2028","correlationId":"id"})",
+          R"({"errorType":"fixture","errorMessage":"bad\u2029","correlationId":"id"})",
+          R"({"errorType":"\u00e9","errorMessage":"bad","correlationId":"id"})",
+          R"({"errorType":"fixture","errorMessage":"bad","correlationId":"\u00e9"})"}) {
+        const auto result = earn::decodeServiceError(400, invalid);
+        if (result || result.error() != earn::Failure{earn::Error::InvalidSchema}) {
+            return 53;
+        }
+    }
+    std::string maximumMessage;
+    for (std::size_t i{}; i < 1024; ++i) {
+        maximumMessage += "\xc3\xa9";
+    }
+    const auto bounded = [&](std::string_view message) {
+        return earn::decodeServiceError(
+            400,
+            R"({"errorType":"fixture","errorMessage":")" + std::string{message} +
+                R"(","correlationId":"id"})");
+    };
+    const auto maximum = bounded(maximumMessage);
+    const auto excess = bounded(maximumMessage + "x");
+    const auto malformedUtf8 = bounded("\xc0\xaf");
+    if (!maximum || maximum->message != maximumMessage || excess ||
+        excess.error() != earn::Failure{earn::Error::InvalidSchema} || malformedUtf8 ||
+        malformedUtf8.error() != earn::Failure{onchain::encoding::json::Error::InvalidJson}) {
+        return 54;
+    }
     const auto duplicate = earn::decodeServiceError(
         400,
         R"({"errorType":"fixture","errorType":"other","errorMessage":"bad","correlationId":"id"})");
