@@ -17,6 +17,7 @@ import onchain.encoding.abi;
 import onchain.base.earn;
 import onchain.base.stocks;
 import onchain.identity.verify;
+import onchain.rpc.codec;
 
 namespace {
 
@@ -29,6 +30,8 @@ namespace earn = onchain::base::earn;
 namespace stocks = onchain::base::stocks;
 
 namespace verify = onchain::identity::verify;
+
+namespace rpc = onchain::rpc::codec;
 
 using Clock = std::chrono::steady_clock;
 
@@ -112,6 +115,23 @@ std::string prospectusPage(std::size_t count)
 constexpr std::string_view vault{
     R"({"vaultId":"11111111-2222-4333-8444-555555555555","network":"base","name":"Fixture","provider":"upshift","withdrawalMode":"queued","vaultAddress":"0x0000000000000000000000000000000000000022","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"metrics":{"tvlUsd":"9007199254740993.123456"},"incentives":{"available":false,"stale":true,"campaigns":[]}})"};
 
+std::string logReply(std::size_t count)
+{
+    std::string input{R"({"jsonrpc":"2.0","id":"7","result":[)"};
+    for (std::size_t i{}; i < count; ++i) {
+        if (i != 0) {
+            input += ',';
+        }
+        input += std::format(
+            R"({{"address":"0x0000000000000000000000000000000000000033","blockNumber":"0x123","blockHash":"0x{:064x}","transactionHash":"0x{:064x}","logIndex":"0x{:x}","removed":false,"data":"0x","topics":[]}})",
+            1,
+            i + 1,
+            i);
+    }
+    input += "]}";
+    return input;
+}
+
 std::string earnPage()
 {
     std::string second{vault};
@@ -158,38 +178,108 @@ int main()
     require(maximum && maximum->toDecimal() == decimal);
     const auto quantity = maximum->toQuantity();
     require(quantity == "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
-    measure("uint256_decimal_max_roundtrip", decimal, 3000, decimal.size(), [](std::string_view input) {
-        const auto value = core::UInt256::fromDecimal(input);
-        require(value.has_value());
-        const auto output = value->toDecimal();
-        require(output == input);
-        return output.size();
-    });
-    measure("uint256_quantity_max_roundtrip", std::string_view{quantity}, 10000, quantity.size(), [](std::string_view input) {
-        const auto value = core::UInt256::fromQuantity(input);
-        require(value.has_value());
-        const auto output = value->toQuantity();
-        require(output == input);
-        return output.size();
-    });
+    measure(
+        "uint256_decimal_max_roundtrip", decimal, 3000, decimal.size(), [](std::string_view input) {
+            const auto value = core::UInt256::fromDecimal(input);
+            require(value.has_value());
+            const auto output = value->toDecimal();
+            require(output == input);
+            return output.size();
+        });
+    measure(
+        "uint256_quantity_max_roundtrip",
+        std::string_view{quantity},
+        10000,
+        quantity.size(),
+        [](std::string_view input) {
+            const auto value = core::UInt256::fromQuantity(input);
+            require(value.has_value());
+            const auto output = value->toQuantity();
+            require(output == input);
+            return output.size();
+        });
 
-    constexpr std::array types{abi::Type::UInt256, abi::Type::Address, abi::Type::Bool,
-                               abi::Type::DynamicBytes};
+    constexpr std::array types{
+        abi::Type::UInt256, abi::Type::Address, abi::Type::Bool, abi::Type::DynamicBytes};
     for (const std::size_t payloadSize : {std::size_t{32}, std::size_t{4096}}) {
-        const std::array<abi::Value, 4> values{*maximum, wallet, true, abi::Bytes(payloadSize, 0x5a)};
+        const std::array<abi::Value, 4> values{
+            *maximum, wallet, true, abi::Bytes(payloadSize, 0x5a)};
         const auto encoded = abi::encode(values);
         require(encoded && encoded->size() == 160 + payloadSize);
         const auto decoded = abi::decode(types, *encoded);
         require(decoded && std::ranges::equal(*decoded, values));
-        measure(payloadSize == 32 ? "abi_decode_32" : "abi_decode_4096",
-                std::span<const std::uint8_t>{*encoded}, 5000, payloadSize,
-                [&](std::span<const std::uint8_t> input) {
-                    const auto result = abi::decode(types, input);
-                    require(result && result->size() == values.size());
-                    const auto* bytes = std::get_if<abi::Bytes>(&result->back());
-                    require(bytes && !bytes->empty() && bytes->front() == 0x5a && bytes->back() == 0x5a);
-                    return bytes->size();
-                });
+        measure(
+            payloadSize == 32 ? "abi_decode_32" : "abi_decode_4096",
+            std::span<const std::uint8_t>{*encoded},
+            5000,
+            payloadSize,
+            [&](std::span<const std::uint8_t> input) {
+                const auto result = abi::decode(types, input);
+                require(result && result->size() == values.size());
+                const auto* bytes = std::get_if<abi::Bytes>(&result->back());
+                require(
+                    bytes && !bytes->empty() && bytes->front() == 0x5a && bytes->back() == 0x5a);
+                return bytes->size();
+            });
+    }
+
+    constexpr rpc::RequestId rpcId{7};
+    constexpr std::string_view scalar{R"({"jsonrpc":"2.0","id":"7","result":"0x14a34"})"};
+    constexpr std::string_view errorReply{
+        R"({"jsonrpc":"2.0","id":"7","error":{"code":-32601,"message":"Not found","data":{"n":18446744073709551616}}})"};
+    measure("rpc_scalar_reply", scalar, 5000, 9, [&](std::string_view input) {
+        const auto decoded = rpc::decodeResponse(rpcId, input);
+        const auto* success = decoded ? std::get_if<rpc::Success>(&*decoded) : nullptr;
+        require(success && success->json == R"("0x14a34")");
+        return success->json.size();
+    });
+    constexpr std::string_view expectedData{R"({"n":18446744073709551616})"};
+    measure("rpc_error_reply", errorReply, 5000, expectedData.size(), [&](std::string_view input) {
+        const auto decoded = rpc::decodeResponse(rpcId, input);
+        const auto* error = decoded ? std::get_if<rpc::RemoteError>(&*decoded) : nullptr;
+        require(
+            error && error->code == -32601 && error->message == "Not found" &&
+            error->data == expectedData);
+        return error->data->size();
+    });
+    constexpr std::array fields{
+        rpc::ProjectionField{"logIndex", rpc::ProjectionKind::String},
+        rpc::ProjectionField{"removed", rpc::ProjectionKind::Boolean},
+        rpc::ProjectionField{"transactionHash", rpc::ProjectionKind::String}};
+    const auto projectLogs = [&](std::string_view input) {
+        const auto decoded = rpc::decodeResponse(rpcId, input);
+        const auto* success = decoded ? std::get_if<rpc::Success>(&*decoded) : nullptr;
+        require(success != nullptr);
+        auto rows = rpc::projectRows(*success, fields);
+        require(rows.has_value());
+        return rows;
+    };
+    for (const std::size_t count : {std::size_t{1}, std::size_t{100}}) {
+        const auto logs = logReply(count);
+        const auto checkedRows = projectLogs(logs);
+        require(checkedRows->size() == count);
+        for (std::size_t i{}; i < count; ++i) {
+            const auto& row = (*checkedRows)[i];
+            require(
+                row.size() == fields.size() &&
+                std::get<std::string>(row[0]) == std::format("0x{:x}", i) &&
+                !std::get<bool>(row[1]) &&
+                std::get<std::string>(row[2]) == std::format("0x{:064x}", i + 1));
+        }
+        const auto expectedLast = std::format("0x{:x}", count - 1);
+        measure(
+            count == 1 ? "rpc_log_one" : "rpc_logs_hundred",
+            logs,
+            count == 1 ? 1000 : 80,
+            count,
+            [&](std::string_view input) {
+                const auto rows = projectLogs(input);
+                require(
+                    rows->size() == count && std::get<std::string>(rows->front()[0]) == "0x0" &&
+                    std::get<std::string>(rows->back()[0]) == expectedLast &&
+                    !std::get<bool>(rows->back()[1]));
+                return rows->size();
+            });
     }
 
     const auto decodeStocks = [](std::string_view input) {

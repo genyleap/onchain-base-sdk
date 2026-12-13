@@ -74,3 +74,16 @@ Local session `b885d652-3697-4ef1-b1dd-27a192bcd66c` completed with exit 0 using
 | ABI decode, 4096-byte payload | 4256 | 5000 | 217.1 / 222.6 / 562.1 | 219.5 / 228.5 / 283.1 |
 
 The dispersion in the small ABI and quantity cases warrants controlled repetition before any comparative claim. This is warm synthetic workload evidence, not a latency guarantee, independent ABI conformance result, or P10 exit.
+
+## JSON-RPC codec extension (2026-12-13)
+
+Production revision `363ba6c`; existing Clang 23.1.6 Release benchmark. Added four synthetic workloads to the existing nine, linking only the existing RpcCodec component into the test executable. Correlated scalar success and remote error verify the exact result, code/message and numeric token spelling on every operation. One- and hundred-log replies exercise `decodeResponse` plus `projectRows` for three typed fields; validate every row before timing and check shape/endpoints during timing. No production code, network or dependency change. Two warmup and 15 measured batches, unchanged measurement method. Both runs passed all checksums (13 workloads each), wall times 18.21 s and 21.42 s, session dadeda51-d69d-45c3-a9cc-f3ab8e0c9f5a exit 0.
+
+| Workload | Bytes | Iterations/batch | Run 1 min / median / max (ns/op) | Run 2 min / median / max (ns/op) |
+|---|---:|---:|---:|---:|
+| RPC scalar reply | 45 | 5000 | 2630.3 / 4226.3 / 5620.2 | 2531.7 / 4946.7 / 9688.9 |
+| RPC remote error | 106 | 5000 | 5537.1 / 9808.2 / 20555.5 | 5486.8 / 7782.8 / 18256.6 |
+| RPC one log decode/project | 341 | 1000 | 18277.6 / 26409.6 / 69752.9 | 19481.2 / 35396.2 / 88199.4 |
+| RPC 100 logs decode/project | 30521 | 80 | 2000276.9 / 2801458.4 / 4250937.5 | 2055537.3 / 3903472.7 / 5460709.6 |
+
+Substantial variation across runs and previously measured workloads indicates uncontrolled execution conditions. Do not infer a regression, improvement or SLA. Further controlled measurement and profiling are required before choosing any parser optimization. No P10 acceptance or independent security gate is claimed.
