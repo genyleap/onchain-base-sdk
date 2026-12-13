@@ -1706,7 +1706,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_https_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS success limits trust controls lifecycle dns http-status http-rejections http-controls)
+        foreach(case IN ITEMS success limits trust controls lifecycle dns http-status http-rejections http-controls http-chunked)
             add_test(NAME https.${case} COMMAND onchain_https_tests ${case}
                 "${CMAKE_CURRENT_BINARY_DIR}/https-${case}-ca.pem")
             set_tests_properties(https.${case} PROPERTIES TIMEOUT 15)

@@ -1,0 +1,74 @@
+# P08 — Identity and financial APIs acceptance review
+
+Date: 2026-12-13. Reviewed production revision: f5802a1882b9fa1193641093811688b6074d84e9.
+Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
+
+Decision: keep P08 open. The bounded local development profile has substantial
+verified implementation and packaging evidence, but the original requirement
+to independently qualify service access and current schema is not fully met.
+No production or security gate is waived.
+
+| Surface | Locally verified development scope | Remaining independent gate |
+|---|---|---|
+| SIWE | ADR-0099–0105; restricted EIP-4361, EOA verification, challenge consumption, SQLite process persistence and independent local account/head observation | Production store/session integration, supported identity grammar, current deployment and application policy |
+| Basenames | ADR-0106–0112; ASCII normalization profile, namehash, resolver/forward/reverse correlation, pinned isolated EVM reads | Full ENSIP-15 normalization, deployed trust anchors and live resolver qualification |
+| Verify social accounts | ADR-0113–0119; bounded request/response policy, exact original-message signature interface, challenge and token store boundaries, installed SQLite restart/concurrency fixtures | Independent valid resource-bearing signature fixture, registered backend access, authenticated current service response and production store/session integration |
+| Earn | ADR-0120–0123, 0129–0132, 0135–0137; six read routes, enriched metrics/incentives, HTTP/TLS bridge, passive independent inspection of four lending unsigned response envelopes | Live route/schema qualification, current provider contracts and economics, campaign element schema, lending fee detail, wallet/action semantic approval and attribution capabilities |
+| Stocks | ADR-0124–0128, 0130–0134; all ten listed GET routes in a restricted profile, exact numeric observations, HTTP/TLS and passive references | Live route/schema/deployment qualification, document destination trust and retrieval if needed, economic state and freshness |
+
+## Current published surface
+
+Rechecked the official Base documentation on 2026-12-13. The Earn
+overview identifies lending as early access and Morpho Borrow/Aave v4
+as forthcoming. Borrow has a separate market identity and fee-bearing
+atomic response contract; it is not a lend vault and is not implemented
+by inspectUnsignedBatch. Do not issue Borrow requests or declare this
+preview feature supported. The Verify overview distinguishes backend
+social verification from onchain verification on Base Sepolia only.
+The latter has a different signed attestation contract and is not
+implemented by the social token projection. Neither it nor Coinbase
+Verifications EAS attestations are claimed as supported by the
+current Verify module. These distinct boundaries must be considered
+explicitly in service acceptance; they are not silently conflated.
+
+Sources:
+- https://docs.base.org/sdks/base-earn/overview
+- https://docs.base.org/sdks/base-earn/api-reference/borrow
+- https://docs.base.org/sdks/base-earn/api-reference/list-vaults
+- https://docs.base.org/sdks/tokenized-stocks/api-reference/list-tokenized-stocks
+- https://docs.base.org/sdks/base-verify/overview
+- https://docs.base.org/sdks/base-verify/verify-social-accounts
+- https://docs.base.org/sdks/base-verify/verify-users-onchain
+
+The official social-account documentation requires registered backend
+credentials and a wallet-signed message. No such secret or user
+signature is supplied to this qualification. Do not attempt a
+credentialed service call or infer access from a public document.
+
+## Independent consumer and public catalog fixture
+
+The test-only public-catalogs standalone consumer uses the installed
+ReadHttps component with two fixed public GET plans, system DNS and
+trust roots, a bounded caller-driven operation and exactly one terminal
+completion. It is opt-in (ONCHAIN_RUN_LIVE_CATALOGS=ON); the default
+SDK tests never contact these services. It emits only aggregate record
+count/continuation presence or classified failures. It does not log
+bodies, use wallets, provide credentials, follow redirects, traverse
+pages, retry automatically, or construct, sign or submit financial
+transactions. A successful catalog proves a single observed read
+contract, not all routes, freshness, deployment trust or eligibility.
+
+Local TLS, SQLite and synthetic signature provider tests remain
+distinct from real service and cryptographic qualification.
+The reviewed production source has a full Clang 23 RPC+Keccak+HTTPS
+regression of 238/238 (ADR-0137). Actual test-only follow-up evidence
+is recorded below; the P08 acceptance count remains 0/1, overall 8/12.
+P09 remains independently open; no release is authorized.
+
+## Clean-prefix evidence before the framing change
+
+Clang 23.1.6 installed f5802a1 into a previously absent prefix and configured six previously absent independent consumer builds. Verify 10/10, Verify SQLite 17/17, Earn 13/13, Stocks 13/13, ReadHttp 5/5 and ReadHttps 6/6 PASS (64/64 total), session 2d3d8a52-9bfd-450a-8116-912731b620c9 exit 0. The actual SDK production build was the prior verified 238/238 build, not a fresh SDK build. Unused HTTPS-prefix CMake variables warned for neutral consumers; no optional provider loaded unexpectedly. The live-only public catalog fixture configured and built from that prefix; Earn two rows, no continuation, PASS; Stocks InvalidReply with Unknown delivery, FAIL (session dd5fdf77-2958-4e3e-b953-6b80e93cce84 exit 8). Independent read-only HTTP/1.1 header diagnostic: Stocks HTTP 200 JSON with Transfer-Encoding: chunked, 2026-12-13 16:30 UTC. No cookies, response payload or trace identifiers retained in this record. This observed interoperability gap motivated ADR-0138; a new full regression and repeat of the two public reads is required before claiming the fix verified.
+
+## Framing correction and current public read evidence
+
+ADR-0138 extends the bounded HTTP parser to support single HTTP/1.1 chunked response framing while retaining explicit rejection of trailers and other unsupported framing. Full Clang 23 RPC+Keccak+HTTPS 239/239, actual architecture, updated installation and rebuilt public consumer 2/2 PASS (Earn 2 records/no continuation, Stocks 1 record/continuation), session c8633709-29c7-42cc-ad7d-5ea873afd79f exit 0. Targeted ASan/UBSan HTTPS, ReadHttps, Verify 26/26 PASS (session 1f20ba43-8f67-4d6e-b110-b27e8a38a870 exit 0; leaks off). This establishes two actual authenticated public catalog reads through the installed SDK, not the other routes or credentialed Verify. Clean-prefix evidence above applies to the pre-change revision; updated installation used for final public fixture. P08 remains open.

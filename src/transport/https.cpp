@@ -281,10 +281,16 @@ struct Exchange final {
             if (std::holds_alternative<HttpOperation>(operation)) {
                 const auto& message = incoming.get();
                 const auto status = message.result_int();
-                // Initial profile uses explicit content length or bodyless status only.
-                // No transfer codings, trailers, informational responses or upgrade.
-                if (status < 200 || status > 599 ||
-                    message.base().count(wire::field::transfer_encoding) != 0 ||
+                // A single standard chunked coding is supported by the bounded parser.
+                // Keep initial header occurrences distinct from trailers, and reject
+                // ambiguous or unsupported framing before projecting the response.
+                const auto codings = message.base().count(wire::field::transfer_encoding);
+                const bool validChunked =
+                    codings == 1 && message.version() == 11 && message.chunked() &&
+                    beast::iequals(message[wire::field::transfer_encoding], "chunked") &&
+                    message.base().count(wire::field::content_length) == 0 && status != 204 &&
+                    status != 205 && status != 304;
+                if (status < 200 || status > 599 || (codings != 0 && !validChunked) ||
                     message.base().count(wire::field::trailer) != 0 ||
                     message.base().count(wire::field::upgrade) != 0 ||
                     message.base().count(wire::field::content_encoding) > 1 ||

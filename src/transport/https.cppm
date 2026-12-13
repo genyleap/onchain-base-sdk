@@ -94,9 +94,11 @@ struct HttpsOrigin final {
  * @note Same serialization, polling, lifetime, DNS and shutdown contract as
  * HttpsTransport. Final status and parsed initial header occurrences are
  * returned, including non-2xx. Provider may group repeated names; no loss of
- * occurrences or same-name order. Only identity encoding, explicit length
- * or bodyless framing; no transfer codings, trailers, upgrade or interim
- * responses. No redirect, retry, proxy, connection reuse or automatic payment.
+ * occurrences or same-name order. Identity content encoding only; explicit length,
+ * bodyless or single HTTP/1.1 chunked framing. Returned body is dechunked;
+ * fields are observations of initial headers, not a reserializable wire message.
+ * No other transfer codings, trailers, upgrade or interim responses.
+ * No redirect, retry, proxy, connection reuse or automatic payment.
  */
 class HttpsHttpTransport final : public http::Transport {
 public:

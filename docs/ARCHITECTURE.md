@@ -216,3 +216,5 @@ Earn owns the enriched discovery projection, sharing bounded catalog and incenti
 The enriched Earn catalog plan reuses the existing bounded JSON HTTP bridge and concrete origin check through additive overloads; legacy plans and result layouts remain independent. See ADR-0136.
 
 Earn owns passive unsigned envelope inspection, separate from transport and transaction execution. Independent semantic call expectations are mandatory; no executable result is exposed. See ADR-0137.
+
+The existing HTTPS owner also accepts a single bounded HTTP/1.1 chunked response coding; dechunked body and initial field observations remain separate from trailers and wire serialization. See ADR-0138.
