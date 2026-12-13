@@ -124,7 +124,8 @@ option decoder without adding a cryptographic provider or submission path.
 X402Payload composes the existing JSON matcher and immutable verified record,
 rechecking independent current approval evidence before matching exact values.
 It introduces no concrete provider or submission dependency.
-See ADR-0074 through ADR-0090.
+The combined RPC/Keccak/secp256k1 test profile qualifies this boundary
+against the existing offline public signature fixture. See ADR-0074 through ADR-0091.
 
 ## P09 framework-neutral external signer boundary
 

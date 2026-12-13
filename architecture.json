@@ -135,6 +135,7 @@
     "onchain_x402_authorization_tests": ["onchain_x402_authorization", "onchain_x402", "onchain_core"],
     "onchain_x402_json": ["onchain_x402", "onchain_core", "onchain_json"],
     "onchain_x402_payload": ["onchain_x402_json", "onchain_x402_verification", "onchain_x402_approval", "onchain_x402_digest", "onchain_x402_authorization", "onchain_x402", "onchain_core", "onchain_json", "onchain_crypto"],
+    "onchain_x402_payload_crypto_tests": ["onchain_x402_payload", "onchain_x402_json", "onchain_x402_verification", "onchain_x402_approval", "onchain_x402_digest", "onchain_x402_authorization", "onchain_x402", "onchain_core", "onchain_json", "onchain_crypto", "onchain_keccak", "onchain_secp256k1"],
     "onchain_x402_payload_tests": ["onchain_x402_payload", "onchain_x402_json", "onchain_x402_verification", "onchain_x402_approval", "onchain_x402_digest", "onchain_x402_authorization", "onchain_x402", "onchain_core", "onchain_json", "onchain_crypto"],
     "onchain_x402_json_tests": ["onchain_x402_json", "onchain_x402", "onchain_core", "onchain_json"],
     "onchain_x402_tests": ["onchain_x402", "onchain_core"],
@@ -416,6 +417,7 @@
     "onchain_x402_json": "onchain.payment.x402.json",
     "onchain_x402_payload": "onchain.payment.x402.payload",
     "onchain_x402_payload_tests": "@x402_payload_consumer",
+    "onchain_x402_payload_crypto_tests": "@x402_payload_crypto_consumer",
     "onchain_x402_json_tests": "@x402_json_consumer",
     "onchain_x402_tests": "@x402_consumer",
     "onchain_base_receipt_rpc": "onchain.base.receipt.rpc",
@@ -491,6 +493,7 @@
     "@http_consumer": ["onchain.transport", "onchain.transport.http"],
     "@base64_consumer": ["onchain.encoding.base64"],
     "@x402_http_consumer": ["onchain.core", "onchain.encoding.base64", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.payment.x402.http", "onchain.transport", "onchain.transport.http"],
+    "@x402_payload_crypto_consumer": ["onchain.core", "onchain.crypto", "onchain.crypto.keccak", "onchain.crypto.secp256k1", "onchain.payment.x402", "onchain.payment.x402.authorization", "onchain.payment.x402.digest", "onchain.payment.x402.approval", "onchain.payment.x402.verification", "onchain.payment.x402.json", "onchain.payment.x402.payload"],
     "@x402_payload_consumer": ["onchain.core", "onchain.crypto", "onchain.payment.x402", "onchain.payment.x402.authorization", "onchain.payment.x402.digest", "onchain.payment.x402.approval", "onchain.payment.x402.verification", "onchain.payment.x402.json", "onchain.payment.x402.payload"],
     "@x402_json_consumer": ["onchain.core", "onchain.encoding.json", "onchain.payment.x402", "onchain.payment.x402.json"],
     "@x402_consumer": ["onchain.core", "onchain.payment.x402"],
@@ -738,6 +741,7 @@
   },
   "optional_profiles": {
     "x402_crypto": ["onchain_x402_verification_crypto_tests"],
+    "x402_payload_crypto": ["onchain_x402_payload_crypto_tests"],
     "secp256k1": [
       "onchain_secp256k1",
       "onchain_secp256k1_tests"
