@@ -17,6 +17,8 @@ module;
 module onchain.identity.basenames.resolver.rpc;
 
 import onchain.core;
+import onchain.crypto;
+import onchain.identity.basenames;
 import onchain.evm.contract;
 import onchain.identity.basenames.resolver;
 import onchain.rpc.client;
@@ -72,6 +74,98 @@ auto callParams(const evm::contract::Call& call, const Block& block) -> std::str
     return params;
 }
 
+}
+
+auto confirmPrimaryName(
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const Observation& reverseRegistry,
+    const Observation& reverseName,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+{
+    using Failure = ConfirmationFailure;
+    if (account == core::Address{core::Address::Bytes{}}) {
+        return std::unexpected{Failure{ConfirmationError::ZeroAccount}};
+    }
+    if (block.hash == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{Failure{ConfirmationError::InvalidBlock}};
+    }
+    const auto reverse = basenames::reverseNode(account, registry.chainId, provider);
+    if (!reverse) {
+        return std::unexpected{Failure{reverse.error()}};
+    }
+    const auto matches = [&](const Observation& actual,
+                             const core::Hash256& node,
+                             PreparedCall expected) -> std::expected<void, Failure> {
+        if (!expected) {
+            return std::unexpected{Failure{expected.error()}};
+        }
+        if (actual.node != node || actual.block.number != block.number ||
+            actual.block.hash != block.hash ||
+            actual.call.target.chainId != expected->target.chainId ||
+            actual.call.target.address != expected->target.address ||
+            actual.call.calldata != expected->calldata) {
+            return std::unexpected{Failure{ConfirmationError::ObservationMismatch}};
+        }
+        return {};
+    };
+    const auto registryRecord =
+        [&](const Observation& actual,
+            const core::Hash256& node) -> std::expected<evm::contract::Target, Failure> {
+        if (auto matched = matches(actual, node, getResolver(registry, node)); !matched) {
+            return std::unexpected{matched.error()};
+        }
+        const auto* record = std::get_if<RegistryRecord>(&actual.record);
+        if (!record) {
+            return std::unexpected{Failure{ConfirmationError::ObservationMismatch}};
+        }
+        if (!record->address || *record->address == core::Address{core::Address::Bytes{}}) {
+            return std::unexpected{Failure{ConfirmationError::MissingRegistryRecord}};
+        }
+        return evm::contract::Target{registry.chainId, *record->address};
+    };
+
+    const auto reverseResolver = registryRecord(reverseRegistry, *reverse);
+    if (!reverseResolver) {
+        return std::unexpected{reverseResolver.error()};
+    }
+    if (auto matched = matches(reverseName, *reverse, getName(*reverseResolver, *reverse));
+        !matched) {
+        return std::unexpected{matched.error()};
+    }
+    const auto* name = std::get_if<NameRecord>(&reverseName.record);
+    if (!name) {
+        return std::unexpected{Failure{ConfirmationError::ObservationMismatch}};
+    }
+    if (!name->name || name->name->empty()) {
+        return std::unexpected{Failure{ConfirmationError::MissingName}};
+    }
+    const auto forward = basenames::nameHash(*name->name, provider);
+    if (!forward) {
+        return std::unexpected{Failure{forward.error()}};
+    }
+    const auto forwardResolver = registryRecord(forwardRegistry, *forward);
+    if (!forwardResolver) {
+        return std::unexpected{forwardResolver.error()};
+    }
+    if (auto matched = matches(forwardAddress, *forward, getAddress(*forwardResolver, *forward));
+        !matched) {
+        return std::unexpected{matched.error()};
+    }
+    const auto* address = std::get_if<AddressRecord>(&forwardAddress.record);
+    if (!address) {
+        return std::unexpected{Failure{ConfirmationError::ObservationMismatch}};
+    }
+    if (!address->address) {
+        return std::unexpected{Failure{ConfirmationError::MissingAddress}};
+    }
+    if (*address->address != account) {
+        return std::unexpected{Failure{ConfirmationError::AddressMismatch}};
+    }
+    return PrimaryName{account, registry, block, *name->name};
 }
 
 ReadSession::ReadSession(

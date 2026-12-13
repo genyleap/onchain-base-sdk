@@ -11,6 +11,7 @@ module;
 export module onchain.identity.basenames.resolver.rpc;
 
 import onchain.core;
+import onchain.crypto;
 import onchain.evm.contract;
 import onchain.identity.basenames.resolver;
 import onchain.rpc.client;
@@ -57,6 +58,48 @@ struct Observation final {
     Block block;
     Record record;
 };
+
+/** @brief Failure to correlate caller-supplied native record observations. */
+enum class ConfirmationError {
+    ZeroAccount,
+    InvalidBlock,
+    ObservationMismatch,
+    MissingRegistryRecord,
+    MissingName,
+    MissingAddress,
+    AddressMismatch
+};
+
+/** @brief Preserve validation, ABI and hash-provider failures. */
+using ConfirmationFailure = std::variant<ConfirmationError, resolver::Failure, crypto::Error>;
+
+/** @brief Caller-attested primary-name observation, not authenticated identity. */
+struct PrimaryName final {
+    core::Address account;
+    evm::contract::Target registry;
+    Block block;
+    std::string name;
+};
+
+/**
+ * @brief Correlate four trusted same-block native observations for an account.
+ * @note Recompute reverse and forward nodes with the supplied Keccak provider;
+ * compare full prepared calldata and exact targets for each record. The caller
+ * authenticates the registry, provider and observation provenance. Only the
+ * restricted ASCII name profile is accepted, not full ENSIP-15 normalization.
+ * No RPC, independent deployment/finality proof, authorization or session issuance.
+ * Inputs are borrowed during this call; output owns its name. Provider and
+ * allocation exceptions may propagate; caller serializes provider access.
+ */
+[[nodiscard]] auto confirmPrimaryName(
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const Observation& reverseRegistry,
+    const Observation& reverseName,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
 
 /** @brief Local read-session validation and lifecycle failures. */
 enum class Error {

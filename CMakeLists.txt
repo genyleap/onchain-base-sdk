@@ -690,8 +690,8 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         PUBLIC FILE_SET CXX_MODULES FILES src/identity/basenames_resolver_rpc.cppm
         PRIVATE src/identity/basenames_resolver_rpc.cpp)
     target_link_libraries(onchain_basenames_resolver_rpc PUBLIC OnchainBaseSdk::BasenamesResolver
-        OnchainBaseSdk::Core OnchainBaseSdk::Contract OnchainBaseSdk::RpcCodec
-        OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport)
+        OnchainBaseSdk::Core OnchainBaseSdk::Crypto OnchainBaseSdk::Contract OnchainBaseSdk::RpcCodec
+        OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport PRIVATE OnchainBaseSdk::Basenames)
     target_compile_options(onchain_basenames_resolver_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_base_oracle_rpc STATIC)
@@ -1516,13 +1516,13 @@ if(BUILD_TESTING)
         endforeach()
 
         add_executable(onchain_basenames_resolver_rpc_tests tests/basenames_resolver_rpc_tests.cpp)
-        target_link_libraries(onchain_basenames_resolver_rpc_tests PRIVATE OnchainBaseSdk::BasenamesResolverRpc)
+        target_link_libraries(onchain_basenames_resolver_rpc_tests PRIVATE OnchainBaseSdk::BasenamesResolverRpc OnchainBaseSdk::Basenames)
         set_target_properties(onchain_basenames_resolver_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
         target_compile_options(onchain_basenames_resolver_rpc_tests PRIVATE -Wall -Wextra -Wpedantic)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_basenames_resolver_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reads failures cancellation)
+        foreach(case IN ITEMS reads failures cancellation confirmation)
             add_test(NAME identity.basenames.resolver.rpc.${case} COMMAND onchain_basenames_resolver_rpc_tests ${case})
         endforeach()
 

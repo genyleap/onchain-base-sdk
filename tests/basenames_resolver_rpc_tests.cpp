@@ -1,5 +1,7 @@
 #include <array>
 #include <chrono>
+#include <cstddef>
+#include <span>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -11,6 +13,8 @@
 #include <vector>
 
 import onchain.core;
+import onchain.crypto;
+import onchain.identity.basenames;
 import onchain.evm.contract;
 import onchain.identity.basenames.resolver;
 import onchain.identity.basenames.resolver.rpc;
@@ -251,6 +255,192 @@ int failures()
     return !unavailable && io.requests.empty() ? 0 : 19;
 }
 
+/** @brief Deterministic test-only provider; not a cryptographic implementation. */
+class FixtureHash final : public onchain::crypto::KeccakProvider {
+public:
+    [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
+        -> std::expected<Hash256, onchain::crypto::Error> override
+    {
+        if (fail) {
+            return std::unexpected{onchain::crypto::Error::ProviderFailure};
+        }
+        std::uint64_t value{14695981039346656037ull};
+        for (auto byte : bytes) {
+            value ^= std::to_integer<std::uint8_t>(byte);
+            value *= 1099511628211ull;
+        }
+        Hash256::Bytes result{};
+        for (std::size_t i{}; i < 8; ++i) {
+            result[i] = static_cast<std::uint8_t>(value >> (8 * i));
+        }
+        return Hash256{result};
+    }
+
+    bool fail{};
+};
+
+int confirmation()
+{
+    namespace names = onchain::identity::basenames;
+
+    FixtureHash provider;
+    const auto registry = target();
+    const auto account =
+        onchain::core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
+    const auto reverseTarget = onchain::evm::contract::Target{
+        registry.chainId,
+        onchain::core::Address::fromHex("0x0000000000000000000000000000000000000055").value()};
+    const auto forwardTarget = onchain::evm::contract::Target{
+        registry.chainId,
+        onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value()};
+    const auto reverse = names::reverseNode(account, registry.chainId, provider).value();
+    const auto forward = names::nameHash("fixture.basetest.eth", provider).value();
+    if (reverse == forward) {
+        return 30;
+    }
+    const std::array<rpc::Observation, 4> valid{
+        rpc::Observation{
+            resolver::getResolver(registry, reverse).value(),
+            reverse,
+            block(),
+            rpc::RegistryRecord{reverseTarget.address}},
+        rpc::Observation{
+            resolver::getName(reverseTarget, reverse).value(),
+            reverse,
+            block(),
+            rpc::NameRecord{"fixture.basetest.eth"}},
+        rpc::Observation{
+            resolver::getResolver(registry, forward).value(),
+            forward,
+            block(),
+            rpc::RegistryRecord{forwardTarget.address}},
+        rpc::Observation{
+            resolver::getAddress(forwardTarget, forward).value(),
+            forward,
+            block(),
+            rpc::AddressRecord{account}}};
+    const auto check = [&](const std::array<rpc::Observation, 4>& observations) {
+        return rpc::confirmPrimaryName(
+            registry,
+            account,
+            block(),
+            observations[0],
+            observations[1],
+            observations[2],
+            observations[3],
+            provider);
+    };
+    const auto result = check(valid);
+    if (!result || result->account != account || result->registry.address != registry.address ||
+        result->registry.chainId != registry.chainId || result->block.hash != block().hash ||
+        result->block.number != block().number || result->name != "fixture.basetest.eth") {
+        return 31;
+    }
+    for (std::size_t i{}; i < valid.size(); ++i) {
+        for (int mode{}; mode < 6; ++mode) {
+            auto wrong = valid;
+            switch (mode) {
+            case 0:
+                wrong[i].node = hash(99);
+                break;
+            case 1:
+                wrong[i].block.hash = hash(99);
+                break;
+            case 2:
+                wrong[i].block.number = quantity("0xb");
+                break;
+            case 3:
+                wrong[i].call.target.chainId = quantity("0x2105");
+                break;
+            case 4:
+                wrong[i].call.target.address = account;
+                break;
+            case 5:
+                wrong[i].call.calldata.back() ^= 1;
+                break;
+            }
+            const auto rejected = check(wrong);
+            if (rejected || rejected.error() != rpc::ConfirmationFailure{
+                                                    rpc::ConfirmationError::ObservationMismatch}) {
+                return 32;
+            }
+        }
+    }
+    for (std::size_t i{}; i < valid.size(); ++i) {
+        auto absent = valid;
+        if (i == 0 || i == 2) {
+            absent[i].record = rpc::RegistryRecord{};
+        } else if (i == 1) {
+            absent[i].record = rpc::NameRecord{};
+        } else {
+            absent[i].record = rpc::AddressRecord{};
+        }
+        const auto missing = check(absent);
+        const auto expected = i == 0 || i == 2 ? rpc::ConfirmationError::MissingRegistryRecord
+                              : i == 1         ? rpc::ConfirmationError::MissingName
+                                               : rpc::ConfirmationError::MissingAddress;
+        if (missing || missing.error() != rpc::ConfirmationFailure{expected}) {
+            return 33;
+        }
+        auto wrongKind = valid;
+        wrongKind[i].record = i == 1 ? rpc::Record{rpc::AddressRecord{account}}
+                                     : rpc::Record{rpc::NameRecord{"fixture.basetest.eth"}};
+        const auto rejected = check(wrongKind);
+        if (rejected || rejected.error() !=
+                            rpc::ConfirmationFailure{rpc::ConfirmationError::ObservationMismatch}) {
+            return 34;
+        }
+    }
+    auto wrong = valid;
+    wrong[3].record = rpc::AddressRecord{registry.address};
+    const auto mismatch = check(wrong);
+    if (mismatch ||
+        mismatch.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::AddressMismatch}) {
+        return 35;
+    }
+    wrong = valid;
+    wrong[1].record = rpc::NameRecord{"other.basetest.eth"};
+    if (check(wrong)) {
+        return 36;
+    }
+    wrong[1].record = rpc::NameRecord{"INVALID"};
+    const auto badName = check(wrong);
+    if (badName ||
+        badName.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+        return 37;
+    }
+    const auto zeroAccount = rpc::confirmPrimaryName(
+        registry,
+        onchain::core::Address{onchain::core::Address::Bytes{}},
+        block(),
+        valid[0],
+        valid[1],
+        valid[2],
+        valid[3],
+        provider);
+    const auto zeroBlock = rpc::confirmPrimaryName(
+        registry,
+        account,
+        rpc::Block{block().number, Hash256{Hash256::Bytes{}}},
+        valid[0],
+        valid[1],
+        valid[2],
+        valid[3],
+        provider);
+    if (zeroAccount ||
+        zeroAccount.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::ZeroAccount} ||
+        zeroBlock ||
+        zeroBlock.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::InvalidBlock}) {
+        return 38;
+    }
+    provider.fail = true;
+    const auto failed = check(valid);
+    return !failed && failed.error() ==
+                          rpc::ConfirmationFailure{onchain::crypto::Error::ProviderFailure}
+               ? 0
+               : 39;
+}
+
 int cancellation()
 {
     ScriptedTransport io;
@@ -294,6 +484,9 @@ int main(int argc, char** argv)
     }
     if (test == "failures") {
         return failures();
+    }
+    if (test == "confirmation") {
+        return confirmation();
     }
     if (test == "cancellation") {
         return cancellation();
