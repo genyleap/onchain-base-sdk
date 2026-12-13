@@ -50,7 +50,7 @@ void bind(sqlite3_stmt* statement, int index, time::sys_seconds value)
     require(sqlite3_bind_int64(statement, index, value.time_since_epoch().count()) == SQLITE_OK);
 }
 
-auto open(const char* path) -> Database
+auto open(const char* path, sqlite3_int64 applicationId = 1329743187) -> Database
 {
     sqlite3* raw{};
     const auto code =
@@ -59,7 +59,7 @@ auto open(const char* path) -> Database
     require(code == SQLITE_OK && db != nullptr);
     require(sqlite3_busy_timeout(db.get(), 1500) == SQLITE_OK);
     require(
-        integer(db.get(), "PRAGMA application_id") == 1329743187 &&
+        integer(db.get(), "PRAGMA application_id") == applicationId &&
         integer(db.get(), "PRAGMA user_version") == 1);
     execute(db.get(), "PRAGMA synchronous=FULL");
     require(integer(db.get(), "PRAGMA synchronous") == 2);

@@ -180,3 +180,5 @@ Verify composes the existing SiweChallenge owner for application-owned challenge
 Verify owns a passive backend JSON projection gated by the existing challenge-consumption contract, with owned wallet/action response expectations. No new transport or credential owner is introduced. See ADR-0117.
 
 Verify owns the passive token-claim projection and an application-owned atomic TokenStore interface distinct from SiweChallenge. The standalone SQLite challenge consumer shares a disposable fixture store with the original SIWE consumer; no SQLite production dependency is introduced. See ADR-0118.
+
+The independent installed Verify SQLite fixture now qualifies the TokenStore contract using application/token uniqueness across independent processes, separate from challenge persistence. No production persistence dependency is introduced. See ADR-0119.

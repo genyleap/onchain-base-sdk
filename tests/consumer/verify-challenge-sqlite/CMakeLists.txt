@@ -19,3 +19,14 @@ foreach(case IN ITEMS restart concurrent before-commit after-commit lost-ack bin
             "$<TARGET_FILE:verify_challenge_sqlite_consumer>" "${case}" verify)
     set_tests_properties(installed.identity.verify.challenge.sqlite.${case} PROPERTIES TIMEOUT 40)
 endforeach()
+
+add_executable(verify_token_sqlite_consumer token.cpp)
+target_link_libraries(verify_token_sqlite_consumer PRIVATE OnchainBaseSdk::Verify SQLite3::SQLite3)
+set_target_properties(verify_token_sqlite_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+target_compile_options(verify_token_sqlite_consumer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+foreach(case IN ITEMS restart cross-wallet namespace concurrent before-commit after-commit lost-ack rejected unavailable)
+    add_test(NAME installed.identity.verify.token.sqlite.${case}
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/token.py"
+            "$<TARGET_FILE:verify_token_sqlite_consumer>" "${case}")
+    set_tests_properties(installed.identity.verify.token.sqlite.${case} PROPERTIES TIMEOUT 40)
+endforeach()
