@@ -20,29 +20,66 @@ import onchain.base.finality;
 namespace {
 
 namespace core = onchain::core;
+
 namespace crypto = onchain::crypto;
+
 namespace siwe = onchain::identity::siwe;
+
 namespace verification = siwe::verification;
+
 namespace challenge = siwe::challenge;
+
 namespace account = siwe::account;
+
 namespace finality = onchain::base::finality;
+
 namespace time = std::chrono;
 
 #include "support/siwe_fixture.hpp"
 #include "support/siwe_challenge_fixture.hpp"
 
+/** @brief Test-only store; validates exact request and never retains borrowed data. */
+class StoreProbe final : public challenge::Store {
+public:
+    explicit StoreProbe(const siwe::Policy& expected) : m_expected{expected}
+    {
+    }
+
+    auto compareAndConsume(const challenge::Request& request) noexcept
+        -> challenge::Outcome override
+    {
+        ++calls;
+        matched = request.scope == expectedScope && request.account == m_expected.account &&
+                  request.chainId == m_expected.chainId && request.domain == m_expected.domain &&
+                  request.uri == m_expected.uri && request.nonce == m_expected.nonce &&
+                  request.message == fixture &&
+                  request.digest == *core::Hash256::fromHex(fixtureDigest) &&
+                  request.issuedAt == m_expected.now - time::minutes{1} &&
+                  request.expiresAt == m_expected.now + time::minutes{4} &&
+                  request.checkedAt == m_expected.now;
+        return matched ? outcome : challenge::Outcome::MissingOrMismatch;
+    }
+
+    unsigned calls{};
+    bool matched{};
+    challenge::Outcome outcome{challenge::Outcome::Consumed};
+
+private:
+    const siwe::Policy& m_expected;
+};
+
 int run(std::string_view scenario)
 {
-    const auto signature = crypto::Signature::fromCompact(
-        fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature =
+        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 1;
     }
     const Keccak keccak{};
     const Recovery recovery{};
     auto current = policy();
-    const auto verified = verification::VerifiedMessage::verify(
-        fixture, current, *signature, keccak, recovery);
+    const auto verified =
+        verification::VerifiedMessage::verify(fixture, current, *signature, keccak, recovery);
     if (!verified) {
         return 2;
     }
@@ -51,8 +88,8 @@ int run(std::string_view scenario)
         {current.chainId, 40, expectedScope.session},
         {current.chainId, 38, hash(3)}};
     auto heads = original;
-    const auto initial = account::Observation{
-        current.account, heads.unsafe, current.now - time::seconds{10}, "0x"};
+    const auto initial =
+        account::Observation{current.account, heads.unsafe, current.now - time::seconds{10}, "0x"};
     auto observation = initial;
     using account::Error;
     using account::Failure;
@@ -64,11 +101,82 @@ int run(std::string_view scenario)
         return !result && result.error() == error;
     };
 
+    if (scenario == "checked-consumption") {
+        StoreProbe store{current};
+        auto scope = expectedScope;
+        const auto consume = [&](time::seconds age = time::seconds{10}) {
+            return account::checkAndConsume(
+                *verified, current, observation, heads, age, scope, store);
+        };
+        const auto rejectAccount = [&](const auto& result, Failure error) {
+            const auto* actual = result ? nullptr : std::get_if<Failure>(&result.error());
+            return actual && *actual == error && store.calls == 0;
+        };
+        observation.code = "0x01";
+        if (!rejectAccount(consume(), Error::NonemptyOrInvalidCode)) {
+            return 23;
+        }
+        observation = initial;
+        observation.block = heads.safe;
+        if (!rejectAccount(consume(), Error::NotCurrentHead)) {
+            return 24;
+        }
+        observation = initial;
+        if (!rejectAccount(consume(time::seconds{9}), Error::StaleObservation)) {
+            return 25;
+        }
+        current.nonce = "Fixture124";
+        if (!rejectAccount(consume(), siwe::Error::NonceMismatch)) {
+            return 26;
+        }
+        current = policy();
+        scope.session = hash(0);
+        const auto invalidScope = consume();
+        const auto* scopeError =
+            invalidScope ? nullptr : std::get_if<challenge::Failure>(&invalidScope.error());
+        if (!scopeError || *scopeError != challenge::Failure{challenge::Error::InvalidScope} ||
+            store.calls != 0) {
+            return 27;
+        }
+        scope = expectedScope;
+        const auto result = consume();
+        if (!result || result->account != initial.account || result->block != initial.block ||
+            result->blockTime != initial.blockTime || result->checkedAt != current.now ||
+            result->finality != finality::Status::Unsafe || store.calls != 1 || !store.matched) {
+            return 28;
+        }
+        const std::array outcomes{
+            challenge::Outcome::AlreadyConsumed,
+            challenge::Outcome::MissingOrMismatch,
+            challenge::Outcome::Expired,
+            challenge::Outcome::Unavailable,
+            challenge::Outcome::Indeterminate,
+            static_cast<challenge::Outcome>(99)};
+        const std::array errors{
+            challenge::Error::AlreadyConsumed,
+            challenge::Error::MissingOrMismatch,
+            challenge::Error::Expired,
+            challenge::Error::Unavailable,
+            challenge::Error::Indeterminate,
+            challenge::Error::Indeterminate};
+        for (std::size_t i{}; i < outcomes.size(); ++i) {
+            store.outcome = outcomes[i];
+            const auto rejected = consume();
+            const auto* error =
+                rejected ? nullptr : std::get_if<challenge::Failure>(&rejected.error());
+            if (!error || *error != challenge::Failure{errors[i]} || store.calls != i + 2 ||
+                !store.matched) {
+                return 29;
+            }
+        }
+        return 0;
+    }
+
     if (scenario == "current") {
         const auto result = check();
-        if (!result || result->account != current.account ||
-            result->block != initial.block || result->blockTime != initial.blockTime ||
-            result->checkedAt != current.now || result->finality != finality::Status::Unsafe) {
+        if (!result || result->account != current.account || result->block != initial.block ||
+            result->blockTime != initial.blockTime || result->checkedAt != current.now ||
+            result->finality != finality::Status::Unsafe) {
             return 3;
         }
         heads.safe = heads.unsafe;
@@ -81,8 +189,7 @@ int run(std::string_view scenario)
         return finalized && finalized->finality == finality::Status::Finalized ? 0 : 5;
     }
     if (scenario == "identity") {
-        observation.account = *core::Address::fromHex(
-            "0x0000000000000000000000000000000000000033");
+        observation.account = *core::Address::fromHex("0x0000000000000000000000000000000000000033");
         if (!rejects(check(), Failure{Error::AccountMismatch})) {
             return 6;
         }
@@ -141,8 +248,14 @@ int run(std::string_view scenario)
         if (!rejects(check(), Failure{Error::MissingCode})) {
             return 18;
         }
-        for (const std::string_view code : {"", "0x0", "0x00", "0X", "0xgg", "null",
-             "0xef01000000000000000000000000000000000000000022"}) {
+        for (const std::string_view code :
+             {"",
+              "0x0",
+              "0x00",
+              "0X",
+              "0xgg",
+              "null",
+              "0xef01000000000000000000000000000000000000000022"}) {
             observation.code = code;
             if (!rejects(check(), Failure{Error::NonemptyOrInvalidCode})) {
                 return 19;

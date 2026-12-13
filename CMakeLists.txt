@@ -227,7 +227,7 @@ set_target_properties(onchain_siwe_account PROPERTIES
 target_sources(onchain_siwe_account
     PUBLIC FILE_SET CXX_MODULES FILES src/identity/siwe_account.cppm
     PRIVATE src/identity/siwe_account.cpp)
-target_link_libraries(onchain_siwe_account PUBLIC OnchainBaseSdk::SiweVerification OnchainBaseSdk::BaseFinality)
+target_link_libraries(onchain_siwe_account PUBLIC OnchainBaseSdk::SiweVerification OnchainBaseSdk::BaseFinality OnchainBaseSdk::SiweChallenge)
 target_compile_options(onchain_siwe_account PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
 add_library(onchain_x402 STATIC)
@@ -1193,7 +1193,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_siwe_account_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS current identity time code)
+    foreach(case IN ITEMS current identity time code checked-consumption)
         add_test(NAME identity.siwe.account.${case} COMMAND onchain_siwe_account_tests ${case})
     endforeach()
 

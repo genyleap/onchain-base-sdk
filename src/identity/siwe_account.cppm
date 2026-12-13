@@ -12,6 +12,7 @@ import onchain.core;
 import onchain.base.finality;
 import onchain.identity.siwe;
 import onchain.identity.siwe.verification;
+import onchain.identity.siwe.challenge;
 
 export namespace onchain::identity::siwe::account {
 
@@ -59,9 +60,32 @@ using Failure = std::variant<siwe::Error, base::finality::Error, Error>;
  * eligibility. No RPC, store call, nonce consumption or session issuance.
  * Allocation failure from SIWE revalidation may propagate.
  */
-[[nodiscard]] auto check(const verification::VerifiedMessage& verified,
-    const siwe::Policy& current, const Observation& observation,
-    const base::finality::Heads& heads, std::chrono::seconds maximumAge)
-    -> std::expected<Result, Failure>;
+[[nodiscard]] auto check(
+    const verification::VerifiedMessage& verified,
+    const siwe::Policy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>;
+
+/** @brief Distinguish account evidence rejection from challenge consumption failure. */
+using CheckedConsumptionFailure = std::variant<Failure, challenge::Failure>;
+
+/**
+ * @brief Check the current account observation before one atomic challenge consume.
+ * @note Uses the existing check and consume contracts; no store invocation when
+ * the account evidence or policy fails. A confirmed consume returns the owning
+ * snapshot at current.now, not evidence that the account remains unchanged at
+ * commit time. Caller authenticates evidence, scope, clock and store, and keeps
+ * all borrowed inputs immutable through the synchronous call. May allocate
+ * before consumption and block inside the store. No retry, RPC or session issuance.
+ */
+[[nodiscard]] auto checkAndConsume(
+    const verification::VerifiedMessage& verified,
+    const siwe::Policy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const challenge::Scope& scope,
+    challenge::Store& store) -> std::expected<Result, CheckedConsumptionFailure>;
 
 }
