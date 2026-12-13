@@ -62,6 +62,98 @@ public:
     }
 };
 
+class Normalizer final : public names::NameNormalizer {
+public:
+    mutable std::size_t calls{};
+    std::expected<std::string, crypto::Error> output{std::string{}};
+
+    auto normalize(std::string_view) const -> std::expected<std::string, crypto::Error> override
+    {
+        ++calls;
+        return output;
+    }
+};
+
+int utf8Provider()
+{
+    Normalizer normalizer;
+    Probe provider;
+    constexpr std::string_view canonical{"\xc3\xa9.base.eth"};
+    normalizer.output = std::string{canonical};
+    std::string input{"e\xcc\x81.base.eth"};
+    const auto normalized = names::normalizeUtf8Name(input, normalizer);
+    const auto noncanonical = names::nameHashNormalizedUtf8(input, normalizer, provider);
+    input.clear();
+    if (!normalized || *normalized != canonical || noncanonical ||
+        noncanonical.error() != crypto::Error::InvalidInput || provider.calls != 0) {
+        return 27;
+    }
+    const auto hashed = names::nameHashNormalizedUtf8(canonical, normalizer, provider);
+    if (!hashed || provider.calls != 6 || normalizer.calls != 3) {
+        return 28;
+    }
+    const auto root = names::nameHashNormalizedUtf8("", normalizer, provider);
+    if (!root || *root != core::Hash256{core::Hash256::Bytes{}} || provider.calls != 6 ||
+        normalizer.calls != 3) {
+        return 29;
+    }
+    for (const auto malformed :
+         {"\xc0\xaf",
+          "\x80",
+          "\xe0\x80\x80",
+          "\xed\xa0\x80",
+          "\xf4\x90\x80\x80",
+          "\xf0\x9f\x98",
+          "\xc2\x85",
+          "a\r",
+          "\x7f",
+          "\xe2\x28\xa1"}) {
+        const auto previousCalls = normalizer.calls;
+        const auto rejected = names::nameHashNormalizedUtf8(malformed, normalizer, provider);
+        if (rejected || rejected.error() != crypto::Error::InvalidInput ||
+            normalizer.calls != previousCalls || provider.calls != 6) {
+            return 30;
+        }
+        normalizer.output = std::string{malformed};
+        const auto invalidOutput = names::normalizeUtf8Name("a", normalizer);
+        if (invalidOutput || invalidOutput.error() != crypto::Error::ProviderFailure ||
+            normalizer.calls != previousCalls + 1) {
+            return 31;
+        }
+    }
+    for (const auto bad : {"", ".", "a.", ".a", "a..b"}) {
+        normalizer.output = std::string{bad};
+        const auto result = names::nameHashNormalizedUtf8("a", normalizer, provider);
+        if (result || result.error() != crypto::Error::ProviderFailure || provider.calls != 6) {
+            return 32;
+        }
+    }
+    const auto calls = normalizer.calls;
+    const auto large = names::normalizeUtf8Name(std::string(256, 'a'), normalizer);
+    if (large || large.error() != crypto::Error::SizeLimit || normalizer.calls != calls) {
+        return 33;
+    }
+    for (const auto size : {64u, 256u}) {
+        normalizer.output = std::string(size, 'a');
+        const auto result = names::nameHashNormalizedUtf8("a", normalizer, provider);
+        if (result || result.error() != crypto::Error::SizeLimit || provider.calls != 6) {
+            return 34;
+        }
+    }
+    normalizer.output = std::unexpected{crypto::Error::ProviderUnavailable};
+    const auto failed = names::nameHashNormalizedUtf8("a", normalizer, provider);
+    if (failed || failed.error() != crypto::Error::ProviderUnavailable || provider.calls != 6) {
+        return 35;
+    }
+    normalizer.output = std::string{canonical};
+    provider.failAt = 7;
+    const auto unavailable = names::nameHashNormalizedUtf8(canonical, normalizer, provider);
+    return !unavailable && unavailable.error() == crypto::Error::ProviderUnavailable &&
+                   provider.calls == 7
+               ? 0
+               : 36;
+}
+
 bool rejects(std::string_view name, crypto::Error error)
 {
     Probe provider;
@@ -71,6 +163,9 @@ bool rejects(std::string_view name, crypto::Error error)
 
 int run(std::string_view scenario)
 {
+    if (scenario == "utf8-provider") {
+        return utf8Provider();
+    }
     if (scenario == "order") {
         Probe provider;
         provider.inspect = true;

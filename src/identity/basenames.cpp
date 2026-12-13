@@ -82,13 +82,81 @@ auto normalizeName(std::string_view name, AsciiProfile profile)
     return normalized;
 }
 
-auto hashName(std::string_view name, const crypto::KeccakProvider& provider, AsciiProfile profile)
+/** @brief Local byte-profile validation, not ENS normalization. */
+bool validNameUtf8(std::string_view text) noexcept
+{
+    std::size_t index{};
+    while (index < text.size()) {
+        const auto lead = static_cast<unsigned char>(text[index++]);
+        if (lead < 0x80u) {
+            if (lead < 0x20u || lead == 0x7fu) {
+                return false;
+            }
+            continue;
+        }
+        std::size_t count{};
+        std::uint32_t point{};
+        std::uint32_t minimum{};
+        if (lead >= 0xc2u && lead <= 0xdfu) {
+            count = 1;
+            point = lead & 0x1fu;
+            minimum = 0x80u;
+        } else if (lead >= 0xe0u && lead <= 0xefu) {
+            count = 2;
+            point = lead & 0x0fu;
+            minimum = 0x800u;
+        } else if (lead >= 0xf0u && lead <= 0xf4u) {
+            count = 3;
+            point = lead & 0x07u;
+            minimum = 0x10000u;
+        } else {
+            return false;
+        }
+        if (count > text.size() - index) {
+            return false;
+        }
+        for (std::size_t offset{}; offset < count; ++offset) {
+            const auto continuation = static_cast<unsigned char>(text[index++]);
+            if ((continuation & 0xc0u) != 0x80u) {
+                return false;
+            }
+            point = (point << 6u) | (continuation & 0x3fu);
+        }
+        if (point < minimum || point > 0x10ffffu || (point >= 0xd800u && point <= 0xdfffu) ||
+            point <= 0x9fu) {
+            return false;
+        }
+    }
+    return true;
+}
+
+auto validateNormalizedLabels(std::string_view name) -> std::expected<void, crypto::Error>
+{
+    if (name.size() > maximumNameSize) {
+        return std::unexpected{crypto::Error::SizeLimit};
+    }
+    if (name.empty() || !validNameUtf8(name)) {
+        return std::unexpected{crypto::Error::ProviderFailure};
+    }
+    while (true) {
+        const auto separator = name.find('.');
+        const auto label = name.substr(0, separator);
+        if (label.empty()) {
+            return std::unexpected{crypto::Error::ProviderFailure};
+        }
+        if (label.size() > maximumLabelSize) {
+            return std::unexpected{crypto::Error::SizeLimit};
+        }
+        if (separator == std::string_view::npos) {
+            return {};
+        }
+        name.remove_prefix(separator + 1);
+    }
+}
+
+auto hashCanonicalName(std::string_view name, const crypto::KeccakProvider& provider)
     -> std::expected<core::Hash256, crypto::Error>
 {
-    const auto valid = validateName(name, profile);
-    if (!valid) {
-        return std::unexpected{valid.error()};
-    }
     core::Hash256 node{core::Hash256::Bytes{}};
     while (!name.empty()) {
         const auto separator = name.rfind('.');
@@ -116,6 +184,15 @@ auto hashName(std::string_view name, const crypto::KeccakProvider& provider, Asc
     return node;
 }
 
+auto hashName(std::string_view name, const crypto::KeccakProvider& provider, AsciiProfile profile)
+    -> std::expected<core::Hash256, crypto::Error>
+{
+    if (const auto valid = validateName(name, profile); !valid) {
+        return std::unexpected{valid.error()};
+    }
+    return hashCanonicalName(name, provider);
+}
+
 }
 
 auto normalizeAsciiName(std::string_view name) -> std::expected<std::string, crypto::Error>
@@ -138,6 +215,43 @@ auto nameHashExtendedAscii(std::string_view name, const crypto::KeccakProvider& 
     -> std::expected<core::Hash256, crypto::Error>
 {
     return hashName(name, provider, AsciiProfile::Extended);
+}
+
+auto normalizeUtf8Name(std::string_view name, const NameNormalizer& normalizer)
+    -> std::expected<std::string, crypto::Error>
+{
+    if (name.size() > maximumNameSize) {
+        return std::unexpected{crypto::Error::SizeLimit};
+    }
+    if (name.empty()) {
+        return std::string{};
+    }
+    if (!validNameUtf8(name)) {
+        return std::unexpected{crypto::Error::InvalidInput};
+    }
+    auto normalized = normalizer.normalize(name);
+    if (!normalized) {
+        return std::unexpected{normalized.error()};
+    }
+    if (const auto valid = validateNormalizedLabels(*normalized); !valid) {
+        return std::unexpected{valid.error()};
+    }
+    return normalized;
+}
+
+auto nameHashNormalizedUtf8(
+    std::string_view name,
+    const NameNormalizer& normalizer,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
+{
+    const auto normalized = normalizeUtf8Name(name, normalizer);
+    if (!normalized) {
+        return std::unexpected{normalized.error()};
+    }
+    if (*normalized != name) {
+        return std::unexpected{crypto::Error::InvalidInput};
+    }
+    return hashCanonicalName(name, provider);
 }
 
 auto coinType(const core::UInt256& chainId) -> std::expected<core::UInt256, crypto::Error>

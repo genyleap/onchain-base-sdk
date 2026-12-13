@@ -1,0 +1,18 @@
+{
+  "description": "Synthetic UTF-8 byte-level namehash vectors. The fixture normalizer only echoes these exact canonical inputs; not ENSIP-15 conformance evidence.",
+  "oracle": "OpenSSL 3.5.5 KECCAK-256; verified known empty digest and eth node before generating.",
+  "vectors": [
+    {
+      "name": "é.base.eth",
+      "node": "0x7151403de68fc88cee49b93694b5dee7b3128a75402be15ecd2c39ab436ca0c7"
+    },
+    {
+      "name": "猫.base.eth",
+      "node": "0xcc858b0f58750920464a4513f8bb0206b5d9724d56ca048399c245ef56e9c422"
+    },
+    {
+      "name": "😀.base.eth",
+      "node": "0x387d1b706c22737806ab416910be27fb6791e19c11e7081ddd96b99531b19b78"
+    }
+  ]
+}

@@ -326,6 +326,8 @@ Explicit restricted ASCII normalization: `basenames::normalizeAsciiName(name)` l
 
 Extended ASCII is explicitly opt-in: `normalizeExtendedAsciiName` and `nameHashExtendedAscii` accept letters, digits, hyphens, dollar signs and leading underscores, with ENSIP-15 ASCII positional restrictions and existing local size limits. The hash function still requires canonical lowercase input. Legacy strict normalization, hashing, reverse-node and primary-name confirmation contracts are unchanged. This is not full Unicode normalization or a registration policy. See ADR-0143.
 
+`NameNormalizer`, `normalizeUtf8Name` and `nameHashNormalizedUtf8` offer an explicit caller-selected ENS normalization boundary. The SDK checks the UTF-8 byte profile and size/label budgets, and hashes only byte-identical normalized input. No default normalizer, full ENSIP-15 conformance or change to resolver correlation is claimed. See ADR-0150.
+
 `confirmPrimaryNameExtendedAscii` opts into the same extended canonical ASCII profile for passive same-block correlation. It retains all four observation, exact target/calldata, chain/block and address matching checks and never silently normalizes the reverse record. The original `confirmPrimaryName` remains strict. Neither operation authenticates an identity or proves registration or deployment provenance. See ADR-0144.
 
 ### Base Verify (restricted backend response projection)

@@ -60,6 +60,44 @@ inline constexpr std::size_t maximumLabelSize{63};
     std::string_view name,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
 
+/**
+ * @brief Caller-selected ENS name normalization boundary, without a default implementation.
+ * @note Implementations must validate and normalize according to the selected
+ * ENSIP-15 revision and document conformance, Unicode data, concurrency and
+ * exceptions. Input is borrowed synchronously; result owns UTF-8 bytes.
+ * The SDK trusts the selected implementation for normalization semantics.
+ */
+class NameNormalizer {
+public:
+    virtual ~NameNormalizer() = default;
+
+    [[nodiscard]] virtual auto normalize(std::string_view name) const
+        -> std::expected<std::string, crypto::Error> = 0;
+};
+
+/**
+ * @brief Explicitly normalize a bounded UTF-8 name using the caller's provider.
+ * @note Empty input denotes the root, without invoking the provider. Other
+ * inputs must be well-formed UTF-8 without C0/C1 controls or DEL, at most
+ * maximumNameSize bytes. Output must be nonempty with nonempty dot-separated
+ * labels within the existing byte limits. Reject malformed provider output.
+ * Provider semantics, resource use and exceptions remain its responsibility.
+ * No built-in ENSIP-15 implementation, registration or display-safety claim.
+ */
+[[nodiscard]] auto normalizeUtf8Name(std::string_view name, const NameNormalizer& normalizer)
+    -> std::expected<std::string, crypto::Error>;
+
+/**
+ * @brief Hash only the exact canonical UTF-8 name accepted by the normalizer.
+ * @note Normalization must reproduce input byte-for-byte before hashing.
+ * No silent transformation, fallback or authentication. Both providers are
+ * explicitly trusted; errors propagate. Input is borrowed synchronously.
+ */
+[[nodiscard]] auto nameHashNormalizedUtf8(
+    std::string_view name,
+    const NameNormalizer& normalizer,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
+
 /** @brief Map the two supported Base chain IDs to ENSIP-11 coin types; reject other chains. */
 [[nodiscard]] auto coinType(const core::UInt256& chainId)
     -> std::expected<core::UInt256, crypto::Error>;

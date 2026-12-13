@@ -22,4 +22,10 @@ assert len(extended_vectors) == 5
 for entry in extended_vectors:
     subprocess.run([sys.argv[1], "extended", entry["name"], entry["node"]],
                    check=True, timeout=10)
-print("SDK real Keccak: 6 strict, 2 reverse-node and 5 extended comparisons passed.")
+utf8 = fixture.with_name("basenames_utf8_namehash.json")
+utf8_vectors = json.loads(utf8.read_text(encoding="utf-8"))["vectors"]
+assert len(utf8_vectors) == 3
+for entry in utf8_vectors:
+    subprocess.run([sys.argv[1], "utf8", entry["name"], entry["node"]],
+                   check=True, timeout=10)
+print("SDK real Keccak: 6 strict, 2 reverse-node, 5 extended and 3 UTF-8 comparisons passed.")
