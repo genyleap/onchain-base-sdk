@@ -1,11 +1,16 @@
+#include <sqlite3.h>
+
 #include <array>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <expected>
+#include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -26,19 +31,30 @@ import onchain.encoding.json;
 namespace {
 
 namespace core = onchain::core;
+
 namespace crypto = onchain::crypto;
+
 namespace siwe = onchain::identity::siwe;
+
 namespace verification = siwe::verification;
+
 namespace challenge = siwe::challenge;
+
 namespace account = siwe::account;
+
 namespace finality = onchain::base::finality;
+
 namespace events = onchain::evm::events;
+
 namespace codec = onchain::rpc::codec;
+
 namespace json = onchain::encoding::json;
+
 namespace time = std::chrono;
 
 #include "../../support/siwe_fixture.hpp"
 #include "../../support/siwe_challenge_fixture.hpp"
+#include "../../support/siwe_challenge_sqlite_store.hpp"
 
 auto success(std::uint64_t id, std::string_view envelope) -> std::optional<codec::Success>
 {
@@ -67,14 +83,15 @@ auto timestamp(const codec::Success& value) -> std::optional<time::sys_seconds>
     }
     const auto digits = std::string_view{(*fields)[0]}.substr(2);
     std::int64_t seconds{};
-    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), seconds, 16);
+    const auto [end, error] =
+        std::from_chars(digits.data(), digits.data() + digits.size(), seconds, 16);
     if (error != std::errc{} || end != digits.data() + digits.size() || seconds <= 0) {
         return std::nullopt;
     }
     return time::sys_seconds{time::seconds{seconds}};
 }
 
-int run(std::string_view scenario, char** argv)
+int run(std::string_view scenario, char** argv, const char* database)
 {
     // The harness authenticates the isolated endpoint and binds request arguments.
     // Envelopes are reconstructed from actual result values, not raw wire captures.
@@ -105,28 +122,63 @@ int run(std::string_view scenario, char** argv)
         return scenario == "changed-head" ? 0 : 4;
     }
     const auto code = scalar(*codeReply);
-    const auto signature = crypto::Signature::fromCompact(
-        fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature =
+        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 5;
     }
     const Keccak keccak{};
     const Recovery recovery{};
-    const auto verified = verification::VerifiedMessage::verify(
-        fixture, current, *signature, keccak, recovery);
+    const auto verified =
+        verification::VerifiedMessage::verify(fixture, current, *signature, keccak, recovery);
     if (!verified) {
         return 6;
     }
     const finality::Heads heads{head->position, safeHead->position, finalizedHead->position};
-    const account::Observation observation{current.account, head->position, *blockTime,
+    const account::Observation observation{
+        current.account,
+        head->position,
+        *blockTime,
         code ? std::optional<std::string_view>{*code} : std::nullopt};
+    if (database) {
+        Store store{database, "consume"};
+        const auto result = account::checkAndConsume(
+            *verified, current, observation, heads, time::seconds{10}, expectedScope, store);
+        if (scenario == "empty") {
+            return result && result->block == head->position && result->blockTime == *blockTime &&
+                           result->account == current.account && result->checkedAt == current.now
+                       ? 0
+                       : 12;
+        }
+        if (result) {
+            return 13;
+        }
+        if (scenario == "replay") {
+            const auto* error = std::get_if<challenge::Failure>(&result.error());
+            return error && *error == challenge::Failure{challenge::Error::AlreadyConsumed} ? 0
+                                                                                            : 14;
+        }
+        const auto* error = std::get_if<account::Failure>(&result.error());
+        if (scenario == "nonempty") {
+            return error && *error == account::Failure{account::Error::NonemptyOrInvalidCode} ? 0
+                                                                                              : 15;
+        }
+        if (scenario == "missing") {
+            return error && *error == account::Failure{account::Error::MissingCode} ? 0 : 16;
+        }
+        return 17;
+    }
     const auto result = account::check(*verified, current, observation, heads, time::seconds{10});
     if (scenario == "empty") {
-        return result && result->block == head->position &&
-            result->blockTime == *blockTime && result->account == current.account ? 0 : 7;
+        return result && result->block == head->position && result->blockTime == *blockTime &&
+                       result->account == current.account
+                   ? 0
+                   : 7;
     }
     if (scenario == "nonempty") {
-        return !result && result.error() == account::Failure{account::Error::NonemptyOrInvalidCode} ? 0 : 8;
+        return !result && result.error() == account::Failure{account::Error::NonemptyOrInvalidCode}
+                   ? 0
+                   : 8;
     }
     if (scenario == "missing") {
         return !result && result.error() == account::Failure{account::Error::MissingCode} ? 0 : 9;
@@ -138,5 +190,8 @@ int run(std::string_view scenario, char** argv)
 
 int main(int argc, char** argv)
 {
-    return argc == 8 ? run(argv[1], argv) : 11;
+    if (argc == 8 || argc == 9) {
+        return run(argv[1], argv, argc == 9 ? argv[8] : nullptr);
+    }
+    return 11;
 }

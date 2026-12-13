@@ -4,10 +4,14 @@ import copy
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support"))
 from isolated_evm import block, require, rpc, with_node
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "siwe-challenge-sqlite"))
+from restart import initialize, check
 
 ACCOUNT = "0xef5efa8a961e92b458c2efb46d166afae365c6f8"
 FIXTURE_TIME = 1709164850
@@ -35,11 +39,14 @@ def observe(name, executable):
             "Unexpected account code or changed head")
     results = [chain, latest, safe, finalized, code, recheck]
 
-    def run(scenario, values, identifiers=None):
+    def run(scenario, values, identifiers=None, database=None):
         ids = identifiers if identifiers is not None else range(1, 7)
-        subprocess.run([executable, scenario, *(
+        arguments = [executable, scenario, *(
             envelope(identifier, value) for identifier, value in zip(ids, values, strict=True)
-        )], check=True, timeout=15)
+        )]
+        if database is not None:
+            arguments.append(str(database))
+        subprocess.run(arguments, check=True, timeout=15)
 
     run("empty", results)
     # These negative responses are controlled fixture mutations, not claims
@@ -62,11 +69,41 @@ def observe(name, executable):
     # Timestamp projection is required for the observed head and its recheck.
     changed[1]["timestamp"] = "0x00"
     run("timestamp", changed)
+    # Reuse the same historical results and the independent disposable store.
+    # Test rejection before success so an already-consumed row cannot mask it.
+    with tempfile.TemporaryDirectory(prefix="onchain-siwe-account-") as directory:
+        database = Path(directory) / "fixture.sqlite"
+        initialize(database)
+        check(database, 0)
+        run("correlation", results, [1, 2, 3, 4, 9, 6], database)
+        check(database, 0)
+        for scenario, index, replacement in (
+            ("chain", 0, "0x2105"),
+            ("missing", 4, None),
+            ("nonempty", 4, "0x00"),
+            ("nonempty", 4, "0x0"),
+        ):
+            changed = list(results)
+            changed[index] = replacement
+            run(scenario, changed, database=database)
+            check(database, 0)
+        changed = copy.deepcopy(results)
+        changed[5]["hash"] = "0x" + "09" * 32
+        run("changed-head", changed, database=database)
+        check(database, 0)
+        changed = copy.deepcopy(results)
+        changed[1]["timestamp"] = "0x00"
+        run("timestamp", changed, database=database)
+        check(database, 0)
+        run("empty", results, database=database)
+        check(database, 1)
+        run("replay", results, database=database)
+        check(database, 1)
     require(block(name, "latest")["hash"] == latest["hash"] and
             rpc(name, "eth_getCode", [ACCOUNT, {"blockHash": latest["hash"],
                                                "requireCanonical": True}]) == code,
             "Read-only fixture state changed")
-    print("Isolated account observations and controlled response rejection verified.")
+    print("Isolated account observations, checked SQLite consumption and replay rejection verified.")
 
 
 def main():
