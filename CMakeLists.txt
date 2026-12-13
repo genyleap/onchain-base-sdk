@@ -1395,6 +1395,24 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_BINARY_DIR}/x402-https-${case}-ca.pem")
             set_tests_properties(payment.x402.https.${case} PROPERTIES TIMEOUT 20)
         endforeach()
+        if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK AND ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
+            add_executable(onchain_x402_settlement_https_crypto_tests tests/settlement_https_crypto_tests.cpp)
+            target_link_libraries(onchain_x402_settlement_https_crypto_tests PRIVATE
+                OnchainBaseSdk::X402Settlement OnchainBaseSdk::X402Http OnchainBaseSdk::RpcCodec
+                OnchainBaseSdk::Https OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery
+                Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+            set_target_properties(onchain_x402_settlement_https_crypto_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+            target_compile_options(onchain_x402_settlement_https_crypto_tests PRIVATE -Wall -Wextra -Wpedantic)
+            if(ONCHAIN_ENABLE_SANITIZERS)
+                target_compile_options(onchain_x402_settlement_https_crypto_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            endif()
+            foreach(case IN ITEMS matched correlation fork)
+                add_test(NAME payment.x402.settlement.https-crypto.${case}
+                    COMMAND onchain_x402_settlement_https_crypto_tests ${case}
+                    "${CMAKE_CURRENT_BINARY_DIR}/x402-settlement-${case}-ca.pem")
+                set_tests_properties(payment.x402.settlement.https-crypto.${case} PROPERTIES TIMEOUT 30)
+            endforeach()
+        endif()
         add_executable(onchain_rpc_https_tests tests/rpc_https_tests.cpp)
         target_link_libraries(onchain_rpc_https_tests PRIVATE
             OnchainBaseSdk::Https OnchainBaseSdk::Transport

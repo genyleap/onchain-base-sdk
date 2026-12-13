@@ -133,7 +133,10 @@ noncanonical. A bounded receipt/block JSON projection supplies owning decoded
 observations with exact selected-token event ABI validation; no implicit RPC
 acquisition. Offline integration verifies correlated RPC results and the raw
 receipt log budget without introducing a production dependency on RpcCodec.
-See ADR-0074 through ADR-0095.
+The combined TLS and crypto regression receives synthetic settlement and
+correlated receipt/block result envelopes over authenticated loopback HTTP,
+then reconciles against an independently verified offline authorization.
+See ADR-0074 through ADR-0096.
 
 ## P09 framework-neutral external signer boundary
 
