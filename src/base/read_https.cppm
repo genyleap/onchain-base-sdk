@@ -1,0 +1,37 @@
+module;
+
+#include <expected>
+
+export module onchain.base.read_https;
+
+import onchain.base.earn;
+import onchain.base.stocks;
+import onchain.base.read_http;
+import onchain.transport;
+import onchain.transport.https;
+
+export namespace onchain::base::read_https {
+
+/**
+ * @brief Submit an Earn read to a concrete HTTPS adapter configured for api.base.org:443.
+ * @note No caller-declared origin. A mismatch fails before acceptance and without
+ * a callback. TLS authentication occurs during the exchange against the adapter's
+ * configured trust roots. The caller drives poll and owns adapter lifetime.
+ * No redirect, credentials, automatic pagination or financial actions.
+ */
+[[nodiscard]] auto submit(
+    transport::HttpsHttpTransport& adapter,
+    earn::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::EarnCompletion completion) -> std::expected<void, read_http::StartFailure>;
+
+/** @brief Same contract for the Coinbase api.coinbase.com:443 identity. */
+[[nodiscard]] auto submit(
+    transport::HttpsHttpTransport& adapter,
+    stocks::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::StocksCompletion completion) -> std::expected<void, read_http::StartFailure>;
+
+}

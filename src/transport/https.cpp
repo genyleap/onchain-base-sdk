@@ -46,6 +46,7 @@ using net::ip::tcp;
 using boost::system::error_code;
 
 constexpr std::uint32_t headerLimit{16 * 1024};
+
 constexpr std::uint32_t httpHeaderLimit{32 * 1024};
 
 constexpr std::size_t bufferLimit{64 * 1024};
@@ -128,8 +129,8 @@ struct Exchange final {
         Operation value)
         : operation(std::move(value)), stream(io, context)
     {
-        incoming.header_limit(std::holds_alternative<HttpOperation>(operation)
-                                  ? httpHeaderLimit : headerLimit);
+        incoming.header_limit(
+            std::holds_alternative<HttpOperation>(operation) ? httpHeaderLimit : headerLimit);
         incoming.body_limit(options().replyLimit);
         outgoing.version(11);
         if (const auto* message = std::get_if<MessageOperation>(&operation)) {
@@ -138,7 +139,8 @@ struct Exchange final {
             outgoing.body() = message->request.payload();
         } else {
             const auto& request = std::get<HttpOperation>(operation).request;
-            outgoing.method(request.method() == http::Method::Get ? wire::verb::get : wire::verb::post);
+            outgoing.method(
+                request.method() == http::Method::Get ? wire::verb::get : wire::verb::post);
             outgoing.target(request.target());
             for (const auto& field : request.fields()) {
                 outgoing.insert(field.name, field.value);
@@ -160,17 +162,29 @@ struct Exchange final {
 
     auto options() const noexcept -> Options
     {
-        return std::visit([](const auto& value) { return value.request.options(); }, operation);
+        return std::visit(
+            [](const auto& value) {
+                return value.request.options();
+            },
+            operation);
     }
 
     auto check() const noexcept -> std::expected<void, Error>
     {
-        return std::visit([](const auto& value) { return value.request.check(Clock::now()); }, operation);
+        return std::visit(
+            [](const auto& value) {
+                return value.request.check(Clock::now());
+            },
+            operation);
     }
 
     bool done() const noexcept
     {
-        return std::visit([](const auto& value) { return value.result.has_value(); }, operation);
+        return std::visit(
+            [](const auto& value) {
+                return value.result.has_value();
+            },
+            operation);
     }
 
     void closeSocket() noexcept
@@ -183,9 +197,11 @@ struct Exchange final {
     void fail(Error code) noexcept
     {
         if (!done()) {
-            std::visit([&](auto& value) {
-                value.result.emplace(std::unexpected{Failure{code, delivery}});
-            }, operation);
+            std::visit(
+                [&](auto& value) {
+                    value.result.emplace(std::unexpected{Failure{code, delivery}});
+                },
+                operation);
             stage = Stage::Done;
             closeSocket();
         }
@@ -208,16 +224,19 @@ struct Exchange final {
                     }
                     const auto name = field.name_string();
                     const auto text = field.value();
-                    fields[count++] = {.name = {name.data(), name.size()},
-                                       .value = {text.data(), text.size()}};
+                    fields[count++] = {
+                        .name = {name.data(), name.size()}, .value = {text.data(), text.size()}};
                 }
                 if (count != initialFieldCount) {
                     fail(Error::InvalidReply);
                     return;
                 }
                 value->result.emplace(http::acceptReply(
-                    value->request, static_cast<std::uint16_t>(status),
-                    std::span<const http::FieldView>{fields}.first(count), message.body(), Clock::now()));
+                    value->request,
+                    static_cast<std::uint16_t>(status),
+                    std::span<const http::FieldView>{fields}.first(count),
+                    message.body(),
+                    Clock::now()));
                 stage = Stage::Done;
                 closeSocket();
             } else if (status == 429) {
@@ -314,8 +333,7 @@ struct Exchange final {
         case Stage::Connect:
             stream.next_layer().async_connect(
                 routes[routeIndex], [this](error_code error) noexcept {
-                    if (error && !done() && check() &&
-                        routeIndex + 1 < routeCount) {
+                    if (error && !done() && check() && routeIndex + 1 < routeCount) {
                         closeSocket();
                         ++routeIndex;
                         pending = false;
@@ -430,6 +448,7 @@ struct Engine {
     void poll() noexcept;
     void cancel() noexcept;
     bool idle() const noexcept;
+
     void close() noexcept
     {
         closing = true;
@@ -482,12 +501,14 @@ auto makeEngine(HttpsEndpoint endpoint, bool resolve)
 
 auto Engine::submit(Operation value) -> std::expected<void, Error>
 {
-    const auto valid = std::visit([](const auto& pending) -> std::expected<void, Error> {
-        if (!pending.completion) {
-            return std::unexpected{Error::InvalidCompletion};
-        }
-        return pending.request.check(Clock::now());
-    }, value);
+    const auto valid = std::visit(
+        [](const auto& pending) -> std::expected<void, Error> {
+            if (!pending.completion) {
+                return std::unexpected{Error::InvalidCompletion};
+            }
+            return pending.request.check(Clock::now());
+        },
+        value);
     if (!valid) {
         return std::unexpected{valid.error()};
     }
@@ -544,9 +565,11 @@ void Engine::poll() noexcept
         auto completed = std::move(exchange);
         auto operation = std::move(completed->operation);
         completed.reset();
-        std::visit([](auto& value) {
-            value.completion(std::move(*value.result));
-        }, operation);
+        std::visit(
+            [](auto& value) {
+                value.completion(std::move(*value.result));
+            },
+            operation);
     }
 }
 
@@ -609,11 +632,23 @@ auto HttpsTransport::submit(Request request, Completion completion) -> std::expe
     return m_impl->submit(MessageOperation{std::move(request), std::move(completion)});
 }
 
-void HttpsTransport::poll() noexcept { m_impl->poll(); }
-void HttpsTransport::cancel() noexcept { m_impl->cancel(); }
-bool HttpsTransport::idle() const noexcept { return m_impl->idle(); }
+void HttpsTransport::poll() noexcept
+{
+    m_impl->poll();
+}
 
-HttpsHttpTransport::HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl))
+void HttpsTransport::cancel() noexcept
+{
+    m_impl->cancel();
+}
+
+bool HttpsTransport::idle() const noexcept
+{
+    return m_impl->idle();
+}
+
+HttpsHttpTransport::HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept
+    : m_impl(std::move(impl))
 {
 }
 
@@ -638,8 +673,12 @@ auto HttpsHttpTransport::createImpl(HttpsOrigin origin, bool resolve)
     -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
 {
     auto impl = makeEngine<Impl>(
-        {.address = std::move(origin.address), .hostname = std::move(origin.hostname),
-         .target = "/", .port = origin.port, .caFile = std::move(origin.caFile)}, resolve);
+        {.address = std::move(origin.address),
+         .hostname = std::move(origin.hostname),
+         .target = "/",
+         .port = origin.port,
+         .caFile = std::move(origin.caFile)},
+        resolve);
     if (!impl) {
         return std::unexpected{impl.error()};
     }
@@ -652,8 +691,30 @@ auto HttpsHttpTransport::submit(http::Request request, http::Completion completi
     return m_impl->submit(HttpOperation{std::move(request), std::move(completion)});
 }
 
-void HttpsHttpTransport::poll() noexcept { m_impl->poll(); }
-void HttpsHttpTransport::cancel() noexcept { m_impl->cancel(); }
-bool HttpsHttpTransport::idle() const noexcept { return m_impl->idle(); }
+bool HttpsHttpTransport::matchesOrigin(std::string_view hostname, std::uint16_t port) const noexcept
+{
+    const auto lower = [](char c) {
+        return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    };
+    return port == m_impl->endpoint.port &&
+           std::ranges::equal(hostname, m_impl->endpoint.hostname, [&](char a, char b) {
+               return lower(a) == lower(b);
+           });
+}
+
+void HttpsHttpTransport::poll() noexcept
+{
+    m_impl->poll();
+}
+
+void HttpsHttpTransport::cancel() noexcept
+{
+    m_impl->cancel();
+}
+
+bool HttpsHttpTransport::idle() const noexcept
+{
+    return m_impl->idle();
+}
 
 }

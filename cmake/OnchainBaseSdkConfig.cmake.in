@@ -97,7 +97,7 @@ set(OnchainBaseSdk_BaseFinalityRpc_FOUND FALSE)
 set(OnchainBaseSdk_BasenamesResolverRpc_FOUND FALSE)
 set(OnchainBaseSdk_BaseOracleRpc_FOUND FALSE)
 set(OnchainBaseSdk_EventsRpc_FOUND FALSE)
-if(("X402Settlement" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Payload" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Http" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Stocks" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "ReadHttp" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Earn" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Verify" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcCodec" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcClient" IN_LIST OnchainBaseSdk_FIND_COMPONENTS
+if(("X402Settlement" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Payload" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Http" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Stocks" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "ReadHttps" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "ReadHttp" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Earn" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Verify" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcCodec" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcClient" IN_LIST OnchainBaseSdk_FIND_COMPONENTS
     OR "TransactionRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "EventsRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "BasenamesResolverRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "BaseOracleRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "BaseFinalityRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "BaseReceiptRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS)
    AND @ONCHAIN_ENABLE_EXPERIMENTAL_RPC@)
     if(OnchainBaseSdk_BOOST_JSON_PREFIX AND IS_DIRECTORY "${OnchainBaseSdk_BOOST_JSON_PREFIX}")
@@ -143,7 +143,7 @@ if(("X402Settlement" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Payload" IN_
 endif()
 set(OnchainBaseSdk_Https_FOUND FALSE)
 set(OnchainBaseSdk_Wss_FOUND FALSE)
-if(("Https" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS@)
+if((("Https" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "ReadHttps" IN_LIST OnchainBaseSdk_FIND_COMPONENTS) AND @ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS@)
    OR ("Wss" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMENTAL_WSS@))
     if(IS_DIRECTORY "${OnchainBaseSdk_HTTPS_BOOST_PREFIX}" AND
        IS_DIRECTORY "${OnchainBaseSdk_HTTPS_OPENSSL_PREFIX}")
@@ -171,7 +171,7 @@ if(("Https" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMEN
                 endif()
             endforeach()
             if(_onchain_https_valid)
-                if("Https" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS@)
+                if(("Https" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "ReadHttps" IN_LIST OnchainBaseSdk_FIND_COMPONENTS) AND @ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS@)
                     include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkHttpsTargets.cmake")
                     set(OnchainBaseSdk_Https_FOUND TRUE)
                 endif()
@@ -182,5 +182,11 @@ if(("Https" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMEN
             endif()
         endif()
     endif()
+endif()
+set(OnchainBaseSdk_ReadHttps_FOUND FALSE)
+if("ReadHttps" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND OnchainBaseSdk_ReadHttp_FOUND
+   AND OnchainBaseSdk_Https_FOUND AND @ONCHAIN_ENABLE_EXPERIMENTAL_RPC@ AND @ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS@)
+    include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkReadHttpsTargets.cmake")
+    set(OnchainBaseSdk_ReadHttps_FOUND TRUE)
 endif()
 check_required_components(OnchainBaseSdk)

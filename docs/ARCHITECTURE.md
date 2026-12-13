@@ -204,3 +204,5 @@ Stocks owns passive fixed-origin read request plans and decoder-policy correlati
 Earn owns passive fixed-origin GET plans with owning vault/wallet policy and typed decoder correlation; the transport and financial action boundaries remain independent. See ADR-0129.
 
 The separate ReadHttp owner depends on Earn, Stocks and abstract Http, leaving passive plans independent of transport. Origin configuration is explicitly declared by the caller, not proven by the bridge. See ADR-0130.
+
+The optional ReadHttps owner composes ReadHttp and Https only in the combined RPC/HTTPS profile. It rejects mismatched retained concrete endpoint identity before accepting a read; neither passive plans nor the abstract bridge acquire concrete dependencies. See ADR-0132.

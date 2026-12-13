@@ -10,6 +10,7 @@
     "onchain.encoding.base64": [],
     "onchain.payment.x402.http": ["onchain.encoding.base64", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.transport.http"],
     "onchain.base.stocks": ["onchain.core", "onchain.encoding.json"],
+    "onchain.base.read_https": ["onchain.base.read_http", "onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.https"],
     "onchain.base.read_http": ["onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.http"],
     "onchain.base.earn": ["onchain.core", "onchain.encoding.json"],
     "onchain.identity.verify": ["onchain.core", "onchain.encoding.json", "onchain.identity.siwe", "onchain.crypto", "onchain.identity.siwe.challenge"],
@@ -316,7 +317,8 @@
       "onchain_https",
       "onchain_transport", "onchain_http"
     ],
-    "onchain_read_https_tests": ["onchain_read_http", "onchain_earn", "onchain_stocks", "onchain_core", "onchain_json", "onchain_https", "onchain_http", "onchain_transport"],
+    "onchain_read_https": ["onchain_read_http", "onchain_earn", "onchain_stocks", "onchain_core", "onchain_json", "onchain_https", "onchain_http", "onchain_transport"],
+    "onchain_read_https_tests": ["onchain_read_https", "onchain_read_http", "onchain_earn", "onchain_stocks", "onchain_core", "onchain_json", "onchain_https", "onchain_http", "onchain_transport"],
     "onchain_x402_https_tests": ["onchain_https", "onchain_transport", "onchain_http", "onchain_x402_http", "onchain_base64", "onchain_x402", "onchain_x402_json", "onchain_core", "onchain_json"],
     "onchain_rpc_https_tests": [
       "onchain_https",
@@ -534,6 +536,7 @@
     "onchain_rpc_client_tests": "@rpc_client_consumer",
     "onchain_https": "onchain.transport.https",
     "onchain_https_tests": "@https_consumer",
+    "onchain_read_https": "onchain.base.read_https",
     "onchain_read_https_tests": "@read_https_consumer",
     "onchain_x402_https_tests": "@x402_https_consumer",
     "onchain_rpc_https_tests": "@rpc_https_consumer",
@@ -659,7 +662,7 @@
       "onchain.transport",
       "onchain.transport.https", "onchain.transport.http"
     ],
-    "@read_https_consumer": ["onchain.base.read_http", "onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.http", "onchain.transport.https"],
+    "@read_https_consumer": ["onchain.base.read_https", "onchain.base.read_http", "onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.http", "onchain.transport.https"],
     "@x402_https_consumer": ["onchain.core", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.payment.x402.http", "onchain.transport", "onchain.transport.http", "onchain.transport.https"],
     "@rpc_https_consumer": [
       "onchain.transport",
@@ -737,6 +740,7 @@
     "onchain_base64": ["src/encoding/base64.cpp"],
     "onchain_x402_http": ["src/payment/x402_http.cpp"],
     "onchain_stocks": ["src/base/stocks.cpp"],
+    "onchain_read_https": ["src/base/read_https.cpp"],
     "onchain_read_http": ["src/base/read_http.cpp"],
     "onchain_earn": ["src/base/earn.cpp"],
     "onchain_verify": ["src/identity/verify.cpp"],
@@ -890,6 +894,7 @@
       "onchain_https_tests"
     ],
     "rpc_https": [
+      "onchain_read_https",
       "onchain_read_https_tests",
       "onchain_x402_https_tests",
       "onchain_rpc_https_tests"

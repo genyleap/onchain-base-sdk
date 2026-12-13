@@ -14,6 +14,7 @@
 import onchain.base.earn;
 import onchain.base.stocks;
 import onchain.base.read_http;
+import onchain.base.read_https;
 import onchain.transport;
 import onchain.transport.https;
 
@@ -24,6 +25,8 @@ namespace earn = onchain::base::earn;
 namespace stocks = onchain::base::stocks;
 
 namespace bridge = onchain::base::read_http;
+
+namespace bound = onchain::base::read_https;
 
 namespace transport = onchain::transport;
 
@@ -55,6 +58,19 @@ auto exchange(
         return {};
     }
     const auto target = std::string{plan.target()};
+    const auto denied = bound::submit(
+        **client,
+        plan,
+        {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit},
+        Clock::now(),
+        [&](Result) noexcept {
+            ++calls;
+        });
+    if (denied || denied.error() != bridge::StartFailure{bridge::Error::OriginMismatch} ||
+        calls != 0 || !(*client)->idle()) {
+        return {};
+    }
+
     // Explicitly reject the actual fixture origin first. Only the second,
     // synthetic association is allowed to exercise the local adapter.
     const auto rejected = bridge::submit(
@@ -194,6 +210,87 @@ int trust(const std::filesystem::path& certificate)
                : 6;
 }
 
+int binding(const std::filesystem::path& certificate)
+{
+    // Create only configured adapters. Cancel accepted exchanges before any poll,
+    // so neither public service nor local socket is contacted.
+    Fixture server{"", certificate};
+    if (!server.good) {
+        return 9;
+    }
+    auto make = [&](std::string hostname, std::uint16_t port) {
+        return transport::HttpsHttpTransport::create(
+            {.address = "127.0.0.1",
+             .hostname = std::move(hostname),
+             .port = port,
+             .caFile = server.publicCertificate.string()});
+    };
+    auto earnClient = make("API.BASE.ORG", 443);
+    auto stocksClient = make("api.coinbase.com", 443);
+    auto wrongPort = make("api.base.org", 444);
+    auto wrongHost = make("api.base.org.invalid", 443);
+    if (!earnClient || !stocksClient || !wrongPort || !wrongHost ||
+        !(*earnClient)->matchesOrigin("api.base.org", 443) ||
+        (*earnClient)->matchesOrigin("api.base.org", 444) ||
+        (*earnClient)->matchesOrigin("api.base.org.", 443)) {
+        return 10;
+    }
+    auto options = [] {
+        return transport::Options{.deadline = Clock::now() + std::chrono::seconds{5}};
+    };
+    const auto earnPlan = earn::ReadRequest::catalog();
+    const auto stocksPlan = stocks::ReadRequest::catalog(1, false).value();
+    unsigned calls{};
+    const auto rejected = [&](auto& client) {
+        const auto result = bound::submit(
+            *client, earnPlan, options(), Clock::now(), [&](bridge::EarnResult) noexcept {
+                ++calls;
+            });
+        return !result && result.error() == bridge::StartFailure{bridge::Error::OriginMismatch} &&
+               client->idle();
+    };
+    if (!rejected(*stocksClient) || !rejected(*wrongPort) || !rejected(*wrongHost) || calls != 0) {
+        return 11;
+    }
+    bool earnCancelled{}, stocksCancelled{};
+    const auto acceptedEarn = bound::submit(
+        **earnClient, earnPlan, options(), Clock::now(), [&](bridge::EarnResult result) noexcept {
+            ++calls;
+            const auto* error = result ? nullptr : std::get_if<transport::Failure>(&result.error());
+            earnCancelled =
+                error && *error == transport::Failure{
+                                       transport::Error::Cancelled, transport::Delivery::NotSent};
+        });
+    const auto acceptedStocks = bound::submit(
+        **stocksClient,
+        stocksPlan,
+        options(),
+        Clock::now(),
+        [&](bridge::StocksResult result) noexcept {
+            ++calls;
+            const auto* error = result ? nullptr : std::get_if<transport::Failure>(&result.error());
+            stocksCancelled =
+                error && *error == transport::Failure{
+                                       transport::Error::Cancelled, transport::Delivery::NotSent};
+        });
+    if (!acceptedEarn || !acceptedStocks || calls != 0) {
+        // Still cancel before polling or destruction.
+        (*earnClient)->cancel();
+        (*stocksClient)->cancel();
+        (*earnClient)->poll();
+        (*stocksClient)->poll();
+        return 12;
+    }
+    (*earnClient)->cancel();
+    (*stocksClient)->cancel();
+    (*earnClient)->poll();
+    (*stocksClient)->poll();
+    return calls == 2 && earnCancelled && stocksCancelled && (*earnClient)->idle() &&
+                   (*stocksClient)->idle() && !server.read
+               ? 0
+               : 13;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -208,6 +305,9 @@ int main(int argc, char** argv)
     }
     if (name == "failures") {
         return failures(certificate);
+    }
+    if (name == "binding") {
+        return binding(certificate);
     }
     if (name == "trust") {
         return trust(certificate);

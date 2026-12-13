@@ -4,6 +4,7 @@ module;
 #include <expected>
 #include <memory>
 #include <string>
+#include <string_view>
 
 export module onchain.transport.https;
 
@@ -114,6 +115,12 @@ public:
     /** @brief Accept at most one operation, with no blocking network I/O. */
     [[nodiscard]] auto submit(http::Request request, http::Completion completion)
         -> std::expected<void, Error> override;
+
+    /** @brief Match the immutable configured TLS DNS identity and destination port.
+     * @note ASCII case-insensitive DNS comparison; not evidence of a completed handshake.
+     * The caller still selects the trust configuration.
+     */
+    [[nodiscard]] bool matchesOrigin(std::string_view hostname, std::uint16_t port) const noexcept;
 
     /** @brief Progress I/O and deliver a terminal callback. */
     void poll() noexcept;

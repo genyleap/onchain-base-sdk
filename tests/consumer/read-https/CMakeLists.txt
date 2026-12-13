@@ -1,15 +1,15 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainReadHttpsConsumer LANGUAGES CXX)
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS ReadHttp Https)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS ReadHttps)
 if(TARGET OnchainBaseSdk::Wss OR TARGET ethash::keccak OR TARGET libsecp256k1::secp256k1)
     message(FATAL_ERROR "Read HTTPS consumer unexpectedly loaded unrelated providers.")
 endif()
 add_executable(read_https_consumer ../../read_https_tests.cpp)
-target_link_libraries(read_https_consumer PRIVATE OnchainBaseSdk::ReadHttp OnchainBaseSdk::Https
+target_link_libraries(read_https_consumer PRIVATE OnchainBaseSdk::ReadHttps
     Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
 set_target_properties(read_https_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
-foreach(case IN ITEMS valid failures trust)
+foreach(case IN ITEMS valid failures trust binding)
     add_test(NAME installed.base.read-https.${case} COMMAND read_https_consumer ${case}
         "${CMAKE_CURRENT_BINARY_DIR}/read-https-${case}-ca.pem")
     set_tests_properties(installed.base.read-https.${case} PROPERTIES TIMEOUT 25)

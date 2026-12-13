@@ -830,6 +830,20 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
     target_compile_options(onchain_https PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
+if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS AND ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+    add_library(onchain_read_https STATIC)
+    add_library(OnchainBaseSdk::ReadHttps ALIAS onchain_read_https)
+    target_compile_features(onchain_read_https PUBLIC cxx_std_26)
+    set_target_properties(onchain_read_https PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME ReadHttps)
+    target_sources(onchain_read_https
+        PUBLIC FILE_SET CXX_MODULES FILES src/base/read_https.cppm
+        PRIVATE src/base/read_https.cpp)
+    target_link_libraries(onchain_read_https PUBLIC OnchainBaseSdk::ReadHttp OnchainBaseSdk::Https)
+    target_compile_options(onchain_read_https PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+endif()
+
 if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
     add_library(onchain_wss STATIC)
     add_library(OnchainBaseSdk::Wss ALIAS onchain_wss)
@@ -898,6 +912,15 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
         NAMESPACE OnchainBaseSdk::
         DESTINATION "${packageDirectory}"
         CXX_MODULES_DIRECTORY https-modules)
+endif()
+if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS AND ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+    install(TARGETS onchain_read_https EXPORT OnchainBaseSdkReadHttpsTargets
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
+    install(EXPORT OnchainBaseSdkReadHttpsTargets
+        NAMESPACE OnchainBaseSdk::
+        DESTINATION "${packageDirectory}"
+        CXX_MODULES_DIRECTORY read-https-modules)
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
     install(TARGETS onchain_wss EXPORT OnchainBaseSdkWssTargets
@@ -1019,6 +1042,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_x402_payload INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_stocks PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_stocks INTERFACE -fsanitize=address,undefined)
+        if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
+            target_compile_options(onchain_read_https PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            target_link_options(onchain_read_https INTERFACE -fsanitize=address,undefined)
+        endif()
         target_compile_options(onchain_read_http PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_read_http INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_earn PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1687,14 +1714,14 @@ if(BUILD_TESTING)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS AND ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         add_executable(onchain_read_https_tests tests/read_https_tests.cpp)
-        target_link_libraries(onchain_read_https_tests PRIVATE OnchainBaseSdk::ReadHttp OnchainBaseSdk::Https
+        target_link_libraries(onchain_read_https_tests PRIVATE OnchainBaseSdk::ReadHttps
             Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
         set_target_properties(onchain_read_https_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
         target_compile_options(onchain_read_https_tests PRIVATE -Wall -Wextra -Wpedantic)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_read_https_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS valid failures trust)
+        foreach(case IN ITEMS valid failures trust binding)
             add_test(NAME base.read-https.${case} COMMAND onchain_read_https_tests ${case}
                 "${CMAKE_CURRENT_BINARY_DIR}/read-https-${case}-ca.pem")
             set_tests_properties(base.read-https.${case} PROPERTIES TIMEOUT 25)
