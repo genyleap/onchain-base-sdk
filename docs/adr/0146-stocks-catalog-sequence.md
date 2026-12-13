@@ -3,7 +3,7 @@
 - Date: 2026-12-13
 - Base: e8e7506
 - Authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and locally verified; installed and sanitizer qualification pending.
+- Status: Implemented and locally verified; independent installed Clang/GCC and targeted ASan/UBSan pass. Live multi-page qualification remains open.
 
 ## Decision
 

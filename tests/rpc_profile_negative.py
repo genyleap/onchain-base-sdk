@@ -6,15 +6,17 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 enabled_build, prefix, compiler = sys.argv[1:]
-scratch = Path(enabled_build).resolve() / "negative-rpc-configurations"
+enabled_build = str(Path(enabled_build).resolve())
+prefix = str(Path(prefix).resolve())
+scratch = Path(enabled_build) / "negative-rpc-configurations"
 
 
-def reject(command, expected):
+def reject(command, expected, required=()):
     result = subprocess.run(command, capture_output=True, text=True, timeout=60)
     output = result.stdout + result.stderr
     matched = (expected in output if isinstance(expected, str)
                else any(message in output.splitlines() for message in expected))
-    if result.returncode == 0 or not matched:
+    if result.returncode == 0 or not matched or not all(item in output for item in required):
         raise SystemExit(f"Expected failure containing {expected!r}:\n{output}")
 
 
@@ -28,9 +30,9 @@ reject(["cmake", "-S", str(root), "-B", str(scratch / "build-missing-prefix"), *
        "requires an explicit installed Boost prefix")
 reject(["cmake", "-S", str(root / "tests/consumer/rpc"), "-B", str(scratch / "consumer"), *common,
         f"-DCMAKE_PREFIX_PATH={prefix}", "-DOnchainBaseSdk_BOOST_JSON_PREFIX="],
-       "OnchainBaseSdk_FOUND")
+       "OnchainBaseSdk_FOUND", ("Found package configuration file:", prefix))
 reject(["cmake", "-S", str(root / "tests/consumer/x402-json"),
         "-B", str(scratch / "x402-consumer"), *common,
         f"-DCMAKE_PREFIX_PATH={prefix}", "-DOnchainBaseSdk_BOOST_JSON_PREFIX="],
-       "OnchainBaseSdk_FOUND")
+       "OnchainBaseSdk_FOUND", ("Found package configuration file:", prefix))
 print("RPC/JSON disabled-profile mismatch and missing explicit prefixes rejected.")
