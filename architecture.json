@@ -8,6 +8,7 @@
   ],
   "modules": {
     "onchain.payment.x402": ["onchain.core"],
+    "onchain.payment.x402.json": ["onchain.payment.x402", "onchain.encoding.json"],
     "onchain.base.receipt.rpc": ["onchain.core", "onchain.rpc.codec"],
     "onchain.base.attribution.transaction": ["onchain.core", "onchain.base.attribution", "onchain.evm.transaction"],
     "onchain.base.attribution": ["onchain.core"],
@@ -55,7 +56,8 @@
       "onchain.transport"
     ],
     "onchain.transport": [],
-    "onchain.rpc.codec": [],
+    "onchain.encoding.json": [],
+    "onchain.rpc.codec": ["onchain.encoding.json"],
     "onchain.rpc.client": [
       "onchain.rpc.codec",
       "onchain.transport"
@@ -110,19 +112,21 @@
   },
   "targets": {
     "onchain_x402": ["onchain_core"],
+    "onchain_x402_json": ["onchain_x402", "onchain_core", "onchain_json"],
+    "onchain_x402_json_tests": ["onchain_x402_json", "onchain_x402", "onchain_core", "onchain_json"],
     "onchain_x402_tests": ["onchain_x402", "onchain_core"],
-    "onchain_base_receipt_rpc": ["onchain_core", "onchain_rpc_codec"],
-    "onchain_base_receipt_rpc_tests": ["onchain_base_receipt_rpc", "onchain_core", "onchain_rpc_codec"],
+    "onchain_base_receipt_rpc": ["onchain_core", "onchain_rpc_codec", "onchain_json"],
+    "onchain_base_receipt_rpc_tests": ["onchain_base_receipt_rpc", "onchain_core", "onchain_rpc_codec", "onchain_json"],
     "onchain_base_attribution_transaction": ["onchain_core", "onchain_base_attribution", "onchain_transaction", "onchain_rlp"],
     "onchain_base_attribution_transaction_tests": ["onchain_base_attribution_transaction", "onchain_core", "onchain_base_attribution", "onchain_transaction", "onchain_rlp"],
     "onchain_base_attribution": ["onchain_core"],
     "onchain_base_attribution_tests": ["onchain_base_attribution", "onchain_core"],
-    "onchain_base_finality_rpc": ["onchain_base_finality", "onchain_events_rpc", "onchain_events", "onchain_core", "onchain_rpc_client", "onchain_rpc_codec", "onchain_transport"],
-    "onchain_base_finality_rpc_tests": ["onchain_base_finality_rpc", "onchain_base_finality", "onchain_events_rpc", "onchain_events", "onchain_core", "onchain_rpc_client", "onchain_rpc_codec", "onchain_transport"],
+    "onchain_base_finality_rpc": ["onchain_base_finality", "onchain_events_rpc", "onchain_events", "onchain_core", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
+    "onchain_base_finality_rpc_tests": ["onchain_base_finality_rpc", "onchain_base_finality", "onchain_events_rpc", "onchain_events", "onchain_core", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
     "onchain_base_finality": ["onchain_core", "onchain_events"],
     "onchain_base_finality_tests": ["onchain_base_finality", "onchain_core", "onchain_events"],
-    "onchain_base_oracle_rpc": ["onchain_base_oracle", "onchain_core", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_transport"],
-    "onchain_base_oracle_rpc_tests": ["onchain_base_oracle_rpc", "onchain_base_oracle", "onchain_core", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_transport"],
+    "onchain_base_oracle_rpc": ["onchain_base_oracle", "onchain_core", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
+    "onchain_base_oracle_rpc_tests": ["onchain_base_oracle_rpc", "onchain_base_oracle", "onchain_core", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
     "onchain_base_oracle": ["onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_base_oracle_tests": ["onchain_base_oracle", "onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_base_fees": ["onchain_core"],
@@ -208,7 +212,7 @@
       "onchain_transaction",
       "onchain_transaction_signing",
       "onchain_rpc_client",
-      "onchain_rpc_codec",
+      "onchain_rpc_codec", "onchain_json",
       "onchain_transport"
     ],
     "onchain_transaction_rpc_tests": [
@@ -219,24 +223,25 @@
       "onchain_transaction",
       "onchain_transaction_signing",
       "onchain_rpc_client",
-      "onchain_rpc_codec",
+      "onchain_rpc_codec", "onchain_json",
       "onchain_transport"
     ],
     "onchain_transport": [],
     "onchain_transport_tests": [
       "onchain_transport"
     ],
-    "onchain_rpc_codec": [],
+    "onchain_json": [],
+    "onchain_rpc_codec": ["onchain_json"],
     "onchain_rpc_codec_tests": [
-      "onchain_rpc_codec"
+      "onchain_rpc_codec", "onchain_json"
     ],
     "onchain_rpc_client": [
-      "onchain_rpc_codec",
+      "onchain_rpc_codec", "onchain_json",
       "onchain_transport"
     ],
     "onchain_rpc_client_tests": [
       "onchain_rpc_client",
-      "onchain_rpc_codec",
+      "onchain_rpc_codec", "onchain_json",
       "onchain_transport"
     ],
     "onchain_https": [
@@ -250,7 +255,7 @@
       "onchain_https",
       "onchain_transport",
       "onchain_rpc_client",
-      "onchain_rpc_codec"
+      "onchain_rpc_codec", "onchain_json"
     ],
     "onchain_wss": [
       "onchain_transport"
@@ -263,7 +268,7 @@
       "onchain_wss",
       "onchain_transport",
       "onchain_rpc_client",
-      "onchain_rpc_codec"
+      "onchain_rpc_codec", "onchain_json"
     ],
     "onchain_journal": [
       "onchain_core",
@@ -289,7 +294,7 @@
       "onchain_transaction",
       "onchain_rlp",
       "onchain_rpc_client",
-      "onchain_rpc_codec",
+      "onchain_rpc_codec", "onchain_json",
       "onchain_transport"
     ],
     "onchain_contract": [
@@ -317,7 +322,7 @@
     "onchain_events_rpc": [
       "onchain_events",
       "onchain_core",
-      "onchain_rpc_codec",
+      "onchain_rpc_codec", "onchain_json",
       "onchain_rpc_client",
       "onchain_transport"
     ],
@@ -325,7 +330,7 @@
       "onchain_events_rpc",
       "onchain_events",
       "onchain_core",
-      "onchain_rpc_codec",
+      "onchain_rpc_codec", "onchain_json",
       "onchain_rpc_client",
       "onchain_transport"
     ],
@@ -369,6 +374,8 @@
   },
   "scanner_targets": {
     "onchain_x402": "onchain.payment.x402",
+    "onchain_x402_json": "onchain.payment.x402.json",
+    "onchain_x402_json_tests": "@x402_json_consumer",
     "onchain_x402_tests": "@x402_consumer",
     "onchain_base_receipt_rpc": "onchain.base.receipt.rpc",
     "onchain_base_receipt_rpc_tests": "@base_receipt_rpc_consumer",
@@ -408,6 +415,7 @@
     "onchain_transaction_rpc_tests": "@transaction_rpc_consumer",
     "onchain_transport": "onchain.transport",
     "onchain_transport_tests": "@transport_consumer",
+    "onchain_json": "onchain.encoding.json",
     "onchain_rpc_codec": "onchain.rpc.codec",
     "onchain_rpc_codec_tests": "@rpc_codec_consumer",
     "onchain_rpc_client": "onchain.rpc.client",
@@ -436,6 +444,7 @@
     "onchain_codegen_tests": "@codegen_consumer"
   },
   "consumer_imports": {
+    "@x402_json_consumer": ["onchain.core", "onchain.encoding.json", "onchain.payment.x402", "onchain.payment.x402.json"],
     "@x402_consumer": ["onchain.core", "onchain.payment.x402"],
     "@base_receipt_rpc_consumer": ["onchain.core", "onchain.rpc.codec", "onchain.base.receipt.rpc"],
     "@base_attribution_transaction_consumer": ["onchain.core", "onchain.base.attribution", "onchain.base.attribution.transaction", "onchain.evm.transaction"],
@@ -585,6 +594,7 @@
   },
   "implementation_units": {
     "onchain_x402": ["src/payment/x402.cpp"],
+    "onchain_x402_json": ["src/payment/x402_json.cpp"],
     "onchain_base_receipt_rpc": ["src/base/receipt_rpc.cpp"],
     "onchain_base_attribution_transaction": ["src/base/attribution_transaction.cpp"],
     "onchain_base_attribution": ["src/base/attribution.cpp"],
@@ -626,6 +636,7 @@
     "onchain_transport": [
       "src/transport/transport.cpp"
     ],
+    "onchain_json": ["src/encoding/json.cpp"],
     "onchain_rpc_codec": [
       "src/rpc/codec.cpp"
     ],
@@ -673,6 +684,9 @@
       "onchain_keccak_tests"
     ],
     "rpc": [
+      "onchain_json",
+      "onchain_x402_json",
+      "onchain_x402_json_tests",
       "onchain_base_receipt_rpc",
       "onchain_base_receipt_rpc_tests",
       "onchain_base_finality_rpc",

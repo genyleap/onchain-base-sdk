@@ -432,6 +432,28 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
             message(FATAL_ERROR "Selected Boost config is outside the explicit prefix.")
         endif()
     endforeach()
+    add_library(onchain_json STATIC)
+    add_library(OnchainBaseSdk::Json ALIAS onchain_json)
+    target_compile_features(onchain_json PUBLIC cxx_std_26)
+    set_target_properties(onchain_json PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME Json)
+    target_sources(onchain_json
+        PUBLIC FILE_SET CXX_MODULES FILES src/encoding/json.cppm
+        PRIVATE src/encoding/json.cpp)
+    target_link_libraries(onchain_json PRIVATE Boost::json)
+    target_compile_options(onchain_json PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+    add_library(onchain_x402_json STATIC)
+    add_library(OnchainBaseSdk::X402Json ALIAS onchain_x402_json)
+    target_compile_features(onchain_x402_json PUBLIC cxx_std_26)
+    set_target_properties(onchain_x402_json PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME X402Json)
+    target_sources(onchain_x402_json
+        PUBLIC FILE_SET CXX_MODULES FILES src/payment/x402_json.cppm
+        PRIVATE src/payment/x402_json.cpp)
+    target_link_libraries(onchain_x402_json PUBLIC OnchainBaseSdk::X402 OnchainBaseSdk::Json)
+    target_compile_options(onchain_x402_json PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
     add_library(onchain_rpc_codec STATIC)
     add_library(OnchainBaseSdk::RpcCodec ALIAS onchain_rpc_codec)
     target_compile_features(onchain_rpc_codec PUBLIC cxx_std_26)
@@ -441,7 +463,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_rpc_codec
         PUBLIC FILE_SET CXX_MODULES FILES src/rpc/codec.cppm
         PRIVATE src/rpc/codec.cpp)
-    target_link_libraries(onchain_rpc_codec PRIVATE Boost::json)
+    target_link_libraries(onchain_rpc_codec PRIVATE OnchainBaseSdk::Json Boost::json)
     target_compile_options(onchain_rpc_codec PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_rpc_client STATIC)
@@ -622,7 +644,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_x402_json onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -727,6 +749,10 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_https INTERFACE -fsanitize=address,undefined)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        target_compile_options(onchain_x402_json PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_x402_json INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_json PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_json INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_rpc_codec PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_rpc_codec INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_rpc_client PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1012,6 +1038,16 @@ if(BUILD_TESTING)
         add_test(NAME crypto.keccak COMMAND onchain_keccak_tests)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        add_executable(onchain_x402_json_tests tests/x402_json_tests.cpp)
+        target_link_libraries(onchain_x402_json_tests PRIVATE OnchainBaseSdk::X402Json)
+        set_target_properties(onchain_x402_json_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_x402_json_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_x402_json_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS profile malformed limits)
+            add_test(NAME payment.x402.json.${case} COMMAND onchain_x402_json_tests ${case})
+        endforeach()
         add_executable(onchain_rpc_codec_tests tests/rpc_codec_tests.cpp)
         target_link_libraries(onchain_rpc_codec_tests PRIVATE OnchainBaseSdk::RpcCodec)
         set_target_properties(onchain_rpc_codec_tests PROPERTIES

@@ -75,8 +75,13 @@ The CMake build compiles a generated fixture as a real C++ module and tests exac
 EIP-3009 authorization option against independent caller constraints. It imports
 only Core for exact integers and addresses. The default installed X402 component
 has no runtime dependency on a JSON library, HTTP, RPC, signer or facilitator.
-This boundary is passive: wire parsing, extensions, approval, signature
-construction and settlement are not implemented here. See ADR-0074.
+This boundary is passive. The optional `onchain.encoding.json` module owns the
+shared bounded duplicate-aware JSON parser previously private to RpcCodec.
+`onchain.payment.x402.json` composes that parser and X402, never RpcCodec or a
+network adapter. Both JSON components are currently selected by the existing
+experimental RPC build profile and explicit Boost.JSON prefix; X402 itself
+remains independent. No signature construction, approval or settlement.
+See ADR-0074 and ADR-0075.
 
 ## P09 framework-neutral external signer boundary
 
