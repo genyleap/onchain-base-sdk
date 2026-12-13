@@ -210,6 +210,41 @@ struct Positions final {
     const core::Address& wallet,
     std::span<const VaultPolicy> vaults) -> std::expected<Positions, Failure>;
 
+/** @brief Owned position plus exact reported gross-minus-net atomic units.
+ * Missing net value remains unknown, not zero; no fee schedule or guaranteed proceeds.
+ */
+struct PositionObservation final {
+    Position position;
+    std::optional<core::UInt256> grossNetDifference;
+};
+
+/** @brief Coverage of independently supplied vault policies in one response.
+ * Missing rows are not zero positions. Continuation metadata remains untrusted.
+ */
+struct PositionsObservation final {
+    std::vector<PositionObservation> positions;
+    std::vector<std::string> missingVaultIds;
+    std::optional<std::string> nextPageToken;
+};
+
+/** @brief Existing position validation with an additive gross/net observation. */
+[[nodiscard]] auto decodePositionObservation(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    const VaultPolicy& vault) -> std::expected<PositionObservation, Failure>;
+
+/** @brief Validate one bounded page, then report unmatched expected vault IDs.
+ * @note Preserve response order and policy order for missing IDs. No traversal,
+ * total portfolio completeness, economic aggregation or financial effects.
+ * Input is borrowed synchronously; output owns all data. Allocation may throw.
+ */
+[[nodiscard]] auto decodePositionsObservation(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    std::span<const VaultPolicy> vaults) -> std::expected<PositionsObservation, Failure>;
+
 enum class Period {
     Lifetime,
     SevenDays,

@@ -268,6 +268,77 @@ int positions()
                : 25;
 }
 
+int positionObservation()
+{
+    const auto owner = wallet();
+    auto queued = policy();
+    queued.provider = earn::Provider::Upshift;
+    const auto gross = replace(positionRow, R"("assets":"0")", R"("assets":"12")");
+    auto input = append(gross, R"("assetsAfterFee":"11")");
+    const auto net = earn::decodePositionObservation(200, input, owner, queued);
+    const auto absent = earn::decodePositionObservation(200, positionRow, owner, queued);
+    const auto zero = earn::decodePositionObservation(
+        200, append(positionRow, R"("assetsAfterFee":"0")"), owner, queued);
+    const auto excessive = earn::decodePositionObservation(
+        200, append(gross, R"("assetsAfterFee":"13")"), owner, queued);
+    if (!net || !net->grossNetDifference || net->grossNetDifference->toDecimal() != "1" ||
+        !absent || absent->grossNetDifference || !zero || !zero->grossNetDifference ||
+        zero->grossNetDifference->toDecimal() != "0" || excessive ||
+        excessive.error() != earn::Failure{earn::Error::InconsistentVault}) {
+        return 90;
+    }
+    constexpr std::string_view maximum{
+        "115792089237316195423570985008687907853269984665640564039457584007913129639935"};
+    const auto extreme = earn::decodePositionObservation(
+        200,
+        append(
+            replace(positionRow, R"("assets":"0")", R"("assets":")" + std::string{maximum} + '"'),
+            R"("assetsAfterFee":"0")"),
+        owner,
+        queued);
+    if (!extreme || !extreme->grossNetDifference ||
+        extreme->grossNetDifference->toDecimal() != maximum) {
+        return 91;
+    }
+    auto second = policy();
+    std::string secondId{"22222222-2222-4333-8444-555555555555"};
+    second.id = secondId;
+    const std::array allowed{second, queued};
+    auto pageBody = R"({"positions":[)" + input + R"(],"nextPageToken":"next"})";
+    const auto partial = earn::decodePositionsObservation(200, pageBody, owner, allowed);
+    const auto empty = earn::decodePositionsObservation(200, R"({"positions":[]})", owner, allowed);
+    const auto both = earn::decodePositionsObservation(
+        200,
+        R"({"positions":[)" + input + "," + replace(positionRow, queued.id, secondId) + "]}",
+        owner,
+        allowed);
+    const auto duplicate = earn::decodePositionsObservation(
+        200, R"({"positions":[)" + input + "," + input + "]}", owner, allowed);
+    const auto remote = earn::decodePositionsObservation(503, "{}", owner, allowed);
+    const auto invalid = earn::decodePositionsObservation(
+        200, R"({"positions":[]})", owner, std::array{queued, queued});
+    if (!partial || partial->positions.size() != 1 || partial->missingVaultIds.size() != 1 ||
+        partial->missingVaultIds.front() != secondId || partial->nextPageToken != "next" ||
+        !empty || empty->missingVaultIds.size() != 2 ||
+        empty->missingVaultIds.front() != secondId || empty->missingVaultIds.back() != queued.id ||
+        !both || !both->missingVaultIds.empty() || both->positions.size() != 2 ||
+        both->positions.back().grossNetDifference || duplicate ||
+        duplicate.error() != earn::Failure{earn::Error::DuplicateVault} || remote ||
+        remote.error() != earn::Failure{earn::Error::UnsupportedStatus} || invalid ||
+        invalid.error() != earn::Failure{earn::Error::InvalidPolicy}) {
+        return 92;
+    }
+    input.clear();
+    pageBody.clear();
+    secondId.clear();
+    return partial->missingVaultIds.front() == "22222222-2222-4333-8444-555555555555" &&
+                   partial->positions.front().position.vaultId == queued.id &&
+                   partial->positions.front().grossNetDifference == net->grossNetDifference &&
+                   net->position.assetsAfterFee->toDecimal() == "11"
+               ? 0
+               : 93;
+}
+
 int earnings()
 {
     const earn::EarningsPolicy expected{wallet(), policy(), earn::Period::SevenDays, {}, {}};
@@ -764,6 +835,9 @@ int serviceErrors()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "position-observation") {
+        return positionObservation();
+    }
     if (scenario == "service-errors") {
         return serviceErrors();
     }

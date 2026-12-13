@@ -626,6 +626,65 @@ auto decodePositions(
     return result;
 }
 
+namespace {
+
+auto observePosition(Position position) -> std::expected<PositionObservation, Failure>
+{
+    std::optional<core::UInt256> difference;
+    if (position.assetsAfterFee) {
+        const auto checked = position.assets.checkedSubtract(*position.assetsAfterFee);
+        if (!checked) {
+            return std::unexpected{Failure{Error::InconsistentVault}};
+        }
+        difference = *checked;
+    }
+    return PositionObservation{std::move(position), difference};
+}
+
+}
+
+auto decodePositionObservation(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    const VaultPolicy& vault) -> std::expected<PositionObservation, Failure>
+{
+    auto position = decodePosition(status, body, wallet, vault);
+    if (!position) {
+        return std::unexpected{position.error()};
+    }
+    return observePosition(std::move(*position));
+}
+
+auto decodePositionsObservation(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    std::span<const VaultPolicy> vaults) -> std::expected<PositionsObservation, Failure>
+{
+    auto page = decodePositions(status, body, wallet, vaults);
+    if (!page) {
+        return std::unexpected{page.error()};
+    }
+    PositionsObservation result{{}, {}, std::move(page->nextPageToken)};
+    for (const auto& vault : vaults) {
+        if (std::ranges::none_of(page->positions, [&](const Position& position) {
+                return position.vaultId == vault.id;
+            })) {
+            result.missingVaultIds.emplace_back(vault.id);
+        }
+    }
+    result.positions.reserve(page->positions.size());
+    for (auto& position : page->positions) {
+        auto observed = observePosition(std::move(position));
+        if (!observed) {
+            return std::unexpected{observed.error()};
+        }
+        result.positions.push_back(std::move(*observed));
+    }
+    return result;
+}
+
 auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsPolicy& policy)
     -> std::expected<Earnings, Failure>
 {
