@@ -1226,7 +1226,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_basenames_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS order invalid limits provider normalization)
+    foreach(case IN ITEMS order invalid limits provider normalization extended-ascii)
         add_test(NAME identity.basenames.${case} COMMAND onchain_basenames_tests ${case})
     endforeach()
 

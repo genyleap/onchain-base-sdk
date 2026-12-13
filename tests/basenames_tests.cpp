@@ -173,6 +173,62 @@ int run(std::string_view scenario)
             names::normalizeAsciiName(label + "." + label + "." + label + "." + label);
         return maximum && maximum->size() == names::maximumNameSize ? 0 : 18;
     }
+    if (scenario == "extended-ascii") {
+        const auto canonical = names::normalizeExtendedAsciiName("__A-B.$XYZ.Base.ETH");
+        if (!canonical || *canonical != "__a-b.$xyz.base.eth" ||
+            names::normalizeExtendedAsciiName(*canonical) != canonical ||
+            !rejects(*canonical, crypto::Error::InvalidInput)) {
+            return 19;
+        }
+        for (const auto input : {"", "___", "---a", "ab-c", "_$a", "abc$123", "-a-"}) {
+            const auto normalized = names::normalizeExtendedAsciiName(input);
+            Probe provider;
+            if (!normalized || *normalized != input ||
+                !names::nameHashExtendedAscii(input, provider) ||
+                provider.calls != (std::string_view{input}.empty() ? 0 : 2)) {
+                return 20;
+            }
+        }
+        for (const auto input :
+             {"abc__", "_abc_", "xn--abc", "----", ".a", "a.", "a..b", "a b", "a/b", "\xc3\xa9"}) {
+            Probe provider;
+            const auto normalized = names::normalizeExtendedAsciiName(input);
+            const auto hashed = names::nameHashExtendedAscii(input, provider);
+            if (normalized || normalized.error() != crypto::Error::InvalidInput || hashed ||
+                hashed.error() != crypto::Error::InvalidInput || provider.calls != 0) {
+                return 21;
+            }
+        }
+        for (unsigned value{}; value <= 255; ++value) {
+            const std::string input(1, static_cast<char>(value));
+            const auto normalized = names::normalizeExtendedAsciiName(input);
+            const bool upper = value >= 'A' && value <= 'Z';
+            const bool lower = value >= 'a' && value <= 'z';
+            const bool digit = value >= '0' && value <= '9';
+            if (upper || lower || digit || value == '_' || value == '-' || value == '$') {
+                if (!normalized || normalized->size() != 1 ||
+                    normalized->front() != static_cast<char>(upper ? value + 32 : value)) {
+                    return 22;
+                }
+            } else if (normalized || normalized.error() != crypto::Error::InvalidInput) {
+                return 23;
+            }
+        }
+        Probe provider;
+        if (names::nameHashExtendedAscii("A.eth", provider) || provider.calls != 0) {
+            return 24;
+        }
+        const auto oversized = names::normalizeExtendedAsciiName(std::string(64, '_'));
+        if (oversized || oversized.error() != crypto::Error::SizeLimit) {
+            return 25;
+        }
+        provider.failAt = 2;
+        const auto failure = names::nameHashExtendedAscii("a-b.eth", provider);
+        return !failure && failure.error() == crypto::Error::ProviderUnavailable &&
+                       provider.calls == 2
+                   ? 0
+                   : 26;
+    }
     if (scenario == "provider") {
         for (std::size_t index{1}; index <= 4; ++index) {
             Probe provider;

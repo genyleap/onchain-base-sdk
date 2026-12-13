@@ -18,7 +18,12 @@ namespace onchain::identity::basenames {
 
 namespace {
 
-auto validateName(std::string_view name) -> std::expected<void, crypto::Error>
+enum class AsciiProfile {
+    Alphanumeric,
+    Extended
+};
+
+auto validateName(std::string_view name, AsciiProfile profile) -> std::expected<void, crypto::Error>
 {
     if (name.size() > maximumNameSize) {
         return std::unexpected{crypto::Error::SizeLimit};
@@ -32,9 +37,23 @@ auto validateName(std::string_view name) -> std::expected<void, crypto::Error>
         if (label.size() > maximumLabelSize) {
             return std::unexpected{crypto::Error::SizeLimit};
         }
-        if (label.empty() || !std::ranges::all_of(label, [](char character) {
+        if (label.empty()) {
+            return std::unexpected{crypto::Error::InvalidInput};
+        }
+        auto remaining = label;
+        if (profile == AsciiProfile::Extended) {
+            if (label.size() >= 4 && label[2] == '-' && label[3] == '-') {
+                return std::unexpected{crypto::Error::InvalidInput};
+            }
+            while (!remaining.empty() && remaining.front() == '_') {
+                remaining.remove_prefix(1);
+            }
+        }
+        if (!std::ranges::all_of(remaining, [profile](char character) {
                 return (character >= 'a' && character <= 'z') ||
-                       (character >= '0' && character <= '9');
+                       (character >= '0' && character <= '9') ||
+                       (profile == AsciiProfile::Extended &&
+                        (character == '-' || character == '$'));
             })) {
             return std::unexpected{crypto::Error::InvalidInput};
         }
@@ -45,9 +64,8 @@ auto validateName(std::string_view name) -> std::expected<void, crypto::Error>
     }
 }
 
-}
-
-auto normalizeAsciiName(std::string_view name) -> std::expected<std::string, crypto::Error>
+auto normalizeName(std::string_view name, AsciiProfile profile)
+    -> std::expected<std::string, crypto::Error>
 {
     if (name.size() > maximumNameSize) {
         return std::unexpected{crypto::Error::SizeLimit};
@@ -58,16 +76,16 @@ auto normalizeAsciiName(std::string_view name) -> std::expected<std::string, cry
             character = static_cast<char>(character - 'A' + 'a');
         }
     }
-    if (const auto valid = validateName(normalized); !valid) {
+    if (const auto valid = validateName(normalized, profile); !valid) {
         return std::unexpected{valid.error()};
     }
     return normalized;
 }
 
-auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
+auto hashName(std::string_view name, const crypto::KeccakProvider& provider, AsciiProfile profile)
     -> std::expected<core::Hash256, crypto::Error>
 {
-    const auto valid = validateName(name);
+    const auto valid = validateName(name, profile);
     if (!valid) {
         return std::unexpected{valid.error()};
     }
@@ -96,6 +114,30 @@ auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
         name = name.substr(0, separator);
     }
     return node;
+}
+
+}
+
+auto normalizeAsciiName(std::string_view name) -> std::expected<std::string, crypto::Error>
+{
+    return normalizeName(name, AsciiProfile::Alphanumeric);
+}
+
+auto normalizeExtendedAsciiName(std::string_view name) -> std::expected<std::string, crypto::Error>
+{
+    return normalizeName(name, AsciiProfile::Extended);
+}
+
+auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, crypto::Error>
+{
+    return hashName(name, provider, AsciiProfile::Alphanumeric);
+}
+
+auto nameHashExtendedAscii(std::string_view name, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, crypto::Error>
+{
+    return hashName(name, provider, AsciiProfile::Extended);
 }
 
 auto coinType(const core::UInt256& chainId) -> std::expected<core::UInt256, crypto::Error>

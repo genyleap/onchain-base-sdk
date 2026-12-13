@@ -20,7 +20,9 @@ int run(int argc, char** argv)
     if (argc == 4 && std::string_view{argv[1]} == "hash") {
         const auto expected = core::Hash256::fromHex(argv[3]);
         const auto actual = names::nameHash(argv[2], provider);
-        return expected && actual && *expected == *actual ? 0 : 1;
+        const auto extended = names::nameHashExtendedAscii(argv[2], provider);
+        return expected && actual && extended && *expected == *actual && *actual == *extended ? 0
+                                                                                              : 1;
     }
     if (argc == 5 && std::string_view{argv[1]} == "reverse") {
         const auto account = core::Address::fromHex(argv[2]);

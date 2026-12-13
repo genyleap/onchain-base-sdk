@@ -40,6 +40,26 @@ inline constexpr std::size_t maximumLabelSize{63};
 [[nodiscard]] auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
     -> std::expected<core::Hash256, crypto::Error>;
 
+/**
+ * @brief Normalize an opt-in ASCII subset with hyphens, dollars and leading underscores.
+ * @note Same byte limits and root semantics as normalizeAsciiName. Reject a
+ * label with two hyphens in positions three and four or an underscore after
+ * any other character. Only ASCII letters, digits, hyphens, dollars, leading
+ * underscores and dot separators are supported. Not full ENSIP-15 or a
+ * registration policy. Returns owned text; allocation failures may propagate.
+ */
+[[nodiscard]] auto normalizeExtendedAsciiName(std::string_view name)
+    -> std::expected<std::string, crypto::Error>;
+
+/**
+ * @brief Hash a canonical name in the opt-in extended ASCII profile.
+ * @note Does not normalize input; rejects uppercase or invalid labels before
+ * invoking the provider. Same lifetime and failure contract as nameHash.
+ */
+[[nodiscard]] auto nameHashExtendedAscii(
+    std::string_view name,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
+
 /** @brief Map the two supported Base chain IDs to ENSIP-11 coin types; reject other chains. */
 [[nodiscard]] auto coinType(const core::UInt256& chainId)
     -> std::expected<core::UInt256, crypto::Error>;
