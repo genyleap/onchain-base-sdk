@@ -621,7 +621,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
     target_sources(onchain_https
         PUBLIC FILE_SET CXX_MODULES FILES src/transport/https.cppm
         PRIVATE src/transport/https.cpp)
-    target_link_libraries(onchain_https PUBLIC OnchainBaseSdk::Transport
+    target_link_libraries(onchain_https PUBLIC OnchainBaseSdk::Transport OnchainBaseSdk::Http
         PRIVATE Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
     target_compile_options(onchain_https PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
@@ -1206,7 +1206,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_https_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS success limits trust controls lifecycle dns)
+        foreach(case IN ITEMS success limits trust controls lifecycle dns http-status http-rejections http-controls)
             add_test(NAME https.${case} COMMAND onchain_https_tests ${case}
                 "${CMAKE_CURRENT_BINARY_DIR}/https-${case}-ca.pem")
             set_tests_properties(https.${case} PROPERTIES TIMEOUT 15)

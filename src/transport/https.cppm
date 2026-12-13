@@ -8,6 +8,7 @@ module;
 export module onchain.transport.https;
 
 import onchain.transport;
+import onchain.transport.http;
 
 export namespace onchain::transport {
 
@@ -76,6 +77,58 @@ private:
     [[nodiscard]] static auto createImpl(HttpsEndpoint endpoint, bool resolve)
         -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
     explicit HttpsTransport(std::unique_ptr<Impl> impl) noexcept;
+
+    std::unique_ptr<Impl> m_impl;
+};
+
+/** @brief Explicit routing and TLS identity; request owns its origin-form target. */
+struct HttpsOrigin final {
+    std::string address{};
+    std::string hostname{};
+    std::uint16_t port{443};
+    std::string caFile{};
+};
+
+/** @brief Experimental HTTP exchange adapter using the existing HTTPS engine.
+ * @note Same serialization, polling, lifetime, DNS and shutdown contract as
+ * HttpsTransport. Final status and parsed initial header occurrences are
+ * returned, including non-2xx. Provider may group repeated names; no loss of
+ * occurrences or same-name order. Only identity encoding, explicit length
+ * or bodyless framing; no transfer codings, trailers, upgrade or interim
+ * responses. No redirect, retry, proxy, connection reuse or automatic payment.
+ */
+class HttpsHttpTransport final : public http::Transport {
+public:
+    /** @brief Numeric routing address required; validate TLS identity. */
+    [[nodiscard]] static auto create(HttpsOrigin origin)
+        -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+
+    /** @brief Explicitly opt into asynchronous system DNS; address must be empty. */
+    [[nodiscard]] static auto createResolved(HttpsOrigin origin)
+        -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+
+    ~HttpsHttpTransport() override;
+    HttpsHttpTransport(const HttpsHttpTransport&) = delete;
+    HttpsHttpTransport& operator=(const HttpsHttpTransport&) = delete;
+
+    /** @brief Accept at most one operation, with no blocking network I/O. */
+    [[nodiscard]] auto submit(http::Request request, http::Completion completion)
+        -> std::expected<void, Error> override;
+
+    /** @brief Progress I/O and deliver a terminal callback. */
+    void poll() noexcept;
+
+    /** @brief Cancel the accepted exchange, if any. */
+    void cancel() noexcept;
+
+    /** @brief No accepted exchange or draining native lookup remains. */
+    [[nodiscard]] bool idle() const noexcept;
+
+private:
+    struct Impl;
+    [[nodiscard]] static auto createImpl(HttpsOrigin origin, bool resolve)
+        -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+    explicit HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept;
 
     std::unique_ptr<Impl> m_impl;
 };

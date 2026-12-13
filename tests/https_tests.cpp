@@ -15,12 +15,14 @@
 
 import onchain.transport;
 import onchain.transport.https;
+import onchain.transport.http;
 
 namespace {
 
 namespace http = boost::beast::http;
 
 namespace transport = onchain::transport;
+namespace exchange = transport::http;
 
 using transport::Delivery;
 
@@ -57,10 +59,11 @@ struct Observation final {
     }
 };
 
+template <typename Client, typename Observed>
 bool pump(
     Fixture& server,
-    HttpsTransport& client,
-    const Observation& observation,
+    Client& client,
+    const Observed& observation,
     bool untilRead = false)
 {
     const auto end = Clock::now() + std::chrono::seconds{3};
@@ -335,6 +338,140 @@ int dnsTest(const std::filesystem::path& certificate)
                : 56;
 }
 
+struct HttpObservation final {
+    std::size_t calls{};
+    std::optional<exchange::Result> result{};
+
+    auto callback() -> exchange::Completion
+    {
+        return [this](exchange::Result value) noexcept {
+            ++calls;
+            result.emplace(std::move(value));
+        };
+    }
+};
+
+auto origin(const Fixture& fixture) -> transport::HttpsOrigin
+{
+    return {.address = "127.0.0.1", .hostname = "localhost", .port = fixture.port(),
+            .caFile = fixture.publicCertificate.string()};
+}
+
+auto httpRequest(exchange::Method method = exchange::Method::Get, std::stop_token stop = {},
+                 std::size_t limit = 1024)
+{
+    const exchange::FieldView fields[]{{"X-Test", "fixture"}};
+    return exchange::Request::create(
+        method, "/premium?unit=1", fields, method == exchange::Method::Post ? "data" : "",
+        {.deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop,
+         .replyLimit = limit}, Clock::now());
+}
+
+int httpStatusTest(const std::filesystem::path& certificate)
+{
+    for (const auto method : {exchange::Method::Get, exchange::Method::Post}) {
+        HttpObservation observation{};
+        Fixture server{"HTTP/1.1 402 Payment Required\r\nPayment-Required: first\r\n"
+                       "X-Other: value\r\npayment-required: second\r\nContent-Length: 0\r\n\r\n",
+                       certificate};
+        auto client = transport::HttpsHttpTransport::create(origin(server));
+        auto value = httpRequest(method);
+        if (!server.good || !client || !value ||
+            !(*client)->submit(*value, observation.callback()) ||
+            (*client)->submit(*value, observation.callback()) ||
+            !pump(server, **client, observation) || !observation.result ||
+            !*observation.result || observation.calls != 1 || !(*client)->idle()) {
+            return 60;
+        }
+        const auto& response = **observation.result;
+        std::size_t count{};
+        for (const auto& field : response.fields()) {
+            if (field.name == "Payment-Required" || field.name == "payment-required") {
+                if (count >= 2 || field.value != (count == 0 ? "first" : "second")) {
+                    return 61;
+                }
+                ++count;
+            }
+        }
+        const auto& incoming = server.request.get();
+        if (response.status() != 402 || !response.body().empty() || count != 2 ||
+            incoming.method() != (method == exchange::Method::Get ? http::verb::get : http::verb::post) ||
+            incoming.target() != "/premium?unit=1" || incoming["X-Test"] != "fixture" ||
+            incoming.body() != value->body()) {
+            return 62;
+        }
+    }
+    HttpObservation observation{};
+    Fixture server{"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 4\r\n\r\nslow", certificate};
+    auto client = transport::HttpsHttpTransport::create(origin(server));
+    auto value = httpRequest();
+    return server.good && client && value && (*client)->submit(*value, observation.callback()) &&
+                   pump(server, **client, observation) && observation.result &&
+                   *observation.result && (**observation.result).status() == 429 &&
+                   (**observation.result).body() == "slow" ? 0 : 63;
+}
+
+int httpRejectionsTest(const std::filesystem::path& certificate)
+{
+    const std::string_view replies[]{
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nTrailer: Payment-Required\r\nContent-Length: 0\r\n\r\n",
+        "HTTP/1.1 101 Switching Protocols\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 1\r\n\r\nx",
+        "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nx"};
+    for (const auto reply : replies) {
+        HttpObservation observation{};
+        Fixture server{std::string{reply}, certificate};
+        auto client = transport::HttpsHttpTransport::create(origin(server));
+        auto value = httpRequest();
+        if (!server.good || !client || !value ||
+            !(*client)->submit(*value, observation.callback()) ||
+            !pump(server, **client, observation) || observation.calls != 1 ||
+            !observation.result || *observation.result ||
+            observation.result->error().code != Error::InvalidReply || !(*client)->idle()) {
+            return 70;
+        }
+    }
+    HttpObservation observation{};
+    Fixture server{"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nabcde", certificate};
+    auto client = transport::HttpsHttpTransport::create(origin(server));
+    auto value = httpRequest(exchange::Method::Get, {}, 4);
+    return server.good && client && value && (*client)->submit(*value, observation.callback()) &&
+                   pump(server, **client, observation) && observation.result &&
+                   !*observation.result && observation.result->error().code == Error::SizeLimit
+               ? 0 : 71;
+}
+
+int httpControlsTest(const std::filesystem::path& certificate)
+{
+    HttpObservation observation{};
+    Fixture server{"", certificate};
+    auto client = transport::HttpsHttpTransport::create(origin(server));
+    std::stop_source stop{};
+    auto value = httpRequest(exchange::Method::Get, stop.get_token());
+    if (!server.good || !client || !value ||
+        !(*client)->submit(*value, observation.callback()) ||
+        !pump(server, **client, observation, true) || !stop.request_stop() ||
+        !pump(server, **client, observation) || observation.calls != 1 ||
+        !observation.result || *observation.result ||
+        observation.result->error() != transport::Failure{Error::Cancelled, Delivery::Unknown} ||
+        !(*client)->idle()) {
+        return 80;
+    }
+    HttpObservation wrongHost{};
+    Fixture wrongServer{"", certificate};
+    auto route = origin(wrongServer);
+    route.hostname = "wrong.invalid";
+    auto wrong = transport::HttpsHttpTransport::create(route);
+    auto request = httpRequest();
+    return wrongServer.good && wrong && request &&
+                   (*wrong)->submit(*request, wrongHost.callback()) &&
+                   pump(wrongServer, **wrong, wrongHost) && wrongHost.result &&
+                   !*wrongHost.result && wrongHost.result->error() ==
+                       transport::Failure{Error::TlsFailure, Delivery::NotSent} &&
+                   !wrongServer.read ? 0 : 81;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -361,6 +498,15 @@ int main(int argc, char** argv)
     }
     if (test == "dns") {
         return dnsTest(certificate);
+    }
+    if (test == "http-status") {
+        return httpStatusTest(certificate);
+    }
+    if (test == "http-rejections") {
+        return httpRejectionsTest(certificate);
+    }
+    if (test == "http-controls") {
+        return httpControlsTest(certificate);
     }
     return 1;
 }

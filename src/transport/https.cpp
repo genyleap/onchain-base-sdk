@@ -8,6 +8,8 @@ module;
 #include <expected>
 #include <memory>
 #include <optional>
+#include <span>
+#include <variant>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,6 +27,8 @@ module;
 
 module onchain.transport.https;
 
+import onchain.transport.http;
+
 namespace onchain::transport {
 
 namespace {
@@ -35,13 +39,14 @@ namespace ssl = net::ssl;
 
 namespace beast = boost::beast;
 
-namespace http = beast::http;
+namespace wire = beast::http;
 
 using net::ip::tcp;
 
 using boost::system::error_code;
 
-constexpr std::size_t headerLimit{16 * 1024};
+constexpr std::uint32_t headerLimit{16 * 1024};
+constexpr std::uint32_t httpHeaderLimit{32 * 1024};
 
 constexpr std::size_t bufferLimit{64 * 1024};
 
@@ -88,12 +93,25 @@ bool validTarget(std::string_view target)
            });
 }
 
-struct Exchange final {
+struct MessageOperation final {
     Request request;
     Completion completion;
+    std::optional<Result> result{};
+};
+
+struct HttpOperation final {
+    http::Request request;
+    http::Completion completion;
+    std::optional<http::Result> result{};
+};
+
+using Operation = std::variant<MessageOperation, HttpOperation>;
+
+struct Exchange final {
+    Operation operation;
     ssl::stream<tcp::socket> stream;
-    http::request<http::string_body> outgoing;
-    http::response_parser<http::string_body> incoming;
+    wire::request<wire::string_body> outgoing;
+    wire::response_parser<wire::string_body> incoming;
     beast::flat_buffer buffer{bufferLimit};
     Stage stage{Stage::Connect};
     std::array<tcp::endpoint, maximumRoutes> routes{};
@@ -101,31 +119,58 @@ struct Exchange final {
     std::size_t routeIndex{};
     Delivery delivery{Delivery::NotSent};
     bool pending{};
-    std::optional<Result> result{};
+    std::size_t initialFieldCount{};
 
     Exchange(
         net::io_context& io,
         ssl::context& context,
         const HttpsEndpoint& endpoint,
-        Request value,
-        Completion callback)
-        : request(std::move(value)), completion(std::move(callback)), stream(io, context)
+        Operation value)
+        : operation(std::move(value)), stream(io, context)
     {
-        incoming.header_limit(headerLimit);
-        incoming.body_limit(request.options().replyLimit);
+        incoming.header_limit(std::holds_alternative<HttpOperation>(operation)
+                                  ? httpHeaderLimit : headerLimit);
+        incoming.body_limit(options().replyLimit);
         outgoing.version(11);
-        outgoing.method(http::verb::post);
-        outgoing.target(endpoint.target);
+        if (const auto* message = std::get_if<MessageOperation>(&operation)) {
+            outgoing.method(wire::verb::post);
+            outgoing.target(endpoint.target);
+            outgoing.body() = message->request.payload();
+        } else {
+            const auto& request = std::get<HttpOperation>(operation).request;
+            outgoing.method(request.method() == http::Method::Get ? wire::verb::get : wire::verb::post);
+            outgoing.target(request.target());
+            for (const auto& field : request.fields()) {
+                outgoing.insert(field.name, field.value);
+            }
+            outgoing.body() = request.body();
+        }
         auto host = endpoint.hostname;
         if (endpoint.port != 443) {
             host += ":" + std::to_string(endpoint.port);
         }
-        outgoing.set(http::field::host, host);
-        outgoing.set(http::field::content_type, "application/json");
-        outgoing.set(http::field::accept_encoding, "identity");
+        outgoing.set(wire::field::host, host);
+        if (std::holds_alternative<MessageOperation>(operation)) {
+            outgoing.set(wire::field::content_type, "application/json");
+        }
+        outgoing.set(wire::field::accept_encoding, "identity");
         outgoing.keep_alive(false);
-        outgoing.body() = request.payload();
         outgoing.prepare_payload();
+    }
+
+    auto options() const noexcept -> Options
+    {
+        return std::visit([](const auto& value) { return value.request.options(); }, operation);
+    }
+
+    auto check() const noexcept -> std::expected<void, Error>
+    {
+        return std::visit([](const auto& value) { return value.request.check(Clock::now()); }, operation);
+    }
+
+    bool done() const noexcept
+    {
+        return std::visit([](const auto& value) { return value.result.has_value(); }, operation);
     }
 
     void closeSocket() noexcept
@@ -137,8 +182,10 @@ struct Exchange final {
 
     void fail(Error code) noexcept
     {
-        if (!result) {
-            result.emplace(std::unexpected{Failure{code, delivery}});
+        if (!done()) {
+            std::visit([&](auto& value) {
+                value.result.emplace(std::unexpected{Failure{code, delivery}});
+            }, operation);
             stage = Stage::Done;
             closeSocket();
         }
@@ -150,15 +197,39 @@ struct Exchange final {
         try {
             const auto& message = incoming.get();
             const auto status = message.result_int();
-            if (status == 429) {
+            if (auto* value = std::get_if<HttpOperation>(&operation)) {
+                // The provider may group repeated names; never collapse occurrences.
+                std::array<http::FieldView, http::maximumHeaderCount> fields{};
+                std::size_t count{};
+                for (const auto& field : message.base()) {
+                    if (count == fields.size()) {
+                        fail(Error::SizeLimit);
+                        return;
+                    }
+                    const auto name = field.name_string();
+                    const auto text = field.value();
+                    fields[count++] = {.name = {name.data(), name.size()},
+                                       .value = {text.data(), text.size()}};
+                }
+                if (count != initialFieldCount) {
+                    fail(Error::InvalidReply);
+                    return;
+                }
+                value->result.emplace(http::acceptReply(
+                    value->request, static_cast<std::uint16_t>(status),
+                    std::span<const http::FieldView>{fields}.first(count), message.body(), Clock::now()));
+                stage = Stage::Done;
+                closeSocket();
+            } else if (status == 429) {
                 fail(Error::RateLimited);
             } else if (status < 200 || status >= 300) {
                 fail(Error::RemoteRejected);
-            } else if (const auto encoding = message[http::field::content_encoding];
+            } else if (const auto encoding = message[wire::field::content_encoding];
                        !encoding.empty() && encoding != "identity") {
                 fail(Error::InvalidReply);
             } else {
-                result.emplace(acceptReply(request, message.body(), Clock::now()));
+                auto& value = std::get<MessageOperation>(operation);
+                value.result.emplace(acceptReply(value.request, message.body(), Clock::now()));
                 stage = Stage::Done;
                 closeSocket();
             }
@@ -170,17 +241,17 @@ struct Exchange final {
     void advance(const error_code& error, Stage next, Error code) noexcept
     {
         pending = false;
-        if (result) {
+        if (done()) {
             return;
         }
         if (error) {
             fail(
-                error == http::error::body_limit || error == http::error::header_limit
+                error == wire::error::body_limit || error == wire::error::header_limit
                     ? Error::SizeLimit
                     : code);
             return;
         }
-        if (const auto valid = request.check(Clock::now()); !valid) {
+        if (const auto valid = check(); !valid) {
             if ((next == Stage::Body || next == Stage::Done) && incoming.is_done()) {
                 delivery = Delivery::ReplyReceived;
             }
@@ -188,6 +259,32 @@ struct Exchange final {
             return;
         }
         if (next == Stage::Body) {
+            if (std::holds_alternative<HttpOperation>(operation)) {
+                const auto& message = incoming.get();
+                const auto status = message.result_int();
+                // Initial profile uses explicit content length or bodyless status only.
+                // No transfer codings, trailers, informational responses or upgrade.
+                if (status < 200 || status > 599 ||
+                    message.base().count(wire::field::transfer_encoding) != 0 ||
+                    message.base().count(wire::field::trailer) != 0 ||
+                    message.base().count(wire::field::upgrade) != 0 ||
+                    message.base().count(wire::field::content_encoding) > 1 ||
+                    (message.base().count(wire::field::content_encoding) == 1 &&
+                     message[wire::field::content_encoding] != "identity")) {
+                    if (incoming.is_done()) {
+                        delivery = Delivery::ReplyReceived;
+                    }
+                    fail(Error::InvalidReply);
+                    return;
+                }
+                for (const auto& field : message.base()) {
+                    (void)field;
+                    if (++initialFieldCount > http::maximumHeaderCount) {
+                        fail(Error::SizeLimit);
+                        return;
+                    }
+                }
+            }
             // Never accept an EOF-delimited response; require authenticated complete framing.
             if (incoming.need_eof()) {
                 fail(Error::InvalidReply);
@@ -217,7 +314,7 @@ struct Exchange final {
         case Stage::Connect:
             stream.next_layer().async_connect(
                 routes[routeIndex], [this](error_code error) noexcept {
-                    if (error && !result && request.check(Clock::now()) &&
+                    if (error && !done() && check() &&
                         routeIndex + 1 < routeCount) {
                         closeSocket();
                         ++routeIndex;
@@ -234,18 +331,18 @@ struct Exchange final {
             break;
         case Stage::Write:
             delivery = Delivery::Unknown;
-            http::async_write(stream, outgoing, [this](error_code error, std::size_t) noexcept {
+            wire::async_write(stream, outgoing, [this](error_code error, std::size_t) noexcept {
                 advance(error, Stage::Header, Error::IoFailure);
             });
             break;
         case Stage::Header:
-            http::async_read_header(
+            wire::async_read_header(
                 stream, buffer, incoming, [this](error_code error, std::size_t) noexcept {
                     advance(error, Stage::Body, Error::InvalidReply);
                 });
             break;
         case Stage::Body:
-            http::async_read(
+            wire::async_read(
                 stream, buffer, incoming, [this](error_code error, std::size_t) noexcept {
                     advance(error, Stage::Done, Error::InvalidReply);
                 });
@@ -259,7 +356,9 @@ struct Exchange final {
 
 }
 
-struct HttpsTransport::Impl final {
+namespace {
+
+struct Engine {
     HttpsEndpoint endpoint;
     std::optional<tcp::endpoint> destination;
     net::io_context io{};
@@ -269,7 +368,7 @@ struct HttpsTransport::Impl final {
     bool resolving{};
     bool closing{};
 
-    Impl(HttpsEndpoint value, std::optional<tcp::endpoint> route)
+    Engine(HttpsEndpoint value, std::optional<tcp::endpoint> route)
         : endpoint(std::move(value)), destination(route)
     {
         if (!destination) {
@@ -289,10 +388,10 @@ struct HttpsTransport::Impl final {
             tcp::resolver::numeric_service,
             [this](error_code error, tcp::resolver::results_type results) noexcept {
                 resolving = false;
-                if (!exchange || exchange->result) {
+                if (!exchange || exchange->done()) {
                     return;
                 }
-                if (const auto valid = exchange->request.check(Clock::now()); !valid) {
+                if (const auto valid = exchange->check(); !valid) {
                     exchange->fail(valid.error());
                     return;
                 }
@@ -325,39 +424,27 @@ struct HttpsTransport::Impl final {
             resolver.reset();
         }
     }
-};
 
-HttpsTransport::HttpsTransport(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl))
-{
-}
+    auto submit(Operation value) -> std::expected<void, Error>;
 
-HttpsTransport::~HttpsTransport()
-{
-    // The contract requires the owner to drain accepted work before destruction.
-    // Close and drain any outstanding native handler before releasing its buffers.
-    m_impl->closing = true;
-    if (m_impl->exchange) {
-        cancel();
-        while (m_impl->exchange) {
-            poll();
+    void poll() noexcept;
+    void cancel() noexcept;
+    bool idle() const noexcept;
+    void close() noexcept
+    {
+        closing = true;
+        if (exchange) {
+            cancel();
+            while (exchange) {
+                poll();
+            }
         }
     }
-}
+};
 
-auto HttpsTransport::create(HttpsEndpoint endpoint)
-    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
-{
-    return createImpl(std::move(endpoint), false);
-}
-
-auto HttpsTransport::createResolved(HttpsEndpoint endpoint)
-    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
-{
-    return createImpl(std::move(endpoint), true);
-}
-
-auto HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
-    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+template <typename Impl>
+auto makeEngine(HttpsEndpoint endpoint, bool resolve)
+    -> std::expected<std::unique_ptr<Impl>, HttpsError>
 {
     if (endpoint.address.empty() != resolve || endpoint.address.size() > 64 ||
         endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||
@@ -390,88 +477,183 @@ auto HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
     if (error) {
         return std::unexpected{HttpsError::TrustConfiguration};
     }
-    return std::unique_ptr<HttpsTransport>(new HttpsTransport(std::move(impl)));
+    return impl;
 }
 
-auto HttpsTransport::submit(Request request, Completion completion) -> std::expected<void, Error>
+auto Engine::submit(Operation value) -> std::expected<void, Error>
 {
-    if (!completion) {
-        return std::unexpected{Error::InvalidCompletion};
-    }
-    if (const auto valid = request.check(Clock::now()); !valid) {
+    const auto valid = std::visit([](const auto& pending) -> std::expected<void, Error> {
+        if (!pending.completion) {
+            return std::unexpected{Error::InvalidCompletion};
+        }
+        return pending.request.check(Clock::now());
+    }, value);
+    if (!valid) {
         return std::unexpected{valid.error()};
     }
-    if (m_impl->closing || m_impl->exchange || m_impl->resolving) {
+    if (closing || exchange || resolving) {
         return std::unexpected{Error::Unavailable};
     }
-    auto exchange = std::make_unique<Exchange>(
-        m_impl->io, m_impl->context, m_impl->endpoint, std::move(request), std::move(completion));
-    auto* handle = exchange->stream.native_handle();
-    const auto* host = m_impl->endpoint.hostname.c_str();
+    auto next = std::make_unique<Exchange>(io, context, endpoint, std::move(value));
+    auto* handle = next->stream.native_handle();
+    const auto* host = endpoint.hostname.c_str();
     SSL_set_hostflags(handle, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
     if (SSL_set_tlsext_host_name(handle, host) != 1 || SSL_set1_host(handle, host) != 1) {
         return std::unexpected{Error::TlsFailure};
     }
-    if (m_impl->destination) {
-        exchange->routes[0] = *m_impl->destination;
-        exchange->routeCount = 1;
+    if (destination) {
+        next->routes[0] = *destination;
+        next->routeCount = 1;
     } else {
-        exchange->stage = Stage::Resolve;
+        next->stage = Stage::Resolve;
     }
-    m_impl->exchange = std::move(exchange);
+    exchange = std::move(next);
     return {};
 }
 
-void HttpsTransport::poll() noexcept
+void Engine::poll() noexcept
 {
-    if (!m_impl->exchange) {
-        if (m_impl->resolving) {
-            m_impl->io.restart();
-            m_impl->io.poll();
+    if (!exchange) {
+        if (resolving) {
+            io.restart();
+            io.poll();
         }
         return;
     }
-    auto& exchange = *m_impl->exchange;
-    if (const auto valid = exchange.request.check(Clock::now()); !valid) {
-        exchange.fail(valid.error());
-        m_impl->cancelResolve();
+    auto& active = *exchange;
+    if (const auto valid = active.check(); !valid) {
+        active.fail(valid.error());
+        cancelResolve();
     }
-    if (!exchange.result && !exchange.pending && !m_impl->resolving) {
+    if (!active.done() && !active.pending && !resolving) {
         try {
-            if (exchange.stage == Stage::Resolve) {
-                m_impl->startResolve();
+            if (active.stage == Stage::Resolve) {
+                startResolve();
             } else {
-                exchange.start();
+                active.start();
             }
         } catch (...) {
-            exchange.pending = false;
-            m_impl->resolving = false;
-            exchange.fail(Error::IoFailure);
+            active.pending = false;
+            resolving = false;
+            active.fail(Error::IoFailure);
         }
     }
-
-    m_impl->io.restart();
-    m_impl->io.poll();
-    if (exchange.result && !exchange.pending) {
-        auto completed = std::move(m_impl->exchange);
-        auto callback = std::move(completed->completion);
-        auto result = std::move(*completed->result);
+    io.restart();
+    io.poll();
+    if (active.done() && !active.pending) {
+        auto completed = std::move(exchange);
+        auto operation = std::move(completed->operation);
         completed.reset();
-        callback(std::move(result));
+        std::visit([](auto& value) {
+            value.completion(std::move(*value.result));
+        }, operation);
     }
 }
 
-void HttpsTransport::cancel() noexcept
+void Engine::cancel() noexcept
 {
-    if (m_impl->exchange) {
-        m_impl->exchange->fail(Error::Cancelled);
-        m_impl->cancelResolve();
+    if (exchange) {
+        exchange->fail(Error::Cancelled);
+        cancelResolve();
     }
 }
 
-bool HttpsTransport::idle() const noexcept
+bool Engine::idle() const noexcept
 {
-    return !m_impl->exchange && !m_impl->resolving;
+    return !exchange && !resolving;
 }
+
+}
+
+struct HttpsTransport::Impl final : Engine {
+    using Engine::Engine;
+};
+
+struct HttpsHttpTransport::Impl final : Engine {
+    using Engine::Engine;
+};
+
+HttpsTransport::HttpsTransport(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl))
+{
+}
+
+HttpsTransport::~HttpsTransport()
+{
+    m_impl->close();
+}
+
+auto HttpsTransport::create(HttpsEndpoint endpoint)
+    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+{
+    return createImpl(std::move(endpoint), false);
+}
+
+auto HttpsTransport::createResolved(HttpsEndpoint endpoint)
+    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+{
+    return createImpl(std::move(endpoint), true);
+}
+
+auto HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
+    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+{
+    auto impl = makeEngine<Impl>(std::move(endpoint), resolve);
+    if (!impl) {
+        return std::unexpected{impl.error()};
+    }
+    return std::unique_ptr<HttpsTransport>(new HttpsTransport(std::move(*impl)));
+}
+
+auto HttpsTransport::submit(Request request, Completion completion) -> std::expected<void, Error>
+{
+    return m_impl->submit(MessageOperation{std::move(request), std::move(completion)});
+}
+
+void HttpsTransport::poll() noexcept { m_impl->poll(); }
+void HttpsTransport::cancel() noexcept { m_impl->cancel(); }
+bool HttpsTransport::idle() const noexcept { return m_impl->idle(); }
+
+HttpsHttpTransport::HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl))
+{
+}
+
+HttpsHttpTransport::~HttpsHttpTransport()
+{
+    m_impl->close();
+}
+
+auto HttpsHttpTransport::create(HttpsOrigin origin)
+    -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
+{
+    return createImpl(std::move(origin), false);
+}
+
+auto HttpsHttpTransport::createResolved(HttpsOrigin origin)
+    -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
+{
+    return createImpl(std::move(origin), true);
+}
+
+auto HttpsHttpTransport::createImpl(HttpsOrigin origin, bool resolve)
+    -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
+{
+    auto impl = makeEngine<Impl>(
+        {.address = std::move(origin.address), .hostname = std::move(origin.hostname),
+         .target = "/", .port = origin.port, .caFile = std::move(origin.caFile)}, resolve);
+    if (!impl) {
+        return std::unexpected{impl.error()};
+    }
+    return std::unique_ptr<HttpsHttpTransport>(new HttpsHttpTransport(std::move(*impl)));
+}
+
+auto HttpsHttpTransport::submit(http::Request request, http::Completion completion)
+    -> std::expected<void, Error>
+{
+    return m_impl->submit(HttpOperation{std::move(request), std::move(completion)});
+}
+
+void HttpsHttpTransport::poll() noexcept { m_impl->poll(); }
+void HttpsHttpTransport::cancel() noexcept { m_impl->cancel(); }
+bool HttpsHttpTransport::idle() const noexcept { return m_impl->idle(); }
 
 }

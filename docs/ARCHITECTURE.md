@@ -89,10 +89,15 @@ The provider-neutral `onchain.transport.http` module adds an independent owning
 HTTP request/response and asynchronous exchange contract using existing transport
 controls and delivery evidence. It retains final status and separate header
 occurrences, including non-2xx responses, with no network provider dependency.
-The existing body-only RPC Transport and HTTPS adapter remain unchanged.
+The existing body-only RPC Transport and HttpsTransport public contract retain
+RPC status mapping. The optional Https component now also exports
+`HttpsHttpTransport`, which shares the private TLS/routing/I/O engine and returns
+the owning Http response. The HTTP adapter permits explicit-length or bodyless
+final responses only; parsed repeated field occurrences are retained, but
+provider grouping can change order across different names.
 The typed response overload preserves all initial field occurrences and delegates
 to the original borrowed-header decoder, never interpreting the body as a challenge.
-See ADR-0074 through ADR-0078.
+See ADR-0074 through ADR-0079.
 
 ## P09 framework-neutral external signer boundary
 
