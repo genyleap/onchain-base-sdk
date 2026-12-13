@@ -31,6 +31,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.payment.x402.digest | onchain::payment::x402::digest | OnchainBaseSdk::X402Digest |
+| onchain.payment.x402.approval | onchain::payment::x402::approval | OnchainBaseSdk::X402Approval |
 | onchain.encoding.json (opt-in) | onchain::encoding::json | OnchainBaseSdk::Json |
 | onchain.payment.x402.json (opt-in) | onchain::payment::x402::json | OnchainBaseSdk::X402Json |
 | onchain.payment.x402.http (opt-in) | onchain::payment::x402::http | OnchainBaseSdk::X402Http |
@@ -246,3 +247,7 @@ Import `onchain.payment.x402.authorization`, link `OnchainBaseSdk::X402Authoriza
 ### Passive authorization digest
 
 Import `onchain.payment.x402.digest` and link `OnchainBaseSdk::X402Digest`. `digest::derive(prepared, provider)` borrows an immutable PreparedAuthorization and explicitly selected synchronous Ethereum KeccakProvider. Returns domain separator, TransferWithAuthorization struct hash and EIP-712 digest, or the original crypto error. Fixed-size canonical 32-byte words and 66-byte final preimage; no generic typed-data parser or alternate domain schema. The resource URL and local policy are not included in the EIP-3009 signed message; any later approval must independently bind those values to the exact capture. Derivation does not recheck current time, policy, nonce freshness, deployed token domain or signer ownership. No signature, key custody, signing callback, network or payment. See ADR-0082.
+
+### Explicit local authorization review and approval
+
+Import `onchain.payment.x402.approval`; link `OnchainBaseSdk::X402Approval`. `Review::capture` revalidates the prepared snapshot and independent policy, checks the caller-attested block/asset/payer/nonce/domain observation and its freshness, derives the digest, and compares the observed domain separator. The immutable review retains the exact snapshot (including resource), digest, observation and limits. `ApprovedAuthorization::approve` requires explicit `Decision::Approve` on that review; `checkCurrent` requires the identical observation and policy limits, revalidates all requirement and time constraints and rejects caller time earlier than review or approval. Any changed observation or policy requires a fresh review. Time is caller supplied; no stateful tracking of successive checks. No independent chain observation, UI authentication, signer, signature, replay protection or payment. See ADR-0083.
