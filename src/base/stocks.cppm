@@ -58,7 +58,10 @@ enum class Error {
     DuplicateContract,
     DuplicateChain,
     InvalidPolicy,
-    ChainNotFound
+    ChainNotFound,
+    TokenMismatch,
+    DuplicateTicker,
+    DuplicateDocument
 };
 
 using Failure = std::variant<Error, encoding::json::Error>;
@@ -116,6 +119,65 @@ struct TotalSupply final {
     std::uint16_t status,
     std::string_view body,
     const TokenPolicy& policy) -> std::expected<TotalSupply, Failure>;
+
+/** @brief Independently selected contract and case-insensitive ticker. */
+struct MetadataPolicy final {
+    TokenPolicy token;
+    std::string_view ticker;
+};
+
+/** @brief Owned reference text; a prospectus link does not establish availability. */
+struct Metadata final {
+    TokenPolicy token;
+    std::string symbol;
+    std::string name;
+    std::optional<std::string> description;
+    std::optional<std::string> image;
+    std::optional<std::string> prospectusUrl;
+    std::optional<std::string> adgmIsin;
+};
+
+/**
+ * @brief Match the reported address and ticker against independent policy.
+ * @note Links are restricted to the documented stable API routes. No redirect
+ * is followed and no network, document authenticity or eligibility is implied.
+ */
+[[nodiscard]] auto decodeMetadata(
+    std::uint16_t status,
+    std::string_view body,
+    const MetadataPolicy& policy) -> std::expected<Metadata, Failure>;
+
+enum class DocumentType {
+    Primary,
+    Supplementary
+};
+
+/** @brief Passive cached document reference, not authenticated PDF contents. */
+struct ProspectusDocument final {
+    DocumentType type;
+    std::string approvalDate;
+    std::string url;
+};
+
+struct ProspectusEntry final {
+    std::string ticker;
+    std::optional<std::string> isin;
+    std::vector<ProspectusDocument> documents;
+};
+
+/** @brief Reported cache contents; an empty cache is not evidence of ineligibility. */
+struct Prospectuses final {
+    std::vector<ProspectusEntry> entries;
+};
+
+/**
+ * @brief Decode the bounded cached prospectus list.
+ * @note Local profile accepts uppercase ASCII tickers, Gregorian dates,
+ * and simple HTTPS PDF paths under the documented ADGM prospectus directory.
+ * No downloading, following redirects, trust decision or legal verification.
+ */
+[[nodiscard]] auto decodeProspectuses(std::uint16_t status, std::string_view body)
+    -> std::expected<Prospectuses, Failure>;
 
 /**
  * @brief Decode a caller-associated HTTP response from the official catalog.

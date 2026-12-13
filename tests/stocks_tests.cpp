@@ -182,8 +182,123 @@ int supply()
                : 20;
 }
 
+int metadata()
+{
+    constexpr std::string_view input{
+        R"({"contract_address":"0x00000000000000000000000000000000000000AB","symbol":"BRK.Bc","name":"Fixture Equity","description":"Fixture description","image":"https://api.coinbase.com/v1/tokenized-stocks/images/BRK.BC.png","prospectus_url":"https://api.coinbase.com/v1/tokenized-stocks/prospectus/BRK.Bc.pdf","adgm_isin":"AE0000000002"})"};
+    const stocks::MetadataPolicy expected{tokenPolicy(), "brk.bc"};
+    auto owned = std::string{input};
+    const auto result = stocks::decodeMetadata(200, owned, expected);
+    owned.clear();
+    if (!result || result->token.contract != expected.token.contract ||
+        result->symbol != "BRK.Bc" || result->name != "Fixture Equity" || !result->description ||
+        *result->description != "Fixture description" || !result->image || !result->prospectusUrl ||
+        !result->adgmIsin || *result->adgmIsin != "AE0000000002") {
+        return 21;
+    }
+    const auto minimal = stocks::decodeMetadata(
+        200,
+        R"({"contract_address":"0x00000000000000000000000000000000000000ab","symbol":"BRK.BC","name":"Fixture"})",
+        expected);
+    if (!minimal || minimal->image || minimal->prospectusUrl || minimal->description ||
+        minimal->adgmIsin) {
+        return 22;
+    }
+    const auto bad = [&](std::string_view data, stocks::Error error) {
+        const auto decoded = stocks::decodeMetadata(200, data, expected);
+        return !decoded && decoded.error() == stocks::Failure{error};
+    };
+    auto invalid = expected;
+    invalid.ticker = "../BRK.BC";
+    const auto badPolicy = stocks::decodeMetadata(200, input, invalid);
+    return bad(changed(input, "00AB", "00AC"), stocks::Error::TokenMismatch) &&
+                   bad(changed(input, R"("symbol":"BRK.Bc")", R"("symbol":"OTHERc")"),
+                       stocks::Error::TokenMismatch) &&
+                   bad(changed(input, "images/BRK.BC.png", "images/OTHER.png"),
+                       stocks::Error::InvalidSchema) &&
+                   bad(changed(input, "api.coinbase.com", "api.coinbase.com.invalid"),
+                       stocks::Error::InvalidSchema) &&
+                   bad(changed(input, "BRK.Bc.pdf", "BRK.Bc.pdf?extra=1"),
+                       stocks::Error::InvalidSchema) &&
+                   bad(changed(input, "AE0000000002", "invalid"), stocks::Error::InvalidSchema) &&
+                   !badPolicy && badPolicy.error() == stocks::Failure{stocks::Error::InvalidPolicy}
+               ? 0
+               : 23;
+}
+
+int prospectuses()
+{
+    constexpr std::string_view entry{
+        R"({"ticker":"BRK.BC","isin":"US0000000001","documents":[{"type":"primary","approval_date":"2024-02-29","url":"https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf"},{"type":"supplementary","approval_date":"2024-03-01","url":"https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-supplement.pdf"}]})"};
+    auto data = list("prospectuses", entry);
+    const auto result = stocks::decodeProspectuses(200, data);
+    data.clear();
+    if (!result || result->entries.size() != 1 || result->entries.front().ticker != "BRK.BC" ||
+        !result->entries.front().isin || *result->entries.front().isin != "US0000000001" ||
+        result->entries.front().documents.size() != 2 ||
+        result->entries.front().documents.front().type != stocks::DocumentType::Primary ||
+        result->entries.front().documents.front().approvalDate != "2024-02-29" ||
+        result->entries.front().documents.back().type != stocks::DocumentType::Supplementary) {
+        return 24;
+    }
+    const auto empty = stocks::decodeProspectuses(200, "{}");
+    const auto explicitEmpty = stocks::decodeProspectuses(200, list("prospectuses", ""));
+    const auto absentIsin = stocks::decodeProspectuses(
+        200, list("prospectuses", changed(entry, R"(,"isin":"US0000000001")", "")));
+    if (!empty || !empty->entries.empty() || !explicitEmpty || !explicitEmpty->entries.empty() ||
+        !absentIsin || absentIsin->entries.front().isin) {
+        return 25;
+    }
+    const auto bad = [&](std::string_view data, stocks::Error error) {
+        const auto decoded = stocks::decodeProspectuses(200, data);
+        return !decoded && decoded.error() == stocks::Failure{error};
+    };
+    for (
+        const auto url :
+        {"https://www.adgm.com.invalid/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
+         "http://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
+         "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/../fixture-primary.pdf",
+         "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/%2e%2e/fixture-primary.pdf",
+         "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf?download=1"}) {
+        if (!bad(
+                list(
+                    "prospectuses",
+                    changed(
+                        entry,
+                        "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
+                        url)),
+                stocks::Error::InvalidSchema)) {
+            return 26;
+        }
+    }
+    return bad(list("prospectuses", changed(entry, "2024-02-29", "2025-02-29")),
+               stocks::Error::InvalidSchema) &&
+                   bad(list(
+                           "prospectuses",
+                           changed(entry, R"("type":"primary")", R"("type":"other")")),
+                       stocks::Error::InvalidSchema) &&
+                   bad(list("prospectuses", changed(entry, "BRK.BC", "brk.bc")),
+                       stocks::Error::InvalidSchema) &&
+                   bad(list("prospectuses", std::string{entry} + "," + std::string{entry}),
+                       stocks::Error::DuplicateTicker) &&
+                   bad(list(
+                           "prospectuses",
+                           changed(entry, "fixture-supplement.pdf", "fixture-primary.pdf")),
+                       stocks::Error::DuplicateDocument) &&
+                   bad(R"({"prospectuses":[{"ticker":"BRK.BC","documents":[]}]})",
+                       stocks::Error::InvalidSchema)
+               ? 0
+               : 27;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "metadata") {
+        return metadata();
+    }
+    if (scenario == "prospectuses") {
+        return prospectuses();
+    }
     if (scenario == "protocol") {
         return protocol();
     }

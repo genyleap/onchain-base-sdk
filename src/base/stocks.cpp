@@ -219,6 +219,189 @@ bool validTokenPolicy(const TokenPolicy& policy)
            policy.contract != core::Address{core::Address::Bytes{}};
 }
 
+char upperAscii(char c)
+{
+    return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+}
+
+bool validTicker(std::string_view ticker)
+{
+    const auto alnum = [](char c) {
+        return (c >= '0' && c <= '9') || (upperAscii(c) >= 'A' && upperAscii(c) <= 'Z');
+    };
+    return !ticker.empty() && ticker.size() <= 32 && alnum(ticker.front()) &&
+           alnum(ticker.back()) && ticker.find("..") == std::string_view::npos &&
+           std::ranges::all_of(ticker, [&](char c) {
+               return alnum(c) || c == '.' || c == '-';
+           });
+}
+
+bool equalTicker(std::string_view left, std::string_view right)
+{
+    return std::ranges::equal(left, right, [](char a, char b) {
+        return upperAscii(a) == upperAscii(b);
+    });
+}
+
+bool stableLink(
+    std::string_view url,
+    std::string_view route,
+    std::string_view ticker,
+    std::string_view suffix)
+{
+    if (!url.starts_with(catalogUrl)) {
+        return false;
+    }
+    url.remove_prefix(catalogUrl.size());
+    if (!url.starts_with(route)) {
+        return false;
+    }
+    url.remove_prefix(route.size());
+    return equalTicker(url, ticker) ||
+           (url.ends_with(suffix) &&
+            equalTicker(url.substr(0, url.size() - suffix.size()), ticker));
+}
+
+bool documentPath(std::string_view url)
+{
+    constexpr std::string_view prefix{
+        "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/"};
+    if (url.size() > 2048 || !url.starts_with(prefix) || !url.ends_with(".pdf")) {
+        return false;
+    }
+    url.remove_prefix(prefix.size());
+    while (!url.empty()) {
+        const auto slash = url.find('/');
+        const auto segment = url.substr(0, slash);
+        if (segment.empty() || segment == "." || segment == ".." ||
+            !std::ranges::all_of(segment, [](char c) {
+                return (c >= '0' && c <= '9') || (upperAscii(c) >= 'A' && upperAscii(c) <= 'Z') ||
+                       c == '-' || c == '_' || c == '.';
+            })) {
+            return false;
+        }
+        if (slash == std::string_view::npos) {
+            return segment.size() > 4;
+        }
+        url.remove_prefix(slash + 1);
+    }
+    return false;
+}
+
+bool approvalDate(std::string_view date)
+{
+    return date.size() == 10 && timestamp(std::string{date} + "T00:00:00Z");
+}
+
+}
+
+auto decodeMetadata(std::uint16_t status, std::string_view body, const MetadataPolicy& policy)
+    -> std::expected<Metadata, Failure>
+{
+    if (!validTokenPolicy(policy.token) || !validTicker(policy.ticker)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    const auto contract = addressOf(*root, "contract_address");
+    const auto* symbol = fieldOf(*root, "symbol", json::Kind::String);
+    const auto* name = fieldOf(*root, "name", json::Kind::String);
+    if (!contract || !symbol || !validTicker(symbol->text) || !name ||
+        !printable(name->text, 160)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (*contract != policy.token.contract || !equalTicker(symbol->text, policy.ticker)) {
+        return std::unexpected{Failure{Error::TokenMismatch}};
+    }
+    Metadata result{policy.token, symbol->text, name->text, {}, {}, {}, {}};
+    if (!optionalString(
+            *root,
+            "description",
+            result.description,
+            [](std::string_view value) {
+                return printable(value, 4096);
+            }) ||
+        !optionalString(*root, "adgm_isin", result.adgmIsin, isinSyntax) ||
+        !optionalString(
+            *root,
+            "image",
+            result.image,
+            [&](std::string_view value) {
+                return stableLink(value, "/images/", policy.ticker, ".png");
+            }) ||
+        !optionalString(*root, "prospectus_url", result.prospectusUrl, [&](std::string_view value) {
+            return stableLink(value, "/prospectus/", policy.ticker, ".pdf");
+        })) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    return result;
+}
+
+auto decodeProspectuses(std::uint16_t status, std::string_view body)
+    -> std::expected<Prospectuses, Failure>
+{
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    const auto* rows = fieldOf(*root, "prospectuses", json::Kind::Array);
+    Prospectuses result{};
+    if (!rows) {
+        if (root->kind == json::Kind::Object && root->children.empty()) {
+            return result;
+        }
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (rows->children.size() > 256) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    for (const auto& row : rows->children) {
+        const auto* ticker = fieldOf(row, "ticker", json::Kind::String);
+        const auto* documents = fieldOf(row, "documents", json::Kind::Array);
+        if (!ticker || !validTicker(ticker->text) ||
+            !std::ranges::all_of(
+                ticker->text,
+                [](char c) {
+                    return c == upperAscii(c);
+                }) ||
+            !documents || documents->children.empty()) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if (documents->children.size() > 32) {
+            return std::unexpected{Failure{Error::SizeLimit}};
+        }
+        if (std::ranges::any_of(result.entries, [&](const ProspectusEntry& entry) {
+                return entry.ticker == ticker->text;
+            })) {
+            return std::unexpected{Failure{Error::DuplicateTicker}};
+        }
+        ProspectusEntry entry{ticker->text, {}, {}};
+        if (!optionalString(row, "isin", entry.isin, isinSyntax)) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        for (const auto& document : documents->children) {
+            const auto* type = fieldOf(document, "type", json::Kind::String);
+            const auto* date = fieldOf(document, "approval_date", json::Kind::String);
+            const auto* url = fieldOf(document, "url", json::Kind::String);
+            if (!type || (type->text != "primary" && type->text != "supplementary") || !date ||
+                !approvalDate(date->text) || !url || !documentPath(url->text)) {
+                return std::unexpected{Failure{Error::InvalidSchema}};
+            }
+            if (std::ranges::any_of(entry.documents, [&](const ProspectusDocument& prior) {
+                    return prior.url == url->text;
+                })) {
+                return std::unexpected{Failure{Error::DuplicateDocument}};
+            }
+            entry.documents.push_back(
+                {type->text == "primary" ? DocumentType::Primary : DocumentType::Supplementary,
+                 date->text,
+                 url->text});
+        }
+        result.entries.push_back(std::move(entry));
+    }
+    return result;
 }
 
 auto decodeProtocolContracts(
