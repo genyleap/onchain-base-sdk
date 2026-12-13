@@ -283,4 +283,74 @@ struct VaultObservation final {
 [[nodiscard]] auto decodeCatalog(std::uint16_t status, std::string_view body)
     -> std::expected<Catalog, Failure>;
 
+/** @brief Typed observation from one caller-associated Earn GET response. */
+using ReadResult =
+    std::variant<Catalog, VaultObservation, Positions, Position, Earnings, Redemption>;
+
+/**
+ * @brief Owning passive GET plan for the fixed Base HTTPS origin.
+ * @note No credentials, network dispatch, pagination traversal or financial effects.
+ * Caller authenticates origin and associates the actual response. Wallet targets
+ * are sensitive; avoid logging. Moved-from plans are only for destruction or assignment.
+ */
+class ReadRequest final {
+public:
+    static constexpr std::string_view origin{"https://api.base.org"};
+
+    [[nodiscard]] static auto catalog() -> ReadRequest;
+    [[nodiscard]] static auto vault(const VaultPolicy& policy)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto positions(
+        const core::Address& wallet,
+        std::span<const VaultPolicy> vaults) -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto position(const core::Address& wallet, const VaultPolicy& vault)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto earnings(const EarningsPolicy& policy)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto redemption(const RedemptionPolicy& policy)
+        -> std::expected<ReadRequest, Failure>;
+
+    /** @brief Borrow the origin-form GET target until the plan is moved, assigned or destroyed. */
+    [[nodiscard]] auto target() const& noexcept -> std::string_view;
+    auto target() const&& -> std::string_view = delete;
+
+    /** @brief Select the existing decoder and owned expectations; not transport authentication. */
+    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view body) const
+        -> std::expected<ReadResult, Failure>;
+
+private:
+    enum class Kind {
+        Catalog,
+        Vault,
+        Positions,
+        Position,
+        Earnings,
+        Redemption
+    };
+
+    struct OwnedVault final {
+        std::string id;
+        Provider provider;
+        core::Address vault;
+        core::Address asset;
+        core::Address share;
+        std::uint8_t assetDecimals;
+        std::uint8_t shareDecimals;
+
+        explicit OwnedVault(const VaultPolicy& policy);
+        [[nodiscard]] auto view() const -> VaultPolicy;
+    };
+
+    ReadRequest(Kind kind, std::string target);
+
+    Kind m_kind;
+    std::string m_target;
+    std::optional<core::Address> m_wallet;
+    std::vector<OwnedVault> m_vaults;
+    Period m_period{Period::Lifetime};
+    std::optional<std::string> m_start;
+    std::optional<std::string> m_end;
+    std::string m_claimDate;
+};
+
 }

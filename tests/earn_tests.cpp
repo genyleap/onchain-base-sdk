@@ -438,8 +438,93 @@ int incentives()
     return !wrong && wrong.error() == earn::Failure{earn::Error::InconsistentVault} ? 0 : 36;
 }
 
+int requestPlan()
+{
+    using earn::ReadRequest;
+    const auto owner = wallet();
+    auto expected = policy();
+    auto id = std::string{expected.id};
+    expected.id = id;
+    const auto catalog = ReadRequest::catalog();
+    const auto vault = ReadRequest::vault(expected);
+    const std::array allowed{expected};
+    const auto positions = ReadRequest::positions(owner, allowed);
+    const auto position = ReadRequest::position(owner, expected);
+    auto start = std::string{"2026-11-27T19:00:00Z"};
+    auto end = std::string{"2026-12-04T19:00:00Z"};
+    const auto earnings =
+        ReadRequest::earnings({owner, expected, earn::Period::Custom, start, end});
+    auto queued = expected;
+    queued.provider = earn::Provider::Upshift;
+    auto date = std::string{"2024-02-29"};
+    const auto redemption = ReadRequest::redemption({owner, queued, date});
+    const auto base = std::string{"/earn/v1/lend/vaults/"} + id;
+    const auto address = owner.toHex();
+    id.clear();
+    start.clear();
+    end.clear();
+    date.clear();
+    if (ReadRequest::origin != "https://api.base.org" ||
+        catalog.target() != "/earn/v1/lend/vaults?network=base" || !vault ||
+        vault->target() != base || !positions ||
+        positions->target() != "/earn/v1/lend/positions?address=" + address || !position ||
+        position->target() != base + "/positions/" + address || !earnings ||
+        earnings->target() !=
+            base + "/earnings/" + address +
+                "?period=custom&start=2026-11-27T19%3A00%3A00Z&end=2026-12-04T19%3A00%3A00Z" ||
+        !redemption ||
+        redemption->target() !=
+            "/earn/v1/lend/redemptions?address=" + address +
+                "&vaultId=11111111-2222-4333-8444-555555555555&claimDate=2024-02-29") {
+        return 37;
+    }
+    const auto c = catalog.correlate(200, body(row));
+    const auto v = vault->correlate(200, detail(row));
+    const auto ps =
+        positions->correlate(200, R"({"positions":[)" + std::string{positionRow} + "]}");
+    const auto p = position->correlate(200, positionRow);
+    const auto e = earnings->correlate(200, replace(earningsRow, "7d", "custom"));
+    constexpr std::string_view raw{
+        R"({"vaultId":"11111111-2222-4333-8444-555555555555","address":"0x0000000000000000000000000000000000000033","network":"base","claimDate":"2024-02-29","shares":"100","assets":"120","assetsAfterFee":"117","claimable":false,"problem":"Fixture pending"})"};
+    const auto r = redemption->correlate(200, raw);
+    if (!c || !std::holds_alternative<earn::Catalog>(*c) || !v ||
+        !std::holds_alternative<earn::VaultObservation>(*v) || !ps ||
+        !std::holds_alternative<earn::Positions>(*ps) || !p ||
+        !std::holds_alternative<earn::Position>(*p) || !e ||
+        !std::holds_alternative<earn::Earnings>(*e) || !r ||
+        !std::holds_alternative<earn::Redemption>(*r)) {
+        return 38;
+    }
+    const auto wrongWallet = position->correlate(
+        200, replace(positionRow, address, "0x0000000000000000000000000000000000000044"));
+    const auto wrongPeriod = earnings->correlate(200, earningsRow);
+    const auto wrongDate = redemption->correlate(200, replace(raw, "2024-02-29", "2024-03-01"));
+    const auto unavailable = vault->correlate(503, "{}");
+    auto invalid = policy();
+    invalid.id = "../invalid";
+    const auto original = policy();
+    const std::array duplicate{original, original};
+    return !wrongWallet && wrongWallet.error() == earn::Failure{earn::Error::WalletMismatch} &&
+                   !wrongPeriod &&
+                   wrongPeriod.error() == earn::Failure{earn::Error::PeriodMismatch} &&
+                   !wrongDate &&
+                   wrongDate.error() == earn::Failure{earn::Error::ClaimDateMismatch} &&
+                   !unavailable &&
+                   unavailable.error() == earn::Failure{earn::Error::UnsupportedStatus} &&
+                   !ReadRequest::vault(invalid) && !ReadRequest::positions(owner, duplicate) &&
+                   !ReadRequest::earnings({owner, original, earn::Period::Custom, {}, {}}) &&
+                   !ReadRequest::earnings(
+                       {owner, original, earn::Period::Lifetime, "2026-11-27T19:00:00Z", {}}) &&
+                   !ReadRequest::redemption({owner, original, "2024-02-29"})
+               ? 0
+               : 39;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "request-plan") {
+        return requestPlan();
+    }
     if (scenario == "redemption") {
         return redemption();
     }

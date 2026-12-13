@@ -200,3 +200,5 @@ Stocks additionally owns passive metadata and cached document reference projecti
 Stocks additionally owns passive corporate action summaries and details, distinguishing API UUIDs from opaque event IDs and reported history from independently verified chain state. See ADR-0127.
 
 Stocks owns passive fixed-origin read request plans and decoder-policy correlation without importing a concrete transport or introducing an automatic dispatch path. See ADR-0128.
+
+Earn owns passive fixed-origin GET plans with owning vault/wallet policy and typed decoder correlation; the transport and financial action boundaries remain independent. See ADR-0129.

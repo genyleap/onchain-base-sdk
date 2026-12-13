@@ -308,13 +308,18 @@ bool optionalMetrics(const json::Node& node, std::optional<Metrics>& result)
     return true;
 }
 
-bool validPolicy(const core::Address& wallet, const VaultPolicy& vault)
+bool validVaultPolicy(const VaultPolicy& vault)
 {
     constexpr core::Address zero{core::Address::Bytes{}};
-    return wallet != zero && validId(vault.id) && vault.vault != zero && vault.asset != zero &&
-           vault.share != zero && vault.asset != vault.share &&
+    return validId(vault.id) && vault.vault != zero && vault.asset != zero && vault.share != zero &&
+           vault.asset != vault.share &&
            (vault.provider == Provider::Upshift ||
             (vault.provider == Provider::Morpho && vault.vault == vault.share));
+}
+
+bool validPolicy(const core::Address& wallet, const VaultPolicy& vault)
+{
+    return wallet != core::Address{core::Address::Bytes{}} && validVaultPolicy(vault);
 }
 
 auto identity(const json::Node& node, const core::Address& wallet, std::string_view id)
@@ -810,6 +815,190 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
         result.vaults.push_back(*vault);
     }
     return result;
+}
+
+namespace {
+
+constexpr std::string_view lendTarget{"/earn/v1/lend"};
+
+auto vaultTarget(std::string_view id) -> std::string
+{
+    return std::string{lendTarget} + "/vaults/" + std::string{id};
+}
+
+/** @brief Encode the colon separators of an already validated UTC timestamp. */
+auto timestampQuery(std::string_view value) -> std::string
+{
+    std::string result;
+    for (const auto c : value) {
+        if (c == ':') {
+            result += "%3A";
+        } else {
+            result += c;
+        }
+    }
+    return result;
+}
+
+template <typename T>
+auto readResult(std::expected<T, Failure> decoded) -> std::expected<ReadResult, Failure>
+{
+    if (!decoded) {
+        return std::unexpected{decoded.error()};
+    }
+    return ReadResult{std::move(*decoded)};
+}
+
+}
+
+ReadRequest::OwnedVault::OwnedVault(const VaultPolicy& policy)
+    : id{policy.id}, provider{policy.provider}, vault{policy.vault}, asset{policy.asset},
+      share{policy.share}, assetDecimals{policy.assetDecimals}, shareDecimals(policy.shareDecimals)
+{
+}
+
+auto ReadRequest::OwnedVault::view() const -> VaultPolicy
+{
+    return {id, provider, vault, asset, share, assetDecimals, shareDecimals};
+}
+
+ReadRequest::ReadRequest(Kind kind, std::string target) : m_kind{kind}, m_target(std::move(target))
+{
+}
+
+auto ReadRequest::catalog() -> ReadRequest
+{
+    return ReadRequest{Kind::Catalog, std::string{lendTarget} + "/vaults?network=base"};
+}
+
+auto ReadRequest::vault(const VaultPolicy& policy) -> std::expected<ReadRequest, Failure>
+{
+    if (!validVaultPolicy(policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{Kind::Vault, vaultTarget(policy.id)};
+    result.m_vaults.emplace_back(policy);
+    return result;
+}
+
+auto ReadRequest::positions(const core::Address& wallet, std::span<const VaultPolicy> vaults)
+    -> std::expected<ReadRequest, Failure>
+{
+    if (wallet == core::Address{core::Address::Bytes{}} || vaults.size() > 128) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{
+        Kind::Positions, std::string{lendTarget} + "/positions?address=" + wallet.toHex()};
+    result.m_wallet = wallet;
+    for (const auto& vault : vaults) {
+        if (!validVaultPolicy(vault) ||
+            std::ranges::any_of(result.m_vaults, [&](const OwnedVault& prior) {
+                return prior.id == vault.id;
+            })) {
+            return std::unexpected{Failure{Error::InvalidPolicy}};
+        }
+        result.m_vaults.emplace_back(vault);
+    }
+    return result;
+}
+
+auto ReadRequest::position(const core::Address& wallet, const VaultPolicy& vault)
+    -> std::expected<ReadRequest, Failure>
+{
+    if (!validPolicy(wallet, vault)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{Kind::Position, vaultTarget(vault.id) + "/positions/" + wallet.toHex()};
+    result.m_wallet = wallet;
+    result.m_vaults.emplace_back(vault);
+    return result;
+}
+
+auto ReadRequest::earnings(const EarningsPolicy& policy) -> std::expected<ReadRequest, Failure>
+{
+    const auto period = periodName(policy.period);
+    if (!validPolicy(policy.wallet, policy.vault) || period.empty() ||
+        (policy.period == Period::Custom
+             ? (!policy.start || !utcSecond(*policy.start) ||
+                (policy.end && (!utcSecond(*policy.end) || *policy.end <= *policy.start)))
+             : (policy.start.has_value() || policy.end.has_value()))) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    auto target = vaultTarget(policy.vault.id) + "/earnings/" + policy.wallet.toHex() +
+                  "?period=" + std::string{period};
+    if (policy.start) {
+        target += "&start=" + timestampQuery(*policy.start);
+    }
+    if (policy.end) {
+        target += "&end=" + timestampQuery(*policy.end);
+    }
+    ReadRequest result{Kind::Earnings, std::move(target)};
+    result.m_wallet = policy.wallet;
+    result.m_vaults.emplace_back(policy.vault);
+    result.m_period = policy.period;
+    if (policy.start) {
+        result.m_start.emplace(*policy.start);
+    }
+    if (policy.end) {
+        result.m_end.emplace(*policy.end);
+    }
+    return result;
+}
+
+auto ReadRequest::redemption(const RedemptionPolicy& policy) -> std::expected<ReadRequest, Failure>
+{
+    if (!validPolicy(policy.wallet, policy.vault) || policy.vault.provider != Provider::Upshift ||
+        policy.claimDate.size() != 10 || !utcSecond(std::string{policy.claimDate} + "T00:00:00Z")) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{
+        Kind::Redemption,
+        std::string{lendTarget} + "/redemptions?address=" + policy.wallet.toHex() + "&vaultId=" +
+            std::string{policy.vault.id} + "&claimDate=" + std::string{policy.claimDate}};
+    result.m_wallet = policy.wallet;
+    result.m_vaults.emplace_back(policy.vault);
+    result.m_claimDate = policy.claimDate;
+    return result;
+}
+
+auto ReadRequest::target() const& noexcept -> std::string_view
+{
+    return m_target;
+}
+
+auto ReadRequest::correlate(std::uint16_t status, std::string_view body) const
+    -> std::expected<ReadResult, Failure>
+{
+    switch (m_kind) {
+    case Kind::Catalog:
+        return readResult(decodeCatalog(status, body));
+    case Kind::Vault:
+        return readResult(decodeVaultObservation(status, body, m_vaults.front().view()));
+    case Kind::Positions: {
+        std::vector<VaultPolicy> views;
+        views.reserve(m_vaults.size());
+        for (const auto& vault : m_vaults) {
+            views.push_back(vault.view());
+        }
+        return readResult(decodePositions(status, body, *m_wallet, views));
+    }
+    case Kind::Position:
+        return readResult(decodePosition(status, body, *m_wallet, m_vaults.front().view()));
+    case Kind::Earnings:
+        return readResult(decodeEarnings(
+            status,
+            body,
+            EarningsPolicy{
+                *m_wallet,
+                m_vaults.front().view(),
+                m_period,
+                m_start ? std::optional<std::string_view>{*m_start} : std::nullopt,
+                m_end ? std::optional<std::string_view>{*m_end} : std::nullopt}));
+    case Kind::Redemption:
+        return readResult(decodeRedemption(
+            status, body, RedemptionPolicy{*m_wallet, m_vaults.front().view(), m_claimDate}));
+    }
+    return std::unexpected{Failure{Error::InvalidPolicy}};
 }
 
 }
