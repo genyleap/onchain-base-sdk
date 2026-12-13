@@ -63,9 +63,11 @@ def expected_reads(head):
         yield "eth_getBlockByNumber", [head["number"], False]
 
 
-def verify(name, executable):
+def verify(name, executable, composed):
     head, runtimes = fixture(name)
     arguments = [executable, REGISTRY, ACCOUNT, head["number"], head["hash"]]
+    if composed:
+        arguments.append("composed")
     with subprocess.Popen(arguments, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           text=True, bufsize=1) as child:
         try:
@@ -96,13 +98,14 @@ def verify(name, executable):
     require(block(name, "latest")["hash"] == head["hash"], "Fixture head changed during reads")
     for address, runtime in runtimes.items():
         require(rpc(name, "eth_getCode", [address, pinned]) == runtime, "Fixture code changed")
-    print("12 exact read requests; four native records; real Keccak primary-name correlation passed.")
+    mode = "composed" if composed else "manual"
+    print(f"{mode}: 12 exact read requests; four native records; real Keccak primary-name correlation passed.")
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "composed"):
         return 2
-    with_node("onchain-sdk-basenames-", lambda name: verify(name, sys.argv[1]),
+    with_node("onchain-sdk-basenames-", lambda name: verify(name, sys.argv[1], len(sys.argv) == 3),
               accounts=0, chain_id=84532, historical_siwe=True)
     return 0
 

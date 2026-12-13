@@ -2,6 +2,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -55,7 +56,7 @@ auto observe(
     return std::nullopt;
 }
 
-int run(char** argv)
+int run(char** argv, bool composed)
 {
     const auto chain = core::UInt256::fromDecimal("84532").value();
     const auto registryAddress = core::Address::fromHex(argv[1]);
@@ -76,6 +77,39 @@ int run(char** argv)
     onchain::rpc::client::Client client{bridge};
     const transport::Options options{
         .deadline = transport::Clock::now() + std::chrono::seconds{90}};
+    if (composed) {
+        auto session = rpc::PrimaryNameSession::create(
+            client,
+            registry,
+            *account,
+            block,
+            options,
+            rpc::AsciiNameProfile::Alphanumeric,
+            provider);
+        if (!session) {
+            return 13;
+        }
+        // Four children, each with three requests and one terminal advance.
+        for (int step{}; step < 16; ++step) {
+            auto result = (*session)->advance();
+            if (!result) {
+                return 14;
+            }
+            if (*result) {
+                const auto& primary = **result;
+                return primary.name == "fixture.basetest.eth" && primary.account == *account &&
+                               primary.registry.address == registry.address &&
+                               primary.registry.chainId == chain && primary.block.hash == *hash &&
+                               primary.block.number == *number &&
+                               (*session)->phase() == rpc::PrimaryReadPhase::Complete &&
+                               !(*session)->advance()
+                           ? 0
+                           : 15;
+            }
+            bridge.poll();
+        }
+        return 16;
+    }
     const auto reverseRegistry =
         observe(client, bridge, registry, *reverse, rpc::Method::RegistryResolver, block, options);
     if (!reverseRegistry) {
@@ -143,5 +177,11 @@ int run(char** argv)
 
 int main(int argc, char** argv)
 {
-    return argc == 5 ? run(argv) : 12;
+    if (argc == 5) {
+        return run(argv, false);
+    }
+    if (argc == 6 && std::string_view{argv[5]} == "composed") {
+        return run(argv, true);
+    }
+    return 12;
 }

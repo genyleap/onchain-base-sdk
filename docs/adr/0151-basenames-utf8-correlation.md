@@ -3,7 +3,7 @@
 - Date: 2026-12-13
 - Base: 622621c
 - Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and locally verified; installed Clang and targeted ASan/UBSan pass. GCC and concrete normalizer/live qualification remain open.
+- Status: Implemented and locally verified; installed Clang and targeted ASan/UBSan pass. Ordinary GCC 16.2 resolver RPC tests pass. Concrete normalizer/live and installed GCC qualification remain open.
 
 ## Decision
 

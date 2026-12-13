@@ -9,4 +9,7 @@ target_compile_options(basenames_evm PRIVATE -Wall -Wextra -Wpedantic -Wconversi
 enable_testing()
 add_test(NAME installed.identity.basenames.evm
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run.py $<TARGET_FILE:basenames_evm>)
-set_tests_properties(installed.identity.basenames.evm PROPERTIES TIMEOUT 180)
+add_test(NAME installed.identity.basenames.evm.composed
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run.py $<TARGET_FILE:basenames_evm> composed)
+set_tests_properties(installed.identity.basenames.evm installed.identity.basenames.evm.composed
+    PROPERTIES TIMEOUT 180)

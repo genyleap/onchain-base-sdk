@@ -3,7 +3,7 @@
 - Date: 2026-12-13
 - Base: 07e9aeb
 - Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and locally verified; installed Clang and targeted ASan/UBSan pass. Independent EVM, GCC and live qualification remain open.
+- Status: Implemented and locally verified; installed Clang and targeted ASan/UBSan pass. Independent installed restricted-ASCII EVM and ordinary GCC 16.2 tests pass. Live deployment, installed GCC and concrete ENSIP-15 qualification remain open.
 
 ## Decision
 
@@ -15,4 +15,4 @@ ENSIP-15 reference (https://docs.ens.domains/ensip/15/) and https://github.com/a
 
 ## Verification
 
-V3 additive API. Scripted transport tests cover all three profiles, exact twelve request bodies, record absence, invalid name, changed final block, mismatched address, cancellation, terminal behavior, invalid profile and drain after destruction. See VERIFICATION.md for observed results. Live resolver and independent EVM integration of the composed session remain open.
+V3 additive API. Scripted transport tests cover all three profiles, exact twelve request bodies, record absence, invalid name, changed final block, mismatched address, cancellation, terminal behavior, invalid profile and drain after destruction. See VERIFICATION.md for observed results. Independent EVM integration of the composed restricted-ASCII session now passes. Live resolver and concrete normalization remain open.
