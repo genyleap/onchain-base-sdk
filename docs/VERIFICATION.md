@@ -1069,3 +1069,7 @@ Add restricted structural Onchain response inspection with caller-selected Base 
 ## Owner-directed local verification policy (2026-12-13)
 
 All three GitHub Actions workflows (ci, platforms, security) now use workflow_dispatch only; automatic push and pull_request triggers removed in response to the owner's exhausted hosted quota. Jobs, checks and qualification requirements remain intact. Routine build/test and diagnostic execution is on the development server, not hosted runners. Do not dispatch hosted runs without an explicit owner instruction. No repository-level branch protection or billing change; previously queued runs and hosted platform/provenance/LSan qualification are not verified by this change.
+
+## 2026-12-13 — Owner-directed server-only verification
+
+Removed all three tracked GitHub Actions definitions (ci.yml, platforms.yml, security.yml), superseding the earlier manual-only policy. AGENTS.md prohibits creating, restoring or dispatching hosted workflows; docs/CI.md retains local commands and labels prior hosted results historical. Reused the existing local Clang 23 RPC+Keccak+HTTPS build; CTest 240/240 PASS (41.36 s), lexical and compiler-scanned architecture PASS, session 74ca1d3e-afdf-417e-8c95-36572bab0800 exit 0. No production code or tests removed; no hosted run, branch protection, billing, historical run deletion or security/release gate waiver. Platform toolchains, independent provenance and leak-enabled qualification remain separate outstanding gates.

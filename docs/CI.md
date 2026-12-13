@@ -1,28 +1,52 @@
-# Independent CI and release qualification
+# Server-only verification and release qualification
 
-Owner-approved 2026-12-11. The development server remains restricted; no security policy or system dependency changes there. The GitHub-hosted workflows provision their own disposable runners. No publishing, deployment, fund movement, private-key material, or write-scoped workflow token. Checkout is pinned to the observed actions/checkout v5.0.0 commit, with credential persistence disabled.
+Owner directive, 2026-12-13: all GitHub Actions workflow definitions are removed.
+GitHub is used for source control only. Execute qualification on the authorized
+development server or explicitly authorized local platform. Historical hosted
+evidence below is retained for traceability only and is not current qualification.
 
-| Workflow | Trigger | Scope |
-|---|---|---|
-| ci.yml | manual only | Linux candidate toolchain, clean default configure/build/CTest, actual and lexical architecture and negative checks, independent installed importer |
-| security.yml | manual only | Separate provenance and diagnostic jobs; explicit exact provider sources, instrumented native C archives and SDK, leak-enabled CTest/replay/importer, bounded fuzz |
-| platforms.yml | manual only | macOS 26 (arm64/x64) and Windows (arm64/x64) candidate configure/build/test/installed consumer; not support declarations |
+| Local verification | Entry point |
+|---|---|
+| Baseline | scripts/ci/run.py baseline |
+| RPC and HTTPS | scripts/ci/run.py rpc / https |
+| Journal profiles | scripts/ci/run.py journal / journal-native / journal-rpc |
+| Security diagnostics | scripts/ci/run.py security |
+| Independent provenance | scripts/ci/run.py provenance |
 
-Linux uses the signed LLVM APT archive, checking its published key fingerprint (https://apt.llvm.org/), Clang 23, GCC 14 libstdc++ candidate, CMake 4.5.1 from PyPI and Ninja. The runner records observed versions; the compiler package patch versions and runner images are not immutable pins. macOS selects Homebrew GCC 15/libstdc++ as the next candidate after LLVM 22/libc++ failed the required transport feature probe; Windows selects official LLVM 22.1.8 native archives with pinned SHA-256 digests and the native Visual Studio SDK environment. All candidates must meet the same compiler/STL/module feature probes. A failed or unavailable candidate remains unqualified. As directed by the owner on 2026-12-13, all hosted workflows are manual-only. Routine development qualification runs on the development server with CMake, Ninja, CTest, local architecture checks and applicable sanitizers; pushes and pull requests do not initiate these workflows. Hosted qualification requires a separate explicit owner instruction and available runner capacity. No security or release gate is waived; unavailable platform/provenance/leak qualification stays open. Windows archive digest pins provide integrity against the recorded release artifacts, not independent signature or production toolchain qualification.
-
-## Independent provenance
-
-Repository owner must obtain and independently validate the public OpenPGP certificates for the exact signing fingerprints in dependencies.json. Set repository Actions variables `SECP256K1_TRUSTED_PUBLIC_KEY` and `ETHASH_TRUSTED_PUBLIC_KEY` to their approved armored PUBLIC certificates, not private keys or signing secrets. No automatic keyserver lookup or trust-on-first-use. The job imports into an isolated temporary build-local keyring, compares exact tag/commit pins and clean state, checks Git's valid signature status and exact signing fingerprint; missing certificates fail closed. Hosted GitHub tag assertions remain separate evidence. Never mark provenance verified merely because the job definition exists.
-
-Security diagnostics use detect_leaks=1 on the SDK tests, upstream replay and installed consumer. The existing bounded fuzz fixture separately has leak detection disabled by its CTest environment; this is not used to satisfy the LSan gate. Both diagnostic and provenance jobs must pass before reporting those security gates satisfied. External audit, wider conformance, platform and P10/P11 gates remain mandatory. No continue-on-error or automatic release.
+The scripts are reusable local test drivers; they do not dispatch hosted jobs.
+Use existing approved toolchains, dependency prefixes and build caches.
+Do not run scripts/ci/setup-linux.sh or modify server system dependencies
+without separate authorization. No publishing, deployment, financial action,
+or credential handling is authorized by this policy.
 
 ## Local validation
+
+```sh
+cmake --build build/p02-rpc --parallel 1
+ctest --test-dir build/p02-rpc --output-on-failure --no-tests=error
+python3 scripts/check-architecture.py architecture.json
+python3 scripts/check-build-architecture.py architecture.json build/p02-rpc --config Debug --profile rpc --profile keccak --profile https --profile rpc_https
+```
+
+For a clean baseline when resources permit:
 
 ```sh
 python3 scripts/ci/run.py baseline --work build/ci-local-validation --cxx /usr/bin/clang++-23
 ```
 
-Security/provenance and OS provisioning are intended for compatible authorized hosted runners; do not run setup-linux.sh on the development server. CI configuration and locally verified behavior do not establish hosted success. Review actual job results and the exact commit in GitHub Actions, and record any failures in VERIFICATION.md. No guarantee of runner availability, free minutes, or platform compatibility.
+Independent provenance requires owner-approved public OpenPGP certificates
+matching dependencies.json; the local provenance driver must fail closed
+without them. No private keys or automatic keyserver trust. Security diagnostics
+require leak-enabled evidence for applicable gates; fuzz fixtures with leaks
+disabled do not satisfy that requirement. Missing platform/toolchain, trust
+inputs, security or release evidence remains an open gate. Preserve exact
+revision, executed command, environment and result in VERIFICATION.md.
+Do not restore or dispatch hosted workflows.
+
+## Historical hosted evidence (archived)
+
+The following entries describe past revisions and removed workflows only.
+They do not authorize future GitHub Actions usage.
 
 ## First hosted evidence
 
