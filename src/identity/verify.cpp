@@ -2,6 +2,7 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <optional>
 #include <span>
 #include <cstddef>
@@ -141,6 +142,66 @@ auto signatureHex(const crypto::Signature& signature) -> std::string
     return result;
 }
 
+}
+
+auto inspectOnchainResponse(
+    std::uint16_t status,
+    std::string_view body,
+    const OnchainInspectionPolicy& policy)
+    -> std::expected<OnchainObservation, OnchainInspectionFailure>
+{
+    using E = OnchainInspectionError;
+    constexpr std::uint64_t maximumExpiration{(std::uint64_t{1} << 40) - 1};
+    if (policy.chainId != 84532 || policy.nowUnixSeconds == 0 ||
+        policy.nowUnixSeconds > maximumExpiration || policy.maximumRemainingSeconds == 0 ||
+        policy.maximumRemainingSeconds > 3600) {
+        return std::unexpected{OnchainInspectionFailure{E::InvalidPolicy}};
+    }
+    if (body.size() > maximumResponseSize) {
+        return std::unexpected{OnchainInspectionFailure{E::SizeLimit}};
+    }
+    if (status != 200) {
+        return std::unexpected{OnchainInspectionFailure{E::UnsupportedStatus}};
+    }
+    const auto object = json::parse(body, 4, 16);
+    if (!object) {
+        return std::unexpected{OnchainInspectionFailure{object.error()}};
+    }
+    const auto* identity = stringField(*object, "identityHash");
+    const auto* signature = stringField(*object, "signature");
+    const auto* expiration = json::field(*object, "expiration");
+    const auto hex = [](std::string_view value, std::size_t bytes) {
+        return value.size() == 2 + bytes * 2 && value.starts_with("0x") &&
+               std::ranges::all_of(value.substr(2), [](char c) {
+                   return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+                          (c >= 'A' && c <= 'F');
+               });
+    };
+    if (object->kind != json::Kind::Object || object->children.size() != 3 || !identity ||
+        !hex(identity->text, 32) ||
+        std::ranges::all_of(
+            std::string_view{identity->text}.substr(2),
+            [](char c) {
+                return c == '0';
+            }) ||
+        !signature || !hex(signature->text, 65) || !expiration ||
+        expiration->kind != json::Kind::Number) {
+        return std::unexpected{OnchainInspectionFailure{E::InvalidSchema}};
+    }
+    std::uint64_t seconds{};
+    const auto* end = expiration->text.data() + expiration->text.size();
+    const auto parsed = std::from_chars(expiration->text.data(), end, seconds);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || seconds > maximumExpiration) {
+        return std::unexpected{OnchainInspectionFailure{E::InvalidSchema}};
+    }
+    if (seconds <= policy.nowUnixSeconds) {
+        return std::unexpected{OnchainInspectionFailure{E::Expired}};
+    }
+    const auto remaining = seconds - policy.nowUnixSeconds;
+    if (remaining > policy.maximumRemainingSeconds) {
+        return std::unexpected{OnchainInspectionFailure{E::LifetimeExceeded}};
+    }
+    return OnchainObservation{seconds, remaining};
 }
 
 auto validateRequest(std::string_view input, const RequestPolicy& policy)

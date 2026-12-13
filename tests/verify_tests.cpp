@@ -623,8 +623,59 @@ int check()
 
 }
 
+int onchainInspection()
+{
+    using E = verify::OnchainInspectionError;
+    const verify::OnchainInspectionPolicy expected{84532, 1723497000, 600};
+    // Inert byte patterns for syntax only, not a cryptographic signature fixture.
+    const auto make = [](std::string_view expiration,
+                         std::string_view identity,
+                         std::string_view signature) {
+        return std::string{R"({"identityHash":")"} + std::string{identity} + R"(","expiration":)" +
+               std::string{expiration} + R"(,"signature":")" + std::string{signature} + "\"}";
+    };
+    const auto hash = "0x" + std::string(64, '1');
+    const auto inert = "0x" + std::string(130, '0');
+    const auto body = make("1723497600", hash, inert);
+    const auto result = verify::inspectOnchainResponse(200, body, expected);
+    const auto bad = [&](std::string_view input, E error) {
+        const auto observation = verify::inspectOnchainResponse(200, input, expected);
+        return !observation && observation.error() == verify::OnchainInspectionFailure{error};
+    };
+    if (!result || result->expiration != 1723497600 || result->remainingSeconds != 600 ||
+        !bad(make("1723497000", hash, inert), E::Expired) ||
+        !bad(make("1723497601", hash, inert), E::LifetimeExceeded) ||
+        !bad(make("1099511627776", hash, inert), E::InvalidSchema) ||
+        !bad(make("1723497600.0", hash, inert), E::InvalidSchema) ||
+        !bad(make("1e10", hash, inert), E::InvalidSchema) ||
+        !bad(make("-1", hash, inert), E::InvalidSchema) ||
+        !bad(make("1723497600", "0x" + std::string(64, '0'), inert), E::InvalidSchema) ||
+        !bad(make("1723497600", hash, "0x..."), E::InvalidSchema) || !bad("{}", E::InvalidSchema) ||
+        !bad(std::string(verify::maximumResponseSize + 1, ' '), E::SizeLimit)) {
+        return 41;
+    }
+    const auto extra = body.substr(0, body.size() - 1) + R"(,"wallet":"untrusted"})";
+    const auto duplicate = body.substr(0, body.size() - 1) + R"(,"expiration":1723497600})";
+    const auto repeated = verify::inspectOnchainResponse(200, duplicate, expected);
+    const auto status = verify::inspectOnchainResponse(404, body, expected);
+    const auto mainnet =
+        verify::inspectOnchainResponse(200, body, {8453, expected.nowUnixSeconds, 600});
+    return bad(extra, E::InvalidSchema) && !repeated &&
+                   repeated.error() ==
+                       verify::OnchainInspectionFailure{
+                           onchain::encoding::json::Error::DuplicateKey} &&
+                   !status &&
+                   status.error() == verify::OnchainInspectionFailure{E::UnsupportedStatus} &&
+                   !mainnet && mainnet.error() == verify::OnchainInspectionFailure{E::InvalidPolicy}
+               ? 0
+               : 42;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "onchain-inspection") {
+        return onchainInspection();
+    }
     if (scenario == "token-consumption") {
         return signature_fixture::backend(true);
     }

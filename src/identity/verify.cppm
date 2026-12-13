@@ -21,6 +21,46 @@ export namespace onchain::identity::verify {
 /** @brief Local response budget, not a service protocol limit. */
 inline constexpr std::size_t maximumResponseSize{16 * 1024};
 
+/** @brief Caller-selected testnet inspection context and freshness bound. */
+struct OnchainInspectionPolicy final {
+    std::uint64_t chainId;
+    std::uint64_t nowUnixSeconds;
+    std::uint64_t maximumRemainingSeconds;
+};
+
+enum class OnchainInspectionError {
+    InvalidPolicy,
+    SizeLimit,
+    UnsupportedStatus,
+    InvalidSchema,
+    Expired,
+    LifetimeExceeded
+};
+
+using OnchainInspectionFailure = std::variant<OnchainInspectionError, encoding::json::Error>;
+
+/** @brief Structural observation only; deliberately excludes identity and signature bytes. */
+struct OnchainObservation final {
+    std::uint64_t expiration;
+    std::uint64_t remainingSeconds;
+};
+
+/**
+ * @brief Inspect the documented successful Onchain verification envelope.
+ * @note Restricted local profile: caller declares Base Sepolia, strict three-field
+ * JSON, nonzero bytes32 identity and 65-byte hex signature encoding, integer
+ * uint40 expiration strictly after caller time and within caller freshness bound
+ * (1 to 3600 seconds). No cryptographic checks, signature or identity output.
+ * The service does not echo wallet, contract, policy hash or chain. This does
+ * not establish origin, association, signer trust, eligibility or authorization.
+ * Non-200 responses fail without interpreting undocumented error body shapes.
+ */
+[[nodiscard]] auto inspectOnchainResponse(
+    std::uint16_t status,
+    std::string_view body,
+    const OnchainInspectionPolicy& policy)
+    -> std::expected<OnchainObservation, OnchainInspectionFailure>;
+
 /** @brief Documented single-provider request scope. */
 enum class Provider {
     X,

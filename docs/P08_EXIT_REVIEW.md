@@ -80,3 +80,7 @@ Final installed public fixture 11/11 (Earn catalog/detail; nine Stocks routes in
 ## Public Stocks continuation and action detail follow-up
 
 The installed opt-in public suite passed 13/13, session c3305035-30bb-4e76-bbb1-cf343fb7fea5 exit 0. All ten documented Stocks routes have positive public observations, including a correlated action detail with one reported announcement. Catalog continuation returned a distinct second token and a different cursor; traversal stopped at two pages. Same-service identity seeds are not independent deployment or legal provenance. Existing production source unchanged. Wallet-specific Earn reads, credentialed Verify, independent deployment and other acceptance gates remain open.
+
+## Passive Verify Onchain inspection follow-up (ADR-0140)
+
+A distinct restricted Base Sepolia success-envelope inspection now exists. Full local regression 240/240, installed Verify 11/11, targeted ASan/UBSan 11/11 (leaks off). This supersedes the earlier absence of any Onchain projection, but does not qualify signer trust, request or wallet association, live service, registry deployment or authorization. P08 remains open.

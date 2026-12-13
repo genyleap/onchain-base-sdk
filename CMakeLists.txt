@@ -1583,7 +1583,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_verify_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reports correlation malformed limits resources resource-policy signature consumption backend token-consumption)
+        foreach(case IN ITEMS reports correlation malformed limits resources resource-policy signature consumption backend token-consumption onchain-inspection)
             add_test(NAME identity.verify.${case} COMMAND onchain_verify_tests ${case})
         endforeach()
 

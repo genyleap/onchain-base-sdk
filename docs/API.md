@@ -377,3 +377,5 @@ Enriched Earn discovery: use `earn::CatalogReadRequest{}` with the ReadHttp or R
 Earn unsigned response inspection: `inspectUnsignedBatch(status, body, BatchPolicy)` passively compares the restricted unsigned envelope with independently reviewed ordered call targets/calldata, wallet, provider/action and atomicity. Returns only a summary; nonempty capabilities and unknown fields are rejected. No semantic authorization, signing or submission. See ADR-0137.
 
 Stocks metadata descriptions support bounded JSON-validated UTF-8 and LF, not trusted display markup. The cached prospectus projection permits up to 512 entries subject to existing independent JSON/body limits, coalesces identical projected document references and rejects conflicting same-URL metadata. See ADR-0139.
+
+Verify Onchain: `inspectOnchainResponse(status, body, OnchainInspectionPolicy)` inspects a restricted Base Sepolia success envelope and returns only expiration and remaining lifetime. It is structural inspection, not signature validation, identity correlation, authorization or submission. See ADR-0140.

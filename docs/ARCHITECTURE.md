@@ -218,3 +218,5 @@ The enriched Earn catalog plan reuses the existing bounded JSON HTTP bridge and 
 Earn owns passive unsigned envelope inspection, separate from transport and transaction execution. Independent semantic call expectations are mandatory; no executable result is exposed. See ADR-0137.
 
 The existing HTTPS owner also accepts a single bounded HTTP/1.1 chunked response coding; dechunked body and initial field observations remain separate from trailers and wire serialization. See ADR-0138.
+
+The Verify owner separates passive Onchain response inspection from the existing social verification token lifecycle; no onchain authorization, signing, credential dispatch or execution boundary is added. See ADR-0140.
