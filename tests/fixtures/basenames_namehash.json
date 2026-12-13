@@ -1,0 +1,30 @@
+{
+  "description": "Offline ENS namehash reference vectors; names and address are synthetic inputs, not proof of registration or ownership.",
+  "image": "ghcr.io/foundry-rs/foundry@sha256:8347b728d5d393dac1c018691b36f506d23b9dcd78341d40ea0fcb11c3a19cdd",
+  "vectors": [
+    {
+      "name": "eth",
+      "node": "0x93cdeb708b7545dc668eb9280176169d1c33cfd8ed6f04690a0bcc88a93fc4ae"
+    },
+    {
+      "name": "base.eth",
+      "node": "0xff1e3c0eb00ec714e34b6114125fbde1dea2f24a72fbf672e7b7fd5690328e10"
+    },
+    {
+      "name": "fixture.base.eth",
+      "node": "0x0ce0cf417d89dba37069e17c423071dc8f71c1e403238b29e38a95808dd85894"
+    },
+    {
+      "name": "fixture.basetest.eth",
+      "node": "0xe06c8e1e2a09e9ecb62da148d74471b08dfd54eaa6e2c416d0f8f59135fca1af"
+    },
+    {
+      "name": "0000000000000000000000000000000000000033.80002105.reverse",
+      "node": "0xfd3d8a46e37449f81c0636c70400bb4fee8c2bf053716cd3492e68ee60c00bf3"
+    },
+    {
+      "name": "0000000000000000000000000000000000000033.80014a34.reverse",
+      "node": "0xdc698cb1f4850635d707de2013a4a7112231de1ff882cbbae68f9b43a0d7abe3"
+    }
+  ]
+}
