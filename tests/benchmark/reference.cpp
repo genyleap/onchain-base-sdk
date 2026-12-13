@@ -1,0 +1,170 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <format>
+#include <optional>
+#include <print>
+#include <string>
+#include <string_view>
+#include <variant>
+
+import onchain.core;
+import onchain.base.earn;
+import onchain.base.stocks;
+import onchain.identity.verify;
+
+namespace {
+
+namespace core = onchain::core;
+
+namespace earn = onchain::base::earn;
+
+namespace stocks = onchain::base::stocks;
+
+namespace verify = onchain::identity::verify;
+
+using Clock = std::chrono::steady_clock;
+
+constexpr std::size_t sampleCount{15};
+
+void require(bool condition)
+{
+    if (!condition) {
+        std::abort();
+    }
+}
+
+template <typename Operation>
+void measure(
+    std::string_view name,
+    std::string_view input,
+    std::size_t iterations,
+    std::size_t expected,
+    Operation operation)
+{
+    std::array<double, sampleCount> samples{};
+    std::uint64_t checksum{};
+    for (std::size_t sample{}; sample < sampleCount + 2; ++sample) {
+        std::uint64_t total{};
+        const auto start = Clock::now();
+        for (std::size_t i{}; i < iterations; ++i) {
+            total += operation(input);
+        }
+        const auto end = Clock::now();
+        require(total == expected * iterations);
+        checksum += total;
+        if (sample >= 2) {
+            samples[sample - 2] = std::chrono::duration<double, std::nano>{end - start}.count() /
+                                  static_cast<double>(iterations);
+        }
+    }
+    std::ranges::sort(samples);
+    std::println(
+        "{},{},{},{},{:.1f},{:.1f},{:.1f},{}",
+        name,
+        input.size(),
+        iterations,
+        sampleCount,
+        samples.front(),
+        samples[sampleCount / 2],
+        samples.back(),
+        checksum);
+}
+
+std::string stockPage(std::size_t count)
+{
+    std::string input{R"({"tokens":[)"};
+    for (std::size_t i{}; i < count; ++i) {
+        if (i != 0) {
+            input += ',';
+        }
+        input += std::format(
+            R"({{"contract_address":"0x{:040x}","symbol":"FIX{}","name":"Fixture Token","decimals":6,"total_supply":9007199254740993.123456,"multiplier":1.000000000000000001,"nav_price":1.234e-5}})",
+            i + 1,
+            i);
+    }
+    input += "]}";
+    return input;
+}
+
+std::string prospectusPage(std::size_t count)
+{
+    std::string input{R"({"prospectuses":[)"};
+    for (std::size_t i{}; i < count; ++i) {
+        if (i != 0) {
+            input += ',';
+        }
+        input += std::format(
+            R"({{"ticker":"FIX{}","documents":[{{"type":"primary","approval_date":"2024-02-29","url":"https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf"}}]}})",
+            i);
+    }
+    input += "]}";
+    return input;
+}
+
+constexpr std::string_view vault{
+    R"({"vaultId":"11111111-2222-4333-8444-555555555555","network":"base","name":"Fixture","provider":"upshift","withdrawalMode":"queued","vaultAddress":"0x0000000000000000000000000000000000000022","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"metrics":{"tvlUsd":"9007199254740993.123456"},"incentives":{"available":false,"stale":true,"campaigns":[]}})"};
+
+std::string earnPage()
+{
+    std::string second{vault};
+    constexpr std::string_view firstId{"11111111-2222-4333-8444-555555555555"};
+    second.replace(second.find(firstId), firstId.size(), "11111111-2222-4333-8444-555555555556");
+    return R"({"vaults":[)" + std::string{vault} + "," + second + "]}";
+}
+
+}
+
+int main()
+{
+    const auto one = stockPage(1);
+    const auto hundred = stockPage(100);
+    const auto cache = prospectusPage(498);
+    const auto vaults = earnPage();
+    constexpr std::string_view token{
+        R"({"token":"synthetic-token","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"})"};
+    const auto wallet =
+        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const verify::Policy policy{wallet, "fixture_action"};
+
+    // Validate representative values and identity before timing.
+    const auto checked = stocks::decodeCatalog(200, hundred);
+    require(
+        checked && checked->tokens.size() == 100 &&
+        checked->tokens.front().totalSupply == "9007199254740993.123456" &&
+        checked->tokens.back().symbol == "FIX99");
+    const auto checkedCache = stocks::decodeProspectuses(200, cache);
+    require(
+        checkedCache && checkedCache->entries.size() == 498 &&
+        checkedCache->entries.back().ticker == "FIX497");
+    const auto checkedVaults = earn::decodeCatalogObservation(200, vaults);
+    require(
+        checkedVaults && checkedVaults->vaults.size() == 2 &&
+        checkedVaults->vaults.front().metrics &&
+        checkedVaults->vaults.front().metrics->tvlUsd == "9007199254740993.123456");
+
+    std::println(
+        "workload,bytes,iterations,samples,min_ns_per_op,median_ns_per_op,max_ns_per_op,checksum");
+    const auto decodeStocks = [](std::string_view input) {
+        const auto page = stocks::decodeCatalog(200, input);
+        return page ? page->tokens.size() : std::size_t{};
+    };
+    measure("stocks_one", one, 3000, 1, decodeStocks);
+    measure("stocks_hundred", hundred, 120, 100, decodeStocks);
+    measure("prospectuses_498", cache, 40, 498, [](std::string_view input) {
+        const auto page = stocks::decodeProspectuses(200, input);
+        return page ? page->entries.size() : std::size_t{};
+    });
+    measure("earn_two", vaults, 1000, 2, [](std::string_view input) {
+        const auto page = earn::decodeCatalogObservation(200, input);
+        return page ? page->vaults.size() : std::size_t{};
+    });
+    measure("verify_report", token, 5000, 15, [&](std::string_view input) {
+        const auto report = verify::decodeResponse(200, input, policy);
+        const auto* value = report ? std::get_if<verify::TokenReport>(&*report) : nullptr;
+        return value ? value->token.size() : std::size_t{};
+    });
+}
