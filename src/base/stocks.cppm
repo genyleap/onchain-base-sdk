@@ -304,6 +304,46 @@ struct CatalogSequence final {
 [[nodiscard]] auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
     -> std::expected<CatalogSequence, CatalogSequenceFailure>;
 
+/** @brief Local sequence budget, independent of service page limits. */
+inline constexpr std::size_t maximumCorporateActionPages{8};
+
+struct CorporateActionPageInput final {
+    std::uint16_t status;
+    std::string_view body;
+    std::string_view requestCursor;
+};
+
+enum class CorporateActionSequenceError {
+    PageLimit,
+    CursorMismatch,
+    RepeatedCursor,
+    DuplicateAction
+};
+
+using CorporateActionSequenceFailure = std::variant<Failure, CorporateActionSequenceError>;
+
+/** @brief Ordered passive history observation, not a complete or authoritative history. */
+struct CorporateActionSequence final {
+    std::vector<CorporateAction> actions;
+    std::optional<std::string> nextPageToken;
+    std::size_t pageCount;
+};
+
+/**
+ * @brief Aggregate up to eight associated action pages with one independent token policy.
+ * @note Exact cursor progression, repeated cursor and duplicate action UUID checks.
+ * Every page is decoded with the same optional policy. The same token may have
+ * multiple distinct actions. Empty initial cursor; preserve final optional
+ * continuation. Borrow inputs synchronously, own output; no partial success.
+ * Caller authenticates origin and associates replies with unchanged filters.
+ * No network, financial effects, snapshot consistency or onchain verification.
+ * Allocation may throw.
+ */
+[[nodiscard]] auto decodeCorporateActionSequence(
+    std::span<const CorporateActionPageInput> pages,
+    const std::optional<MetadataPolicy>& policy = {})
+    -> std::expected<CorporateActionSequence, CorporateActionSequenceFailure>;
+
 enum class AssetKind {
     Icon,
     Prospectus

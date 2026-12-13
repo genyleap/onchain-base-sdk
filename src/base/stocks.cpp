@@ -830,15 +830,30 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
     return result;
 }
 
-auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
-    -> std::expected<CatalogSequence, CatalogSequenceFailure>
+namespace {
+
+template <
+    typename Sequence,
+    typename SequenceError,
+    typename Input,
+    typename Decode,
+    typename SequenceRows,
+    typename PageRows,
+    typename Identity>
+auto decodeSequence(
+    std::span<const Input> pages,
+    std::size_t pageLimit,
+    Decode decode,
+    SequenceRows sequenceRows,
+    PageRows pageRows,
+    Identity identity,
+    SequenceError duplicate) -> std::expected<Sequence, std::variant<Failure, SequenceError>>
 {
-    using SequenceFailure = CatalogSequenceFailure;
-    using SequenceError = CatalogSequenceError;
-    if (pages.empty() || pages.size() > maximumCatalogPages) {
+    using SequenceFailure = std::variant<Failure, SequenceError>;
+    if (pages.empty() || pages.size() > pageLimit) {
         return std::unexpected{SequenceFailure{SequenceError::PageLimit}};
     }
-    CatalogSequence result{{}, {}, 0};
+    Sequence result{{}, {}, 0};
     std::vector<std::string> cursors;
     for (const auto& page : pages) {
         if (result.pageCount == 0 ? !page.requestCursor.empty()
@@ -846,7 +861,7 @@ auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
                                      page.requestCursor != *result.nextPageToken)) {
             return std::unexpected{SequenceFailure{SequenceError::CursorMismatch}};
         }
-        auto decoded = decodeCatalog(page.status, page.body);
+        auto decoded = decode(page.status, page.body);
         if (!decoded) {
             return std::unexpected{SequenceFailure{decoded.error()}};
         }
@@ -856,18 +871,51 @@ auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
             }
             cursors.push_back(*decoded->nextPageToken);
         }
-        for (auto& token : decoded->tokens) {
-            if (std::ranges::any_of(result.tokens, [&](const Stock& prior) {
-                    return prior.contract == token.contract;
+        auto& records = result.*sequenceRows;
+        for (auto& record : (*decoded).*pageRows) {
+            if (std::ranges::any_of(records, [&](const auto& prior) {
+                    return prior.*identity == record.*identity;
                 })) {
-                return std::unexpected{SequenceFailure{SequenceError::DuplicateContract}};
+                return std::unexpected{SequenceFailure{duplicate}};
             }
-            result.tokens.push_back(std::move(token));
+            records.push_back(std::move(record));
         }
         result.nextPageToken = std::move(decoded->nextPageToken);
         ++result.pageCount;
     }
     return result;
+}
+
+}
+
+auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
+    -> std::expected<CatalogSequence, CatalogSequenceFailure>
+{
+    return decodeSequence<CatalogSequence>(
+        pages,
+        maximumCatalogPages,
+        decodeCatalog,
+        &CatalogSequence::tokens,
+        &Catalog::tokens,
+        &Stock::contract,
+        CatalogSequenceError::DuplicateContract);
+}
+
+auto decodeCorporateActionSequence(
+    std::span<const CorporateActionPageInput> pages,
+    const std::optional<MetadataPolicy>& policy)
+    -> std::expected<CorporateActionSequence, CorporateActionSequenceFailure>
+{
+    return decodeSequence<CorporateActionSequence>(
+        pages,
+        maximumCorporateActionPages,
+        [&](std::uint16_t status, std::string_view body) {
+            return decodeCorporateActions(status, body, policy);
+        },
+        &CorporateActionSequence::actions,
+        &CorporateActions::actions,
+        &CorporateAction::id,
+        CorporateActionSequenceError::DuplicateAction);
 }
 
 namespace {

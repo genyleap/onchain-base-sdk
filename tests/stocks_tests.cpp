@@ -715,8 +715,118 @@ int catalogSequence()
                : 76;
 }
 
+int actionSequence()
+{
+    using stocks::CorporateActionPageInput;
+    using stocks::CorporateActionSequenceError;
+    using stocks::CorporateActionSequenceFailure;
+    const stocks::MetadataPolicy policy{tokenPolicy(), "fix"};
+    auto first =
+        appendFields(list("corporate_actions", actionRow), R"("next_page_token":"cursor-a")");
+    auto distinct = std::string{actionRow};
+    const auto secondId = "22222222-2222-4333-8444-555555555555";
+    for (auto position = distinct.find(actionId); position != std::string::npos;
+         position = distinct.find(actionId, position + actionId.size())) {
+        distinct.replace(position, actionId.size(), secondId);
+    }
+    auto second = list("corporate_actions", distinct);
+    const auto sequence = stocks::decodeCorporateActionSequence(
+        std::array{
+            CorporateActionPageInput{200, first, ""},
+            CorporateActionPageInput{200, second, "cursor-a"}},
+        policy);
+    if (!sequence || sequence->pageCount != 2 || sequence->actions.size() != 2 ||
+        sequence->nextPageToken || sequence->actions.front().id != actionId ||
+        sequence->actions.back().id != secondId ||
+        sequence->actions.front().contract != sequence->actions.back().contract) {
+        return 77;
+    }
+    const auto bad = [&](const auto& pages, CorporateActionSequenceError error) {
+        const auto result = stocks::decodeCorporateActionSequence(pages, policy);
+        return !result && result.error() == CorporateActionSequenceFailure{error};
+    };
+    if (!bad(std::array<CorporateActionPageInput, 0>{}, CorporateActionSequenceError::PageLimit) ||
+        !bad(
+            std::array<CorporateActionPageInput, stocks::maximumCorporateActionPages + 1>{},
+            CorporateActionSequenceError::PageLimit) ||
+        !bad(
+            std::array{CorporateActionPageInput{200, first, "wrong"}},
+            CorporateActionSequenceError::CursorMismatch) ||
+        !bad(
+            std::array{
+                CorporateActionPageInput{200, first, ""},
+                CorporateActionPageInput{200, second, "wrong"}},
+            CorporateActionSequenceError::CursorMismatch) ||
+        !bad(
+            std::array{
+                CorporateActionPageInput{200, second, ""},
+                CorporateActionPageInput{200, first, ""}},
+            CorporateActionSequenceError::CursorMismatch) ||
+        !bad(
+            std::array{
+                CorporateActionPageInput{200, first, ""},
+                CorporateActionPageInput{200, list("corporate_actions", actionRow), "cursor-a"}},
+            CorporateActionSequenceError::DuplicateAction)) {
+        return 78;
+    }
+    constexpr std::string_view cycle{R"({"corporate_actions":[],"next_page_token":"cursor-a"})"};
+    constexpr std::string_view next{R"({"corporate_actions":[],"next_page_token":"cursor-b"})"};
+    if (!bad(
+            std::array{
+                CorporateActionPageInput{200, first, ""},
+                CorporateActionPageInput{200, cycle, "cursor-a"}},
+            CorporateActionSequenceError::RepeatedCursor) ||
+        !bad(
+            std::array{
+                CorporateActionPageInput{200, first, ""},
+                CorporateActionPageInput{200, next, "cursor-a"},
+                CorporateActionPageInput{200, cycle, "cursor-b"}},
+            CorporateActionSequenceError::RepeatedCursor)) {
+        return 79;
+    }
+    const auto wrongToken = list("corporate_actions", changed(distinct, "00ab", "00ac"));
+    const auto mismatch = stocks::decodeCorporateActionSequence(
+        std::array{
+            CorporateActionPageInput{200, first, ""},
+            CorporateActionPageInput{200, wrongToken, "cursor-a"}},
+        policy);
+    const auto unrestricted = stocks::decodeCorporateActionSequence(std::array{
+        CorporateActionPageInput{200, first, ""},
+        CorporateActionPageInput{200, wrongToken, "cursor-a"}});
+    const auto remote = stocks::decodeCorporateActionSequence(
+        std::array{
+            CorporateActionPageInput{200, first, ""},
+            CorporateActionPageInput{503, "{}", "cursor-a"}},
+        policy);
+    constexpr std::string_view empty{R"({"corporate_actions":[],"next_page_token":""})"};
+    const auto complete = stocks::decodeCorporateActionSequence(
+        std::array{
+            CorporateActionPageInput{200, first, ""},
+            CorporateActionPageInput{200, empty, "cursor-a"}},
+        policy);
+    const auto partial = stocks::decodeCorporateActionSequence(
+        std::array{CorporateActionPageInput{200, first, ""}}, policy);
+    first.clear();
+    second.clear();
+    distinct.clear();
+    return !mismatch &&
+                   mismatch.error() == CorporateActionSequenceFailure{stocks::Failure{
+                                           stocks::Error::TokenMismatch}} &&
+                   unrestricted && unrestricted->actions.size() == 2 && !remote &&
+                   remote.error() == CorporateActionSequenceFailure{stocks::Failure{
+                                         stocks::Error::UnsupportedStatus}} &&
+                   complete && complete->nextPageToken && complete->nextPageToken->empty() &&
+                   partial && partial->nextPageToken == "cursor-a" &&
+                   sequence->actions.back().id == secondId
+               ? 0
+               : 80;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "action-sequence") {
+        return actionSequence();
+    }
     if (scenario == "catalog-sequence") {
         return catalogSequence();
     }
