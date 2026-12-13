@@ -214,3 +214,5 @@ ReadHttp and ReadHttps also compose the passive Stocks asset reference owner wit
 Earn owns the enriched discovery projection, sharing bounded catalog and incentive parsing with existing read-side decoders while retaining the legacy public layouts. See ADR-0135.
 
 The enriched Earn catalog plan reuses the existing bounded JSON HTTP bridge and concrete origin check through additive overloads; legacy plans and result layouts remain independent. See ADR-0136.
+
+Earn owns passive unsigned envelope inspection, separate from transport and transaction execution. Independent semantic call expectations are mandatory; no executable result is exposed. See ADR-0137.

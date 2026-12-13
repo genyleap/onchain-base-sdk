@@ -594,8 +594,82 @@ int catalogObservation()
                : 43;
 }
 
+int unsignedBatch()
+{
+    const auto vault = policy();
+    const auto owner = wallet();
+    const std::array calls{
+        earn::ExpectedCall{vault.asset, "0x1234abcd"},
+        earn::ExpectedCall{vault.vault, "0xdeadbeef0012"}};
+    earn::BatchPolicy expected{owner, vault, earn::LendAction::Deposit, calls, false};
+    constexpr std::string_view body{
+        R"({"version":"2.0.0","from":"0x0000000000000000000000000000000000000033","chainId":"0x2105","calls":[{"to":"0x0000000000000000000000000000000000000011","value":"0","data":"0x1234ABCD"},{"to":"0x0000000000000000000000000000000000000022","value":"0","data":"0xdeadbeef0012"}]})"};
+    const auto result = earn::inspectUnsignedBatch(200, body, expected);
+    if (!result || result->callCount != 2 || result->atomicRequired || result->estimatedClaimDate) {
+        return 44;
+    }
+    const auto bad = [&](std::string_view input, earn::Error error) {
+        const auto value = earn::inspectUnsignedBatch(200, input, expected);
+        return !value && value.error() == earn::Failure{error};
+    };
+    if (!bad(replace(body, "0x2105", "0x1"), earn::Error::InvalidNetwork) ||
+        !bad(replace(body, "0000000033", "0000000044"), earn::Error::WalletMismatch) ||
+        !bad(replace(body, "deadbeef0012", "deadbeef0013"), earn::Error::CallMismatch) ||
+        !bad(replace(body, "0000000022", "0000000044"), earn::Error::CallMismatch) ||
+        !bad(replace(body, R"("value":"0")", R"("value":"1")"), earn::Error::CallMismatch) ||
+        !bad(replace(body, "0x1234ABCD", "0x1234..."), earn::Error::InvalidSchema) ||
+        !bad(
+            append(body, R"("capabilities":{"unknown":{}})"), earn::Error::UnsupportedCapability) ||
+        !bad(append(body, R"("atomicRequired":true)"), earn::Error::CallMismatch) ||
+        !bad(append(body, R"("estimatedClaimDate":"2024-02-29")"), earn::Error::InvalidSchema) ||
+        !bad(append(body, R"("extra":true)"), earn::Error::InvalidSchema)) {
+        return 45;
+    }
+    const auto unavailable = earn::inspectUnsignedBatch(503, "{}", expected);
+    const auto reversed = std::array{calls[1], calls[0]};
+    expected.calls = reversed;
+    const auto outOfOrder = earn::inspectUnsignedBatch(200, body, expected);
+    expected.calls = calls;
+    expected.atomicRequired = true;
+    const auto atomic = earn::inspectUnsignedBatch(
+        200, append(body, R"("atomicRequired":true,"capabilities":{})"), expected);
+    if (unavailable || unavailable.error() != earn::Failure{earn::Error::UnsupportedStatus} ||
+        outOfOrder || outOfOrder.error() != earn::Failure{earn::Error::CallMismatch} || !atomic ||
+        atomic->atomicRequired != true) {
+        return 46;
+    }
+    expected.atomicRequired = false;
+    expected.action = earn::LendAction::RequestWithdraw;
+    const auto wrongProvider = earn::inspectUnsignedBatch(200, body, expected);
+    expected.vault.provider = earn::Provider::Upshift;
+    auto input = append(body, R"("estimatedClaimDate":"2024-02-29")");
+    const auto queue = earn::inspectUnsignedBatch(200, input, expected);
+    input.clear();
+    const auto invalidDate = earn::inspectUnsignedBatch(
+        200, append(body, R"("estimatedClaimDate":"2025-02-29")"), expected);
+    const auto missingDate = earn::inspectUnsignedBatch(200, body, expected);
+    expected.action = earn::LendAction::Claim;
+    const auto claim = earn::inspectUnsignedBatch(200, body, expected);
+    expected.action = earn::LendAction::Withdraw;
+    const auto wrongWithdraw = earn::inspectUnsignedBatch(200, body, expected);
+    expected.vault = vault;
+    const auto withdraw = earn::inspectUnsignedBatch(200, body, expected);
+    return !wrongProvider && wrongProvider.error() == earn::Failure{earn::Error::InvalidPolicy} &&
+                   queue && queue->estimatedClaimDate == "2024-02-29" && !invalidDate &&
+                   invalidDate.error() == earn::Failure{earn::Error::InvalidSchema} &&
+                   !missingDate &&
+                   missingDate.error() == earn::Failure{earn::Error::InvalidSchema} && claim &&
+                   !wrongWithdraw &&
+                   wrongWithdraw.error() == earn::Failure{earn::Error::InvalidPolicy} && withdraw
+               ? 0
+               : 47;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "unsigned-batch") {
+        return unsignedBatch();
+    }
     if (scenario == "catalog-observation") {
         return catalogObservation();
     }

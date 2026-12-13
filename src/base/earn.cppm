@@ -72,7 +72,9 @@ enum class Error {
     WalletMismatch,
     InvalidPolicy,
     PeriodMismatch,
-    ClaimDateMismatch
+    ClaimDateMismatch,
+    CallMismatch,
+    UnsupportedCapability
 };
 
 using Failure = std::variant<Error, encoding::json::Error>;
@@ -305,6 +307,52 @@ struct CatalogObservation final {
  */
 [[nodiscard]] auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
     -> std::expected<CatalogObservation, Failure>;
+
+enum class LendAction {
+    Deposit,
+    Withdraw,
+    RequestWithdraw,
+    Claim
+};
+
+/** @brief Independently reviewed exact call expectation, including any attribution suffix. */
+struct ExpectedCall final {
+    core::Address target;
+    std::string_view data;
+};
+
+/** @brief Borrowed independent policy; never derive expectations from the response being checked. */
+struct BatchPolicy final {
+    core::Address wallet;
+    VaultPolicy vault;
+    LendAction action;
+    std::span<const ExpectedCall> calls;
+    bool atomicRequired;
+};
+
+/** @brief Passive validation summary; contains no executable call payloads. */
+struct BatchObservation final {
+    std::size_t callCount;
+    std::optional<bool> atomicRequired;
+    std::optional<std::string> estimatedClaimDate;
+};
+
+/**
+ * @brief Compare one associated unsigned lending response with independently reviewed calls.
+ * @note Restricted version 2.0.0, Base mainnet, zero native value, exact ordered
+ * target/calldata bytes, no nonempty capabilities or unrecognized fields.
+ * Local limits: 16 calls, 16 KiB calldata per call, existing 256 KiB JSON bound.
+ * Deposit accepts one to three calls. Queue date is an estimate only.
+ * Caller authenticates the origin, associates the reply with the actual intent,
+ * and independently verifies contract identity, amount, recipient, approval,
+ * slippage and attribution. This function does not establish those semantics,
+ * current chain state, wallet compatibility, authorization or execution safety.
+ * No signing, transaction construction, submission, or network I/O.
+ */
+[[nodiscard]] auto inspectUnsignedBatch(
+    std::uint16_t status,
+    std::string_view body,
+    const BatchPolicy& policy) -> std::expected<BatchObservation, Failure>;
 
 /** @brief Fixed, read-only enriched discovery plan; no borrowed input or pagination. */
 struct CatalogReadRequest final {

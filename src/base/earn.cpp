@@ -1,6 +1,7 @@
 module;
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <type_traits>
@@ -865,6 +866,166 @@ auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
             entry.incentives = *incentives;
             return entry;
         });
+}
+
+namespace {
+
+constexpr std::size_t maximumBatchCalls{16};
+
+constexpr std::size_t maximumCallDataSize{16 * 1024};
+
+auto hexNibble(char c) noexcept -> int
+{
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+bool validCallData(std::string_view data)
+{
+    return data.starts_with("0x") && data.size() >= 10 &&
+           data.size() <= 2 + 2 * maximumCallDataSize && data.size() % 2 == 0 &&
+           std::ranges::all_of(data.substr(2), [](char c) {
+               return hexNibble(c) >= 0;
+           });
+}
+
+bool equalCallData(std::string_view a, std::string_view b)
+{
+    return a.size() == b.size() &&
+           std::ranges::equal(a.substr(2), b.substr(2), [](char left, char right) {
+               return hexNibble(left) == hexNibble(right);
+           });
+}
+
+bool onlyKeys(const json::Node& node, std::span<const std::string_view> keys)
+{
+    return node.kind == json::Kind::Object &&
+           std::ranges::all_of(node.children, [&](const json::Node& child) {
+               return std::ranges::find(keys, child.key) != keys.end();
+           });
+}
+
+bool validBatchPolicy(const BatchPolicy& policy)
+{
+    if (!validPolicy(policy.wallet, policy.vault) || policy.calls.empty() ||
+        policy.calls.size() > maximumBatchCalls) {
+        return false;
+    }
+    switch (policy.action) {
+    case LendAction::Deposit:
+        if (policy.calls.size() > 3) {
+            return false;
+        }
+        break;
+    case LendAction::Withdraw:
+        if (policy.vault.provider != Provider::Morpho) {
+            return false;
+        }
+        break;
+    case LendAction::RequestWithdraw:
+    case LendAction::Claim:
+        if (policy.vault.provider != Provider::Upshift) {
+            return false;
+        }
+        break;
+    default:
+        return false;
+    }
+    return std::ranges::all_of(policy.calls, [](const ExpectedCall& call) {
+        return call.target != core::Address{core::Address::Bytes{}} && validCallData(call.data);
+    });
+}
+
+}
+
+auto inspectUnsignedBatch(std::uint16_t status, std::string_view body, const BatchPolicy& policy)
+    -> std::expected<BatchObservation, Failure>
+{
+    if (!validBatchPolicy(policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    constexpr std::array<std::string_view, 7> batchKeys{
+        "version",
+        "from",
+        "chainId",
+        "calls",
+        "atomicRequired",
+        "capabilities",
+        "estimatedClaimDate"};
+    if (!onlyKeys(*root, batchKeys)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    const auto* version = fieldOf(*root, "version", json::Kind::String);
+    const auto from = addressOf(*root, "from");
+    const auto* chain = fieldOf(*root, "chainId", json::Kind::String);
+    const auto* calls = fieldOf(*root, "calls", json::Kind::Array);
+    if (!version || version->text != "2.0.0" || !from || !chain || !calls) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (*from != policy.wallet) {
+        return std::unexpected{Failure{Error::WalletMismatch}};
+    }
+    if (chain->text != "0x2105") {
+        return std::unexpected{Failure{Error::InvalidNetwork}};
+    }
+    if (calls->children.size() > maximumBatchCalls) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    if (calls->children.size() != policy.calls.size()) {
+        return std::unexpected{Failure{Error::CallMismatch}};
+    }
+    BatchObservation result{calls->children.size(), {}, {}};
+    if (!optionalFlag(*root, "atomicRequired", result.atomicRequired)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (const auto* capabilities = json::field(*root, "capabilities")) {
+        if (capabilities->kind != json::Kind::Object) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if (!capabilities->children.empty()) {
+            return std::unexpected{Failure{Error::UnsupportedCapability}};
+        }
+    }
+    if (result.atomicRequired.value_or(false) != policy.atomicRequired) {
+        return std::unexpected{Failure{Error::CallMismatch}};
+    }
+    const auto* date = json::field(*root, "estimatedClaimDate");
+    if (policy.action == LendAction::RequestWithdraw) {
+        if (!date || date->kind != json::Kind::String || date->text.size() != 10 ||
+            !utcSecond(date->text + "T00:00:00Z")) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        result.estimatedClaimDate = date->text;
+    } else if (date) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    constexpr std::array<std::string_view, 3> callKeys{"to", "value", "data"};
+    for (std::size_t i{}; i < policy.calls.size(); ++i) {
+        const auto& call = calls->children[i];
+        const auto to = addressOf(call, "to");
+        const auto* value = fieldOf(call, "value", json::Kind::String);
+        const auto* data = fieldOf(call, "data", json::Kind::String);
+        if (!onlyKeys(call, callKeys) || !to || !value || !data || !validCallData(data->text)) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if (value->text != "0" || *to != policy.calls[i].target ||
+            !equalCallData(data->text, policy.calls[i].data)) {
+            return std::unexpected{Failure{Error::CallMismatch}};
+        }
+    }
+    return result;
 }
 
 auto CatalogReadRequest::correlate(std::uint16_t status, std::string_view body) const
