@@ -30,6 +30,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
 | onchain.identity.basenames | onchain::identity::basenames | OnchainBaseSdk::Basenames |
 | onchain.identity.basenames.resolver | onchain::identity::basenames::resolver | OnchainBaseSdk::BasenamesResolver |
+| onchain.identity.basenames.resolver.rpc | onchain::identity::basenames::resolver::rpc | OnchainBaseSdk::BasenamesResolverRpc |
 | onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
 | onchain.identity.siwe.verification | onchain::identity::siwe::verification | OnchainBaseSdk::SiweVerification |
 | onchain.identity.siwe.challenge | onchain::identity::siwe::challenge | OnchainBaseSdk::SiweChallenge |
@@ -312,3 +313,7 @@ Request `Basenames`, import `onchain.identity.basenames` and link `OnchainBaseSd
 ### Basenames native read-only call preparation
 
 Request `BasenamesResolver`, import `onchain.identity.basenames.resolver` and link `OnchainBaseSdk::BasenamesResolver`. `getResolver(target, node)`, `getAddress(target, node)` and `getName(target, node)` prepare passive calls for `resolver(bytes32)`, `addr(bytes32,uint256)` and `name(bytes32)`. The target chain must be Base 8453 or 84532 and its address nonzero; the caller authenticates registry/resolver deployments and node provenance. `basenames::coinType(chainId)` owns the mapping used by both forward-call preparation and reverse-node derivation. Strict ABI decoders distinguish absent records (zero registry resolver or empty dynamic value) from malformed data; address records must contain exactly 20 nonzero-address bytes, name records are bounded to 255 UTF-8 bytes and remain unverified candidates. The component does not dispatch calls, establish a block-correlated observation, prove resolver identity, normalize text, or confirm primary names. No implicit fallback to legacy Ethereum address calls, wildcard resolution or CCIP-read. See ADR-0108.
+
+### Basenames native RPC observation
+
+Opt into the existing experimental RPC profile and request `BasenamesResolverRpc`. Import `onchain.identity.basenames.resolver.rpc`. `ReadSession::create(client, target, node, method, block, options)` validates the method and explicit destination and owns the prepared call. Drive `advance()` on the same serialized execution context as callbacks. Checks eth_chainId, uses EIP-1898 blockHash with requireCanonical for eth_call, and rechecks block number/hash before publishing one typed provider observation (registry, address or name). Empty outer optional means pending; the record's inner optional means absent. Failure is terminal; no fallback, implicit retries, signing or submission. Same absolute deadline and cancellation apply to each request. Caller authenticates provider/deployment, keeps client and transport alive and drains accepted operations even after session destruction. No independent finality, deployment proof, normalization or primary-name confirmation. See ADR-0109.

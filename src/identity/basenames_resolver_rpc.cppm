@@ -1,0 +1,145 @@
+module;
+
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <variant>
+
+export module onchain.identity.basenames.resolver.rpc;
+
+import onchain.core;
+import onchain.evm.contract;
+import onchain.identity.basenames.resolver;
+import onchain.rpc.client;
+import onchain.rpc.codec;
+import onchain.transport;
+
+export namespace onchain::identity::basenames::resolver::rpc {
+
+/** @brief Supported native read-only method; no arbitrary calldata. */
+enum class Method {
+    RegistryResolver,
+    ForwardAddress,
+    ReverseName
+};
+
+/** @brief Caller-selected block identity, rechecked at completion. */
+struct Block final {
+    core::UInt256 number;
+    core::Hash256 hash;
+};
+
+/** @brief Registry resolver address or confirmed absence in the provider reply. */
+struct RegistryRecord final {
+    std::optional<core::Address> address;
+};
+
+/** @brief Forward address record or absence in the provider reply. */
+struct AddressRecord final {
+    std::optional<core::Address> address;
+};
+
+/** @brief Unverified reverse name candidate or absence in the provider reply. */
+struct NameRecord final {
+    std::optional<std::string> name;
+};
+
+/** @brief Distinct record types, including absence without conflating failure. */
+using Record = std::variant<RegistryRecord, AddressRecord, NameRecord>;
+
+/** @brief Owning block-correlated provider observation, not deployment or identity proof. */
+struct Observation final {
+    evm::contract::Call call;
+    core::Hash256 node;
+    Block block;
+    Record record;
+};
+
+/** @brief Local read-session validation and lifecycle failures. */
+enum class Error {
+    InvalidState,
+    InvalidMethod,
+    InvalidBlock,
+    InvalidChainReply,
+    ChainMismatch,
+    InvalidCallReply,
+    InvalidHeader,
+    NoncanonicalBlock
+};
+
+/** @brief Preserve local, resolver, protocol, remote and transport failures. */
+using ReadFailure = std::variant<
+    Error,
+    resolver::Failure,
+    onchain::rpc::client::Failure,
+    onchain::rpc::codec::RemoteError,
+    onchain::rpc::codec::Error>;
+
+/** @brief One-shot, caller-driven read session lifecycle. */
+enum class Phase {
+    Ready,
+    ChainPending,
+    CallPending,
+    HeaderPending,
+    Complete,
+    Failed
+};
+
+/**
+ * @brief Observe one native record with chain check, EIP-1898 call and height recheck.
+ * @note Caller authenticates deployment and provider; no primary-name confirmation.
+ * Borrow Client exclusively; serialize callbacks and advances on one execution context,
+ * keep transport alive and drain accepted I/O even after destruction. No background
+ * worker, retry, fallback, signing or submission. Allocation exceptions may propagate.
+ */
+class ReadSession final {
+public:
+    /** @brief Validate and own the exact prepared call before any dispatch. */
+    [[nodiscard]] static auto create(
+        onchain::rpc::client::Client& client,
+        evm::contract::Target target,
+        const core::Hash256& node,
+        Method method,
+        Block block,
+        transport::Options options) -> std::expected<std::unique_ptr<ReadSession>, ReadFailure>;
+
+    ReadSession(const ReadSession&) = delete;
+    auto operator=(const ReadSession&) -> ReadSession& = delete;
+
+    /** @brief Dispatch or consume one step; empty optional means pending, not absent record. */
+    [[nodiscard]] auto advance() -> std::expected<std::optional<Observation>, ReadFailure>;
+
+    /** @brief Return the current local lifecycle phase. */
+    [[nodiscard]] Phase phase() const noexcept;
+
+private:
+    struct Pending final {
+        std::optional<onchain::rpc::client::Result> result;
+    };
+
+    ReadSession(
+        onchain::rpc::client::Client& client,
+        evm::contract::Call call,
+        core::Hash256 node,
+        Method method,
+        Block block,
+        transport::Options options) noexcept;
+
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
+        -> std::expected<std::optional<Observation>, ReadFailure>;
+
+    onchain::rpc::client::Client& m_client;
+    evm::contract::Call m_call;
+    core::Hash256 m_node;
+    Method m_method;
+    Block m_block;
+    transport::Options m_options;
+    Phase m_phase{Phase::Ready};
+    std::shared_ptr<Pending> m_pending{};
+    Record m_record{RegistryRecord{}};
+};
+
+}

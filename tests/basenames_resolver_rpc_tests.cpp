@@ -1,0 +1,302 @@
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <stop_token>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+import onchain.core;
+import onchain.evm.contract;
+import onchain.identity.basenames.resolver;
+import onchain.identity.basenames.resolver.rpc;
+import onchain.rpc.client;
+import onchain.rpc.codec;
+import onchain.transport;
+
+namespace {
+
+namespace resolver = onchain::identity::basenames::resolver;
+
+namespace rpc = resolver::rpc;
+
+namespace client = onchain::rpc::client;
+
+namespace codec = onchain::rpc::codec;
+
+namespace transport = onchain::transport;
+
+using onchain::core::UInt256;
+
+using onchain::core::Hash256;
+
+auto quantity(std::string_view text) -> UInt256
+{
+    return UInt256::fromQuantity(text).value();
+}
+
+auto hash(std::uint8_t last) -> Hash256
+{
+    Hash256::Bytes bytes{};
+    bytes.back() = last;
+    return Hash256{bytes};
+}
+
+auto block() -> rpc::Block
+{
+    return {quantity("0xa"), hash(2)};
+}
+
+class ScriptedTransport final : public transport::Transport {
+public:
+    auto submit(transport::Request request, transport::Completion completion)
+        -> std::expected<void, transport::Error> override
+    {
+        if (pending || !completion) {
+            return std::unexpected{transport::Error::Unavailable};
+        }
+        if (const auto valid = request.check(transport::Clock::now()); !valid) {
+            return std::unexpected{valid.error()};
+        }
+        requests.emplace_back(request.payload());
+        pending.emplace(std::move(completion));
+        return {};
+    }
+
+    bool finish(transport::Result result)
+    {
+        if (!pending) {
+            return false;
+        }
+        auto completion = std::move(*pending);
+        pending.reset();
+        completion(std::move(result));
+        return true;
+    }
+
+    std::vector<std::string> requests;
+    std::optional<transport::Completion> pending;
+};
+
+auto response(std::uint64_t id, std::string_view value) -> std::string
+{
+    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
+           std::string{value} + "}";
+}
+
+auto header(Hash256 value, std::string_view number = "0xa") -> std::string
+{
+    return R"({"number":")" + std::string{number} + R"(","hash":")" + value.toHex() + R"("})";
+}
+
+auto controls(std::stop_token cancellation = {}) -> transport::Options
+{
+    return {
+        .deadline = transport::Clock::now() + std::chrono::seconds{30},
+        .cancellation = cancellation};
+}
+
+bool pending(const std::expected<std::optional<rpc::Observation>, rpc::ReadFailure>& result)
+{
+    return result && !*result;
+}
+
+bool failed(
+    const std::expected<std::optional<rpc::Observation>, rpc::ReadFailure>& result,
+    rpc::Error expected)
+{
+    if (result) {
+        return false;
+    }
+    const auto* error = std::get_if<rpc::Error>(&result.error());
+    return error && *error == expected;
+}
+
+auto target() -> onchain::evm::contract::Target
+{
+    return {
+        quantity("0x14a34"),
+        onchain::core::Address::fromHex("0x0000000000000000000000000000000000000033").value()};
+}
+
+int reads()
+{
+    const std::array methods{
+        rpc::Method::RegistryResolver, rpc::Method::ForwardAddress, rpc::Method::ReverseName};
+    const std::array<std::string, 3> data{
+        "0x" + std::string(62, '0') + "33",
+        "0x" + std::string(62, '0') + "20" + std::string(62, '0') + "14" + std::string(38, '0') +
+            "33" + std::string(24, '0'),
+        "0x" + std::string(62, '0') + "20" + std::string(62, '0') + "01" + "61" +
+            std::string(62, '0')};
+    for (std::size_t i{}; i < methods.size(); ++i) {
+        ScriptedTransport io;
+        client::Client endpoint{io};
+        auto made =
+            rpc::ReadSession::create(endpoint, target(), hash(5), methods[i], block(), controls());
+        if (!made) {
+            return 1;
+        }
+        auto& session = **made;
+        if (!pending(session.advance()) || !pending(session.advance()) || io.requests.size() != 1 ||
+            !io.finish(response(1, R"("0x14a34")")) || !pending(session.advance()) ||
+            !io.finish(response(2, "\"" + data[i] + "\"")) || !pending(session.advance()) ||
+            !io.finish(response(3, header(hash(2))))) {
+            return 2;
+        }
+        auto result = session.advance();
+        if (!result || !*result || (**result).node != hash(5) || (**result).block.hash != hash(2) ||
+            (**result).block.number != quantity("0xa") ||
+            (**result).call.target.chainId != target().chainId ||
+            (**result).call.target.address != target().address || (**result).record.index() != i ||
+            session.advance() || session.phase() != rpc::Phase::Complete ||
+            io.requests.size() != 3) {
+            return 3;
+        }
+        const auto& record = (**result).record;
+        if ((i == 0 && std::get<rpc::RegistryRecord>(record).address != target().address) ||
+            (i == 1 && std::get<rpc::AddressRecord>(record).address != target().address) ||
+            (i == 2 && std::get<rpc::NameRecord>(record).name != "a")) {
+            return 4;
+        }
+        const std::array<std::string_view, 3> selectors{"0178b8bf", "f1cb7e06", "691f3431"};
+        std::string calldata = "0x" + std::string{selectors[i]} + hash(5).toHex().substr(2);
+        if (i == 1) {
+            calldata += std::string(56, '0') + "80014a34";
+        }
+        const auto callRequest = codec::encodeRequest(
+            {2},
+            "eth_call",
+            R"([{"to":")" + target().address.toHex() + R"(","data":")" + calldata +
+                R"("},{"blockHash":")" + hash(2).toHex() + R"(","requireCanonical":true}])");
+        const auto chainRequest = codec::encodeRequest({1}, "eth_chainId", "[]");
+        const auto headerRequest =
+            codec::encodeRequest({3}, "eth_getBlockByNumber", R"(["0xa",false])");
+        if (!callRequest || !chainRequest || !headerRequest ||
+            io.requests != std::vector<std::string>{*chainRequest, *callRequest, *headerRequest}) {
+            return 5;
+        }
+    }
+    return 0;
+}
+
+int failures()
+{
+    for (int mode{}; mode < 6; ++mode) {
+        ScriptedTransport io;
+        client::Client endpoint{io};
+        auto made = rpc::ReadSession::create(
+            endpoint, target(), hash(5), rpc::Method::RegistryResolver, block(), controls());
+        if (!made) {
+            return 10;
+        }
+        auto& session = **made;
+        if (!pending(session.advance()) || !io.finish(response(
+                                               1,
+                                               mode == 0   ? R"("0x1")"
+                                               : mode == 1 ? "null"
+                                                           : R"("0x14a34")"))) {
+            return 11;
+        }
+        auto result = session.advance();
+        if (mode == 0 || mode == 1) {
+            if (!failed(
+                    result,
+                    mode == 0 ? rpc::Error::ChainMismatch : rpc::Error::InvalidChainReply) ||
+                io.requests.size() != 1) {
+                return 12;
+            }
+        } else {
+            if (!pending(result) ||
+                !io.finish(
+                    mode == 2 ? response(2, R"("0xg0")")
+                    : mode == 3
+                        ? R"({"jsonrpc":"2.0","id":"2","error":{"code":-32000,"message":"unavailable"}})"
+                        : response(2, "\"" + hash(7).toHex() + "\""))) {
+                return 13;
+            }
+            result = session.advance();
+            if (mode == 2) {
+                if (!failed(result, rpc::Error::InvalidCallReply) || io.requests.size() != 2) {
+                    return 14;
+                }
+            } else if (mode == 3) {
+                if (result || !std::get_if<codec::RemoteError>(&result.error()) ||
+                    io.requests.size() != 2) {
+                    return 15;
+                }
+            } else {
+                if (!pending(result) ||
+                    !io.finish(response(3, mode == 4 ? header(hash(9)) : header(hash(2), "0xb")))) {
+                    return 16;
+                }
+                result = session.advance();
+                if (!failed(result, rpc::Error::NoncanonicalBlock) || io.requests.size() != 3) {
+                    return 17;
+                }
+            }
+        }
+        if (session.phase() != rpc::Phase::Failed || session.advance()) {
+            return 18;
+        }
+    }
+    ScriptedTransport io;
+    client::Client endpoint{io};
+    const auto unavailable = rpc::ReadSession::create(
+        endpoint, target(), hash(5), static_cast<rpc::Method>(99), block(), controls());
+    return !unavailable && io.requests.empty() ? 0 : 19;
+}
+
+int cancellation()
+{
+    ScriptedTransport io;
+    client::Client endpoint{io};
+    std::stop_source stop;
+    auto made = rpc::ReadSession::create(
+        endpoint,
+        target(),
+        hash(5),
+        rpc::Method::RegistryResolver,
+        block(),
+        controls(stop.get_token()));
+    if (!made || !pending((*made)->advance()) || !io.finish(response(1, R"("0x14a34")"))) {
+        return 20;
+    }
+    stop.request_stop();
+    const auto result = (*made)->advance();
+    if (result || !std::get_if<client::Failure>(&result.error()) || io.requests.size() != 1 ||
+        (*made)->phase() != rpc::Phase::Failed) {
+        return 21;
+    }
+    auto abandoned = rpc::ReadSession::create(
+        endpoint, target(), hash(5), rpc::Method::RegistryResolver, block(), controls());
+    if (!abandoned || !pending((*abandoned)->advance())) {
+        return 22;
+    }
+    abandoned->reset();
+    return io.finish(response(2, R"("0x14a34")")) && io.requests.size() == 2 ? 0 : 23;
+}
+
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) {
+        return 100;
+    }
+    const std::string_view test{argv[1]};
+    if (test == "reads") {
+        return reads();
+    }
+    if (test == "failures") {
+        return failures();
+    }
+    if (test == "cancellation") {
+        return cancellation();
+    }
+    return 101;
+}

@@ -680,6 +680,20 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         OnchainBaseSdk::RpcCodec OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport)
     target_compile_options(onchain_base_finality_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+    add_library(onchain_basenames_resolver_rpc STATIC)
+    add_library(OnchainBaseSdk::BasenamesResolverRpc ALIAS onchain_basenames_resolver_rpc)
+    target_compile_features(onchain_basenames_resolver_rpc PUBLIC cxx_std_26)
+    set_target_properties(onchain_basenames_resolver_rpc PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME BasenamesResolverRpc)
+    target_sources(onchain_basenames_resolver_rpc
+        PUBLIC FILE_SET CXX_MODULES FILES src/identity/basenames_resolver_rpc.cppm
+        PRIVATE src/identity/basenames_resolver_rpc.cpp)
+    target_link_libraries(onchain_basenames_resolver_rpc PUBLIC OnchainBaseSdk::BasenamesResolver
+        OnchainBaseSdk::Core OnchainBaseSdk::Contract OnchainBaseSdk::RpcCodec
+        OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport)
+    target_compile_options(onchain_basenames_resolver_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
     add_library(onchain_base_oracle_rpc STATIC)
     add_library(OnchainBaseSdk::BaseOracleRpc ALIAS onchain_base_oracle_rpc)
     target_compile_features(onchain_base_oracle_rpc PUBLIC cxx_std_26)
@@ -820,7 +834,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_json onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -969,6 +983,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_base_receipt_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_base_finality_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_base_finality_rpc INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_basenames_resolver_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_basenames_resolver_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_base_oracle_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_base_oracle_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_events_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1497,6 +1513,17 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS reads failures lifecycle)
             add_test(NAME base.finality.rpc.${case} COMMAND onchain_base_finality_rpc_tests ${case})
+        endforeach()
+
+        add_executable(onchain_basenames_resolver_rpc_tests tests/basenames_resolver_rpc_tests.cpp)
+        target_link_libraries(onchain_basenames_resolver_rpc_tests PRIVATE OnchainBaseSdk::BasenamesResolverRpc)
+        set_target_properties(onchain_basenames_resolver_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_basenames_resolver_rpc_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_basenames_resolver_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS reads failures cancellation)
+            add_test(NAME identity.basenames.resolver.rpc.${case} COMMAND onchain_basenames_resolver_rpc_tests ${case})
         endforeach()
 
         add_executable(onchain_base_oracle_rpc_tests tests/base_oracle_rpc_tests.cpp)
