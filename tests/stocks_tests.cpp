@@ -291,8 +291,139 @@ int prospectuses()
                : 27;
 }
 
+constexpr std::string_view actionId{"11111111-2222-4333-8444-555555555555"};
+
+constexpr std::string_view actionRow{
+    R"({"id":"11111111-2222-4333-8444-555555555555","uri":"https://api.coinbase.com/v1/tokenized-stocks/corporate-actions/11111111-2222-4333-8444-555555555555","contract_address":"0x00000000000000000000000000000000000000ab","symbol":"FIX","description":"Fixture split","status":"CORPORATE_ACTION_STATUS_ANNOUNCED","announced_at":"2024-02-29T12:00:00Z"})"};
+
+constexpr std::string_view history{
+    R"("announcements":[{"announcement_id":"123:pre","description":"Fixture first","tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000001","block_number":"42","block_time":"2024-02-29T12:00:00.000Z"},{"announcement_id":"123-1","description":"Fixture second","tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000002","block_number":"43","block_time":"2024-02-29T12:00:00.1Z"}])"};
+
+auto appendFields(std::string_view object, std::string_view fields) -> std::string
+{
+    auto result = std::string{object};
+    result.pop_back();
+    result += ',';
+    result += fields;
+    result += '}';
+    return result;
+}
+
+int actions()
+{
+    const stocks::MetadataPolicy policy{tokenPolicy(), "fix"};
+    auto input =
+        appendFields(list("corporate_actions", actionRow), R"("next_page_token":"opaque+cursor")");
+    const auto result = stocks::decodeCorporateActions(200, input, policy);
+    input.clear();
+    if (!result || result->actions.size() != 1 || !result->nextPageToken ||
+        *result->nextPageToken != "opaque+cursor" || result->actions.front().id != actionId ||
+        result->actions.front().status != stocks::ActionStatus::Announced ||
+        result->actions.front().appliedAt) {
+        return 30;
+    }
+    const auto empty = stocks::decodeCorporateActions(200, "{}", policy);
+    const auto bad = [&](std::string_view data, stocks::Error error) {
+        const auto decoded = stocks::decodeCorporateActions(200, data, policy);
+        return !decoded && decoded.error() == stocks::Failure{error};
+    };
+    const auto applied = appendFields(
+        changed(actionRow, "_ANNOUNCED", "_APPLIED"), R"("applied_at":"2024-02-29T12:00:00.000Z")");
+    const auto ready =
+        stocks::decodeCorporateActions(200, list("corporate_actions", applied), policy);
+    return empty && empty->actions.empty() && ready &&
+                   ready->actions.front().status == stocks::ActionStatus::Applied &&
+                   bad(list(
+                           "corporate_actions",
+                           std::string{actionRow} + "," + std::string{actionRow}),
+                       stocks::Error::DuplicateAction) &&
+                   bad(list("corporate_actions", changed(actionRow, "00ab", "00ac")),
+                       stocks::Error::TokenMismatch) &&
+                   bad(list(
+                           "corporate_actions",
+                           changed(
+                               actionRow, "https://api.coinbase.com", "https://example.invalid")),
+                       stocks::Error::InvalidSchema) &&
+                   bad(list("corporate_actions", changed(actionRow, "_ANNOUNCED", "_UNSPECIFIED")),
+                       stocks::Error::InvalidSchema) &&
+                   bad(list(
+                           "corporate_actions",
+                           appendFields(actionRow, R"("applied_at":"2024-02-29T12:00:00Z")")),
+                       stocks::Error::InconsistentAction) &&
+                   bad(list("corporate_actions", changed(applied, "12:00:00.000Z", "11:59:59.9Z")),
+                       stocks::Error::InconsistentAction)
+               ? 0
+               : 31;
+}
+
+int actionDetails()
+{
+    const stocks::ActionPolicy policy{{tokenPolicy(), "fix"}, actionId};
+    const auto announced = appendFields(actionRow, history);
+    const auto initial = stocks::decodeCorporateAction(200, announced, policy);
+    if (!initial || initial->announcements.size() != 2 ||
+        initial->announcements.front().id != "123:pre" ||
+        initial->announcements.back().id != "123-1" ||
+        initial->announcements.back().blockNumber != 43 || initial->multiplierBefore ||
+        initial->multiplierAfter || initial->executionTransaction) {
+        return 32;
+    }
+    const auto applied = appendFields(
+        changed(announced, "_ANNOUNCED", "_APPLIED"),
+        R"("applied_at":"2024-02-29T13:00:00Z","multiplier_before":1.000000000000000001,"multiplier_after":2.000000000000000002,"announcement_tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000001","execution_tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000002","execution_block_number":"43")");
+    auto input = applied;
+    const auto result = stocks::decodeCorporateAction(200, input, policy);
+    input.clear();
+    if (!result || !result->multiplierBefore ||
+        *result->multiplierBefore != "1.000000000000000001" || !result->multiplierAfter ||
+        *result->multiplierAfter != "2.000000000000000002" || !result->executionBlockNumber ||
+        *result->executionBlockNumber != 43 || !result->executionTransaction ||
+        !result->announcementTransaction) {
+        return 33;
+    }
+    const auto bad = [&](std::string_view data, stocks::Error error) {
+        const auto decoded = stocks::decodeCorporateAction(200, data, policy);
+        return !decoded && decoded.error() == stocks::Failure{error};
+    };
+    auto wrong = policy;
+    wrong.id = "22222222-2222-4333-8444-555555555555";
+    const auto mismatch = stocks::decodeCorporateAction(200, applied, wrong);
+    return !mismatch && mismatch.error() == stocks::Failure{stocks::Error::ActionMismatch} &&
+                   bad(actionRow, stocks::Error::InvalidSchema) &&
+                   bad(appendFields(announced, R"("multiplier_before":1)"),
+                       stocks::Error::InconsistentAction) &&
+                   bad(changed(applied, "1.000000000000000001", "-1"),
+                       stocks::Error::InvalidSchema) &&
+                   bad(changed(announced, "12:00:00.1Z", "11:59:59Z"),
+                       stocks::Error::InconsistentAction) &&
+                   bad(changed(announced, R"("block_number":"43")", R"("block_number":"41")"),
+                       stocks::Error::InconsistentAction) &&
+                   bad(changed(
+                           announced,
+                           R"("block_number":"43")",
+                           R"("block_number":"18446744073709551616")"),
+                       stocks::Error::InvalidSchema) &&
+                   bad(changed(announced, "12:00:00.000Z", "12:00:00.001Z"),
+                       stocks::Error::InconsistentAction) &&
+                   bad(changed(applied, R"("execution_block_number":"43")", R"("ignored":"43")"),
+                       stocks::Error::InconsistentAction) &&
+                   bad(changed(
+                           applied,
+                           R"("announcement_tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000001")",
+                           R"("announcement_tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000002")"),
+                       stocks::Error::InconsistentAction)
+               ? 0
+               : 34;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "actions") {
+        return actions();
+    }
+    if (scenario == "action-details") {
+        return actionDetails();
+    }
     if (scenario == "metadata") {
         return metadata();
     }

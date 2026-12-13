@@ -293,6 +293,262 @@ bool approvalDate(std::string_view date)
     return date.size() == 10 && timestamp(std::string{date} + "T00:00:00Z");
 }
 
+bool uuid(std::string_view value)
+{
+    if (value.size() != 36) {
+        return false;
+    }
+    for (std::size_t i{}; i < value.size(); ++i) {
+        const auto c = value[i];
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (c != '-') {
+                return false;
+            }
+        } else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** @brief Compare already validated UTC timestamps, padding fractional seconds with zeros. */
+int compareTime(std::string_view a, std::string_view b)
+{
+    if (const auto seconds = a.substr(0, 19).compare(b.substr(0, 19)); seconds != 0) {
+        return seconds;
+    }
+    for (std::size_t i{20}; i < 29; ++i) {
+        const auto left = i < a.size() - 1 ? a[i] : '0';
+        const auto right = i < b.size() - 1 ? b[i] : '0';
+        if (left != right) {
+            return left < right ? -1 : 1;
+        }
+    }
+    return 0;
+}
+
+bool matches(const CorporateAction& action, const MetadataPolicy& policy)
+{
+    return action.contract == policy.token.contract && equalTicker(action.symbol, policy.ticker);
+}
+
+bool validMetadataPolicy(const MetadataPolicy& policy)
+{
+    return validTokenPolicy(policy.token) && validTicker(policy.ticker);
+}
+
+auto actionOf(const json::Node& node) -> std::expected<CorporateAction, Error>
+{
+    const auto* id = fieldOf(node, "id", json::Kind::String);
+    const auto* uri = fieldOf(node, "uri", json::Kind::String);
+    const auto contract = addressOf(node, "contract_address");
+    const auto* symbol = fieldOf(node, "symbol", json::Kind::String);
+    const auto* description = fieldOf(node, "description", json::Kind::String);
+    const auto* status = fieldOf(node, "status", json::Kind::String);
+    const auto* announced = fieldOf(node, "announced_at", json::Kind::String);
+    if (!id || !uuid(id->text) || !uri || !contract || !symbol || !validTicker(symbol->text) ||
+        !description || !printable(description->text, 4096) || !status || !announced ||
+        !timestamp(announced->text) ||
+        uri->text != std::string{catalogUrl} + "/corporate-actions/" + id->text) {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    const bool applied = status->text == "CORPORATE_ACTION_STATUS_APPLIED";
+    if (!applied && status->text != "CORPORATE_ACTION_STATUS_ANNOUNCED") {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    CorporateAction result{
+        id->text,
+        uri->text,
+        *contract,
+        symbol->text,
+        description->text,
+        applied ? ActionStatus::Applied : ActionStatus::Announced,
+        announced->text,
+        {}};
+    if (!optionalString(node, "applied_at", result.appliedAt, timestamp)) {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    if (applied != result.appliedAt.has_value() ||
+        (result.appliedAt && compareTime(*result.appliedAt, result.announcedAt) < 0)) {
+        return std::unexpected{Error::InconsistentAction};
+    }
+    return result;
+}
+
+auto hashOf(const json::Node& node) -> std::optional<core::Hash256>
+{
+    if (node.kind != json::Kind::String) {
+        return {};
+    }
+    const auto value = core::Hash256::fromHex(node.text);
+    if (!value || *value == core::Hash256{core::Hash256::Bytes{}}) {
+        return {};
+    }
+    return *value;
+}
+
+auto blockOf(const json::Node& node) -> std::optional<std::uint64_t>
+{
+    if (node.kind != json::Kind::String || node.text.empty() ||
+        (node.text.size() > 1 && node.text.front() == '0') || node.text.front() < '0' ||
+        node.text.front() > '9') {
+        return {};
+    }
+    std::uint64_t value{};
+    const auto* end = node.text.data() + node.text.size();
+    const auto parsed = std::from_chars(node.text.data(), end, value);
+    if (parsed.ec != std::errc{} || parsed.ptr != end) {
+        return {};
+    }
+    return value;
+}
+
+template <typename T, typename Parser>
+bool optionalParsed(
+    const json::Node& node,
+    std::string_view key,
+    std::optional<T>& result,
+    Parser parse)
+{
+    const auto* value = json::field(node, key);
+    if (!value) {
+        return true;
+    }
+    result = parse(*value);
+    return result.has_value();
+}
+
+auto announcementOf(const json::Node& node) -> std::optional<Announcement>
+{
+    const auto* id = fieldOf(node, "announcement_id", json::Kind::String);
+    const auto* description = fieldOf(node, "description", json::Kind::String);
+    const auto* hash = json::field(node, "tx_hash");
+    const auto* block = json::field(node, "block_number");
+    const auto* time = fieldOf(node, "block_time", json::Kind::String);
+    if (!id || !printable(id->text, 256) || !description || !printable(description->text, 4096) ||
+        !hash || !block || !time || !timestamp(time->text)) {
+        return {};
+    }
+    const auto transaction = hashOf(*hash);
+    const auto number = blockOf(*block);
+    if (!transaction || !number) {
+        return {};
+    }
+    return Announcement{id->text, description->text, *transaction, *number, time->text};
+}
+
+}
+
+auto decodeCorporateActions(
+    std::uint16_t status,
+    std::string_view body,
+    const std::optional<MetadataPolicy>& policy) -> std::expected<CorporateActions, Failure>
+{
+    if (policy && !validMetadataPolicy(*policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    const auto* rows = fieldOf(*root, "corporate_actions", json::Kind::Array);
+    CorporateActions result{};
+    if (!rows) {
+        if (root->kind == json::Kind::Object && root->children.empty()) {
+            return result;
+        }
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (rows->children.size() > maximumCatalogRecords) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    if (!optionalString(*root, "next_page_token", result.nextPageToken, [](std::string_view value) {
+            return value.empty() || printable(value, 1024);
+        })) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    for (const auto& row : rows->children) {
+        auto action = actionOf(row);
+        if (!action) {
+            return std::unexpected{Failure{action.error()}};
+        }
+        if (policy && !matches(*action, *policy)) {
+            return std::unexpected{Failure{Error::TokenMismatch}};
+        }
+        if (std::ranges::any_of(result.actions, [&](const CorporateAction& prior) {
+                return prior.id == action->id;
+            })) {
+            return std::unexpected{Failure{Error::DuplicateAction}};
+        }
+        result.actions.push_back(std::move(*action));
+    }
+    return result;
+}
+
+auto decodeCorporateAction(std::uint16_t status, std::string_view body, const ActionPolicy& policy)
+    -> std::expected<CorporateActionDetails, Failure>
+{
+    if (!validMetadataPolicy(policy.token) || !uuid(policy.id)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    auto action = actionOf(*root);
+    if (!action) {
+        return std::unexpected{Failure{action.error()}};
+    }
+    if (action->id != policy.id) {
+        return std::unexpected{Failure{Error::ActionMismatch}};
+    }
+    if (!matches(*action, policy.token)) {
+        return std::unexpected{Failure{Error::TokenMismatch}};
+    }
+    CorporateActionDetails result{std::move(*action), {}, {}, {}, {}, {}, {}};
+    if (!optionalNumber(*root, "multiplier_before", result.multiplierBefore) ||
+        !optionalNumber(*root, "multiplier_after", result.multiplierAfter) ||
+        !optionalParsed(*root, "announcement_tx_hash", result.announcementTransaction, hashOf) ||
+        !optionalParsed(*root, "execution_tx_hash", result.executionTransaction, hashOf) ||
+        !optionalParsed(*root, "execution_block_number", result.executionBlockNumber, blockOf)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (result.action.status == ActionStatus::Announced &&
+        (result.multiplierBefore || result.multiplierAfter || result.executionTransaction ||
+         result.executionBlockNumber)) {
+        return std::unexpected{Failure{Error::InconsistentAction}};
+    }
+    if (result.executionTransaction.has_value() != result.executionBlockNumber.has_value()) {
+        return std::unexpected{Failure{Error::InconsistentAction}};
+    }
+    const auto* rows = fieldOf(*root, "announcements", json::Kind::Array);
+    if (!rows || rows->children.empty()) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (rows->children.size() > 64) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    for (const auto& row : rows->children) {
+        auto entry = announcementOf(row);
+        if (!entry) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if (result.announcements.empty()) {
+            if (compareTime(entry->blockTime, result.action.announcedAt) != 0 ||
+                (result.announcementTransaction &&
+                 entry->transaction != *result.announcementTransaction)) {
+                return std::unexpected{Failure{Error::InconsistentAction}};
+            }
+        } else {
+            const auto& prior = result.announcements.back();
+            if (compareTime(entry->blockTime, prior.blockTime) < 0 ||
+                entry->blockNumber < prior.blockNumber) {
+                return std::unexpected{Failure{Error::InconsistentAction}};
+            }
+        }
+        result.announcements.push_back(std::move(*entry));
+    }
+    return result;
 }
 
 auto decodeMetadata(std::uint16_t status, std::string_view body, const MetadataPolicy& policy)

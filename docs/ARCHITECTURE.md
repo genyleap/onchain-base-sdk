@@ -196,3 +196,5 @@ The optional Stocks owner composes Core and JSON for passive reference catalog p
 Stocks additionally owns passive protocol address, NAV feed and normalized supply observations with independent chain/token selection; no concrete transport or trust anchor is introduced. See ADR-0125.
 
 Stocks additionally owns passive metadata and cached document reference projections, keeping stable API links distinct from reported document availability. No transport, PDF processor or document trust owner is introduced. See ADR-0126.
+
+Stocks additionally owns passive corporate action summaries and details, distinguishing API UUIDs from opaque event IDs and reported history from independently verified chain state. See ADR-0127.

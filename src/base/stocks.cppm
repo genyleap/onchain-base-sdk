@@ -61,7 +61,10 @@ enum class Error {
     ChainNotFound,
     TokenMismatch,
     DuplicateTicker,
-    DuplicateDocument
+    DuplicateDocument,
+    DuplicateAction,
+    ActionMismatch,
+    InconsistentAction
 };
 
 using Failure = std::variant<Error, encoding::json::Error>;
@@ -178,6 +181,71 @@ struct Prospectuses final {
  */
 [[nodiscard]] auto decodeProspectuses(std::uint16_t status, std::string_view body)
     -> std::expected<Prospectuses, Failure>;
+
+enum class ActionStatus {
+    Announced,
+    Applied
+};
+
+/** @brief Passive service-reported corporate action, not a state transition instruction. */
+struct CorporateAction final {
+    std::string id;
+    std::string uri;
+    core::Address contract;
+    std::string symbol;
+    std::string description;
+    ActionStatus status;
+    std::string announcedAt;
+    std::optional<std::string> appliedAt;
+};
+
+struct CorporateActions final {
+    std::vector<CorporateAction> actions;
+    std::optional<std::string> nextPageToken;
+};
+
+/** @brief Decode a page; an optional independently selected token restricts every row. */
+[[nodiscard]] auto decodeCorporateActions(
+    std::uint16_t status,
+    std::string_view body,
+    const std::optional<MetadataPolicy>& policy = {}) -> std::expected<CorporateActions, Failure>;
+
+/** @brief Event ID is opaque and distinct from the corporate action UUID. */
+struct Announcement final {
+    std::string id;
+    std::string description;
+    core::Hash256 transaction;
+    std::uint64_t blockNumber;
+    std::string blockTime;
+};
+
+struct ActionPolicy final {
+    MetadataPolicy token;
+    std::string_view id;
+};
+
+/** @brief Reported history; execution metadata is not proof of effective onchain state. */
+struct CorporateActionDetails final {
+    CorporateAction action;
+    std::optional<std::string> multiplierBefore;
+    std::optional<std::string> multiplierAfter;
+    std::vector<Announcement> announcements;
+    std::optional<core::Hash256> announcementTransaction;
+    std::optional<core::Hash256> executionTransaction;
+    std::optional<std::uint64_t> executionBlockNumber;
+};
+
+/**
+ * @brief Correlate UUID, contract and ticker, and decode bounded action history.
+ * @note Applied-only fields are forbidden while announced. Omitted multipliers
+ * stay unknown; present values preserve normalized JSON number spelling.
+ * UTC times are compared at nanosecond precision. No live chain verification,
+ * scheduling, execution, economic entitlement or balance adjustment.
+ */
+[[nodiscard]] auto decodeCorporateAction(
+    std::uint16_t status,
+    std::string_view body,
+    const ActionPolicy& policy) -> std::expected<CorporateActionDetails, Failure>;
 
 /**
  * @brief Decode a caller-associated HTTP response from the official catalog.
