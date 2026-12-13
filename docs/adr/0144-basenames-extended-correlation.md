@@ -3,7 +3,7 @@
 - Date: 2026-12-13
 - Base: 58a56b1
 - Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and locally verified; independent punctuation-bearing cryptographic qualification remains open.
+- Status: Implemented and locally verified; independent punctuation-bearing namehash vectors now pass. End-to-end live resolver qualification remains open.
 
 ## Decision
 

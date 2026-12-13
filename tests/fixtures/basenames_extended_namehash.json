@@ -1,0 +1,26 @@
+{
+  "description": "Synthetic canonical extended ASCII names. Offline independent Keccak vectors, not registration or ownership evidence.",
+  "oracle": "OpenSSL 3.5.5 KECCAK-256, generated in local analysis environment on 2026-12-13; independently reproduces all six frozen Cast namehash vectors and empty Keccak digest.",
+  "vectors": [
+    {
+      "name": "fixture-name.base.eth",
+      "node": "0x32f43299404245eb577fd08ec5c6502a43f4002fe29e57f0bbf634e5c5214601"
+    },
+    {
+      "name": "_fixture-name.basetest.eth",
+      "node": "0xfca5881514b0ccb67a668c3239e66068b6b2fae9a76cf112a4dce07acbfcc787"
+    },
+    {
+      "name": "_$a.base.eth",
+      "node": "0xcb7e7bf082eeab9005bf074b670e8822cc4a6112162818e4a1c182fbbd152c96"
+    },
+    {
+      "name": "__abc.base.eth",
+      "node": "0xfe0309fed45b70b4b5d66414444977951f08bf7470bc42ebce13f0d7361cfd2c"
+    },
+    {
+      "name": "abc$123.base.eth",
+      "node": "0xf985eea1eb1c8f6b617098dabe4315ddf27fd55ca49228e29e43bbba8e20280a"
+    }
+  ]
+}

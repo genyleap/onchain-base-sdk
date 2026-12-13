@@ -1,4 +1,4 @@
-"""Compare the SDK's real Keccak adapter with the frozen independent Cast vectors."""
+"""Compare SDK Keccak with frozen independent Cast and OpenSSL vectors."""
 
 import json
 from pathlib import Path
@@ -16,4 +16,10 @@ for entry in vectors:
         chain = {"80002105": "8453", "80014a34": "84532"}[coin]
         subprocess.run([sys.argv[1], "reverse", "0x" + account, chain, entry["node"]],
                        check=True, timeout=10)
-print("SDK real Keccak: 6 namehash and 2 reverse-node comparisons passed.")
+extended = fixture.with_name("basenames_extended_namehash.json")
+extended_vectors = json.loads(extended.read_text(encoding="utf-8"))["vectors"]
+assert len(extended_vectors) == 5
+for entry in extended_vectors:
+    subprocess.run([sys.argv[1], "extended", entry["name"], entry["node"]],
+                   check=True, timeout=10)
+print("SDK real Keccak: 6 strict, 2 reverse-node and 5 extended comparisons passed.")

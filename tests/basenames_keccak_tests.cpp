@@ -24,6 +24,15 @@ int run(int argc, char** argv)
         return expected && actual && extended && *expected == *actual && *actual == *extended ? 0
                                                                                               : 1;
     }
+    if (argc == 4 && std::string_view{argv[1]} == "extended") {
+        const auto expected = core::Hash256::fromHex(argv[3]);
+        const auto strict = names::nameHash(argv[2], provider);
+        const auto actual = names::nameHashExtendedAscii(argv[2], provider);
+        return expected && actual && *expected == *actual && !strict &&
+                       strict.error() == crypto::Error::InvalidInput
+                   ? 0
+                   : 5;
+    }
     if (argc == 5 && std::string_view{argv[1]} == "reverse") {
         const auto account = core::Address::fromHex(argv[2]);
         const auto chain = core::UInt256::fromDecimal(argv[3]);
