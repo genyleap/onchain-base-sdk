@@ -11,3 +11,7 @@ set_target_properties(onchain_keccak_consumer PROPERTIES
     CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
 add_test(NAME installed.keccak COMMAND onchain_keccak_consumer)
+add_executable(onchain_x402_digest_keccak_consumer ../../authorization_digest_keccak_tests.cpp)
+target_link_libraries(onchain_x402_digest_keccak_consumer PRIVATE OnchainBaseSdk::X402Digest OnchainBaseSdk::Keccak)
+set_target_properties(onchain_x402_digest_keccak_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+add_test(NAME installed.payment.x402.digest.keccak COMMAND onchain_x402_digest_keccak_consumer)

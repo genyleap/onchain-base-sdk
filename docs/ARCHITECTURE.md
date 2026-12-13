@@ -104,7 +104,9 @@ The default X402Authorization component adds an owning unsigned preparation
 snapshot, dependent only on X402 and Core. It revalidates the mutable requirement
 against independent policy and checks explicit payer, nonce and time bounds.
 No cryptography, signer, I/O or approval is involved.
-See ADR-0074 through ADR-0081.
+X402Digest consumes the immutable authorization snapshot and the existing
+caller-selected Crypto KeccakProvider. Its fixed-size EIP-712 encoding has no
+concrete provider, signer or network dependency. See ADR-0074 through ADR-0082.
 
 ## P09 framework-neutral external signer boundary
 

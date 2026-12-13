@@ -182,6 +182,18 @@ target_sources(onchain_x402_authorization
 target_link_libraries(onchain_x402_authorization PUBLIC OnchainBaseSdk::X402)
 target_compile_options(onchain_x402_authorization PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_x402_digest STATIC)
+add_library(OnchainBaseSdk::X402Digest ALIAS onchain_x402_digest)
+target_compile_features(onchain_x402_digest PUBLIC cxx_std_26)
+set_target_properties(onchain_x402_digest PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME X402Digest)
+target_sources(onchain_x402_digest
+    PUBLIC FILE_SET CXX_MODULES FILES src/payment/digest.cppm
+    PRIVATE src/payment/digest.cpp)
+target_link_libraries(onchain_x402_digest PUBLIC OnchainBaseSdk::X402Authorization OnchainBaseSdk::Crypto)
+target_compile_options(onchain_x402_digest PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_base_attribution_transaction STATIC)
 add_library(OnchainBaseSdk::BaseAttributionTransaction ALIAS onchain_base_attribution_transaction)
 target_compile_features(onchain_base_attribution_transaction PUBLIC cxx_std_26)
@@ -658,7 +670,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 onchain_x402_authorization EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 onchain_x402_authorization onchain_x402_digest EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -760,6 +772,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_oracle PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_base_oracle INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_x402_digest PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_x402_digest INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_x402_authorization PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_x402_authorization INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_x402 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -891,6 +905,16 @@ if(BUILD_TESTING)
         add_test(NAME base.oracle.${case} COMMAND onchain_base_oracle_tests ${case})
     endforeach()
 
+    add_executable(onchain_x402_digest_tests tests/authorization_digest_tests.cpp)
+    target_link_libraries(onchain_x402_digest_tests PRIVATE OnchainBaseSdk::X402Digest)
+    set_target_properties(onchain_x402_digest_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_x402_digest_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_x402_digest_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS encoding failures)
+        add_test(NAME payment.x402.digest.${case} COMMAND onchain_x402_digest_tests ${case})
+    endforeach()
     add_executable(onchain_x402_authorization_tests tests/authorization_tests.cpp)
     target_link_libraries(onchain_x402_authorization_tests PRIVATE OnchainBaseSdk::X402Authorization)
     set_target_properties(onchain_x402_authorization_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
@@ -1111,6 +1135,14 @@ if(BUILD_TESTING)
             target_compile_options(onchain_keccak_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
         add_test(NAME crypto.keccak COMMAND onchain_keccak_tests)
+        add_executable(onchain_x402_digest_keccak_tests tests/authorization_digest_keccak_tests.cpp)
+        target_link_libraries(onchain_x402_digest_keccak_tests PRIVATE OnchainBaseSdk::X402Digest OnchainBaseSdk::Keccak)
+        set_target_properties(onchain_x402_digest_keccak_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_x402_digest_keccak_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_x402_digest_keccak_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME payment.x402.digest.keccak COMMAND onchain_x402_digest_keccak_tests)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         add_executable(onchain_x402_http_tests tests/x402_http_tests.cpp)
