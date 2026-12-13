@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 import onchain.core;
 import onchain.crypto;
@@ -195,13 +196,16 @@ int run(std::string_view scenario)
     };
     const auto result = reconcile(report, receipt);
     if (!result || result->evidence != settlement::EvidenceStatus::Matched ||
-        result->finality != finality::Status::Finalized) {
+        result->finality != finality::Status::Finalized ||
+        result->chainId != requirement.chainId || result->transaction != tx ||
+        result->block != block) {
         return 5;
     }
     if (scenario == "states") {
         const auto absent = reconcile(report, std::nullopt);
         if (!absent || absent->evidence != settlement::EvidenceStatus::Unobserved ||
-            absent->finality != finality::Status::Unknown) {
+            absent->finality != finality::Status::Unknown || absent->block ||
+            absent->transaction != tx || absent->chainId != requirement.chainId) {
             return 6;
         }
         auto observedReceipt = receipt;
@@ -209,7 +213,8 @@ int run(std::string_view scenario)
         observedReceipt.succeeded = false;
         const auto reverted = reconcile(report, observedReceipt);
         if (!reverted || reverted->evidence != settlement::EvidenceStatus::Reverted ||
-            reverted->reported != wire::SettlementStatus::ReportedSuccess) {
+            reverted->reported != wire::SettlementStatus::ReportedSuccess ||
+            reverted->transaction != tx || reverted->block != block) {
             return 7;
         }
         observedReceipt.succeeded = true;
@@ -221,8 +226,15 @@ int run(std::string_view scenario)
         auto failedReport = report;
         failedReport.status = wire::SettlementStatus::ReportedFailure;
         const auto contradicted = reconcile(failedReport, receipt);
-        return contradicted && contradicted->evidence == settlement::EvidenceStatus::Matched &&
-            contradicted->reported == wire::SettlementStatus::ReportedFailure ? 0 : 9;
+        if (!contradicted || contradicted->evidence != settlement::EvidenceStatus::Matched ||
+            contradicted->reported != wire::SettlementStatus::ReportedFailure ||
+            contradicted->transaction != tx || contradicted->block != block) {
+            return 9;
+        }
+        failedReport.transaction.reset();
+        const auto noIdentity = reconcile(failedReport, std::nullopt);
+        return noIdentity && !noIdentity->transaction && !noIdentity->block &&
+            noIdentity->chainId == requirement.chainId ? 0 : 18;
     }
     if (scenario == "identity") {
         const auto rejects = [&](const wire::SettlementReport& remote,
@@ -268,7 +280,55 @@ int run(std::string_view scenario)
         return unknown && unknown->finality == finality::Status::Unknown &&
             safe && safe->finality == finality::Status::Safe &&
             fork && fork->finality == finality::Status::Noncanonical &&
-            fork->evidence == settlement::EvidenceStatus::Matched ? 0 : 16;
+            fork->evidence == settlement::EvidenceStatus::Matched && fork->block == block &&
+            fork->transaction == tx ? 0 : 16;
+    }
+    if (scenario == "bounds") {
+        const auto rejects = [&](const settlement::Receipt& evidence, settlement::Error error) {
+            const auto invalid = reconcile(report, evidence);
+            return !invalid && invalid.error() == settlement::Failure{error};
+        };
+        const auto otherToken = *core::Address::fromHex(
+            "0x0000000000000000000000000000000000000044");
+        std::vector<settlement::Event> batch(settlement::maximumObservations + 1, logs[1]);
+        batch[0] = logs[0];
+        batch[1] = logs[1];
+        for (std::size_t i{2}; i < batch.size(); ++i) {
+            batch[i] = {{block, tx, i}, otherToken, logs[1].value};
+        }
+        auto bounded = receipt;
+        bounded.events = std::span{batch}.first(settlement::maximumObservations);
+        const auto atLimit = reconcile(report, bounded);
+        if (!atLimit || atLimit->evidence != settlement::EvidenceStatus::Matched ||
+            atLimit->block != block || atLimit->transaction != tx) {
+            return 19;
+        }
+        bounded.events = batch;
+        if (!rejects(bounded, settlement::Error::EventLimit)) {
+            return 20;
+        }
+        bounded.events = std::span{batch}.first(3);
+        batch[2].emitter = requirement.asset;
+        if (!rejects(bounded, settlement::Error::AmbiguousEvents)) {
+            return 21;
+        }
+        batch[2].value = logs[0].value;
+        if (!rejects(bounded, settlement::Error::AmbiguousEvents)) {
+            return 22;
+        }
+        batch[2].emitter = otherToken;
+        batch[2].position.transactionHash = hash(9);
+        if (!rejects(bounded, settlement::Error::InvalidEvent)) {
+            return 23;
+        }
+        batch[2].position.transactionHash = tx;
+        batch[2].position.block.hash = hash(9);
+        if (!rejects(bounded, settlement::Error::InvalidEvent)) {
+            return 24;
+        }
+        batch[2].position.block = block;
+        batch[2].emitter = core::Address{core::Address::Bytes{}};
+        return rejects(bounded, settlement::Error::InvalidEvent) ? 0 : 25;
     }
     return 17;
 }

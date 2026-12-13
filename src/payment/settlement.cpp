@@ -44,8 +44,11 @@ auto reconcile(
         (report.status != json::SettlementStatus::ReportedFailure && !report.transaction)) {
         return std::unexpected{Failure{Error::ReportMismatch}};
     }
+    Result result{.reported = report.status,
+                  .chainId = requirement.chainId,
+                  .transaction = report.transaction};
     if (!receipt) {
-        return Result{report.status, EvidenceStatus::Unobserved, base::finality::Status::Unknown};
+        return result;
     }
     if (!report.transaction || receipt->transaction != *report.transaction ||
         receipt->block.chainId != requirement.chainId) {
@@ -63,8 +66,11 @@ auto reconcile(
     if (!finality) {
         return std::unexpected{Failure{finality.error()}};
     }
+    result.block = receipt->block;
+    result.finality = *finality;
     if (!receipt->succeeded) {
-        return Result{report.status, EvidenceStatus::Reverted, *finality};
+        result.evidence = EvidenceStatus::Reverted;
+        return result;
     }
     if (receipt->blockUnixSeconds <= fields.validAfter ||
         receipt->blockUnixSeconds >= fields.validBefore) {
@@ -105,9 +111,9 @@ auto reconcile(
             authorizationSeen = true;
         }
     }
-    return Result{report.status, transferSeen && authorizationSeen ? EvidenceStatus::Matched
-                                                                   : EvidenceStatus::Incomplete,
-                  *finality};
+    result.evidence = transferSeen && authorizationSeen ? EvidenceStatus::Matched
+                                                        : EvidenceStatus::Incomplete;
+    return result;
 }
 
 }

@@ -127,7 +127,9 @@ It introduces no concrete provider or submission dependency.
 The combined RPC/Keccak/secp256k1 test profile qualifies this boundary
 against the existing offline public signature fixture. X402Settlement reconciles caller-attested typed receipt events with the historical
 verified authorization and independently classifies canonical finality. No network
-or receipt acquisition is implicit. See ADR-0074 through ADR-0092.
+or receipt acquisition is implicit. Reconciliation results retain chain, reported
+transaction and observed block identities even when evidence conflicts or is
+noncanonical. See ADR-0074 through ADR-0093.
 
 ## P09 framework-neutral external signer boundary
 

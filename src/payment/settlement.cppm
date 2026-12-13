@@ -60,11 +60,18 @@ enum class EvidenceStatus {
     Matched
 };
 
-/** @brief Independent claims, not a settlement or retry authorization. */
+/** @brief Independent claims with owning chain, transaction and observed block identities.
+ * @note Transaction is absent only if absent from the report; block is absent
+ * when no receipt was observed. A noncanonical block identity is retained.
+ * Not a settlement or retry authorization.
+ */
 struct Result final {
-    json::SettlementStatus reported;
-    EvidenceStatus evidence;
-    base::finality::Status finality;
+    json::SettlementStatus reported{json::SettlementStatus::ReportedFailure};
+    EvidenceStatus evidence{EvidenceStatus::Unobserved};
+    base::finality::Status finality{base::finality::Status::Unknown};
+    core::UInt256 chainId{};
+    std::optional<core::Hash256> transaction{};
+    std::optional<evm::events::BlockPosition> block{};
 };
 
 enum class Error {
