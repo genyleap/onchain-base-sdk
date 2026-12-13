@@ -82,14 +82,17 @@ network adapter. Both JSON components are currently selected by the existing
 experimental RPC build profile and explicit Boost.JSON prefix; X402 itself
 remains independent. Default `onchain.encoding.base64` owns canonical RFC 4648
 encoding/decoding without third-party dependencies. Optional `onchain.payment.x402.http`
-composes Base64 and X402Json for passive HTTP 402 status/header projection; no
-transport import, I/O, signature construction, approval or settlement.
+composes Base64, X402Json and the provider-neutral Http response contract for
+passive HTTP 402 projection; it imports no concrete network adapter and performs
+no I/O, signature construction, approval or settlement.
 The provider-neutral `onchain.transport.http` module adds an independent owning
 HTTP request/response and asynchronous exchange contract using existing transport
 controls and delivery evidence. It retains final status and separate header
 occurrences, including non-2xx responses, with no network provider dependency.
 The existing body-only RPC Transport and HTTPS adapter remain unchanged.
-See ADR-0074 through ADR-0077.
+The typed response overload preserves all initial field occurrences and delegates
+to the original borrowed-header decoder, never interpreting the body as a challenge.
+See ADR-0074 through ADR-0078.
 
 ## P09 framework-neutral external signer boundary
 

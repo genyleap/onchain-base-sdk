@@ -1,16 +1,20 @@
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <expected>
 #include <span>
 #include <string>
 #include <string_view>
 #include <variant>
+#include <utility>
 
 import onchain.core;
 import onchain.encoding.base64;
 import onchain.payment.x402;
 import onchain.payment.x402.json;
 import onchain.payment.x402.http;
+import onchain.transport;
+import onchain.transport.http;
 
 namespace {
 
@@ -18,6 +22,8 @@ namespace core = onchain::core;
 namespace base64 = onchain::encoding::base64;
 namespace x402 = onchain::payment::x402;
 namespace wire = x402::http;
+namespace transport = onchain::transport;
+namespace http = transport::http;
 
 // Pinned x402 V2 HTTP specification PaymentRequired example.
 constexpr std::string_view fixture{
@@ -105,6 +111,65 @@ int limits()
                : 1;
 }
 
+int bridge()
+{
+    constexpr transport::Clock::time_point now{};
+    const auto req = http::Request::create(http::Method::Get, "/premium-data", {}, "",
+                                           {.deadline = now + std::chrono::seconds{1}}, now);
+    if (!req) {
+        return 1;
+    }
+    // Independently parsed response fixture; body is not a payment challenge.
+    const auto makeResponse = [&req](std::uint16_t status, std::span<const http::FieldView> fields,
+                                     std::string_view body) {
+        return http::acceptReply(*req, status, fields, body, transport::Clock::time_point{});
+    };
+    auto result = [&]() -> std::expected<x402::Requirement, wire::Failure> {
+        std::string header{fixture};
+        const std::array fields{http::FieldView{"Content-Type", "application/json"},
+                                http::FieldView{"PaYmEnT-ReQuIrEd", header}};
+        const auto response = makeResponse(402, fields, "{}");
+        header.clear();
+        if (!response) {
+            return std::unexpected{wire::Failure{wire::Error::MissingPaymentRequired}};
+        }
+        return wire::decodeRequired(*response, policy());
+    }();
+    if (!result || result->amount.toDecimal() != "10000" ||
+        result->resource != policy().resource || result->recipient != policy().recipient) {
+        return 1;
+    }
+    const std::array duplicate{http::FieldView{"PAYMENT-REQUIRED", fixture},
+                               http::FieldView{"payment-required", fixture}};
+    const std::array valid{duplicate.front()};
+    const auto repeated = makeResponse(402, duplicate, "");
+    const auto ok = makeResponse(200, valid, "");
+    const auto bodyOnly = makeResponse(402, {}, fixture);
+    const auto badBase64 = makeResponse(402, std::array{http::FieldView{"Payment-Required", "Zh=="}}, "");
+    if (!repeated || !ok || !bodyOnly || !badBase64) {
+        return 1;
+    }
+    auto constraints = policy();
+    constraints.maximumAmount = *core::UInt256::fromDecimal("9999");
+    const auto validResponse = makeResponse(402, valid, "");
+    if (!validResponse) {
+        return 1;
+    }
+    const auto rejectsResponse = [](const http::Response& response, wire::Failure expected) {
+        const auto decoded = wire::decodeRequired(response, policy());
+        return !decoded && decoded.error() == expected;
+    };
+    const auto exceeded = wire::decodeRequired(*validResponse, constraints);
+    return rejectsResponse(*repeated, wire::Failure{wire::Error::DuplicatePaymentRequired}) &&
+                   rejectsResponse(*ok, wire::Failure{wire::Error::UnexpectedStatus}) &&
+                   rejectsResponse(*bodyOnly, wire::Failure{wire::Error::MissingPaymentRequired}) &&
+                   rejectsResponse(*badBase64, wire::Failure{base64::Error::NonCanonical}) &&
+                   !exceeded && exceeded.error() == wire::Failure{
+                       x402::json::Failure{x402::Error::AmountExceedsLimit}}
+               ? 0
+               : 1;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -121,6 +186,9 @@ int main(int argc, char** argv)
     }
     if (name == "limits") {
         return limits();
+    }
+    if (name == "bridge") {
+        return bridge();
     }
     return 2;
 }

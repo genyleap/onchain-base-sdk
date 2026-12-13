@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -15,6 +16,7 @@ module onchain.payment.x402.http;
 import onchain.encoding.base64;
 import onchain.payment.x402;
 import onchain.payment.x402.json;
+import onchain.transport.http;
 
 namespace onchain::payment::x402::http {
 
@@ -92,6 +94,24 @@ auto decodeRequired(std::uint16_t status, std::span<const Header> headers,
         return std::unexpected{Failure{result.error()}};
     }
     return std::move(*result);
+}
+
+auto decodeRequired(const transport::http::Response& response, const Policy& policy)
+    -> std::expected<Requirement, Failure>
+{
+    if (response.status() != 402) {
+        return std::unexpected{Failure{Error::UnexpectedStatus}};
+    }
+    const auto fields = response.fields();
+    if (fields.size() > maximumHeaderCount) {
+        return std::unexpected{Failure{Error::HeaderLimit}};
+    }
+    std::array<Header, maximumHeaderCount> headers{};
+    for (std::size_t index{}; index < fields.size(); ++index) {
+        headers[index] = {.name = fields[index].name, .value = fields[index].value};
+    }
+    return decodeRequired(response.status(), std::span<const Header>{headers}.first(fields.size()),
+                          policy);
 }
 
 }
