@@ -131,7 +131,9 @@ or receipt acquisition is implicit. Reconciliation results retain chain, reporte
 transaction and observed block identities even when evidence conflicts or is
 noncanonical. A bounded receipt/block JSON projection supplies owning decoded
 observations with exact selected-token event ABI validation; no implicit RPC
-acquisition. See ADR-0074 through ADR-0094.
+acquisition. Offline integration verifies correlated RPC results and the raw
+receipt log budget without introducing a production dependency on RpcCodec.
+See ADR-0074 through ADR-0095.
 
 ## P09 framework-neutral external signer boundary
 

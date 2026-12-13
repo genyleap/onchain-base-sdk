@@ -10,6 +10,7 @@
 #include <vector>
 
 import onchain.core;
+import onchain.rpc.codec;
 import onchain.crypto;
 import onchain.payment.x402;
 import onchain.payment.x402.authorization;
@@ -33,6 +34,7 @@ namespace settlement = x402::settlement;
 namespace finality = onchain::base::finality;
 namespace events = onchain::evm::events;
 namespace wire = x402::json;
+namespace codec = onchain::rpc::codec;
 
 auto hash(std::uint8_t value) -> core::Hash256
 {
@@ -331,7 +333,8 @@ int run(std::string_view scenario)
         return rejects(bounded, settlement::Error::InvalidEvent) ? 0 : 25;
     }
 
-    if (scenario == "decoder" || scenario == "decoder-invalid") {
+    if (scenario == "decoder" || scenario == "decoder-invalid" ||
+        scenario == "decoder-bounds" || scenario == "rpc-correlation") {
         const std::string_view receiptJson{R"({"transactionHash":"0x0404040404040404040404040404040404040404040404040404040404040404","blockHash":"0x0303030303030303030303030303030303030303030303030303030303030303","blockNumber":"0x2b","status":"0x1","logs":[{"address":"0x0000000000000000000000000000000000000011","transactionHash":"0x0404040404040404040404040404040404040404040404040404040404040404","blockHash":"0x0303030303030303030303030303030303030303030303030303030303030303","blockNumber":"0x2b","removed":false,"logIndex":"0x0","topics":["0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5","0x0000000000000000000000000000000000000000000000000000000000000033","0x0101010101010101010101010101010101010101010101010101010101010101"],"data":"0x"},{"address":"0x0000000000000000000000000000000000000011","transactionHash":"0x0404040404040404040404040404040404040404040404040404040404040404","blockHash":"0x0303030303030303030303030303030303030303030303030303030303030303","blockNumber":"0x2b","removed":false,"logIndex":"0x1","topics":["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef","0x0000000000000000000000000000000000000000000000000000000000000033","0x0000000000000000000000000000000000000000000000000000000000000022"],"data":"0x0000000000000000000000000000000000000000000000000000000000000064"}]})"};
         const std::string_view blockJson{R"({"hash":"0x0303030303030303030303030303030303030303030303030303030303030303","number":"0x2b","timestamp":"0x3e9"})"};
         const auto decode = [&](std::string_view raw, std::string_view header) {
@@ -371,6 +374,95 @@ int run(std::string_view scenario)
             const auto invalid = decode(raw, header);
             return !invalid && invalid.error() == settlement::DecodeFailure{error};
         };
+        if (scenario == "rpc-correlation") {
+            const auto envelope = [](std::string_view id, std::string_view result) {
+                return std::string{R"({"jsonrpc":"2.0","id":")"} + std::string{id} +
+                       R"(","result":)" + std::string{result} + "}";
+            };
+            const auto received = codec::decodeResponse({11}, envelope("11", receiptJson));
+            const auto header = codec::decodeResponse({12}, envelope("12", blockJson));
+            if (!received || !header || !std::holds_alternative<codec::Success>(*received) ||
+                !std::holds_alternative<codec::Success>(*header)) {
+                return 31;
+            }
+            const auto observed = decode(std::get<codec::Success>(*received).json,
+                                         std::get<codec::Success>(*header).json);
+            if (!observed || !*observed) {
+                return 32;
+            }
+            const auto reconciled = reconcile(report, (**observed).view());
+            if (!reconciled || reconciled->evidence != settlement::EvidenceStatus::Matched ||
+                reconciled->finality != finality::Status::Finalized) {
+                return 33;
+            }
+            const auto wrongId = codec::decodeResponse({11}, envelope("12", receiptJson));
+            const auto remoteError = codec::decodeResponse({11},
+                R"({"jsonrpc":"2.0","id":"11","error":{"code":-32000,"message":"fixture error"}})");
+            const auto missing = codec::decodeResponse({11}, envelope("11", "null"));
+            if (wrongId || wrongId.error() != codec::Error::CorrelationMismatch ||
+                !remoteError || !std::holds_alternative<codec::RemoteError>(*remoteError) ||
+                !missing || !std::holds_alternative<codec::Success>(*missing)) {
+                return 34;
+            }
+            const auto unobserved = decode(std::get<codec::Success>(*missing).json, "");
+            return unobserved && !*unobserved ? 0 : 35;
+        }
+        if (scenario == "decoder-bounds") {
+            const auto token = requirement.asset.toHex();
+            const auto other = core::Address::fromHex("0x0000000000000000000000000000000000000044")->toHex();
+            const auto makeLog = [&](std::size_t index, std::string_view emitter) {
+                return std::string{R"({"address":")"} + std::string{emitter} +
+                    R"(","transactionHash":")" + tx.toHex() +
+                    R"(","blockHash":")" + block.hash.toHex() +
+                    R"(","blockNumber":"0x2b","logIndex":")" +
+                    core::UInt256::fromDecimal(std::to_string(index))->toQuantity() +
+                    R"(","topics":[],"data":"0x"})";
+            };
+            // Preserve both selected-token observations. Unrelated and unknown
+            // events count toward the raw receipt budget even if filtered out.
+            auto batch = std::string{receiptJson.substr(0, receiptJson.size() - 2)};
+            for (std::size_t i{2}; i < settlement::maximumObservations; ++i) {
+                batch += ",";
+                batch += makeLog(i, i % 2 == 0 ? other : token);
+            }
+            const auto atLimit = decode(batch + "]}", blockJson);
+            if (!atLimit || !*atLimit || (**atLimit).events.size() != 2) {
+                return 36;
+            }
+            const auto bounded = reconcile(report, (**atLimit).view());
+            if (!bounded || bounded->evidence != settlement::EvidenceStatus::Matched) {
+                return 37;
+            }
+            if (!rejects(batch + "," + makeLog(settlement::maximumObservations, other) + "]}",
+                         blockJson, settlement::DecodeError::LogLimit)) {
+                return 38;
+            }
+            const auto ignored = decode(replace(receiptJson, token, other), blockJson);
+            if (!ignored || !*ignored || (**ignored).events.size() != 1) {
+                return 39;
+            }
+            const auto incomplete = reconcile(report, (**ignored).view());
+            if (!incomplete || incomplete->evidence != settlement::EvidenceStatus::Incomplete) {
+                return 40;
+            }
+            const auto unrelated = makeLog(2, other);
+            const auto tail = std::string{receiptJson.substr(0, receiptJson.size() - 2)} + ",";
+            if (!rejects(tail + replace(unrelated, tx.toHex(), hash(9).toHex()) + "]}",
+                         blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, block.hash.toHex(), hash(9).toHex()) + "]}",
+                         blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, R"("data":"0x")", R"("data":"0xz1")") + "]}",
+                         blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, R"("topics":[])", R"("topics":[false])") + "]}",
+                         blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, R"("logIndex":"0x2")", R"("logIndex":"0x10000000000000000")") + "]}",
+                         blockJson, settlement::DecodeError::InvalidLog)) {
+                return 41;
+            }
+            const auto invalidExpectation = settlement::decodeReceipt("null", "", core::UInt256{}, tx, requirement.asset);
+            return !invalidExpectation && invalidExpectation.error() ==
+                settlement::DecodeFailure{settlement::DecodeError::InvalidExpectation} ? 0 : 42;
+        }
         if (!rejects(receiptJson, replace(blockJson, "0x2b", "0x2c"), settlement::DecodeError::IdentityMismatch) ||
             !rejects(receiptJson, replace(blockJson, "0x3e9", "0x03e9"), settlement::DecodeError::InvalidBlock) ||
             !rejects(replace(receiptJson, R"("status":"0x1")", R"("status":"0x0")"), blockJson, settlement::DecodeError::InvalidReceipt) ||
