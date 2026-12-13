@@ -15,6 +15,7 @@ module;
 
 module onchain.payment.x402.json;
 
+import onchain.core;
 import onchain.encoding.json;
 import onchain.payment.x402;
 
@@ -154,6 +155,109 @@ auto decode(std::string_view input, const Policy& policy)
         return std::unexpected{Failure{result.error()}};
     }
     return *result;
+}
+
+auto decodeSettlement(std::string_view input, const SettlementPolicy& policy)
+    -> std::expected<SettlementReport, SettlementFailure>
+{
+    constexpr core::Address zeroAddress{core::Address::Bytes{}};
+    constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
+    const auto mainnet = *core::UInt256::fromDecimal("8453");
+    const auto sepolia = *core::UInt256::fromDecimal("84532");
+    if ((policy.chainId != mainnet && policy.chainId != sepolia) ||
+        policy.payer == zeroAddress || policy.amount == core::UInt256{}) {
+        return std::unexpected{SettlementFailure{SettlementError::InvalidPolicy}};
+    }
+    if (input.size() > maximumMessageSize) {
+        return std::unexpected{SettlementFailure{Error::SizeLimit}};
+    }
+    const auto root = tree::parse(input, 8, 128);
+    if (!root) {
+        return std::unexpected{SettlementFailure{root.error()}};
+    }
+    if (root->kind != Kind::Object) {
+        return std::unexpected{SettlementFailure{Error::InvalidSchema}};
+    }
+    if (!hasOnly(*root, {"success", "network", "transaction", "payer", "amount",
+                         "errorReason", "errorMessage", "extensions"})) {
+        return std::unexpected{SettlementFailure{Error::UnsupportedField}};
+    }
+    const auto* success = field(*root, "success");
+    const auto network = text(*root, "network");
+    const auto transaction = text(*root, "transaction");
+    if (!success || success->kind != Kind::Bool || !network || !transaction ||
+        !optionalText(*root, "payer") || !optionalText(*root, "amount") ||
+        !optionalText(*root, "errorReason") || !optionalText(*root, "errorMessage")) {
+        return std::unexpected{SettlementFailure{Error::InvalidSchema}};
+    }
+    if (const auto* extensions = field(*root, "extensions")) {
+        if (extensions->kind != Kind::Object) {
+            return std::unexpected{SettlementFailure{Error::InvalidSchema}};
+        }
+        if (!extensions->children.empty()) {
+            return std::unexpected{SettlementFailure{Error::UnsupportedExtensions}};
+        }
+    }
+    if (*network != (policy.chainId == mainnet ? "eip155:8453" : "eip155:84532")) {
+        return std::unexpected{SettlementFailure{SettlementError::NetworkMismatch}};
+    }
+    const auto reason = text(*root, "errorReason");
+    const auto message = text(*root, "errorMessage");
+    const auto boundedText = [](std::string_view value, std::size_t limit) {
+        return !value.empty() && value.size() <= limit &&
+               std::ranges::all_of(value, [](unsigned char byte) {
+                   return byte >= 0x20 && byte != 0x7f;
+               });
+    };
+    if ((reason && !boundedText(*reason, 128)) ||
+        (message && !boundedText(*message, 1024))) {
+        return std::unexpected{SettlementFailure{Error::InvalidSchema}};
+    }
+    const auto succeeded = success->text == "true";
+    const auto pending = reason == "settlement_pending";
+    if ((succeeded && (reason || message)) ||
+        ((succeeded || pending) && transaction->empty())) {
+        return std::unexpected{SettlementFailure{SettlementError::InconsistentStatus}};
+    }
+    SettlementReport report{
+        .status = succeeded ? SettlementStatus::ReportedSuccess
+                            : pending ? SettlementStatus::Pending
+                                      : SettlementStatus::ReportedFailure,
+        .chainId = policy.chainId};
+    if (!transaction->empty()) {
+        const auto hash = core::Hash256::fromHex(*transaction);
+        if (!hash || *hash == zeroHash) {
+            return std::unexpected{SettlementFailure{SettlementError::InvalidTransaction}};
+        }
+        report.transaction = *hash;
+    }
+    if (const auto payer = text(*root, "payer")) {
+        const auto address = core::Address::fromHex(*payer);
+        if (!address || *address == zeroAddress) {
+            return std::unexpected{SettlementFailure{SettlementError::InvalidPayer}};
+        }
+        if (*address != policy.payer) {
+            return std::unexpected{SettlementFailure{SettlementError::PayerMismatch}};
+        }
+        report.payer = *address;
+    }
+    if (const auto amount = text(*root, "amount")) {
+        const auto exact = core::UInt256::fromDecimal(*amount);
+        if (!exact) {
+            return std::unexpected{SettlementFailure{SettlementError::InvalidAmount}};
+        }
+        if (*exact != policy.amount) {
+            return std::unexpected{SettlementFailure{SettlementError::AmountMismatch}};
+        }
+        report.amount = *exact;
+    }
+    if (reason) {
+        report.errorReason.emplace(*reason);
+    }
+    if (message) {
+        report.errorMessage.emplace(*message);
+    }
+    return report;
 }
 
 }

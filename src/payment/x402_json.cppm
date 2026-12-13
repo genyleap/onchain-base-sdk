@@ -2,11 +2,14 @@ module;
 
 #include <cstddef>
 #include <expected>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <variant>
 
 export module onchain.payment.x402.json;
 
+import onchain.core;
 import onchain.encoding.json;
 import onchain.payment.x402;
 
@@ -37,5 +40,56 @@ using Failure = std::variant<Error, encoding::json::Error, x402::Error>;
  */
 [[nodiscard]] auto decode(std::string_view input, const Policy& policy)
     -> std::expected<Requirement, Failure>;
+
+/** @brief Independent expected values for a passive settlement report. */
+struct SettlementPolicy final {
+    core::UInt256 chainId{};
+    core::Address payer{core::Address::Bytes{}};
+    core::UInt256 amount{};
+};
+
+/** @brief Remote claims only, never proof of settlement or permission to retry. */
+enum class SettlementStatus {
+    ReportedSuccess,
+    ReportedFailure,
+    Pending
+};
+
+/** @brief Owning untrusted settlement report; absent optional fields stay absent. */
+struct SettlementReport final {
+    SettlementStatus status{SettlementStatus::ReportedFailure};
+    core::UInt256 chainId{};
+    std::optional<core::Hash256> transaction{};
+    std::optional<core::Address> payer{};
+    std::optional<core::UInt256> amount{};
+    std::optional<std::string> errorReason{};
+    std::optional<std::string> errorMessage{};
+};
+
+/** @brief Settlement-specific policy and consistency failures. */
+enum class SettlementError {
+    InvalidPolicy,
+    NetworkMismatch,
+    InvalidTransaction,
+    InvalidPayer,
+    PayerMismatch,
+    InvalidAmount,
+    AmountMismatch,
+    InconsistentStatus
+};
+
+/** @brief Preserve wire, structural JSON and settlement-specific errors. */
+using SettlementFailure = std::variant<Error, encoding::json::Error, SettlementError>;
+
+/** @brief Decode a complete V2 EVM SettlementResponse with independent policy.
+ * @note Base Mainnet/Sepolia only. Success and settlement_pending require a
+ * nonzero transaction hash. Success cannot include error fields. Optional
+ * payer/amount, when present, must match the independent expected values.
+ * Unknown fields/nonempty extensions are unsupported. Text is untrusted;
+ * no chain query, confirmation, delivery evidence, payment or retry.
+ * Inputs borrowed synchronously; output owns all data. Allocation may throw.
+ */
+[[nodiscard]] auto decodeSettlement(std::string_view input, const SettlementPolicy& policy)
+    -> std::expected<SettlementReport, SettlementFailure>;
 
 }

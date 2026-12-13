@@ -113,7 +113,10 @@ uses the existing recovery and Keccak interfaces to check a supplied EOA signatu
 No signer, key custody, wire payment or settlement dependency.
 The combined Keccak/secp256k1 test profile qualifies passive verification with
 an independent offline public signature vector, without changing the default
-provider-neutral production graph. See ADR-0074 through ADR-0086.
+provider-neutral production graph. X402Json also projects bounded V2 settlement
+reports against independent expected network, payer and amount. Remote claims,
+including pending or reported success, are not confirmation or retry authority.
+See ADR-0074 through ADR-0087.
 
 ## P09 framework-neutral external signer boundary
 

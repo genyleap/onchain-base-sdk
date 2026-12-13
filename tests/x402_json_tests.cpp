@@ -1,5 +1,6 @@
 #include <array>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -121,6 +122,108 @@ int limits()
                : 1;
 }
 
+auto settlementPolicy() -> wire::SettlementPolicy
+{
+    return {.chainId = policy().chainId,
+            .payer = *core::Address::fromHex("0x857b06519E91e3A54538791bDbb0E22373e36b66"),
+            .amount = *core::UInt256::fromDecimal("10000")};
+}
+
+// Pinned V2 section 5.3 example, a fictional remote report, not chain evidence.
+constexpr std::string_view settled{
+    R"({"success":true,"transaction":"0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef","network":"eip155:84532","payer":"0x857b06519E91e3A54538791bDbb0E22373e36b66"})"};
+
+auto settlementChanged(std::string_view oldText, std::string_view newText) -> std::string
+{
+    std::string result{settled};
+    const auto position = result.find(oldText);
+    if (position != std::string::npos) {
+        result.replace(position, oldText.size(), newText);
+    }
+    return result;
+}
+
+template <typename E>
+bool settlementRejects(std::string_view input, E error)
+{
+    const auto result = wire::decodeSettlement(input, settlementPolicy());
+    return !result && result.error() == wire::SettlementFailure{error};
+}
+
+int settlementReports()
+{
+    auto input = std::string{settled};
+    const auto report = wire::decodeSettlement(input, settlementPolicy());
+    input.clear();
+    if (!report || report->status != wire::SettlementStatus::ReportedSuccess ||
+        report->chainId != settlementPolicy().chainId ||
+        report->payer != settlementPolicy().payer || !report->transaction ||
+        report->transaction->toHex() !=
+            "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef" ||
+        report->amount || report->errorReason || report->errorMessage) {
+        return 1;
+    }
+    const auto pending = wire::decodeSettlement(
+        settlementChanged(R"("success":true)",
+                          R"("success":false,"errorReason":"settlement_pending","errorMessage":"Awaiting receipt")"),
+        settlementPolicy());
+    if (!pending || pending->status != wire::SettlementStatus::Pending ||
+        pending->transaction != report->transaction || pending->errorReason != "settlement_pending" ||
+        pending->errorMessage != "Awaiting receipt") {
+        return 2;
+    }
+    const auto failed = wire::decodeSettlement(
+        R"({"success":false,"transaction":"","network":"eip155:84532"})", settlementPolicy());
+    if (!failed || failed->status != wire::SettlementStatus::ReportedFailure ||
+        failed->transaction || failed->payer || failed->amount) {
+        return 3;
+    }
+    const auto withAmount = wire::decodeSettlement(
+        settlementChanged(R"("success":true)", R"("success":true,"amount":"10000","extensions":{})"),
+        settlementPolicy());
+    if (!withAmount || withAmount->amount != settlementPolicy().amount) {
+        return 4;
+    }
+    const auto unconfirmed = wire::decodeSettlement(
+        settlementChanged(R"("success":true)", R"("success":false,"errorReason":"unknown_error")"),
+        settlementPolicy());
+    return unconfirmed && unconfirmed->status == wire::SettlementStatus::ReportedFailure &&
+                   unconfirmed->transaction == report->transaction ? 0 : 5;
+}
+
+int settlementRejections()
+{
+    using wire::SettlementError;
+    using wire::Error;
+    return settlementRejects(R"({"success":true,"transaction":"","network":"eip155:84532"})",
+                             SettlementError::InconsistentStatus) &&
+        settlementRejects(R"({"success":false,"errorReason":"settlement_pending","transaction":"","network":"eip155:84532"})",
+                          SettlementError::InconsistentStatus) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"errorReason":"settlement_pending")"),
+                          SettlementError::InconsistentStatus) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":"true")"), Error::InvalidSchema) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"\u0073uccess":false)"),
+                          tree::Error::DuplicateKey) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"amount":"010000")"),
+                          SettlementError::InvalidAmount) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"amount":"9999")"),
+                          SettlementError::AmountMismatch) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"amount":10000)"),
+                          Error::InvalidSchema) &&
+        settlementRejects(settlementChanged("eip155:84532", "eip155:8453"), SettlementError::NetworkMismatch) &&
+        settlementRejects(settlementChanged("0x857b06519E91e3A54538791bDbb0E22373e36b66",
+                          "0x0000000000000000000000000000000000000001"), SettlementError::PayerMismatch) &&
+        settlementRejects(settlementChanged("0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+                          "0x0000000000000000000000000000000000000000000000000000000000000000"),
+                          SettlementError::InvalidTransaction) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"extensions":{"test":{}})"),
+                          Error::UnsupportedExtensions) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"extra":{})"), Error::UnsupportedField) &&
+        settlementRejects(settlementChanged(R"("success":true)", R"("success":false,"errorReason":"bad\u0000reason")"),
+                          Error::InvalidSchema) &&
+        settlementRejects(std::string(wire::maximumMessageSize + 1, ' '), Error::SizeLimit) ? 0 : 1;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -137,6 +240,12 @@ int main(int argc, char** argv)
     }
     if (test == "limits") {
         return limits();
+    }
+    if (test == "settlement") {
+        return settlementReports();
+    }
+    if (test == "settlement-invalid") {
+        return settlementRejections();
     }
     return 2;
 }
