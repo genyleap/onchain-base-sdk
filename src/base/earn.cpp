@@ -3,6 +3,7 @@ module;
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <type_traits>
 #include <utility>
 #include <cstddef>
 #include <cstdint>
@@ -631,6 +632,29 @@ auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsP
 
 namespace {
 
+auto incentiveStatusOf(const json::Node& node, Provider provider)
+    -> std::expected<std::optional<IncentiveStatus>, Error>
+{
+    const auto* incentives = json::field(node, "incentives");
+    if (!incentives) {
+        return std::optional<IncentiveStatus>{};
+    }
+    if (provider != Provider::Upshift) {
+        return std::unexpected{Error::InconsistentVault};
+    }
+    std::optional<bool> available, stale;
+    const auto* campaigns = fieldOf(*incentives, "campaigns", json::Kind::Array);
+    if (incentives->kind != json::Kind::Object ||
+        !optionalFlag(*incentives, "available", available) || !available ||
+        !optionalFlag(*incentives, "stale", stale) || !stale || !campaigns) {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    if (campaigns->children.size() > 128) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    return std::optional{IncentiveStatus{*available, *stale, campaigns->children.size()}};
+}
+
 auto detailsOf(const json::Node& node, const VaultPolicy& policy)
     -> std::expected<VaultDetails, Failure>
 {
@@ -695,22 +719,11 @@ auto decodeVaultObservation(std::uint16_t status, std::string_view body, const V
         return std::unexpected{details.error()};
     }
     VaultObservation result{std::move(*details), {}};
-    if (const auto* incentives = json::field(*node, "incentives")) {
-        if (result.details.vault.provider != Provider::Upshift) {
-            return std::unexpected{Failure{Error::InconsistentVault}};
-        }
-        std::optional<bool> available, stale;
-        const auto* campaigns = fieldOf(*incentives, "campaigns", json::Kind::Array);
-        if (incentives->kind != json::Kind::Object ||
-            !optionalFlag(*incentives, "available", available) || !available ||
-            !optionalFlag(*incentives, "stale", stale) || !stale || !campaigns) {
-            return std::unexpected{Failure{Error::InvalidSchema}};
-        }
-        if (campaigns->children.size() > 128) {
-            return std::unexpected{Failure{Error::SizeLimit}};
-        }
-        result.incentives = IncentiveStatus{*available, *stale, campaigns->children.size()};
+    const auto incentives = incentiveStatusOf(*node, result.details.vault.provider);
+    if (!incentives) {
+        return std::unexpected{Failure{incentives.error()}};
     }
+    result.incentives = *incentives;
     return result;
 }
 
@@ -775,17 +788,16 @@ auto decodeRedemption(std::uint16_t status, std::string_view body, const Redempt
         std::move(problem)};
 }
 
-auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>
+namespace {
+
+/** @brief Shared bounded discovery projection, with one parse per response. */
+template <typename Page, typename Project>
+auto catalogOf(std::uint16_t status, std::string_view body, Project project)
+    -> std::expected<Page, Failure>
 {
-    if (status != 200) {
-        return std::unexpected{Failure{Error::UnsupportedStatus}};
-    }
-    if (body.size() > maximumCatalogSize) {
-        return std::unexpected{Failure{Error::SizeLimit}};
-    }
-    const auto root = json::parse(body);
+    const auto root = response(status, body);
     if (!root) {
-        return std::unexpected{Failure{root.error()}};
+        return std::unexpected{root.error()};
     }
     const auto* vaults = fieldOf(*root, "vaults", json::Kind::Array);
     if (!vaults) {
@@ -794,7 +806,7 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
     if (vaults->children.size() > 128) {
         return std::unexpected{Failure{Error::SizeLimit}};
     }
-    Catalog result;
+    Page result{};
     if (const auto* next = json::field(*root, "nextPageToken")) {
         if (next->kind != json::Kind::String ||
             (!next->text.empty() && !printable(next->text, 1024))) {
@@ -803,18 +815,56 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
         result.nextPageToken = next->text;
     }
     for (const auto& node : vaults->children) {
-        const auto vault = vaultOf(node);
+        auto vault = vaultOf(node);
         if (!vault) {
             return std::unexpected{Failure{vault.error()}};
         }
-        if (std::ranges::any_of(result.vaults, [&](const Vault& prior) {
-                return prior.id == vault->id;
+        if (std::ranges::any_of(result.vaults, [&](const auto& prior) {
+                if constexpr (std::is_same_v<Page, Catalog>) {
+                    return prior.id == vault->id;
+                } else {
+                    return prior.vault.id == vault->id;
+                }
             })) {
             return std::unexpected{Failure{Error::DuplicateVault}};
         }
-        result.vaults.push_back(*vault);
+        auto entry = project(node, std::move(*vault));
+        if (!entry) {
+            return std::unexpected{Failure{entry.error()}};
+        }
+        result.vaults.push_back(std::move(*entry));
     }
     return result;
+}
+
+}
+
+auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>
+{
+    return catalogOf<Catalog>(
+        status, body, [](const json::Node&, Vault vault) -> std::expected<Vault, Error> {
+            return vault;
+        });
+}
+
+auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
+    -> std::expected<CatalogObservation, Failure>
+{
+    return catalogOf<CatalogObservation>(
+        status,
+        body,
+        [](const json::Node& node, Vault vault) -> std::expected<CatalogEntry, Error> {
+            CatalogEntry entry{std::move(vault), {}, {}};
+            if (!optionalMetrics(node, entry.metrics)) {
+                return std::unexpected{Error::InvalidSchema};
+            }
+            const auto incentives = incentiveStatusOf(node, entry.vault.provider);
+            if (!incentives) {
+                return std::unexpected{incentives.error()};
+            }
+            entry.incentives = *incentives;
+            return entry;
+        });
 }
 
 namespace {

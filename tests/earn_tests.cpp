@@ -520,8 +520,85 @@ int requestPlan()
                : 39;
 }
 
+int catalogObservation()
+{
+    constexpr std::string_view metrics{
+        R"("metrics":{"apy":{"oneHour":{"totalBps":0,"baseBps":-5,"rewardBps":5},"thirtyDay":{"totalBps":131,"baseBps":128,"rewardBps":3},"updatedAt":"2024-02-29T17:00:00Z"},"tvlUsd":"9007199254740993.123456","tvlUnderlying":"1079321877970","tvlUpdatedAt":"2024-02-29T17:00:00Z"})"};
+    auto queued = replace(row, "morpho", "upshift");
+    queued = replace(queued, "synchronous", "queued");
+    queued = replace(
+        queued, "11111111-2222-4333-8444-555555555555", "22222222-2222-4333-8444-555555555555");
+    queued = replace(queued, R"("metrics":{"ignored":true})", metrics);
+    queued = append(
+        queued,
+        R"("incentives":{"available":false,"stale":true,"campaigns":[{"unprojected":true}]})");
+    const auto morpho = replace(row, R"("metrics":{"ignored":true})", R"("ignored":true)");
+    auto input = body(morpho + "," + queued);
+    const auto result = earn::decodeCatalogObservation(200, input);
+    input.clear();
+    if (!result || result->vaults.size() != 2 || !result->nextPageToken ||
+        !result->nextPageToken->empty() || result->vaults.front().metrics ||
+        result->vaults.front().incentives) {
+        return 40;
+    }
+    const auto& entry = result->vaults.back();
+    if (entry.vault.id != "22222222-2222-4333-8444-555555555555" ||
+        entry.vault.provider != earn::Provider::Upshift || !entry.metrics || !entry.metrics->apy ||
+        !entry.metrics->apy->oneHour || entry.metrics->apy->oneHour->totalBps != 0 ||
+        entry.metrics->apy->oneHour->baseBps != -5 || entry.metrics->apy->oneHour->rewardBps != 5 ||
+        entry.metrics->apy->oneDay || entry.metrics->apy->sevenDay ||
+        !entry.metrics->apy->thirtyDay || entry.metrics->apy->thirtyDay->totalBps != 131 ||
+        !entry.metrics->tvlUsd || *entry.metrics->tvlUsd != "9007199254740993.123456" ||
+        !entry.metrics->tvlUnderlying ||
+        entry.metrics->tvlUnderlying->toDecimal() != "1079321877970" ||
+        !entry.metrics->tvlUpdatedAt || *entry.metrics->tvlUpdatedAt != "2024-02-29T17:00:00Z" ||
+        !entry.incentives || entry.incentives->available || !entry.incentives->stale ||
+        entry.incentives->reportedCampaignCount != 1) {
+        return 41;
+    }
+    const auto empty = earn::decodeCatalogObservation(200, R"({"vaults":[]})");
+    if (!empty || !empty->vaults.empty() || empty->nextPageToken) {
+        return 42;
+    }
+    const auto bad = [](std::string_view input, earn::Error error) {
+        const auto decoded = earn::decodeCatalogObservation(200, input);
+        return !decoded && decoded.error() == earn::Failure{error};
+    };
+    const auto inconsistent = replace(queued, R"("totalBps":131)", R"("totalBps":130)");
+    const auto old = earn::decodeCatalog(200, body(inconsistent));
+    const auto unavailable = earn::decodeCatalogObservation(503, body(queued));
+    std::string campaigns{"["};
+    for (unsigned i{}; i < 129; ++i) {
+        if (i) {
+            campaigns += ',';
+        }
+        campaigns += "{}";
+    }
+    campaigns += ']';
+    return old && bad(body(inconsistent), earn::Error::InvalidSchema) &&
+                   bad(body(replace(queued, "2024-02-29T17:00:00Z", "2025-02-29T17:00:00Z")),
+                       earn::Error::InvalidSchema) &&
+                   bad(body(replace(queued, "9007199254740993.123456", "1e3")),
+                       earn::Error::InvalidSchema) &&
+                   bad(body(replace(queued, R"("stale":true)", R"("stale":"true")")),
+                       earn::Error::InvalidSchema) &&
+                   bad(body(replace(queued, R"([{"unprojected":true}])", campaigns)),
+                       earn::Error::SizeLimit) &&
+                   bad(body(append(
+                           morpho,
+                           R"("incentives":{"available":true,"stale":false,"campaigns":[]})")),
+                       earn::Error::InconsistentVault) &&
+                   bad(body(queued + "," + queued), earn::Error::DuplicateVault) && !unavailable &&
+                   unavailable.error() == earn::Failure{earn::Error::UnsupportedStatus}
+               ? 0
+               : 43;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "catalog-observation") {
+        return catalogObservation();
+    }
     if (scenario == "request-plan") {
         return requestPlan();
     }

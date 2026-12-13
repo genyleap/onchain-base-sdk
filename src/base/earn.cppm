@@ -283,6 +283,29 @@ struct VaultObservation final {
 [[nodiscard]] auto decodeCatalog(std::uint16_t status, std::string_view body)
     -> std::expected<Catalog, Failure>;
 
+/** @brief One discovery row with optional reported metrics and incentive status. */
+struct CatalogEntry final {
+    Vault vault;
+    std::optional<Metrics> metrics;
+    std::optional<IncentiveStatus> incentives;
+};
+
+/** @brief Owned enriched catalog page, not a selection or approval of vaults. */
+struct CatalogObservation final {
+    std::vector<CatalogEntry> vaults;
+    std::optional<std::string> nextPageToken;
+};
+
+/**
+ * @brief Decode discovery including documented APY, TVL and incentive status.
+ * @note Same bounds and identity grammar as decodeCatalog. Missing values
+ * stay unknown. Campaign elements remain unprojected and fee schedules are
+ * not inferred. No freshness, onchain authenticity or financial action.
+ * Existing Catalog and ReadResult layouts are unchanged. Allocation may throw.
+ */
+[[nodiscard]] auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
+    -> std::expected<CatalogObservation, Failure>;
+
 /** @brief Typed observation from one caller-associated Earn GET response. */
 using ReadResult =
     std::variant<Catalog, VaultObservation, Positions, Position, Earnings, Redemption>;

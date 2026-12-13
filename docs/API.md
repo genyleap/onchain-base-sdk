@@ -369,3 +369,5 @@ Concrete Earn/Stocks HTTPS entry point: request the optional `ReadHttps` compone
 Stocks non-JSON assets: `AssetReadRequest::create(kind, MetadataPolicy)` builds the fixed-origin Icon or Prospectus GET target. `correlate(status, locations)` interprets all caller-associated Location values and returns an owned untrusted reference or documented unavailable outcome. No HTTP dispatch, redirect following or retrieval. See ADR-0133.
 
 The ReadHttp and ReadHttps `submit` overloads also accept a Stocks `AssetReadRequest` and owning `AssetCompletion`. Return typed redirect/unavailable observations, preserve all Location fields, cap ignored bodies at 16 KiB, and never follow a redirect. Concrete origin binding requires api.coinbase.com:443. See ADR-0134.
+
+Earn `decodeCatalogObservation(status, body)` provides an additive enriched discovery page with optional APY/TVL metrics and Upshift incentive status for each row. The legacy Catalog and ReadResult remain unchanged. Campaign details and fee schedules are not inferred. See ADR-0135.
