@@ -15,6 +15,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | Import | Namespace | CMake target |
 |---|---|---|
 | onchain.core | onchain::core | OnchainBaseSdk::Core |
+| onchain.encoding.base64 | onchain::encoding::base64 | OnchainBaseSdk::Base64 |
 | onchain.encoding.rlp | onchain::encoding::rlp | OnchainBaseSdk::Rlp |
 | onchain.encoding.abi | onchain::encoding::abi | OnchainBaseSdk::Abi |
 | onchain.encoding.abi.aggregate | onchain::encoding::abi::aggregate | OnchainBaseSdk::AbiAggregate |
@@ -29,6 +30,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.encoding.json (opt-in) | onchain::encoding::json | OnchainBaseSdk::Json |
 | onchain.payment.x402.json (opt-in) | onchain::payment::x402::json | OnchainBaseSdk::X402Json |
+| onchain.payment.x402.http (opt-in) | onchain::payment::x402::http | OnchainBaseSdk::X402Http |
 
 Core exports Address, Hash256, UInt256 and typed parse/arithmetic errors. Address parsing does not validate ERC-55 checksums. UInt256 uses exact base-unit integers and checked addition/subtraction. `UInt256::fromDecimal` parses canonical unsigned decimal integer text (zero or 1–78 ASCII digits, no leading zero padding); `toDecimal` emits the corresponding canonical text. `DecimalError` distinguishes empty input, invalid digits, noncanonical spelling and overflow. This is raw-unit conversion, not a token display-scale converter, asset validation or payment approval. Existing hexadecimal APIs and representation are unchanged. See [ADR-0073](adr/0073-exact-decimal-amounts.md).
 
@@ -219,3 +221,7 @@ Import `onchain.payment.x402` and link `OnchainBaseSdk::X402`. `RequirementField
 ### Bounded PaymentRequired JSON (experimental provider profile)
 
 With the existing explicit experimental RPC build profile and Boost.JSON prefix, installed consumers can request COMPONENTS X402Json (or Json for the structural parser). Import `onchain.payment.x402.json` and `onchain.payment.x402`, link `OnchainBaseSdk::X402Json`. Import `onchain.encoding.json` if naming the structural error type. `decode(input, policy)` returns an owning passive Requirement or a variant preserving the JSON, wire-schema or X402 policy failure. The input is complete decoded JSON, not a base64 or HTTP header. Local bounds: 16 KiB, depth 8, 128 nodes; precisely one accepts option; no unknown fields or nonempty extensions. Optional resource description/mimeType and error text are type checked and discarded. Other discovery metadata is unsupported. Exact unsigned integer token types are required for version/timeout and strings for atomic amounts. This narrower profile is not general x402 conformance. Json's shared parse preserves numeric spelling, rejects duplicate decoded keys and enforces the existing parser bounds, with optional smaller depth/node budgets. See ADR-0075.
+
+### Base64 and passive x402 HTTP projection
+
+Import `onchain.encoding.base64` and link `OnchainBaseSdk::Base64` for owning RFC 4648 standard Base64 encode/decode of binary-safe strings. Strict canonical padding and zero unused bits; no whitespace or URL-safe alphabet. Decoded byte budget is at most 1 MiB, caller may reduce it. Optional `onchain.payment.x402.http` / `OnchainBaseSdk::X402Http` uses the existing explicit JSON provider profile. `decodeRequired(status, headers, policy)` requires status 402 and exactly one case-insensitive PAYMENT-REQUIRED field; caller supplies an independently parsed response preserving duplicate field occurrences. Boundary space/tab is trimmed; no comma-combined values or embedded whitespace. Limits are 128 fields, 32 KiB aggregate field name/value bytes, and 16 KiB decoded JSON. Returns owning passive Requirement or layered failure. No raw HTTP parser, origin authentication, request submission, retry, signing or settlement; existing JSON-RPC message transport is unchanged. See ADR-0076.

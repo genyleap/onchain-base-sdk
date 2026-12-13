@@ -7,6 +7,8 @@
     "build/**/generated/abi-codegen/*.cpp"
   ],
   "modules": {
+    "onchain.encoding.base64": [],
+    "onchain.payment.x402.http": ["onchain.encoding.base64", "onchain.payment.x402", "onchain.payment.x402.json"],
     "onchain.payment.x402": ["onchain.core"],
     "onchain.payment.x402.json": ["onchain.payment.x402", "onchain.encoding.json"],
     "onchain.base.receipt.rpc": ["onchain.core", "onchain.rpc.codec"],
@@ -111,6 +113,10 @@
     ]
   },
   "targets": {
+    "onchain_base64": [],
+    "onchain_base64_tests": ["onchain_base64"],
+    "onchain_x402_http": ["onchain_base64", "onchain_x402", "onchain_x402_json", "onchain_core", "onchain_json"],
+    "onchain_x402_http_tests": ["onchain_x402_http", "onchain_base64", "onchain_x402", "onchain_x402_json", "onchain_core", "onchain_json"],
     "onchain_x402": ["onchain_core"],
     "onchain_x402_json": ["onchain_x402", "onchain_core", "onchain_json"],
     "onchain_x402_json_tests": ["onchain_x402_json", "onchain_x402", "onchain_core", "onchain_json"],
@@ -373,6 +379,10 @@
     ]
   },
   "scanner_targets": {
+    "onchain_base64": "onchain.encoding.base64",
+    "onchain_base64_tests": "@base64_consumer",
+    "onchain_x402_http": "onchain.payment.x402.http",
+    "onchain_x402_http_tests": "@x402_http_consumer",
     "onchain_x402": "onchain.payment.x402",
     "onchain_x402_json": "onchain.payment.x402.json",
     "onchain_x402_json_tests": "@x402_json_consumer",
@@ -444,6 +454,8 @@
     "onchain_codegen_tests": "@codegen_consumer"
   },
   "consumer_imports": {
+    "@base64_consumer": ["onchain.encoding.base64"],
+    "@x402_http_consumer": ["onchain.core", "onchain.encoding.base64", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.payment.x402.http"],
     "@x402_json_consumer": ["onchain.core", "onchain.encoding.json", "onchain.payment.x402", "onchain.payment.x402.json"],
     "@x402_consumer": ["onchain.core", "onchain.payment.x402"],
     "@base_receipt_rpc_consumer": ["onchain.core", "onchain.rpc.codec", "onchain.base.receipt.rpc"],
@@ -593,6 +605,8 @@
     ]
   },
   "implementation_units": {
+    "onchain_base64": ["src/encoding/base64.cpp"],
+    "onchain_x402_http": ["src/payment/x402_http.cpp"],
     "onchain_x402": ["src/payment/x402.cpp"],
     "onchain_x402_json": ["src/payment/x402_json.cpp"],
     "onchain_base_receipt_rpc": ["src/base/receipt_rpc.cpp"],
@@ -687,6 +701,8 @@
       "onchain_json",
       "onchain_x402_json",
       "onchain_x402_json_tests",
+      "onchain_x402_http",
+      "onchain_x402_http_tests",
       "onchain_base_receipt_rpc",
       "onchain_base_receipt_rpc_tests",
       "onchain_base_finality_rpc",

@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainX402HttpConsumer LANGUAGES CXX)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS X402Http)
+if(TARGET Qt6::Core OR TARGET OpenSSL::SSL OR TARGET OnchainBaseSdk::Https OR
+   TARGET OnchainBaseSdk::Wss OR TARGET OnchainBaseSdk::Keccak OR
+   TARGET OnchainBaseSdk::Secp256k1Recovery)
+    message(FATAL_ERROR "X402 HTTP projection unexpectedly loaded a network or crypto provider.")
+endif()
+add_executable(x402_http_consumer ../../x402_http_tests.cpp)
+target_link_libraries(x402_http_consumer PRIVATE OnchainBaseSdk::X402Http)
+set_target_properties(x402_http_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+enable_testing()
+foreach(case IN ITEMS profile invalid limits)
+    add_test(NAME installed.payment.x402.http.${case} COMMAND x402_http_consumer ${case})
+endforeach()

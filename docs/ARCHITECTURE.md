@@ -80,8 +80,11 @@ shared bounded duplicate-aware JSON parser previously private to RpcCodec.
 `onchain.payment.x402.json` composes that parser and X402, never RpcCodec or a
 network adapter. Both JSON components are currently selected by the existing
 experimental RPC build profile and explicit Boost.JSON prefix; X402 itself
-remains independent. No signature construction, approval or settlement.
-See ADR-0074 and ADR-0075.
+remains independent. Default `onchain.encoding.base64` owns canonical RFC 4648
+encoding/decoding without third-party dependencies. Optional `onchain.payment.x402.http`
+composes Base64 and X402Json for passive HTTP 402 status/header projection; no
+transport import, I/O, signature construction, approval or settlement.
+See ADR-0074, ADR-0075 and ADR-0076.
 
 ## P09 framework-neutral external signer boundary
 

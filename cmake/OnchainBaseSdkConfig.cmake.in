@@ -3,6 +3,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkTargets.cmake")
 set_and_check(OnchainBaseSdk_ABI_CODEGEN_EXECUTABLE
     "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/OnchainBaseSdk/tools/abi_codegen.py")
+set(OnchainBaseSdk_Base64_FOUND TRUE)
 set(OnchainBaseSdk_X402_FOUND TRUE)
 set(OnchainBaseSdk_BaseOracle_FOUND TRUE)
 set(OnchainBaseSdk_BaseFees_FOUND TRUE)
@@ -68,6 +69,7 @@ if("Keccak" IN_LIST OnchainBaseSdk_FIND_COMPONENTS AND @ONCHAIN_ENABLE_EXPERIMEN
         endif()
     endif()
 endif()
+set(OnchainBaseSdk_X402Http_FOUND FALSE)
 set(OnchainBaseSdk_X402Json_FOUND FALSE)
 set(OnchainBaseSdk_Json_FOUND FALSE)
 set(OnchainBaseSdk_RpcCodec_FOUND FALSE)
@@ -77,7 +79,7 @@ set(OnchainBaseSdk_BaseReceiptRpc_FOUND FALSE)
 set(OnchainBaseSdk_BaseFinalityRpc_FOUND FALSE)
 set(OnchainBaseSdk_BaseOracleRpc_FOUND FALSE)
 set(OnchainBaseSdk_EventsRpc_FOUND FALSE)
-if(("X402Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcCodec" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcClient" IN_LIST OnchainBaseSdk_FIND_COMPONENTS
+if(("X402Http" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "X402Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcCodec" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "RpcClient" IN_LIST OnchainBaseSdk_FIND_COMPONENTS
     OR "TransactionRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "EventsRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "BaseOracleRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "BaseFinalityRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "BaseReceiptRpc" IN_LIST OnchainBaseSdk_FIND_COMPONENTS)
    AND @ONCHAIN_ENABLE_EXPERIMENTAL_RPC@)
     if(OnchainBaseSdk_BOOST_JSON_PREFIX AND IS_DIRECTORY "${OnchainBaseSdk_BOOST_JSON_PREFIX}")
@@ -95,6 +97,7 @@ if(("X402Json" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "Json" IN_LIST OnchainB
             endforeach()
             if(_onchain_boost_valid)
                 include("${CMAKE_CURRENT_LIST_DIR}/OnchainBaseSdkRpcTargets.cmake")
+                set(OnchainBaseSdk_X402Http_FOUND TRUE)
                 set(OnchainBaseSdk_X402Json_FOUND TRUE)
                 set(OnchainBaseSdk_Json_FOUND TRUE)
                 set(OnchainBaseSdk_RpcCodec_FOUND TRUE)

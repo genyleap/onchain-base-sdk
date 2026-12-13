@@ -68,6 +68,17 @@ target_sources(onchain_core
 )
 target_compile_options(onchain_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_base64 STATIC)
+add_library(OnchainBaseSdk::Base64 ALIAS onchain_base64)
+target_compile_features(onchain_base64 PUBLIC cxx_std_26)
+set_target_properties(onchain_base64 PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Base64)
+target_sources(onchain_base64
+    PUBLIC FILE_SET CXX_MODULES FILES src/encoding/base64.cppm
+    PRIVATE src/encoding/base64.cpp)
+target_compile_options(onchain_base64 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_rlp STATIC)
 add_library(OnchainBaseSdk::Rlp ALIAS onchain_rlp)
 target_compile_features(onchain_rlp PUBLIC cxx_std_26)
@@ -454,6 +465,17 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         PRIVATE src/payment/x402_json.cpp)
     target_link_libraries(onchain_x402_json PUBLIC OnchainBaseSdk::X402 OnchainBaseSdk::Json)
     target_compile_options(onchain_x402_json PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+    add_library(onchain_x402_http STATIC)
+    add_library(OnchainBaseSdk::X402Http ALIAS onchain_x402_http)
+    target_compile_features(onchain_x402_http PUBLIC cxx_std_26)
+    set_target_properties(onchain_x402_http PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME X402Http)
+    target_sources(onchain_x402_http
+        PUBLIC FILE_SET CXX_MODULES FILES src/payment/x402_http.cppm
+        PRIVATE src/payment/x402_http.cpp)
+    target_link_libraries(onchain_x402_http PUBLIC OnchainBaseSdk::Base64 OnchainBaseSdk::X402 OnchainBaseSdk::X402Json)
+    target_compile_options(onchain_x402_http PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
     add_library(onchain_rpc_codec STATIC)
     add_library(OnchainBaseSdk::RpcCodec ALIAS onchain_rpc_codec)
     target_compile_features(onchain_rpc_codec PUBLIC cxx_std_26)
@@ -612,7 +634,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -644,7 +666,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_json onchain_x402_json onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_x402_json onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -700,6 +722,8 @@ option(ONCHAIN_ENABLE_SANITIZERS "Enable address and undefined behavior diagnost
 if(ONCHAIN_ENABLE_SANITIZERS)
     target_compile_options(onchain_core PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_core INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_base64 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_base64 INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_rlp PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_rlp INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_abi PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -749,6 +773,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_https INTERFACE -fsanitize=address,undefined)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        target_compile_options(onchain_x402_http PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_x402_http INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_x402_json PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_x402_json INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_json PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -972,6 +998,16 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_core_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
+    add_executable(onchain_base64_tests tests/base64_tests.cpp)
+    target_link_libraries(onchain_base64_tests PRIVATE OnchainBaseSdk::Base64)
+    set_target_properties(onchain_base64_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_base64_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_base64_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS vectors malformed limits)
+        add_test(NAME base64.${case} COMMAND onchain_base64_tests ${case})
+    endforeach()
     add_executable(onchain_rlp_tests tests/rlp_tests.cpp)
     target_link_libraries(onchain_rlp_tests PRIVATE OnchainBaseSdk::Rlp)
     set_target_properties(onchain_rlp_tests PROPERTIES
@@ -1038,6 +1074,16 @@ if(BUILD_TESTING)
         add_test(NAME crypto.keccak COMMAND onchain_keccak_tests)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        add_executable(onchain_x402_http_tests tests/x402_http_tests.cpp)
+        target_link_libraries(onchain_x402_http_tests PRIVATE OnchainBaseSdk::X402Http)
+        set_target_properties(onchain_x402_http_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_x402_http_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_x402_http_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS profile invalid limits)
+            add_test(NAME payment.x402.http.${case} COMMAND onchain_x402_http_tests ${case})
+        endforeach()
         add_executable(onchain_x402_json_tests tests/x402_json_tests.cpp)
         target_link_libraries(onchain_x402_json_tests PRIVATE OnchainBaseSdk::X402Json)
         set_target_properties(onchain_x402_json_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
