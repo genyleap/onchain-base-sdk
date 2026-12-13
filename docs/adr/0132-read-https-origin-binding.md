@@ -46,3 +46,8 @@ independent trust configuration, other platform qualification, complete
 manual engineering-authority audit and release gates.
 
 Executed: Clang 23 targeted ReadHttps build and 4/4 local tests, session 6b43c257-928b-46a2-84bf-afd8f9a91c4f exit 0; rebuilt HTTPS and 13/13 combined targeted regression, session c0237ee5-b739-444c-87ba-7e828a047d49 exit 0. Source layout, lexical architecture and diff checks PASS. Installed consumer, full combined graph, sanitizer and live qualification remain open.
+
+
+### Combined-profile follow-up
+
+Clang 23 RPC+Keccak+HTTPS full configure/build, CTest 231/231 PASS (19.94 s), actual compiler-scanned architecture gate PASS, installation and standalone installed ReadHttps consumer 4/4 PASS (2.24 s), session 9afb4a77-ecb4-4ca5-84e7-d2c7945804e2 exit 0. Targeted Clang 23 ASan/UBSan ReadHttps 4/4 PASS, session 8b4e700e-d399-4229-9054-0d00987d2a5e exit 0; leak detection disabled. Pinned source layout five files and lexical architecture PASS. Initial broader RPC/HTTPS/WSS rebuild session a59c6fa6-6639-408a-8f58-601ef095b3d6 intentionally stopped (SIGTERM) at 155/493 to reuse the warm RPC build; WSS was excluded from the completed profile. Existing build caches p02-rpc and p03-rpc-sanitizer now enable HTTPS. Existing HTTPS installation prefix reused; not a clean-prefix qualification. No production source, API, ABI or dependency change in this verification increment. Local fixtures only; authenticated live service, comprehensive ABI comparison, other platforms, complete manual authority audit and release qualification remain open.
