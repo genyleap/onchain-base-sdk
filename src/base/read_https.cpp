@@ -1,6 +1,10 @@
 module;
 
 #include <expected>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <utility>
 
 module onchain.base.read_https;
@@ -39,6 +43,38 @@ auto submit(
     }
     return read_http::submit(
         adapter, stocks::ReadRequest::origin, std::move(plan), options, now, std::move(completion));
+}
+
+auto catalogSequence(
+    transport::HttpsHttpTransport& adapter,
+    std::uint16_t pageSize,
+    bool includeZeroSupply,
+    std::size_t pageBudget,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>
+{
+    if (!adapter.matchesOrigin("api.coinbase.com", 443)) {
+        return std::unexpected{
+            read_http::SequenceFailure{read_http::StartFailure{read_http::Error::OriginMismatch}}};
+    }
+    return read_http::StocksSequenceSession::catalog(
+        adapter, stocks::ReadRequest::origin, pageSize, includeZeroSupply, pageBudget, options);
+}
+
+auto actionSequence(
+    transport::HttpsHttpTransport& adapter,
+    std::uint16_t pageSize,
+    const std::optional<stocks::MetadataPolicy>& policy,
+    std::size_t pageBudget,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>
+{
+    if (!adapter.matchesOrigin("api.coinbase.com", 443)) {
+        return std::unexpected{
+            read_http::SequenceFailure{read_http::StartFailure{read_http::Error::OriginMismatch}}};
+    }
+    return read_http::StocksSequenceSession::actions(
+        adapter, stocks::ReadRequest::origin, pageSize, policy, pageBudget, options);
 }
 
 auto submit(

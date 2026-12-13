@@ -2,9 +2,16 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <expected>
+#include <memory>
+#include <optional>
 #include <span>
+#include <stop_token>
+#include <string>
+#include <type_traits>
+#include <variant>
 #include <string_view>
 #include <utility>
 
@@ -198,6 +205,165 @@ auto submit(
         now,
         std::move(completion),
         stocks::maximumCatalogSize);
+}
+
+StocksSequenceSession::StocksSequenceSession(
+    http::Transport& adapter,
+    stocks::ReadRequest plan,
+    SequenceObservation observation,
+    std::size_t pageBudget,
+    transport::Options options)
+    : m_adapter{adapter}, m_plan(std::move(plan)), m_observation(std::move(observation)),
+      m_budget{pageBudget}, m_options(options)
+{
+    m_cursors.reserve(pageBudget);
+}
+
+auto StocksSequenceSession::catalog(
+    http::Transport& adapter,
+    std::string_view configuredOrigin,
+    std::uint16_t pageSize,
+    bool includeZeroSupply,
+    std::size_t pageBudget,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>
+{
+    if (configuredOrigin != stocks::ReadRequest::origin) {
+        return std::unexpected{SequenceFailure{StartFailure{Error::OriginMismatch}}};
+    }
+    if (pageBudget == 0 || pageBudget > stocks::maximumCatalogPages) {
+        return std::unexpected{SequenceFailure{SequenceError::PageLimit}};
+    }
+    auto plan = stocks::ReadRequest::catalog(pageSize, includeZeroSupply);
+    if (!plan) {
+        return std::unexpected{SequenceFailure{plan.error()}};
+    }
+    return std::unique_ptr<StocksSequenceSession>{new StocksSequenceSession{
+        adapter, std::move(*plan), stocks::CatalogSequence{{}, {}, 0}, pageBudget, options}};
+}
+
+auto StocksSequenceSession::actions(
+    http::Transport& adapter,
+    std::string_view configuredOrigin,
+    std::uint16_t pageSize,
+    const std::optional<stocks::MetadataPolicy>& policy,
+    std::size_t pageBudget,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>
+{
+    if (configuredOrigin != stocks::ReadRequest::origin) {
+        return std::unexpected{SequenceFailure{StartFailure{Error::OriginMismatch}}};
+    }
+    if (pageBudget == 0 || pageBudget > stocks::maximumCorporateActionPages) {
+        return std::unexpected{SequenceFailure{SequenceError::PageLimit}};
+    }
+    auto plan = stocks::ReadRequest::actions(pageSize, policy);
+    if (!plan) {
+        return std::unexpected{SequenceFailure{plan.error()}};
+    }
+    return std::unique_ptr<StocksSequenceSession>{new StocksSequenceSession{
+        adapter,
+        std::move(*plan),
+        stocks::CorporateActionSequence{{}, {}, 0},
+        pageBudget,
+        options}};
+}
+
+auto StocksSequenceSession::advance(transport::Clock::time_point now) -> SequenceResult
+{
+    if (m_phase == SequencePhase::Complete || m_phase == SequencePhase::Failed) {
+        return std::unexpected{SequenceFailure{SequenceError::InvalidState}};
+    }
+    if (m_phase == SequencePhase::Ready) {
+        m_phase = SequencePhase::Failed;
+        auto pending = std::make_shared<Pending>();
+        static_assert(std::is_nothrow_move_constructible_v<StocksResult>);
+        const auto accepted = submit(
+            m_adapter,
+            stocks::ReadRequest::origin,
+            m_plan,
+            m_options,
+            now,
+            [pending](StocksResult result) noexcept {
+                pending->result.emplace(std::move(result));
+            });
+        if (!accepted) {
+            return std::unexpected{SequenceFailure{accepted.error()}};
+        }
+        m_pending = std::move(pending);
+        m_phase = SequencePhase::Pending;
+        return std::nullopt;
+    }
+    if (!m_pending->result) {
+        return std::nullopt;
+    }
+    m_phase = SequencePhase::Failed;
+    auto page = std::move(*m_pending->result);
+    m_pending.reset();
+    if (!page) {
+        return std::unexpected{SequenceFailure{std::move(page.error())}};
+    }
+    if (m_options.cancellation.stop_requested() || now >= m_options.deadline) {
+        return std::unexpected{SequenceFailure{StocksFailure{transport::Failure{
+            m_options.cancellation.stop_requested() ? transport::Error::Cancelled
+                                                    : transport::Error::DeadlineExceeded,
+            transport::Delivery::ReplyReceived}}}};
+    }
+    const auto append = [&](auto& sequence,
+                            auto& destination,
+                            auto& records,
+                            auto& decoded,
+                            auto identity) -> SequenceResult {
+        if (decoded.nextPageToken && !decoded.nextPageToken->empty()) {
+            if (std::ranges::find(m_cursors, *decoded.nextPageToken) != m_cursors.end()) {
+                return std::unexpected{SequenceFailure{SequenceError::RepeatedCursor}};
+            }
+            m_cursors.push_back(*decoded.nextPageToken);
+        }
+        for (auto& row : records) {
+            if (std::ranges::any_of(destination, [&](const auto& prior) {
+                    return prior.*identity == row.*identity;
+                })) {
+                return std::unexpected{SequenceFailure{SequenceError::DuplicateRecord}};
+            }
+            destination.push_back(std::move(row));
+        }
+        sequence.nextPageToken = std::move(decoded.nextPageToken);
+        ++sequence.pageCount;
+        if (sequence.pageCount == m_budget || !sequence.nextPageToken ||
+            sequence.nextPageToken->empty()) {
+            m_phase = SequencePhase::Complete;
+            return std::move(m_observation);
+        }
+        auto next = m_plan.nextPage(*sequence.nextPageToken);
+        if (!next) {
+            return std::unexpected{SequenceFailure{next.error()}};
+        }
+        m_plan = std::move(*next);
+        m_phase = SequencePhase::Ready;
+        return std::nullopt;
+    };
+    if (auto* catalog = std::get_if<stocks::Catalog>(&*page)) {
+        if (auto* sequence = std::get_if<stocks::CatalogSequence>(&m_observation)) {
+            return append(
+                *sequence, sequence->tokens, catalog->tokens, *catalog, &stocks::Stock::contract);
+        }
+    } else if (auto* actions = std::get_if<stocks::CorporateActions>(&*page)) {
+        if (auto* sequence = std::get_if<stocks::CorporateActionSequence>(&m_observation)) {
+            return append(
+                *sequence,
+                sequence->actions,
+                actions->actions,
+                *actions,
+                &stocks::CorporateAction::id);
+        }
+    }
+    return std::unexpected{SequenceFailure{SequenceError::UnexpectedPage}};
+}
+
+auto StocksSequenceSession::phase() const noexcept -> SequencePhase
+{
+    return m_phase;
 }
 
 auto submit(

@@ -73,6 +73,177 @@ auto options() -> transport::Options
     return {now + std::chrono::seconds{30}, {}, transport::defaultReplyLimit};
 }
 
+int sequences()
+{
+    using Session = bridge::StocksSequenceSession;
+    using Phase = bridge::SequencePhase;
+    using Error = bridge::SequenceError;
+    constexpr auto origin = stocks::ReadRequest::origin;
+    constexpr std::string_view first{
+        R"({"tokens":[{"contract_address":"0x00000000000000000000000000000000000000ab","symbol":"FIX","name":"Fixture Token"}],"next_page_token":"opaque+cursor"})"};
+    constexpr std::string_view second{
+        R"({"tokens":[{"contract_address":"0x00000000000000000000000000000000000000ac","symbol":"ALT","name":"Other Token"}]})"};
+    constexpr std::string_view repeated{R"({"tokens":[],"next_page_token":"opaque+cursor"})"};
+    constexpr std::string_view emptyCursor{R"({"tokens":[],"next_page_token":""})"};
+    const auto pending = [](const bridge::SequenceResult& result) {
+        return result && !*result;
+    };
+    const auto fails = [](const bridge::SequenceResult& result, Error expected) {
+        const auto* error = result ? nullptr : std::get_if<Error>(&result.error());
+        return error && *error == expected;
+    };
+    for (int mode{}; mode < 8; ++mode) {
+        Adapter adapter;
+        std::stop_source stop;
+        auto opts = options();
+        opts.cancellation = stop.get_token();
+        auto session = Session::catalog(adapter, origin, 10, true, mode == 1 ? 1 : 2, opts);
+        if (!session || adapter.submissions != 0 || (*session)->phase() != Phase::Ready ||
+            !pending((*session)->advance(now)) || !pending((*session)->advance(now)) ||
+            !adapter.pending ||
+            adapter.pending->target() !=
+                "/v1/tokenized-stocks?page_size=10&include_zero_supply=true" ||
+            adapter.pending->options().deadline != opts.deadline ||
+            adapter.pending->options().replyLimit != stocks::maximumCatalogSize) {
+            return 51;
+        }
+        adapter.finish(http::acceptReply(*adapter.pending, 200, jsonHeaders, first, now));
+        auto result = (*session)->advance(now);
+        if (mode != 1) {
+            if (!pending(result) || (*session)->phase() != Phase::Ready ||
+                adapter.submissions != 1 || !pending((*session)->advance(now)) ||
+                !adapter.pending ||
+                adapter.pending->target() !=
+                    "/v1/tokenized-stocks?page_size=10&include_zero_supply=true&page_token=opaque%2Bcursor" ||
+                adapter.pending->options().deadline != opts.deadline) {
+                return 52;
+            }
+            const auto body = mode == 2   ? first
+                              : mode == 3 ? repeated
+                              : mode == 4 ? emptyCursor
+                                          : second;
+            auto duplicate = std::string{first};
+            duplicate.replace(duplicate.find("opaque+cursor"), 13, "different");
+            adapter.finish(http::acceptReply(
+                *adapter.pending,
+                mode == 5 ? 503 : 200,
+                jsonHeaders,
+                mode == 2 ? std::string_view{duplicate} : body,
+                now));
+            if (mode == 6) {
+                stop.request_stop();
+            }
+            result = (*session)->advance(mode == 7 ? opts.deadline : now);
+        }
+        if (mode == 0 || mode == 1 || mode == 4) {
+            const auto* sequence =
+                result && *result ? std::get_if<stocks::CatalogSequence>(&**result) : nullptr;
+            if (!sequence || sequence->pageCount != (mode == 1 ? 1u : 2u) ||
+                sequence->tokens.size() != (mode == 0 ? 2u : 1u) ||
+                sequence->nextPageToken != (mode == 1 ? std::optional<std::string>{"opaque+cursor"}
+                                            : mode == 4 ? std::optional<std::string>{""}
+                                                        : std::nullopt) ||
+                (*session)->phase() != Phase::Complete) {
+                return 53;
+            }
+        } else {
+            if (result || (*session)->phase() != Phase::Failed ||
+                (mode == 2 && !fails(result, Error::DuplicateRecord)) ||
+                (mode == 3 && !fails(result, Error::RepeatedCursor))) {
+                return 54;
+            }
+            if (mode >= 5) {
+                const auto* error = std::get_if<bridge::StocksFailure>(&result.error());
+                if (!error) {
+                    return 55;
+                }
+                if (mode == 5) {
+                    const auto* service =
+                        std::get_if<bridge::ServiceFailure<stocks::Failure>>(error);
+                    if (!service || service->status != 503) {
+                        return 56;
+                    }
+                } else {
+                    const auto* failure = std::get_if<transport::Failure>(error);
+                    if (!failure ||
+                        failure->code != (mode == 6 ? transport::Error::Cancelled
+                                                    : transport::Error::DeadlineExceeded)) {
+                        return 57;
+                    }
+                }
+            }
+        }
+        if (!fails((*session)->advance(now), Error::InvalidState) ||
+            adapter.submissions != (mode == 1 ? 1u : 2u) || adapter.pending) {
+            return 58;
+        }
+    }
+    constexpr std::string_view action{
+        R"({"corporate_actions":[{"id":"11111111-2222-4333-8444-555555555555","uri":"https://api.coinbase.com/v1/tokenized-stocks/corporate-actions/11111111-2222-4333-8444-555555555555","contract_address":"0x00000000000000000000000000000000000000ab","symbol":"FIX","description":"Fixture split","status":"CORPORATE_ACTION_STATUS_ANNOUNCED","announced_at":"2024-02-29T12:00:00Z"}],"next_page_token":"next"})"};
+    for (bool duplicate : {false, true}) {
+        Adapter adapter;
+        std::string ticker{"fix"};
+        const stocks::MetadataPolicy policy{
+            {onchain::core::UInt256::fromDecimal("8453").value(),
+             onchain::core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()},
+            ticker};
+        auto session = Session::actions(adapter, origin, 1, policy, 2, options());
+        ticker.clear();
+        if (!session || !pending((*session)->advance(now)) || !adapter.pending ||
+            adapter.pending->target() !=
+                "/v1/tokenized-stocks/corporate-actions?page_size=1&ticker=fix") {
+            return 59;
+        }
+        adapter.finish(http::acceptReply(*adapter.pending, 200, jsonHeaders, action, now));
+        if (!pending((*session)->advance(now)) || !pending((*session)->advance(now)) ||
+            !adapter.pending ||
+            adapter.pending->target() !=
+                "/v1/tokenized-stocks/corporate-actions?page_size=1&ticker=fix&page_token=next") {
+            return 60;
+        }
+        std::string next{action};
+        next.replace(next.find(R"("next")"), 6, R"("")");
+        if (!duplicate) {
+            for (auto offset = next.find("11111111"); offset != std::string::npos;
+                 offset = next.find("11111111", offset + 8)) {
+                next.replace(offset, 8, "22222222");
+            }
+        }
+        adapter.finish(http::acceptReply(*adapter.pending, 200, jsonHeaders, next, now));
+        const auto result = (*session)->advance(now);
+        const auto* sequence =
+            result && *result ? std::get_if<stocks::CorporateActionSequence>(&**result) : nullptr;
+        if (duplicate ? !fails(result, Error::DuplicateRecord)
+                      : (!sequence || sequence->actions.size() != 2 || sequence->pageCount != 2 ||
+                         sequence->nextPageToken != "")) {
+            return 61;
+        }
+    }
+    Adapter adapter;
+    if (Session::catalog(adapter, origin, 1, false, 0, options()) ||
+        Session::catalog(adapter, origin, 1, false, 9, options()) ||
+        Session::catalog(adapter, "https://other.invalid", 1, false, 1, options()) ||
+        Session::catalog(adapter, origin, 0, false, 1, options()) || adapter.submissions != 0) {
+        return 62;
+    }
+    auto abandoned = Session::catalog(adapter, origin, 1, false, 1, options());
+    if (!abandoned || !pending((*abandoned)->advance(now)) || !adapter.pending) {
+        return 63;
+    }
+    abandoned->reset();
+    adapter.finish(http::acceptReply(*adapter.pending, 200, jsonHeaders, first, now));
+    adapter.inlineReply = true;
+    auto immediate = Session::catalog(adapter, origin, 1, false, 1, options());
+    if (!immediate || !pending((*immediate)->advance(now))) {
+        return 64;
+    }
+    const auto result = (*immediate)->advance(now);
+    return result && *result && (*immediate)->phase() == Phase::Complete &&
+                   adapter.submissions == 2 && !adapter.pending
+               ? 0
+               : 65;
+}
+
 int ownership()
 {
     Adapter adapter;
@@ -608,6 +779,9 @@ int main(int argc, char** argv)
         return 13;
     }
     const std::string_view scenario{argv[1]};
+    if (scenario == "sequences") {
+        return sequences();
+    }
     if (scenario == "positions") {
         return positions();
     }

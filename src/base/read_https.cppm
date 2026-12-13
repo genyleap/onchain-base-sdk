@@ -1,6 +1,10 @@
 module;
 
 #include <expected>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
 
 export module onchain.base.read_https;
 
@@ -33,6 +37,24 @@ export namespace onchain::base::read_https {
     transport::Options options,
     transport::Clock::time_point now,
     read_http::StocksCompletion completion) -> std::expected<void, read_http::StartFailure>;
+
+/** @brief Create bounded catalog acquisition after checking the configured TLS identity. */
+[[nodiscard]] auto catalogSequence(
+    transport::HttpsHttpTransport& adapter,
+    std::uint16_t pageSize,
+    bool includeZeroSupply,
+    std::size_t pageBudget,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>;
+
+/** @brief Same origin binding for corporate action history. */
+[[nodiscard]] auto actionSequence(
+    transport::HttpsHttpTransport& adapter,
+    std::uint16_t pageSize,
+    const std::optional<stocks::MetadataPolicy>& policy,
+    std::size_t pageBudget,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>;
 
 /** @brief Origin-bound Stocks asset reference GET, without redirect following. */
 [[nodiscard]] auto submit(

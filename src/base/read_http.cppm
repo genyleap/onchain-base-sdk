@@ -4,6 +4,10 @@ module;
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
 #include <string_view>
 #include <variant>
 
@@ -55,6 +59,88 @@ using CatalogCompletion = std::move_only_function<void(CatalogResult) noexcept>;
 using EarnCompletion = std::move_only_function<void(EarnResult) noexcept>;
 
 using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
+
+/** @brief Bounded sequence lifecycle and cross-page validation failures. */
+enum class SequenceError {
+    InvalidState,
+    PageLimit,
+    UnexpectedPage,
+    RepeatedCursor,
+    DuplicateRecord
+};
+
+using SequenceFailure = std::variant<SequenceError, StartFailure, StocksFailure, stocks::Failure>;
+
+using SequenceObservation = std::variant<stocks::CatalogSequence, stocks::CorporateActionSequence>;
+
+using SequenceResult = std::expected<std::optional<SequenceObservation>, SequenceFailure>;
+
+enum class SequencePhase {
+    Ready,
+    Pending,
+    Complete,
+    Failed
+};
+
+/**
+ * @brief Caller-driven Stocks catalog or corporate-action pagination.
+ * @note Construct only from an initial validated plan; retain filters and an
+ * absolute deadline across pages. Each advance dispatches or consumes one
+ * page, never both. Stop at an absent/empty cursor or the selected page budget;
+ * preserve the last cursor. Reject repeated cursors and duplicate identities.
+ * Borrow the adapter exclusively, serialize advances and callbacks, drain
+ * accepted I/O after destruction. No retry, redirect, credentials, financial
+ * effect, or snapshot/completeness guarantee. Caller authenticates origin.
+ * Allocation exceptions may propagate; a failed advance is terminal.
+ */
+class StocksSequenceSession final {
+public:
+    [[nodiscard]] static auto catalog(
+        transport::http::Transport& adapter,
+        std::string_view configuredOrigin,
+        std::uint16_t pageSize,
+        bool includeZeroSupply,
+        std::size_t pageBudget,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>;
+
+    [[nodiscard]] static auto actions(
+        transport::http::Transport& adapter,
+        std::string_view configuredOrigin,
+        std::uint16_t pageSize,
+        const std::optional<stocks::MetadataPolicy>& policy,
+        std::size_t pageBudget,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>;
+
+    StocksSequenceSession(const StocksSequenceSession&) = delete;
+    auto operator=(const StocksSequenceSession&) -> StocksSequenceSession& = delete;
+
+    /** @brief Empty optional means pending or ready for the next explicit advance. */
+    [[nodiscard]] auto advance(transport::Clock::time_point now) -> SequenceResult;
+    [[nodiscard]] auto phase() const noexcept -> SequencePhase;
+
+private:
+    struct Pending final {
+        std::optional<StocksResult> result;
+    };
+
+    StocksSequenceSession(
+        transport::http::Transport& adapter,
+        stocks::ReadRequest plan,
+        SequenceObservation observation,
+        std::size_t pageBudget,
+        transport::Options options);
+
+    transport::http::Transport& m_adapter;
+    stocks::ReadRequest m_plan;
+    SequenceObservation m_observation;
+    std::size_t m_budget;
+    transport::Options m_options;
+    std::vector<std::string> m_cursors;
+    std::shared_ptr<Pending> m_pending;
+    SequencePhase m_phase{SequencePhase::Ready};
+};
 
 /**
  * @brief Opt-in Earn failure channel with typed service diagnostics.

@@ -501,6 +501,24 @@ int main(int argc, char** argv)
     }
     const std::string_view name{argv[1]};
     const std::filesystem::path certificate{argv[2]};
+    if (name == "sequences") {
+        const auto opts = transport::Options{.deadline = Clock::now() + std::chrono::seconds{5}};
+        auto wrong = transport::HttpsHttpTransport::create(
+            {.address = "127.0.0.1", .hostname = "localhost"});
+        auto correct = transport::HttpsHttpTransport::create(
+            {.address = "127.0.0.1", .hostname = "api.coinbase.com"});
+        if (!wrong || !correct || bound::catalogSequence(**wrong, 1, false, 2, opts) ||
+            bound::actionSequence(**wrong, 1, {}, 2, opts)) {
+            return 47;
+        }
+        const auto catalog = bound::catalogSequence(**correct, 1, false, 2, opts);
+        const auto actions = bound::actionSequence(**correct, 1, {}, 2, opts);
+        return catalog && actions && (*catalog)->phase() == bridge::SequencePhase::Ready &&
+                       (*actions)->phase() == bridge::SequencePhase::Ready && (*correct)->idle() &&
+                       (*wrong)->idle()
+                   ? 0
+                   : 48;
+    }
     if (name == "positions") {
         return positions(certificate);
     }
