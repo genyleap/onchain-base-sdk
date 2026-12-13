@@ -259,4 +259,80 @@ struct CorporateActionDetails final {
 [[nodiscard]] auto decodeCatalog(std::uint16_t status, std::string_view body)
     -> std::expected<Catalog, Failure>;
 
+/** @brief Typed result of one caller-associated Stocks JSON read. */
+using ReadResult = std::variant<
+    Catalog,
+    ProtocolContracts,
+    NavFeed,
+    TotalSupply,
+    Metadata,
+    Prospectuses,
+    CorporateActions,
+    CorporateActionDetails>;
+
+/**
+ * @brief Owning passive GET request plan for the fixed Coinbase HTTPS origin.
+ * @note Caller owns authenticated transport and association of the actual reply.
+ * No I/O, redirects, credentials, retries or implicit next-page dispatch.
+ * A moved-from plan is only for destruction or assignment.
+ */
+class ReadRequest final {
+public:
+    static constexpr std::string_view origin{"https://api.coinbase.com"};
+
+    [[nodiscard]] static auto catalog(std::uint16_t pageSize, bool includeZeroSupply)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto protocol(const core::UInt256& chainId)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto navFeed(const TokenPolicy& policy)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto supply(const TokenPolicy& policy)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto metadata(const MetadataPolicy& policy)
+        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto prospectuses() -> ReadRequest;
+    [[nodiscard]] static auto actions(
+        std::uint16_t pageSize,
+        const std::optional<MetadataPolicy>& policy = {}) -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto action(const ActionPolicy& policy)
+        -> std::expected<ReadRequest, Failure>;
+
+    /** @brief Origin-form GET target; borrow only until owner is moved or destroyed. */
+    [[nodiscard]] auto target() const& noexcept -> std::string_view;
+    auto target() const&& -> std::string_view = delete;
+
+    /** @brief Preserve original filters and page size; encode one opaque cursor.
+     * Caller supplies the cursor from the preceding associated response.
+     * Empty cursor is terminal; unsupported endpoints and oversized targets fail.
+     */
+    [[nodiscard]] auto nextPage(std::string_view cursor) const
+        -> std::expected<ReadRequest, Failure>;
+
+    /** @brief Select the decoder and owned policy; does not authenticate reply provenance. */
+    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view body) const
+        -> std::expected<ReadResult, Failure>;
+
+private:
+    enum class Kind {
+        Catalog,
+        Protocol,
+        NavFeed,
+        Supply,
+        Metadata,
+        Prospectuses,
+        Actions,
+        Action
+    };
+
+    ReadRequest(Kind kind, std::string target);
+
+    Kind m_kind;
+    std::string m_baseTarget;
+    std::string m_target;
+    std::optional<core::UInt256> m_chain;
+    std::optional<TokenPolicy> m_token;
+    std::string m_ticker;
+    std::string m_id;
+};
+
 }

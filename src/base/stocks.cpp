@@ -817,4 +817,186 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
     return result;
 }
 
+namespace {
+
+constexpr std::string_view baseTarget{"/v1/tokenized-stocks"};
+
+constexpr std::size_t maximumReadTarget{2048};
+
+auto escapedCursor(std::string_view cursor) -> std::string
+{
+    constexpr std::string_view hex{"0123456789ABCDEF"};
+    std::string result;
+    result.reserve(cursor.size());
+    for (const auto c : cursor) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+            c == '-' || c == '.' || c == '_' || c == '~') {
+            result += c;
+        } else {
+            const auto byte = static_cast<unsigned char>(c);
+            result += '%';
+            result += hex[byte >> 4];
+            result += hex[byte & 15];
+        }
+    }
+    return result;
+}
+
+template <typename T>
+auto readResult(std::expected<T, Failure> decoded) -> std::expected<ReadResult, Failure>
+{
+    if (!decoded) {
+        return std::unexpected{decoded.error()};
+    }
+    return ReadResult{std::move(*decoded)};
+}
+
+}
+
+ReadRequest::ReadRequest(Kind kind, std::string target)
+    : m_kind{kind}, m_baseTarget{target}, m_target(std::move(target))
+{
+}
+
+auto ReadRequest::catalog(std::uint16_t pageSize, bool includeZeroSupply)
+    -> std::expected<ReadRequest, Failure>
+{
+    if (pageSize == 0 || pageSize > maximumCatalogRecords) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    return ReadRequest{
+        Kind::Catalog,
+        std::string{baseTarget} + "?page_size=" + std::to_string(pageSize) +
+            "&include_zero_supply=" + (includeZeroSupply ? "true" : "false")};
+}
+
+auto ReadRequest::protocol(const core::UInt256& chainId) -> std::expected<ReadRequest, Failure>
+{
+    if (chainId == core::UInt256{}) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{Kind::Protocol, std::string{baseTarget} + "/chains"};
+    result.m_chain = chainId;
+    return result;
+}
+
+auto ReadRequest::navFeed(const TokenPolicy& policy) -> std::expected<ReadRequest, Failure>
+{
+    if (!validTokenPolicy(policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{Kind::NavFeed, std::string{baseTarget} + "/nav-feeds"};
+    result.m_token = policy;
+    return result;
+}
+
+auto ReadRequest::supply(const TokenPolicy& policy) -> std::expected<ReadRequest, Failure>
+{
+    if (!validTokenPolicy(policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{
+        Kind::Supply, std::string{baseTarget} + "/total-supply/" + policy.contract.toHex()};
+    result.m_token = policy;
+    return result;
+}
+
+auto ReadRequest::metadata(const MetadataPolicy& policy) -> std::expected<ReadRequest, Failure>
+{
+    if (!validMetadataPolicy(policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{
+        Kind::Metadata, std::string{baseTarget} + "/metadata/" + std::string{policy.ticker}};
+    result.m_token = policy.token;
+    result.m_ticker = policy.ticker;
+    return result;
+}
+
+auto ReadRequest::prospectuses() -> ReadRequest
+{
+    return ReadRequest{Kind::Prospectuses, std::string{baseTarget} + "/prospectuses"};
+}
+
+auto ReadRequest::actions(std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy)
+    -> std::expected<ReadRequest, Failure>
+{
+    if (pageSize == 0 || pageSize > maximumCatalogRecords ||
+        (policy && !validMetadataPolicy(*policy))) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    auto target =
+        std::string{baseTarget} + "/corporate-actions?page_size=" + std::to_string(pageSize);
+    if (policy) {
+        target += "&ticker=";
+        target += policy->ticker;
+    }
+    ReadRequest result{Kind::Actions, std::move(target)};
+    if (policy) {
+        result.m_token = policy->token;
+        result.m_ticker = policy->ticker;
+    }
+    return result;
+}
+
+auto ReadRequest::action(const ActionPolicy& policy) -> std::expected<ReadRequest, Failure>
+{
+    if (!validMetadataPolicy(policy.token) || !uuid(policy.id)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    ReadRequest result{
+        Kind::Action, std::string{baseTarget} + "/corporate-actions/" + std::string{policy.id}};
+    result.m_token = policy.token.token;
+    result.m_ticker = policy.token.ticker;
+    result.m_id = policy.id;
+    return result;
+}
+
+auto ReadRequest::target() const& noexcept -> std::string_view
+{
+    return m_target;
+}
+
+auto ReadRequest::nextPage(std::string_view cursor) const -> std::expected<ReadRequest, Failure>
+{
+    if ((m_kind != Kind::Catalog && m_kind != Kind::Actions) || !printable(cursor, 1024)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    auto target = m_baseTarget + "&page_token=" + escapedCursor(cursor);
+    if (target.size() > maximumReadTarget) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    auto result = *this;
+    result.m_target = std::move(target);
+    return result;
+}
+
+auto ReadRequest::correlate(std::uint16_t status, std::string_view body) const
+    -> std::expected<ReadResult, Failure>
+{
+    switch (m_kind) {
+    case Kind::Catalog:
+        return readResult(decodeCatalog(status, body));
+    case Kind::Protocol:
+        return readResult(decodeProtocolContracts(status, body, *m_chain));
+    case Kind::NavFeed:
+        return readResult(decodeNavFeed(status, body, *m_token));
+    case Kind::Supply:
+        return readResult(decodeTotalSupply(status, body, *m_token));
+    case Kind::Metadata:
+        return readResult(decodeMetadata(status, body, MetadataPolicy{*m_token, m_ticker}));
+    case Kind::Prospectuses:
+        return readResult(decodeProspectuses(status, body));
+    case Kind::Actions:
+        return readResult(decodeCorporateActions(
+            status,
+            body,
+            m_token ? std::optional{MetadataPolicy{*m_token, m_ticker}} : std::nullopt));
+    case Kind::Action:
+        return readResult(decodeCorporateAction(
+            status, body, ActionPolicy{MetadataPolicy{*m_token, m_ticker}, m_id}));
+    }
+    return std::unexpected{Failure{Error::InvalidPolicy}};
+}
+
 }

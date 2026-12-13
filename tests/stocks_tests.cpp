@@ -416,8 +416,102 @@ int actionDetails()
                : 34;
 }
 
+int requestPlan()
+{
+    using stocks::ReadRequest;
+    const auto catalog = ReadRequest::catalog(20, false);
+    if (!catalog ||
+        catalog->target() != "/v1/tokenized-stocks?page_size=20&include_zero_supply=false" ||
+        ReadRequest::origin != "https://api.coinbase.com") {
+        return 35;
+    }
+    const auto next = catalog->nextPage("A+/=&%?#");
+    if (!next ||
+        next->target() !=
+            "/v1/tokenized-stocks?page_size=20&include_zero_supply=false&page_token=A%2B%2F%3D%26%25%3F%23") {
+        return 36;
+    }
+    const auto again = next->nextPage("B");
+    const auto decoded = next->correlate(200, R"({"tokens":[]})");
+    const auto rejected = next->correlate(503, "{}");
+    const auto oversized = catalog->nextPage(std::string(1024, '+'));
+    if (!again ||
+        again->target() !=
+            "/v1/tokenized-stocks?page_size=20&include_zero_supply=false&page_token=B" ||
+        !decoded || !std::holds_alternative<stocks::Catalog>(*decoded) || rejected ||
+        rejected.error() != stocks::Failure{stocks::Error::UnsupportedStatus} || oversized ||
+        oversized.error() != stocks::Failure{stocks::Error::SizeLimit} || catalog->nextPage("") ||
+        catalog->nextPage("bad\n") || ReadRequest::catalog(0, false) ||
+        ReadRequest::catalog(101, true)) {
+        return 37;
+    }
+    const auto token = tokenPolicy();
+    auto ticker = std::string{"FIX"};
+    const stocks::MetadataPolicy metadataPolicy{token, ticker};
+    const auto metadata = ReadRequest::metadata(metadataPolicy);
+    const auto actions = ReadRequest::actions(10, metadataPolicy);
+    auto id = std::string{actionId};
+    const auto action = ReadRequest::action({metadataPolicy, id});
+    ticker.clear();
+    id.clear();
+    const auto protocol = ReadRequest::protocol(token.chainId);
+    const auto nav = ReadRequest::navFeed(token);
+    const auto supply = ReadRequest::supply(token);
+    const auto docs = ReadRequest::prospectuses();
+    if (!protocol || protocol->target() != "/v1/tokenized-stocks/chains" || !nav ||
+        nav->target() != "/v1/tokenized-stocks/nav-feeds" || !supply ||
+        supply->target() !=
+            "/v1/tokenized-stocks/total-supply/0x00000000000000000000000000000000000000ab" ||
+        !metadata || metadata->target() != "/v1/tokenized-stocks/metadata/FIX" ||
+        docs.target() != "/v1/tokenized-stocks/prospectuses" || !actions ||
+        actions->target() != "/v1/tokenized-stocks/corporate-actions?page_size=10&ticker=FIX" ||
+        !action ||
+        action->target() !=
+            "/v1/tokenized-stocks/corporate-actions/11111111-2222-4333-8444-555555555555" ||
+        supply->nextPage("next")) {
+        return 38;
+    }
+    const auto chain = protocol->correlate(200, list("chains", chainRow));
+    const auto feed = nav->correlate(200, list("nav_feeds", feedRow));
+    const auto total = supply->correlate(200, "9007199254740993.123");
+    const auto meta = metadata->correlate(
+        200,
+        R"({"contract_address":"0x00000000000000000000000000000000000000ab","symbol":"fix","name":"Fixture"})");
+    const auto documents = docs.correlate(200, "{}");
+    const auto nextActions = actions->nextPage("A+B");
+    const auto details = action->correlate(200, appendFields(actionRow, history));
+    const auto wrong =
+        action->correlate(200, appendFields(changed(actionRow, "00ab", "00ac"), history));
+    const auto all = ReadRequest::actions(10);
+    if (!chain || !std::holds_alternative<stocks::ProtocolContracts>(*chain) || !feed ||
+        !std::holds_alternative<stocks::NavFeed>(*feed) || !total ||
+        !std::holds_alternative<stocks::TotalSupply>(*total) ||
+        std::get<stocks::TotalSupply>(*total).normalized != "9007199254740993.123" || !meta ||
+        !std::holds_alternative<stocks::Metadata>(*meta) || !documents ||
+        !std::holds_alternative<stocks::Prospectuses>(*documents) || !nextActions ||
+        nextActions->target() !=
+            "/v1/tokenized-stocks/corporate-actions?page_size=10&ticker=FIX&page_token=A%2BB" ||
+        !details || !std::holds_alternative<stocks::CorporateActionDetails>(*details) || wrong ||
+        wrong.error() != stocks::Failure{stocks::Error::TokenMismatch} || !all ||
+        all->target() != "/v1/tokenized-stocks/corporate-actions?page_size=10") {
+        return 39;
+    }
+    const auto page = nextActions->correlate(200, list("corporate_actions", actionRow));
+    const auto mismatch =
+        nextActions->correlate(200, list("corporate_actions", changed(actionRow, "00ab", "00ac")));
+    return page && std::holds_alternative<stocks::CorporateActions>(*page) && !mismatch &&
+                   mismatch.error() == stocks::Failure{stocks::Error::TokenMismatch} &&
+                   !ReadRequest::metadata({token, "../FIX"}) &&
+                   !ReadRequest::action({{token, "FIX"}, "../invalid"})
+               ? 0
+               : 40;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "request-plan") {
+        return requestPlan();
+    }
     if (scenario == "actions") {
         return actions();
     }
