@@ -224,6 +224,101 @@ int settlementRejections()
         settlementRejects(std::string(wire::maximumMessageSize + 1, ' '), Error::SizeLimit) ? 0 : 1;
 }
 
+
+constexpr std::string_view payloadSignature{
+    "0x0000000000000000000000000000000000000000000000000000000000000001"
+    "0000000000000000000000000000000000000000000000000000000000000002"
+    "1b"};
+
+auto payloadExpectation() -> wire::PayloadExpectation
+{
+    return {.requirement = policy(),
+            .payer = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),
+            .nonce = *core::Hash256::fromHex(
+                "0x0000000000000000000000000000000000000000000000000000000000000001"),
+            .validAfter = 970, .validBefore = 1060, .signature = payloadSignature};
+}
+
+// Synthetic structural-only input. No real signature or live authorization.
+auto payloadFixture() -> std::string
+{
+    return std::string{R"({"x402Version":2,"resource":{"url":"https://api.example.com/premium-data"},"accepted":{"scheme":"exact","network":"eip155:84532","amount":"10000","asset":"0x036CbD53842c5426634e7929541eC2318f3dCF7e","payTo":"0x209693Bc6afc0C5328bA36FaF03C514EF312287C","maxTimeoutSeconds":60,"extra":{"name":"USDC","version":"2"}},"payload":{"signature":")"} +
+        std::string{payloadSignature} +
+        R"(","authorization":{"from":"0x0000000000000000000000000000000000000033","to":"0x209693Bc6afc0C5328bA36FaF03C514EF312287C","value":"10000","validAfter":"970","validBefore":"1060","nonce":"0x0000000000000000000000000000000000000000000000000000000000000001"}},"extensions":{}})";
+}
+
+auto payloadChanged(std::string_view from, std::string_view to) -> std::string
+{
+    auto input = payloadFixture();
+    const auto pos = input.find(from);
+    if (pos != std::string::npos) {
+        input.replace(pos, from.size(), to);
+    }
+    return input;
+}
+
+template <typename E>
+bool payloadRejects(std::string_view input, E error)
+{
+    const auto result = wire::validatePayload(input, payloadExpectation());
+    return !result && result.error() == wire::PayloadFailure{error};
+}
+
+int payloadProfile()
+{
+    const auto input = payloadFixture();
+    const auto uppercase = payloadChanged("1b\"", "1B\"");
+    auto expected = payloadExpectation();
+    if (!wire::validatePayload(input, expected) ||
+        !wire::validatePayload(uppercase, expected) ||
+        !wire::validatePayload(payloadChanged(R"("name":"USDC")",
+            R"("name":"USDC","assetTransferMethod":"eip3009","paymentFlow":"authorization")"), expected)) {
+        return 1;
+    }
+    expected.validBefore = expected.validAfter;
+    const auto invalid = wire::validatePayload(input, expected);
+    return !invalid && invalid.error() ==
+        wire::PayloadFailure{wire::PayloadError::InvalidExpectation} ? 0 : 2;
+}
+
+int payloadInvalid()
+{
+    using wire::PayloadError;
+    using wire::Error;
+    const auto malformedSignature = payloadChanged("1b\"", "1d\"");
+    const auto wrongSignature = payloadChanged("1b\"", "1c\"");
+    return payloadRejects(payloadChanged(R"("amount":"10000")", R"("amount":"9999")"),
+                          PayloadError::RequirementMismatch) &&
+        payloadRejects(payloadChanged(R"("maxTimeoutSeconds":60)", R"("maxTimeoutSeconds":59)"),
+                       PayloadError::RequirementMismatch) &&
+        payloadRejects(payloadChanged(R"("value":"10000")", R"("value":"9999")"),
+                       PayloadError::AuthorizationMismatch) &&
+        payloadRejects(payloadChanged(R"("validBefore":"1060")", R"("validBefore":"1061")"),
+                       PayloadError::AuthorizationMismatch) &&
+        payloadRejects(payloadChanged(R"("validAfter":"970")", R"("validAfter":"0970")"),
+                       PayloadError::InvalidAuthorization) &&
+        payloadRejects(payloadChanged(R"("validAfter":"970")", R"("validAfter":970)"),
+                       wire::Failure{Error::InvalidSchema}) &&
+        payloadRejects(payloadChanged("0000000000000000000000000000000000000033",
+                                      "0000000000000000000000000000000000000034"),
+                       PayloadError::AuthorizationMismatch) &&
+        payloadRejects(payloadChanged(R"("nonce":"0x0000000000000000000000000000000000000000000000000000000000000001")",
+                                      R"("nonce":"0x0000000000000000000000000000000000000000000000000000000000000002")"),
+                       PayloadError::AuthorizationMismatch) &&
+        payloadRejects(payloadChanged("https://api.example.com/premium-data", "https://example.invalid/other"),
+                       wire::Failure{x402::Error::ResourceMismatch}) &&
+        payloadRejects(malformedSignature, PayloadError::InvalidSignature) &&
+        payloadRejects(wrongSignature, PayloadError::SignatureMismatch) &&
+        payloadRejects(payloadChanged(R"("value":"10000")", R"("value":"10000","\u0076alue":"10000")"),
+                       wire::Failure{tree::Error::DuplicateKey}) &&
+        payloadRejects(payloadChanged(R"("extensions":{})", R"("extensions":{"unknown":{}})"),
+                       wire::Failure{Error::UnsupportedExtensions}) &&
+        payloadRejects(payloadChanged(R"("value":"10000")", R"("value":"10000","other":true)"),
+                       wire::Failure{Error::UnsupportedField}) &&
+        payloadRejects(std::string(wire::maximumMessageSize + 1, ' '), wire::Failure{Error::SizeLimit})
+               ? 0 : 3;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -246,6 +341,12 @@ int main(int argc, char** argv)
     }
     if (test == "settlement-invalid") {
         return settlementRejections();
+    }
+    if (test == "payload") {
+        return payloadProfile();
+    }
+    if (test == "payload-invalid") {
+        return payloadInvalid();
     }
     return 2;
 }

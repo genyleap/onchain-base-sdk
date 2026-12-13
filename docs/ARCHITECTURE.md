@@ -118,7 +118,10 @@ reports against independent expected network, payer and amount. Remote claims,
 including pending or reported success, are not confirmation or retry authority.
 X402Http projects a unique PAYMENT-RESPONSE header through the same bounded
 Base64 and JSON validation, retaining the final HTTP status independently of
-the remote settlement claim. See ADR-0074 through ADR-0088.
+the remote settlement claim. X402Json also compares a bounded PaymentPayload
+against independently supplied exact reviewed values; it shares the accepted
+option decoder without adding a cryptographic provider or submission path.
+See ADR-0074 through ADR-0089.
 
 ## P09 framework-neutral external signer boundary
 

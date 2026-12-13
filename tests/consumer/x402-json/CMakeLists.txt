@@ -12,6 +12,6 @@ target_link_libraries(x402_json_consumer PRIVATE OnchainBaseSdk::X402Json)
 set_target_properties(x402_json_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 
 enable_testing()
-foreach(case IN ITEMS profile malformed limits settlement settlement-invalid)
+foreach(case IN ITEMS profile malformed limits settlement settlement-invalid payload payload-invalid)
     add_test(NAME installed.payment.x402.json.${case} COMMAND x402_json_consumer ${case})
 endforeach()

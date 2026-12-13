@@ -1,6 +1,7 @@
 module;
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -91,5 +92,42 @@ using SettlementFailure = std::variant<Error, encoding::json::Error, SettlementE
  */
 [[nodiscard]] auto decodeSettlement(std::string_view input, const SettlementPolicy& policy)
     -> std::expected<SettlementReport, SettlementFailure>;
+
+/** @brief Independently established exact values from a reviewed authorization.
+ * @note requirement.maximumAmount and maximumTimeoutSeconds are exact expected
+ * values here, not merely ceilings. signature is the independently verified
+ * 65-byte EVM wire signature, not a value extracted from the input.
+ * Caller owns all borrowed text for the duration of validation.
+ */
+struct PayloadExpectation final {
+    Policy requirement{};
+    core::Address payer{core::Address::Bytes{}};
+    core::Hash256 nonce{core::Hash256::Bytes{}};
+    std::uint64_t validAfter{};
+    std::uint64_t validBefore{};
+    std::string_view signature{};
+};
+
+/** @brief Passive payload-specific mismatch or structural failure. */
+enum class PayloadError {
+    InvalidExpectation,
+    RequirementMismatch,
+    InvalidAuthorization,
+    AuthorizationMismatch,
+    InvalidSignature,
+    SignatureMismatch
+};
+
+using PayloadFailure = std::variant<Failure, PayloadError>;
+
+/** @brief Compare a bounded V2 exact EIP-3009 PaymentPayload to independent values.
+ * @note Resource is required by this local profile. Unknown fields and nonempty
+ * extensions are rejected. Signature comparison is structural only (65 bytes,
+ * nonzero r/s, recovery byte 27/28); scalar/low-S and authenticity must already
+ * have been checked independently. No freshness, approval, chain or replay proof.
+ * No returned signature, serialization, signer, I/O or submission. May allocate.
+ */
+[[nodiscard]] auto validatePayload(std::string_view input, const PayloadExpectation& expected)
+    -> std::expected<void, PayloadFailure>;
 
 }
