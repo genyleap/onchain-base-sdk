@@ -168,3 +168,5 @@ The additive BasenamesResolver component depends publicly on Core, ABI and Contr
 Optional BasenamesResolverRpc composes the existing Resolver and RPC Client/Codec owners, using the established caller-driven one-shot read-session pattern. It does not introduce a transport or concrete crypto provider. Typed registry/address/name observations retain the actual prepared call, node and caller-selected/rechecked block. Multi-record primary confirmation and independent deployment qualification remain separate. See ADR-0109.
 
 BasenamesResolverRpc also correlates four caller-attested native observations in one selected block, reusing Basenames namehash and the passive Resolver methods to recompute expected calls. It has a private Basenames dependency and publicly exposes the abstract Crypto provider only; no concrete provider is loaded. See ADR-0110.
+
+Optional Verify owns passive bounded service-response projection using Core and the existing JSON owner. It introduces no transport, secret handling, identity proof or claim authorization. See ADR-0113.
