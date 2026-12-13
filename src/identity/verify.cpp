@@ -17,6 +17,7 @@ module onchain.identity.verify;
 import onchain.core;
 import onchain.crypto;
 import onchain.identity.siwe;
+import onchain.identity.siwe.challenge;
 import onchain.encoding.json;
 
 namespace onchain::identity::verify {
@@ -265,6 +266,52 @@ auto VerifiedRequest::provider() const noexcept -> Provider
 auto VerifiedRequest::action() const -> std::string
 {
     return m_action;
+}
+
+auto consumeRequest(
+    const VerifiedRequest& verified,
+    const RequestPolicy& current,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<void, ConsumptionFailure>
+{
+    namespace challenge = siwe::challenge;
+
+    constexpr core::Hash256 zero{core::Hash256::Bytes{}};
+    if (scope.relyingParty == zero || scope.session == zero) {
+        return std::unexpected{ConsumptionFailure{challenge::Error::InvalidScope}};
+    }
+    const auto original = verified.message();
+    const auto checked = validateRequest(original.text, current);
+    if (!checked) {
+        return std::unexpected{ConsumptionFailure{checked.error()}};
+    }
+    const challenge::Request request{
+        scope,
+        checked->account,
+        checked->chainId,
+        current.identity.domain,
+        current.identity.uri,
+        current.identity.nonce,
+        checked->text,
+        verified.digest(),
+        checked->issuedAt,
+        checked->expiresAt,
+        current.identity.now};
+    switch (store.compareAndConsume(request)) {
+    case challenge::Outcome::Consumed:
+        return {};
+    case challenge::Outcome::AlreadyConsumed:
+        return std::unexpected{ConsumptionFailure{challenge::Error::AlreadyConsumed}};
+    case challenge::Outcome::MissingOrMismatch:
+        return std::unexpected{ConsumptionFailure{challenge::Error::MissingOrMismatch}};
+    case challenge::Outcome::Expired:
+        return std::unexpected{ConsumptionFailure{challenge::Error::Expired}};
+    case challenge::Outcome::Unavailable:
+        return std::unexpected{ConsumptionFailure{challenge::Error::Unavailable}};
+    case challenge::Outcome::Indeterminate:
+        return std::unexpected{ConsumptionFailure{challenge::Error::Indeterminate}};
+    }
+    return std::unexpected{ConsumptionFailure{challenge::Error::Indeterminate}};
 }
 
 auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)

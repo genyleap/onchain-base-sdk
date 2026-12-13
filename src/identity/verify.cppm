@@ -13,6 +13,7 @@ export module onchain.identity.verify;
 import onchain.core;
 import onchain.crypto;
 import onchain.identity.siwe;
+import onchain.identity.siwe.challenge;
 import onchain.encoding.json;
 
 export namespace onchain::identity::verify {
@@ -132,6 +133,24 @@ private:
     Provider m_provider;
     std::string m_action;
 };
+
+/** @brief Preserve current-policy and atomic challenge consumption failures. */
+using ConsumptionFailure = std::variant<RequestFailure, siwe::challenge::Error>;
+
+/**
+ * @brief Revalidate an exact Verify message and consume its issued challenge once.
+ * @note The existing application-owned Store matches the full signed bytes,
+ * independently authenticated scope and authoritative time in a durable transaction.
+ * Use a common nonce namespace per relying party across SIWE and Verify.
+ * Caller establishes EOA eligibility and trust in the store and providers.
+ * No retry, token consumption, network dispatch or session/privilege issuance.
+ * Success means only that the store reports a confirmed commit.
+ */
+[[nodiscard]] auto consumeRequest(
+    const VerifiedRequest& verified,
+    const RequestPolicy& current,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<void, ConsumptionFailure>;
 
 /** @brief Independently selected expected wallet and action. */
 struct Policy final {

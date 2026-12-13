@@ -9,10 +9,12 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <utility>
 
 import onchain.core;
 import onchain.crypto;
 import onchain.identity.siwe;
+import onchain.identity.siwe.challenge;
 import onchain.identity.verify;
 import onchain.encoding.json;
 
@@ -225,6 +227,142 @@ public:
     bool fail{};
 };
 
+namespace challenge = siwe::challenge;
+
+/** @brief Synchronous test double; not a durable store or concurrent implementation. */
+class Store final : public challenge::Store {
+public:
+    Store(
+        challenge::Scope expectedScope,
+        core::Address expectedAccount,
+        core::UInt256 expectedChain,
+        std::string expectedMessage,
+        core::Hash256 expectedDigest,
+        time::sys_seconds expectedIssued,
+        time::sys_seconds expectedExpires,
+        time::sys_seconds expectedChecked)
+        : scope(expectedScope), account(expectedAccount), chain(expectedChain),
+          original(std::move(expectedMessage)), digest(expectedDigest), issued(expectedIssued),
+          expires(expectedExpires), checkedAt(expectedChecked)
+    {
+    }
+
+    auto compareAndConsume(const challenge::Request& request) noexcept
+        -> challenge::Outcome override
+    {
+        ++calls;
+        matched = request.scope == scope && request.account == account &&
+                  request.chainId == chain && request.domain == "example.invalid" &&
+                  request.uri == "https://example.invalid/login" && request.nonce == "Fixture123" &&
+                  request.message == original && request.digest == digest &&
+                  request.issuedAt == issued && request.expiresAt == expires &&
+                  request.checkedAt == checkedAt;
+        if (!matched) {
+            return challenge::Outcome::MissingOrMismatch;
+        }
+        if (consumed) {
+            return challenge::Outcome::AlreadyConsumed;
+        }
+        if (outcome == challenge::Outcome::Consumed) {
+            consumed = true;
+        }
+        return outcome;
+    }
+
+    challenge::Scope scope;
+    core::Address account;
+    core::UInt256 chain;
+    std::string original;
+    core::Hash256 digest;
+    time::sys_seconds issued;
+    time::sys_seconds expires;
+    time::sys_seconds checkedAt;
+    challenge::Outcome outcome{challenge::Outcome::Consumed};
+    std::size_t calls{};
+    bool matched{};
+    bool consumed{};
+};
+
+int consumption()
+{
+    const auto signature =
+        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
+    const auto original = std::string{fixture} + std::string{resources};
+    const verify::RequestPolicy expected{policy(), verify::Provider::X, "fixture_action", traits};
+    Keccak keccak;
+    Recovery recovery;
+    const auto verified =
+        verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
+    if (!verified) {
+        return 29;
+    }
+    const auto message = verified->message();
+    const auto one =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
+            .value();
+    const auto two =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
+            .value();
+    const challenge::Scope scope{one, two};
+    Store store{
+        scope,
+        message.account,
+        message.chainId,
+        original,
+        verified->digest(),
+        message.issuedAt,
+        message.expiresAt,
+        expected.identity.now};
+    auto current = expected;
+    current.identity.now = message.expiresAt;
+    const auto stale = verify::consumeRequest(*verified, current, scope, store);
+    current = expected;
+    current.action = "different_action";
+    const auto changedPolicy = verify::consumeRequest(*verified, current, scope, store);
+    const auto invalidScope = verify::consumeRequest(
+        *verified, expected, {core::Hash256{core::Hash256::Bytes{}}, two}, store);
+    if (stale ||
+        stale.error() !=
+            verify::ConsumptionFailure{verify::RequestFailure{siwe::Error::OutsideWindow}} ||
+        changedPolicy ||
+        changedPolicy.error() != verify::ConsumptionFailure{verify::RequestFailure{
+                                     verify::RequestError::ResourceMismatch}} ||
+        invalidScope ||
+        invalidScope.error() != verify::ConsumptionFailure{challenge::Error::InvalidScope} ||
+        store.calls != 0) {
+        return 30;
+    }
+    for (const auto [outcome, error] : std::array{
+             std::pair{challenge::Outcome::MissingOrMismatch, challenge::Error::MissingOrMismatch},
+             std::pair{challenge::Outcome::Expired, challenge::Error::Expired},
+             std::pair{challenge::Outcome::Unavailable, challenge::Error::Unavailable},
+             std::pair{challenge::Outcome::Indeterminate, challenge::Error::Indeterminate},
+             std::pair{static_cast<challenge::Outcome>(99), challenge::Error::Indeterminate}}) {
+        store.outcome = outcome;
+        const auto before = store.calls;
+        const auto rejected = verify::consumeRequest(*verified, expected, scope, store);
+        if (rejected || rejected.error() != verify::ConsumptionFailure{error} ||
+            store.calls != before + 1 || !store.matched || store.consumed) {
+            return 31;
+        }
+    }
+    store.outcome = challenge::Outcome::Consumed;
+    const auto wrongScope = verify::consumeRequest(*verified, expected, {two, one}, store);
+    if (wrongScope ||
+        wrongScope.error() != verify::ConsumptionFailure{challenge::Error::MissingOrMismatch} ||
+        store.consumed) {
+        return 32;
+    }
+    const auto accepted = verify::consumeRequest(*verified, expected, scope, store);
+    const auto repeated = verify::consumeRequest(*verified, expected, scope, store);
+    return accepted && store.matched && store.consumed && !repeated &&
+                   repeated.error() ==
+                       verify::ConsumptionFailure{challenge::Error::AlreadyConsumed} &&
+                   store.calls == 8
+               ? 0
+               : 33;
+}
+
 int check()
 {
     const auto signature =
@@ -316,6 +454,9 @@ int check()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "consumption") {
+        return signature_fixture::consumption();
+    }
     if (scenario == "signature") {
         return signature_fixture::check();
     }
