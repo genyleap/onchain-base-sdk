@@ -32,6 +32,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.payment.x402.digest | onchain::payment::x402::digest | OnchainBaseSdk::X402Digest |
 | onchain.payment.x402.approval | onchain::payment::x402::approval | OnchainBaseSdk::X402Approval |
+| onchain.payment.x402.verification | onchain::payment::x402::verification | OnchainBaseSdk::X402Verification |
 | onchain.encoding.json (opt-in) | onchain::encoding::json | OnchainBaseSdk::Json |
 | onchain.payment.x402.json (opt-in) | onchain::payment::x402::json | OnchainBaseSdk::X402Json |
 | onchain.payment.x402.http (opt-in) | onchain::payment::x402::http | OnchainBaseSdk::X402Http |
@@ -251,3 +252,7 @@ Import `onchain.payment.x402.digest` and link `OnchainBaseSdk::X402Digest`. `dig
 ### Explicit local authorization review and approval
 
 Import `onchain.payment.x402.approval`; link `OnchainBaseSdk::X402Approval`. `Review::capture` revalidates the prepared snapshot and independent policy, checks the caller-attested block/asset/payer/nonce/domain observation and its freshness, derives the digest, and compares the observed domain separator. The immutable review retains the exact snapshot (including resource), digest, observation and limits. `ApprovedAuthorization::approve` requires explicit `Decision::Approve` on that review; `checkCurrent` requires the identical observation and policy limits, revalidates all requirement and time constraints and rejects caller time earlier than review or approval. Any changed observation or policy requires a fresh review. Time is caller supplied; no stateful tracking of successive checks. No independent chain observation, UI authentication, signer, signature, replay protection or payment. See ADR-0083.
+
+### Passive typed-data signature verification
+
+Import `onchain.payment.x402.verification`; link `OnchainBaseSdk::X402Verification`. `VerifiedAuthorization::verify` takes an existing approved review, independent current observation and policy, canonical caller-supplied `crypto::Signature`, and trusted synchronous Keccak and recovery providers. It checks current approval before invoking either provider, rederives and compares all three EIP-712 hashes, then compares the recovered EVM address with the exact approved payer. Returns an owning copy of the approved review and signature or a layered typed failure. Copies are not replay protection or fresh approval. No EIP-1271, signing, key management, network, wire payment or settlement. Caller remains responsible for evidence, clock, provider and account-type verification. See ADR-0085.

@@ -13,6 +13,7 @@ import onchain.payment.x402;
 import onchain.payment.x402.authorization;
 import onchain.payment.x402.digest;
 import onchain.payment.x402.approval;
+import onchain.payment.x402.verification;
 
 namespace {
 
@@ -21,6 +22,7 @@ namespace crypto = onchain::crypto;
 namespace x402 = onchain::payment::x402;
 namespace auth = x402::authorization;
 namespace approval = x402::approval;
+namespace verification = x402::verification;
 
 auto hash(std::uint8_t value) -> core::Hash256
 {
@@ -225,6 +227,138 @@ int current()
         approval::Failure{auth::Failure{x402::Error::ResourceMismatch}} ? 0 : 9;
 }
 
+class VerificationHash final : public crypto::KeccakProvider {
+public:
+    auto digest(std::span<const std::byte> bytes) const
+        -> std::expected<core::Hash256, crypto::Error> override
+    {
+        ++calls;
+        if (calls == failAt) {
+            return std::unexpected{crypto::Error::ProviderFailure};
+        }
+        if (bytes.size() == 64) {
+            core::Hash256::Bytes addressHash{};
+            addressHash.back() = wrongPayer ? 0x34 : 0x33;
+            return core::Hash256{addressHash};
+        }
+        return hash(wrongDigest ? 8 : 7);
+    }
+
+    mutable std::size_t calls{};
+    std::size_t failAt{};
+    bool wrongPayer{};
+    bool wrongDigest{};
+};
+
+class Recovery final : public crypto::RecoveryProvider {
+public:
+    auto recover(const core::Hash256& value, const crypto::Signature& signature) const
+        -> std::expected<crypto::PublicKey, crypto::Error> override
+    {
+        ++calls;
+        if (fail || value != hash(7) || signature.parity() != 1 ||
+            signature.bytes()[31] != 1 || signature.bytes()[63] != 2) {
+            return std::unexpected{crypto::Error::InvalidSignature};
+        }
+        // Test double only; not a curve-validated key.
+        crypto::PublicKey::Bytes key{};
+        key.front() = 4;
+        return crypto::PublicKey::fromUncompressed(key);
+    }
+
+    mutable std::size_t calls{};
+    bool fail{};
+};
+
+int verificationCases()
+{
+    const auto input = prepared();
+    if (!input) {
+        return 1;
+    }
+    const Provider provider;
+    const auto constraints = policy();
+    const auto observed = observation();
+    const auto review = approval::Review::capture(*input, observed, constraints, provider);
+    if (!review) {
+        return 2;
+    }
+    const auto approved = approval::ApprovedAuthorization::approve(
+        *review, observed, constraints, approval::Decision::Approve);
+    crypto::Signature::Bytes compact{};
+    compact[31] = 1;
+    compact[63] = 2;
+    const auto signature = crypto::Signature::fromCompact(compact, 1);
+    if (!approved || !signature) {
+        return 3;
+    }
+    VerificationHash keccak;
+    Recovery recovery;
+    const auto verify = [&](const approval::Observation& current, const approval::Policy& p) {
+        return verification::VerifiedAuthorization::verify(
+            *approved, current, p, *signature, keccak, recovery);
+    };
+    auto changed = observed;
+    ++changed.blockNumber;
+    const auto stale = verify(changed, constraints);
+    if (stale || stale.error() != verification::Failure{
+            approval::Failure{approval::Error::ObservationChanged}} ||
+        keccak.calls != 0 || recovery.calls != 0) {
+        return 4;
+    }
+    auto otherPolicy = constraints;
+    otherPolicy.authorization.requirement.resource = "https://example.invalid/different";
+    const auto wrongResource = verify(observed, otherPolicy);
+    if (wrongResource || wrongResource.error() != verification::Failure{
+            approval::Failure{auth::Failure{x402::Error::ResourceMismatch}}} ||
+        keccak.calls != 0 || recovery.calls != 0) {
+        return 5;
+    }
+    keccak.wrongDigest = true;
+    const auto mismatch = verify(observed, constraints);
+    if (mismatch || mismatch.error() != verification::Failure{verification::Error::DigestMismatch} ||
+        keccak.calls != 7 || recovery.calls != 0) {
+        return 6;
+    }
+    keccak.wrongDigest = false;
+    keccak.calls = 0;
+    keccak.failAt = 3;
+    const auto digestFailure = verify(observed, constraints);
+    if (digestFailure || digestFailure.error() != verification::Failure{crypto::Error::ProviderFailure} ||
+        keccak.calls != 3 || recovery.calls != 0) {
+        return 7;
+    }
+    keccak.failAt = 0;
+    recovery.fail = true;
+    const auto invalid = verify(observed, constraints);
+    if (invalid || invalid.error() != verification::Failure{crypto::Error::InvalidSignature}) {
+        return 8;
+    }
+    recovery.fail = false;
+    keccak.calls = 0;
+    keccak.failAt = 8;
+    const auto addressFailure = verify(observed, constraints);
+    if (addressFailure || addressFailure.error() != verification::Failure{crypto::Error::ProviderFailure}) {
+        return 9;
+    }
+    keccak.failAt = 0;
+    keccak.wrongPayer = true;
+    const auto wrongPayer = verify(observed, constraints);
+    if (wrongPayer || wrongPayer.error() != verification::Failure{verification::Error::PayerMismatch}) {
+        return 10;
+    }
+    keccak.wrongPayer = false;
+    const auto verified = verify(observed, constraints);
+    if (!verified) {
+        return 11;
+    }
+    const auto copy = *verified;
+    return copy.signature() == *signature &&
+                   copy.approved().review().prepared().requirement().resource ==
+                       constraints.authorization.requirement.resource &&
+                   copy.approved().review().hashes().value == hash(7) ? 0 : 12;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -241,6 +375,9 @@ int main(int argc, char** argv)
     }
     if (name == "current") {
         return current();
+    }
+    if (name == "verification") {
+        return verificationCases();
     }
     return 2;
 }

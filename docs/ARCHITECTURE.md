@@ -108,7 +108,10 @@ X402Digest consumes the immutable authorization snapshot and the existing
 caller-selected Crypto KeccakProvider. Its fixed-size EIP-712 encoding has no
 concrete provider, signer or network dependency. X402Approval binds the immutable reviewed authorization, digest, independent policy bounds and caller-attested block/domain/nonce observation. It requires explicit approval and revalidation before subsequent use; no signer or network dependency. The real-provider integration fixture verifies that equal EIP-712 digests for
 distinct resource identities do not make local approvals interchangeable.
-See ADR-0074 through ADR-0084.
+X402Verification rechecks the approved review, rederives all three hashes and
+uses the existing recovery and Keccak interfaces to check a supplied EOA signature.
+No signer, key custody, wire payment or settlement dependency.
+See ADR-0074 through ADR-0085.
 
 ## P09 framework-neutral external signer boundary
 

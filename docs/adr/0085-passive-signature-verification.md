@@ -1,0 +1,16 @@
+# ADR-0085: Passive typed-data signature verification
+
+- Date: 2026-12-13
+- Status: Bounded development contract verified; real-provider integration and production qualification open.
+- Authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
+- Scope: V3 additive default component.
+
+## Decision
+
+Introduce X402Verification over X402Approval and its existing transitive dependencies. Accept only an approved immutable review, independent current observation and policy, and a canonical supplied Signature. Check the approval before calling providers, copy the exact review, rederive the domain separator, struct hash and digest, compare all three to the approved values, and recover the EVM address using the existing Crypto recovery boundary. Compare the address to the approved payer. Preserve typed upstream errors and distinct digest/payer mismatch errors. Return an immutable owning record of the approval and signature. Do not invoke any signer or manage keys. No new concrete providers or transaction-signing dependency. The operation is synchronous; time/evidence are caller supplied, not independently observed after the provider calls. Caller must authenticate evidence, account type and providers, serialize access and revalidate before subsequent use. No smart contract signature, nonce-consumption proof, wire payment or settlement.
+
+## Verification
+
+Synthetic provider tests exercise stale or changed approval, resource mismatch, digest mismatch, digest provider failure, recovery failure, address derivation failure, wrong payer and owning result. Existing crypto tests cover individual provider contracts; actual provider end-to-end verification of a typed-data signature is a separate integration gate. No real signature generation or payment.
+
+V3 additive default component at base 506b75f0dc7ead837a17980d4246ba857ed667c0. GCC 16.2 neutral configure/build: cmake -S . -B build/p09-gcc16-neutral; cmake --build build/p09-gcc16-neutral --parallel 1; ctest --test-dir build/p09-gcc16-neutral --output-on-failure --no-tests=error PASS 84/84. Actual graph (python3 scripts/check-build-architecture.py architecture.json build/p09-gcc16-neutral --config Debug), negative graph (python3 tests/architecture_negative.py build/p09-gcc16-neutral) and lexical graph PASS. Install to build/p09-gcc16-prefix; cmake -S tests/consumer -B build/p09-gcc16-consumer; cmake --build build/p09-gcc16-consumer --target onchain_x402_approval_consumer --parallel 1; ctest --test-dir build/p09-gcc16-consumer -R '^installed\.payment\.x402\.approval\.' --output-on-failure --no-tests=error PASS 4/4; session 5f4848d9-86b6-4740-999a-2e8a2bb782d1 exit 0. Clang 23 RPC sanitizer configure/build: cmake -S . -B build/p03-rpc-sanitizer; cmake --build build/p03-rpc-sanitizer --target onchain_x402_approval_tests --parallel 1; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/p03-rpc-sanitizer -R '^payment\.x402\.approval\.' --output-on-failure --no-tests=error PASS 4/4; session c41cc549-5a76-4dfd-8665-d74eb77da5a7 exit 0. Synthetic provider checks only; real-provider end-to-end verification of the supplied typed-data signature, full optional profiles, formatter, leak-enabled/TSan and non-Linux qualification not run. No signer invocation, key material, live chain observation, payment or settlement.
