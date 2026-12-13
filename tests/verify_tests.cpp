@@ -363,7 +363,87 @@ int consumption()
                : 33;
 }
 
-int backend()
+/** @brief Test-only token store; never used as a production persistence adapter. */
+class TokenStore final : public verify::TokenStore {
+public:
+    auto compareAndConsume(const verify::TokenClaim& claim) noexcept
+        -> verify::TokenOutcome override
+    {
+        ++calls;
+        matched = claim.application == application && claim.wallet == wallet &&
+                  claim.action == "fixture_action" && claim.token == "synthetic-token";
+        if (!matched) {
+            return verify::TokenOutcome::Rejected;
+        }
+        if (consumed) {
+            return verify::TokenOutcome::AlreadyConsumed;
+        }
+        consumed = outcome == verify::TokenOutcome::Consumed;
+        return outcome;
+    }
+
+    core::Hash256 application{core::Hash256::Bytes{}};
+    core::Address wallet{core::Address::Bytes{}};
+    verify::TokenOutcome outcome{verify::TokenOutcome::Consumed};
+    std::size_t calls{};
+    bool matched{};
+    bool consumed{};
+};
+
+int tokenChecks(
+    const verify::PreparedRequest& prepared,
+    std::string_view reply,
+    std::string_view wrongAction,
+    const core::Hash256& application,
+    const core::Address& wallet)
+{
+    TokenStore store;
+    store.application = application;
+    store.wallet = wallet;
+    const auto zero =
+        prepared.consumeToken(200, reply, core::Hash256{core::Hash256::Bytes{}}, store);
+    const auto wrong = prepared.consumeToken(200, success, application, store);
+    const auto action = prepared.consumeToken(200, wrongAction, application, store);
+    const auto malformed = prepared.consumeToken(200, "{}", application, store);
+    const auto rejected =
+        prepared.consumeToken(401, R"({"error":"unauthorized"})", application, store);
+    if (zero || zero.error() != verify::TokenFailure{verify::TokenError::InvalidApplication} ||
+        wrong ||
+        wrong.error() != verify::TokenFailure{verify::Failure{verify::Error::WalletMismatch}} ||
+        action ||
+        action.error() != verify::TokenFailure{verify::Failure{verify::Error::ActionMismatch}} ||
+        malformed ||
+        malformed.error() != verify::TokenFailure{verify::Failure{verify::Error::InvalidSchema}} ||
+        rejected || rejected.error() != verify::TokenFailure{verify::Rejection::Unauthorized} ||
+        store.calls != 0) {
+        return 42;
+    }
+    for (const auto [outcome, error] : std::array{
+             std::pair{verify::TokenOutcome::AlreadyConsumed, verify::TokenError::AlreadyConsumed},
+             std::pair{verify::TokenOutcome::Rejected, verify::TokenError::Rejected},
+             std::pair{verify::TokenOutcome::Unavailable, verify::TokenError::Unavailable},
+             std::pair{verify::TokenOutcome::Indeterminate, verify::TokenError::Indeterminate},
+             std::pair{static_cast<verify::TokenOutcome>(99), verify::TokenError::Indeterminate}}) {
+        TokenStore failing;
+        failing.application = application;
+        failing.wallet = wallet;
+        failing.outcome = outcome;
+        const auto result = prepared.consumeToken(200, reply, application, failing);
+        if (result || result.error() != verify::TokenFailure{error} || failing.calls != 1 ||
+            !failing.matched || failing.consumed) {
+            return 43;
+        }
+    }
+    const auto accepted = prepared.consumeToken(200, reply, application, store);
+    const auto duplicate = prepared.consumeToken(200, reply, application, store);
+    return accepted && !duplicate &&
+                   duplicate.error() == verify::TokenFailure{verify::TokenError::AlreadyConsumed} &&
+                   store.calls == 2 && store.consumed && store.matched
+               ? 0
+               : 44;
+}
+
+int backend(bool testToken = false)
 {
     const auto signature =
         crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
@@ -435,6 +515,9 @@ int backend()
     auto wrongAction = reply;
     wrongAction.replace(
         wrongAction.find("fixture_action"), std::string_view{"fixture_action"}.size(), "other");
+    if (testToken) {
+        return tokenChecks(*prepared, reply, wrongAction, one, message.account);
+    }
     const auto mismatched = prepared->correlate(200, wrongAction);
     const auto rejected = prepared->correlate(401, R"({"error":"unauthorized"})");
     const auto replay = verify::PreparedRequest::prepare(*verified, expected, scope, store);
@@ -542,6 +625,9 @@ int check()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "token-consumption") {
+        return signature_fixture::backend(true);
+    }
     if (scenario == "backend") {
         return signature_fixture::backend();
     }

@@ -197,6 +197,53 @@ using Failure = std::variant<Error, encoding::json::Error>;
 [[nodiscard]] auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)
     -> std::expected<Report, Failure>;
 
+/** @brief Borrowed service token claim; values are valid only during the store call. */
+struct TokenClaim final {
+    core::Hash256 application;
+    core::Address wallet;
+    std::string_view action;
+    std::string_view token;
+};
+
+/** @brief Result of one application-owned durable token consumption attempt. */
+enum class TokenOutcome {
+    Consumed,
+    AlreadyConsumed,
+    Rejected,
+    Unavailable,
+    Indeterminate
+};
+
+/**
+ * @brief Application-owned atomic token store.
+ * @note Enforce uniqueness of (stable service application ID, exact token)
+ * across wallets, providers, actions, sessions and restarts. Wallet and action
+ * are audit/policy data, not uniqueness partitions. Match independently
+ * authenticated application/claim policy and mark consumption in one durable
+ * transaction. Report Consumed only after a confirmed commit. Never log tokens,
+ * retain borrowed views, or automatically retry uncertain commits.
+ * Implementations must be concurrency-safe; Unavailable means known non-commit.
+ * Indeterminate means commit status is unknown. No external reward is implied.
+ */
+class TokenStore {
+public:
+    virtual ~TokenStore() = default;
+
+    [[nodiscard]] virtual auto compareAndConsume(const TokenClaim& claim) noexcept
+        -> TokenOutcome = 0;
+};
+
+/** @brief Local and store-side token consumption failures. */
+enum class TokenError {
+    InvalidApplication,
+    AlreadyConsumed,
+    Rejected,
+    Unavailable,
+    Indeterminate
+};
+
+using TokenFailure = std::variant<Failure, Rejection, TokenError>;
+
 /**
  * @brief Passive credential-free backend payload after confirmed challenge consumption.
  * @note This is not a dispatch permit or proof of service authorization. Caller
@@ -231,6 +278,20 @@ public:
      */
     [[nodiscard]] auto correlate(std::uint16_t status, std::string_view response) const
         -> std::expected<Report, Failure>;
+
+    /**
+     * @brief Correlate a trusted backend response and attempt one token consume.
+     * @note Caller must authenticate response provenance and its association
+     * with this request, establish current eligibility, and select the stable
+     * nonzero ID for the actual service application (not wallet/session/action).
+     * No store call on local mismatch, malformed response or service rejection.
+     * Success records a confirmed consume only, not reward or session issuance.
+     */
+    [[nodiscard]] auto consumeToken(
+        std::uint16_t status,
+        std::string_view response,
+        const core::Hash256& application,
+        TokenStore& store) const -> std::expected<void, TokenFailure>;
 
 private:
     PreparedRequest(std::string body, core::Address wallet, std::string action) noexcept;

@@ -450,4 +450,37 @@ auto PreparedRequest::correlate(std::uint16_t status, std::string_view response)
     return decodeResponse(status, response, Policy{m_wallet, m_action});
 }
 
+auto PreparedRequest::consumeToken(
+    std::uint16_t status,
+    std::string_view response,
+    const core::Hash256& application,
+    TokenStore& store) const -> std::expected<void, TokenFailure>
+{
+    if (application == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{TokenFailure{TokenError::InvalidApplication}};
+    }
+    const auto report = correlate(status, response);
+    if (!report) {
+        return std::unexpected{TokenFailure{report.error()}};
+    }
+    if (const auto* rejected = std::get_if<Rejection>(&*report)) {
+        return std::unexpected{TokenFailure{*rejected}};
+    }
+    const auto& token = std::get<TokenReport>(*report);
+    const TokenClaim claim{application, token.wallet, token.action, token.token};
+    switch (store.compareAndConsume(claim)) {
+    case TokenOutcome::Consumed:
+        return {};
+    case TokenOutcome::AlreadyConsumed:
+        return std::unexpected{TokenFailure{TokenError::AlreadyConsumed}};
+    case TokenOutcome::Rejected:
+        return std::unexpected{TokenFailure{TokenError::Rejected}};
+    case TokenOutcome::Unavailable:
+        return std::unexpected{TokenFailure{TokenError::Unavailable}};
+    case TokenOutcome::Indeterminate:
+        return std::unexpected{TokenFailure{TokenError::Indeterminate}};
+    }
+    return std::unexpected{TokenFailure{TokenError::Indeterminate}};
+}
+
 }

@@ -97,7 +97,16 @@ def race(executable, database):
 
 
 def main():
-    executable, scenario = sys.argv[1:]
+    global MESSAGE, RECORD
+    executable, scenario, *profile = sys.argv[1:]
+    if profile:
+        if profile != ["verify"]:
+            raise ValueError("Unknown fixture profile")
+        MESSAGE += ("\nResources:\n- urn:verify:provider:x"
+                    "\n- urn:verify:provider:x:verified:eq:true"
+                    "\n- urn:verify:provider:x:followers:gte:100"
+                    "\n- urn:verify:action:fixture_action")
+        RECORD = RECORD[:7] + (MESSAGE,) + RECORD[8:]
     with tempfile.TemporaryDirectory(prefix="onchain-siwe-") as directory:
         database = pathlib.Path(directory) / "fixture.sqlite"
         initialize(database)
