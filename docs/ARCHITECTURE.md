@@ -182,3 +182,5 @@ Verify owns a passive backend JSON projection gated by the existing challenge-co
 Verify owns the passive token-claim projection and an application-owned atomic TokenStore interface distinct from SiweChallenge. The standalone SQLite challenge consumer shares a disposable fixture store with the original SIWE consumer; no SQLite production dependency is introduced. See ADR-0118.
 
 The independent installed Verify SQLite fixture now qualifies the TokenStore contract using application/token uniqueness across independent processes, separate from challenge persistence. No production persistence dependency is introduced. See ADR-0119.
+
+The optional Earn owner uses Core and the existing JSON owner for passive mainnet vault discovery. It selects no transport, signer, vault, financial action or deployment trust anchor. See ADR-0120.

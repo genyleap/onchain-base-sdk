@@ -337,3 +337,7 @@ Verify replay boundary: `consumeRequest(verified, current, scope, store)` revali
 Verify backend projection: `PreparedRequest::prepare(verified, current, scope, store)` builds the credential-free JSON payload and returns it only after confirmed challenge consumption. `body()` borrows the exact JSON; `correlate(status, response)` uses the original wallet/action. The caller authenticates transport and associates responses; the move-only object is not a dispatch permit or a service token. See ADR-0117.
 
 Verify token consumption: `PreparedRequest::consumeToken(status, response, application, store)` correlates a caller-authenticated service reply, then invokes the application-owned `TokenStore` once on a positive token report. Store uniqueness is stable service application ID plus exact token, never wallet/session/action. A confirmed commit is not a reward, authorization, or independent response authentication. See ADR-0118.
+
+### Base Earn (restricted vault discovery)
+
+Request the optional `Earn` component, link `OnchainBaseSdk::Earn` and import `onchain.base.earn`. `decodeCatalog(status, body)` projects one bounded mainnet catalog page into owned vault identity, distinct token metadata, provider/withdrawal mode, optional pause and redemption-lag fields and continuation metadata. Missing values remain unknown; metrics, fees, incentives, pagination traversal and writes are not implemented. See ADR-0120.
