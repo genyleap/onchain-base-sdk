@@ -630,8 +630,96 @@ int assetReferences()
                : 45;
 }
 
+int catalogSequence()
+{
+    using stocks::CatalogPageInput;
+    using stocks::CatalogSequenceError;
+    using stocks::CatalogSequenceFailure;
+    auto first = body(row);
+    first.pop_back();
+    first += R"(,"next_page_token":"opaque+cursor"})";
+    auto second = body(change("00ab", "00ac"));
+    const auto terminal = stocks::decodeCatalogSequence(std::array{
+        CatalogPageInput{200, first, ""}, CatalogPageInput{200, second, "opaque+cursor"}});
+    if (!terminal || terminal->pageCount != 2 || terminal->tokens.size() != 2 ||
+        terminal->nextPageToken || terminal->tokens[0].contract == terminal->tokens[1].contract ||
+        terminal->tokens[1].contract.toHex() != "0x00000000000000000000000000000000000000ac") {
+        return 70;
+    }
+    const auto partial =
+        stocks::decodeCatalogSequence(std::array{CatalogPageInput{200, first, ""}});
+    if (!partial || partial->nextPageToken != "opaque+cursor") {
+        return 71;
+    }
+    const auto bad = [](const auto& pages, CatalogSequenceError error) {
+        const auto result = stocks::decodeCatalogSequence(pages);
+        return !result && result.error() == CatalogSequenceFailure{error};
+    };
+    if (!bad(std::array<CatalogPageInput, 0>{}, CatalogSequenceError::PageLimit) ||
+        !bad(
+            std::array<CatalogPageInput, stocks::maximumCatalogPages + 1>{},
+            CatalogSequenceError::PageLimit) ||
+        !bad(
+            std::array{CatalogPageInput{200, first, "wrong"}},
+            CatalogSequenceError::CursorMismatch) ||
+        !bad(
+            std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, second, "wrong"}},
+            CatalogSequenceError::CursorMismatch) ||
+        !bad(
+            std::array{CatalogPageInput{200, second, ""}, CatalogPageInput{200, first, ""}},
+            CatalogSequenceError::CursorMismatch) ||
+        !bad(
+            std::array{
+                CatalogPageInput{200, first, ""},
+                CatalogPageInput{200, body(row), "opaque+cursor"}},
+            CatalogSequenceError::DuplicateContract)) {
+        return 72;
+    }
+    constexpr std::string_view repeat{R"({"tokens":[],"next_page_token":"opaque+cursor"})"};
+    if (!bad(
+            std::array{
+                CatalogPageInput{200, first, ""}, CatalogPageInput{200, repeat, "opaque+cursor"}},
+            CatalogSequenceError::RepeatedCursor)) {
+        return 73;
+    }
+    constexpr std::string_view next{R"({"tokens":[],"next_page_token":"b"})"};
+    if (!bad(
+            std::array{
+                CatalogPageInput{200, first, ""},
+                CatalogPageInput{200, next, "opaque+cursor"},
+                CatalogPageInput{200, repeat, "b"}},
+            CatalogSequenceError::RepeatedCursor)) {
+        return 74;
+    }
+    constexpr std::string_view empty{R"({"tokens":[],"next_page_token":""})"};
+    const auto complete = stocks::decodeCatalogSequence(std::array{
+        CatalogPageInput{200, first, ""}, CatalogPageInput{200, empty, "opaque+cursor"}});
+    const auto remote = stocks::decodeCatalogSequence(
+        std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{503, "{}", "opaque+cursor"}});
+    const auto malformed = stocks::decodeCatalogSequence(std::array{
+        CatalogPageInput{200, first, ""}, CatalogPageInput{200, "null", "opaque+cursor"}});
+    if (!complete || !complete->nextPageToken || !complete->nextPageToken->empty() || remote ||
+        remote.error() !=
+            CatalogSequenceFailure{stocks::Failure{stocks::Error::UnsupportedStatus}} ||
+        malformed ||
+        malformed.error() !=
+            CatalogSequenceFailure{stocks::Failure{stocks::Error::InvalidSchema}}) {
+        return 75;
+    }
+    first.clear();
+    second.clear();
+    return terminal->tokens.front().symbol == "FIX" &&
+                   terminal->tokens.back().totalSupply == "9007199254740993.123456" &&
+                   partial->nextPageToken == "opaque+cursor"
+               ? 0
+               : 76;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "catalog-sequence") {
+        return catalogSequence();
+    }
     if (scenario == "asset-references") {
         return assetReferences();
     }

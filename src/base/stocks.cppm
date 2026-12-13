@@ -263,6 +263,47 @@ struct CorporateActionDetails final {
 [[nodiscard]] auto decodeCatalog(std::uint16_t status, std::string_view body)
     -> std::expected<Catalog, Failure>;
 
+/** @brief At most eight caller-associated catalog pages in one observation. */
+inline constexpr std::size_t maximumCatalogPages{8};
+
+/** @brief Borrowed reply and the exact opaque cursor used for its request.
+ * Empty requestCursor denotes the initial request only.
+ */
+struct CatalogPageInput final {
+    std::uint16_t status;
+    std::string_view body;
+    std::string_view requestCursor;
+};
+
+enum class CatalogSequenceError {
+    PageLimit,
+    CursorMismatch,
+    RepeatedCursor,
+    DuplicateContract
+};
+
+using CatalogSequenceFailure = std::variant<Failure, CatalogSequenceError>;
+
+/** @brief Owned ordered records from a bounded sequence; not a market snapshot. */
+struct CatalogSequence final {
+    std::vector<Stock> tokens;
+    std::optional<std::string> nextPageToken;
+    std::size_t pageCount;
+};
+
+/**
+ * @brief Validate and aggregate already received catalog pages, without I/O.
+ * @note The caller associates replies with authenticated requests using identical
+ * filters. The first cursor must be empty; subsequent request cursors must equal
+ * the previous nonempty response cursor. Reject cycles and duplicate contracts.
+ * Preserve the final continuation exactly (missing versus empty versus nonempty).
+ * At most eight pages and 800 records, each subject to decodeCatalog limits.
+ * Inputs are borrowed synchronously; no partial result on failure. Allocation
+ * may throw. No claim of completeness, consistent time, or deployment trust.
+ */
+[[nodiscard]] auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
+    -> std::expected<CatalogSequence, CatalogSequenceFailure>;
+
 enum class AssetKind {
     Icon,
     Prospectus

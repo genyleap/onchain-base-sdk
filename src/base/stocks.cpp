@@ -7,6 +7,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -825,6 +826,46 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
             return std::unexpected{Failure{Error::DuplicateContract}};
         }
         result.tokens.push_back(std::move(*stock));
+    }
+    return result;
+}
+
+auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
+    -> std::expected<CatalogSequence, CatalogSequenceFailure>
+{
+    using SequenceFailure = CatalogSequenceFailure;
+    using SequenceError = CatalogSequenceError;
+    if (pages.empty() || pages.size() > maximumCatalogPages) {
+        return std::unexpected{SequenceFailure{SequenceError::PageLimit}};
+    }
+    CatalogSequence result{{}, {}, 0};
+    std::vector<std::string> cursors;
+    for (const auto& page : pages) {
+        if (result.pageCount == 0 ? !page.requestCursor.empty()
+                                  : (!result.nextPageToken || result.nextPageToken->empty() ||
+                                     page.requestCursor != *result.nextPageToken)) {
+            return std::unexpected{SequenceFailure{SequenceError::CursorMismatch}};
+        }
+        auto decoded = decodeCatalog(page.status, page.body);
+        if (!decoded) {
+            return std::unexpected{SequenceFailure{decoded.error()}};
+        }
+        if (decoded->nextPageToken && !decoded->nextPageToken->empty()) {
+            if (std::ranges::find(cursors, *decoded->nextPageToken) != cursors.end()) {
+                return std::unexpected{SequenceFailure{SequenceError::RepeatedCursor}};
+            }
+            cursors.push_back(*decoded->nextPageToken);
+        }
+        for (auto& token : decoded->tokens) {
+            if (std::ranges::any_of(result.tokens, [&](const Stock& prior) {
+                    return prior.contract == token.contract;
+                })) {
+                return std::unexpected{SequenceFailure{SequenceError::DuplicateContract}};
+            }
+            result.tokens.push_back(std::move(token));
+        }
+        result.nextPageToken = std::move(decoded->nextPageToken);
+        ++result.pageCount;
     }
     return result;
 }
