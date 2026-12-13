@@ -2,6 +2,7 @@
 
 import copy
 import json
+import selectors
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,48 @@ FIXTURE_TIME = 1709164850
 def envelope(identifier, result):
     return json.dumps({"jsonrpc": "2.0", "id": str(identifier), "result": result},
                       separators=(",", ":"))
+
+
+def verify_session(name, executable, database, mode, latest):
+    # Only the fixed independent reference reads are forwarded to the isolated node.
+    pinned = {"blockHash": latest["hash"], "requireCanonical": True}
+    sequence = [
+        ("eth_chainId", []),
+        ("eth_getBlockByNumber", ["finalized", False]),
+        ("eth_getBlockByNumber", ["safe", False]),
+        ("eth_getBlockByNumber", ["latest", False]),
+        ("eth_getCode", [ACCOUNT, pinned]),
+        ("eth_getBlockByNumber", ["latest", False]),
+    ]
+    if mode == "nonempty":
+        sequence.pop()
+    with subprocess.Popen([executable, "session", str(database), mode],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, bufsize=1) as child:
+        try:
+            with selectors.DefaultSelector() as ready:
+                ready.register(child.stdout, selectors.EVENT_READ)
+                for identifier, (method, params) in enumerate(sequence, 1):
+                    require(ready.select(timeout=10), "SDK account request timeout")
+                    line = child.stdout.readline(4096)
+                    require(line.endswith("\n"), "Missing or oversized SDK account request")
+                    require(json.loads(line) == {
+                        "jsonrpc": "2.0", "id": str(identifier),
+                        "method": method, "params": params
+                    }, f"Unexpected SDK account request {identifier}")
+                    result = rpc(name, method, params)
+                    # Controlled negative fixture; not a claim about actual node code.
+                    if mode == "nonempty" and method == "eth_getCode":
+                        result = "0x00"
+                    child.stdin.write(envelope(identifier, result) + "\n")
+                    child.stdin.flush()
+            output, _ = child.communicate(timeout=10)
+            require(child.returncode == 0 and not output,
+                    f"SDK account session failed: exit {child.returncode}")
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.communicate(timeout=5)
 
 
 def observe(name, executable):
@@ -99,11 +142,20 @@ def observe(name, executable):
         check(database, 1)
         run("replay", results, database=database)
         check(database, 1)
+    with tempfile.TemporaryDirectory(prefix="onchain-siwe-session-") as directory:
+        database = Path(directory) / "fixture.sqlite"
+        initialize(database)
+        verify_session(name, executable, database, "nonempty", latest)
+        check(database, 0)
+        verify_session(name, executable, database, "consume", latest)
+        check(database, 1)
+        verify_session(name, executable, database, "replay", latest)
+        check(database, 1)
     require(block(name, "latest")["hash"] == latest["hash"] and
             rpc(name, "eth_getCode", [ACCOUNT, {"blockHash": latest["hash"],
                                                "requireCanonical": True}]) == code,
             "Read-only fixture state changed")
-    print("Isolated account observations, checked SQLite consumption and replay rejection verified.")
+    print("Isolated account observations and session: exact 5/6/6 reads, checked SQLite consumption and replay rejection verified.")
 
 
 def main():

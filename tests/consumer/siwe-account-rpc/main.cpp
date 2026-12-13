@@ -22,11 +22,16 @@ import onchain.identity.siwe;
 import onchain.identity.siwe.verification;
 import onchain.identity.siwe.challenge;
 import onchain.identity.siwe.account;
+import onchain.identity.siwe.account.rpc;
+import onchain.rpc.client;
+import onchain.transport;
 import onchain.base.finality;
 import onchain.evm.events;
 import onchain.evm.events.rpc;
 import onchain.rpc.codec;
 import onchain.encoding.json;
+
+#include "../../support/local_evm_bridge.hpp"
 
 namespace {
 
@@ -89,6 +94,67 @@ auto timestamp(const codec::Success& value) -> std::optional<time::sys_seconds>
         return std::nullopt;
     }
     return time::sys_seconds{time::seconds{seconds}};
+}
+
+int runSession(const char* database, std::string_view mode)
+{
+    const auto current = policy();
+    onchain::test::local_evm::Bridge bridge;
+    onchain::rpc::client::Client client{bridge};
+    const onchain::transport::Options options{
+        .deadline = onchain::transport::Clock::now() + time::seconds{90}};
+    account::rpc::ReadSession session{client, current.chainId, current.account, options};
+    for (int step{}; step < 7; ++step) {
+        auto read = session.advance();
+        if (!read) {
+            const auto* error = std::get_if<account::rpc::Error>(&read.error());
+            return mode == "nonempty" && error && *error == account::rpc::Error::InvalidCode &&
+                           session.phase() == account::rpc::Phase::Failed
+                       ? 0
+                       : 20;
+        }
+        if (!*read) {
+            bridge.poll();
+            continue;
+        }
+        if (mode == "nonempty" || session.phase() != account::rpc::Phase::Complete ||
+            session.advance()) {
+            return 21;
+        }
+        const auto signature =
+            crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
+        if (!signature) {
+            return 22;
+        }
+        const Keccak keccak{};
+        const Recovery recovery{};
+        const auto verified =
+            verification::VerifiedMessage::verify(fixture, current, *signature, keccak, recovery);
+        if (!verified) {
+            return 23;
+        }
+        const auto& evidence = **read;
+        Store store{database, "consume"};
+        const auto result = account::checkAndConsume(
+            *verified,
+            current,
+            evidence.observation(),
+            evidence.heads,
+            time::seconds{10},
+            expectedScope,
+            store);
+        if (mode == "replay") {
+            const auto* error = result ? nullptr : std::get_if<challenge::Failure>(&result.error());
+            return error && *error == challenge::Failure{challenge::Error::AlreadyConsumed} ? 0
+                                                                                            : 24;
+        }
+        return mode == "consume" && result && result->account == current.account &&
+                       result->block == evidence.heads.unsafe &&
+                       result->blockTime == evidence.blockTime && result->checkedAt == current.now
+                   ? 0
+                   : 25;
+    }
+    return 26;
 }
 
 int run(std::string_view scenario, char** argv, const char* database)
@@ -190,6 +256,9 @@ int run(std::string_view scenario, char** argv, const char* database)
 
 int main(int argc, char** argv)
 {
+    if (argc == 4 && std::string_view{argv[1]} == "session") {
+        return runSession(argv[2], argv[3]);
+    }
     if (argc == 8 || argc == 9) {
         return run(argv[1], argv, argc == 9 ? argv[8] : nullptr);
     }

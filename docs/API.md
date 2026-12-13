@@ -35,6 +35,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.identity.siwe.verification | onchain::identity::siwe::verification | OnchainBaseSdk::SiweVerification |
 | onchain.identity.siwe.challenge | onchain::identity::siwe::challenge | OnchainBaseSdk::SiweChallenge |
 | onchain.identity.siwe.account | onchain::identity::siwe::account | OnchainBaseSdk::SiweAccount |
+| onchain.identity.siwe.account.rpc (opt-in) | onchain::identity::siwe::account::rpc | OnchainBaseSdk::SiweAccountRpc |
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.payment.x402.digest | onchain::payment::x402::digest | OnchainBaseSdk::X402Digest |
@@ -307,6 +308,8 @@ Request `SiweChallenge`, import `onchain.identity.siwe.challenge` and link `Onch
 Request `SiweAccount`, import `onchain.identity.siwe.account` and link `OnchainBaseSdk::SiweAccount`. `account::check(verified, current, observation, heads, maximumAge)` revalidates the message, requires a correlated empty-code result (exact DATA value `0x`) at the independently attested current unsafe head and uses BaseFinality to check coherent block identity. Require block time within the current message window and the positive maximum age (at most 24 hours). Return a passive owning snapshot; any missing or nonempty code fails closed. The caller authenticates chain, clock, account, block and RPC result correlation. Empty code is not proof of account type or future state; no RPC, nonce consumption or session issuance is implicit. See ADR-0104.
 
 `account::checkAndConsume` explicitly composes the current account check with one atomic challenge consumption. It returns the checked snapshot only after confirmed consumption and preserves separate evidence and store failures. It does not re-observe account state at commit time or issue a session. See ADR-0153.
+
+With the optional RPC profile, request `SiweAccountRpc`, import `onchain.identity.siwe.account.rpc` and link `OnchainBaseSdk::SiweAccountRpc`. Its caller-driven `account::rpc::ReadSession` takes the independently selected chain, address, client and absolute operation controls. Up to six read-only requests check chain ID, finalized/safe/latest heads, exact empty-code DATA at an EIP-1898 canonical block hash and a repeated latest header and timestamp. The owning `Evidence` supplies `observation()` and `heads` for the existing explicit account check or checked consumption, using the caller's current policy and clock. No automatic store call, retries, session issuance or consensus/account-type proof. Only Base and Base Sepolia are supported. Borrow the client exclusively, serialize callbacks and advance, and drain accepted I/O after destruction. See ADR-0154.
 
 ### Basenames local namehash
 
