@@ -81,6 +81,115 @@ with tempfile.TemporaryDirectory() as directory:
         raise SystemExit("Synthetic target hid an unexpected dependency")
 print("Generated standard-library leaf normalization and rejection verified.")
 
+# Reproduce CMake's target-local compiler-option BMI variants. Verify source
+# ownership, paired original edges, and the complete original dependency set.
+with tempfile.TemporaryDirectory() as directory:
+    fixture = Path(directory)
+    replies = fixture / ".cmake/api/v1/reply"
+    replies.mkdir(parents=True)
+
+    def write(name, content):
+        (replies / name).write_text(json.dumps(content), encoding="utf-8")
+
+    def target(name, sources=(), deps=(), kind="INTERFACE_LIBRARY"):
+        return {"type": kind, "fileSets": [{"type": "CXX_MODULES"}],
+                "sources": [{"path": path, "fileSetIndexes": [0]} for path in sources],
+                "dependencies": [{"id": dep} for dep in deps]}
+
+    std0, std1 = "@cmake_cxx_std@synth_0", "@cmake_cxx_std@synth_1"
+    core_copy, rpc_copy = "core@synth_0", "rpc@synth_0"
+    std_sources = ("/compiler/std.cc", "/compiler/std.compat.cc")
+    objects = {
+        std0: target(std0, std_sources),
+        std1: target(std1, std_sources),
+        "core": target("core", ["src/core.cppm"], [std0], "STATIC_LIBRARY"),
+        "rpc": target("rpc", ["src/rpc.cppm"], ["core", std0], "STATIC_LIBRARY"),
+        core_copy: target(core_copy, ["src/core.cppm"], ["core", std1]),
+        rpc_copy: target(rpc_copy, ["src/rpc.cppm"], ["rpc", "core", core_copy, std1]),
+        "consumer": target("consumer", deps=["rpc", "core", rpc_copy, core_copy, std1],
+                           kind="EXECUTABLE"),
+        "unexpected": target("unexpected"),
+    }
+    allowed = {"core": [], "rpc": ["core"], "consumer": ["core", "rpc"]}
+    expected = {name: set(deps) for name, deps in allowed.items()}
+    write("index-0.json", {"objects": [
+        {"kind": "codemodel", "version": {"major": 2}, "jsonFile": "model.json"}]})
+
+    def graph():
+        write("model.json", {"configurations": [{"name": "Debug", "targets": [
+            {"name": name, "id": name, "jsonFile": name + ".json"}
+            for name in objects]}]})
+        for name, content in objects.items():
+            write(name + ".json", content)
+        return checker.codemodel_graph(fixture, allowed, "Debug")
+
+    def reject_variant(name, value, diagnostic):
+        original = objects.get(name)
+        objects[name] = value
+        try:
+            graph()
+        except ValueError as error:
+            if diagnostic not in str(error):
+                raise
+        else:
+            raise SystemExit(f"Accepted invalid BMI variant: {name}")
+        finally:
+            if original is None:
+                del objects[name]
+            else:
+                objects[name] = original
+
+    def scan(owner, name, module, imports=()):
+        path = fixture / "CMakeFiles" / (owner + ".dir") / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"version": 0, "revision": 0, "rules": [{
+            "provides": [{"logical-name": module, "is-interface": True}],
+            "requires": [{"logical-name": dep} for dep in imports],
+        }]}), encoding="utf-8")
+        return path
+
+    scan("core", "src/core.cppm.o.ddi", "onchain.core")
+    scan("rpc", "src/rpc.cppm.o.ddi", "onchain.rpc", ["onchain.core"])
+    scan(core_copy, "core.bmi.ddi", "onchain.core")
+    scan(rpc_copy, "rpc.bmi.ddi", "onchain.rpc", ["onchain.core"])
+    if graph() != expected:
+        raise SystemExit("Synthetic SDK BMI normalization failed")
+    scan(rpc_copy, "rpc.bmi.ddi", "onchain.rpc", ["onchain.unexpected"])
+    try:
+        graph()
+    except ValueError as error:
+        if "Synthetic BMI compiler scan mismatch" not in str(error):
+            raise
+    else:
+        raise SystemExit("Synthetic BMI scan hid an unexpected import")
+    scan(rpc_copy, "rpc.bmi.ddi", "onchain.rpc", ["onchain.core"])
+    reject_variant(std1, target(std1, ["src/core.cppm"]),
+                   "Unexpected standard-library BMI variant")
+    reject_variant(std1, target(std1, std_sources, ["unexpected"]),
+                   "Unexpected dependencies")
+    reject_variant(core_copy, target(core_copy, ["src/rpc.cppm"], ["core"]),
+                   "Unexpected synthetic BMI owner or sources")
+    reject_variant(core_copy, target(core_copy, ["src/core.cppm"], [std1]),
+                   "Unexpected synthetic BMI owner or sources")
+    reject_variant(core_copy, target(core_copy, ["src/core.cppm"], ["core", "unexpected"]),
+                   "Synthetic BMI dependency mismatch")
+    reject_variant(rpc_copy, target(rpc_copy, ["src/rpc.cppm"], ["rpc", core_copy]),
+                   "Missing original dependency")
+    reject_variant("consumer", target("consumer", deps=[rpc_copy, std1]),
+                   "Missing original dependency")
+    reject_variant("unexpected@synth_0", target("unexpected@synth_0", ["src/core.cppm"],
+                                              ["unexpected"]),
+                   "Unexpected synthetic BMI owner or sources")
+    reject_variant(core_copy, target(core_copy, ["src/core.cppm"], ["core", core_copy]),
+                   "Synthetic BMI cycle")
+    # Normalized dependencies remain subject to the original manifest.
+    allowed["consumer"] = ["rpc"]
+    if "codemodel: forbidden edge consumer -> core" not in checker.compare(
+            graph(), allowed, "codemodel"):
+        raise SystemExit("Synthetic BMI normalization weakened the manifest")
+print("Synthetic SDK BMI source ownership, dependency parity and cycle rejection verified.")
+
+
 # A private implementation partition is visible only to its declared source owners.
 with tempfile.TemporaryDirectory() as directory:
     fixture = Path(directory)

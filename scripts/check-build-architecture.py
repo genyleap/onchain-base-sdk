@@ -60,28 +60,110 @@ def codemodel_graph(build, allowed, config, disabled=()):
         raise ValueError("Specify the exact built configuration")
     targets = configurations[0]["targets"]
     names = {t["id"]: t["name"] for t in targets}
-    # CMake 4.5 emits a reserved synthetic standard-library target on Windows.
-    # Exclude only this observed generated leaf; never hide its dependencies.
-    synthetic = set()
-    for target in targets:
-        if target["name"] == "@cmake_cxx_std@synth_0":
-            data = read(replies / target["jsonFile"])
-            if data.get("dependencies"):
-                raise ValueError("Unexpected dependencies on CMake standard-library synthetic target")
-            synthetic.add(target["id"])
-    graph = {}
-    for target in targets:
-        name = target["name"]
+    by_name = {t["name"]: t["id"] for t in targets}
+    if len(names) != len(targets) or len(by_name) != len(targets):
+        raise ValueError("Ambiguous codemodel target identity")
+    data = {t["id"]: read(replies / t["jsonFile"]) for t in targets}
+    raw = {key: {dep["id"] for dep in value.get("dependencies", [])}
+           for key, value in data.items()}
+
+    def module_sources(key):
+        value = data[key]
+        sets = value.get("fileSets", [])
+        return {source["path"] for source in value.get("sources", [])
+                if any(sets[index]["type"] == "CXX_MODULES"
+                       for index in source.get("fileSetIndexes", []))}
+
+    # CMake 4.5 may generate separate BMI variants for different compile
+    # options. Normalize only verified copies of existing interface sources.
+    std = set()
+    copies = {}
+    for key, name in names.items():
         if name in disabled:
             raise ValueError(f"Disabled profile target present: {name}")
-        if name not in allowed:
+        if re.fullmatch(r"@cmake_cxx_std@synth_[0-9]+", name):
+            if raw[key]:
+                raise ValueError("Unexpected dependencies on CMake standard-library synthetic target")
+            if name != "@cmake_cxx_std@synth_0":
+                baseline = by_name.get("@cmake_cxx_std@synth_0")
+                if (baseline is None or data[key].get("type") != "INTERFACE_LIBRARY"
+                        or data[baseline].get("type") != "INTERFACE_LIBRARY"
+                        or not module_sources(key)
+                        or module_sources(key) != module_sources(baseline)
+                        or {s["path"] for s in data[key].get("sources", [])} != module_sources(key)):
+                    raise ValueError(f"Unexpected standard-library BMI variant: {name}")
+            std.add(key)
             continue
-        if name in graph:
-            raise ValueError(f"Ambiguous target name {name}")
-        data = read(replies / target["jsonFile"])
-        graph[name] = {names[d["id"]] for d in data.get("dependencies", [])
-                       if d["id"] not in synthetic}
-    return graph
+        match = re.fullmatch(r"(.+)@synth_[0-9]+", name)
+        if not match:
+            continue
+        owner = match[1]
+        original = by_name.get(owner)
+        if (owner not in allowed or owner in disabled or original is None
+                or original not in raw[key]
+                or data[key].get("type") != "INTERFACE_LIBRARY"
+                or not module_sources(key)
+                or module_sources(key) != module_sources(original)
+                or {s["path"] for s in data[key].get("sources", [])} != module_sources(key)):
+            raise ValueError(f"Unexpected synthetic BMI owner or sources: {name}")
+        copies[key] = original
+
+    def normalize(key):
+        # A synthetic interface must not replace or conceal an actual edge.
+        for dep in raw[key] & copies.keys():
+            if copies[dep] not in raw[key]:
+                raise ValueError(f"Missing original dependency: {names[key]} -> {names[dep]}")
+        return {copies.get(dep, dep) for dep in raw[key] - std}
+
+    # Inspect every generated copy, including copies not referenced by an
+    # SDK consumer. Reject new dependencies and cycles instead of hiding them.
+    for key, original in copies.items():
+        if normalize(key) - {original} != normalize(original):
+            raise ValueError(f"Synthetic BMI dependency mismatch: {names[key]}")
+        # Compare actual compiler scan evidence too: identical source paths
+        # alone cannot exclude imports selected by different compile options.
+        def signatures(paths):
+            result = set()
+            for path in paths:
+                report = read(path)
+                if (type(report.get("version")) is not int
+                        or report["version"] not in (0, 1)
+                        or type(report.get("revision")) is not int
+                        or report["revision"] != 0 or not report.get("rules")):
+                    raise ValueError(f"Invalid synthetic BMI scan evidence: {path}")
+                result.add(tuple(scan_signature(report["rules"])))
+            return result
+
+        original_dir = build / "CMakeFiles" / f"{names[original]}.dir"
+        expected = set()
+        for source in module_sources(original):
+            paths = [original_dir / (source + suffix)
+                     for suffix in (".o.ddi", ".obj.ddi", ".ddi")]
+            observed = signatures(path for path in paths if path.is_file())
+            if len(observed) != 1:
+                raise ValueError(f"Missing or conflicting original BMI scan: {source}")
+            expected.update(observed)
+        copy_dir = build / "CMakeFiles" / f"{names[key]}.dir"
+        if signatures(copy_dir.rglob("*.ddi")) != expected:
+            raise ValueError(f"Synthetic BMI compiler scan mismatch: {names[key]}")
+    active, complete = set(), set()
+
+    def visit_copy(key):
+        if key in active:
+            raise ValueError(f"Synthetic BMI cycle: {names[key]}")
+        if key in complete:
+            return
+        active.add(key)
+        for dep in raw[key] & copies.keys():
+            visit_copy(dep)
+        active.remove(key)
+        complete.add(key)
+
+    for key in copies:
+        visit_copy(key)
+
+    return {name: {names[dep] for dep in normalize(key)}
+            for key, name in names.items() if name in allowed}
 
 
 def scan_source(relative, version):
