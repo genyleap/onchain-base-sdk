@@ -97,7 +97,10 @@ final responses only; parsed repeated field occurrences are retained, but
 provider grouping can change order across different names.
 The typed response overload preserves all initial field occurrences and delegates
 to the original borrowed-header decoder, never interpreting the body as a challenge.
-See ADR-0074 through ADR-0079.
+The optional combined RPC/HTTPS test profile exercises the entire passive
+TLS-to-x402 projection using a pinned PaymentRequired fixture; this adds no
+production dependency or automatic payment flow.
+See ADR-0074 through ADR-0080.
 
 ## P09 framework-neutral external signer boundary
 

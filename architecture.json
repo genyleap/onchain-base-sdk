@@ -260,6 +260,7 @@
       "onchain_https",
       "onchain_transport", "onchain_http"
     ],
+    "onchain_x402_https_tests": ["onchain_https", "onchain_transport", "onchain_http", "onchain_x402_http", "onchain_base64", "onchain_x402", "onchain_x402_json", "onchain_core", "onchain_json"],
     "onchain_rpc_https_tests": [
       "onchain_https",
       "onchain_transport", "onchain_http",
@@ -437,6 +438,7 @@
     "onchain_rpc_client_tests": "@rpc_client_consumer",
     "onchain_https": "onchain.transport.https",
     "onchain_https_tests": "@https_consumer",
+    "onchain_x402_https_tests": "@x402_https_consumer",
     "onchain_rpc_https_tests": "@rpc_https_consumer",
     "onchain_wss": "onchain.transport.websocket",
     "onchain_wss_tests": "@wss_consumer",
@@ -538,6 +540,7 @@
       "onchain.transport",
       "onchain.transport.https", "onchain.transport.http"
     ],
+    "@x402_https_consumer": ["onchain.core", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.payment.x402.http", "onchain.transport", "onchain.transport.http", "onchain.transport.https"],
     "@rpc_https_consumer": [
       "onchain.transport",
       "onchain.transport.https",
@@ -730,6 +733,7 @@
       "onchain_https_tests"
     ],
     "rpc_https": [
+      "onchain_x402_https_tests",
       "onchain_rpc_https_tests"
     ],
     "wss": [
