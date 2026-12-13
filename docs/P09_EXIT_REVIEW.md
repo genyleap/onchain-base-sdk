@@ -25,3 +25,5 @@ portability is still an explicit verification task, not a claim inferred from
 STL use. No new provider, signing key, broadcast, or production gate waiver.
 P05 executable ERC-8021 interoperability passed independently on 2026-12-13; see P05_EXIT_REVIEW.md.
 P09 counts 0/1; overall is 7/12 (58.3%).
+
+Supplemental 2026-12-13: GCC 16.2 neutral SDK CTest 109/109, actual and negative architecture PASS (session 9bf2b157-0436-4a75-bdd1-a1fd341074cb). Non-Linux qualification remains open. No GitHub Actions.

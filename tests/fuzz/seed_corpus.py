@@ -81,4 +81,13 @@ seeds("events", [
     checkpoint_header + bytes([0]),
     checkpoint_header + bytes([1]) + block_one[:-1],
 ])
+# Synthetic public-reference records, never actual credentials or signed data.
+seeds("reference", [
+    b'{"vaults":[]}', b'{"tokens":[]}', b'{"prospectuses":[]}',
+    b'{"vaults":[{"vaultId":"11111111-2222-4333-8444-555555555555","network":"base","name":"Fixture","provider":"upshift","withdrawalMode":"queued","vaultAddress":"0x0000000000000000000000000000000000000022","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"metrics":{"tvlUsd":"9007199254740993.123456"},"incentives":{"available":false,"stale":true,"campaigns":[]}}]}',
+    b'{"tokens":[{"contract_address":"0x00000000000000000000000000000000000000ab","symbol":"FIX","name":"Fixture Token","decimals":6,"total_supply":9007199254740993.123456}]}',
+    b'{"prospectuses":[{"ticker":"FIX","documents":[{"type":"primary","approval_date":"2024-02-29","url":"https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf"}]}]}',
+    b'{"token":"synthetic-token","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"}',
+    b'{"identityHash":"0x' + b'1' * 64 + b'","expiration":1723497600,"signature":"0x' + b'0' * 130 + b'"}',
+])
 print(f"Seed corpora ready under {root}")

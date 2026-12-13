@@ -46,4 +46,6 @@ endif()
 
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     onchain_fuzz(fuzz_rpc rpc.cpp 25000 OnchainBaseSdk::RpcCodec)
+    onchain_fuzz(fuzz_reference reference.cpp 25000 OnchainBaseSdk::Earn OnchainBaseSdk::Stocks
+        OnchainBaseSdk::Verify OnchainBaseSdk::Core)
 endif()
