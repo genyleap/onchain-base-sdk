@@ -29,6 +29,10 @@ inline constexpr std::size_t maximumLabelSize{63};
 [[nodiscard]] auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
     -> std::expected<core::Hash256, crypto::Error>;
 
+/** @brief Map the two supported Base chain IDs to ENSIP-11 coin types; reject other chains. */
+[[nodiscard]] auto coinType(const core::UInt256& chainId)
+    -> std::expected<core::UInt256, crypto::Error>;
+
 /**
  * @brief Derive the ENSIP-19 Base-specific reverse node for an exact address.
  * @note Only Base 8453 and Base Sepolia 84532 are accepted. No claim of a

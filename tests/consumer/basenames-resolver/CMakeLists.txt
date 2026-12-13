@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainBasenamesResolverConsumer LANGUAGES CXX)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS BasenamesResolver)
+if(TARGET Qt6::Core OR TARGET OpenSSL::SSL OR TARGET OnchainBaseSdk::Https OR
+   TARGET OnchainBaseSdk::Wss OR TARGET OnchainBaseSdk::Keccak OR
+   TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET OnchainBaseSdk::RpcClient)
+    message(FATAL_ERROR "Basenames Resolver consumer unexpectedly loaded a concrete provider.")
+endif()
+add_executable(basenames_resolver_consumer ../../basenames_resolver_tests.cpp)
+target_link_libraries(basenames_resolver_consumer PRIVATE OnchainBaseSdk::BasenamesResolver)
+set_target_properties(basenames_resolver_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+enable_testing()
+foreach(case IN ITEMS calls invalid addresses names)
+    add_test(NAME installed.identity.basenames.resolver.${case} COMMAND basenames_resolver_consumer ${case})
+endforeach()

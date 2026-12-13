@@ -81,22 +81,31 @@ auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
     return node;
 }
 
+auto coinType(const core::UInt256& chainId) -> std::expected<core::UInt256, crypto::Error>
+{
+    if (chainId == *core::UInt256::fromDecimal("8453")) {
+        return *core::UInt256::fromQuantity("0x80002105");
+    }
+    if (chainId == *core::UInt256::fromDecimal("84532")) {
+        return *core::UInt256::fromQuantity("0x80014a34");
+    }
+    return std::unexpected{crypto::Error::InvalidInput};
+}
+
 auto reverseNode(
     const core::Address& account,
     const core::UInt256& chainId,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
 {
-    std::string_view suffix;
-    if (chainId == *core::UInt256::fromDecimal("8453")) {
-        suffix = ".80002105.reverse";
-    } else if (chainId == *core::UInt256::fromDecimal("84532")) {
-        suffix = ".80014a34.reverse";
-    } else {
-        return std::unexpected{crypto::Error::InvalidInput};
+    const auto coin = coinType(chainId);
+    if (!coin) {
+        return std::unexpected{coin.error()};
     }
     auto name = account.toHex();
     name.erase(0, 2);
-    name.append(suffix);
+    name.append(".");
+    name.append(coin->toQuantity().substr(2));
+    name.append(".reverse");
     return nameHash(name, provider);
 }
 

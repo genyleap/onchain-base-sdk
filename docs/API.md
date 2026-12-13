@@ -29,6 +29,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
 | onchain.identity.basenames | onchain::identity::basenames | OnchainBaseSdk::Basenames |
+| onchain.identity.basenames.resolver | onchain::identity::basenames::resolver | OnchainBaseSdk::BasenamesResolver |
 | onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
 | onchain.identity.siwe.verification | onchain::identity::siwe::verification | OnchainBaseSdk::SiweVerification |
 | onchain.identity.siwe.challenge | onchain::identity::siwe::challenge | OnchainBaseSdk::SiweChallenge |
@@ -307,3 +308,7 @@ Request `SiweAccount`, import `onchain.identity.siwe.account` and link `OnchainB
 ### Basenames local namehash
 
 Request `Basenames`, import `onchain.identity.basenames` and link `OnchainBaseSdk::Basenames`. `basenames::nameHash(name, provider)` derives ENS namehash over canonical lowercase ASCII alphanumeric labels separated by dots; empty input is the root. SDK-local bounds: 255 bytes overall and 63 per label. Reject other characters, empty labels and excess length before provider dispatch. `basenames::reverseNode(account, chainId, provider)` derives chain-specific reverse nodes for Base 8453 or Base Sepolia 84532; unsupported chains fail. Caller selects KeccakProvider; no concrete provider loads by default. Errors propagate using Crypto's typed error vocabulary. This restricted subset does not normalize names, implement full ENSIP-15, perform RPC, verify registration or establish identity. See ADR-0107.
+
+### Basenames native read-only call preparation
+
+Request `BasenamesResolver`, import `onchain.identity.basenames.resolver` and link `OnchainBaseSdk::BasenamesResolver`. `getResolver(target, node)`, `getAddress(target, node)` and `getName(target, node)` prepare passive calls for `resolver(bytes32)`, `addr(bytes32,uint256)` and `name(bytes32)`. The target chain must be Base 8453 or 84532 and its address nonzero; the caller authenticates registry/resolver deployments and node provenance. `basenames::coinType(chainId)` owns the mapping used by both forward-call preparation and reverse-node derivation. Strict ABI decoders distinguish absent records (zero registry resolver or empty dynamic value) from malformed data; address records must contain exactly 20 nonzero-address bytes, name records are bounded to 255 UTF-8 bytes and remain unverified candidates. The component does not dispatch calls, establish a block-correlated observation, prove resolver identity, normalize text, or confirm primary names. No implicit fallback to legacy Ethereum address calls, wildcard resolution or CCIP-read. See ADR-0108.

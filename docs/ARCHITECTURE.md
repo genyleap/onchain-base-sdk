@@ -162,3 +162,5 @@ dependency. Framework bindings are downstream integrations; portability of the
 SDK itself remains a separate tested toolchain claim. See ADR-0072.
 
 The default Basenames component (`onchain.identity.basenames`) imports only Core and Crypto. It owns bounded local ENS namehash and Base-specific reverse-node derivation. Explicit caller-selected KeccakProvider, no resolver, transport, signer or concrete hash adapter dependency. The native resolver and normalization expansion remain separate upcoming increments; namehash is not identity proof. See ADR-0106 and ADR-0107.
+
+The additive BasenamesResolver component depends publicly on Core, ABI and Contract, privately on Basenames for the shared chain-to-coin-type mapping. It owns passive read-only calldata and strict bounded result decoding. RPC correlation, deployment authority, block identity and primary-name confirmation remain outside this component. No concrete crypto provider or RPC dependency is introduced. See ADR-0108.
