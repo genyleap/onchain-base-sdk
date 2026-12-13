@@ -100,7 +100,11 @@ to the original borrowed-header decoder, never interpreting the body as a challe
 The optional combined RPC/HTTPS test profile exercises the entire passive
 TLS-to-x402 projection using a pinned PaymentRequired fixture; this adds no
 production dependency or automatic payment flow.
-See ADR-0074 through ADR-0080.
+The default X402Authorization component adds an owning unsigned preparation
+snapshot, dependent only on X402 and Core. It revalidates the mutable requirement
+against independent policy and checks explicit payer, nonce and time bounds.
+No cryptography, signer, I/O or approval is involved.
+See ADR-0074 through ADR-0081.
 
 ## P09 framework-neutral external signer boundary
 

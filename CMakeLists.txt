@@ -170,6 +170,18 @@ target_sources(onchain_x402
 target_link_libraries(onchain_x402 PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_x402 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_x402_authorization STATIC)
+add_library(OnchainBaseSdk::X402Authorization ALIAS onchain_x402_authorization)
+target_compile_features(onchain_x402_authorization PUBLIC cxx_std_26)
+set_target_properties(onchain_x402_authorization PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME X402Authorization)
+target_sources(onchain_x402_authorization
+    PUBLIC FILE_SET CXX_MODULES FILES src/payment/authorization.cppm
+    PRIVATE src/payment/authorization.cpp)
+target_link_libraries(onchain_x402_authorization PUBLIC OnchainBaseSdk::X402)
+target_compile_options(onchain_x402_authorization PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_base_attribution_transaction STATIC)
 add_library(OnchainBaseSdk::BaseAttributionTransaction ALIAS onchain_base_attribution_transaction)
 target_compile_features(onchain_base_attribution_transaction PUBLIC cxx_std_26)
@@ -646,7 +658,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 onchain_x402_authorization EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -748,6 +760,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_oracle PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_base_oracle INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_x402_authorization PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_x402_authorization INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_x402 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_x402 INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_attribution_transaction PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -875,6 +889,17 @@ if(BUILD_TESTING)
     endif()
     foreach(case IN ITEMS calls limits results)
         add_test(NAME base.oracle.${case} COMMAND onchain_base_oracle_tests ${case})
+    endforeach()
+
+    add_executable(onchain_x402_authorization_tests tests/authorization_tests.cpp)
+    target_link_libraries(onchain_x402_authorization_tests PRIVATE OnchainBaseSdk::X402Authorization)
+    set_target_properties(onchain_x402_authorization_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_x402_authorization_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_x402_authorization_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS ownership invalid window)
+        add_test(NAME payment.x402.authorization.${case} COMMAND onchain_x402_authorization_tests ${case})
     endforeach()
 
     add_executable(onchain_x402_tests tests/x402_tests.cpp)

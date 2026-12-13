@@ -1,0 +1,14 @@
+# ADR-0081: Passive EIP-3009 authorization preparation
+
+- Date: 2026-12-13
+- Status: Bounded development increment verified; production qualification open.
+- Authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
+- Scope: V3 additive default component.
+
+## Decision
+
+Add X402Authorization, with only X402/Core dependencies. Reproject the mutable typed Requirement into the existing canonical exact-profile validator rather than duplicating validation. Explicit independent expected payer, caller time and maximum backdate; supplied payer must match, nonzero nonce required by local profile. Use uint64 Unix seconds with strict exclusive validity bounds, and check ordered differences without addition/overflow. Remaining lifetime is bounded by validated requirement timeout; maximum past interval is separate. Capture an owning nonassignable value, exposing copies only. No existing public API changes. No new crypto provider or EIP-712 digest, signature, signer invocation, randomness, network, approval, nonce freshness or settlement. Time is caller-attested, not block evidence. Current policy, origin, deployed token/domain and chain state must be independently verified before use. The transaction signer contract is not repurposed for typed-data authorizations.
+
+## Verification
+
+GCC 16.2 neutral full build and CTest 78/78; actual and negative graph checks PASS; installed authorization consumer 3/3, session 2948164a-fbde-4315-9629-c9d0b8d81f66 exit 0. Clang 23 ASan/UBSan targeted authorization 3/3, session 6f01fe04-e503-4cb4-b9fd-9b852da7be40 exit 0 (detect_leaks=0). Lexical graph, pinned knowledge contract and diff check PASS. Exact commands: cmake -S . -B build/p09-gcc16-neutral; cmake --build build/p09-gcc16-neutral --parallel 1; ctest --test-dir build/p09-gcc16-neutral --output-on-failure --no-tests=error; python3 scripts/check-build-architecture.py architecture.json build/p09-gcc16-neutral --config Debug; python3 tests/architecture_negative.py build/p09-gcc16-neutral; cmake --install build/p09-gcc16-neutral --prefix build/p09-gcc16-prefix; cmake -S tests/consumer -B build/p09-gcc16-consumer; cmake --build build/p09-gcc16-consumer --target onchain_x402_authorization_consumer --parallel 1; ctest --test-dir build/p09-gcc16-consumer -R '^installed\.payment\.x402\.authorization\.' --output-on-failure --no-tests=error. Sanitizer: cmake -S . -B build/p03-rpc-sanitizer; cmake --build build/p03-rpc-sanitizer --target onchain_x402_authorization_tests --parallel 1; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/p03-rpc-sanitizer -R '^payment\.x402\.authorization\.' --output-on-failure --no-tests=error. Full optional profiles, formatter, leak-enabled/TSan and non-Linux not verified. No digest, signing, approval, nonce uniqueness or chain observation established.

@@ -29,6 +29,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
+| onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.encoding.json (opt-in) | onchain::encoding::json | OnchainBaseSdk::Json |
 | onchain.payment.x402.json (opt-in) | onchain::payment::x402::json | OnchainBaseSdk::X402Json |
 | onchain.payment.x402.http (opt-in) | onchain::payment::x402::http | OnchainBaseSdk::X402Http |
@@ -236,3 +237,7 @@ The additive `onchain::payment::x402::http::decodeRequired(response, policy)` ov
 ### Caller-polled HTTPS HTTP adapter (experimental)
 
 Request the existing `Https` component with its explicit Boost and OpenSSL prefixes. Import `onchain.transport.https`, `onchain.transport.http` and `onchain.transport`. `HttpsHttpTransport::create(HttpsOrigin)` selects a numeric route and authenticated DNS hostname; `createResolved` explicitly opts into system DNS. Each owning HTTP request supplies its own origin-form target, method, body and allowed fields. The shared engine uses TLS 1.2 or later, peer and hostname verification, no redirect, retry, proxy or connection reuse, one accepted exchange and the same serialized caller-poll/lifetime contract as HttpsTransport. The new adapter returns 402/429/other final statuses as Http Response values, with a 32 KiB provider header budget and the Http body/field limits. Retains separate parsed fields and same-name order; provider may group duplicate names, not preserve interleaving across different names. Explicit Content-Length or bodyless framing only; no transfer codings, trailers, upgrade, interim response, EOF-delimited body or non-identity content encoding. RPC adapter retains its prior status/error and framing contract, including chunked body support. No new provider dependency; local TLS fixtures are not production qualification or payment authorization. See ADR-0079.
+
+### Unsigned EIP-3009 preparation
+
+Import `onchain.payment.x402.authorization`, link `OnchainBaseSdk::X402Authorization`. `PreparedAuthorization::capture` revalidates a passive Requirement using the existing x402 validator and independently supplied Policy. Explicit payer must equal the nonzero expected payer; nonce must be nonzero (local restriction). Caller-observed Unix seconds must lie strictly between validAfter and validBefore. Remaining lifetime cannot exceed the validated requirement timeout and backdate cannot exceed a separate positive caller bound. Subtractions occur only after ordering checks. The snapshot owns its strings and returns copies. No approval, signature, cryptographic digest, randomness, nonce uniqueness, chain evidence or payment. Recheck current policy/time and chain evidence before any later use. See ADR-0081.
