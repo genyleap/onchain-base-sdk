@@ -71,7 +71,8 @@ enum class Error {
     VaultMismatch,
     WalletMismatch,
     InvalidPolicy,
-    PeriodMismatch
+    PeriodMismatch,
+    ClaimDateMismatch
 };
 
 using Failure = std::variant<Error, encoding::json::Error>;
@@ -221,6 +222,54 @@ struct Earnings final {
     std::uint16_t status,
     std::string_view body,
     const EarningsPolicy& policy) -> std::expected<Earnings, Failure>;
+
+/** @brief Caller-selected UTC redemption date, not a locally inferred date. */
+struct RedemptionPolicy final {
+    core::Address wallet;
+    VaultPolicy vault;
+    std::string_view claimDate;
+};
+
+/** @brief Reported queued redemption; claimable is a simulation, not authorization. */
+struct Redemption final {
+    std::string vaultId;
+    core::Address wallet;
+    std::string claimDate;
+    core::UInt256 shares;
+    core::UInt256 assets;
+    std::optional<core::UInt256> assetsAfterFee;
+    std::optional<core::UInt256> grossNetDifference;
+    bool claimable;
+    std::optional<std::string> problem;
+};
+
+/** @brief Upshift-only bounded read; exact atomic units and date correlation.
+ * @note Difference is gross minus net, not a fee schedule or guaranteed cost.
+ * No claim execution, scheduling, onchain verification or freshness claim.
+ */
+[[nodiscard]] auto decodeRedemption(
+    std::uint16_t status,
+    std::string_view body,
+    const RedemptionPolicy& policy) -> std::expected<Redemption, Failure>;
+
+/** @brief Reported incentive status; count only, not campaign eligibility. */
+struct IncentiveStatus final {
+    bool available;
+    bool stale;
+    std::size_t reportedCampaignCount;
+};
+
+/** @brief Additive detail view; the existing VaultDetails layout is unchanged. */
+struct VaultObservation final {
+    VaultDetails details;
+    std::optional<IncentiveStatus> incentives;
+};
+
+/** @brief Decode details and documented incentive status, without campaign schema assumptions. */
+[[nodiscard]] auto decodeVaultObservation(
+    std::uint16_t status,
+    std::string_view body,
+    const VaultPolicy& policy) -> std::expected<VaultObservation, Failure>;
 
 /**
  * @brief Decode the restricted Base mainnet vault discovery projection.

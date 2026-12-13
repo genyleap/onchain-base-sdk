@@ -188,3 +188,5 @@ The optional Earn owner uses Core and the existing JSON owner for passive mainne
 Earn owns a separate additive vault-details projection with independent identity correlation and bounded exact financial quantities; the existing discovery projection remains unchanged. See ADR-0121.
 
 Earn additionally owns bounded position and earnings projections; independent wallet/vault policy and reported token metadata are distinct from deployment authenticity. No transport or transaction owner is introduced. See ADR-0122.
+
+Earn additionally owns passive queued-redemption and incentive status observations; the additive wrapper preserves existing detail layout. No claim or financial execution owner is introduced. See ADR-0123.

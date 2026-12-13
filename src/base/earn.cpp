@@ -624,6 +624,36 @@ auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsP
     return result;
 }
 
+namespace {
+
+auto detailsOf(const json::Node& node, const VaultPolicy& policy)
+    -> std::expected<VaultDetails, Failure>
+{
+    auto vault = vaultOf(node);
+    if (!vault) {
+        return std::unexpected{Failure{vault.error()}};
+    }
+    if (vault->id != policy.id || vault->provider != policy.provider ||
+        vault->address != policy.vault || vault->asset.address != policy.asset ||
+        vault->share.address != policy.share || vault->asset.decimals != policy.assetDecimals ||
+        vault->share.decimals != policy.shareDecimals) {
+        return std::unexpected{Failure{Error::VaultMismatch}};
+    }
+    VaultDetails result{std::move(*vault), {}, {}, {}, {}};
+    if (!optionalMetrics(node, result.metrics) ||
+        !optionalAmount(node, "sharePrice", result.sharePrice) ||
+        !optionalAmount(node, "totalAssets", result.totalAssets) ||
+        !optionalAmount(node, "totalSupply", result.totalSupply)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (result.vault.provider == Provider::Upshift && (result.totalAssets || result.totalSupply)) {
+        return std::unexpected{Failure{Error::InconsistentVault}};
+    }
+    return result;
+}
+
+}
+
 auto decodeVault(std::uint16_t status, std::string_view body, const VaultPolicy& policy)
     -> std::expected<VaultDetails, Failure>
 {
@@ -641,27 +671,103 @@ auto decodeVault(std::uint16_t status, std::string_view body, const VaultPolicy&
     if (!node) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
-    auto vault = vaultOf(*node);
-    if (!vault) {
-        return std::unexpected{Failure{vault.error()}};
+    return detailsOf(*node, policy);
+}
+
+auto decodeVaultObservation(std::uint16_t status, std::string_view body, const VaultPolicy& policy)
+    -> std::expected<VaultObservation, Failure>
+{
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
     }
-    if (vault->id != policy.id || vault->provider != policy.provider ||
-        vault->address != policy.vault || vault->asset.address != policy.asset ||
-        vault->share.address != policy.share || vault->asset.decimals != policy.assetDecimals ||
-        vault->share.decimals != policy.shareDecimals) {
-        return std::unexpected{Failure{Error::VaultMismatch}};
-    }
-    VaultDetails result{std::move(*vault), {}, {}, {}, {}};
-    if (!optionalMetrics(*node, result.metrics) ||
-        !optionalAmount(*node, "sharePrice", result.sharePrice) ||
-        !optionalAmount(*node, "totalAssets", result.totalAssets) ||
-        !optionalAmount(*node, "totalSupply", result.totalSupply)) {
+    const auto* node = fieldOf(*root, "vault", json::Kind::Object);
+    if (!node) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
-    if (result.vault.provider == Provider::Upshift && (result.totalAssets || result.totalSupply)) {
-        return std::unexpected{Failure{Error::InconsistentVault}};
+    auto details = detailsOf(*node, policy);
+    if (!details) {
+        return std::unexpected{details.error()};
+    }
+    VaultObservation result{std::move(*details), {}};
+    if (const auto* incentives = json::field(*node, "incentives")) {
+        if (result.details.vault.provider != Provider::Upshift) {
+            return std::unexpected{Failure{Error::InconsistentVault}};
+        }
+        std::optional<bool> available, stale;
+        const auto* campaigns = fieldOf(*incentives, "campaigns", json::Kind::Array);
+        if (incentives->kind != json::Kind::Object ||
+            !optionalFlag(*incentives, "available", available) || !available ||
+            !optionalFlag(*incentives, "stale", stale) || !stale || !campaigns) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if (campaigns->children.size() > 128) {
+            return std::unexpected{Failure{Error::SizeLimit}};
+        }
+        result.incentives = IncentiveStatus{*available, *stale, campaigns->children.size()};
     }
     return result;
+}
+
+auto decodeRedemption(std::uint16_t status, std::string_view body, const RedemptionPolicy& policy)
+    -> std::expected<Redemption, Failure>
+{
+    const auto validDate = [](std::string_view date) {
+        return date.size() == 10 && utcSecond(std::string{date} + "T00:00:00Z");
+    };
+    if (!validPolicy(policy.wallet, policy.vault) || policy.vault.provider != Provider::Upshift ||
+        !validDate(policy.claimDate)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    if (const auto checked = identity(*root, policy.wallet, policy.vault.id); !checked) {
+        return std::unexpected{Failure{checked.error()}};
+    }
+    const auto* date = fieldOf(*root, "claimDate", json::Kind::String);
+    if (!date || !validDate(date->text)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (date->text != policy.claimDate) {
+        return std::unexpected{Failure{Error::ClaimDateMismatch}};
+    }
+    std::optional<core::UInt256> shares, assets, net, difference;
+    std::optional<bool> claimable;
+    if (!optionalAmount(*root, "shares", shares) || !shares ||
+        !optionalAmount(*root, "assets", assets) || !assets ||
+        !optionalAmount(*root, "assetsAfterFee", net) ||
+        !optionalFlag(*root, "claimable", claimable) || !claimable) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (net) {
+        const auto checked = assets->checkedSubtract(*net);
+        if (!checked) {
+            return std::unexpected{Failure{Error::InconsistentVault}};
+        }
+        difference = *checked;
+    }
+    std::optional<std::string> problem;
+    if (const auto* value = json::field(*root, "problem")) {
+        if (*claimable || value->kind != json::Kind::String || !printable(value->text, 512)) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        problem = value->text;
+    }
+    if (!*claimable && !problem) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    return Redemption{
+        std::string{policy.vault.id},
+        policy.wallet,
+        date->text,
+        *shares,
+        *assets,
+        net,
+        difference,
+        *claimable,
+        std::move(problem)};
 }
 
 auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>

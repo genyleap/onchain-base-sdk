@@ -1495,7 +1495,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_earn_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS catalog malformed consistency limits details metrics positions earnings)
+        foreach(case IN ITEMS catalog malformed consistency limits details metrics positions earnings redemption incentives)
             add_test(NAME base.earn.${case} COMMAND onchain_earn_tests ${case})
         endforeach()
 

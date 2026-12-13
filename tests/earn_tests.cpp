@@ -330,8 +330,122 @@ int earnings()
                : 29;
 }
 
+int redemption()
+{
+    constexpr std::string_view raw{
+        R"({"vaultId":"11111111-2222-4333-8444-555555555555","address":"0x0000000000000000000000000000000000000033","network":"base","claimDate":"2024-02-29","shares":"100","assets":"120","assetsAfterFee":"117","claimable":false,"problem":"Fixture pending"})"};
+    auto queued = policy();
+    queued.provider = earn::Provider::Upshift;
+    const earn::RedemptionPolicy expected{wallet(), queued, "2024-02-29"};
+    auto data = std::string{raw};
+    const auto result = earn::decodeRedemption(200, data, expected);
+    data.clear();
+    if (!result || result->wallet != expected.wallet || result->vaultId != queued.id ||
+        result->claimDate != expected.claimDate || result->claimable || !result->problem ||
+        *result->problem != "Fixture pending" || result->shares.toDecimal() != "100" ||
+        result->assets.toDecimal() != "120" || !result->assetsAfterFee ||
+        result->assetsAfterFee->toDecimal() != "117" || !result->grossNetDifference ||
+        result->grossNetDifference->toDecimal() != "3") {
+        return 30;
+    }
+    const auto ready = earn::decodeRedemption(
+        200,
+        replace(
+            raw,
+            R"("assetsAfterFee":"117","claimable":false,"problem":"Fixture pending")",
+            R"("claimable":true)"),
+        expected);
+    const auto zero = earn::decodeRedemption(
+        200, replace(raw, R"("assetsAfterFee":"117")", R"("assetsAfterFee":"120")"), expected);
+    if (!ready || !ready->claimable || ready->problem || ready->assetsAfterFee ||
+        ready->grossNetDifference || !zero || !zero->grossNetDifference ||
+        zero->grossNetDifference->toDecimal() != "0") {
+        return 31;
+    }
+    const auto bad = [&](std::string_view input, earn::Error error) {
+        const auto decoded = earn::decodeRedemption(200, input, expected);
+        return !decoded && decoded.error() == earn::Failure{error};
+    };
+    if (!bad(replace(raw, "2024-02-29", "2024-03-01"), earn::Error::ClaimDateMismatch) ||
+        !bad(replace(raw, "2024-02-29", "2025-02-29"), earn::Error::InvalidSchema) ||
+        !bad(replace(raw, "117", "121"), earn::Error::InconsistentVault) ||
+        !bad(replace(raw, R"("shares":"100")", R"("shares":"-1")"), earn::Error::InvalidSchema) ||
+        !bad(
+            replace(raw, R"("claimable":false)", R"("claimable":true)"),
+            earn::Error::InvalidSchema) ||
+        !bad(replace(raw, R"(,"problem":"Fixture pending")", ""), earn::Error::InvalidSchema) ||
+        !bad(
+            replace(
+                raw,
+                "0x0000000000000000000000000000000000000033",
+                "0x0000000000000000000000000000000000000044"),
+            earn::Error::WalletMismatch)) {
+        return 32;
+    }
+    auto invalid = expected;
+    invalid.vault.provider = earn::Provider::Morpho;
+    const auto wrongProvider = earn::decodeRedemption(200, raw, invalid);
+    invalid = expected;
+    invalid.claimDate = "2024-02-30";
+    const auto wrongDate = earn::decodeRedemption(200, raw, invalid);
+    const auto status = earn::decodeRedemption(404, "{}", expected);
+    return !wrongProvider && wrongProvider.error() == earn::Failure{earn::Error::InvalidPolicy} &&
+                   !wrongDate && wrongDate.error() == earn::Failure{earn::Error::InvalidPolicy} &&
+                   !status && status.error() == earn::Failure{earn::Error::UnsupportedStatus}
+               ? 0
+               : 33;
+}
+
+int incentives()
+{
+    auto queued = change("morpho", "upshift");
+    queued.replace(queued.find("synchronous"), 11, "queued");
+    auto expected = policy();
+    expected.provider = earn::Provider::Upshift;
+    const auto missing = earn::decodeVaultObservation(200, detail(queued), expected);
+    const auto fresh = earn::decodeVaultObservation(
+        200,
+        detail(append(queued, R"("incentives":{"available":true,"stale":false,"campaigns":[]})")),
+        expected);
+    const auto stale = earn::decodeVaultObservation(
+        200,
+        detail(append(
+            queued,
+            R"("incentives":{"available":false,"stale":true,"campaigns":[{"unprojected":true}]})")),
+        expected);
+    if (!missing || missing->incentives || !fresh || !fresh->incentives ||
+        !fresh->incentives->available || fresh->incentives->stale ||
+        fresh->incentives->reportedCampaignCount != 0 || !stale || !stale->incentives ||
+        stale->incentives->available || !stale->incentives->stale ||
+        stale->incentives->reportedCampaignCount != 1) {
+        return 34;
+    }
+    for (const auto input :
+         {R"("incentives":null)",
+          R"("incentives":{"available":true,"campaigns":[]})",
+          R"("incentives":{"available":"true","stale":false,"campaigns":[]})",
+          R"("incentives":{"available":true,"stale":false,"campaigns":{}})"}) {
+        const auto rejected =
+            earn::decodeVaultObservation(200, detail(append(queued, input)), expected);
+        if (rejected || rejected.error() != earn::Failure{earn::Error::InvalidSchema}) {
+            return 35;
+        }
+    }
+    const auto wrong = earn::decodeVaultObservation(
+        200,
+        detail(append(row, R"("incentives":{"available":true,"stale":false,"campaigns":[]})")),
+        policy());
+    return !wrong && wrong.error() == earn::Failure{earn::Error::InconsistentVault} ? 0 : 36;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "redemption") {
+        return redemption();
+    }
+    if (scenario == "incentives") {
+        return incentives();
+    }
     if (scenario == "positions") {
         return positions();
     }
