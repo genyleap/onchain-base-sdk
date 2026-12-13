@@ -208,3 +208,5 @@ The separate ReadHttp owner depends on Earn, Stocks and abstract Http, leaving p
 The optional ReadHttps owner composes ReadHttp and Https only in the combined RPC/HTTPS profile. It rejects mismatched retained concrete endpoint identity before accepting a read; neither passive plans nor the abstract bridge acquire concrete dependencies. See ADR-0132.
 
 Stocks owns passive non-JSON asset request plans and redirect observations separately from JSON reads. No asset transport or destination trust policy is introduced. See ADR-0133.
+
+ReadHttp and ReadHttps also compose the passive Stocks asset reference owner with bounded single HTTP exchanges. No download or redirect destination transport is introduced. See ADR-0134.

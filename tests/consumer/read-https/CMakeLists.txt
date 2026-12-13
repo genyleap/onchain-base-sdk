@@ -9,7 +9,7 @@ target_link_libraries(read_https_consumer PRIVATE OnchainBaseSdk::ReadHttps
     Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
 set_target_properties(read_https_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
-foreach(case IN ITEMS valid failures trust binding)
+foreach(case IN ITEMS valid failures trust binding assets)
     add_test(NAME installed.base.read-https.${case} COMMAND read_https_consumer ${case}
         "${CMAKE_CURRENT_BINARY_DIR}/read-https-${case}-ca.pem")
     set_tests_properties(installed.base.read-https.${case} PROPERTIES TIMEOUT 25)

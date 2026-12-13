@@ -4,6 +4,7 @@ module;
 #include <array>
 #include <cstddef>
 #include <expected>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -168,6 +169,63 @@ auto submit(
         now,
         std::move(completion),
         stocks::maximumCatalogSize);
+}
+
+auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    stocks::AssetReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    AssetCompletion completion) -> std::expected<void, StartFailure>
+{
+    if (configuredOrigin != stocks::AssetReadRequest::origin) {
+        return std::unexpected{StartFailure{Error::OriginMismatch}};
+    }
+    if (!completion) {
+        return std::unexpected{StartFailure{transport::Error::InvalidCompletion}};
+    }
+    if (options.replyLimit > transport::maximumPayloadSize) {
+        return std::unexpected{StartFailure{transport::Error::InvalidLimit}};
+    }
+    options.replyLimit = std::min(options.replyLimit, maximumAssetReplySize);
+    constexpr std::array fields{http::FieldView{"Accept", "*/*"}};
+    auto request =
+        http::Request::create(http::Method::Get, plan.target(), fields, {}, options, now);
+    if (!request) {
+        return std::unexpected{StartFailure{request.error()}};
+    }
+    auto accepted = adapter.submit(
+        std::move(*request),
+        [plan = std::move(plan),
+         completion = std::move(completion)](http::Result reply) mutable noexcept {
+            if (!reply) {
+                completion(std::unexpected{AssetFailure{reply.error()}});
+                return;
+            }
+            try {
+                std::array<std::string_view, http::maximumHeaderCount> locations{};
+                std::size_t count{};
+                for (const auto& field : reply->fields()) {
+                    if (equalAscii(field.name, "location")) {
+                        locations[count++] = field.value;
+                    }
+                }
+                auto decoded = plan.correlate(reply->status(), std::span{locations}.first(count));
+                if (!decoded) {
+                    completion(std::unexpected{AssetFailure{
+                        ServiceFailure<stocks::AssetError>{reply->status(), decoded.error()}}});
+                    return;
+                }
+                completion(AssetResult{std::move(*decoded)});
+            } catch (...) {
+                completion(std::unexpected{AssetFailure{Error::DecodeUnavailable}});
+            }
+        });
+    if (!accepted) {
+        return std::unexpected{StartFailure{accepted.error()}};
+    }
+    return {};
 }
 
 }

@@ -34,4 +34,12 @@ export namespace onchain::base::read_https {
     transport::Clock::time_point now,
     read_http::StocksCompletion completion) -> std::expected<void, read_http::StartFailure>;
 
+/** @brief Origin-bound Stocks asset reference GET, without redirect following. */
+[[nodiscard]] auto submit(
+    transport::HttpsHttpTransport& adapter,
+    stocks::AssetReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::AssetCompletion completion) -> std::expected<void, read_http::StartFailure>;
+
 }

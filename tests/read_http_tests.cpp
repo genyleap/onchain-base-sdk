@@ -10,6 +10,7 @@
 #include <utility>
 #include <variant>
 
+import onchain.core;
 import onchain.base.earn;
 import onchain.base.stocks;
 import onchain.base.read_http;
@@ -261,6 +262,104 @@ int media()
                : 12;
 }
 
+int assets()
+{
+    namespace core = onchain::core;
+    const stocks::TokenPolicy token{
+        core::UInt256::fromDecimal("8453").value(),
+        core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()};
+    auto ticker = std::string{"FIX"};
+    const auto icon =
+        stocks::AssetReadRequest::create(stocks::AssetKind::Icon, {token, ticker}).value();
+    const auto pdf =
+        stocks::AssetReadRequest::create(stocks::AssetKind::Prospectus, {token, ticker}).value();
+    ticker.clear();
+    Adapter adapter;
+    unsigned calls{};
+    std::optional<bridge::AssetResult> result;
+    const auto receive = [&](bridge::AssetResult value) noexcept {
+        ++calls;
+        result.emplace(std::move(value));
+    };
+    const auto wrong =
+        bridge::submit(adapter, earn::ReadRequest::origin, icon, options(), now, receive);
+    const auto empty = bridge::submit(adapter, icon.origin, icon, options(), now, {});
+    if (wrong || wrong.error() != bridge::StartFailure{bridge::Error::OriginMismatch} || empty ||
+        empty.error() != bridge::StartFailure{transport::Error::InvalidCompletion} ||
+        adapter.submissions != 0 || calls != 0) {
+        return 15;
+    }
+    const auto started = bridge::submit(adapter, icon.origin, icon, options(), now, receive);
+    if (!started || !adapter.pending || calls != 0 ||
+        adapter.pending->method() != http::Method::Get ||
+        adapter.pending->target() != "/v1/tokenized-stocks/images/FIX" ||
+        !adapter.pending->body().empty() || adapter.pending->fields().size() != 1 ||
+        adapter.pending->fields().front().name != "Accept" ||
+        adapter.pending->fields().front().value != "*/*" ||
+        adapter.pending->options().replyLimit != bridge::maximumAssetReplySize) {
+        return 16;
+    }
+    {
+        std::string url{"https://example.invalid/fixture.png"};
+        const std::array headers{
+            http::FieldView{"lOcAtIoN", url}, http::FieldView{"Content-Type", "text/html"}};
+        adapter.finish(http::acceptReply(*adapter.pending, 302, headers, "ignored", now));
+    }
+    const auto* reference =
+        result && *result ? std::get_if<stocks::AssetRedirect>(&**result) : nullptr;
+    if (calls != 1 || adapter.submissions != 1 || adapter.pending || !reference ||
+        reference->ticker != "FIX" ||
+        reference->location != "https://example.invalid/fixture.png") {
+        return 17;
+    }
+    const auto check = [&](const stocks::AssetReadRequest& plan,
+                           std::uint16_t status,
+                           std::span<const http::FieldView> headers,
+                           std::optional<stocks::AssetError> expected) {
+        const auto prior = calls;
+        if (!bridge::submit(adapter, plan.origin, plan, options(), now, receive)) {
+            return false;
+        }
+        adapter.finish(http::acceptReply(*adapter.pending, status, headers, "", now));
+        if (calls != prior + 1 || !result) {
+            return false;
+        }
+        if (!expected) {
+            return result->has_value();
+        }
+        const auto* error =
+            *result ? nullptr
+                    : std::get_if<bridge::ServiceFailure<stocks::AssetError>>(&result->error());
+        return error && error->status == status && error->failure == *expected;
+    };
+    constexpr std::array location{http::FieldView{
+        "Location",
+        "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf"}};
+    constexpr std::array duplicate{
+        location.front(), http::FieldView{"location", location.front().value}};
+    if (!check(pdf, 302, location, {}) ||
+        !check(pdf, 302, duplicate, stocks::AssetError::InvalidLocation) ||
+        !check(pdf, 302, {}, stocks::AssetError::InvalidLocation) ||
+        !check(pdf, 404, location, stocks::AssetError::UnexpectedLocation) ||
+        !check(pdf, 200, {}, stocks::AssetError::UnsupportedStatus) || !check(icon, 503, {}, {}) ||
+        !std::holds_alternative<stocks::AssetUnavailable>(**result)) {
+        return 18;
+    }
+    auto limited = options();
+    limited.replyLimit = 4;
+    if (!bridge::submit(adapter, pdf.origin, pdf, limited, now, receive) ||
+        adapter.pending->options().replyLimit != 4) {
+        return 19;
+    }
+    adapter.finish(http::acceptReply(*adapter.pending, 302, location, "12345", now));
+    const auto* failure =
+        result && !*result ? std::get_if<transport::Failure>(&result->error()) : nullptr;
+    return failure && failure->code == transport::Error::SizeLimit &&
+                   calls == adapter.submissions && !adapter.pending
+               ? 0
+               : 20;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -274,6 +373,9 @@ int main(int argc, char** argv)
     }
     if (scenario == "failures") {
         return failures();
+    }
+    if (scenario == "assets") {
+        return assets();
     }
     if (scenario == "media") {
         return media();

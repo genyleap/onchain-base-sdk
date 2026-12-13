@@ -662,7 +662,7 @@
       "onchain.transport",
       "onchain.transport.https", "onchain.transport.http"
     ],
-    "@read_https_consumer": ["onchain.base.read_https", "onchain.base.read_http", "onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.http", "onchain.transport.https"],
+    "@read_https_consumer": ["onchain.core", "onchain.base.read_https", "onchain.base.read_http", "onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.http", "onchain.transport.https"],
     "@x402_https_consumer": ["onchain.core", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.payment.x402.http", "onchain.transport", "onchain.transport.http", "onchain.transport.https"],
     "@rpc_https_consumer": [
       "onchain.transport",

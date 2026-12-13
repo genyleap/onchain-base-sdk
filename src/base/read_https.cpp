@@ -41,4 +41,23 @@ auto submit(
         adapter, stocks::ReadRequest::origin, std::move(plan), options, now, std::move(completion));
 }
 
+auto submit(
+    transport::HttpsHttpTransport& adapter,
+    stocks::AssetReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::AssetCompletion completion) -> std::expected<void, read_http::StartFailure>
+{
+    if (!adapter.matchesOrigin("api.coinbase.com", 443)) {
+        return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
+    }
+    return read_http::submit(
+        adapter,
+        stocks::AssetReadRequest::origin,
+        std::move(plan),
+        options,
+        now,
+        std::move(completion));
+}
+
 }

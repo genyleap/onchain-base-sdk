@@ -11,6 +11,7 @@
 
 #include "support/https_fixture.hpp"
 
+import onchain.core;
 import onchain.base.earn;
 import onchain.base.stocks;
 import onchain.base.read_http;
@@ -41,7 +42,8 @@ auto exchange(
     std::string reply,
     const std::filesystem::path& certificate,
     bool wrongIdentity = false,
-    std::size_t limit = transport::defaultReplyLimit) -> std::optional<Result>
+    std::size_t limit = transport::defaultReplyLimit,
+    std::string_view accept = "application/json") -> std::optional<Result>
 {
     std::optional<Result> result;
     unsigned calls{};
@@ -120,8 +122,7 @@ auto exchange(
         }
         const auto& request = server.request.get();
         if (request.method() != boost::beast::http::verb::get || request.target() != target ||
-            !request.body().empty() ||
-            request[boost::beast::http::field::accept] != "application/json" ||
+            !request.body().empty() || request[boost::beast::http::field::accept] != accept ||
             request.base().count("Authorization") != 0 ||
             request.base().count("Payment-Signature") != 0) {
             return {};
@@ -291,6 +292,91 @@ int binding(const std::filesystem::path& certificate)
                : 13;
 }
 
+int assets(const std::filesystem::path& certificate)
+{
+    namespace core = onchain::core;
+    const stocks::TokenPolicy token{
+        core::UInt256::fromDecimal("8453").value(),
+        core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()};
+    const auto icon =
+        stocks::AssetReadRequest::create(stocks::AssetKind::Icon, {token, "FIX"}).value();
+    const auto pdf =
+        stocks::AssetReadRequest::create(stocks::AssetKind::Prospectus, {token, "FIX"}).value();
+    const auto result = exchange<bridge::AssetResult>(
+        icon,
+        response("302 Found", "lOcAtIoN: https://example.invalid/fixture.png\r\n", "ignored"),
+        certificate,
+        false,
+        transport::defaultReplyLimit,
+        "*/*");
+    const auto* reference =
+        result && *result ? std::get_if<stocks::AssetRedirect>(&**result) : nullptr;
+    if (!reference || reference->location != "https://example.invalid/fixture.png") {
+        return 15;
+    }
+    const auto duplicate = exchange<bridge::AssetResult>(
+        pdf,
+        response(
+            "302 Found",
+            "Location: https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf\r\n"
+            "location: https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf\r\n",
+            ""),
+        certificate,
+        false,
+        transport::defaultReplyLimit,
+        "*/*");
+    const auto* error =
+        duplicate && !*duplicate
+            ? std::get_if<bridge::ServiceFailure<stocks::AssetError>>(&duplicate->error())
+            : nullptr;
+    if (!error || error->status != 302 || error->failure != stocks::AssetError::InvalidLocation) {
+        return 16;
+    }
+    const auto missing = exchange<bridge::AssetResult>(
+        pdf,
+        response("404 Not Found", "", ""),
+        certificate,
+        false,
+        transport::defaultReplyLimit,
+        "*/*");
+    if (!missing || !*missing || !std::holds_alternative<stocks::AssetUnavailable>(**missing) ||
+        std::get<stocks::AssetUnavailable>(**missing) != stocks::AssetUnavailable::NotFound) {
+        return 17;
+    }
+    Fixture server{"", certificate};
+    if (!server.good) {
+        return 18;
+    }
+    auto client = transport::HttpsHttpTransport::create(
+        {.address = "127.0.0.1",
+         .hostname = "api.coinbase.com",
+         .port = 443,
+         .caFile = server.publicCertificate.string()});
+    if (!client) {
+        return 19;
+    }
+    unsigned calls{};
+    bool cancelled{};
+    const auto accepted = bound::submit(
+        **client,
+        pdf,
+        {.deadline = Clock::now() + std::chrono::seconds{5}},
+        Clock::now(),
+        [&](bridge::AssetResult value) noexcept {
+            ++calls;
+            const auto* failure = value ? nullptr : std::get_if<transport::Failure>(&value.error());
+            cancelled = failure &&
+                        *failure == transport::Failure{
+                                        transport::Error::Cancelled, transport::Delivery::NotSent};
+        });
+    const auto before = calls;
+    (*client)->cancel();
+    (*client)->poll();
+    return accepted && before == 0 && calls == 1 && cancelled && (*client)->idle() && !server.read
+               ? 0
+               : 20;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -308,6 +394,9 @@ int main(int argc, char** argv)
     }
     if (name == "binding") {
         return binding(certificate);
+    }
+    if (name == "assets") {
+        return assets(certificate);
     }
     if (name == "trust") {
         return trust(certificate);

@@ -1,5 +1,6 @@
 module;
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -38,6 +39,15 @@ using EarnResult = std::expected<earn::ReadResult, EarnFailure>;
 
 using StocksResult = std::expected<stocks::ReadResult, StocksFailure>;
 
+/** @brief Bound ignored asset-response bodies independently of JSON reads. */
+inline constexpr std::size_t maximumAssetReplySize{16 * 1024};
+
+using AssetFailure = std::variant<transport::Failure, ServiceFailure<stocks::AssetError>, Error>;
+
+using AssetResult = std::expected<stocks::AssetObservation, AssetFailure>;
+
+using AssetCompletion = std::move_only_function<void(AssetResult) noexcept>;
+
 using EarnCompletion = std::move_only_function<void(EarnResult) noexcept>;
 
 using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
@@ -70,5 +80,19 @@ using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
     transport::Options options,
     transport::Clock::time_point now,
     StocksCompletion completion) -> std::expected<void, StartFailure>;
+
+/**
+ * @brief Submit one asset reference GET; preserve Location field multiplicity.
+ * @note Same ownership, origin and completion contract as JSON reads. Cap the
+ * body to maximumAssetReplySize, ignore its contents and do not follow Location.
+ * A reported reference is untrusted and not a downloaded or authenticated file.
+ */
+[[nodiscard]] auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    stocks::AssetReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    AssetCompletion completion) -> std::expected<void, StartFailure>;
 
 }
