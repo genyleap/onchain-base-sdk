@@ -123,6 +123,56 @@ int run(std::string_view scenario)
         }
         return rejects(maximum + "a", crypto::Error::SizeLimit) ? 0 : 7;
     }
+    if (scenario == "normalization") {
+        for (const auto input : {"", "Fixture.Base.ETH", "aBc123", "BASE", "a.b"}) {
+            const auto normalized = names::normalizeAsciiName(input);
+            if (!normalized) {
+                return 11;
+            }
+            const auto repeated = names::normalizeAsciiName(*normalized);
+            Probe provider;
+            if (!repeated || *repeated != *normalized || !names::nameHash(*normalized, provider)) {
+                return 12;
+            }
+        }
+        const auto example = names::normalizeAsciiName("Fixture.Base.ETH");
+        if (!example || *example != "fixture.base.eth" ||
+            !rejects("Fixture.Base.ETH", crypto::Error::InvalidInput)) {
+            return 13;
+        }
+        for (unsigned value{}; value <= 255; ++value) {
+            const char character = static_cast<char>(value);
+            const std::string input(1, character);
+            const auto normalized = names::normalizeAsciiName(input);
+            const bool upper = value >= 65 && value <= 90;
+            const bool lower = value >= 97 && value <= 122;
+            const bool digit = value >= 48 && value <= 57;
+            if (upper || lower || digit) {
+                if (!normalized || normalized->size() != 1 ||
+                    normalized->front() != static_cast<char>(upper ? value + 32 : value)) {
+                    return 14;
+                }
+            } else if (normalized || normalized.error() != crypto::Error::InvalidInput) {
+                return 15;
+            }
+        }
+        for (const auto input : {"A..B", ".A", "A.", " A", "A ", "xn--abc", "A-B", "A_B"}) {
+            const auto rejected = names::normalizeAsciiName(input);
+            if (rejected || rejected.error() != crypto::Error::InvalidInput) {
+                return 16;
+            }
+        }
+        for (const auto& input : {std::string(64, 'A'), std::string(256, 'A')}) {
+            const auto rejected = names::normalizeAsciiName(input);
+            if (rejected || rejected.error() != crypto::Error::SizeLimit) {
+                return 17;
+            }
+        }
+        const std::string label(63, 'A');
+        const auto maximum =
+            names::normalizeAsciiName(label + "." + label + "." + label + "." + label);
+        return maximum && maximum->size() == names::maximumNameSize ? 0 : 18;
+    }
     if (scenario == "provider") {
         for (std::size_t index{1}; index <= 4; ++index) {
             Probe provider;

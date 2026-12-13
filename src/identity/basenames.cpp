@@ -47,6 +47,23 @@ auto validateName(std::string_view name) -> std::expected<void, crypto::Error>
 
 }
 
+auto normalizeAsciiName(std::string_view name) -> std::expected<std::string, crypto::Error>
+{
+    if (name.size() > maximumNameSize) {
+        return std::unexpected{crypto::Error::SizeLimit};
+    }
+    std::string normalized{name};
+    for (auto& character : normalized) {
+        if (character >= 'A' && character <= 'Z') {
+            character = static_cast<char>(character - 'A' + 'a');
+        }
+    }
+    if (const auto valid = validateName(normalized); !valid) {
+        return std::unexpected{valid.error()};
+    }
+    return normalized;
+}
+
 auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
     -> std::expected<core::Hash256, crypto::Error>
 {

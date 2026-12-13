@@ -2,6 +2,7 @@ module;
 
 #include <cstddef>
 #include <expected>
+#include <string>
 #include <string_view>
 
 export module onchain.identity.basenames;
@@ -16,6 +17,16 @@ inline constexpr std::size_t maximumNameSize{255};
 
 /** @brief SDK-local byte limit for one ASCII label. */
 inline constexpr std::size_t maximumLabelSize{63};
+
+/**
+ * @brief Explicitly lowercase the restricted ASCII alphanumeric name profile.
+ * @note ASCII A-Z map to a-z; digits and dots are unchanged. Empty input is
+ * the root. All other bytes, empty labels and excess length are rejected.
+ * No trimming, Unicode mapping, punycode conversion or full ENSIP-15 claim.
+ * Returns an owning canonical name; allocation failures may propagate.
+ */
+[[nodiscard]] auto normalizeAsciiName(std::string_view name)
+    -> std::expected<std::string, crypto::Error>;
 
 /**
  * @brief Derive an ENS namehash for a restricted canonical ASCII name.
