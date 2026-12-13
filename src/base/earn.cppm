@@ -4,6 +4,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -67,7 +68,10 @@ enum class Error {
     InvalidNetwork,
     InconsistentVault,
     DuplicateVault,
-    VaultMismatch
+    VaultMismatch,
+    WalletMismatch,
+    InvalidPolicy,
+    PeriodMismatch
 };
 
 using Failure = std::variant<Error, encoding::json::Error>;
@@ -128,6 +132,95 @@ struct VaultDetails final {
     std::uint16_t status,
     std::string_view body,
     const VaultPolicy& policy) -> std::expected<VaultDetails, Failure>;
+
+/** @brief Exact signed atomic amount, with independent optional USD valuation. */
+struct Amount final {
+    Token token;
+    bool negative;
+    core::UInt256 magnitude;
+    std::optional<std::string> usd;
+};
+
+/** @brief Reported wallet holdings, not guaranteed withdrawal proceeds. */
+struct Position final {
+    std::string vaultId;
+    core::Address wallet;
+    Token asset;
+    Token share;
+    core::UInt256 shares;
+    core::UInt256 assets;
+    std::optional<core::UInt256> assetsAfterFee;
+    std::optional<bool> rewardsAvailable;
+    std::optional<std::vector<Amount>> claimableRewards;
+};
+
+/** @brief One page only; absence of a row does not imply a zero balance. */
+struct Positions final {
+    std::vector<Position> positions;
+    std::optional<std::string> nextPageToken;
+};
+
+/** @brief Exact single-vault position; identity is selected independently. */
+[[nodiscard]] auto decodePosition(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    const VaultPolicy& vault) -> std::expected<Position, Failure>;
+
+/** @brief One bounded page; every row must match an independently supplied vault. */
+[[nodiscard]] auto decodePositions(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    std::span<const VaultPolicy> vaults) -> std::expected<Positions, Failure>;
+
+enum class Period {
+    Lifetime,
+    SevenDays,
+    ThirtyDays,
+    Custom
+};
+
+/** @brief Custom start is required; end may be omitted. UTC whole seconds only. */
+struct EarningsPolicy final {
+    core::Address wallet;
+    VaultPolicy vault;
+    Period period;
+    std::optional<std::string_view> start;
+    std::optional<std::string_view> end;
+};
+
+struct PeriodReturn final {
+    bool available;
+    std::string start;
+    std::string end;
+    std::optional<Amount> amount;
+};
+
+/** @brief Third-party reported earnings; missing or unavailable is not zero. */
+struct Earnings final {
+    std::string vaultId;
+    core::Address wallet;
+    Period period;
+    bool earningsAvailable;
+    std::optional<Amount> returnToDate;
+    std::optional<PeriodReturn> periodReturn;
+    std::optional<std::vector<Amount>> claimableRewards;
+    std::optional<Amount> currentValue;
+    std::optional<std::string> fetchedAt;
+};
+
+/**
+ * @brief Decode reported earnings with exact signed quantities and period correlation.
+ * @note All observations are untrusted; no network, freshness, completeness of
+ * catalog pages, token approval, reward claim, or financial execution is implied.
+ * Reward token identities are reported metadata, not independently approved assets.
+ * Policy views are borrowed for the call; outputs own their data.
+ */
+[[nodiscard]] auto decodeEarnings(
+    std::uint16_t status,
+    std::string_view body,
+    const EarningsPolicy& policy) -> std::expected<Earnings, Failure>;
 
 /**
  * @brief Decode the restricted Base mainnet vault discovery projection.

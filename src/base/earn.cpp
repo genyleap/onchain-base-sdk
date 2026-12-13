@@ -8,6 +8,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -307,6 +308,320 @@ bool optionalMetrics(const json::Node& node, std::optional<Metrics>& result)
     return true;
 }
 
+bool validPolicy(const core::Address& wallet, const VaultPolicy& vault)
+{
+    constexpr core::Address zero{core::Address::Bytes{}};
+    return wallet != zero && validId(vault.id) && vault.vault != zero && vault.asset != zero &&
+           vault.share != zero && vault.asset != vault.share &&
+           (vault.provider == Provider::Upshift ||
+            (vault.provider == Provider::Morpho && vault.vault == vault.share));
+}
+
+auto identity(const json::Node& node, const core::Address& wallet, std::string_view id)
+    -> std::expected<void, Error>
+{
+    const auto address = addressOf(node, "address");
+    const auto* vault = fieldOf(node, "vaultId", json::Kind::String);
+    const auto* network = fieldOf(node, "network", json::Kind::String);
+    if (!address || !vault || !validId(vault->text) || !network) {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    if (network->text != "base") {
+        return std::unexpected{Error::InvalidNetwork};
+    }
+    if (*address != wallet) {
+        return std::unexpected{Error::WalletMismatch};
+    }
+    if (vault->text != id) {
+        return std::unexpected{Error::VaultMismatch};
+    }
+    return {};
+}
+
+auto amountOf(const json::Node& node, bool signedAmount) -> std::optional<Amount>
+{
+    const auto token = tokenOf(node, "token");
+    const auto* value = fieldOf(node, "amount", json::Kind::String);
+    if (!token || !value) {
+        return {};
+    }
+    auto text = std::string_view{value->text};
+    const bool negative = text.starts_with('-');
+    if (negative) {
+        text.remove_prefix(1);
+    }
+    const auto magnitude = core::UInt256::fromDecimal(text);
+    if (!magnitude || (negative && (!signedAmount || *magnitude == core::UInt256{}))) {
+        return {};
+    }
+    Amount result{*token, negative, *magnitude, {}};
+    if (const auto* usd = json::field(node, "amountUsd")) {
+        auto decimal = std::string_view{usd->text};
+        const bool minus = decimal.starts_with('-');
+        if (minus) {
+            decimal.remove_prefix(1);
+        }
+        if (usd->kind != json::Kind::String || (minus && !signedAmount) || !decimalUsd(decimal)) {
+            return {};
+        }
+        result.usd = usd->text;
+    }
+    return result;
+}
+
+bool optionalRewards(const json::Node& node, std::optional<std::vector<Amount>>& result)
+{
+    const auto* value = json::field(node, "claimableRewards");
+    if (!value) {
+        return true;
+    }
+    if (value->kind != json::Kind::Array || value->children.size() > 128) {
+        return false;
+    }
+    result.emplace();
+    for (const auto& entry : value->children) {
+        const auto amount = amountOf(entry, false);
+        if (!amount) {
+            return false;
+        }
+        result->push_back(*amount);
+    }
+    return true;
+}
+
+bool assetAmount(
+    const json::Node& node,
+    std::string_view key,
+    const VaultPolicy& vault,
+    bool signedAmount,
+    std::optional<Amount>& result)
+{
+    const auto* value = json::field(node, key);
+    if (!value) {
+        return true;
+    }
+    auto amount = amountOf(*value, signedAmount);
+    if (!amount || amount->token.address != vault.asset ||
+        amount->token.decimals != vault.assetDecimals) {
+        return false;
+    }
+    result = std::move(*amount);
+    return true;
+}
+
+auto positionOf(const json::Node& node, const core::Address& wallet, const VaultPolicy& vault)
+    -> std::expected<Position, Error>
+{
+    if (const auto checked = identity(node, wallet, vault.id); !checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto asset = tokenOf(node, "asset");
+    const auto share = tokenOf(node, "share");
+    if (!asset || !share) {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    if (asset->address != vault.asset || share->address != vault.share ||
+        asset->decimals != vault.assetDecimals || share->decimals != vault.shareDecimals) {
+        return std::unexpected{Error::VaultMismatch};
+    }
+    std::optional<core::UInt256> shares, assets, net;
+    if (!optionalAmount(node, "shares", shares) || !shares ||
+        !optionalAmount(node, "assets", assets) || !assets ||
+        !optionalAmount(node, "assetsAfterFee", net)) {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    if (net && (vault.provider != Provider::Upshift || !assets->checkedSubtract(*net))) {
+        return std::unexpected{Error::InconsistentVault};
+    }
+    Position result{std::string{vault.id}, wallet, *asset, *share, *shares, *assets, net, {}, {}};
+    if (!optionalFlag(node, "rewardsAvailable", result.rewardsAvailable) ||
+        !optionalRewards(node, result.claimableRewards)) {
+        return std::unexpected{Error::InvalidSchema};
+    }
+    if (result.rewardsAvailable && *result.rewardsAvailable) {
+        if (vault.provider != Provider::Morpho) {
+            return std::unexpected{Error::InconsistentVault};
+        }
+        if (!result.claimableRewards) {
+            result.claimableRewards.emplace();
+        }
+    } else if (result.claimableRewards && !result.claimableRewards->empty()) {
+        return std::unexpected{Error::InconsistentVault};
+    } else {
+        result.claimableRewards.reset();
+    }
+    return result;
+}
+
+auto response(std::uint16_t status, std::string_view body) -> std::expected<json::Node, Failure>
+{
+    if (status != 200) {
+        return std::unexpected{Failure{Error::UnsupportedStatus}};
+    }
+    if (body.size() > maximumCatalogSize) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    auto root = json::parse(body);
+    if (!root) {
+        return std::unexpected{Failure{root.error()}};
+    }
+    return std::move(*root);
+}
+
+auto periodName(Period period) -> std::string_view
+{
+    switch (period) {
+    case Period::Lifetime:
+        return "lifetime";
+    case Period::SevenDays:
+        return "7d";
+    case Period::ThirtyDays:
+        return "30d";
+    case Period::Custom:
+        return "custom";
+    }
+    return {};
+}
+
+}
+
+auto decodePosition(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    const VaultPolicy& vault) -> std::expected<Position, Failure>
+{
+    if (!validPolicy(wallet, vault)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    auto result = positionOf(*root, wallet, vault);
+    if (!result) {
+        return std::unexpected{Failure{result.error()}};
+    }
+    return std::move(*result);
+}
+
+auto decodePositions(
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    std::span<const VaultPolicy> vaults) -> std::expected<Positions, Failure>
+{
+    if (wallet == core::Address{core::Address::Bytes{}} || vaults.size() > 128) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    for (std::size_t i{}; i < vaults.size(); ++i) {
+        if (!validPolicy(wallet, vaults[i]) ||
+            std::ranges::any_of(vaults.first(i), [&](const VaultPolicy& prior) {
+                return prior.id == vaults[i].id;
+            })) {
+            return std::unexpected{Failure{Error::InvalidPolicy}};
+        }
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    const auto* rows = fieldOf(*root, "positions", json::Kind::Array);
+    if (!rows) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (rows->children.size() > 128) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    Positions result{};
+    if (const auto* next = json::field(*root, "nextPageToken")) {
+        if (next->kind != json::Kind::String ||
+            (!next->text.empty() && !printable(next->text, 1024))) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        result.nextPageToken = next->text;
+    }
+    for (const auto& row : rows->children) {
+        const auto* id = fieldOf(row, "vaultId", json::Kind::String);
+        if (!id || !validId(id->text)) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        const auto vault = std::ranges::find_if(vaults, [&](const VaultPolicy& candidate) {
+            return candidate.id == id->text;
+        });
+        if (vault == vaults.end()) {
+            return std::unexpected{Failure{Error::VaultMismatch}};
+        }
+        if (std::ranges::any_of(result.positions, [&](const Position& prior) {
+                return prior.vaultId == id->text;
+            })) {
+            return std::unexpected{Failure{Error::DuplicateVault}};
+        }
+        auto position = positionOf(row, wallet, *vault);
+        if (!position) {
+            return std::unexpected{Failure{position.error()}};
+        }
+        result.positions.push_back(std::move(*position));
+    }
+    return result;
+}
+
+auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsPolicy& policy)
+    -> std::expected<Earnings, Failure>
+{
+    const auto period = periodName(policy.period);
+    if (!validPolicy(policy.wallet, policy.vault) || period.empty() ||
+        (policy.period == Period::Custom
+             ? (!policy.start || !utcSecond(*policy.start) ||
+                (policy.end && (!utcSecond(*policy.end) || *policy.end <= *policy.start)))
+             : (policy.start.has_value() || policy.end.has_value()))) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    if (const auto checked = identity(*root, policy.wallet, policy.vault.id); !checked) {
+        return std::unexpected{Failure{checked.error()}};
+    }
+    const auto* reported = fieldOf(*root, "period", json::Kind::String);
+    std::optional<bool> available;
+    if (!reported || !optionalFlag(*root, "earningsAvailable", available) || !available) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (reported->text != period) {
+        return std::unexpected{Failure{Error::PeriodMismatch}};
+    }
+    Earnings result{
+        std::string{policy.vault.id}, policy.wallet, policy.period, *available, {}, {}, {}, {}, {}};
+    if (!assetAmount(*root, "returnToDate", policy.vault, true, result.returnToDate) ||
+        !assetAmount(*root, "currentValue", policy.vault, false, result.currentValue) ||
+        !optionalRewards(*root, result.claimableRewards) ||
+        !optionalTime(*root, "fetchedAt", result.fetchedAt) ||
+        (!*available && result.returnToDate)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (const auto* window = json::field(*root, "periodReturn")) {
+        std::optional<bool> ready;
+        const auto* start = fieldOf(*window, "start", json::Kind::String);
+        const auto* end = fieldOf(*window, "end", json::Kind::String);
+        if (policy.period == Period::Lifetime || !start || !end || !utcSecond(start->text) ||
+            !utcSecond(end->text) || start->text >= end->text ||
+            !optionalFlag(*window, "available", ready) || !ready) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if ((policy.start && *policy.start != start->text) ||
+            (policy.end && *policy.end != end->text)) {
+            return std::unexpected{Failure{Error::PeriodMismatch}};
+        }
+        PeriodReturn value{*ready, start->text, end->text, {}};
+        if (!assetAmount(*window, "amount", policy.vault, true, value.amount) ||
+            (*ready != value.amount.has_value()) || (!*available && *ready)) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        result.periodReturn = std::move(value);
+    }
+    return result;
 }
 
 auto decodeVault(std::uint16_t status, std::string_view body, const VaultPolicy& policy)

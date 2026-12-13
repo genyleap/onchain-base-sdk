@@ -1,4 +1,6 @@
+#include <array>
 #include <cstdint>
+#include <span>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -171,8 +173,171 @@ int metrics()
                : 17;
 }
 
+constexpr std::string_view positionRow{
+    R"({"vaultId":"11111111-2222-4333-8444-555555555555","address":"0x0000000000000000000000000000000000000033","network":"base","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"shares":"0","assets":"0"})"};
+
+constexpr std::string_view earningsRow{
+    R"({"vaultId":"11111111-2222-4333-8444-555555555555","address":"0x0000000000000000000000000000000000000033","network":"base","period":"7d","earningsAvailable":false,"claimableRewards":[],"periodReturn":{"available":false,"start":"2026-11-27T19:00:00Z","end":"2026-12-04T19:00:00Z"},"currentValue":{"token":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"amount":"0"}})"};
+
+constexpr std::string_view amount{
+    R"({"token":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"amount":"-12","amountUsd":"-0.000012"})"};
+
+auto replace(std::string_view input, std::string_view before, std::string_view after) -> std::string
+{
+    std::string result{input};
+    result.replace(result.find(before), before.size(), after);
+    return result;
+}
+
+auto wallet() -> onchain::core::Address
+{
+    return onchain::core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+}
+
+int positions()
+{
+    const auto expected = policy();
+    const auto owner = wallet();
+    const auto zero = earn::decodePosition(200, positionRow, owner, expected);
+    if (!zero || zero->shares.toDecimal() != "0" || zero->assets.toDecimal() != "0" ||
+        zero->assetsAfterFee || zero->rewardsAvailable || zero->claimableRewards) {
+        return 20;
+    }
+    const auto complete = earn::decodePosition(
+        200, append(positionRow, R"("rewardsAvailable":true)"), owner, expected);
+    if (!complete || !complete->rewardsAvailable || !*complete->rewardsAvailable ||
+        !complete->claimableRewards || !complete->claimableRewards->empty()) {
+        return 21;
+    }
+    const auto unavailable = earn::decodePosition(
+        200,
+        append(positionRow, R"("rewardsAvailable":false,"claimableRewards":[])"),
+        owner,
+        expected);
+    if (!unavailable || !unavailable->rewardsAvailable || *unavailable->rewardsAvailable ||
+        unavailable->claimableRewards) {
+        return 22;
+    }
+    auto queued = expected;
+    queued.provider = earn::Provider::Upshift;
+    const auto positive = replace(positionRow, R"("assets":"0")", R"("assets":"12")");
+    const auto net =
+        earn::decodePosition(200, append(positive, R"("assetsAfterFee":"11")"), owner, queued);
+    if (!net || !net->assetsAfterFee || net->assetsAfterFee->toDecimal() != "11") {
+        return 23;
+    }
+    const auto invalidNet =
+        earn::decodePosition(200, append(positive, R"("assetsAfterFee":"13")"), owner, queued);
+    const auto morphoNet =
+        earn::decodePosition(200, append(positive, R"("assetsAfterFee":"11")"), owner, expected);
+    const auto wrong = earn::decodePosition(200, positionRow, expected.asset, expected);
+    const auto invalidToken = earn::decodePosition(
+        200, replace(positionRow, R"("decimals":18)", R"("decimals":6)"), owner, expected);
+    const auto malformed = earn::decodePosition(
+        200, replace(positionRow, R"("shares":"0")", R"("shares":"-1")"), owner, expected);
+    if (invalidNet || invalidNet.error() != earn::Failure{earn::Error::InconsistentVault} ||
+        morphoNet || morphoNet.error() != earn::Failure{earn::Error::InconsistentVault} || wrong ||
+        wrong.error() != earn::Failure{earn::Error::WalletMismatch} || invalidToken ||
+        invalidToken.error() != earn::Failure{earn::Error::VaultMismatch} || malformed ||
+        malformed.error() != earn::Failure{earn::Error::InvalidSchema}) {
+        return 24;
+    }
+    const std::array allowed{expected};
+    const auto page = earn::decodePositions(
+        200,
+        R"({"positions":[)" + std::string{positionRow} + R"(],"nextPageToken":"next"})",
+        owner,
+        allowed);
+    const auto absent = earn::decodePositions(200, R"({"positions":[]})", owner, allowed);
+    const auto duplicate = earn::decodePositions(
+        200,
+        R"({"positions":[)" + std::string{positionRow} + "," + std::string{positionRow} + "]}",
+        owner,
+        allowed);
+    const auto unknown = earn::decodePositions(
+        200, R"({"positions":[)" + std::string{positionRow} + "]}", owner, {});
+    const std::array repeated{expected, expected};
+    const auto invalidPolicy = earn::decodePositions(200, R"({"positions":[]})", owner, repeated);
+    return page && page->positions.size() == 1 && page->nextPageToken &&
+                   *page->nextPageToken == "next" && absent && absent->positions.empty() &&
+                   !duplicate && duplicate.error() == earn::Failure{earn::Error::DuplicateVault} &&
+                   !unknown && unknown.error() == earn::Failure{earn::Error::VaultMismatch} &&
+                   !invalidPolicy &&
+                   invalidPolicy.error() == earn::Failure{earn::Error::InvalidPolicy}
+               ? 0
+               : 25;
+}
+
+int earnings()
+{
+    const earn::EarningsPolicy expected{wallet(), policy(), earn::Period::SevenDays, {}, {}};
+    const auto absent = earn::decodeEarnings(200, earningsRow, expected);
+    if (!absent || absent->earningsAvailable || absent->returnToDate || !absent->periodReturn ||
+        absent->periodReturn->available || absent->periodReturn->amount || !absent->currentValue ||
+        absent->currentValue->magnitude.toDecimal() != "0" || !absent->claimableRewards ||
+        !absent->claimableRewards->empty()) {
+        return 26;
+    }
+    auto positive =
+        replace(earningsRow, R"("earningsAvailable":false)", R"("earningsAvailable":true)");
+    positive = replace(
+        positive, R"("available":false)", R"("available":true,"amount":)" + std::string{amount});
+    positive = append(
+        positive,
+        R"("returnToDate":)" + std::string{amount} + R"(,"fetchedAt":"2026-12-04T19:00:00Z")");
+    const auto signedReturn = earn::decodeEarnings(200, positive, expected);
+    if (!signedReturn || !signedReturn->returnToDate || !signedReturn->returnToDate->negative ||
+        signedReturn->returnToDate->magnitude.toDecimal() != "12" ||
+        !signedReturn->returnToDate->usd || *signedReturn->returnToDate->usd != "-0.000012" ||
+        !signedReturn->periodReturn || !signedReturn->periodReturn->amount ||
+        !signedReturn->periodReturn->amount->negative || !signedReturn->fetchedAt) {
+        return 27;
+    }
+    for (const auto invalid :
+         {"-0",
+          "-01",
+          "-1.0",
+          "-1e3",
+          "+12",
+          "-115792089237316195423570985008687907853269984665640564039457584007913129639936"}) {
+        const auto result = earn::decodeEarnings(200, replace(positive, "-12", invalid), expected);
+        if (result || result.error() != earn::Failure{earn::Error::InvalidSchema}) {
+            return 28;
+        }
+    }
+    const auto wrong = earn::decodeEarnings(200, replace(earningsRow, "7d", "30d"), expected);
+    const auto invalidDate =
+        earn::decodeEarnings(200, replace(earningsRow, "2026-11-27", "2026-02-29"), expected);
+    const auto contradiction = earn::decodeEarnings(
+        200, append(earningsRow, R"("returnToDate":)" + std::string{amount}), expected);
+    auto custom = expected;
+    custom.period = earn::Period::Custom;
+    custom.start = "2026-11-27T19:00:00Z";
+    custom.end = "2026-12-04T19:00:00Z";
+    const auto customBody = replace(earningsRow, "7d", "custom");
+    const auto accepted = earn::decodeEarnings(200, customBody, custom);
+    custom.start = "2026-11-28T19:00:00Z";
+    const auto mismatch = earn::decodeEarnings(200, customBody, custom);
+    custom.start.reset();
+    const auto missing = earn::decodeEarnings(200, customBody, custom);
+    return !wrong && wrong.error() == earn::Failure{earn::Error::PeriodMismatch} && !invalidDate &&
+                   invalidDate.error() == earn::Failure{earn::Error::InvalidSchema} &&
+                   !contradiction &&
+                   contradiction.error() == earn::Failure{earn::Error::InvalidSchema} && accepted &&
+                   !mismatch && mismatch.error() == earn::Failure{earn::Error::PeriodMismatch} &&
+                   !missing && missing.error() == earn::Failure{earn::Error::InvalidPolicy}
+               ? 0
+               : 29;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "positions") {
+        return positions();
+    }
+    if (scenario == "earnings") {
+        return earnings();
+    }
     if (scenario == "details") {
         return details();
     }
