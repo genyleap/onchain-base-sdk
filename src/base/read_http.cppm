@@ -77,6 +77,14 @@ using DetailedEarnCompletion = std::move_only_function<void(DetailedEarnResult) 
 
 using DetailedCatalogCompletion = std::move_only_function<void(DetailedCatalogResult) noexcept>;
 
+using PositionResult = std::expected<earn::PositionReadResult, EarnFailure>;
+
+using PositionCompletion = std::move_only_function<void(PositionResult) noexcept>;
+
+using DetailedPositionResult = std::expected<earn::PositionReadResult, DetailedEarnFailure>;
+
+using DetailedPositionCompletion = std::move_only_function<void(DetailedPositionResult) noexcept>;
+
 /**
  * @brief Submit one owning read plan to a caller-configured fixed-origin adapter.
  * @note configuredOrigin is the caller's declaration of adapter configuration,
@@ -151,5 +159,23 @@ using DetailedCatalogCompletion = std::move_only_function<void(DetailedCatalogRe
     transport::Options options,
     transport::Clock::time_point now,
     DetailedCatalogCompletion completion) -> std::expected<void, StartFailure>;
+
+/** @brief Enriched position observation with the existing owning GET contract. */
+[[nodiscard]] auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::PositionReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    PositionCompletion completion) -> std::expected<void, StartFailure>;
+
+/** @brief Enriched position observation with opt-in typed service rejections. */
+[[nodiscard]] auto submitDetailed(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::PositionReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    DetailedPositionCompletion completion) -> std::expected<void, StartFailure>;
 
 }

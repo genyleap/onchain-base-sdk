@@ -3,6 +3,7 @@
 #include <expected>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -434,6 +435,63 @@ int detailedErrors(const std::filesystem::path& certificate)
     return success && *success && (**success).vaults.empty() ? 0 : 25;
 }
 
+int positions(const std::filesystem::path& certificate)
+{
+    namespace core = onchain::core;
+    const auto address = [](std::string_view hex) {
+        return core::Address::fromHex(hex).value();
+    };
+    const auto wallet = address("0x0000000000000000000000000000000000000033");
+    std::string id{"11111111-2222-4333-8444-555555555555"};
+    const auto share = address("0x0000000000000000000000000000000000000022");
+    const earn::VaultPolicy policy{
+        id,
+        earn::Provider::Upshift,
+        share,
+        address("0x0000000000000000000000000000000000000011"),
+        share,
+        6,
+        18};
+    const auto plan = earn::PositionReadRequest::position(wallet, policy);
+    const auto page = earn::PositionReadRequest::positions(wallet, std::span{&policy, 1});
+    id.clear();
+    if (!plan || !page) {
+        return 43;
+    }
+    constexpr std::string_view body{
+        R"({"vaultId":"11111111-2222-4333-8444-555555555555","address":"0x0000000000000000000000000000000000000033","network":"base","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"shares":"5","assets":"12","assetsAfterFee":"11"})"};
+    const auto single =
+        exchange<bridge::PositionResult>(*plan, response("200 OK", jsonHeader, body), certificate);
+    const auto* position =
+        single && *single ? std::get_if<earn::PositionObservation>(&**single) : nullptr;
+    if (!position || !position->grossNetDifference ||
+        position->grossNetDifference->toDecimal() != "1") {
+        return 44;
+    }
+    const auto list = exchange<bridge::DetailedPositionResult, true>(
+        *page, response("200 OK", jsonHeader, R"({"positions":[]})"), certificate);
+    const auto* observation =
+        list && *list ? std::get_if<earn::PositionsObservation>(&**list) : nullptr;
+    if (!observation || observation->missingVaultIds.size() != 1 ||
+        observation->missingVaultIds.front() != "11111111-2222-4333-8444-555555555555" ||
+        observation->nextPageToken) {
+        return 45;
+    }
+    const auto denied = exchange<bridge::DetailedPositionResult, true>(
+        *page,
+        response(
+            "403 Forbidden",
+            jsonHeader,
+            R"({"errorType":"fixture","errorMessage":"Denied","correlationId":"tls-position"})"),
+        certificate);
+    const auto* error =
+        denied && !*denied ? std::get_if<earn::ServiceError>(&denied->error()) : nullptr;
+    return error && error->status == earn::ServiceErrorStatus::Forbidden &&
+                   error->correlationId == "tls-position"
+               ? 0
+               : 46;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -443,6 +501,9 @@ int main(int argc, char** argv)
     }
     const std::string_view name{argv[1]};
     const std::filesystem::path certificate{argv[2]};
+    if (name == "positions") {
+        return positions(certificate);
+    }
     if (name == "detailed-errors") {
         return detailedErrors(certificate);
     }

@@ -67,4 +67,21 @@ export namespace onchain::base::read_https {
     read_http::DetailedCatalogCompletion completion)
     -> std::expected<void, read_http::StartFailure>;
 
+/** @brief Origin-bound enriched Earn position read. */
+[[nodiscard]] auto submit(
+    transport::HttpsHttpTransport& adapter,
+    earn::PositionReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::PositionCompletion completion) -> std::expected<void, read_http::StartFailure>;
+
+/** @brief Origin-bound enriched position read with typed service diagnostics. */
+[[nodiscard]] auto submitDetailed(
+    transport::HttpsHttpTransport& adapter,
+    earn::PositionReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::DetailedPositionCompletion completion)
+    -> std::expected<void, read_http::StartFailure>;
+
 }

@@ -1330,4 +1330,57 @@ auto ReadRequest::correlate(std::uint16_t status, std::string_view body) const
     return std::unexpected{Failure{Error::InvalidPolicy}};
 }
 
+PositionReadRequest::PositionReadRequest(ReadRequest request) : m_request(std::move(request))
+{
+}
+
+auto PositionReadRequest::position(const core::Address& wallet, const VaultPolicy& vault)
+    -> std::expected<PositionReadRequest, Failure>
+{
+    auto request = ReadRequest::position(wallet, vault);
+    if (!request) {
+        return std::unexpected{request.error()};
+    }
+    return PositionReadRequest{std::move(*request)};
+}
+
+auto PositionReadRequest::positions(
+    const core::Address& wallet,
+    std::span<const VaultPolicy> vaults) -> std::expected<PositionReadRequest, Failure>
+{
+    auto request = ReadRequest::positions(wallet, vaults);
+    if (!request) {
+        return std::unexpected{request.error()};
+    }
+    return PositionReadRequest{std::move(*request)};
+}
+
+auto PositionReadRequest::target() const& noexcept -> std::string_view
+{
+    return m_request.target();
+}
+
+auto PositionReadRequest::correlate(std::uint16_t status, std::string_view body) const
+    -> std::expected<PositionReadResult, Failure>
+{
+    if (m_request.m_kind == ReadRequest::Kind::Position) {
+        auto decoded = decodePositionObservation(
+            status, body, *m_request.m_wallet, m_request.m_vaults.front().view());
+        if (!decoded) {
+            return std::unexpected{decoded.error()};
+        }
+        return PositionReadResult{std::move(*decoded)};
+    }
+    std::vector<VaultPolicy> views;
+    views.reserve(m_request.m_vaults.size());
+    for (const auto& vault : m_request.m_vaults) {
+        views.push_back(vault.view());
+    }
+    auto decoded = decodePositionsObservation(status, body, *m_request.m_wallet, views);
+    if (!decoded) {
+        return std::unexpected{decoded.error()};
+    }
+    return PositionReadResult{std::move(*decoded)};
+}
+
 }

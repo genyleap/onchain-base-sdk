@@ -512,6 +512,94 @@ int detailedErrors()
                : 42;
 }
 
+int positions()
+{
+    namespace core = onchain::core;
+    const auto address = [](std::string_view hex) {
+        return core::Address::fromHex(hex).value();
+    };
+    const auto wallet = address("0x0000000000000000000000000000000000000033");
+    std::string id{"11111111-2222-4333-8444-555555555555"};
+    const auto share = address("0x0000000000000000000000000000000000000022");
+    const earn::VaultPolicy policy{
+        id,
+        earn::Provider::Upshift,
+        share,
+        address("0x0000000000000000000000000000000000000011"),
+        share,
+        6,
+        18};
+    const auto plan = earn::PositionReadRequest::position(wallet, policy);
+    const auto page = earn::PositionReadRequest::positions(wallet, std::span{&policy, 1});
+    id.clear();
+    if (!plan || !page) {
+        return 43;
+    }
+    constexpr std::string_view body{
+        R"({"vaultId":"11111111-2222-4333-8444-555555555555","address":"0x0000000000000000000000000000000000000033","network":"base","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"shares":"5","assets":"12","assetsAfterFee":"11"})"};
+    Adapter adapter;
+    unsigned calls{};
+    std::optional<bridge::PositionResult> result;
+    const auto receive = [&](bridge::PositionResult value) noexcept {
+        ++calls;
+        result.emplace(std::move(value));
+    };
+    if (bridge::submit(adapter, stocks::ReadRequest::origin, *plan, options(), now, receive) ||
+        adapter.submissions != 0 || calls != 0) {
+        return 44;
+    }
+    if (!bridge::submit(adapter, plan->origin, *plan, options(), now, receive) ||
+        !adapter.pending ||
+        adapter.pending->target() !=
+            "/earn/v1/lend/vaults/11111111-2222-4333-8444-555555555555/positions/0x0000000000000000000000000000000000000033" ||
+        !adapter.pending->body().empty() || calls != 0) {
+        return 45;
+    }
+    adapter.finish(http::acceptReply(*adapter.pending, 200, jsonHeaders, body, now));
+    const auto* single =
+        result && *result ? std::get_if<earn::PositionObservation>(&**result) : nullptr;
+    if (!single || !single->grossNetDifference || single->grossNetDifference->toDecimal() != "1" ||
+        calls != 1) {
+        return 46;
+    }
+    std::optional<bridge::DetailedPositionResult> detailed;
+    const auto receiveDetailed = [&](bridge::DetailedPositionResult value) noexcept {
+        ++calls;
+        detailed.emplace(std::move(value));
+    };
+    if (!bridge::submitDetailed(adapter, page->origin, *page, options(), now, receiveDetailed) ||
+        !adapter.pending ||
+        adapter.pending->target() !=
+            "/earn/v1/lend/positions?address=0x0000000000000000000000000000000000000033") {
+        return 47;
+    }
+    adapter.finish(http::acceptReply(
+        *adapter.pending, 200, jsonHeaders, R"({"positions":[],"nextPageToken":"next"})", now));
+    const auto* list =
+        detailed && *detailed ? std::get_if<earn::PositionsObservation>(&**detailed) : nullptr;
+    if (!list || !list->positions.empty() || list->missingVaultIds.size() != 1 ||
+        list->missingVaultIds.front() != "11111111-2222-4333-8444-555555555555" ||
+        list->nextPageToken != "next" || calls != 2) {
+        return 48;
+    }
+    if (!bridge::submitDetailed(adapter, page->origin, *page, options(), now, receiveDetailed)) {
+        return 49;
+    }
+    adapter.finish(http::acceptReply(
+        *adapter.pending,
+        403,
+        jsonHeaders,
+        R"({"errorType":"fixture","errorMessage":"Denied","correlationId":"position-test"})",
+        now));
+    const auto* error =
+        detailed && !*detailed ? std::get_if<earn::ServiceError>(&detailed->error()) : nullptr;
+    return error && error->status == earn::ServiceErrorStatus::Forbidden &&
+                   error->correlationId == "position-test" && calls == 3 &&
+                   adapter.submissions == 3 && !adapter.pending
+               ? 0
+               : 50;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -520,6 +608,9 @@ int main(int argc, char** argv)
         return 13;
     }
     const std::string_view scenario{argv[1]};
+    if (scenario == "positions") {
+        return positions();
+    }
     if (scenario == "detailed-errors") {
         return detailedErrors();
     }

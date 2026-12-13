@@ -311,4 +311,40 @@ auto submitDetailed(
         earn::maximumCatalogSize);
 }
 
+auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::PositionReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    PositionCompletion completion) -> std::expected<void, StartFailure>
+{
+    return submitRead<PositionResult, earn::Failure>(
+        adapter,
+        configuredOrigin,
+        std::move(plan),
+        options,
+        now,
+        std::move(completion),
+        earn::maximumCatalogSize);
+}
+
+auto submitDetailed(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::PositionReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    DetailedPositionCompletion completion) -> std::expected<void, StartFailure>
+{
+    return submitRead<DetailedPositionResult, earn::Failure, true>(
+        adapter,
+        configuredOrigin,
+        std::move(plan),
+        options,
+        now,
+        std::move(completion),
+        earn::maximumCatalogSize);
+}
+
 }

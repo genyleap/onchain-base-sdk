@@ -439,6 +439,8 @@ struct CatalogReadRequest final {
 using ReadResult =
     std::variant<Catalog, VaultObservation, Positions, Position, Earnings, Redemption>;
 
+class PositionReadRequest;
+
 /**
  * @brief Owning passive GET plan for the fixed Base HTTPS origin.
  * @note No credentials, network dispatch, pagination traversal or financial effects.
@@ -471,6 +473,8 @@ public:
         -> std::expected<ReadResult, Failure>;
 
 private:
+    friend class PositionReadRequest;
+
     enum class Kind {
         Catalog,
         Vault,
@@ -503,6 +507,39 @@ private:
     std::optional<std::string> m_start;
     std::optional<std::string> m_end;
     std::string m_claimDate;
+};
+
+/** @brief Opt-in enriched observation, independent of the legacy ReadResult. */
+using PositionReadResult = std::variant<PositionObservation, PositionsObservation>;
+
+/**
+ * @brief Owning GET plan restricted to the two existing Earn position routes.
+ * @note Copies independent wallet/vault policy; no borrowed input retained.
+ * Same origin, validation and sensitive-target rules as ReadRequest. No I/O,
+ * pagination or financial effects. Moved-from plans are only for assignment
+ * or destruction. Allocation may throw.
+ */
+class PositionReadRequest final {
+public:
+    static constexpr std::string_view origin{ReadRequest::origin};
+
+    [[nodiscard]] static auto position(const core::Address& wallet, const VaultPolicy& vault)
+        -> std::expected<PositionReadRequest, Failure>;
+    [[nodiscard]] static auto positions(
+        const core::Address& wallet,
+        std::span<const VaultPolicy> vaults) -> std::expected<PositionReadRequest, Failure>;
+
+    /** @brief Borrow target until assignment, move or destruction. */
+    [[nodiscard]] auto target() const& noexcept -> std::string_view;
+    auto target() const&& -> std::string_view = delete;
+
+    /** @brief Decode associated reply synchronously; result owns all data. */
+    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view body) const
+        -> std::expected<PositionReadResult, Failure>;
+
+private:
+    explicit PositionReadRequest(ReadRequest request);
+    ReadRequest m_request;
 };
 
 }
