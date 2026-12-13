@@ -74,11 +74,7 @@ auto callParams(const evm::contract::Call& call, const Block& block) -> std::str
     return params;
 }
 
-enum class ConfirmationProfile {
-    Alphanumeric,
-    ExtendedAscii
-};
-
+template <typename ForwardHash>
 auto correlatePrimaryName(
     evm::contract::Target registry,
     const core::Address& account,
@@ -88,7 +84,7 @@ auto correlatePrimaryName(
     const Observation& forwardRegistry,
     const Observation& forwardAddress,
     const crypto::KeccakProvider& provider,
-    ConfirmationProfile profile) -> std::expected<PrimaryName, ConfirmationFailure>
+    ForwardHash hashForward) -> std::expected<PrimaryName, ConfirmationFailure>
 {
     using Failure = ConfirmationFailure;
     if (account == core::Address{core::Address::Bytes{}}) {
@@ -147,9 +143,7 @@ auto correlatePrimaryName(
     if (!name->name || name->name->empty()) {
         return std::unexpected{Failure{ConfirmationError::MissingName}};
     }
-    const auto forward = profile == ConfirmationProfile::ExtendedAscii
-                             ? basenames::nameHashExtendedAscii(*name->name, provider)
-                             : basenames::nameHash(*name->name, provider);
+    const auto forward = hashForward(*name->name);
     if (!forward) {
         return std::unexpected{Failure{forward.error()}};
     }
@@ -195,7 +189,9 @@ auto confirmPrimaryName(
         forwardRegistry,
         forwardAddress,
         provider,
-        ConfirmationProfile::Alphanumeric);
+        [&provider](std::string_view name) {
+            return basenames::nameHash(name, provider);
+        });
 }
 
 auto confirmPrimaryNameExtendedAscii(
@@ -217,7 +213,34 @@ auto confirmPrimaryNameExtendedAscii(
         forwardRegistry,
         forwardAddress,
         provider,
-        ConfirmationProfile::ExtendedAscii);
+        [&provider](std::string_view name) {
+            return basenames::nameHashExtendedAscii(name, provider);
+        });
+}
+
+auto confirmPrimaryNameNormalizedUtf8(
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const Observation& reverseRegistry,
+    const Observation& reverseName,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const basenames::NameNormalizer& normalizer,
+    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+{
+    return correlatePrimaryName(
+        registry,
+        account,
+        block,
+        reverseRegistry,
+        reverseName,
+        forwardRegistry,
+        forwardAddress,
+        provider,
+        [&normalizer, &provider](std::string_view name) {
+            return basenames::nameHashNormalizedUtf8(name, normalizer, provider);
+        });
 }
 
 ReadSession::ReadSession(

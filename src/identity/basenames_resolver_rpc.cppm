@@ -12,6 +12,7 @@ export module onchain.identity.basenames.resolver.rpc;
 
 import onchain.core;
 import onchain.crypto;
+import onchain.identity.basenames;
 import onchain.evm.contract;
 import onchain.identity.basenames.resolver;
 import onchain.rpc.client;
@@ -116,6 +117,26 @@ struct PrimaryName final {
     const Observation& reverseName,
     const Observation& forwardRegistry,
     const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
+
+/**
+ * @brief Correlate the same native observations using a caller-selected ENS normalizer.
+ * @note Require the reverse record to already be byte-identical to its normalized
+ * UTF-8 form. Preserve all exact chain, block, target, calldata and account checks.
+ * Both providers and observation provenance are trusted by the caller. No implicit
+ * normalization, default normalizer, RPC, registration or authentication.
+ * Borrow inputs synchronously; output owns its name. Provider and allocation
+ * exceptions may propagate; caller serializes provider access.
+ */
+[[nodiscard]] auto confirmPrimaryNameNormalizedUtf8(
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const Observation& reverseRegistry,
+    const Observation& reverseName,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const basenames::NameNormalizer& normalizer,
     const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
 
 /** @brief Local read-session validation and lifecycle failures. */

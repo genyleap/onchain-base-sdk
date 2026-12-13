@@ -11,4 +11,4 @@ ENSIP-15 (https://docs.ens.domains/ensip/15/) requires specific Unicode data, to
 
 ## Verification
 
-V3 additive API. Unit cases cover explicit normalization versus canonical-only hashing, ownership, root, malformed input/output, bounds and provider failure; frozen independent UTF-8 namehash vectors validate real Keccak byte handling, not ENS normalization conformance. See VERIFICATION.md for actual results. A production normalizer with pinned Unicode/ENS data and official corpus, and explicit UTF-8 primary-name correlation, remain open.
+V3 additive API. Unit cases cover explicit normalization versus canonical-only hashing, ownership, root, malformed input/output, bounds and provider failure; frozen independent UTF-8 namehash vectors validate real Keccak byte handling, not ENS normalization conformance. See VERIFICATION.md for actual results. Explicit UTF-8 primary-name correlation is implemented separately in ADR-0151. A production normalizer with pinned Unicode/ENS data and official corpus remains open.

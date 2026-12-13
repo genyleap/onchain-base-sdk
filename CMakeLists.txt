@@ -739,7 +739,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         PRIVATE src/identity/basenames_resolver_rpc.cpp)
     target_link_libraries(onchain_basenames_resolver_rpc PUBLIC OnchainBaseSdk::BasenamesResolver
         OnchainBaseSdk::Core OnchainBaseSdk::Crypto OnchainBaseSdk::Contract OnchainBaseSdk::RpcCodec
-        OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport PRIVATE OnchainBaseSdk::Basenames)
+        OnchainBaseSdk::RpcClient OnchainBaseSdk::Transport OnchainBaseSdk::Basenames)
     target_compile_options(onchain_basenames_resolver_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_base_oracle_rpc STATIC)
@@ -1649,7 +1649,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_basenames_resolver_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation)
+        foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation)
             add_test(NAME identity.basenames.resolver.rpc.${case} COMMAND onchain_basenames_resolver_rpc_tests ${case})
         endforeach()
 

@@ -279,7 +279,30 @@ public:
     bool fail{};
 };
 
-int confirmation(bool extended = false)
+/** @brief Narrow synthetic normalization fixture; not an ENSIP-15 implementation. */
+class FixtureNormalizer final : public onchain::identity::basenames::NameNormalizer {
+public:
+    auto normalize(std::string_view name) const
+        -> std::expected<std::string, onchain::crypto::Error> override
+    {
+        ++calls;
+        if (fail) {
+            return std::unexpected{onchain::crypto::Error::ProviderUnavailable};
+        }
+        if (name == "e\xcc\x81.basetest.eth" || name == "\xc3\xa9.basetest.eth") {
+            return std::string{"\xc3\xa9.basetest.eth"};
+        }
+        if (name == "other.basetest.eth") {
+            return std::string{name};
+        }
+        return std::unexpected{onchain::crypto::Error::InvalidInput};
+    }
+
+    mutable std::size_t calls{};
+    bool fail{};
+};
+
+int confirmation(bool extended = false, bool utf8 = false)
 {
     namespace names = onchain::identity::basenames;
 
@@ -294,11 +317,46 @@ int confirmation(bool extended = false)
         registry.chainId,
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value()};
     const auto reverse = names::reverseNode(account, registry.chainId, provider).value();
-    const std::string candidate = extended ? "_fixture-name.basetest.eth" : "fixture.basetest.eth";
-    const auto forward = (extended ? names::nameHashExtendedAscii(candidate, provider)
-                                   : names::nameHash(candidate, provider))
+    FixtureNormalizer normalizer;
+    const std::string candidate = utf8       ? "\xc3\xa9.basetest.eth"
+                                  : extended ? "_fixture-name.basetest.eth"
+                                             : "fixture.basetest.eth";
+    const auto forward = (utf8 ? names::nameHashNormalizedUtf8(candidate, normalizer, provider)
+                          : extended ? names::nameHashExtendedAscii(candidate, provider)
+                                     : names::nameHash(candidate, provider))
                              .value();
-    const auto confirm = extended ? rpc::confirmPrimaryNameExtendedAscii : rpc::confirmPrimaryName;
+    const auto confirm = [&](auto selectedRegistry,
+                             const auto& selectedAccount,
+                             auto selectedBlock,
+                             const auto& reverseRegistry,
+                             const auto& reverseName,
+                             const auto& forwardRegistry,
+                             const auto& forwardAddress,
+                             const auto& hashProvider) {
+        if (utf8) {
+            return rpc::confirmPrimaryNameNormalizedUtf8(
+                selectedRegistry,
+                selectedAccount,
+                selectedBlock,
+                reverseRegistry,
+                reverseName,
+                forwardRegistry,
+                forwardAddress,
+                normalizer,
+                hashProvider);
+        }
+        const auto ascii =
+            extended ? rpc::confirmPrimaryNameExtendedAscii : rpc::confirmPrimaryName;
+        return ascii(
+            selectedRegistry,
+            selectedAccount,
+            selectedBlock,
+            reverseRegistry,
+            reverseName,
+            forwardRegistry,
+            forwardAddress,
+            hashProvider);
+    };
     if (reverse == forward) {
         return 30;
     }
@@ -362,6 +420,44 @@ int confirmation(bool extended = false)
         owned[1].record = rpc::NameRecord{};
         if (!observation || observation->name != candidate) {
             return 42;
+        }
+    }
+    if (utf8) {
+        for (const auto ascii : {rpc::confirmPrimaryName, rpc::confirmPrimaryNameExtendedAscii}) {
+            const auto rejected =
+                ascii(registry, account, block(), valid[0], valid[1], valid[2], valid[3], provider);
+            if (rejected || rejected.error() !=
+                                rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+                return 43;
+            }
+        }
+        auto changed = valid;
+        changed[1].record = rpc::NameRecord{"e\xcc\x81.basetest.eth"};
+        const auto noncanonical = check(changed);
+        if (noncanonical || noncanonical.error() !=
+                                rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+            return 44;
+        }
+        changed[1].record = rpc::NameRecord{"\xed\xa0\x80.basetest.eth"};
+        const auto before = normalizer.calls;
+        const auto malformed = check(changed);
+        if (malformed ||
+            malformed.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput} ||
+            normalizer.calls != before) {
+            return 45;
+        }
+        normalizer.fail = true;
+        const auto failed = check(valid);
+        normalizer.fail = false;
+        if (failed || failed.error() !=
+                          rpc::ConfirmationFailure{onchain::crypto::Error::ProviderUnavailable}) {
+            return 46;
+        }
+        auto owned = valid;
+        const auto observation = check(owned);
+        owned[1].record = rpc::NameRecord{};
+        if (!observation || observation->name != candidate) {
+            return 47;
         }
     }
     for (std::size_t i{}; i < valid.size(); ++i) {
@@ -518,6 +614,9 @@ int main(int argc, char** argv)
     }
     if (test == "extended-confirmation") {
         return confirmation(true);
+    }
+    if (test == "utf8-confirmation") {
+        return confirmation(false, true);
     }
     if (test == "cancellation") {
         return cancellation();
