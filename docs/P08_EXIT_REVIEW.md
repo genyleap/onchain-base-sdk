@@ -84,3 +84,7 @@ The installed opt-in public suite passed 13/13, session c3305035-30bb-4e76-bbb1-
 ## Passive Verify Onchain inspection follow-up (ADR-0140)
 
 A distinct restricted Base Sepolia success-envelope inspection now exists. Full local regression 240/240, installed Verify 11/11, targeted ASan/UBSan 11/11 (leaks off). This supersedes the earlier absence of any Onchain projection, but does not qualify signer trust, request or wallet association, live service, registry deployment or authorization. P08 remains open.
+
+## 2026-12-13 — GCC 16.2 targeted P08 qualification
+
+At 3b96eab, configured the existing GCC 16.2 Debug combined profile and built the Verify, Earn and Stocks targets and required dependencies. Session 5b403688-3857-44cd-82da-72b1580c7016 exit 0: targeted CTest 37/37 (Stocks 13, Earn 13, Verify 11; 0.19 s). This is a targeted ordinary Linux build, not a full combined rebuild, fresh installation, GCC sanitizer qualification of these modules, or independent resource-bearing signature proof. Attempted independent synthetic signature fixture generation in the preceding increment was blocked before execution; no signature fixture created. P08/P09 remain open; no hosted CI, new dependency or production source change. Overall 8/12 accepted.

@@ -24,6 +24,10 @@ C++ API and installed package are the current integration surface. Platform
 portability is still an explicit verification task, not a claim inferred from
 STL use. No new provider, signing key, broadcast, or production gate waiver.
 P05 executable ERC-8021 interoperability passed independently on 2026-12-13; see P05_EXIT_REVIEW.md.
-P09 counts 0/1; overall is 7/12 (58.3%).
+P09 counts 0/1; overall is 8/12 (66.7%) after P07 development acceptance; see the canonical roadmap.
 
 Supplemental 2026-12-13: GCC 16.2 neutral SDK CTest 109/109, actual and negative architecture PASS (session 9bf2b157-0436-4a75-bdd1-a1fd341074cb). Non-Linux qualification remains open. No GitHub Actions.
+
+## 2026-12-13 — GCC 16.2 targeted P08 qualification
+
+At 3b96eab, configured the existing GCC 16.2 Debug combined profile and built the Verify, Earn and Stocks targets and required dependencies. Session 5b403688-3857-44cd-82da-72b1580c7016 exit 0: targeted CTest 37/37 (Stocks 13, Earn 13, Verify 11; 0.19 s). This is a targeted ordinary Linux build, not a full combined rebuild, fresh installation, GCC sanitizer qualification of these modules, or independent resource-bearing signature proof. Attempted independent synthetic signature fixture generation in the preceding increment was blocked before execution; no signature fixture created. P08/P09 remain open; no hosted CI, new dependency or production source change. Overall 8/12 accepted.
