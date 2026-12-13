@@ -3,6 +3,8 @@ module;
 #include <chrono>
 #include <cstddef>
 #include <expected>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -51,7 +53,8 @@ enum class Error {
     UriMismatch,
     NonceMismatch,
     InvalidTime,
-    OutsideWindow
+    OutsideWindow,
+    OptionalFieldMismatch
 };
 
 /** @brief Validate a complete restricted ERC-4361 version-1 message.
@@ -65,6 +68,29 @@ enum class Error {
  * Caller authenticates policy and clock. May allocate on success.
  */
 [[nodiscard]] auto validate(std::string_view input, const Policy& policy)
+    -> std::expected<Message, Error>;
+
+/** @brief Exact independently expected optional fields, in addition to Policy.
+ * @note Borrow all fields during each synchronous call. Empty statement and
+ * resources mean absent; requestId/notBefore distinguish absence explicitly.
+ * Not-before uses the existing canonical UTC seconds grammar. Resource URIs
+ * use a bounded HTTPS DNS/simple-path profile and exact ordered matching.
+ * This is not unrestricted ERC-4361 URI or date-time grammar.
+ */
+struct ExtendedPolicy final {
+    Policy identity;
+    std::string_view statement{};
+    std::optional<std::string_view> notBefore{};
+    std::optional<std::string_view> requestId{};
+    std::span<const std::string_view> resources{};
+};
+
+/** @brief Validate exact optional fields and preserve the entire original message.
+ * @note Require expiration as before. Reject unexpected/missing/reordered fields,
+ * malformed expected policy, duplicate resources, and early or expired messages.
+ * No resource retrieval, authorization or I/O. Allocation may propagate.
+ */
+[[nodiscard]] auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
     -> std::expected<Message, Error>;
 
 }

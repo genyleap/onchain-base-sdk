@@ -67,6 +67,16 @@ using Failure = std::variant<siwe::Error, base::finality::Error, Error>;
     const base::finality::Heads& heads,
     std::chrono::seconds maximumAge) -> std::expected<Result, Failure>;
 
+/** @brief Revalidate the extended policy before checking account evidence.
+ * @note Same independent clock, observation and provider trust as check.
+ */
+[[nodiscard]] auto checkExtended(
+    const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>;
+
 /** @brief Distinguish account evidence rejection from challenge consumption failure. */
 using CheckedConsumptionFailure = std::variant<Failure, challenge::Failure>;
 
@@ -82,6 +92,18 @@ using CheckedConsumptionFailure = std::variant<Failure, challenge::Failure>;
 [[nodiscard]] auto checkAndConsume(
     const verification::VerifiedMessage& verified,
     const siwe::Policy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const challenge::Scope& scope,
+    challenge::Store& store) -> std::expected<Result, CheckedConsumptionFailure>;
+
+/** @brief Check extended SIWE policy and account evidence, then consume once.
+ * @note Same synchronous store, immutable inputs and check-time snapshot contract.
+ */
+[[nodiscard]] auto checkAndConsumeExtended(
+    const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current,
     const Observation& observation,
     const base::finality::Heads& heads,
     std::chrono::seconds maximumAge,

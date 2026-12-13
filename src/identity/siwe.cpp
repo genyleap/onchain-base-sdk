@@ -41,8 +41,8 @@ bool validDomain(std::string_view value)
     while (!value.empty()) {
         const auto dot = value.find('.');
         const auto label = value.substr(0, dot);
-        if (label.empty() || label.size() > 63 || label.front() == '-' ||
-            label.back() == '-' || !std::ranges::all_of(label, [](char c) {
+        if (label.empty() || label.size() > 63 || label.front() == '-' || label.back() == '-' ||
+            !std::ranges::all_of(label, [](char c) {
                 return lowerAlpha(c) || digit(c) || c == '-';
             })) {
             return false;
@@ -66,21 +66,19 @@ bool validUri(std::string_view value, std::string_view domain)
     }
     value.remove_prefix(domain.size());
     return value.starts_with('/') && std::ranges::all_of(value, [](char c) {
-        return alphanumeric(c) || c == '/' || c == '-' || c == '_' ||
-               c == '.' || c == '~';
-    });
+               return alphanumeric(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~';
+           });
 }
 
 bool validNonce(std::string_view value)
 {
-    return value.size() >= 8 && value.size() <= 128 &&
-           std::ranges::all_of(value, alphanumeric);
+    return value.size() >= 8 && value.size() <= 128 && std::ranges::all_of(value, alphanumeric);
 }
 
 auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_seconds>
 {
-    if (value.size() != 20 || value[4] != '-' || value[7] != '-' ||
-        value[10] != 'T' || value[13] != ':' || value[16] != ':' || value[19] != 'Z') {
+    if (value.size() != 20 || value[4] != '-' || value[7] != '-' || value[10] != 'T' ||
+        value[13] != ':' || value[16] != ':' || value[19] != 'Z') {
         return std::nullopt;
     }
     const auto number = [](std::string_view part) -> std::optional<int> {
@@ -100,13 +98,15 @@ auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_seconds
     const auto hour = number(value.substr(11, 2));
     const auto minute = number(value.substr(14, 2));
     const auto second = number(value.substr(17, 2));
-    if (!year || !month || !day || !hour || !minute || !second ||
-        *year < 1970 || *hour > 23 || *minute > 59 || *second > 59) {
+    if (!year || !month || !day || !hour || !minute || !second || *year < 1970 || *hour > 23 ||
+        *minute > 59 || *second > 59) {
         return std::nullopt;
     }
     namespace time = std::chrono;
-    const time::year_month_day date{time::year{*year},
-        time::month{static_cast<unsigned>(*month)}, time::day{static_cast<unsigned>(*day)}};
+    const time::year_month_day date{
+        time::year{*year},
+        time::month{static_cast<unsigned>(*month)},
+        time::day{static_cast<unsigned>(*day)}};
     if (!date.ok()) {
         return std::nullopt;
     }
@@ -116,8 +116,7 @@ auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_seconds
 
 }
 
-auto validate(std::string_view input, const Policy& policy)
-    -> std::expected<Message, Error>
+auto validate(std::string_view input, const Policy& policy) -> std::expected<Message, Error>
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{Error::SizeLimit};
@@ -127,8 +126,7 @@ auto validate(std::string_view input, const Policy& policy)
         (policy.chainId != *core::UInt256::fromDecimal("8453") &&
          policy.chainId != *core::UInt256::fromDecimal("84532")) ||
         !validDomain(policy.domain) || !validUri(policy.uri, policy.domain) ||
-        !validNonce(policy.nonce) ||
-        policy.maximumLifetime <= std::chrono::seconds::zero() ||
+        !validNonce(policy.nonce) || policy.maximumLifetime <= std::chrono::seconds::zero() ||
         policy.maximumLifetime > std::chrono::hours{24}) {
         return std::unexpected{Error::InvalidPolicy};
     }
@@ -150,10 +148,10 @@ auto validate(std::string_view input, const Policy& policy)
         }
     }
     constexpr std::string_view suffix{" wants you to sign in with your Ethereum account:"};
-    if (!lines[0].ends_with(suffix) || !lines[2].empty() ||
-        !lines[4].starts_with("URI: ") || lines[5] != "Version: 1" ||
-        !lines[6].starts_with("Chain ID: ") || !lines[7].starts_with("Nonce: ") ||
-        !lines[8].starts_with("Issued At: ") || !lines[9].starts_with("Expiration Time: ")) {
+    if (!lines[0].ends_with(suffix) || !lines[2].empty() || !lines[4].starts_with("URI: ") ||
+        lines[5] != "Version: 1" || !lines[6].starts_with("Chain ID: ") ||
+        !lines[7].starts_with("Nonce: ") || !lines[8].starts_with("Issued At: ") ||
+        !lines[9].starts_with("Expiration Time: ")) {
         return std::unexpected{Error::InvalidFormat};
     }
     auto origin = lines[0].substr(0, lines[0].size() - suffix.size());
@@ -191,6 +189,98 @@ auto validate(std::string_view input, const Policy& policy)
         return std::unexpected{Error::OutsideWindow};
     }
     return Message{*account, *chain, *issued, *expires, std::string{input}};
+}
+
+auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
+    -> std::expected<Message, Error>
+{
+    if (input.size() > maximumMessageSize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    constexpr std::string_view punctuation{"-._~:/?#[]@!$&'()*+,;="};
+    const auto textCharacter = [&](char c) {
+        return alphanumeric(c) || c == ' ' || punctuation.find(c) != std::string_view::npos;
+    };
+    const auto requestCharacter = [](char c) {
+        constexpr std::string_view allowed{"-._~!$&'()*+,;=:@"};
+        return alphanumeric(c) || allowed.find(c) != std::string_view::npos;
+    };
+    if (policy.statement.size() > 512 || !std::ranges::all_of(policy.statement, textCharacter) ||
+        (policy.requestId && (policy.requestId->empty() || policy.requestId->size() > 128 ||
+                              !std::ranges::all_of(*policy.requestId, requestCharacter))) ||
+        policy.resources.size() > 16) {
+        return std::unexpected{Error::InvalidPolicy};
+    }
+    std::optional<std::chrono::sys_seconds> notBefore;
+    if (policy.notBefore) {
+        notBefore = timestamp(*policy.notBefore);
+        if (!notBefore) {
+            return std::unexpected{Error::InvalidPolicy};
+        }
+    }
+    std::string suffix;
+    if (policy.notBefore) {
+        suffix += "\nNot Before: ";
+        suffix += *policy.notBefore;
+    }
+    if (policy.requestId) {
+        suffix += "\nRequest ID: ";
+        suffix += *policy.requestId;
+    }
+    if (!policy.resources.empty()) {
+        suffix += "\nResources:";
+        for (std::size_t i{}; i < policy.resources.size(); ++i) {
+            const auto resource = policy.resources[i];
+            if (!resource.starts_with("https://") || resource.size() > 2048) {
+                return std::unexpected{Error::InvalidPolicy};
+            }
+            const auto host = resource.substr(8, resource.substr(8).find('/'));
+            if (!validDomain(host) || !validUri(resource, host) ||
+                std::ranges::find(policy.resources.first(i), resource) !=
+                    policy.resources.first(i).end()) {
+                return std::unexpected{Error::InvalidPolicy};
+            }
+            if (suffix.size() + 3 + resource.size() > maximumMessageSize) {
+                return std::unexpected{Error::InvalidPolicy};
+            }
+            suffix += "\n- ";
+            suffix += resource;
+        }
+    }
+    if (!input.ends_with(suffix)) {
+        return std::unexpected{Error::OptionalFieldMismatch};
+    }
+    auto prefix = input.substr(0, input.size() - suffix.size());
+    std::string base;
+    if (!policy.statement.empty()) {
+        const auto first = prefix.find('\n');
+        const auto second =
+            first == std::string_view::npos ? std::string_view::npos : prefix.find('\n', first + 1);
+        if (second == std::string_view::npos) {
+            return std::unexpected{Error::InvalidFormat};
+        }
+        const auto tail = prefix.substr(second + 1);
+        std::string statement{"\n"};
+        statement += policy.statement;
+        statement += '\n';
+        if (!tail.starts_with(statement)) {
+            return std::unexpected{Error::StatementMismatch};
+        }
+        base = prefix.substr(0, second + 1);
+        base += '\n';
+        base += tail.substr(statement.size());
+        prefix = base;
+    }
+    auto result = validate(prefix, policy.identity);
+    if (!result) {
+        return std::unexpected{result.error()};
+    }
+    if (notBefore && (*notBefore < result->issuedAt || *notBefore >= result->expiresAt ||
+                      policy.identity.now < *notBefore)) {
+        return std::unexpected{Error::OutsideWindow};
+    }
+    result->text = input;
+    return result;
 }
 
 }

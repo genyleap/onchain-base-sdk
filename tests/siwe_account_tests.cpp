@@ -41,7 +41,8 @@ namespace time = std::chrono;
 /** @brief Test-only store; validates exact request and never retains borrowed data. */
 class StoreProbe final : public challenge::Store {
 public:
-    explicit StoreProbe(const siwe::Policy& expected) : m_expected{expected}
+    explicit StoreProbe(const siwe::Policy& expected, std::string_view message = fixture)
+        : m_expected{expected}, m_message{message}
     {
     }
 
@@ -52,7 +53,7 @@ public:
         matched = request.scope == expectedScope && request.account == m_expected.account &&
                   request.chainId == m_expected.chainId && request.domain == m_expected.domain &&
                   request.uri == m_expected.uri && request.nonce == m_expected.nonce &&
-                  request.message == fixture &&
+                  request.message == m_message &&
                   request.digest == *core::Hash256::fromHex(fixtureDigest) &&
                   request.issuedAt == m_expected.now - time::minutes{1} &&
                   request.expiresAt == m_expected.now + time::minutes{4} &&
@@ -66,6 +67,7 @@ public:
 
 private:
     const siwe::Policy& m_expected;
+    std::string_view m_message;
 };
 
 int run(std::string_view scenario)
@@ -101,6 +103,66 @@ int run(std::string_view scenario)
         return !result && result.error() == error;
     };
 
+    if (scenario == "extended-consumption") {
+        const std::array<std::string_view, 1> resources{"https://example.invalid/terms"};
+        siwe::ExtendedPolicy extended{
+            current, "Accept terms", "2024-02-29T00:00:30Z", "request-1", resources};
+        auto text = changed("\n\n\nURI", "\n\nAccept terms\n\nURI");
+        text += "\nNot Before: 2024-02-29T00:00:30Z\nRequest ID: request-1"
+                "\nResources:\n- https://example.invalid/terms";
+        // Scripted providers exercise exact policy/store composition, not real signatures.
+        const Keccak extendedKeccak{};
+        const Recovery extendedRecovery{};
+        const auto signedMessage = verification::VerifiedMessage::verifyExtended(
+            text, extended, *signature, extendedKeccak, extendedRecovery);
+        if (!signedMessage || signedMessage->message().text != text) {
+            return 30;
+        }
+        StoreProbe store{current, text};
+        const auto consume = [&] {
+            return account::checkAndConsumeExtended(
+                *signedMessage,
+                extended,
+                observation,
+                heads,
+                time::seconds{10},
+                expectedScope,
+                store);
+        };
+        extended.requestId = "other";
+        if (consume() || store.calls != 0) {
+            return 31;
+        }
+        extended.requestId = "request-1";
+        observation.code = "0x01";
+        if (consume() || store.calls != 0) {
+            return 32;
+        }
+        observation = initial;
+        if (account::checkAndConsume(
+                *signedMessage,
+                current,
+                observation,
+                heads,
+                time::seconds{10},
+                expectedScope,
+                store) ||
+            store.calls != 0) {
+            return 33;
+        }
+        const auto accepted = consume();
+        if (!accepted || accepted->block != initial.block || store.calls != 1 || !store.matched) {
+            return 34;
+        }
+        store.outcome = challenge::Outcome::AlreadyConsumed;
+        const auto repeated = consume();
+        const auto* failure =
+            repeated ? nullptr : std::get_if<challenge::Failure>(&repeated.error());
+        return failure && *failure == challenge::Failure{challenge::Error::AlreadyConsumed} &&
+                       store.calls == 2
+                   ? 0
+                   : 35;
+    }
     if (scenario == "checked-consumption") {
         StoreProbe store{current};
         auto scope = expectedScope;

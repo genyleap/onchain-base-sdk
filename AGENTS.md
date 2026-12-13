@@ -8,6 +8,10 @@ Read docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/EXECUTION
 
 Standalone execute/resume reconciles and continues the approved mission. status is read-only. The owner authorizes staging, committing and pushing each verified coherent engineering stage to genyleap/onchain-base-sdk on main. Do not force-push or publish releases, deploy, or perform real-money transactions without separate authorization. Apply SYN-013 and docs/agent/NAMESPACE_USAGE.md to every C++ increment. Do not assume a signer or key store. No automatic production mutations. The owner-approved development/security gate split is recorded in docs/EXECUTION_PROTOCOL.md and docs/ROADMAP.md; all unresolved security and release gates remain mandatory.
 
+## Batched delivery
+
+Owner directive (2026-12-13): complete coherent functional acceptance packages rather than repeatedly testing small intermediate changes. Consolidate verification at delivery boundaries; preserve the mandatory evidence and repair causal failures. Do not claim an unexecuted gate passed.
+
 ## Server-only verification
 
 Owner directive (2026-12-13): execute build, test, diagnostics, provenance and packaging qualification directly on the authorized development server or another explicitly authorized local platform. GitHub is source hosting only. Do not create, restore or dispatch GitHub Actions workflows, including manual workflows. Preserve the reusable local test scripts and all security/release gates. Unavailable toolchains or independent trust inputs remain unqualified; never substitute a hosted run or waive a gate.

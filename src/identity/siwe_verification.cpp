@@ -29,8 +29,7 @@ auto checkChecksum(const siwe::Message& message, const crypto::KeccakProvider& k
     }
     const auto bytes = hash->bytes();
     for (std::size_t index{}; index < lowercase.size(); ++index) {
-        const auto nibble = index % 2 == 0 ? bytes[index / 2] >> 4
-                                           : bytes[index / 2] & 15;
+        const auto nibble = index % 2 == 0 ? bytes[index / 2] >> 4 : bytes[index / 2] & 15;
         auto& digit = canonical[index + 2];
         if (digit >= 'a' && digit <= 'f' && nibble >= 8) {
             digit = static_cast<char>(digit - 'a' + 'A');
@@ -44,29 +43,19 @@ auto checkChecksum(const siwe::Message& message, const crypto::KeccakProvider& k
     return {};
 }
 
-}
-
-VerifiedMessage::VerifiedMessage(siwe::Message message, core::Hash256 digest)
-    : m_message{std::move(message)}, m_digest{digest}
+auto verifyDigest(
+    const siwe::Message& message,
+    const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<core::Hash256, Failure>
 {
-}
-
-auto VerifiedMessage::verify(
-    std::string_view input, const siwe::Policy& policy,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery)
-    -> std::expected<VerifiedMessage, Failure>
-{
-    auto message = siwe::validate(input, policy);
-    if (!message) {
-        return std::unexpected{Failure{message.error()}};
-    }
-    if (const auto checked = checkChecksum(*message, keccak); !checked) {
+    if (const auto checked = checkChecksum(message, keccak); !checked) {
         return std::unexpected{checked.error()};
     }
-    auto preimage = std::string{"\x19" "Ethereum Signed Message:\n"};
-    preimage += std::to_string(message->text.size());
-    preimage += message->text;
+    auto preimage = std::string{"\x19"
+                                "Ethereum Signed Message:\n"};
+    preimage += std::to_string(message.text.size());
+    preimage += message.text;
     const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
     if (!digest) {
         return std::unexpected{Failure{digest.error()}};
@@ -75,8 +64,51 @@ auto VerifiedMessage::verify(
     if (!account) {
         return std::unexpected{Failure{account.error()}};
     }
-    if (*account != message->account) {
+    if (*account != message.account) {
         return std::unexpected{Failure{Error::AccountMismatch}};
+    }
+    return *digest;
+}
+
+}
+
+VerifiedMessage::VerifiedMessage(siwe::Message message, core::Hash256 digest)
+    : m_message(std::move(message)), m_digest(digest)
+{
+}
+
+auto VerifiedMessage::verify(
+    std::string_view input,
+    const siwe::Policy& policy,
+    const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>
+{
+    auto message = siwe::validate(input, policy);
+    if (!message) {
+        return std::unexpected{Failure{message.error()}};
+    }
+    const auto digest = verifyDigest(*message, signature, keccak, recovery);
+    if (!digest) {
+        return std::unexpected{digest.error()};
+    }
+    return VerifiedMessage{std::move(*message), *digest};
+}
+
+auto VerifiedMessage::verifyExtended(
+    std::string_view input,
+    const siwe::ExtendedPolicy& policy,
+    const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>
+{
+    auto message = siwe::validateExtended(input, policy);
+    if (!message) {
+        return std::unexpected{Failure{message.error()}};
+    }
+    const auto digest = verifyDigest(*message, signature, keccak, recovery);
+    if (!digest) {
+        return std::unexpected{digest.error()};
     }
     return VerifiedMessage{std::move(*message), *digest};
 }

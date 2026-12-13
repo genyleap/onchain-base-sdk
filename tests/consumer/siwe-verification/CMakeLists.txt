@@ -11,7 +11,7 @@ target_link_libraries(siwe_verification_consumer PRIVATE OnchainBaseSdk::SiweVer
 set_target_properties(siwe_verification_consumer PROPERTIES
     CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
-foreach(case IN ITEMS bytes policy checksum providers)
+foreach(case IN ITEMS bytes policy checksum providers extended-bytes)
     add_test(NAME installed.identity.siwe.verification.${case}
         COMMAND siwe_verification_consumer ${case})
 endforeach()

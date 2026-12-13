@@ -2,6 +2,7 @@ module;
 
 #include <chrono>
 #include <expected>
+#include <string_view>
 #include <variant>
 
 module onchain.identity.siwe.account;
@@ -13,18 +14,22 @@ import onchain.identity.siwe.challenge;
 
 namespace onchain::identity::siwe::account {
 
-auto check(
+namespace {
+
+template <typename Validate>
+auto checkImpl(
     const verification::VerifiedMessage& verified,
     const siwe::Policy& current,
     const Observation& observation,
     const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>
+    std::chrono::seconds maximumAge,
+    Validate validate) -> std::expected<Result, Failure>
 {
     if (maximumAge <= std::chrono::seconds::zero() || maximumAge > std::chrono::hours{24}) {
         return std::unexpected{Failure{Error::InvalidAgeLimit}};
     }
     const auto message = verified.message();
-    const auto validated = siwe::validate(message.text, current);
+    const auto validated = validate(message.text);
     if (!validated) {
         return std::unexpected{Failure{validated.error()}};
     }
@@ -57,6 +62,39 @@ auto check(
         observation.account, observation.block, observation.blockTime, current.now, *status};
 }
 
+}
+
+auto check(
+    const verification::VerifiedMessage& verified,
+    const siwe::Policy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>
+{
+    return checkImpl(
+        verified, current, observation, heads, maximumAge, [&current](std::string_view text) {
+            return siwe::validate(text, current);
+        });
+}
+
+auto checkExtended(
+    const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>
+{
+    return checkImpl(
+        verified,
+        current.identity,
+        observation,
+        heads,
+        maximumAge,
+        [&current](std::string_view text) {
+            return siwe::validateExtended(text, current);
+        });
+}
+
 auto checkAndConsume(
     const verification::VerifiedMessage& verified,
     const siwe::Policy& current,
@@ -71,6 +109,26 @@ auto checkAndConsume(
         return std::unexpected{CheckedConsumptionFailure{checked.error()}};
     }
     const auto consumed = challenge::consume(verified, current, scope, store);
+    if (!consumed) {
+        return std::unexpected{CheckedConsumptionFailure{consumed.error()}};
+    }
+    return *checked;
+}
+
+auto checkAndConsumeExtended(
+    const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const challenge::Scope& scope,
+    challenge::Store& store) -> std::expected<Result, CheckedConsumptionFailure>
+{
+    const auto checked = checkExtended(verified, current, observation, heads, maximumAge);
+    if (!checked) {
+        return std::unexpected{CheckedConsumptionFailure{checked.error()}};
+    }
+    const auto consumed = challenge::consumeExtended(verified, current, scope, store);
     if (!consumed) {
         return std::unexpected{CheckedConsumptionFailure{consumed.error()}};
     }

@@ -1,3 +1,4 @@
+#include <array>
 #include <chrono>
 #include <expected>
 #include <string>
@@ -9,7 +10,9 @@ import onchain.identity.siwe;
 namespace {
 
 namespace core = onchain::core;
+
 namespace siwe = onchain::identity::siwe;
+
 namespace time = std::chrono;
 
 constexpr std::string_view fixture{
@@ -30,7 +33,7 @@ auto policy() -> siwe::Policy
         .domain = "example.invalid",
         .uri = "https://example.invalid/login",
         .nonce = "Fixture123",
-        .now = time::sys_days{time::year{2024}/2/29} + time::minutes{1},
+        .now = time::sys_days{time::year{2024} / 2 / 29} + time::minutes{1},
         .maximumLifetime = time::minutes{5}};
 }
 
@@ -53,6 +56,72 @@ bool rejects(std::string_view input, siwe::Error error, const siwe::Policy& expe
 int run(std::string_view scenario)
 {
     auto expected = policy();
+    if (scenario == "extended") {
+        constexpr std::array<std::string_view, 2> resources{
+            "https://example.invalid/terms", "https://other.invalid/profile"};
+        siwe::ExtendedPolicy extended{
+            expected,
+            "Accept terms: https://example.invalid/terms",
+            "2024-02-29T00:00:30Z",
+            "request-1",
+            resources};
+        auto message =
+            changed("\n\n\nURI", "\n\nAccept terms: https://example.invalid/terms\n\nURI");
+        message += "\nNot Before: 2024-02-29T00:00:30Z\nRequest ID: request-1"
+                   "\nResources:\n- https://example.invalid/terms\n- https://other.invalid/profile";
+        const auto original = message;
+        const auto accepted = siwe::validateExtended(message, extended);
+        message.clear();
+        if (!accepted || accepted->text != original || accepted->account != expected.account ||
+            siwe::validate(original, expected)) {
+            return 11;
+        }
+        const auto rejectsExtended = [&](std::string_view text, siwe::Error error) {
+            const auto result = siwe::validateExtended(text, extended);
+            return !result && result.error() == error;
+        };
+        if (!rejectsExtended(original + "\n", siwe::Error::OptionalFieldMismatch) ||
+            !rejectsExtended(fixture, siwe::Error::OptionalFieldMismatch)) {
+            return 12;
+        }
+        extended.identity.now -= time::seconds{31};
+        if (!rejectsExtended(original, siwe::Error::OutsideWindow)) {
+            return 13;
+        }
+        extended.identity = expected;
+        extended.statement = "Other statement";
+        if (!rejectsExtended(original, siwe::Error::StatementMismatch)) {
+            return 14;
+        }
+        extended.statement = "Accept terms: https://example.invalid/terms";
+        extended.requestId = "other";
+        if (!rejectsExtended(original, siwe::Error::OptionalFieldMismatch)) {
+            return 15;
+        }
+        extended.requestId = "request-1";
+        const std::array duplicate{resources[0], resources[0]};
+        extended.resources = duplicate;
+        if (!rejectsExtended(original, siwe::Error::InvalidPolicy)) {
+            return 16;
+        }
+        const std::array reverse{resources[1], resources[0]};
+        extended.resources = reverse;
+        if (!rejectsExtended(original, siwe::Error::OptionalFieldMismatch)) {
+            return 17;
+        }
+        const std::array<std::string_view, 1> invalid{
+            "https://example.invalid@other.invalid/terms"};
+        extended.resources = invalid;
+        if (!rejectsExtended(original, siwe::Error::InvalidPolicy)) {
+            return 18;
+        }
+        extended.resources = resources;
+        extended.statement = "line\nbreak";
+        if (!rejectsExtended(original, siwe::Error::InvalidPolicy)) {
+            return 19;
+        }
+        return siwe::validateExtended(fixture, {expected}) ? 0 : 20;
+    }
     if (scenario == "profile") {
         auto input = std::string{fixture};
         const auto result = siwe::validate(input, expected);
@@ -68,7 +137,10 @@ int run(std::string_view scenario)
     }
     if (scenario == "identity") {
         using siwe::Error;
-        if (!rejects(changed("example.invalid wants", "other.invalid wants"), Error::OriginMismatch, expected) ||
+        if (!rejects(
+                changed("example.invalid wants", "other.invalid wants"),
+                Error::OriginMismatch,
+                expected) ||
             !rejects("http://" + std::string{fixture}, Error::OriginMismatch, expected) ||
             !rejects(changed("0000000033", "0000000034"), Error::AccountMismatch, expected) ||
             !rejects(changed("84532", "8453"), Error::ChainMismatch, expected) ||
@@ -82,7 +154,8 @@ int run(std::string_view scenario)
     }
     if (scenario == "time") {
         using siwe::Error;
-        if (!rejects(changed("2024-02-29T00:00", "2023-02-29T00:00"), Error::InvalidTime, expected) ||
+        if (!rejects(
+                changed("2024-02-29T00:00", "2023-02-29T00:00"), Error::InvalidTime, expected) ||
             !rejects(changed("00:00:00Z", "00:00:60Z"), Error::InvalidTime, expected) ||
             !rejects(changed("00:05:00Z", "00:00:00Z"), Error::InvalidTime, expected) ||
             !rejects(changed("00:05:00Z", "00:05:01Z"), Error::OutsideWindow, expected)) {
@@ -99,7 +172,8 @@ int run(std::string_view scenario)
         using siwe::Error;
         if (!rejects(std::string(siwe::maximumMessageSize + 1, 'x'), Error::SizeLimit, expected) ||
             !rejects(changed("Version: 1", "Version: 2"), Error::InvalidFormat, expected) ||
-            !rejects(changed("\n\n\nURI", "\n\nStatement\n\nURI"), Error::InvalidFormat, expected) ||
+            !rejects(
+                changed("\n\n\nURI", "\n\nStatement\n\nURI"), Error::InvalidFormat, expected) ||
             !rejects(std::string{fixture} + "\nResources:", Error::InvalidFormat, expected) ||
             !rejects(std::string{fixture} + "\n", Error::InvalidFormat, expected) ||
             !rejects(changed("Version: 1", "Version: 1\r"), Error::InvalidFormat, expected)) {
