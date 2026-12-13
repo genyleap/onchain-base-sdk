@@ -28,6 +28,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.evm.contract.erc1155 | onchain::evm::contract::erc1155 | OnchainBaseSdk::Erc1155 |
 | onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
+| onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.payment.x402.digest | onchain::payment::x402::digest | OnchainBaseSdk::X402Digest |
@@ -282,3 +283,7 @@ Request optional `X402Settlement`, import `onchain.payment.x402.settlement` and 
 ### Passive settlement receipt decoding
 
 `settlement::decodeReceipt(receiptJson, blockJson, chainId, expectedTransaction, token)` accepts already correlated result JSON, not RPC envelopes. A null receipt yields absence; otherwise the block result must match its hash and height and supply a canonical timestamp. The shared JSON budgets apply; at most 128 receipt logs are accepted. Validate log identity, order, optional removal flag, topics and hex data, then decode exact selected-token Transfer and AuthorizationUsed ABI words. Other event types are ignored after structural validation. Returned ReceiptObservation owns its events; its const lvalue `view()` borrows storage for reconciliation and is invalidated by mutation, move or destruction. Caller authenticates RPC correlation, chain, token and completeness. No acquisition, inclusion proof, submission or finality inference. See ADR-0094.
+
+### Restricted passive SIWE validation
+
+`OnchainBaseSdk::Siwe`, import `onchain.identity.siwe`. `siwe::validate(input, policy)` checks the restricted version-1 message against the independent expected account, Base chain, lowercase domain, same-origin simple HTTPS URI, nonce and trusted `std::chrono::sys_seconds` clock. Required expiration, canonical UTC seconds (1970–9999, no leap seconds) and bounded lifetime up to 24 hours; 4096-byte message cap. The narrow profile rejects statement, not-before, request ID, resources, ports, query and fragment. The returned passive Message owns original input bytes; no normalization, signature/ERC-55 checksum validation, replay consumption, origin authentication, session or I/O. Caller owns the policy and backing text during validation. See ADR-0099.

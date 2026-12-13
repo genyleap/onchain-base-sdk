@@ -143,6 +143,10 @@ A historical isolated Cancun fixture exercises exact synthetic token state,
 nonce consumption, explicit preflight and actual mined receipt reconciliation.
 See ADR-0074 through ADR-0098.
 
+## P08 identity
+
+The default Siwe component (`onchain.identity.siwe`) imports only Core. It validates a bounded, restricted ERC-4361 message against independent relying-party expectations and preserves the original bytes. Signature, checksum, origin authentication, replay state and session establishment remain separate responsibilities. See ADR-0099.
+
 ## P09 framework-neutral external signer boundary
 
 Owner-directed correction: no Qt-specific adapters in this repository. The

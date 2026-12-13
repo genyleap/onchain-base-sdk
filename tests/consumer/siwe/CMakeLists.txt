@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainSiweConsumer LANGUAGES CXX)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Siwe)
+if(TARGET Qt6::Core OR TARGET OpenSSL::SSL OR TARGET OnchainBaseSdk::Https OR
+   TARGET OnchainBaseSdk::Wss OR TARGET OnchainBaseSdk::Keccak OR
+   TARGET OnchainBaseSdk::Secp256k1Recovery)
+    message(FATAL_ERROR "SIWE consumer unexpectedly loaded a concrete provider.")
+endif()
+add_executable(siwe_consumer ../../siwe_tests.cpp)
+target_link_libraries(siwe_consumer PRIVATE OnchainBaseSdk::Siwe)
+set_target_properties(siwe_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+enable_testing()
+foreach(case IN ITEMS profile identity time malformed)
+    add_test(NAME installed.identity.siwe.${case} COMMAND siwe_consumer ${case})
+endforeach()

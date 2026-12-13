@@ -1,0 +1,19 @@
+# ADR-0099: Restricted passive SIWE validation
+
+- Date: 2026-12-13
+- Status: Bounded development increment verified; P08 acceptance open.
+- Authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
+- Scope: V3 additive default component.
+
+## Decision
+
+Use ERC-4361 version 1 and the existing exact Core address/integer types. Select a narrow initial profile: explicit or implicit HTTPS, lexical lowercase DNS-name domain without port, exact simple same-origin HTTPS URI, Base chain 8453 or 84532, mandatory independent account and nonce, canonical UTC second resolution and mandatory expiration with policy maximum lifetime at most 24 hours. Reject unsupported fields (including statements, not-before, resources and request ID), malformed line structure, trailing lines, incorrect domain/URI/chain/account/nonce and invalid dates or validity windows. Bound message to 4096 bytes, nonce to 8–128 ASCII alphanumerics and URI to 2048 bytes. Check exact input rather than normalize it; return owning passive bytes. Time complexity is bounded linear in input size, with constant-size line views and one owned message copy on success. Reuse Core byte-address syntax and decimal conversion; ERC-55 checksum and ERC-191 signature verification remain separate, not implied by validation. The application authenticates the relying-party origin and policy, clock and single-use nonce storage. No signing, nonce generation/consumption, session establishment, network or new provider. The initial subset is not full ERC-4361 interoperability; expand optional grammar only with explicit independent policy and tests.
+
+## References
+
+- https://eips.ethereum.org/EIPS/eip-4361
+- https://eips.ethereum.org/EIPS/eip-191
+
+## Verification
+
+V3 additive default Siwe module and component at base d9b5bc3504dd271e7718665614aeeda9f44fb195. Reference ethereum/ERCs ERCS/erc-4361.md Git blob a2bd2284f7fded9e5bf7058ba2a1147605571ce7, ERCS/erc-191.md blob 9a166d62af91f78683cd3b4601d6299ddc8e72e2 (exact fetched content identifiers, not repository commit IDs). GCC 16.2 neutral configure cmake -S . -B build/p09-gcc16-neutral PASS; cmake --build build/p09-gcc16-neutral --parallel 1 PASS; ctest --test-dir build/p09-gcc16-neutral --output-on-failure --no-tests=error PASS 88/88; lexical architecture python3 scripts/check-architecture.py architecture.json, actual graph python3 scripts/check-build-architecture.py architecture.json build/p09-gcc16-neutral --config Debug, negative graph python3 tests/architecture_negative.py build/p09-gcc16-neutral PASS. cmake --install build/p09-gcc16-neutral --prefix build/p09-gcc16-prefix PASS; standalone cmake -S tests/consumer/siwe -B build/p08-siwe-consumer -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=/opt/gcc-16.2.0/bin/g++ -DCMAKE_BUILD_RPATH=/opt/gcc-16.2.0/lib64 -DCMAKE_PREFIX_PATH=/opt/genyleap/onchain-base-sdk/build/p09-gcc16-prefix PASS; cmake --build build/p08-siwe-consumer --parallel 1 PASS; ctest --test-dir build/p08-siwe-consumer --output-on-failure --no-tests=error PASS 4/4. Session 2afc4e6d-ad4e-44bc-ac4e-8b7fa0cf94f7 exit 0. Clang instrumented neutral configure cmake -S . -B build/neutral-sanitizer; cmake --build build/neutral-sanitizer --target onchain_siwe_tests --parallel 1; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/neutral-sanitizer -R '^identity\.siwe\.' --output-on-failure --no-tests=error PASS 4/4, session 9116e0e3-0cf4-4bfd-a7bc-13a2ec546385 exit 0. No full optional profile, formatter, leak-enabled/TSan or non-Linux qualification. Canonical policies FOUNDATIONS, ARCHITECTURE, CPP_ENGINEERING, PLATFORM_AND_BUILD, VERIFICATION_AND_DELIVERY and SYSTEM_DESIGN plus NAMESPACE_USAGE and API_DESIGN were consulted at pinned authority; complete manual reading of all routed detailed guides was not established, so full authority audit is not claimed.

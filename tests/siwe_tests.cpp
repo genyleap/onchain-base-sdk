@@ -1,0 +1,119 @@
+#include <chrono>
+#include <expected>
+#include <string>
+#include <string_view>
+
+import onchain.core;
+import onchain.identity.siwe;
+
+namespace {
+
+namespace core = onchain::core;
+namespace siwe = onchain::identity::siwe;
+namespace time = std::chrono;
+
+constexpr std::string_view fixture{
+    "example.invalid wants you to sign in with your Ethereum account:\n"
+    "0x0000000000000000000000000000000000000033\n\n\n"
+    "URI: https://example.invalid/login\n"
+    "Version: 1\n"
+    "Chain ID: 84532\n"
+    "Nonce: Fixture123\n"
+    "Issued At: 2024-02-29T00:00:00Z\n"
+    "Expiration Time: 2024-02-29T00:05:00Z"};
+
+auto policy() -> siwe::Policy
+{
+    return {
+        .account = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),
+        .chainId = *core::UInt256::fromDecimal("84532"),
+        .domain = "example.invalid",
+        .uri = "https://example.invalid/login",
+        .nonce = "Fixture123",
+        .now = time::sys_days{time::year{2024}/2/29} + time::minutes{1},
+        .maximumLifetime = time::minutes{5}};
+}
+
+auto changed(std::string_view before, std::string_view after) -> std::string
+{
+    std::string result{fixture};
+    const auto position = result.find(before);
+    if (position != std::string::npos) {
+        result.replace(position, before.size(), after);
+    }
+    return result;
+}
+
+bool rejects(std::string_view input, siwe::Error error, const siwe::Policy& expected)
+{
+    const auto result = siwe::validate(input, expected);
+    return !result && result.error() == error;
+}
+
+int run(std::string_view scenario)
+{
+    auto expected = policy();
+    if (scenario == "profile") {
+        auto input = std::string{fixture};
+        const auto result = siwe::validate(input, expected);
+        input.clear();
+        if (!result || result->text != fixture || result->account != expected.account ||
+            result->chainId != expected.chainId ||
+            result->expiresAt - result->issuedAt != time::minutes{5}) {
+            return 1;
+        }
+        const auto explicitScheme = siwe::validate("https://" + std::string{fixture}, expected);
+        expected.chainId = *core::UInt256::fromDecimal("8453");
+        return explicitScheme && siwe::validate(changed("84532", "8453"), expected) ? 0 : 2;
+    }
+    if (scenario == "identity") {
+        using siwe::Error;
+        if (!rejects(changed("example.invalid wants", "other.invalid wants"), Error::OriginMismatch, expected) ||
+            !rejects("http://" + std::string{fixture}, Error::OriginMismatch, expected) ||
+            !rejects(changed("0000000033", "0000000034"), Error::AccountMismatch, expected) ||
+            !rejects(changed("84532", "8453"), Error::ChainMismatch, expected) ||
+            !rejects(changed("84532", "084532"), Error::ChainMismatch, expected) ||
+            !rejects(changed("/login", "/other"), Error::UriMismatch, expected) ||
+            !rejects(changed("Fixture123", "Fixture124"), Error::NonceMismatch, expected)) {
+            return 3;
+        }
+        expected.uri = "https://example.invalid.evil.invalid/login";
+        return rejects(fixture, Error::InvalidPolicy, expected) ? 0 : 4;
+    }
+    if (scenario == "time") {
+        using siwe::Error;
+        if (!rejects(changed("2024-02-29T00:00", "2023-02-29T00:00"), Error::InvalidTime, expected) ||
+            !rejects(changed("00:00:00Z", "00:00:60Z"), Error::InvalidTime, expected) ||
+            !rejects(changed("00:05:00Z", "00:00:00Z"), Error::InvalidTime, expected) ||
+            !rejects(changed("00:05:00Z", "00:05:01Z"), Error::OutsideWindow, expected)) {
+            return 5;
+        }
+        expected.now -= time::minutes{1};
+        if (!siwe::validate(fixture, expected)) {
+            return 6;
+        }
+        expected.now += time::minutes{5};
+        return rejects(fixture, Error::OutsideWindow, expected) ? 0 : 7;
+    }
+    if (scenario == "malformed") {
+        using siwe::Error;
+        if (!rejects(std::string(siwe::maximumMessageSize + 1, 'x'), Error::SizeLimit, expected) ||
+            !rejects(changed("Version: 1", "Version: 2"), Error::InvalidFormat, expected) ||
+            !rejects(changed("\n\n\nURI", "\n\nStatement\n\nURI"), Error::InvalidFormat, expected) ||
+            !rejects(std::string{fixture} + "\nResources:", Error::InvalidFormat, expected) ||
+            !rejects(std::string{fixture} + "\n", Error::InvalidFormat, expected) ||
+            !rejects(changed("Version: 1", "Version: 1\r"), Error::InvalidFormat, expected)) {
+            return 8;
+        }
+        expected.nonce = "short";
+        return rejects(fixture, Error::InvalidPolicy, expected) ? 0 : 9;
+    }
+    return 10;
+}
+
+}
+
+int main(int argc, char** argv)
+{
+    return argc == 2 ? run(argv[1]) : 2;
+}
