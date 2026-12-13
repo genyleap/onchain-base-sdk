@@ -1,0 +1,74 @@
+module;
+
+#include <cstdint>
+#include <expected>
+#include <functional>
+#include <string_view>
+#include <variant>
+
+export module onchain.base.read_http;
+
+import onchain.base.earn;
+import onchain.base.stocks;
+import onchain.transport;
+import onchain.transport.http;
+
+export namespace onchain::base::read_http {
+
+enum class Error {
+    OriginMismatch,
+    InvalidContentType,
+    DecodeUnavailable
+};
+
+using StartFailure = std::variant<Error, transport::Error>;
+
+/** @brief Preserve the final HTTP status independently of the decoder failure. */
+template <typename Failure>
+struct ServiceFailure final {
+    std::uint16_t status;
+    Failure failure;
+};
+
+using EarnFailure = std::variant<transport::Failure, ServiceFailure<earn::Failure>, Error>;
+
+using StocksFailure = std::variant<transport::Failure, ServiceFailure<stocks::Failure>, Error>;
+
+using EarnResult = std::expected<earn::ReadResult, EarnFailure>;
+
+using StocksResult = std::expected<stocks::ReadResult, StocksFailure>;
+
+using EarnCompletion = std::move_only_function<void(EarnResult) noexcept>;
+
+using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
+
+/**
+ * @brief Submit one owning read plan to a caller-configured fixed-origin adapter.
+ * @note configuredOrigin is the caller's declaration of adapter configuration,
+ * not proof of authentication. The adapter must authenticate that exact origin,
+ * preserve request/reply association and obey the HTTP transport contract.
+ * No credentials, retries, redirects, logging or implicit next-page requests.
+ * Reply limit is capped to the decoder bound. HTTP 200 requires a single JSON
+ * Content-Type (optionally UTF-8 charset). Non-200 goes to the service decoder.
+ * Start failure means not accepted and no callback. Accepted calls deliver
+ * exactly one terminal result, possibly inline. Keep adapter and any external
+ * callback state alive until completion. Allocation may throw before acceptance.
+ */
+[[nodiscard]] auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    EarnCompletion completion) -> std::expected<void, StartFailure>;
+
+/** @brief Same lifetime and origin contract for Stocks reads. */
+[[nodiscard]] auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    stocks::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    StocksCompletion completion) -> std::expected<void, StartFailure>;
+
+}

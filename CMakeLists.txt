@@ -610,6 +610,18 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_link_libraries(onchain_earn PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Json)
     target_compile_options(onchain_earn PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+    add_library(onchain_read_http STATIC)
+    add_library(OnchainBaseSdk::ReadHttp ALIAS onchain_read_http)
+    target_compile_features(onchain_read_http PUBLIC cxx_std_26)
+    set_target_properties(onchain_read_http PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME ReadHttp)
+    target_sources(onchain_read_http
+        PUBLIC FILE_SET CXX_MODULES FILES src/base/read_http.cppm
+        PRIVATE src/base/read_http.cpp)
+    target_link_libraries(onchain_read_http PUBLIC OnchainBaseSdk::Earn OnchainBaseSdk::Stocks OnchainBaseSdk::Http)
+    target_compile_options(onchain_read_http PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
     add_library(onchain_verify STATIC)
     add_library(OnchainBaseSdk::Verify ALIAS onchain_verify)
     target_compile_features(onchain_verify PUBLIC cxx_std_26)
@@ -870,7 +882,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -1007,6 +1019,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_x402_payload INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_stocks PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_stocks INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_read_http PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_read_http INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_earn PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_earn INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_verify PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1522,6 +1536,17 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS catalog malformed consistency limits details metrics positions earnings redemption incentives request-plan)
             add_test(NAME base.earn.${case} COMMAND onchain_earn_tests ${case})
+        endforeach()
+
+        add_executable(onchain_read_http_tests tests/read_http_tests.cpp)
+        target_link_libraries(onchain_read_http_tests PRIVATE OnchainBaseSdk::ReadHttp)
+        set_target_properties(onchain_read_http_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_read_http_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_read_http_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS ownership failures media)
+            add_test(NAME base.read-http.${case} COMMAND onchain_read_http_tests ${case})
         endforeach()
 
         add_executable(onchain_verify_tests tests/verify_tests.cpp)
