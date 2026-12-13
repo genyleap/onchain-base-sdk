@@ -33,8 +33,152 @@ bool fails(std::string_view value, earn::Error error)
     return !result && result.error() == earn::Failure{error};
 }
 
+auto detail(std::string_view value) -> std::string
+{
+    return R"({"vault":)" + std::string{value} + "}";
+}
+
+auto policy() -> earn::VaultPolicy
+{
+    const auto catalog = earn::decodeCatalog(200, body(row)).value();
+    const auto& vault = catalog.vaults.front();
+    return {
+        "11111111-2222-4333-8444-555555555555",
+        vault.provider,
+        vault.address,
+        vault.asset.address,
+        vault.share.address,
+        vault.asset.decimals,
+        vault.share.decimals};
+}
+
+auto append(std::string_view base, std::string_view fields) -> std::string
+{
+    auto result = std::string{base};
+    result.pop_back();
+    result += ',';
+    result += fields;
+    result += '}';
+    return result;
+}
+
+int details()
+{
+    const auto expected = policy();
+    const auto absent = earn::decodeVault(
+        200, detail(change(R"("metrics":{"ignored":true})", R"("ignored":true)")), expected);
+    if (!absent || absent->metrics || absent->sharePrice || absent->totalAssets ||
+        absent->totalSupply) {
+        return 11;
+    }
+    auto input = detail(append(
+        row, R"("sharePrice":"1000060","totalAssets":"0","totalSupply":"1000000000000000000")"));
+    const auto decoded = earn::decodeVault(200, input, expected);
+    input.clear();
+    if (!decoded || !decoded->sharePrice || decoded->sharePrice->toDecimal() != "1000060" ||
+        !decoded->totalAssets || decoded->totalAssets->toDecimal() != "0" ||
+        !decoded->totalSupply || decoded->totalSupply->toDecimal() != "1000000000000000000" ||
+        decoded->vault.name != "Fixture Vault") {
+        return 12;
+    }
+    for (const auto value : {"-1", "01", "1.0", "1e6", ""}) {
+        const auto result = earn::decodeVault(
+            200, detail(append(row, R"("sharePrice":")" + std::string{value} + R"(")")), expected);
+        if (result || result.error() != earn::Failure{earn::Error::InvalidSchema}) {
+            return 13;
+        }
+    }
+    auto wrong = expected;
+    wrong.id = "00000000-0000-0000-0000-000000000000";
+    const auto id = earn::decodeVault(200, detail(row), wrong);
+    wrong = expected;
+    wrong.shareDecimals = 6;
+    const auto decimals = earn::decodeVault(200, detail(row), wrong);
+    wrong = expected;
+    wrong.asset = expected.share;
+    const auto asset = earn::decodeVault(200, detail(row), wrong);
+    wrong = expected;
+    wrong.provider = earn::Provider::Upshift;
+    const auto provider = earn::decodeVault(200, detail(row), wrong);
+    const auto missing = earn::decodeVault(404, "{}", expected);
+    const auto invalid = earn::decodeVault(200, "{}", expected);
+    return !id && id.error() == earn::Failure{earn::Error::VaultMismatch} && !decimals &&
+                   decimals.error() == earn::Failure{earn::Error::VaultMismatch} && !asset &&
+                   asset.error() == earn::Failure{earn::Error::VaultMismatch} && !provider &&
+                   provider.error() == earn::Failure{earn::Error::VaultMismatch} && !missing &&
+                   missing.error() == earn::Failure{earn::Error::UnsupportedStatus} && !invalid &&
+                   invalid.error() == earn::Failure{earn::Error::InvalidSchema}
+               ? 0
+               : 14;
+}
+
+int metrics()
+{
+    const auto expected = policy();
+    const auto make = [](std::string_view value) {
+        return detail(change(
+            R"("metrics":{"ignored":true})", std::string{R"("metrics":)"} + std::string{value}));
+    };
+    const auto valid = earn::decodeVault(
+        200,
+        make(
+            R"({"apy":{"oneHour":{"totalBps":-10,"baseBps":-20,"rewardBps":10},"oneDay":{"totalBps":0,"baseBps":0,"rewardBps":0},"updatedAt":"2024-02-29T23:59:59Z"},"tvlUsd":"123.4500","tvlUnderlying":"123450000","tvlUpdatedAt":"2026-12-04T17:00:00Z"})"),
+        expected);
+    if (!valid || !valid->metrics || !valid->metrics->apy || !valid->metrics->apy->oneHour ||
+        valid->metrics->apy->oneHour->totalBps != -10 || !valid->metrics->apy->oneDay ||
+        valid->metrics->apy->oneDay->totalBps != 0 || valid->metrics->apy->sevenDay ||
+        valid->metrics->apy->thirtyDay || !valid->metrics->apy->updatedAt ||
+        *valid->metrics->apy->updatedAt != "2024-02-29T23:59:59Z" || !valid->metrics->tvlUsd ||
+        *valid->metrics->tvlUsd != "123.4500" || !valid->metrics->tvlUnderlying ||
+        valid->metrics->tvlUnderlying->toDecimal() != "123450000" ||
+        !valid->metrics->tvlUpdatedAt) {
+        return 15;
+    }
+    for (
+        const auto value :
+        {"null",
+         R"({"apy":null})",
+         R"({"apy":{"oneHour":{"totalBps":2,"baseBps":1,"rewardBps":0}}})",
+         R"({"apy":{"oneHour":{"totalBps":-2147483648,"baseBps":2147483647,"rewardBps":1}}})",
+         R"({"apy":{"oneHour":{"totalBps":1.0,"baseBps":1,"rewardBps":0}}})",
+         R"({"apy":{"oneHour":{"totalBps":1,"baseBps":1}}})",
+         R"({"apy":{"updatedAt":"2025-02-29T00:00:00Z"}})",
+         R"({"apy":{"updatedAt":"2024-02-29T24:00:00Z"}})",
+         R"({"tvlUpdatedAt":"2024-02-29T00:00:00+00:00"})",
+         R"({"tvlUsd":"1e3"})",
+         R"({"tvlUsd":"01.2"})",
+         R"({"tvlUsd":"1."})",
+         R"({"tvlUsd":123})",
+         R"({"tvlUnderlying":"1.2"})",
+         R"({"tvlUnderlying":"115792089237316195423570985008687907853269984665640564039457584007913129639936"})"}) {
+        const auto rejected = earn::decodeVault(200, make(value), expected);
+        if (rejected || rejected.error() != earn::Failure{earn::Error::InvalidSchema}) {
+            return 16;
+        }
+    }
+    auto queued = change("morpho", "upshift");
+    queued.replace(queued.find("synchronous"), 11, "queued");
+    auto queuedPolicy = expected;
+    queuedPolicy.provider = earn::Provider::Upshift;
+    const auto upshift =
+        earn::decodeVault(200, detail(append(queued, R"("sharePrice":"0")")), queuedPolicy);
+    const auto invalid =
+        earn::decodeVault(200, detail(append(queued, R"("totalSupply":"0")")), queuedPolicy);
+    return upshift && upshift->sharePrice && upshift->sharePrice->toDecimal() == "0" &&
+                   !upshift->totalAssets && !upshift->totalSupply && !invalid &&
+                   invalid.error() == earn::Failure{earn::Error::InconsistentVault}
+               ? 0
+               : 17;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "details") {
+        return details();
+    }
+    if (scenario == "metrics") {
+        return metrics();
+    }
     if (scenario == "catalog") {
         auto data = body(row);
         const auto result = earn::decodeCatalog(200, data);

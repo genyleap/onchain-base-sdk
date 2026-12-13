@@ -66,10 +66,68 @@ enum class Error {
     UnsupportedProvider,
     InvalidNetwork,
     InconsistentVault,
-    DuplicateVault
+    DuplicateVault,
+    VaultMismatch
 };
 
 using Failure = std::variant<Error, encoding::json::Error>;
+
+/** @brief Exact signed basis points, not a forecast or a floating-point percentage. */
+struct ApyWindow final {
+    std::int32_t totalBps;
+    std::int32_t baseBps;
+    std::int32_t rewardBps;
+};
+
+/** @brief Missing windows and timestamps remain unavailable. */
+struct Apy final {
+    std::optional<ApyWindow> oneHour;
+    std::optional<ApyWindow> oneDay;
+    std::optional<ApyWindow> sevenDay;
+    std::optional<ApyWindow> thirtyDay;
+    std::optional<std::string> updatedAt;
+};
+
+/** @brief USD decimal text is exact; underlying is in asset atomic units. */
+struct Metrics final {
+    std::optional<Apy> apy;
+    std::optional<std::string> tvlUsd;
+    std::optional<core::UInt256> tvlUnderlying;
+    std::optional<std::string> tvlUpdatedAt;
+};
+
+/** @brief Caller-approved identity; not established by the service response. */
+struct VaultPolicy final {
+    std::string_view id;
+    Provider provider;
+    core::Address vault;
+    core::Address asset;
+    core::Address share;
+    std::uint8_t assetDecimals;
+    std::uint8_t shareDecimals;
+};
+
+/** @brief Untrusted point observation; absent values never imply zero. */
+struct VaultDetails final {
+    Vault vault;
+    std::optional<Metrics> metrics;
+    std::optional<core::UInt256> sharePrice;
+    std::optional<core::UInt256> totalAssets;
+    std::optional<core::UInt256> totalSupply;
+};
+
+/**
+ * @brief Decode one Get Vault response and match independently selected identity.
+ * @note Exact atomic units; sharePrice is asset units per whole share.
+ * APY components are signed 32-bit integer basis points with exact sum.
+ * Timestamp profile is UTC whole seconds; USD is bounded unsigned decimal text.
+ * No freshness, onchain provenance, fee, incentive or execution claim.
+ * Input and policy are borrowed during the call; output owns all data.
+ */
+[[nodiscard]] auto decodeVault(
+    std::uint16_t status,
+    std::string_view body,
+    const VaultPolicy& policy) -> std::expected<VaultDetails, Failure>;
 
 /**
  * @brief Decode the restricted Base mainnet vault discovery projection.

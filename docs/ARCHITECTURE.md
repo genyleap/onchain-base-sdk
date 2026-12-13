@@ -184,3 +184,5 @@ Verify owns the passive token-claim projection and an application-owned atomic T
 The independent installed Verify SQLite fixture now qualifies the TokenStore contract using application/token uniqueness across independent processes, separate from challenge persistence. No production persistence dependency is introduced. See ADR-0119.
 
 The optional Earn owner uses Core and the existing JSON owner for passive mainnet vault discovery. It selects no transport, signer, vault, financial action or deployment trust anchor. See ADR-0120.
+
+Earn owns a separate additive vault-details projection with independent identity correlation and bounded exact financial quantities; the existing discovery projection remains unchanged. See ADR-0121.

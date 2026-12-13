@@ -341,3 +341,5 @@ Verify token consumption: `PreparedRequest::consumeToken(status, response, appli
 ### Base Earn (restricted vault discovery)
 
 Request the optional `Earn` component, link `OnchainBaseSdk::Earn` and import `onchain.base.earn`. `decodeCatalog(status, body)` projects one bounded mainnet catalog page into owned vault identity, distinct token metadata, provider/withdrawal mode, optional pause and redemption-lag fields and continuation metadata. Missing values remain unknown; metrics, fees, incentives, pagination traversal and writes are not implemented. See ADR-0120.
+
+Earn detail projection: `decodeVault(status, body, VaultPolicy)` matches independent vault identity, provider, token addresses and decimals. `VaultDetails` retains optional APY windows in signed integer basis points, exact USD TVL text, underlying TVL, share price, total assets and supply, and UTC whole-second timestamps. Missing values remain unknown. No floating-point conversion, fee/incentive projection, freshness or onchain provenance claim. See ADR-0121.
