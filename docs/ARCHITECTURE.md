@@ -125,7 +125,9 @@ X402Payload composes the existing JSON matcher and immutable verified record,
 rechecking independent current approval evidence before matching exact values.
 It introduces no concrete provider or submission dependency.
 The combined RPC/Keccak/secp256k1 test profile qualifies this boundary
-against the existing offline public signature fixture. See ADR-0074 through ADR-0091.
+against the existing offline public signature fixture. X402Settlement reconciles caller-attested typed receipt events with the historical
+verified authorization and independently classifies canonical finality. No network
+or receipt acquisition is implicit. See ADR-0074 through ADR-0092.
 
 ## P09 framework-neutral external signer boundary
 
