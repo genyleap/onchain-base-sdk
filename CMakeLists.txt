@@ -1686,6 +1686,19 @@ if(BUILD_TESTING)
         endforeach()
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS AND ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
+        add_executable(onchain_read_https_tests tests/read_https_tests.cpp)
+        target_link_libraries(onchain_read_https_tests PRIVATE OnchainBaseSdk::ReadHttp OnchainBaseSdk::Https
+            Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+        set_target_properties(onchain_read_https_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_read_https_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_read_https_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS valid failures trust)
+            add_test(NAME base.read-https.${case} COMMAND onchain_read_https_tests ${case}
+                "${CMAKE_CURRENT_BINARY_DIR}/read-https-${case}-ca.pem")
+            set_tests_properties(base.read-https.${case} PROPERTIES TIMEOUT 25)
+        endforeach()
         add_executable(onchain_x402_https_tests tests/x402_https_tests.cpp)
         target_link_libraries(onchain_x402_https_tests PRIVATE
             OnchainBaseSdk::X402Http OnchainBaseSdk::Https
