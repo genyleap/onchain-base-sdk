@@ -228,4 +228,22 @@ auto submit(
     return {};
 }
 
+auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    CatalogCompletion completion) -> std::expected<void, StartFailure>
+{
+    return submitRead<CatalogResult, earn::Failure>(
+        adapter,
+        configuredOrigin,
+        plan,
+        options,
+        now,
+        std::move(completion),
+        earn::maximumCatalogSize);
+}
+
 }

@@ -371,3 +371,5 @@ Stocks non-JSON assets: `AssetReadRequest::create(kind, MetadataPolicy)` builds 
 The ReadHttp and ReadHttps `submit` overloads also accept a Stocks `AssetReadRequest` and owning `AssetCompletion`. Return typed redirect/unavailable observations, preserve all Location fields, cap ignored bodies at 16 KiB, and never follow a redirect. Concrete origin binding requires api.coinbase.com:443. See ADR-0134.
 
 Earn `decodeCatalogObservation(status, body)` provides an additive enriched discovery page with optional APY/TVL metrics and Upshift incentive status for each row. The legacy Catalog and ReadResult remain unchanged. Campaign details and fee schedules are not inferred. See ADR-0135.
+
+Enriched Earn discovery: use `earn::CatalogReadRequest{}` with the ReadHttp or ReadHttps submit overload and `CatalogCompletion`. It returns `CatalogResult` containing the existing CatalogObservation, without changing the legacy ReadResult variant or issuing a second request. See ADR-0136.

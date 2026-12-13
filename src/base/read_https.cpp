@@ -60,4 +60,18 @@ auto submit(
         std::move(completion));
 }
 
+auto submit(
+    transport::HttpsHttpTransport& adapter,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::CatalogCompletion completion) -> std::expected<void, read_http::StartFailure>
+{
+    if (!adapter.matchesOrigin("api.base.org", 443)) {
+        return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
+    }
+    return read_http::submit(
+        adapter, earn::CatalogReadRequest::origin, plan, options, now, std::move(completion));
+}
+
 }

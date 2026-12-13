@@ -867,6 +867,12 @@ auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
         });
 }
 
+auto CatalogReadRequest::correlate(std::uint16_t status, std::string_view body) const
+    -> std::expected<CatalogObservation, Failure>
+{
+    return decodeCatalogObservation(status, body);
+}
+
 namespace {
 
 constexpr std::string_view lendTarget{"/earn/v1/lend"};

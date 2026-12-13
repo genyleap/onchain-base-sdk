@@ -306,6 +306,19 @@ struct CatalogObservation final {
 [[nodiscard]] auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
     -> std::expected<CatalogObservation, Failure>;
 
+/** @brief Fixed, read-only enriched discovery plan; no borrowed input or pagination. */
+struct CatalogReadRequest final {
+    static constexpr std::string_view origin{"https://api.base.org"};
+
+    [[nodiscard]] constexpr auto target() const noexcept -> std::string_view
+    {
+        return "/earn/v1/lend/vaults?network=base";
+    }
+
+    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view body) const
+        -> std::expected<CatalogObservation, Failure>;
+};
+
 /** @brief Typed observation from one caller-associated Earn GET response. */
 using ReadResult =
     std::variant<Catalog, VaultObservation, Positions, Position, Earnings, Redemption>;

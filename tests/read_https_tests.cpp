@@ -377,6 +377,27 @@ int assets(const std::filesystem::path& certificate)
                : 20;
 }
 
+int catalog(const std::filesystem::path& certificate)
+{
+    const earn::CatalogReadRequest plan{};
+    const auto result = exchange<bridge::CatalogResult>(
+        plan,
+        response("200 OK", jsonHeader, R"({"vaults":[],"nextPageToken":"opaque"})"),
+        certificate);
+    if (!result || !*result || !(**result).vaults.empty() || (**result).nextPageToken != "opaque") {
+        return 21;
+    }
+    const auto invalid = exchange<bridge::CatalogResult>(
+        plan, response("200 OK", jsonHeader, R"({"vaults":null})"), certificate);
+    const auto* service =
+        invalid && !*invalid ? std::get_if<bridge::ServiceFailure<earn::Failure>>(&invalid->error())
+                             : nullptr;
+    return service && service->status == 200 &&
+                   service->failure == earn::Failure{earn::Error::InvalidSchema}
+               ? 0
+               : 22;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -394,6 +415,9 @@ int main(int argc, char** argv)
     }
     if (name == "binding") {
         return binding(certificate);
+    }
+    if (name == "catalog") {
+        return catalog(certificate);
     }
     if (name == "assets") {
         return assets(certificate);

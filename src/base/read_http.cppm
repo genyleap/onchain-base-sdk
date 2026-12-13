@@ -48,6 +48,10 @@ using AssetResult = std::expected<stocks::AssetObservation, AssetFailure>;
 
 using AssetCompletion = std::move_only_function<void(AssetResult) noexcept>;
 
+using CatalogResult = std::expected<earn::CatalogObservation, EarnFailure>;
+
+using CatalogCompletion = std::move_only_function<void(CatalogResult) noexcept>;
+
 using EarnCompletion = std::move_only_function<void(EarnResult) noexcept>;
 
 using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
@@ -94,5 +98,14 @@ using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
     transport::Options options,
     transport::Clock::time_point now,
     AssetCompletion completion) -> std::expected<void, StartFailure>;
+
+/** @brief Enriched discovery with the same bounded JSON and completion contract. */
+[[nodiscard]] auto submit(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    CatalogCompletion completion) -> std::expected<void, StartFailure>;
 
 }

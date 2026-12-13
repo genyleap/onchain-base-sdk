@@ -42,4 +42,12 @@ export namespace onchain::base::read_https {
     transport::Clock::time_point now,
     read_http::AssetCompletion completion) -> std::expected<void, read_http::StartFailure>;
 
+/** @brief Enriched discovery bound to the retained api.base.org:443 identity. */
+[[nodiscard]] auto submit(
+    transport::HttpsHttpTransport& adapter,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::CatalogCompletion completion) -> std::expected<void, read_http::StartFailure>;
+
 }

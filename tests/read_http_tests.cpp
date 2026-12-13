@@ -360,6 +360,59 @@ int assets()
                : 20;
 }
 
+int catalog()
+{
+    const earn::CatalogReadRequest plan{};
+    Adapter adapter;
+    unsigned calls{};
+    std::optional<bridge::CatalogResult> result;
+    const auto receive = [&](bridge::CatalogResult value) noexcept {
+        ++calls;
+        result.emplace(std::move(value));
+    };
+    const auto wrong =
+        bridge::submit(adapter, stocks::ReadRequest::origin, plan, options(), now, receive);
+    if (wrong || wrong.error() != bridge::StartFailure{bridge::Error::OriginMismatch} ||
+        calls != 0 || adapter.submissions != 0) {
+        return 21;
+    }
+    if (!bridge::submit(adapter, plan.origin, plan, options(), now, receive) || !adapter.pending ||
+        adapter.pending->target() != "/earn/v1/lend/vaults?network=base" ||
+        adapter.pending->method() != http::Method::Get || !adapter.pending->body().empty() ||
+        adapter.pending->options().replyLimit != earn::maximumCatalogSize || calls != 0) {
+        return 22;
+    }
+    constexpr std::string_view body{
+        R"({"vaults":[{"vaultId":"11111111-2222-4333-8444-555555555555","network":"base","name":"Fixture","provider":"upshift","withdrawalMode":"queued","vaultAddress":"0x0000000000000000000000000000000000000022","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"metrics":{"tvlUsd":"9007199254740993.123456"},"incentives":{"available":false,"stale":true,"campaigns":[]}}],"nextPageToken":"opaque"})"};
+    adapter.finish(http::acceptReply(*adapter.pending, 200, jsonHeaders, body, now));
+    if (!result || !*result || calls != 1 || (*result)->vaults.size() != 1 ||
+        (*result)->nextPageToken != "opaque") {
+        return 23;
+    }
+    const auto& entry = (*result)->vaults.front();
+    if (!entry.metrics || entry.metrics->tvlUsd != "9007199254740993.123456" || !entry.incentives ||
+        entry.incentives->available || !entry.incentives->stale) {
+        return 24;
+    }
+    if (!bridge::submit(adapter, plan.origin, plan, options(), now, receive)) {
+        return 25;
+    }
+    adapter.finish(http::acceptReply(*adapter.pending, 503, {}, "", now));
+    const auto* service = result && !*result
+                              ? std::get_if<bridge::ServiceFailure<earn::Failure>>(&result->error())
+                              : nullptr;
+    if (!service || service->status != 503 ||
+        service->failure != earn::Failure{earn::Error::UnsupportedStatus}) {
+        return 26;
+    }
+    if (!bridge::submit(adapter, plan.origin, plan, options(), now, receive)) {
+        return 27;
+    }
+    adapter.finish(http::acceptReply(*adapter.pending, 200, {}, body, now));
+    const auto* error = result && !*result ? std::get_if<bridge::Error>(&result->error()) : nullptr;
+    return calls == 3 && error && *error == bridge::Error::InvalidContentType ? 0 : 28;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -373,6 +426,9 @@ int main(int argc, char** argv)
     }
     if (scenario == "failures") {
         return failures();
+    }
+    if (scenario == "catalog") {
+        return catalog();
     }
     if (scenario == "assets") {
         return assets();
