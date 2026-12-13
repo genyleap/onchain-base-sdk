@@ -121,7 +121,10 @@ Base64 and JSON validation, retaining the final HTTP status independently of
 the remote settlement claim. X402Json also compares a bounded PaymentPayload
 against independently supplied exact reviewed values; it shares the accepted
 option decoder without adding a cryptographic provider or submission path.
-See ADR-0074 through ADR-0089.
+X402Payload composes the existing JSON matcher and immutable verified record,
+rechecking independent current approval evidence before matching exact values.
+It introduces no concrete provider or submission dependency.
+See ADR-0074 through ADR-0090.
 
 ## P09 framework-neutral external signer boundary
 

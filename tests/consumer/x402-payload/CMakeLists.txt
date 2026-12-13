@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainX402PayloadConsumer LANGUAGES CXX)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS X402Payload)
+if(TARGET Qt6::Core OR TARGET OpenSSL::SSL OR TARGET OnchainBaseSdk::Https OR
+   TARGET OnchainBaseSdk::Wss OR TARGET OnchainBaseSdk::Keccak OR
+   TARGET OnchainBaseSdk::Secp256k1Recovery)
+    message(FATAL_ERROR "X402 payload consumer unexpectedly loaded a concrete provider.")
+endif()
+add_executable(x402_payload_consumer ../../payload_tests.cpp)
+target_link_libraries(x402_payload_consumer PRIVATE OnchainBaseSdk::X402Payload)
+set_target_properties(x402_payload_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+enable_testing()
+foreach(case IN ITEMS matching current)
+    add_test(NAME installed.payment.x402.payload.${case} COMMAND x402_payload_consumer ${case})
+endforeach()

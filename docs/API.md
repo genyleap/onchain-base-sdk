@@ -35,6 +35,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.payment.x402.verification | onchain::payment::x402::verification | OnchainBaseSdk::X402Verification |
 | onchain.encoding.json (opt-in) | onchain::encoding::json | OnchainBaseSdk::Json |
 | onchain.payment.x402.json (opt-in) | onchain::payment::x402::json | OnchainBaseSdk::X402Json |
+| onchain.payment.x402.payload (opt-in) | onchain::payment::x402::payload | OnchainBaseSdk::X402Payload |
 | onchain.payment.x402.http (opt-in) | onchain::payment::x402::http | OnchainBaseSdk::X402Http |
 
 Core exports Address, Hash256, UInt256 and typed parse/arithmetic errors. Address parsing does not validate ERC-55 checksums. UInt256 uses exact base-unit integers and checked addition/subtraction. `UInt256::fromDecimal` parses canonical unsigned decimal integer text (zero or 1–78 ASCII digits, no leading zero padding); `toDecimal` emits the corresponding canonical text. `DecimalError` distinguishes empty input, invalid digits, noncanonical spelling and overflow. This is raw-unit conversion, not a token display-scale converter, asset validation or payment approval. Existing hexadecimal APIs and representation are unchanged. See [ADR-0073](adr/0073-exact-decimal-amounts.md).
@@ -268,3 +269,7 @@ The existing optional `onchain.payment.x402.json` module and `OnchainBaseSdk::X4
 ### Passive PaymentPayload matching
 
 `X402Json::validatePayload` (namespace `onchain::payment::x402::json`) compares a complete bounded V2 payload with independent `PayloadExpectation`. Supply exact reviewed requirement values in the Policy's amount and timeout fields, expected payer, nonce, Unix-second bounds and independently verified signature text. Resource is mandatory in this local profile. Reuse the PaymentRequired option decoder; require exact amount/timeout rather than merely a ceiling, exact authorization identities and canonical decimal times and amount. Compare the 65-byte wire signature's nonzero r/s and 27/28 recovery byte; mixed-case hex digits are accepted. This structural comparison does not establish scalar range, low-S, cryptographic validity, current approval or freshness. Caller must independently bind the expectation to verified review and recheck current policy and evidence. No output payload, signature generation, request construction or submission. See ADR-0089.
+
+### Typed passive payload matching
+
+Request optional `X402Payload`, import `onchain.payment.x402.payload` and link `OnchainBaseSdk::X402Payload`. `payload::validate(input, verified, current, policy)` rechecks the immutable verified record's approval with caller-authenticated current observation and policy, then compares the supplied JSON against the exact captured requirement, authorization and canonical signature. No caller-supplied replacement signature or amount ceiling is used as the comparison value. The temporary wire comparison stays private. Returns void on match or the original approval/payload failure; all views are borrowed synchronously and allocation may throw. No signer, payload output, replay protection, I/O or settlement. See ADR-0090.
