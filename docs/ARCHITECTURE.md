@@ -116,7 +116,9 @@ an independent offline public signature vector, without changing the default
 provider-neutral production graph. X402Json also projects bounded V2 settlement
 reports against independent expected network, payer and amount. Remote claims,
 including pending or reported success, are not confirmation or retry authority.
-See ADR-0074 through ADR-0087.
+X402Http projects a unique PAYMENT-RESPONSE header through the same bounded
+Base64 and JSON validation, retaining the final HTTP status independently of
+the remote settlement claim. See ADR-0074 through ADR-0088.
 
 ## P09 framework-neutral external signer boundary
 

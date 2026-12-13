@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -170,6 +171,129 @@ int bridge()
                : 1;
 }
 
+
+namespace json = x402::json;
+
+auto settlementPolicy() -> json::SettlementPolicy
+{
+    return {.chainId = policy().chainId,
+            .payer = *core::Address::fromHex("0x857b06519E91e3A54538791bDbb0E22373e36b66"),
+            .amount = *core::UInt256::fromDecimal("10000")};
+}
+
+// Pinned V2 HTTP transport's example response, not actual chain evidence.
+constexpr std::string_view settlementFixture{
+    "eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4MTIzNDU2Nzg5MGFiY2RlZjEyMzQ1Njc4OTBhYmNkZWYxMjM0NTY3ODkwYWJjZGVmMTIzNDU2Nzg5MGFiY2RlZiIsIm5ldHdvcmsiOiJlaXAxNTU6ODQ1MzIiLCJwYXllciI6IjB4ODU3YjA2NTE5RTkxZTNBNTQ1Mzg3OTFiRGJiMEUyMjM3M2UzNmI2NiJ9"};
+
+int settlement()
+{
+    const std::string value = " \t" + std::string{settlementFixture} + "\t ";
+    const std::array fields{wire::Header{"Content-Type", "application/json"},
+                            wire::Header{"PaYmEnT-ReSpOnSe", value}};
+    const auto result = wire::decodeResponse(200, fields, settlementPolicy());
+    if (!result || result->httpStatus != 200 ||
+        result->report.status != json::SettlementStatus::ReportedSuccess ||
+        !result->report.transaction || !result->report.payer ||
+        *result->report.payer != settlementPolicy().payer) {
+        return 1;
+    }
+    // HTTP delivery and settlement are independent claims.
+    const auto error = wire::decodeResponse(500, fields, settlementPolicy());
+    if (!error || error->httpStatus != 500 ||
+        error->report.status != json::SettlementStatus::ReportedSuccess ||
+        error->report.transaction != result->report.transaction) {
+        return 2;
+    }
+    const auto pending = base64::encode(
+        R"({"success":false,"errorReason":"settlement_pending","transaction":"0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef","network":"eip155:84532"})");
+    const auto failed = base64::encode(
+        R"({"success":false,"transaction":"","network":"eip155:84532","errorReason":"insufficient_funds"})");
+    if (!pending || !failed) {
+        return 3;
+    }
+    const auto pendingReport = wire::decodeResponse(402,
+        std::array{wire::Header{"PAYMENT-RESPONSE", *pending}}, settlementPolicy());
+    const auto failedReport = wire::decodeResponse(402,
+        std::array{wire::Header{"PAYMENT-RESPONSE", *failed}}, settlementPolicy());
+    return pendingReport && pendingReport->report.status == json::SettlementStatus::Pending &&
+                   pendingReport->report.transaction == result->report.transaction &&
+                   failedReport && failedReport->report.status == json::SettlementStatus::ReportedFailure &&
+                   !failedReport->report.transaction ? 0 : 4;
+}
+
+template <typename E>
+bool rejectsSettlement(std::uint16_t status, std::span<const wire::Header> fields, E error)
+{
+    const auto result = wire::decodeResponse(status, fields, settlementPolicy());
+    return !result && result.error() == wire::SettlementFailure{error};
+}
+
+int settlementInvalid()
+{
+    using wire::Error;
+    const std::array valid{wire::Header{"PAYMENT-RESPONSE", settlementFixture}};
+    const std::array duplicate{valid.front(), wire::Header{"payment-response", ""}};
+    const std::array missing{wire::Header{"PAYMENT-REQUIRED", fixture}};
+    const std::array malformed{wire::Header{"payment-response", "Zh=="}};
+    const std::array combined{wire::Header{"payment-response", "Zg==,Zg=="}};
+    const std::array<wire::Header, wire::maximumHeaderCount + 1> excessive{};
+    const std::string large(wire::maximumHeaderBytes + 1, 'A');
+    const auto oversized = base64::encode(std::string(json::maximumMessageSize + 1, 'x'));
+    const auto wrongNetwork = base64::encode(
+        R"({"success":false,"transaction":"","network":"eip155:8453"})");
+    if (!oversized || !wrongNetwork) {
+        return 1;
+    }
+    return rejectsSettlement(101, valid, Error::UnexpectedStatus) &&
+        rejectsSettlement(600, valid, Error::UnexpectedStatus) &&
+        rejectsSettlement(200, duplicate, Error::DuplicatePaymentResponse) &&
+        rejectsSettlement(402, missing, Error::MissingPaymentResponse) &&
+        rejectsSettlement(200, malformed, base64::Error::NonCanonical) &&
+        !wire::decodeResponse(200, combined, settlementPolicy()) &&
+        rejectsSettlement(200, excessive, Error::HeaderLimit) &&
+        rejectsSettlement(200, std::array{valid.front(), wire::Header{"Other", large}}, Error::HeaderLimit) &&
+        rejectsSettlement(200, std::array{wire::Header{"payment-response", *oversized}}, base64::Error::SizeLimit) &&
+        rejectsSettlement(402, std::array{wire::Header{"payment-response", *wrongNetwork}},
+                          json::SettlementFailure{json::SettlementError::NetworkMismatch}) ? 0 : 2;
+}
+
+int settlementBridge()
+{
+    constexpr transport::Clock::time_point now{};
+    const auto req = http::Request::create(http::Method::Get, "/premium-data", {}, "",
+                                           {.deadline = now + std::chrono::seconds{1}}, now);
+    if (!req) {
+        return 1;
+    }
+    const auto result = [&]() -> std::expected<wire::SettlementResponse, wire::SettlementFailure> {
+        std::string header{settlementFixture};
+        const auto response = http::acceptReply(*req, 200,
+            std::array{http::FieldView{"PaYmEnT-ReSpOnSe", header}}, "{}", now);
+        header.clear();
+        if (!response) {
+            return std::unexpected{wire::SettlementFailure{wire::Error::MissingPaymentResponse}};
+        }
+        return wire::decodeResponse(*response, settlementPolicy());
+    }();
+    if (!result || result->httpStatus != 200 || !result->report.transaction ||
+        result->report.status != json::SettlementStatus::ReportedSuccess) {
+        return 2;
+    }
+    const auto duplicate = http::acceptReply(*req, 402,
+        std::array{http::FieldView{"Payment-Response", settlementFixture},
+                   http::FieldView{"Other", "separate"},
+                   http::FieldView{"payment-response", settlementFixture}}, "", now);
+    const auto bodyOnly = http::acceptReply(*req, 200, {}, settlementFixture, now);
+    if (!duplicate || !bodyOnly) {
+        return 3;
+    }
+    const auto repeated = wire::decodeResponse(*duplicate, settlementPolicy());
+    const auto missing = wire::decodeResponse(*bodyOnly, settlementPolicy());
+    return !repeated && repeated.error() == wire::SettlementFailure{wire::Error::DuplicatePaymentResponse} &&
+                   !missing && missing.error() == wire::SettlementFailure{wire::Error::MissingPaymentResponse}
+               ? 0 : 4;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -189,6 +313,15 @@ int main(int argc, char** argv)
     }
     if (name == "bridge") {
         return bridge();
+    }
+    if (name == "settlement") {
+        return settlement();
+    }
+    if (name == "settlement-invalid") {
+        return settlementInvalid();
+    }
+    if (name == "settlement-bridge") {
+        return settlementBridge();
     }
     return 2;
 }
