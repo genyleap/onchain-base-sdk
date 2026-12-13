@@ -106,7 +106,9 @@ against independent policy and checks explicit payer, nonce and time bounds.
 No cryptography, signer, I/O or approval is involved.
 X402Digest consumes the immutable authorization snapshot and the existing
 caller-selected Crypto KeccakProvider. Its fixed-size EIP-712 encoding has no
-concrete provider, signer or network dependency. X402Approval binds the immutable reviewed authorization, digest, independent policy bounds and caller-attested block/domain/nonce observation. It requires explicit approval and revalidation before subsequent use; no signer or network dependency. See ADR-0074 through ADR-0083.
+concrete provider, signer or network dependency. X402Approval binds the immutable reviewed authorization, digest, independent policy bounds and caller-attested block/domain/nonce observation. It requires explicit approval and revalidation before subsequent use; no signer or network dependency. The real-provider integration fixture verifies that equal EIP-712 digests for
+distinct resource identities do not make local approvals interchangeable.
+See ADR-0074 through ADR-0084.
 
 ## P09 framework-neutral external signer boundary
 
