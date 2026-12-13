@@ -347,3 +347,7 @@ Earn detail projection: `decodeVault(status, body, VaultPolicy)` matches indepen
 Earn positions and earnings: `decodePosition(status, body, wallet, vault)`, `decodePositions(status, body, wallet, vaults)`, and `decodeEarnings(status, body, policy)` correlate reported identity with independent caller policy. Signed returns retain sign and UInt256 magnitude; missing earnings and incomplete rewards never imply zero. Period tags and supplied custom bounds are matched where reported; no implicit pagination, withdrawal, reward claim or live provenance. See ADR-0122.
 
 Earn redemption: `decodeRedemption(status, body, RedemptionPolicy)` matches independent Upshift wallet/vault/date and preserves exact gross/net amounts and reported simulation. `decodeVaultObservation(status, body, VaultPolicy)` adds documented incentive flags and reported campaign count without changing VaultDetails. No fee schedule, eligibility, live proof or execution. See ADR-0123.
+
+### Tokenized Stocks (restricted reference catalog)
+
+Request the optional `Stocks` component, link `OnchainBaseSdk::Stocks` and import `onchain.base.stocks`. `decodeCatalog(status, body)` projects one caller-associated public catalog response into owned contract identity, optional identifiers, normalized token-unit supply, multiplier, NAV and timestamps, opaque pause codes and continuation metadata. Numbers retain wire spelling; missing values stay unknown. No trading, custody, wallet data, eligibility or onchain proof. See ADR-0124.

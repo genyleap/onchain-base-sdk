@@ -190,3 +190,5 @@ Earn owns a separate additive vault-details projection with independent identity
 Earn additionally owns bounded position and earnings projections; independent wallet/vault policy and reported token metadata are distinct from deployment authenticity. No transport or transaction owner is introduced. See ADR-0122.
 
 Earn additionally owns passive queued-redemption and incentive status observations; the additive wrapper preserves existing detail layout. No claim or financial execution owner is introduced. See ADR-0123.
+
+The optional Stocks owner composes Core and JSON for passive reference catalog projection. It does not select a transport, wallet, verified contract, execution route or legal eligibility policy. See ADR-0124.
