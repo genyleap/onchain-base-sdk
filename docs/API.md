@@ -28,6 +28,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.evm.contract.erc1155 | onchain::evm::contract::erc1155 | OnchainBaseSdk::Erc1155 |
 | onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
+| onchain.identity.basenames | onchain::identity::basenames | OnchainBaseSdk::Basenames |
 | onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
 | onchain.identity.siwe.verification | onchain::identity::siwe::verification | OnchainBaseSdk::SiweVerification |
 | onchain.identity.siwe.challenge | onchain::identity::siwe::challenge | OnchainBaseSdk::SiweChallenge |
@@ -302,3 +303,7 @@ Request `SiweChallenge`, import `onchain.identity.siwe.challenge` and link `Onch
 ### SIWE current-head account observation
 
 Request `SiweAccount`, import `onchain.identity.siwe.account` and link `OnchainBaseSdk::SiweAccount`. `account::check(verified, current, observation, heads, maximumAge)` revalidates the message, requires a correlated empty-code result (exact DATA value `0x`) at the independently attested current unsafe head and uses BaseFinality to check coherent block identity. Require block time within the current message window and the positive maximum age (at most 24 hours). Return a passive owning snapshot; any missing or nonempty code fails closed. The caller authenticates chain, clock, account, block and RPC result correlation. Empty code is not proof of account type or future state; no RPC, nonce consumption or session issuance is implicit. See ADR-0104.
+
+### Basenames local namehash
+
+Request `Basenames`, import `onchain.identity.basenames` and link `OnchainBaseSdk::Basenames`. `basenames::nameHash(name, provider)` derives ENS namehash over canonical lowercase ASCII alphanumeric labels separated by dots; empty input is the root. SDK-local bounds: 255 bytes overall and 63 per label. Reject other characters, empty labels and excess length before provider dispatch. `basenames::reverseNode(account, chainId, provider)` derives chain-specific reverse nodes for Base 8453 or Base Sepolia 84532; unsupported chains fail. Caller selects KeccakProvider; no concrete provider loads by default. Errors propagate using Crypto's typed error vocabulary. This restricted subset does not normalize names, implement full ENSIP-15, perform RPC, verify registration or establish identity. See ADR-0107.

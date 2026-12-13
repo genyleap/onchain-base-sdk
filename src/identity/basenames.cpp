@@ -1,0 +1,103 @@
+module;
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <string>
+#include <string_view>
+
+module onchain.identity.basenames;
+
+import onchain.core;
+import onchain.crypto;
+
+namespace onchain::identity::basenames {
+
+namespace {
+
+auto validateName(std::string_view name) -> std::expected<void, crypto::Error>
+{
+    if (name.size() > maximumNameSize) {
+        return std::unexpected{crypto::Error::SizeLimit};
+    }
+    if (name.empty()) {
+        return {};
+    }
+    while (true) {
+        const auto separator = name.find('.');
+        const auto label = name.substr(0, separator);
+        if (label.size() > maximumLabelSize) {
+            return std::unexpected{crypto::Error::SizeLimit};
+        }
+        if (label.empty() || !std::ranges::all_of(label, [](char character) {
+                return (character >= 'a' && character <= 'z') ||
+                       (character >= '0' && character <= '9');
+            })) {
+            return std::unexpected{crypto::Error::InvalidInput};
+        }
+        if (separator == std::string_view::npos) {
+            return {};
+        }
+        name.remove_prefix(separator + 1);
+    }
+}
+
+}
+
+auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, crypto::Error>
+{
+    const auto valid = validateName(name);
+    if (!valid) {
+        return std::unexpected{valid.error()};
+    }
+    core::Hash256 node{core::Hash256::Bytes{}};
+    while (!name.empty()) {
+        const auto separator = name.rfind('.');
+        const auto label = separator == std::string_view::npos ? name : name.substr(separator + 1);
+        const auto labelHash = provider.digest(std::as_bytes(std::span{label}));
+        if (!labelHash) {
+            return std::unexpected{labelHash.error()};
+        }
+
+        const auto parent = node.bytes();
+        const auto child = labelHash->bytes();
+        std::array<std::uint8_t, 64> pair{};
+        std::ranges::copy(parent, pair.begin());
+        std::ranges::copy(child, pair.begin() + parent.size());
+        const auto next = provider.digest(std::as_bytes(std::span{pair}));
+        if (!next) {
+            return std::unexpected{next.error()};
+        }
+        node = *next;
+        if (separator == std::string_view::npos) {
+            break;
+        }
+        name = name.substr(0, separator);
+    }
+    return node;
+}
+
+auto reverseNode(
+    const core::Address& account,
+    const core::UInt256& chainId,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
+{
+    std::string_view suffix;
+    if (chainId == *core::UInt256::fromDecimal("8453")) {
+        suffix = ".80002105.reverse";
+    } else if (chainId == *core::UInt256::fromDecimal("84532")) {
+        suffix = ".80014a34.reverse";
+    } else {
+        return std::unexpected{crypto::Error::InvalidInput};
+    }
+    auto name = account.toHex();
+    name.erase(0, 2);
+    name.append(suffix);
+    return nameHash(name, provider);
+}
+
+}

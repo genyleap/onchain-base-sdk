@@ -5,6 +5,7 @@ set_and_check(OnchainBaseSdk_ABI_CODEGEN_EXECUTABLE
     "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/OnchainBaseSdk/tools/abi_codegen.py")
 set(OnchainBaseSdk_Http_FOUND TRUE)
 set(OnchainBaseSdk_Base64_FOUND TRUE)
+set(OnchainBaseSdk_Basenames_FOUND TRUE)
 set(OnchainBaseSdk_Siwe_FOUND TRUE)
 set(OnchainBaseSdk_SiweVerification_FOUND TRUE)
 set(OnchainBaseSdk_SiweChallenge_FOUND TRUE)

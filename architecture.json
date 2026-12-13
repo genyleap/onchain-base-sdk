@@ -9,6 +9,7 @@
   "modules": {
     "onchain.encoding.base64": [],
     "onchain.payment.x402.http": ["onchain.encoding.base64", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.transport.http"],
+    "onchain.identity.basenames": ["onchain.core", "onchain.crypto"],
     "onchain.identity.siwe": ["onchain.core"],
     "onchain.identity.siwe.verification": ["onchain.core", "onchain.crypto", "onchain.identity.siwe"],
     "onchain.identity.siwe.challenge": ["onchain.core", "onchain.identity.siwe", "onchain.identity.siwe.verification"],
@@ -128,6 +129,9 @@
     "onchain_base64_tests": ["onchain_base64"],
     "onchain_x402_http": ["onchain_base64", "onchain_x402", "onchain_x402_json", "onchain_core", "onchain_json", "onchain_http", "onchain_transport"],
     "onchain_x402_http_tests": ["onchain_x402_http", "onchain_base64", "onchain_x402", "onchain_x402_json", "onchain_core", "onchain_json", "onchain_http", "onchain_transport"],
+    "onchain_basenames": ["onchain_core", "onchain_crypto"],
+    "onchain_basenames_tests": ["onchain_basenames", "onchain_core", "onchain_crypto"],
+    "onchain_basenames_keccak_tests": ["onchain_basenames", "onchain_core", "onchain_crypto", "onchain_keccak"],
     "onchain_siwe": ["onchain_core"],
     "onchain_siwe_verification": ["onchain_siwe", "onchain_core", "onchain_crypto"],
     "onchain_siwe_challenge": ["onchain_siwe_verification", "onchain_siwe", "onchain_core", "onchain_crypto"],
@@ -421,6 +425,9 @@
     "onchain_base64_tests": "@base64_consumer",
     "onchain_x402_http": "onchain.payment.x402.http",
     "onchain_x402_http_tests": "@x402_http_consumer",
+    "onchain_basenames": "onchain.identity.basenames",
+    "onchain_basenames_tests": "@basenames_consumer",
+    "onchain_basenames_keccak_tests": "@basenames_keccak_consumer",
     "onchain_siwe": "onchain.identity.siwe",
     "onchain_siwe_verification": "onchain.identity.siwe.verification",
     "onchain_siwe_challenge": "onchain.identity.siwe.challenge",
@@ -527,6 +534,8 @@
     "@x402_settlement_consumer": ["onchain.rpc.codec", "onchain.core", "onchain.crypto", "onchain.evm.events", "onchain.base.finality", "onchain.payment.x402", "onchain.payment.x402.authorization", "onchain.payment.x402.digest", "onchain.payment.x402.approval", "onchain.payment.x402.verification", "onchain.payment.x402.json", "onchain.payment.x402.settlement"],
     "@x402_payload_consumer": ["onchain.core", "onchain.crypto", "onchain.payment.x402", "onchain.payment.x402.authorization", "onchain.payment.x402.digest", "onchain.payment.x402.approval", "onchain.payment.x402.verification", "onchain.payment.x402.json", "onchain.payment.x402.payload"],
     "@x402_json_consumer": ["onchain.core", "onchain.encoding.json", "onchain.payment.x402", "onchain.payment.x402.json"],
+    "@basenames_consumer": ["onchain.core", "onchain.crypto", "onchain.identity.basenames"],
+    "@basenames_keccak_consumer": ["onchain.core", "onchain.crypto", "onchain.crypto.keccak", "onchain.identity.basenames"],
     "@siwe_consumer": ["onchain.core", "onchain.identity.siwe"],
     "@siwe_account_consumer": ["onchain.core", "onchain.crypto", "onchain.identity.siwe", "onchain.identity.siwe.verification", "onchain.identity.siwe.challenge", "onchain.identity.siwe.account", "onchain.base.finality"],
     "@siwe_challenge_consumer": ["onchain.core", "onchain.crypto", "onchain.identity.siwe", "onchain.identity.siwe.verification", "onchain.identity.siwe.challenge"],
@@ -688,6 +697,7 @@
   "implementation_units": {
     "onchain_base64": ["src/encoding/base64.cpp"],
     "onchain_x402_http": ["src/payment/x402_http.cpp"],
+    "onchain_basenames": ["src/identity/basenames.cpp"],
     "onchain_siwe": ["src/identity/siwe.cpp"],
     "onchain_siwe_verification": ["src/identity/siwe_verification.cpp"],
     "onchain_siwe_challenge": ["src/identity/siwe_challenge.cpp"],
@@ -792,6 +802,7 @@
     "keccak": [
       "onchain_keccak",
       "onchain_x402_digest_keccak_tests",
+      "onchain_basenames_keccak_tests",
       "onchain_keccak_tests"
     ],
     "rpc": [

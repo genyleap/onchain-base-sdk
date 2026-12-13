@@ -1,0 +1,43 @@
+module;
+
+#include <cstddef>
+#include <expected>
+#include <string_view>
+
+export module onchain.identity.basenames;
+
+import onchain.core;
+import onchain.crypto;
+
+export namespace onchain::identity::basenames {
+
+/** @brief SDK-local byte limit for the restricted ASCII name profile. */
+inline constexpr std::size_t maximumNameSize{255};
+
+/** @brief SDK-local byte limit for one ASCII label. */
+inline constexpr std::size_t maximumLabelSize{63};
+
+/**
+ * @brief Derive an ENS namehash for a restricted canonical ASCII name.
+ * @note Empty input denotes the root node. Nonempty labels contain only lowercase
+ * ASCII letters and digits, separated by single dots. No normalization is
+ * attempted; this is not full ENSIP-15 validation. Reject malformed input or
+ * exceeded limits before calling the trusted provider. Provider errors propagate.
+ * Input is borrowed synchronously; output owns its bytes. No I/O, registration,
+ * or resolution; concurrency and exceptional failures depend on the provider.
+ */
+[[nodiscard]] auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, crypto::Error>;
+
+/**
+ * @brief Derive the ENSIP-19 Base-specific reverse node for an exact address.
+ * @note Only Base 8453 and Base Sepolia 84532 are accepted. No claim of a
+ * registered record or authenticated identity. Provider errors propagate;
+ * serialization of the address may allocate. No network operation.
+ */
+[[nodiscard]] auto reverseNode(
+    const core::Address& account,
+    const core::UInt256& chainId,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
+
+}

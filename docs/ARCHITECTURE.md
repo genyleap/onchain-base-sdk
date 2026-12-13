@@ -160,3 +160,5 @@ reference or transport; ambiguous failures after handoff require reconciliation.
 No additional module edge, component, concrete provider, or platform framework
 dependency. Framework bindings are downstream integrations; portability of the
 SDK itself remains a separate tested toolchain claim. See ADR-0072.
+
+The default Basenames component (`onchain.identity.basenames`) imports only Core and Crypto. It owns bounded local ENS namehash and Base-specific reverse-node derivation. Explicit caller-selected KeccakProvider, no resolver, transport, signer or concrete hash adapter dependency. The native resolver and normalization expansion remain separate upcoming increments; namehash is not identity proof. See ADR-0106 and ADR-0107.
