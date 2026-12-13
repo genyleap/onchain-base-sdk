@@ -4,6 +4,7 @@ module;
 #include <chrono>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -418,6 +419,179 @@ auto ReadSession::advance() -> std::expected<std::optional<Observation>, ReadFai
 }
 
 auto ReadSession::phase() const noexcept -> Phase
+{
+    return m_phase;
+}
+
+namespace {
+
+auto hashForwardName(
+    std::string_view name,
+    const PrimaryNameProfile& profile,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
+{
+    if (const auto* ascii = std::get_if<AsciiNameProfile>(&profile)) {
+        switch (*ascii) {
+        case AsciiNameProfile::Alphanumeric:
+            return basenames::nameHash(name, provider);
+        case AsciiNameProfile::Extended:
+            return basenames::nameHashExtendedAscii(name, provider);
+        }
+        return std::unexpected{crypto::Error::InvalidInput};
+    }
+    const auto* normalizer =
+        std::get_if<std::reference_wrapper<const basenames::NameNormalizer>>(&profile);
+    if (!normalizer) {
+        return std::unexpected{crypto::Error::InvalidInput};
+    }
+    return basenames::nameHashNormalizedUtf8(name, normalizer->get(), provider);
+}
+
+}
+
+PrimaryNameSession::PrimaryNameSession(
+    client::Client& client,
+    evm::contract::Target registry,
+    core::Address account,
+    Block block,
+    transport::Options options,
+    PrimaryNameProfile profile,
+    const crypto::KeccakProvider& provider,
+    std::unique_ptr<ReadSession> read)
+    : m_client{client}, m_registry{registry}, m_account{account}, m_block{block},
+      m_options{options}, m_profile{profile}, m_provider{provider}, m_read(std::move(read))
+{
+    m_observations.reserve(4);
+}
+
+auto PrimaryNameSession::create(
+    client::Client& client,
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    transport::Options options,
+    PrimaryNameProfile profile,
+    const crypto::KeccakProvider& provider)
+    -> std::expected<std::unique_ptr<PrimaryNameSession>, PrimaryReadFailure>
+{
+    if (const auto* ascii = std::get_if<AsciiNameProfile>(&profile);
+        profile.valueless_by_exception() || (ascii && *ascii != AsciiNameProfile::Alphanumeric &&
+                                             *ascii != AsciiNameProfile::Extended)) {
+        return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidProfile}};
+    }
+    if (account == core::Address{core::Address::Bytes{}}) {
+        return std::unexpected{
+            PrimaryReadFailure{ConfirmationFailure{ConfirmationError::ZeroAccount}}};
+    }
+    if (block.hash == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{
+            PrimaryReadFailure{ConfirmationFailure{ConfirmationError::InvalidBlock}}};
+    }
+    const auto reverse = basenames::reverseNode(account, registry.chainId, provider);
+    if (!reverse) {
+        return std::unexpected{PrimaryReadFailure{ConfirmationFailure{reverse.error()}}};
+    }
+    auto read =
+        ReadSession::create(client, registry, *reverse, Method::RegistryResolver, block, options);
+    if (!read) {
+        return std::unexpected{PrimaryReadFailure{std::move(read.error())}};
+    }
+    return std::unique_ptr<PrimaryNameSession>{new PrimaryNameSession{
+        client, registry, account, block, options, profile, provider, std::move(*read)}};
+}
+
+auto PrimaryNameSession::advance() -> std::expected<std::optional<PrimaryName>, PrimaryReadFailure>
+{
+    if (m_phase == PrimaryReadPhase::Complete || m_phase == PrimaryReadPhase::Failed) {
+        return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidState}};
+    }
+    const auto previous = std::exchange(m_phase, PrimaryReadPhase::Failed);
+    auto step = m_read->advance();
+    if (!step) {
+        return std::unexpected{PrimaryReadFailure{std::move(step.error())}};
+    }
+    if (!*step) {
+        m_phase = previous;
+        return std::nullopt;
+    }
+    m_observations.push_back(std::move(**step));
+    m_read.reset();
+    const auto& observation = m_observations.back();
+    const auto prepare = [&](evm::contract::Target target,
+                             const core::Hash256& node,
+                             Method method,
+                             PrimaryReadPhase phase)
+        -> std::expected<std::optional<PrimaryName>, PrimaryReadFailure> {
+        auto next = ReadSession::create(m_client, target, node, method, m_block, m_options);
+        if (!next) {
+            return std::unexpected{PrimaryReadFailure{std::move(next.error())}};
+        }
+        m_read = std::move(*next);
+        m_phase = phase;
+        return std::nullopt;
+    };
+    const auto reject = [](ConfirmationError error) {
+        return std::unexpected{PrimaryReadFailure{ConfirmationFailure{error}}};
+    };
+    switch (previous) {
+    case PrimaryReadPhase::ReverseRegistry:
+    case PrimaryReadPhase::ForwardRegistry: {
+        const auto* record = std::get_if<RegistryRecord>(&observation.record);
+        if (!record) {
+            return reject(ConfirmationError::ObservationMismatch);
+        }
+        if (!record->address) {
+            return reject(ConfirmationError::MissingRegistryRecord);
+        }
+        const evm::contract::Target destination{m_registry.chainId, *record->address};
+        const bool reverse = previous == PrimaryReadPhase::ReverseRegistry;
+        return prepare(
+            destination,
+            observation.node,
+            reverse ? Method::ReverseName : Method::ForwardAddress,
+            reverse ? PrimaryReadPhase::ReverseName : PrimaryReadPhase::ForwardAddress);
+    }
+    case PrimaryReadPhase::ReverseName: {
+        const auto* record = std::get_if<NameRecord>(&observation.record);
+        if (!record) {
+            return reject(ConfirmationError::ObservationMismatch);
+        }
+        if (!record->name || record->name->empty()) {
+            return reject(ConfirmationError::MissingName);
+        }
+        const auto forward = hashForwardName(*record->name, m_profile, m_provider);
+        if (!forward) {
+            return std::unexpected{PrimaryReadFailure{ConfirmationFailure{forward.error()}}};
+        }
+        return prepare(
+            m_registry, *forward, Method::RegistryResolver, PrimaryReadPhase::ForwardRegistry);
+    }
+    case PrimaryReadPhase::ForwardAddress: {
+        // Only this transition follows all four successful child sessions.
+        auto confirmed = correlatePrimaryName(
+            m_registry,
+            m_account,
+            m_block,
+            m_observations[0],
+            m_observations[1],
+            m_observations[2],
+            m_observations[3],
+            m_provider,
+            [&](std::string_view name) {
+                return hashForwardName(name, m_profile, m_provider);
+            });
+        if (!confirmed) {
+            return std::unexpected{PrimaryReadFailure{std::move(confirmed.error())}};
+        }
+        m_phase = PrimaryReadPhase::Complete;
+        return std::move(*confirmed);
+    }
+    default:
+        return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidState}};
+    }
+}
+
+auto PrimaryNameSession::phase() const noexcept -> PrimaryReadPhase
 {
     return m_phase;
 }

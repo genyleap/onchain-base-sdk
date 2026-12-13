@@ -2,11 +2,13 @@ module;
 
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 export module onchain.identity.basenames.resolver.rpc;
 
@@ -221,6 +223,90 @@ private:
     Phase m_phase{Phase::Ready};
     std::shared_ptr<Pending> m_pending{};
     Record m_record{RegistryRecord{}};
+};
+
+/** @brief Explicit ASCII policy selection for the composed read. */
+enum class AsciiNameProfile {
+    Alphanumeric,
+    Extended
+};
+
+/** @brief Select a local ASCII policy or borrow a qualified ENS normalizer. */
+using PrimaryNameProfile =
+    std::variant<AsciiNameProfile, std::reference_wrapper<const basenames::NameNormalizer>>;
+
+/** @brief Local composed-session lifecycle or profile failure. */
+enum class PrimaryReadError {
+    InvalidProfile,
+    InvalidState
+};
+
+/** @brief Preserve each underlying read or confirmation failure without flattening. */
+using PrimaryReadFailure = std::variant<PrimaryReadError, ReadFailure, ConfirmationFailure>;
+
+/** @brief Current record being acquired, or terminal lifecycle. */
+enum class PrimaryReadPhase {
+    ReverseRegistry,
+    ReverseName,
+    ForwardRegistry,
+    ForwardAddress,
+    Complete,
+    Failed
+};
+
+/**
+ * @brief Caller-driven acquisition and correlation of four native observations.
+ * @note Reuse ReadSession for each record, with the same block, deadline and
+ * cancellation. At most twelve RPC requests; no retries, fallback, implicit
+ * normalization or writes. Borrow client exclusively and both providers for the
+ * session lifetime; caller serializes callbacks and advances and drains accepted
+ * I/O even after destruction. Providers must be deterministic for the session.
+ * Caller authenticates deployment and provider; result is not identity proof.
+ * Allocation and provider exceptions may propagate and terminate the session.
+ */
+class PrimaryNameSession final {
+public:
+    /** @brief Validate selection and prepare the initial read without dispatch. */
+    [[nodiscard]] static auto create(
+        onchain::rpc::client::Client& client,
+        evm::contract::Target registry,
+        const core::Address& account,
+        Block block,
+        transport::Options options,
+        PrimaryNameProfile profile,
+        const crypto::KeccakProvider& provider)
+        -> std::expected<std::unique_ptr<PrimaryNameSession>, PrimaryReadFailure>;
+
+    PrimaryNameSession(const PrimaryNameSession&) = delete;
+    auto operator=(const PrimaryNameSession&) -> PrimaryNameSession& = delete;
+
+    /** @brief Dispatch or consume one child step. Empty optional means pending. */
+    [[nodiscard]] auto advance() -> std::expected<std::optional<PrimaryName>, PrimaryReadFailure>;
+
+    /** @brief Inspect local lifecycle without I/O. */
+    [[nodiscard]] auto phase() const noexcept -> PrimaryReadPhase;
+
+private:
+    PrimaryNameSession(
+        onchain::rpc::client::Client& client,
+        evm::contract::Target registry,
+        core::Address account,
+        Block block,
+        transport::Options options,
+        PrimaryNameProfile profile,
+        const crypto::KeccakProvider& provider,
+        std::unique_ptr<ReadSession> read);
+
+    onchain::rpc::client::Client& m_client;
+    evm::contract::Target m_registry;
+    core::Address m_account;
+    Block m_block;
+    transport::Options m_options;
+    PrimaryNameProfile m_profile;
+    const crypto::KeccakProvider& m_provider;
+    std::unique_ptr<ReadSession> m_read;
+    std::vector<Observation> m_observations;
+    PrimaryReadPhase m_phase{PrimaryReadPhase::ReverseRegistry};
 };
 
 }
