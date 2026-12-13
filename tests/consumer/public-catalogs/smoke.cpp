@@ -243,6 +243,71 @@ int stocksDetail(std::string_view service)
         });
 }
 
+int stocksPage()
+{
+    const auto plan = stocks::ReadRequest::catalog(1, true);
+    if (!plan) {
+        return 17;
+    }
+    return read<bridge::StocksResult>(
+        "api.coinbase.com", *plan, [&plan](const stocks::ReadResult& reply) {
+            const auto* first = std::get_if<stocks::Catalog>(&reply);
+            if (!first || first->tokens.size() != 1 || !first->nextPageToken ||
+                first->nextPageToken->empty()) {
+                return 18;
+            }
+            const auto next = plan->nextPage(*first->nextPageToken);
+            if (!next) {
+                return 19;
+            }
+            return read<bridge::StocksResult>(
+                "api.coinbase.com", *next, [first](const stocks::ReadResult& result) {
+                    const auto* second = std::get_if<stocks::Catalog>(&result);
+                    if (!second || second->tokens.size() != 1 ||
+                        second->tokens.front().contract == first->tokens.front().contract ||
+                        second->nextPageToken == first->nextPageToken) {
+                        return 20;
+                    }
+                    std::println("Stocks two distinct pages observed; no further traversal");
+                    return 0;
+                });
+        });
+}
+
+int stocksActionDetail()
+{
+    const auto plan = stocks::ReadRequest::actions(1);
+    if (!plan) {
+        return 21;
+    }
+    return read<bridge::StocksResult>(
+        "api.coinbase.com", *plan, [](const stocks::ReadResult& reply) {
+            const auto* page = std::get_if<stocks::CorporateActions>(&reply);
+            if (!page || page->actions.size() != 1) {
+                std::println(stderr, "No single action available for detail correlation");
+                return 22;
+            }
+            const auto& action = page->actions.front();
+            const stocks::TokenPolicy token{
+                onchain::core::UInt256::fromDecimal("8453").value(), action.contract};
+            const auto detail = stocks::ReadRequest::action({{token, action.symbol}, action.id});
+            if (!detail) {
+                return 23;
+            }
+            return read<bridge::StocksResult>(
+                "api.coinbase.com", *detail, [](const stocks::ReadResult& result) {
+                    const auto* observation = std::get_if<stocks::CorporateActionDetails>(&result);
+                    if (!observation || observation->announcements.empty()) {
+                        return 24;
+                    }
+                    std::println(
+                        "Corporate action identity and history correlated; announcements={}",
+                        observation->announcements.size());
+                    return 0;
+                });
+        });
+}
+
 }
 
 int main(int argc, char** argv)
@@ -256,6 +321,12 @@ int main(int argc, char** argv)
     }
     if (service == "stocks") {
         return stocksCatalog();
+    }
+    if (service == "stocks-page") {
+        return stocksPage();
+    }
+    if (service == "stocks-action-detail") {
+        return stocksActionDetail();
     }
     if (service == "earn-detail") {
         return earnDetail();

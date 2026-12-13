@@ -49,3 +49,5 @@ multiline escaped Unicode, ASCII controls, length and identical versus
 conflicting document references. See VERIFICATION.md for executed results.
 
 Executed: final full Clang 23 RPC+Keccak+HTTPS 239/239, actual architecture, updated install, installed Stocks 13/13 and public smoke 11/11 (session a4fc14aa-0dd0-4a66-96bc-aa00f80a2ba2 exit 0); ASan/UBSan 13/13 (session 1d846f02-c8f5-42cc-a979-1ddf120965d2 exit 0; leaks off). Earlier live 9/11 then 10/11 identified the bounded compatibility fixes. P08 remains open.
+
+Follow-up: expanded opt-in fixture to 13 scenarios with one explicit Catalog continuation and one correlated Corporate Action detail; installed Clang 23 consumer 13/13 PASS (4.85 s), session c3305035-30bb-4e76-bbb1-cf343fb7fea5 exit 0. No production source change or new full SDK/sanitizer run. All ten public Stocks GET routes observed; scope remains bounded and same-service.

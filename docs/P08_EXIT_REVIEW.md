@@ -76,3 +76,7 @@ ADR-0138 extends the bounded HTTP parser to support single HTTP/1.1 chunked resp
 ## Expanded public reference qualification (ADR-0139)
 
 Final installed public fixture 11/11 (Earn catalog/detail; nine Stocks routes including catalog and asset references), full regression 239/239, installed Stocks 13/13 and ASan/UBSan 13/13 (leaks off). Two observed compatibility gaps (entry cap and Unicode/LF description), plus repeated identical document occurrences, corrected under retained bounded validation. Corporate action detail, wallet-specific Earn reads, independently established service/deployment trust and credentialed Verify remain open. Discovery/detail correlation is same-service, not independently trusted. No document retrieval or financial operations.
+
+## Public Stocks continuation and action detail follow-up
+
+The installed opt-in public suite passed 13/13, session c3305035-30bb-4e76-bbb1-cf343fb7fea5 exit 0. All ten documented Stocks routes have positive public observations, including a correlated action detail with one reported announcement. Catalog continuation returned a distinct second token and a different cursor; traversal stopped at two pages. Same-service identity seeds are not independent deployment or legal provenance. Existing production source unchanged. Wallet-specific Earn reads, credentialed Verify, independent deployment and other acceptance gates remain open.

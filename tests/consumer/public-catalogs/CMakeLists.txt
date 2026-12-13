@@ -12,7 +12,8 @@ set_target_properties(public_catalog_smoke PROPERTIES CXX_EXTENSIONS OFF CXX_SCA
 enable_testing()
 if(ONCHAIN_RUN_LIVE_CATALOGS)
     foreach(service IN ITEMS earn stocks earn-detail stocks-protocol stocks-prospectuses stocks-actions
-            stocks-nav stocks-supply stocks-metadata stocks-icon stocks-prospectus)
+            stocks-nav stocks-supply stocks-metadata stocks-icon stocks-prospectus
+            stocks-page stocks-action-detail)
         add_test(NAME public-catalog.${service} COMMAND public_catalog_smoke ${service})
         set_tests_properties(public-catalog.${service} PROPERTIES TIMEOUT 45 LABELS "live;read-only")
     endforeach()
