@@ -23,5 +23,5 @@ ADR-0071 is superseded, not counted toward current qualification. The standard
 C++ API and installed package are the current integration surface. Platform
 portability is still an explicit verification task, not a claim inferred from
 STL use. No new provider, signing key, broadcast, or production gate waiver.
-P05 executable ERC-8021 interoperability remains blocked independently.
-P09 counts 0/1; overall remains 6/12 (50%).
+P05 executable ERC-8021 interoperability passed independently on 2026-12-13; see P05_EXIT_REVIEW.md.
+P09 counts 0/1; overall is 7/12 (58.3%).

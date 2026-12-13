@@ -8,6 +8,8 @@ The default CTest checks the C++ bridge's four round trips, calldata boundary,
 malformed hex, truncated suffix and incorrect prefix/unknown case rejection.
 This is an SDK-only test, not independent conformance.
 
+For the explicitly approved isolated reference build, clone `https://github.com/wevm/ox.git` into `build/p05-ox-reference`, check out the pinned revision below in detached mode, and install only the exact test compiler via `npm install --prefix build/p05-ox-toolchain --ignore-scripts --no-audit --no-fund --save-exact typescript@5.8.3`. From the SDK root run `node tests/consumer/base-attribution-interop/build-reference.mjs build/p05-ox-reference build/p05-ox-toolchain`. The script verifies the upstream revision, tracked source cleanliness and compiler lock integrity, then transpiles only the static relative runtime import closure (15 modules at the tested revision). It rejects external or dynamic imports and existing output. No upstream install/build lifecycle scripts are required. The resulting ESM entry is `build/p05-ox-reference/interop-dist/src/erc8021/Attribution.js`.
+
 The optional external CTest requires an independently built, approved Ox ESM
 entry exposing `toDataSuffix` and `fromData` (directly or through
 `Attribution`), from source revision
