@@ -28,10 +28,15 @@ def block(name, number):
 
 
 
-def with_node(prefix, execute, accounts=2, *, chain_id=31337, historical_x402=False):
+def with_node(prefix, execute, accounts=2, *, chain_id=31337, historical_x402=False,
+              historical_siwe=False):
     require(chain_id in (31337, 84532), "Unsupported isolated test chain")
     require(not historical_x402 or chain_id == 84532, "Historical fixture requires isolated Base identity")
+    require(not historical_siwe or (chain_id == 84532 and accounts == 0 and not historical_x402),
+            "Historical SIWE fixture requires isolated Base identity without accounts")
     fixture_options = ["--hardfork", "cancun", "--timestamp", "900"] if historical_x402 else []
+    if historical_siwe:
+        fixture_options = ["--timestamp", "1709164850"]
     name = prefix + uuid.uuid4().hex[:12]
     command("docker", "run", "-d", "--rm", "--name", name, "--pull", "never",
             "--network", "none", "--read-only", "--cap-drop", "ALL",
