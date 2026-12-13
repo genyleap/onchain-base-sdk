@@ -10,6 +10,14 @@ set_target_properties(onchain_crypto_consumer PROPERTIES
 enable_testing()
 add_test(NAME installed.crypto COMMAND onchain_crypto_consumer)
 
+add_executable(onchain_x402_verification_crypto_consumer ../../authorization_verification_crypto_tests.cpp)
+target_link_libraries(onchain_x402_verification_crypto_consumer PRIVATE
+    OnchainBaseSdk::X402Verification OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)
+set_target_properties(onchain_x402_verification_crypto_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+foreach(case IN ITEMS valid signature policy)
+    add_test(NAME installed.payment.x402.verification.crypto.${case} COMMAND onchain_x402_verification_crypto_consumer ${case})
+endforeach()
+
 foreach(kind IN ITEMS external async)
     add_executable(onchain_${kind}_signer_consumer ${kind}_signer_tests.cpp)
     target_link_libraries(onchain_${kind}_signer_consumer PRIVATE

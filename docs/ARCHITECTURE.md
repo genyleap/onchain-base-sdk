@@ -111,7 +111,9 @@ distinct resource identities do not make local approvals interchangeable.
 X402Verification rechecks the approved review, rederives all three hashes and
 uses the existing recovery and Keccak interfaces to check a supplied EOA signature.
 No signer, key custody, wire payment or settlement dependency.
-See ADR-0074 through ADR-0085.
+The combined Keccak/secp256k1 test profile qualifies passive verification with
+an independent offline public signature vector, without changing the default
+provider-neutral production graph. See ADR-0074 through ADR-0086.
 
 ## P09 framework-neutral external signer boundary
 
