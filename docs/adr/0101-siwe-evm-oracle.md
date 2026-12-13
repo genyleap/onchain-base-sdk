@@ -1,0 +1,19 @@
+# ADR-0101: Independent SIWE EVM qualification
+
+- Date: 2026-12-13
+- Status: Read-only integration verified; atomic challenge boundary proposed, not implemented.
+- Authority: efea260e0e1412bf476f5b90ec66551ec159e6af.
+- Scope: V3 test-only installed consumer integration.
+
+## Decision
+
+Reuse the existing pinned network-isolated Anvil lifecycle. Independently reproduce ERC-55 spelling, ERC-191 exact byte preimage and recovered account for the expired synthetic SIWE vector with EVM KECCAK256 and ECRECOVER. Check changed scheme, nonce and parity, an ERC-55 reference address and unchanged chain state. The installed consumer opts into this additional test explicitly. No production dependency or API change.
+
+## Proposed next boundary
+
+Keep the challenge state with the relying party. A future SDK contract should accept an immutable verified message and current independently authenticated relying-party expectations, revalidate time and exact challenge identity before consumption, and delegate one atomic compare-and-consume operation to an application-owned store. The store must match the outstanding unique challenge in its authenticated relying-party/session scope and bind the expected message, account, chain, domain, nonce and expiry; the nonce alone or the digest alone is not sufficient as a replay key. Require exactly one successful consumption across concurrent callers and restarts. Distinguish already consumed, absent/mismatched, expired, unavailable and indeterminate outcomes. Fail closed on unknown commit outcome; do not retry automatically or create a session. Do not supply a default in-memory store as durable replay protection. The next increment must verify the contract with controlled concurrent and failure fixtures before claiming replay protection. The actual production store and session establishment require separate application integration and durable transaction evidence. No API or storage implementation is introduced by this ADR.
+
+## Verification
+
+V3 test-only installed consumer integration at base 876cb39916c3bcc25483d36cc21b14ecd6fabf52. Add explicit opt-in ONCHAIN_RUN_ISOLATED_SIWE_EVM, reuse pinned network-disabled Anvil runner with accounts=0 and chain_id=84532. A fixed expired synthetic SIWE vector independently checks EVM KECCAK256, canonical ERC-55 encoding (including normative mixed-case reference), exact ERC-191 byte-length prefix and digest, ECRECOVER address and rejection of changed parity, scheme and nonce. Use only read-only eth_call with ephemeral hash oracle override; verify unchanged block height and absent oracle code. Run installed SDK valid/mutation cases before oracle. No production C++ or package dependency changed, no private keys or signed/state-changing RPC, external network, deployment or session.
+GCC 16.2 installed consumer: cmake -S tests/consumer/siwe-verification-crypto -B build/p08-siwe-verification-crypto-consumer -DONCHAIN_RUN_ISOLATED_SIWE_EVM=ON; cmake --build build/p08-siwe-verification-crypto-consumer --parallel 1; ctest --test-dir build/p08-siwe-verification-crypto-consumer --output-on-failure --no-tests=error PASS 3/3, session 95701966-2614-448d-952e-5b5167e5df26 exit 0. Reuse unchanged previously instrumented Clang 23 binary from ADR-0100 (SDK/test instrumented, external provider archives not independently instrumented): ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 python3 tests/consumer/siwe-verification-crypto/siwe_evm.py build/neutral-sanitizer/onchain_siwe_verification_crypto_tests PASS. Lexical architecture, pinned knowledge contract and diff checks PASS; session e9108d1f-38d8-4f3c-b650-c32d7eb229f7 exit 0. No fresh full SDK build, full optional profiles, leak-enabled/TSan, non-Linux, live account-type observation or full manual engineering audit. No nonce store, atomic consumption or session implementation in this increment.
