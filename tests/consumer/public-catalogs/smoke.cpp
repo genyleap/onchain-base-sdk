@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -16,6 +18,7 @@ import onchain.base.stocks;
 import onchain.base.read_http;
 import onchain.base.read_https;
 import onchain.transport;
+import onchain.transport.http;
 import onchain.transport.https;
 
 namespace {
@@ -29,6 +32,8 @@ namespace bridge = onchain::base::read_http;
 namespace bound = onchain::base::read_https;
 
 namespace transport = onchain::transport;
+
+namespace http = transport::http;
 
 using transport::Clock;
 
@@ -274,6 +279,165 @@ int stocksPage()
         });
 }
 
+/** @brief Two-page public fixture uses raw owning replies to exercise sequence decoders. */
+auto readPage(const stocks::ReadRequest& plan) -> std::optional<http::Response>
+{
+    auto client = transport::HttpsHttpTransport::createResolved({.hostname = "api.coinbase.com"});
+    if (!client || !(*client)->matchesOrigin("api.coinbase.com", 443)) {
+        std::println(stderr, "Page adapter unavailable");
+        return {};
+    }
+    const auto deadline = Clock::now() + std::chrono::seconds{15};
+    constexpr std::array fields{http::FieldView{"Accept", "application/json"}};
+    auto request = http::Request::create(
+        http::Method::Get,
+        plan.target(),
+        fields,
+        {},
+        {.deadline = deadline, .replyLimit = stocks::maximumCatalogSize},
+        Clock::now());
+    if (!request) {
+        std::println(stderr, "Page request rejected");
+        return {};
+    }
+
+    struct Observation final {
+        std::optional<http::Result> reply;
+        unsigned calls{};
+    };
+
+    auto observed = std::make_shared<Observation>();
+    const auto accepted =
+        (*client)->submit(std::move(*request), [observed](http::Result value) noexcept {
+            ++observed->calls;
+            observed->reply.emplace(std::move(value));
+        });
+    if (!accepted) {
+        std::println(stderr, "Page submission rejected");
+        return {};
+    }
+    const auto drain = deadline + std::chrono::seconds{2};
+    while (Clock::now() < drain && (!observed->reply || !(*client)->idle())) {
+        (*client)->poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+    if (!observed->reply || observed->calls != 1 || !(*client)->idle()) {
+        (*client)->cancel();
+        std::println(stderr, "Incomplete page exchange");
+        return {};
+    }
+    if (!*observed->reply) {
+        std::println(
+            stderr, "Page transport code={}", static_cast<int>(observed->reply->error().code));
+        return {};
+    }
+    auto& reply = **observed->reply;
+    if (reply.status() != 200) {
+        std::println(stderr, "Page HTTP status={}", reply.status());
+        return {};
+    }
+    // Deliberately narrow fixture media profile; not a new production HTTP parser.
+    const auto equalAscii = [](std::string_view a, std::string_view b) {
+        const auto lower = [](char c) {
+            return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        };
+        return std::ranges::equal(a, b, [&](char x, char y) {
+            return lower(x) == lower(y);
+        });
+    };
+    unsigned media{};
+    for (const auto& field : reply.fields()) {
+        if (equalAscii(field.name, "content-type")) {
+            ++media;
+            if (!equalAscii(field.value, "application/json") &&
+                !equalAscii(field.value, "application/json; charset=utf-8")) {
+                std::println(stderr, "Unexpected page media type");
+                return {};
+            }
+        }
+    }
+    if (media != 1) {
+        std::println(stderr, "Missing or repeated page media type");
+        return {};
+    }
+    return std::move(reply);
+}
+
+template <typename Input, typename DecodePage, typename DecodeSequence>
+int sequenceRead(
+    std::expected<stocks::ReadRequest, stocks::Failure> plan,
+    DecodePage decodePage,
+    DecodeSequence decodeSequence)
+{
+    if (!plan) {
+        return 25;
+    }
+    const auto first = readPage(*plan);
+    if (!first) {
+        return 26;
+    }
+    const auto page = decodePage(first->status(), first->body());
+    if (!page || !page->nextPageToken || page->nextPageToken->empty()) {
+        std::println(stderr, "First page invalid or no continuation available");
+        return 27;
+    }
+    const auto countRecords = [](const auto& value) {
+        if constexpr (std::is_same_v<Input, stocks::CorporateActionPageInput>) {
+            return value.actions.size();
+        } else {
+            return value.tokens.size();
+        }
+    };
+    if (countRecords(*page) != 1) {
+        std::println(stderr, "Expected one record on the first page");
+        return 27;
+    }
+    const auto next = plan->nextPage(*page->nextPageToken);
+    if (!next) {
+        return 28;
+    }
+    const auto second = readPage(*next);
+    if (!second) {
+        return 29;
+    }
+    const std::array inputs{
+        Input{first->status(), first->body(), ""},
+        Input{second->status(), second->body(), *page->nextPageToken}};
+    const auto combined = decodeSequence(inputs);
+    if (!combined || combined->pageCount != 2) {
+        std::println(stderr, "Two-page sequence rejected");
+        return 30;
+    }
+    const auto count = countRecords(*combined);
+    if (count != 2) {
+        std::println(stderr, "Expected one record per page; observed total={}", count);
+        return 31;
+    }
+    std::println(
+        "Two-page sequence validated; records={} continuation={}",
+        count,
+        combined->nextPageToken && !combined->nextPageToken->empty());
+    return 0;
+}
+
+int stocksSequence(bool actions)
+{
+    if (actions) {
+        return sequenceRead<stocks::CorporateActionPageInput>(
+            stocks::ReadRequest::actions(1),
+            [](auto status, auto body) {
+                return stocks::decodeCorporateActions(status, body);
+            },
+            [](auto pages) {
+                return stocks::decodeCorporateActionSequence(pages);
+            });
+    }
+    return sequenceRead<stocks::CatalogPageInput>(
+        stocks::ReadRequest::catalog(1, true),
+        stocks::decodeCatalog,
+        stocks::decodeCatalogSequence);
+}
+
 int stocksActionDetail()
 {
     const auto plan = stocks::ReadRequest::actions(1);
@@ -324,6 +488,9 @@ int main(int argc, char** argv)
     }
     if (service == "stocks-page") {
         return stocksPage();
+    }
+    if (service == "stocks-sequence" || service == "stocks-action-sequence") {
+        return stocksSequence(service == "stocks-action-sequence");
     }
     if (service == "stocks-action-detail") {
         return stocksActionDetail();

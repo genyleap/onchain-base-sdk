@@ -3,7 +3,7 @@
 - Date: 2026-12-13
 - Base: 4b2f45c
 - Authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and locally verified; installed Clang and targeted ASan/UBSan pass. GCC and live qualification remain open.
+- Status: Implemented and locally verified; installed Clang and targeted ASan/UBSan pass. Independent GCC 16.2 ReadHttp consumer passes; GCC HTTPS and live wallet qualification remain open.
 
 ## Decision
 
