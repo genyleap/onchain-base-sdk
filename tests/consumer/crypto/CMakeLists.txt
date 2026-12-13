@@ -27,6 +27,28 @@ if(ONCHAIN_RUN_ISOLATED_EVM)
     set_tests_properties(installed.payment.x402.verification.evm PROPERTIES TIMEOUT 180)
 endif()
 
+option(ONCHAIN_RUN_ISOLATED_X402_STATE "Run historical isolated x402 token fixture" OFF)
+if(ONCHAIN_RUN_ISOLATED_X402_STATE)
+    find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS X402Settlement)
+    find_package(Python3 3.10 COMPONENTS Interpreter REQUIRED)
+    add_executable(onchain_x402_settlement_evm_consumer x402_settlement_evm.cpp)
+    target_link_libraries(onchain_x402_settlement_evm_consumer PRIVATE
+        OnchainBaseSdk::X402Settlement OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)
+    set_target_properties(onchain_x402_settlement_evm_consumer PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_x402_settlement_evm_consumer PRIVATE -Wall -Wextra -Wpedantic)
+    option(ONCHAIN_FIXTURE_SANITIZERS "Instrument the isolated x402 consumer" OFF)
+    if(ONCHAIN_FIXTURE_SANITIZERS)
+        target_compile_options(onchain_x402_settlement_evm_consumer PRIVATE
+            -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_x402_settlement_evm_consumer PRIVATE -fsanitize=address,undefined)
+    endif()
+    add_test(NAME installed.payment.x402.settlement.evm
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/x402_state.py
+            $<TARGET_FILE:onchain_x402_settlement_evm_consumer>)
+    set_tests_properties(installed.payment.x402.settlement.evm PROPERTIES TIMEOUT 180)
+endif()
+
 foreach(kind IN ITEMS external async)
     add_executable(onchain_${kind}_signer_consumer ${kind}_signer_tests.cpp)
     target_link_libraries(onchain_${kind}_signer_consumer PRIVATE

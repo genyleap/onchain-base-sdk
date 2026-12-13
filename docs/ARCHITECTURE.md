@@ -139,7 +139,9 @@ then reconciles against an independently verified offline authorization.
 An isolated Base-identity EVM read-only oracle independently checks the
 EIP-712 digest and recovered payer against the expired public test vector.
 No production chain policy or state-changing submission is added.
-See ADR-0074 through ADR-0097.
+A historical isolated Cancun fixture exercises exact synthetic token state,
+nonce consumption, explicit preflight and actual mined receipt reconciliation.
+See ADR-0074 through ADR-0098.
 
 ## P09 framework-neutral external signer boundary
 

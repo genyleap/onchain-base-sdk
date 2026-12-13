@@ -22,6 +22,7 @@ NAMES = (
     "OpenZeppelinERC721Fixture",
     "OpenZeppelinERC1155Fixture",
     "OpenZeppelinERC20Fixture",
+    "TestX402Authorization",
 )
 OPENZEPPELIN_NAMES = {
     "OpenZeppelinERC20Fixture",

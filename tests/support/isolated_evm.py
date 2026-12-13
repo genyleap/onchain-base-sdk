@@ -28,8 +28,10 @@ def block(name, number):
 
 
 
-def with_node(prefix, execute, accounts=2, *, chain_id=31337):
+def with_node(prefix, execute, accounts=2, *, chain_id=31337, historical_x402=False):
     require(chain_id in (31337, 84532), "Unsupported isolated test chain")
+    require(not historical_x402 or chain_id == 84532, "Historical fixture requires isolated Base identity")
+    fixture_options = ["--hardfork", "cancun", "--timestamp", "900"] if historical_x402 else []
     name = prefix + uuid.uuid4().hex[:12]
     command("docker", "run", "-d", "--rm", "--name", name, "--pull", "never",
             "--network", "none", "--read-only", "--cap-drop", "ALL",
@@ -37,7 +39,7 @@ def with_node(prefix, execute, accounts=2, *, chain_id=31337):
             "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m", "--memory", "512m",
             "--cpus", "1", "--pids-limit", "128", "--entrypoint", "anvil", IMAGE,
             "--host", "127.0.0.1", "--port", "8545", "--chain-id", str(chain_id),
-            "--accounts", str(accounts), "--no-mining", "--silent")
+            "--accounts", str(accounts), "--no-mining", "--silent", *fixture_options)
     try:
         info = json.loads(command("docker", "inspect", name))[0]
         require(info["HostConfig"]["NetworkMode"] == "none" and
