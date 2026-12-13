@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainBaseSdkConsumer LANGUAGES CXX)
 
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20 Erc721 Erc1155 BaseFees BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20 Erc721 Erc1155 BaseFees BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction X402)
 if(TARGET Qt6::Core OR TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
    TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak OR
    TARGET OnchainBaseSdk::RpcCodec OR TARGET OnchainBaseSdk::RpcClient OR TARGET OnchainBaseSdk::TransactionRpc OR TARGET Boost::json OR
@@ -17,6 +17,13 @@ set_target_properties(onchain_consumer PROPERTIES
 )
 enable_testing()
 add_test(NAME installed.core COMMAND onchain_consumer)
+add_executable(onchain_x402_consumer ../x402_tests.cpp)
+target_link_libraries(onchain_x402_consumer PRIVATE OnchainBaseSdk::X402)
+set_target_properties(onchain_x402_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+foreach(case IN ITEMS profile invalid limits ownership)
+    add_test(NAME installed.payment.x402.${case} COMMAND onchain_x402_consumer ${case})
+endforeach()
+
 add_executable(onchain_signing_consumer ../signing_tests.cpp)
 target_link_libraries(onchain_signing_consumer PRIVATE OnchainBaseSdk::TransactionSigning)
 set_target_properties(onchain_signing_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)

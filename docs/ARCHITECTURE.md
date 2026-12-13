@@ -69,6 +69,15 @@ python3 tools/abi_codegen.py --input Token.json --module-name onchain.generated.
 
 The CMake build compiles a generated fixture as a real C++ module and tests exact selector/calldata bytes, tuple/array layout and ownership, plus typed output decoding for scalar, tuple, tuple-array and multi-output forms. Python parser tests cover the CLI and malformed/ambiguous inputs. Python is required only to run the generator or SDK test suite; the installed SDK libraries have no Python runtime dependency.
 
+## P07 passive payment requirements
+
+`onchain.payment.x402` owns validation of one projected x402 V2 exact EVM
+EIP-3009 authorization option against independent caller constraints. It imports
+only Core for exact integers and addresses. The default installed X402 component
+has no runtime dependency on a JSON library, HTTP, RPC, signer or facilitator.
+This boundary is passive: wire parsing, extensions, approval, signature
+construction and settlement are not implemented here. See ADR-0074.
+
 ## P09 framework-neutral external signer boundary
 
 Owner-directed correction: no Qt-specific adapters in this repository. The
