@@ -853,6 +853,66 @@ auto readResult(std::expected<T, Failure> decoded) -> std::expected<ReadResult, 
 
 }
 
+AssetReadRequest::AssetReadRequest(AssetKind kind, const MetadataPolicy& policy, std::string target)
+    : m_kind{kind}, m_token{policy.token}, m_ticker{policy.ticker}, m_target(std::move(target))
+{
+}
+
+auto AssetReadRequest::create(AssetKind kind, const MetadataPolicy& policy)
+    -> std::expected<AssetReadRequest, AssetError>
+{
+    if (!validMetadataPolicy(policy)) {
+        return std::unexpected{AssetError::InvalidPolicy};
+    }
+    switch (kind) {
+    case AssetKind::Icon:
+        return AssetReadRequest{
+            kind, policy, std::string{baseTarget} + "/images/" + std::string{policy.ticker}};
+    case AssetKind::Prospectus:
+        return AssetReadRequest{
+            kind, policy, std::string{baseTarget} + "/prospectus/" + std::string{policy.ticker}};
+    }
+    return std::unexpected{AssetError::InvalidPolicy};
+}
+
+auto AssetReadRequest::target() const& noexcept -> std::string_view
+{
+    return m_target;
+}
+
+auto AssetReadRequest::correlate(std::uint16_t status, std::span<const std::string_view> locations)
+    const -> std::expected<AssetObservation, AssetError>
+{
+    if (status == 302) {
+        if (locations.size() != 1) {
+            return std::unexpected{AssetError::InvalidLocation};
+        }
+        const auto location = locations.front();
+        const bool valid = m_kind == AssetKind::Prospectus
+                               ? documentPath(location)
+                               : location.starts_with("https://") && location.size() > 8 &&
+                                     printable(location, 2048) &&
+                                     location.find(' ') == std::string_view::npos;
+        if (!valid) {
+            return std::unexpected{AssetError::InvalidLocation};
+        }
+        return AssetObservation{AssetRedirect{m_token, m_ticker, m_kind, std::string{location}}};
+    }
+    if (!locations.empty()) {
+        return std::unexpected{AssetError::UnexpectedLocation};
+    }
+    if (status == 404) {
+        return AssetObservation{AssetUnavailable::NotFound};
+    }
+    if (status == 400 && m_kind == AssetKind::Prospectus) {
+        return AssetObservation{AssetUnavailable::InvalidTicker};
+    }
+    if (status == 503 && m_kind == AssetKind::Icon) {
+        return AssetObservation{AssetUnavailable::TemporarilyUnavailable};
+    }
+    return std::unexpected{AssetError::UnsupportedStatus};
+}
+
 ReadRequest::ReadRequest(Kind kind, std::string target)
     : m_kind{kind}, m_baseTarget{target}, m_target(std::move(target))
 {

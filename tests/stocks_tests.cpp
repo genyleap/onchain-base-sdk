@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -507,8 +508,89 @@ int requestPlan()
                : 40;
 }
 
+int assetReferences()
+{
+    using stocks::AssetError;
+    using stocks::AssetKind;
+    using stocks::AssetReadRequest;
+    using stocks::AssetUnavailable;
+    const auto token = tokenPolicy();
+    std::string ticker{"BRK.Bc"};
+    const auto icon = AssetReadRequest::create(AssetKind::Icon, {token, ticker});
+    const auto prospectus = AssetReadRequest::create(AssetKind::Prospectus, {token, ticker});
+    ticker.clear();
+    if (!icon || !prospectus || icon->target() != "/v1/tokenized-stocks/images/BRK.Bc" ||
+        prospectus->target() != "/v1/tokenized-stocks/prospectus/BRK.Bc") {
+        return 41;
+    }
+    std::string location{"https://example.invalid/fixture.png"};
+    const std::array<std::string_view, 1> iconLocation{location};
+    const auto image = icon->correlate(302, iconLocation);
+    location.clear();
+    constexpr std::array<std::string_view, 1> pdfLocation{
+        "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture.pdf"};
+    const auto pdf = prospectus->correlate(302, pdfLocation);
+    if (!image || !pdf || !std::holds_alternative<stocks::AssetRedirect>(*image) ||
+        !std::holds_alternative<stocks::AssetRedirect>(*pdf)) {
+        return 42;
+    }
+    const auto& reference = std::get<stocks::AssetRedirect>(*image);
+    const auto& document = std::get<stocks::AssetRedirect>(*pdf);
+    if (reference.token.contract != token.contract || reference.ticker != "BRK.Bc" ||
+        reference.kind != AssetKind::Icon ||
+        reference.location != "https://example.invalid/fixture.png" ||
+        document.kind != AssetKind::Prospectus || document.location != pdfLocation.front()) {
+        return 43;
+    }
+    const auto missing = icon->correlate(404, {});
+    const auto unavailable = icon->correlate(503, {});
+    const auto invalidTicker = prospectus->correlate(400, {});
+    if (!missing || std::get_if<AssetUnavailable>(&*missing) == nullptr ||
+        std::get<AssetUnavailable>(*missing) != AssetUnavailable::NotFound || !unavailable ||
+        std::get_if<AssetUnavailable>(&*unavailable) == nullptr ||
+        std::get<AssetUnavailable>(*unavailable) != AssetUnavailable::TemporarilyUnavailable ||
+        !invalidTicker || std::get_if<AssetUnavailable>(&*invalidTicker) == nullptr ||
+        std::get<AssetUnavailable>(*invalidTicker) != AssetUnavailable::InvalidTicker) {
+        return 44;
+    }
+    const auto fails = [](const auto& result, AssetError error) {
+        return !result && result.error() == error;
+    };
+    constexpr std::array<std::string_view, 2> duplicate{pdfLocation.front(), pdfLocation.front()};
+    constexpr std::array<std::string_view, 1> relative{"/fixture.png"};
+    constexpr std::array<std::string_view, 1> nonHttps{"http://example.invalid/fixture.png"};
+    constexpr std::array<std::string_view, 1> malformed{"https://example.invalid/bad path.png"};
+    constexpr std::array<std::string_view, 1> control{"https://example.invalid/fixture\r\n.png"};
+    constexpr std::array<std::string_view, 1> foreign{"https://example.invalid/fixture.pdf"};
+    const std::string longLocation = "https://example.invalid/" + std::string(2048, 'x');
+    const std::array<std::string_view, 1> oversized{longLocation};
+    return fails(icon->correlate(302, {}), AssetError::InvalidLocation) &&
+                   fails(prospectus->correlate(302, duplicate), AssetError::InvalidLocation) &&
+                   fails(icon->correlate(302, relative), AssetError::InvalidLocation) &&
+                   fails(icon->correlate(302, nonHttps), AssetError::InvalidLocation) &&
+                   fails(icon->correlate(302, malformed), AssetError::InvalidLocation) &&
+                   fails(icon->correlate(302, control), AssetError::InvalidLocation) &&
+                   fails(icon->correlate(302, oversized), AssetError::InvalidLocation) &&
+                   fails(prospectus->correlate(302, foreign), AssetError::InvalidLocation) &&
+                   fails(prospectus->correlate(404, pdfLocation), AssetError::UnexpectedLocation) &&
+                   fails(icon->correlate(301, {}), AssetError::UnsupportedStatus) &&
+                   fails(icon->correlate(400, {}), AssetError::UnsupportedStatus) &&
+                   fails(prospectus->correlate(503, {}), AssetError::UnsupportedStatus) &&
+                   fails(
+                       AssetReadRequest::create(AssetKind::Icon, {token, "../BRK.Bc"}),
+                       AssetError::InvalidPolicy) &&
+                   fails(
+                       AssetReadRequest::create(static_cast<AssetKind>(99), {token, "FIX"}),
+                       AssetError::InvalidPolicy)
+               ? 0
+               : 45;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "asset-references") {
+        return assetReferences();
+    }
     if (scenario == "request-plan") {
         return requestPlan();
     }

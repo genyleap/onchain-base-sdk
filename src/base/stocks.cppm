@@ -4,6 +4,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -258,6 +259,70 @@ struct CorporateActionDetails final {
  */
 [[nodiscard]] auto decodeCatalog(std::uint16_t status, std::string_view body)
     -> std::expected<Catalog, Failure>;
+
+enum class AssetKind {
+    Icon,
+    Prospectus
+};
+
+enum class AssetUnavailable {
+    InvalidTicker,
+    NotFound,
+    TemporarilyUnavailable
+};
+
+enum class AssetError {
+    InvalidPolicy,
+    UnsupportedStatus,
+    InvalidLocation,
+    UnexpectedLocation
+};
+
+/** @brief Untrusted reported redirect reference, never a download instruction. */
+struct AssetRedirect final {
+    TokenPolicy token;
+    std::string ticker;
+    AssetKind kind;
+    std::string location;
+};
+
+using AssetObservation = std::variant<AssetRedirect, AssetUnavailable>;
+
+/**
+ * @brief Owning passive request for one non-JSON asset endpoint.
+ * @note Response identity is caller-associated, not echoed by the service.
+ * No transport, URL following, document verification or asset retrieval.
+ * A moved-from request is only for destruction or assignment.
+ */
+class AssetReadRequest final {
+public:
+    static constexpr std::string_view origin{"https://api.coinbase.com"};
+
+    [[nodiscard]] static auto create(AssetKind kind, const MetadataPolicy& policy)
+        -> std::expected<AssetReadRequest, AssetError>;
+
+    /** @brief Borrow the origin-form target until assignment, move or destruction. */
+    [[nodiscard]] auto target() const& noexcept -> std::string_view;
+    auto target() const&& -> std::string_view = delete;
+
+    /**
+     * @brief Interpret a caller-associated HTTP status and all Location field values.
+     * @note Caller collects every case-insensitive Location field, without merging
+     * them. Borrowed values are used only during this call; results own text.
+     * Icon locations are opaque HTTPS-prefixed reference text, not validated URLs.
+     * Prospectuses use the restricted ADGM document path profile. Allocation may throw.
+     */
+    [[nodiscard]] auto correlate(std::uint16_t status, std::span<const std::string_view> locations)
+        const -> std::expected<AssetObservation, AssetError>;
+
+private:
+    AssetReadRequest(AssetKind kind, const MetadataPolicy& policy, std::string target);
+
+    AssetKind m_kind;
+    TokenPolicy m_token;
+    std::string m_ticker;
+    std::string m_target;
+};
 
 /** @brief Typed result of one caller-associated Stocks JSON read. */
 using ReadResult = std::variant<
