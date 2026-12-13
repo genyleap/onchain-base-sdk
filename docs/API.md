@@ -31,6 +31,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
 | onchain.identity.siwe.verification | onchain::identity::siwe::verification | OnchainBaseSdk::SiweVerification |
 | onchain.identity.siwe.challenge | onchain::identity::siwe::challenge | OnchainBaseSdk::SiweChallenge |
+| onchain.identity.siwe.account | onchain::identity::siwe::account | OnchainBaseSdk::SiweAccount |
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.payment.x402.digest | onchain::payment::x402::digest | OnchainBaseSdk::X402Digest |
@@ -297,3 +298,7 @@ Request `SiweVerification`, import `onchain.identity.siwe.verification` and link
 ### SIWE atomic challenge boundary
 
 Request `SiweChallenge`, import `onchain.identity.siwe.challenge` and link `OnchainBaseSdk::SiweChallenge`. `challenge::consume(verified, current, scope, store)` revalidates the original bytes under the current independently authenticated policy, requires nonzero relying-party and session identifiers, then makes exactly one synchronous `Store::compareAndConsume` call. The store owns authoritative commit-time validation, exact issued-record matching, durable atomic consumption and nonce uniqueness per relying party across sessions and restarts. Request views are borrowed only for the call. Success denotes confirmed consumption, not session issuance. Unknown or indeterminate outcomes fail closed without automatic retry. Allocation may fail before dispatch; the store translates its own failures into typed outcomes. No production storage adapter or session implementation is supplied. See ADR-0102.
+
+### SIWE current-head account observation
+
+Request `SiweAccount`, import `onchain.identity.siwe.account` and link `OnchainBaseSdk::SiweAccount`. `account::check(verified, current, observation, heads, maximumAge)` revalidates the message, requires a correlated empty-code result (exact DATA value `0x`) at the independently attested current unsafe head and uses BaseFinality to check coherent block identity. Require block time within the current message window and the positive maximum age (at most 24 hours). Return a passive owning snapshot; any missing or nonempty code fails closed. The caller authenticates chain, clock, account, block and RPC result correlation. Empty code is not proof of account type or future state; no RPC, nonce consumption or session issuance is implicit. See ADR-0104.

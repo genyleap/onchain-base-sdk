@@ -1,0 +1,67 @@
+module;
+
+#include <chrono>
+#include <expected>
+#include <optional>
+#include <string_view>
+#include <variant>
+
+export module onchain.identity.siwe.account;
+
+import onchain.core;
+import onchain.base.finality;
+import onchain.identity.siwe;
+import onchain.identity.siwe.verification;
+
+export namespace onchain::identity::siwe::account {
+
+/** @brief Independently attested account code result at a specific block.
+ * @note code is the borrowed successful eth_getCode DATA value, not JSON.
+ * Absence represents unavailable evidence. The caller authenticates the
+ * chain, account, block, time and result correlation. No proof is implied.
+ */
+struct Observation final {
+    core::Address account;
+    base::finality::BlockPosition block;
+    std::chrono::sys_seconds blockTime{};
+    std::optional<std::string_view> code{};
+};
+
+/** @brief Passive snapshot of an accepted empty-code observation. */
+struct Result final {
+    core::Address account;
+    base::finality::BlockPosition block;
+    std::chrono::sys_seconds blockTime;
+    std::chrono::sys_seconds checkedAt;
+    base::finality::Status finality;
+};
+
+enum class Error {
+    InvalidAgeLimit,
+    AccountMismatch,
+    ChainMismatch,
+    NotCurrentHead,
+    InvalidBlockTime,
+    StaleObservation,
+    MissingCode,
+    NonemptyOrInvalidCode
+};
+
+using Failure = std::variant<siwe::Error, base::finality::Error, Error>;
+
+/** @brief Revalidate SIWE and require an empty-code observation at the
+ * independently attested current unsafe head.
+ * @note All inputs are borrowed synchronously. Maximum age is positive and
+ * at most 24 hours. Block time must be within the message validity window
+ * and not later than the current policy clock. Only exact "0x" is accepted.
+ * Caller attests coherent current heads and correlated account evidence.
+ * This is not proof of EOA type, present/future account state, or session
+ * eligibility. No RPC, store call, nonce consumption or session issuance.
+ * Allocation failure from SIWE revalidation may propagate.
+ */
+[[nodiscard]] auto check(const verification::VerifiedMessage& verified,
+    const siwe::Policy& current, const Observation& observation,
+    const base::finality::Heads& heads, std::chrono::seconds maximumAge)
+    -> std::expected<Result, Failure>;
+
+}

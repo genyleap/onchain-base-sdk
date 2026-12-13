@@ -194,6 +194,18 @@ target_sources(onchain_siwe_challenge
 target_link_libraries(onchain_siwe_challenge PUBLIC OnchainBaseSdk::SiweVerification)
 target_compile_options(onchain_siwe_challenge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_siwe_account STATIC)
+add_library(OnchainBaseSdk::SiweAccount ALIAS onchain_siwe_account)
+target_compile_features(onchain_siwe_account PUBLIC cxx_std_26)
+set_target_properties(onchain_siwe_account PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME SiweAccount)
+target_sources(onchain_siwe_account
+    PUBLIC FILE_SET CXX_MODULES FILES src/identity/siwe_account.cppm
+    PRIVATE src/identity/siwe_account.cpp)
+target_link_libraries(onchain_siwe_account PUBLIC OnchainBaseSdk::SiweVerification OnchainBaseSdk::BaseFinality)
+target_compile_options(onchain_siwe_account PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_x402 STATIC)
 add_library(OnchainBaseSdk::X402 ALIAS onchain_x402)
 target_compile_features(onchain_x402 PUBLIC cxx_std_26)
@@ -752,7 +764,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -862,6 +874,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_x402_digest INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_x402_authorization PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_x402_authorization INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_siwe_account PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_siwe_account INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_siwe_challenge PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_siwe_challenge INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_siwe_verification PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1043,6 +1057,17 @@ if(BUILD_TESTING)
     foreach(case IN ITEMS policy binding concurrent failures)
         add_test(NAME identity.siwe.challenge.${case} COMMAND onchain_siwe_challenge_tests ${case})
         set_tests_properties(identity.siwe.challenge.${case} PROPERTIES TIMEOUT 15)
+    endforeach()
+
+    add_executable(onchain_siwe_account_tests tests/siwe_account_tests.cpp)
+    target_link_libraries(onchain_siwe_account_tests PRIVATE OnchainBaseSdk::SiweAccount OnchainBaseSdk::SiweChallenge)
+    set_target_properties(onchain_siwe_account_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_siwe_account_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_siwe_account_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS current identity time code)
+        add_test(NAME identity.siwe.account.${case} COMMAND onchain_siwe_account_tests ${case})
     endforeach()
 
     add_executable(onchain_siwe_verification_tests tests/siwe_verification_tests.cpp)
