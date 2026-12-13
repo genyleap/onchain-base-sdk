@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainSiweChallengeConsumer LANGUAGES CXX)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS SiweChallenge)
+find_package(Threads REQUIRED)
+if(TARGET Qt6::Core OR TARGET OpenSSL::SSL OR TARGET OnchainBaseSdk::Https OR
+   TARGET OnchainBaseSdk::Wss OR TARGET OnchainBaseSdk::Keccak OR
+   TARGET OnchainBaseSdk::Secp256k1Recovery)
+    message(FATAL_ERROR "SIWE challenge consumer unexpectedly loaded a concrete provider.")
+endif()
+add_executable(siwe_challenge_consumer ../../siwe_challenge_tests.cpp)
+target_link_libraries(siwe_challenge_consumer PRIVATE OnchainBaseSdk::SiweChallenge Threads::Threads)
+set_target_properties(siwe_challenge_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+enable_testing()
+foreach(case IN ITEMS policy binding concurrent failures)
+    add_test(NAME installed.identity.siwe.challenge.${case} COMMAND siwe_challenge_consumer ${case})
+    set_tests_properties(installed.identity.siwe.challenge.${case} PROPERTIES TIMEOUT 15)
+endforeach()

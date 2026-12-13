@@ -56,7 +56,7 @@ auto policy() -> siwe::Policy
         .maximumLifetime = time::minutes{5}};
 }
 
-auto changed(std::string_view before, std::string_view after) -> std::string
+[[maybe_unused]] auto changed(std::string_view before, std::string_view after) -> std::string
 {
     std::string result{fixture};
     const auto position = result.find(before);

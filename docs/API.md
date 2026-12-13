@@ -30,6 +30,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
 | onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
 | onchain.identity.siwe.verification | onchain::identity::siwe::verification | OnchainBaseSdk::SiweVerification |
+| onchain.identity.siwe.challenge | onchain::identity::siwe::challenge | OnchainBaseSdk::SiweChallenge |
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.payment.x402.digest | onchain::payment::x402::digest | OnchainBaseSdk::X402Digest |
@@ -292,3 +293,7 @@ Request optional `X402Settlement`, import `onchain.payment.x402.settlement` and 
 ### SIWE EOA verification
 
 Request `SiweVerification`, import `onchain.identity.siwe.verification` and link `OnchainBaseSdk::SiweVerification`. `verification::VerifiedMessage::verify(input, policy, signature, keccak, recovery)` validates raw message and current independently supplied policy, checks canonical ERC-55 address spelling, derives the ERC-191 version 0x45 digest of the exact original bytes and matches the recovered address. `message()` returns an independent owned copy; `digest()` returns the digest. No concrete crypto provider is loaded by the default component. The result is not proof of EOA account type, challenge freshness beyond supplied policy, atomic nonce consumption or session establishment. The relying party authenticates origin and account eligibility, providers and clock and independently enforces one-time nonce use. See ADR-0100.
+
+### SIWE atomic challenge boundary
+
+Request `SiweChallenge`, import `onchain.identity.siwe.challenge` and link `OnchainBaseSdk::SiweChallenge`. `challenge::consume(verified, current, scope, store)` revalidates the original bytes under the current independently authenticated policy, requires nonzero relying-party and session identifiers, then makes exactly one synchronous `Store::compareAndConsume` call. The store owns authoritative commit-time validation, exact issued-record matching, durable atomic consumption and nonce uniqueness per relying party across sessions and restarts. Request views are borrowed only for the call. Success denotes confirmed consumption, not session issuance. Unknown or indeterminate outcomes fail closed without automatic retry. Allocation may fail before dispatch; the store translates its own failures into typed outcomes. No production storage adapter or session implementation is supplied. See ADR-0102.
