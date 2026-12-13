@@ -5,11 +5,14 @@ module;
 #include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <variant>
+#include <vector>
 
 export module onchain.payment.x402.settlement;
 
 import onchain.core;
+import onchain.encoding.json;
 import onchain.evm.events;
 import onchain.base.finality;
 import onchain.payment.x402.json;
@@ -52,6 +55,50 @@ struct Receipt final {
     bool succeeded;
     std::span<const Event> events;
 };
+
+/** @brief Owning decoded receipt; passive observations, not inclusion proof.
+ * @note Views borrow this object's event storage; invalidated by mutation,
+ * move or destruction. Caller authenticates the correlated RPC results.
+ */
+struct ReceiptObservation final {
+    evm::events::BlockPosition block;
+    core::Hash256 transaction;
+    std::uint64_t blockUnixSeconds;
+    bool succeeded;
+    std::vector<Event> events;
+
+    [[nodiscard]] auto view() const & noexcept -> Receipt;
+    auto view() const && -> Receipt = delete;
+};
+
+enum class DecodeError {
+    InvalidExpectation,
+    InvalidReceipt,
+    InvalidBlock,
+    IdentityMismatch,
+    LogLimit,
+    InvalidLog,
+    InvalidEvent
+};
+
+using DecodeFailure = std::variant<DecodeError, encoding::json::Error>;
+
+/** @brief Decode complete, already correlated receipt and block result JSON.
+ * @note Only Base chain identities; expected transaction and token must be
+ * nonzero. Null receipt yields absence without interpreting block JSON.
+ * Require matching independent block hash/number and canonical timestamp.
+ * Bound all receipt logs to maximumObservations, validate identities and
+ * order, reject removed logs, and project the selected token's Transfer and
+ * AuthorizationUsed topics using canonical ABI words. Other logs are ignored
+ * after structural validation. No RPC request, network or finality proof.
+ * Inputs are borrowed only during the call; output owns events. Allocation
+ * failure may propagate. Caller authenticates chain, token and completeness.
+ */
+[[nodiscard]] auto decodeReceipt(
+    std::string_view receiptJson, std::string_view blockJson,
+    const core::UInt256& chainId, const core::Hash256& expectedTransaction,
+    const core::Address& token)
+    -> std::expected<std::optional<ReceiptObservation>, DecodeFailure>;
 
 enum class EvidenceStatus {
     Unobserved,

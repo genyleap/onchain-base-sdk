@@ -330,6 +330,60 @@ int run(std::string_view scenario)
         batch[2].emitter = core::Address{core::Address::Bytes{}};
         return rejects(bounded, settlement::Error::InvalidEvent) ? 0 : 25;
     }
+
+    if (scenario == "decoder" || scenario == "decoder-invalid") {
+        const std::string_view receiptJson{R"({"transactionHash":"0x0404040404040404040404040404040404040404040404040404040404040404","blockHash":"0x0303030303030303030303030303030303030303030303030303030303030303","blockNumber":"0x2b","status":"0x1","logs":[{"address":"0x0000000000000000000000000000000000000011","transactionHash":"0x0404040404040404040404040404040404040404040404040404040404040404","blockHash":"0x0303030303030303030303030303030303030303030303030303030303030303","blockNumber":"0x2b","removed":false,"logIndex":"0x0","topics":["0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5","0x0000000000000000000000000000000000000000000000000000000000000033","0x0101010101010101010101010101010101010101010101010101010101010101"],"data":"0x"},{"address":"0x0000000000000000000000000000000000000011","transactionHash":"0x0404040404040404040404040404040404040404040404040404040404040404","blockHash":"0x0303030303030303030303030303030303030303030303030303030303030303","blockNumber":"0x2b","removed":false,"logIndex":"0x1","topics":["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef","0x0000000000000000000000000000000000000000000000000000000000000033","0x0000000000000000000000000000000000000000000000000000000000000022"],"data":"0x0000000000000000000000000000000000000000000000000000000000000064"}]})"};
+        const std::string_view blockJson{R"({"hash":"0x0303030303030303030303030303030303030303030303030303030303030303","number":"0x2b","timestamp":"0x3e9"})"};
+        const auto decode = [&](std::string_view raw, std::string_view header) {
+            return settlement::decodeReceipt(raw, header, requirement.chainId, tx, requirement.asset);
+        };
+        auto raw = std::string{receiptJson};
+        const auto decoded = decode(raw, blockJson);
+        raw.clear();
+        if (!decoded || !*decoded || (**decoded).events.size() != 2 ||
+            (**decoded).blockUnixSeconds != 1001 || (**decoded).transaction != tx ||
+            (**decoded).block != block) {
+            return 26;
+        }
+        const auto matched = reconcile(report, (**decoded).view());
+        if (!matched || matched->evidence != settlement::EvidenceStatus::Matched ||
+            matched->finality != finality::Status::Finalized) {
+            return 27;
+        }
+        if (scenario == "decoder") {
+            const auto absent = decode(" null ", "not JSON");
+            if (!absent || *absent) {
+                return 28;
+            }
+            const auto reverted = decode(R"({"transactionHash":"0x0404040404040404040404040404040404040404040404040404040404040404","blockHash":"0x0303030303030303030303030303030303030303030303030303030303030303","blockNumber":"0x2b","status":"0x0","logs":[]})", blockJson);
+            return reverted && *reverted && !(**reverted).succeeded &&
+                (**reverted).events.empty() ? 0 : 29;
+        }
+        const auto replace = [](std::string_view input, std::string_view before, std::string_view after) {
+            std::string changed{input};
+            const auto pos = changed.find(before);
+            if (pos != std::string::npos) {
+                changed.replace(pos, before.size(), after);
+            }
+            return changed;
+        };
+        const auto rejects = [&](std::string_view raw, std::string_view header, settlement::DecodeError error) {
+            const auto invalid = decode(raw, header);
+            return !invalid && invalid.error() == settlement::DecodeFailure{error};
+        };
+        if (!rejects(receiptJson, replace(blockJson, "0x2b", "0x2c"), settlement::DecodeError::IdentityMismatch) ||
+            !rejects(receiptJson, replace(blockJson, "0x3e9", "0x03e9"), settlement::DecodeError::InvalidBlock) ||
+            !rejects(replace(receiptJson, R"("status":"0x1")", R"("status":"0x0")"), blockJson, settlement::DecodeError::InvalidReceipt) ||
+            !rejects(replace(receiptJson, R"("removed":false)", R"("removed":true)"), blockJson, settlement::DecodeError::InvalidLog) ||
+            !rejects(replace(receiptJson, R"("logIndex":"0x1")", R"("logIndex":"0x0")"), blockJson, settlement::DecodeError::InvalidLog) ||
+            !rejects(replace(receiptJson, "0x0000000000000000000000000000000000000000000000000000000000000033", "0x1000000000000000000000000000000000000000000000000000000000000033"), blockJson, settlement::DecodeError::InvalidEvent) ||
+            !rejects(replace(receiptJson, "0x0000000000000000000000000000000000000000000000000000000000000064", "0x64"), blockJson, settlement::DecodeError::InvalidEvent) ||
+            !rejects(replace(receiptJson, R"("data":"0x")", R"("data":"0x00")"), blockJson, settlement::DecodeError::InvalidEvent) ||
+            decode(replace(receiptJson, R"("status":"0x1")", R"("status":"0x1","status":"0x1")"), blockJson)) {
+            return 30;
+        }
+        return 0;
+    }
     return 17;
 }
 

@@ -129,7 +129,9 @@ against the existing offline public signature fixture. X402Settlement reconciles
 verified authorization and independently classifies canonical finality. No network
 or receipt acquisition is implicit. Reconciliation results retain chain, reported
 transaction and observed block identities even when evidence conflicts or is
-noncanonical. See ADR-0074 through ADR-0093.
+noncanonical. A bounded receipt/block JSON projection supplies owning decoded
+observations with exact selected-token event ABI validation; no implicit RPC
+acquisition. See ADR-0074 through ADR-0094.
 
 ## P09 framework-neutral external signer boundary
 
