@@ -29,6 +29,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
 | onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
+| onchain.identity.siwe.verification | onchain::identity::siwe::verification | OnchainBaseSdk::SiweVerification |
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.payment.x402.authorization | onchain::payment::x402::authorization | OnchainBaseSdk::X402Authorization |
 | onchain.payment.x402.digest | onchain::payment::x402::digest | OnchainBaseSdk::X402Digest |
@@ -287,3 +288,7 @@ Request optional `X402Settlement`, import `onchain.payment.x402.settlement` and 
 ### Restricted passive SIWE validation
 
 `OnchainBaseSdk::Siwe`, import `onchain.identity.siwe`. `siwe::validate(input, policy)` checks the restricted version-1 message against the independent expected account, Base chain, lowercase domain, same-origin simple HTTPS URI, nonce and trusted `std::chrono::sys_seconds` clock. Required expiration, canonical UTC seconds (1970–9999, no leap seconds) and bounded lifetime up to 24 hours; 4096-byte message cap. The narrow profile rejects statement, not-before, request ID, resources, ports, query and fragment. The returned passive Message owns original input bytes; no normalization, signature/ERC-55 checksum validation, replay consumption, origin authentication, session or I/O. Caller owns the policy and backing text during validation. See ADR-0099.
+
+### SIWE EOA verification
+
+Request `SiweVerification`, import `onchain.identity.siwe.verification` and link `OnchainBaseSdk::SiweVerification`. `verification::VerifiedMessage::verify(input, policy, signature, keccak, recovery)` validates raw message and current independently supplied policy, checks canonical ERC-55 address spelling, derives the ERC-191 version 0x45 digest of the exact original bytes and matches the recovered address. `message()` returns an independent owned copy; `digest()` returns the digest. No concrete crypto provider is loaded by the default component. The result is not proof of EOA account type, challenge freshness beyond supplied policy, atomic nonce consumption or session establishment. The relying party authenticates origin and account eligibility, providers and clock and independently enforces one-time nonce use. See ADR-0100.

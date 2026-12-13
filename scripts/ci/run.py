@@ -164,7 +164,7 @@ def security(work, compiler, c_compiler):
     build_and_test(build, env)
     run(sys.executable, "scripts/check-build-architecture.py", "architecture.json", build,
         "--config", "Debug", "--profile", "secp256k1", "--profile", "keccak",
-        "--profile", "x402_crypto")
+        "--profile", "x402_crypto", "--profile", "siwe_crypto")
     run("cmake", "--install", build, "--prefix", prefix)
     replay = work / "replay"
     configure(ROOT / "tests/providers/upstream-keccak", replay, compiler,

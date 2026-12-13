@@ -145,7 +145,7 @@ See ADR-0074 through ADR-0098.
 
 ## P08 identity
 
-The default Siwe component (`onchain.identity.siwe`) imports only Core. It validates a bounded, restricted ERC-4361 message against independent relying-party expectations and preserves the original bytes. Signature, checksum, origin authentication, replay state and session establishment remain separate responsibilities. See ADR-0099.
+The default Siwe component (`onchain.identity.siwe`) imports only Core. It validates a bounded, restricted ERC-4361 message against independent relying-party expectations and preserves the original bytes. The separate default SiweVerification component composes Siwe and Crypto to check canonical ERC-55 spelling and ERC-191 EOA recovery against the original message. Origin authentication, account-type determination, replay state and session establishment remain application responsibilities. See ADR-0099 and ADR-0100.
 
 ## P09 framework-neutral external signer boundary
 

@@ -170,6 +170,18 @@ target_sources(onchain_siwe
 target_link_libraries(onchain_siwe PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_siwe PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_siwe_verification STATIC)
+add_library(OnchainBaseSdk::SiweVerification ALIAS onchain_siwe_verification)
+target_compile_features(onchain_siwe_verification PUBLIC cxx_std_26)
+set_target_properties(onchain_siwe_verification PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME SiweVerification)
+target_sources(onchain_siwe_verification
+    PUBLIC FILE_SET CXX_MODULES FILES src/identity/siwe_verification.cppm
+    PRIVATE src/identity/siwe_verification.cpp)
+target_link_libraries(onchain_siwe_verification PUBLIC OnchainBaseSdk::Siwe OnchainBaseSdk::Crypto)
+target_compile_options(onchain_siwe_verification PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_x402 STATIC)
 add_library(OnchainBaseSdk::X402 ALIAS onchain_x402)
 target_compile_features(onchain_x402 PUBLIC cxx_std_26)
@@ -728,7 +740,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_siwe onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_siwe onchain_siwe_verification onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -838,6 +850,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_x402_digest INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_x402_authorization PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_x402_authorization INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_siwe_verification PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_siwe_verification INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_siwe PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_siwe INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_x402 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1002,6 +1016,17 @@ if(BUILD_TESTING)
     endif()
     foreach(case IN ITEMS ownership invalid window)
         add_test(NAME payment.x402.authorization.${case} COMMAND onchain_x402_authorization_tests ${case})
+    endforeach()
+
+    add_executable(onchain_siwe_verification_tests tests/siwe_verification_tests.cpp)
+    target_link_libraries(onchain_siwe_verification_tests PRIVATE OnchainBaseSdk::SiweVerification)
+    set_target_properties(onchain_siwe_verification_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_siwe_verification_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_siwe_verification_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS bytes policy checksum providers)
+        add_test(NAME identity.siwe.verification.${case} COMMAND onchain_siwe_verification_tests ${case})
     endforeach()
 
     add_executable(onchain_siwe_tests tests/siwe_tests.cpp)
@@ -1235,6 +1260,20 @@ if(BUILD_TESTING)
         add_test(NAME payment.x402.approval.keccak COMMAND onchain_x402_digest_keccak_tests approval)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK AND ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
+        add_executable(onchain_siwe_verification_crypto_tests tests/siwe_verification_crypto_tests.cpp)
+        target_link_libraries(onchain_siwe_verification_crypto_tests PRIVATE
+            OnchainBaseSdk::SiweVerification OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)
+        set_target_properties(onchain_siwe_verification_crypto_tests PROPERTIES
+            CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_siwe_verification_crypto_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_siwe_verification_crypto_tests PRIVATE
+                -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS valid mutation)
+            add_test(NAME identity.siwe.verification.crypto.${case}
+                COMMAND onchain_siwe_verification_crypto_tests ${case})
+        endforeach()
         add_executable(onchain_x402_verification_crypto_tests tests/authorization_verification_crypto_tests.cpp)
         target_link_libraries(onchain_x402_verification_crypto_tests PRIVATE
             OnchainBaseSdk::X402Verification OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)
