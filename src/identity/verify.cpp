@@ -105,6 +105,42 @@ auto stringField(const json::Node& object, std::string_view key) -> const json::
     return value && value->kind == json::Kind::String ? value : nullptr;
 }
 
+void appendJsonString(std::string& output, std::string_view value)
+{
+    constexpr std::string_view hex{"0123456789abcdef"};
+    output += '"';
+    for (const auto character : value) {
+        const auto byte = static_cast<unsigned char>(character);
+        if (character == '"' || character == '\\') {
+            output += '\\';
+            output += character;
+        } else if (byte < 0x20) {
+            output += "\\u00";
+            output += hex[byte >> 4];
+            output += hex[byte & 15];
+        } else {
+            output += character;
+        }
+    }
+    output += '"';
+}
+
+auto signatureHex(const crypto::Signature& signature) -> std::string
+{
+    constexpr std::string_view hex{"0123456789abcdef"};
+    std::string result{"0x"};
+    result.reserve(132);
+    const auto append = [&](std::uint8_t value) {
+        result += hex[value >> 4];
+        result += hex[value & 15];
+    };
+    for (const auto byte : signature.bytes()) {
+        append(byte);
+    }
+    append(static_cast<std::uint8_t>(27 + signature.parity()));
+    return result;
+}
+
 }
 
 auto validateRequest(std::string_view input, const RequestPolicy& policy)
@@ -374,6 +410,44 @@ auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& p
         }
     }
     return std::unexpected{Failure{Error::InvalidSchema}};
+}
+
+PreparedRequest::PreparedRequest(
+    std::string body,
+    core::Address wallet,
+    std::string action) noexcept
+    : m_body{std::move(body)}, m_wallet{wallet}, m_action(std::move(action))
+{
+}
+
+auto PreparedRequest::prepare(
+    const VerifiedRequest& verified,
+    const RequestPolicy& current,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<PreparedRequest, ConsumptionFailure>
+{
+    const auto message = verified.message();
+    auto body = std::string{R"({"signature":)"};
+    appendJsonString(body, signatureHex(verified.signature()));
+    body += R"(,"message":)";
+    appendJsonString(body, message.text);
+    body += '}';
+    PreparedRequest prepared{std::move(body), message.account, verified.action()};
+    if (const auto consumed = consumeRequest(verified, current, scope, store); !consumed) {
+        return std::unexpected{consumed.error()};
+    }
+    return prepared;
+}
+
+auto PreparedRequest::body() const noexcept -> std::string_view
+{
+    return m_body;
+}
+
+auto PreparedRequest::correlate(std::uint16_t status, std::string_view response) const
+    -> std::expected<Report, Failure>
+{
+    return decodeResponse(status, response, Policy{m_wallet, m_action});
 }
 
 }

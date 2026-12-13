@@ -176,3 +176,5 @@ Verify now reuses the restricted Siwe owner for identity-prefix validation and o
 Verify additionally composes the abstract Crypto owner for exact original-message EOA recovery after service policy validation. No concrete provider, signing, replay store or transport is selected. See ADR-0115.
 
 Verify composes the existing SiweChallenge owner for application-owned challenge consumption, retaining exact service-specific signed message and policy correlation. No persistence adapter or network request is introduced. See ADR-0116.
+
+Verify owns a passive backend JSON projection gated by the existing challenge-consumption contract, with owned wallet/action response expectations. No new transport or credential owner is introduced. See ADR-0117.

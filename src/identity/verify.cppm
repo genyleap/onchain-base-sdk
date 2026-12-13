@@ -197,4 +197,47 @@ using Failure = std::variant<Error, encoding::json::Error>;
 [[nodiscard]] auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)
     -> std::expected<Report, Failure>;
 
+/**
+ * @brief Passive credential-free backend payload after confirmed challenge consumption.
+ * @note This is not a dispatch permit or proof of service authorization. Caller
+ * owns authenticated transport, request/response association, EOA eligibility,
+ * and dispatch timing. No retries, automatic dispatch or token consumption.
+ * Body contains sensitive signed text; do not log it.
+ */
+class PreparedRequest final {
+public:
+    /** @brief Build the exact JSON body before one atomic consume attempt.
+     * @note Standard 65-byte EOA hex signature, final byte 27 or 28.
+     * No credentials are accepted or retained. Allocation may throw before
+     * consumption; only confirmed store success returns the prepared payload.
+     */
+    [[nodiscard]] static auto prepare(
+        const VerifiedRequest& verified,
+        const RequestPolicy& current,
+        const siwe::challenge::Scope& scope,
+        siwe::challenge::Store& store) -> std::expected<PreparedRequest, ConsumptionFailure>;
+
+    PreparedRequest(PreparedRequest&&) noexcept = default;
+    auto operator=(PreparedRequest&&) -> PreparedRequest& = delete;
+    PreparedRequest(const PreparedRequest&) = delete;
+    auto operator=(const PreparedRequest&) -> PreparedRequest& = delete;
+
+    /** @brief Borrow exact JSON; valid until this object is moved or destroyed. */
+    [[nodiscard]] auto body() const noexcept -> std::string_view;
+
+    /** @brief Correlate a caller-associated response with the original wallet/action.
+     * @note The service does not echo a nonce, provider or digest. This does not
+     * authenticate the response or independently prove request/response association.
+     */
+    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view response) const
+        -> std::expected<Report, Failure>;
+
+private:
+    PreparedRequest(std::string body, core::Address wallet, std::string action) noexcept;
+
+    std::string m_body;
+    core::Address m_wallet;
+    std::string m_action;
+};
+
 }

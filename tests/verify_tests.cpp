@@ -363,6 +363,94 @@ int consumption()
                : 33;
 }
 
+int backend()
+{
+    const auto signature =
+        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
+    const auto original = std::string{fixture} + std::string{resources};
+    const verify::RequestPolicy expected{policy(), verify::Provider::X, "fixture_action", traits};
+    Keccak keccak;
+    Recovery recovery;
+    const auto verified =
+        verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
+    if (!verified) {
+        return 34;
+    }
+    const auto message = verified->message();
+    const auto one =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
+            .value();
+    const auto two =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
+            .value();
+    const challenge::Scope scope{one, two};
+    Store store{
+        scope,
+        message.account,
+        message.chainId,
+        original,
+        verified->digest(),
+        message.issuedAt,
+        message.expiresAt,
+        expected.identity.now};
+    store.outcome = challenge::Outcome::Indeterminate;
+    const auto uncertain = verify::PreparedRequest::prepare(*verified, expected, scope, store);
+    if (uncertain ||
+        uncertain.error() != verify::ConsumptionFailure{challenge::Error::Indeterminate} ||
+        store.calls != 1 || store.consumed) {
+        return 35;
+    }
+    store.outcome = challenge::Outcome::Consumed;
+    auto changedPolicy = expected;
+    changedPolicy.action = "different_action";
+    if (verify::PreparedRequest::prepare(*verified, changedPolicy, scope, store) ||
+        store.calls != 1) {
+        return 36;
+    }
+    auto prepared = verify::PreparedRequest::prepare(*verified, expected, scope, store);
+    if (!prepared || !store.consumed || !store.matched || store.calls != 2) {
+        return 37;
+    }
+    namespace json = onchain::encoding::json;
+    const auto parsed = json::parse(prepared->body());
+    if (!parsed || parsed->kind != json::Kind::Object || parsed->children.size() != 2) {
+        return 38;
+    }
+    const auto* wireMessage = json::field(*parsed, "message");
+    const auto* wireSignature = json::field(*parsed, "signature");
+    const auto expectedSignature = "0x" + std::string{fixtureCompact} + "1c";
+    if (!wireMessage || wireMessage->kind != json::Kind::String || wireMessage->text != original ||
+        !wireSignature || wireSignature->kind != json::Kind::String ||
+        wireSignature->text != expectedSignature) {
+        return 39;
+    }
+    const auto reply = R"({"token":"synthetic-token","action":"fixture_action","wallet":")" +
+                       std::string{fixtureAddress} + R"("})";
+    const auto report = prepared->correlate(200, reply);
+    if (!report || !std::holds_alternative<verify::TokenReport>(*report) ||
+        std::get<verify::TokenReport>(*report).wallet != message.account) {
+        return 40;
+    }
+    const auto wrong = prepared->correlate(200, success);
+    auto wrongAction = reply;
+    wrongAction.replace(
+        wrongAction.find("fixture_action"), std::string_view{"fixture_action"}.size(), "other");
+    const auto mismatched = prepared->correlate(200, wrongAction);
+    const auto rejected = prepared->correlate(401, R"({"error":"unauthorized"})");
+    const auto replay = verify::PreparedRequest::prepare(*verified, expected, scope, store);
+    return !wrong && wrong.error() == verify::Failure{verify::Error::WalletMismatch} &&
+                   !mismatched &&
+                   mismatched.error() == verify::Failure{verify::Error::ActionMismatch} &&
+                   rejected &&
+                   std::get<verify::Rejection>(*rejected) == verify::Rejection::Unauthorized &&
+                   !replay &&
+                   replay.error() ==
+                       verify::ConsumptionFailure{challenge::Error::AlreadyConsumed} &&
+                   store.calls == 3
+               ? 0
+               : 41;
+}
+
 int check()
 {
     const auto signature =
@@ -454,6 +542,9 @@ int check()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "backend") {
+        return signature_fixture::backend();
+    }
     if (scenario == "consumption") {
         return signature_fixture::consumption();
     }
