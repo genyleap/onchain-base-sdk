@@ -348,6 +348,8 @@ Earn positions and earnings: `decodePosition(status, body, wallet, vault)`, `dec
 
 Earn redemption: `decodeRedemption(status, body, RedemptionPolicy)` matches independent Upshift wallet/vault/date and preserves exact gross/net amounts and reported simulation. `decodeVaultObservation(status, body, VaultPolicy)` adds documented incentive flags and reported campaign count without changing VaultDetails. No fee schedule, eligibility, live proof or execution. See ADR-0123.
 
+Earn service errors: `decodeServiceError(status, body)` independently projects the eight documented rejection statuses and owns the reported `errorType`, `errorMessage` and `correlationId`. The restricted profile rejects malformed/duplicate JSON, missing fields, oversized bodies and non-printable-ASCII text. These values are untrusted diagnostic metadata; redact before use. Existing success decoders retain their `UnsupportedStatus` behavior. The new decoder neither authenticates a reply nor schedules retries or authorizes execution. See ADR-0141.
+
 ### Tokenized Stocks (restricted reference catalog)
 
 Request the optional `Stocks` component, link `OnchainBaseSdk::Stocks` and import `onchain.base.stocks`. `decodeCatalog(status, body)` projects one caller-associated public catalog response into owned contract identity, optional identifiers, normalized token-unit supply, multiplier, NAV and timestamps, opaque pause codes and continuation metadata. Numbers retain wire spelling; missing values stay unknown. No trading, custody, wallet data, eligibility or onchain proof. See ADR-0124.

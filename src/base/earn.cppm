@@ -79,6 +79,37 @@ enum class Error {
 
 using Failure = std::variant<Error, encoding::json::Error>;
 
+/** @brief Documented Earn HTTP rejection statuses, not retry authorization. */
+enum class ServiceErrorStatus : std::uint16_t {
+    InvalidRequest = 400,
+    Forbidden = 403,
+    NotFound = 404,
+    MethodNotAllowed = 405,
+    PreconditionFailed = 422,
+    RateLimited = 429,
+    InternalError = 500,
+    Unavailable = 503
+};
+
+/** @brief Owned untrusted error metadata; redact before displaying or logging. */
+struct ServiceError final {
+    ServiceErrorStatus status;
+    std::string type;
+    std::string message;
+    std::string correlationId;
+};
+
+/**
+ * @brief Decode a documented unsuccessful Earn response independently of success decoders.
+ * @note Restricted local profile: 16 KiB body; nonempty printable ASCII type,
+ * message and correlation ID up to 128, 2048 and 128 bytes respectively.
+ * Unknown statuses and invalid envelopes return Failure; extra fields are ignored.
+ * Input is borrowed synchronously; output owns its text. Allocation may throw.
+ * Does not authenticate the reply, log, retry or authorize any financial action.
+ */
+[[nodiscard]] auto decodeServiceError(std::uint16_t status, std::string_view body)
+    -> std::expected<ServiceError, Failure>;
+
 /** @brief Exact signed basis points, not a forecast or a floating-point percentage. */
 struct ApyWindow final {
     std::int32_t totalBps;

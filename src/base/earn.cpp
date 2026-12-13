@@ -492,6 +492,40 @@ auto periodName(Period period) -> std::string_view
 
 }
 
+auto decodeServiceError(std::uint16_t status, std::string_view body)
+    -> std::expected<ServiceError, Failure>
+{
+    const auto code = static_cast<ServiceErrorStatus>(status);
+    switch (code) {
+    case ServiceErrorStatus::InvalidRequest:
+    case ServiceErrorStatus::Forbidden:
+    case ServiceErrorStatus::NotFound:
+    case ServiceErrorStatus::MethodNotAllowed:
+    case ServiceErrorStatus::PreconditionFailed:
+    case ServiceErrorStatus::RateLimited:
+    case ServiceErrorStatus::InternalError:
+    case ServiceErrorStatus::Unavailable:
+        break;
+    default:
+        return std::unexpected{Failure{Error::UnsupportedStatus}};
+    }
+    if (body.size() > 16 * 1024) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    const auto root = json::parse(body);
+    if (!root) {
+        return std::unexpected{Failure{root.error()}};
+    }
+    const auto* type = fieldOf(*root, "errorType", json::Kind::String);
+    const auto* message = fieldOf(*root, "errorMessage", json::Kind::String);
+    const auto* correlation = fieldOf(*root, "correlationId", json::Kind::String);
+    if (!type || !message || !correlation || !printable(type->text, 128) ||
+        !printable(message->text, 2048) || !printable(correlation->text, 128)) {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    return ServiceError{code, type->text, message->text, correlation->text};
+}
+
 auto decodePosition(
     std::uint16_t status,
     std::string_view body,

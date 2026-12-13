@@ -665,8 +665,71 @@ int unsignedBatch()
                : 47;
 }
 
+int serviceErrors()
+{
+    using earn::ServiceErrorStatus;
+    constexpr std::array statuses{
+        ServiceErrorStatus::InvalidRequest,
+        ServiceErrorStatus::Forbidden,
+        ServiceErrorStatus::NotFound,
+        ServiceErrorStatus::MethodNotAllowed,
+        ServiceErrorStatus::PreconditionFailed,
+        ServiceErrorStatus::RateLimited,
+        ServiceErrorStatus::InternalError,
+        ServiceErrorStatus::Unavailable};
+    constexpr std::string_view envelope{
+        R"({"errorType":"fixture","errorMessage":"Unavailable","correlationId":"local-1"})"};
+    for (const auto status : statuses) {
+        auto input = std::string{envelope};
+        const auto result = earn::decodeServiceError(static_cast<std::uint16_t>(status), input);
+        input.clear();
+        if (!result || result->status != status || result->type != "fixture" ||
+            result->message != "Unavailable" || result->correlationId != "local-1") {
+            return 48;
+        }
+    }
+    for (const auto status : std::array<std::uint16_t, 4>{200, 401, 502, 65535}) {
+        const auto result = earn::decodeServiceError(status, envelope);
+        if (result || result.error() != earn::Failure{earn::Error::UnsupportedStatus}) {
+            return 49;
+        }
+    }
+    for (const auto invalid :
+         {"null",
+          "{}",
+          R"({"errorType":"fixture","errorMessage":"bad"})",
+          R"({"errorType":1,"errorMessage":"bad","correlationId":"id"})",
+          R"({"errorType":"fixture","errorMessage":"","correlationId":"id"})",
+          R"({"errorType":"fixture","errorMessage":"bad\nline","correlationId":"id"})"}) {
+        const auto result = earn::decodeServiceError(400, invalid);
+        if (result || result.error() != earn::Failure{earn::Error::InvalidSchema}) {
+            return 50;
+        }
+    }
+    const auto duplicate = earn::decodeServiceError(
+        400,
+        R"({"errorType":"fixture","errorType":"other","errorMessage":"bad","correlationId":"id"})");
+    const auto oversized = earn::decodeServiceError(400, std::string(16 * 1024 + 1, ' '));
+    const auto tooLong = earn::decodeServiceError(
+        400,
+        R"({"errorType":"fixture","errorMessage":")" + std::string(2049, 'x') +
+            R"(","correlationId":"id"})");
+    const auto legacy = earn::decodeCatalog(400, envelope);
+    return !duplicate &&
+                   duplicate.error() ==
+                       earn::Failure{onchain::encoding::json::Error::DuplicateKey} &&
+                   !oversized && oversized.error() == earn::Failure{earn::Error::SizeLimit} &&
+                   !tooLong && tooLong.error() == earn::Failure{earn::Error::InvalidSchema} &&
+                   !legacy && legacy.error() == earn::Failure{earn::Error::UnsupportedStatus}
+               ? 0
+               : 51;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "service-errors") {
+        return serviceErrors();
+    }
     if (scenario == "unsigned-batch") {
         return unsignedBatch();
     }
