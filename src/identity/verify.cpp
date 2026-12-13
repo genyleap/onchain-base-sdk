@@ -15,6 +15,7 @@ module;
 module onchain.identity.verify;
 
 import onchain.core;
+import onchain.crypto;
 import onchain.identity.siwe;
 import onchain.encoding.json;
 
@@ -180,6 +181,90 @@ auto validateRequest(std::string_view input, const RequestPolicy& policy)
     }
     message->text = input;
     return std::move(*message);
+}
+
+VerifiedRequest::VerifiedRequest(
+    siwe::Message message,
+    crypto::Signature signature,
+    core::Hash256 digest,
+    Provider provider,
+    std::string action)
+    : m_message{std::move(message)}, m_signature{signature}, m_digest{digest}, m_provider{provider},
+      m_action(std::move(action))
+{
+}
+
+auto VerifiedRequest::verify(
+    std::string_view input,
+    const RequestPolicy& policy,
+    const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedRequest, SignatureFailure>
+{
+    auto message = validateRequest(input, policy);
+    if (!message) {
+        return std::unexpected{SignatureFailure{message.error()}};
+    }
+    auto canonical = message->account.toHex();
+    const auto lowercase = std::string_view{canonical}.substr(2);
+    const auto checksum = keccak.digest(std::as_bytes(std::span{lowercase}));
+    if (!checksum) {
+        return std::unexpected{SignatureFailure{checksum.error()}};
+    }
+    const auto bytes = checksum->bytes();
+    for (std::size_t i{}; i < lowercase.size(); ++i) {
+        const auto nibble = i % 2 == 0 ? bytes[i / 2] >> 4 : bytes[i / 2] & 15;
+        auto& digit = canonical[i + 2];
+        if (digit >= 'a' && digit <= 'f' && nibble >= 8) {
+            digit = static_cast<char>(digit - 'a' + 'A');
+        }
+    }
+    const auto start = message->text.find('\n') + 1;
+    if (std::string_view{message->text}.substr(start, canonical.size()) != canonical) {
+        return std::unexpected{SignatureFailure{SignatureError::ChecksumMismatch}};
+    }
+    auto preimage = std::string{"\x19"
+                                "Ethereum Signed Message:\n"};
+    preimage += std::to_string(message->text.size());
+    preimage += message->text;
+    const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
+    if (!digest) {
+        return std::unexpected{SignatureFailure{digest.error()}};
+    }
+    const auto recovered = crypto::recoverAddress(recovery, keccak, *digest, signature);
+    if (!recovered) {
+        return std::unexpected{SignatureFailure{recovered.error()}};
+    }
+    if (*recovered != message->account) {
+        return std::unexpected{SignatureFailure{SignatureError::AccountMismatch}};
+    }
+    return VerifiedRequest{
+        std::move(*message), signature, *digest, policy.provider, std::string{policy.action}};
+}
+
+auto VerifiedRequest::message() const -> siwe::Message
+{
+    return m_message;
+}
+
+auto VerifiedRequest::signature() const noexcept -> crypto::Signature
+{
+    return m_signature;
+}
+
+auto VerifiedRequest::digest() const noexcept -> core::Hash256
+{
+    return m_digest;
+}
+
+auto VerifiedRequest::provider() const noexcept -> Provider
+{
+    return m_provider;
+}
+
+auto VerifiedRequest::action() const -> std::string
+{
+    return m_action;
 }
 
 auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)

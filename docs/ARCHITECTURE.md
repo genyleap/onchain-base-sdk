@@ -172,3 +172,5 @@ BasenamesResolverRpc also correlates four caller-attested native observations in
 Optional Verify owns passive bounded service-response projection using Core and the existing JSON owner. It introduces no transport, secret handling, identity proof or claim authorization. See ADR-0113.
 
 Verify now reuses the restricted Siwe owner for identity-prefix validation and owns exact service-specific resource-set correlation. It does not change the default SIWE grammar or provide a signature-verified request. See ADR-0114.
+
+Verify additionally composes the abstract Crypto owner for exact original-message EOA recovery after service policy validation. No concrete provider, signing, replay store or transport is selected. See ADR-0115.

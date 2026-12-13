@@ -11,6 +11,7 @@ module;
 export module onchain.identity.verify;
 
 import onchain.core;
+import onchain.crypto;
 import onchain.identity.siwe;
 import onchain.encoding.json;
 
@@ -73,6 +74,64 @@ using RequestFailure = std::variant<RequestError, siwe::Error>;
  */
 [[nodiscard]] auto validateRequest(std::string_view input, const RequestPolicy& policy)
     -> std::expected<siwe::Message, RequestFailure>;
+
+/** @brief Local cryptographic verification failures. */
+enum class SignatureError {
+    ChecksumMismatch,
+    AccountMismatch
+};
+
+using SignatureFailure = std::variant<RequestFailure, crypto::Error, SignatureError>;
+
+/**
+ * @brief Owning EOA recovery result for an exact Verify message and policy.
+ * @note Not a proof of account type, nonce consumption or service authorization.
+ * Caller establishes EOA eligibility, current policy, provider trust and replay
+ * state. No dispatch, signing, credentials or privilege grant.
+ */
+class VerifiedRequest final {
+public:
+    /** @brief Validate all resources and verify ERC-55 and ERC-191 on original bytes. */
+    [[nodiscard]] static auto verify(
+        std::string_view input,
+        const RequestPolicy& policy,
+        const crypto::Signature& signature,
+        const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery)
+        -> std::expected<VerifiedRequest, SignatureFailure>;
+
+    VerifiedRequest(const VerifiedRequest&) = default;
+    auto operator=(const VerifiedRequest&) -> VerifiedRequest& = delete;
+
+    /** @brief Return an independent owning copy of the exact message. */
+    [[nodiscard]] auto message() const -> siwe::Message;
+
+    /** @brief Return the validated compact signature. */
+    [[nodiscard]] auto signature() const noexcept -> crypto::Signature;
+
+    /** @brief Return the ERC-191 digest of the full original message. */
+    [[nodiscard]] auto digest() const noexcept -> core::Hash256;
+
+    /** @brief Return the independently matched provider. */
+    [[nodiscard]] auto provider() const noexcept -> Provider;
+
+    /** @brief Return an owning copy of the matched action. */
+    [[nodiscard]] auto action() const -> std::string;
+
+private:
+    VerifiedRequest(
+        siwe::Message message,
+        crypto::Signature signature,
+        core::Hash256 digest,
+        Provider provider,
+        std::string action);
+
+    siwe::Message m_message;
+    crypto::Signature m_signature;
+    core::Hash256 m_digest;
+    Provider m_provider;
+    std::string m_action;
+};
 
 /** @brief Independently selected expected wallet and action. */
 struct Policy final {

@@ -1,4 +1,8 @@
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <span>
+#include <vector>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -7,6 +11,7 @@
 #include <variant>
 
 import onchain.core;
+import onchain.crypto;
 import onchain.identity.siwe;
 import onchain.identity.verify;
 import onchain.encoding.json;
@@ -170,8 +175,150 @@ int resourcePolicyChecks()
                : 21;
 }
 
+namespace signature_fixture {
+
+namespace crypto = onchain::crypto;
+
+namespace time = std::chrono;
+
+#include "support/siwe_fixture.hpp"
+
+class Keccak final : public crypto::KeccakProvider {
+public:
+    auto digest(std::span<const std::byte> bytes) const
+        -> std::expected<core::Hash256, crypto::Error> override
+    {
+        inputs.emplace_back(bytes.begin(), bytes.end());
+        if (inputs.size() == failAt || inputs.size() > 3) {
+            return std::unexpected{crypto::Error::ProviderFailure};
+        }
+        if (inputs.size() == 1) {
+            return core::Hash256::fromHex(fixtureChecksum).value();
+        }
+        if (inputs.size() == 2) {
+            return core::Hash256::fromHex(fixtureDigest).value();
+        }
+        return wrongAccount ? core::Hash256{core::Hash256::Bytes{}}
+                            : core::Hash256::fromHex(fixturePublicHash).value();
+    }
+
+    mutable std::vector<std::vector<std::byte>> inputs;
+    std::size_t failAt{};
+    bool wrongAccount{};
+};
+
+class Recovery final : public crypto::RecoveryProvider {
+public:
+    auto recover(const core::Hash256& digest, const crypto::Signature& signature) const
+        -> std::expected<crypto::PublicKey, crypto::Error> override
+    {
+        ++calls;
+        if (fail || digest.toHex() != fixtureDigest ||
+            signature.bytes() != fixtureBytes<64>(fixtureCompact) ||
+            signature.parity() != fixtureParity) {
+            return std::unexpected{crypto::Error::InvalidSignature};
+        }
+        return crypto::PublicKey::fromUncompressed(fixtureBytes<65>(fixturePublicKey));
+    }
+
+    mutable std::size_t calls{};
+    bool fail{};
+};
+
+int check()
+{
+    const auto signature =
+        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
+    const auto original = std::string{fixture} + std::string{resources};
+    const verify::RequestPolicy expected{policy(), verify::Provider::X, "fixture_action", traits};
+    Keccak keccak;
+    Recovery recovery;
+    auto input = original;
+    auto action = std::string{expected.action};
+    auto borrowed = expected;
+    borrowed.action = action;
+    const auto result =
+        verify::VerifiedRequest::verify(input, borrowed, signature, keccak, recovery);
+    input.clear();
+    action.clear();
+    if (!result || result->message().text != original ||
+        result->message().account != expected.identity.account ||
+        result->digest().toHex() != fixtureDigest || result->signature() != signature ||
+        result->provider() != expected.provider || result->action() != expected.action ||
+        keccak.inputs.size() != 3 || recovery.calls != 1) {
+        return 22;
+    }
+    const auto preimage = std::string{"\x19"
+                                      "Ethereum Signed Message:\n"} +
+                          std::to_string(original.size()) + original;
+    const auto key = fixtureBytes<65>(fixturePublicKey);
+    const auto lowercase = fixtureLowerAddress.substr(2);
+    if (!std::ranges::equal(keccak.inputs[0], std::as_bytes(std::span{lowercase})) ||
+        !std::ranges::equal(keccak.inputs[1], std::as_bytes(std::span{preimage})) ||
+        !std::ranges::equal(keccak.inputs[2], std::as_bytes(std::span{key}.subspan(1)))) {
+        return 23;
+    }
+    for (std::size_t failAt{1}; failAt <= 3; ++failAt) {
+        Keccak failing;
+        Recovery recovering;
+        failing.failAt = failAt;
+        const auto failed =
+            verify::VerifiedRequest::verify(original, expected, signature, failing, recovering);
+        if (failed || failed.error() != verify::SignatureFailure{crypto::Error::ProviderFailure} ||
+            failing.inputs.size() != failAt || recovering.calls != (failAt == 3 ? 1u : 0u)) {
+            return 24;
+        }
+    }
+    Keccak rejectedHash;
+    Recovery rejectedRecovery;
+    const auto invalid = verify::VerifiedRequest::verify(
+        original + "\n- urn:verify:provider:x",
+        expected,
+        signature,
+        rejectedHash,
+        rejectedRecovery);
+    if (invalid ||
+        invalid.error() != verify::SignatureFailure{verify::RequestFailure{
+                               verify::RequestError::ResourceMismatch}} ||
+        !rejectedHash.inputs.empty() || rejectedRecovery.calls != 0) {
+        return 25;
+    }
+    const auto wrongSpelling =
+        changed(fixtureAddress, fixtureLowerAddress) + std::string{resources};
+    const auto checksum = verify::VerifiedRequest::verify(
+        wrongSpelling, expected, signature, rejectedHash, rejectedRecovery);
+    if (checksum ||
+        checksum.error() != verify::SignatureFailure{verify::SignatureError::ChecksumMismatch} ||
+        rejectedHash.inputs.size() != 1 || rejectedRecovery.calls != 0) {
+        return 26;
+    }
+    Keccak other;
+    other.wrongAccount = true;
+    const auto mismatch =
+        verify::VerifiedRequest::verify(original, expected, signature, other, recovery);
+    if (mismatch ||
+        mismatch.error() != verify::SignatureFailure{verify::SignatureError::AccountMismatch}) {
+        return 27;
+    }
+    Keccak failedHash;
+    Recovery failedRecovery;
+    failedRecovery.fail = true;
+    const auto failure =
+        verify::VerifiedRequest::verify(original, expected, signature, failedHash, failedRecovery);
+    return !failure &&
+                   failure.error() == verify::SignatureFailure{crypto::Error::InvalidSignature} &&
+                   failedHash.inputs.size() == 2
+               ? 0
+               : 28;
+}
+
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "signature") {
+        return signature_fixture::check();
+    }
     if (scenario == "resources") {
         return resourceChecks();
     }
