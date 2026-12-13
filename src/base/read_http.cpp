@@ -76,7 +76,12 @@ bool jsonType(const http::Response& reply) noexcept
     return seen;
 }
 
-template <typename Result, typename ServiceError, typename Plan, typename Completion>
+template <
+    typename Result,
+    typename ServiceError,
+    bool detailed = false,
+    typename Plan,
+    typename Completion>
 auto submitRead(
     http::Transport& adapter,
     std::string_view origin,
@@ -116,6 +121,23 @@ auto submitRead(
                 return;
             }
             try {
+                if constexpr (detailed) {
+                    if (reply->status() != 200) {
+                        if (!jsonType(*reply)) {
+                            completion(std::unexpected{Failure{ServiceFailure<Error>{
+                                reply->status(), Error::InvalidContentType}}});
+                            return;
+                        }
+                        auto rejected = earn::decodeServiceError(reply->status(), reply->body());
+                        if (!rejected) {
+                            completion(std::unexpected{Failure{
+                                ServiceFailure<ServiceError>{reply->status(), rejected.error()}}});
+                            return;
+                        }
+                        completion(std::unexpected{Failure{std::move(*rejected)}});
+                        return;
+                    }
+                }
                 auto decoded = plan.correlate(reply->status(), reply->body());
                 if (!decoded) {
                     completion(std::unexpected{
@@ -124,6 +146,13 @@ auto submitRead(
                 }
                 completion(Result{std::move(*decoded)});
             } catch (...) {
+                if constexpr (detailed) {
+                    if (reply->status() != 200) {
+                        completion(std::unexpected{Failure{
+                            ServiceFailure<Error>{reply->status(), Error::DecodeUnavailable}}});
+                        return;
+                    }
+                }
                 completion(std::unexpected{Failure{Error::DecodeUnavailable}});
             }
         });
@@ -237,6 +266,42 @@ auto submit(
     CatalogCompletion completion) -> std::expected<void, StartFailure>
 {
     return submitRead<CatalogResult, earn::Failure>(
+        adapter,
+        configuredOrigin,
+        plan,
+        options,
+        now,
+        std::move(completion),
+        earn::maximumCatalogSize);
+}
+
+auto submitDetailed(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    DetailedEarnCompletion completion) -> std::expected<void, StartFailure>
+{
+    return submitRead<DetailedEarnResult, earn::Failure, true>(
+        adapter,
+        configuredOrigin,
+        std::move(plan),
+        options,
+        now,
+        std::move(completion),
+        earn::maximumCatalogSize);
+}
+
+auto submitDetailed(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    DetailedCatalogCompletion completion) -> std::expected<void, StartFailure>
+{
+    return submitRead<DetailedCatalogResult, earn::Failure, true>(
         adapter,
         configuredOrigin,
         plan,

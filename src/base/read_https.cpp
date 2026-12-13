@@ -74,4 +74,32 @@ auto submit(
         adapter, earn::CatalogReadRequest::origin, plan, options, now, std::move(completion));
 }
 
+auto submitDetailed(
+    transport::HttpsHttpTransport& adapter,
+    earn::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::DetailedEarnCompletion completion) -> std::expected<void, read_http::StartFailure>
+{
+    if (!adapter.matchesOrigin("api.base.org", 443)) {
+        return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
+    }
+    return read_http::submitDetailed(
+        adapter, earn::ReadRequest::origin, std::move(plan), options, now, std::move(completion));
+}
+
+auto submitDetailed(
+    transport::HttpsHttpTransport& adapter,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::DetailedCatalogCompletion completion) -> std::expected<void, read_http::StartFailure>
+{
+    if (!adapter.matchesOrigin("api.base.org", 443)) {
+        return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
+    }
+    return read_http::submitDetailed(
+        adapter, earn::CatalogReadRequest::origin, plan, options, now, std::move(completion));
+}
+
 }

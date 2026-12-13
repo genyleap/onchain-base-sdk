@@ -57,6 +57,27 @@ using EarnCompletion = std::move_only_function<void(EarnResult) noexcept>;
 using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
 
 /**
+ * @brief Opt-in Earn failure channel with typed service diagnostics.
+ * @note Non-200 JSON rejections retain owned untrusted metadata; an invalid
+ * envelope retains the HTTP status and decoder failure, and invalid media
+ * retains the status and bridge error. No retry or authorization is implied.
+ */
+using DetailedEarnFailure = std::variant<
+    transport::Failure,
+    ServiceFailure<earn::Failure>,
+    earn::ServiceError,
+    ServiceFailure<Error>,
+    Error>;
+
+using DetailedEarnResult = std::expected<earn::ReadResult, DetailedEarnFailure>;
+
+using DetailedCatalogResult = std::expected<earn::CatalogObservation, DetailedEarnFailure>;
+
+using DetailedEarnCompletion = std::move_only_function<void(DetailedEarnResult) noexcept>;
+
+using DetailedCatalogCompletion = std::move_only_function<void(DetailedCatalogResult) noexcept>;
+
+/**
  * @brief Submit one owning read plan to a caller-configured fixed-origin adapter.
  * @note configuredOrigin is the caller's declaration of adapter configuration,
  * not proof of authentication. The adapter must authenticate that exact origin,
@@ -107,5 +128,28 @@ using StocksCompletion = std::move_only_function<void(StocksResult) noexcept>;
     transport::Options options,
     transport::Clock::time_point now,
     CatalogCompletion completion) -> std::expected<void, StartFailure>;
+
+/**
+ * @brief Same owning GET contract as submit, with opt-in typed Earn rejections.
+ * @note Non-200 replies also require the restricted JSON media type for parsing.
+ * No raw error body is retained; redact returned diagnostics before logging.
+ * Existing submit overloads and their failure variants are unchanged.
+ */
+[[nodiscard]] auto submitDetailed(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    DetailedEarnCompletion completion) -> std::expected<void, StartFailure>;
+
+/** @brief Enriched Earn discovery with the same opt-in rejection contract. */
+[[nodiscard]] auto submitDetailed(
+    transport::http::Transport& adapter,
+    std::string_view configuredOrigin,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    DetailedCatalogCompletion completion) -> std::expected<void, StartFailure>;
 
 }

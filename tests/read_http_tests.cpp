@@ -1,6 +1,7 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
@@ -413,6 +414,103 @@ int catalog()
     return calls == 3 && error && *error == bridge::Error::InvalidContentType ? 0 : 28;
 }
 
+int detailedErrors()
+{
+    Adapter adapter;
+    const auto plan = earn::ReadRequest::catalog();
+    std::optional<bridge::DetailedEarnResult> result;
+    unsigned calls{};
+    const auto receive = [&](bridge::DetailedEarnResult value) noexcept {
+        ++calls;
+        result.emplace(std::move(value));
+    };
+    const auto wrong =
+        bridge::submitDetailed(adapter, stocks::ReadRequest::origin, plan, options(), now, receive);
+    if (wrong || wrong.error() != bridge::StartFailure{bridge::Error::OriginMismatch} ||
+        adapter.submissions != 0 || calls != 0) {
+        return 29;
+    }
+    const auto exchange =
+        [&](std::uint16_t status, std::span<const http::FieldView> fields, std::string_view body) {
+            const auto prior = calls;
+            result.reset();
+            if (!bridge::submitDetailed(adapter, plan.origin, plan, options(), now, receive) ||
+                !adapter.pending || calls != prior) {
+                return false;
+            }
+            adapter.finish(http::acceptReply(*adapter.pending, status, fields, body, now));
+            return result.has_value() && calls == prior + 1 && !adapter.pending;
+        };
+    constexpr std::string_view envelope{
+        R"({"errorType":"fixture","errorMessage":"Unavailable","correlationId":"local-1"})"};
+    if (!exchange(429, jsonHeaders, envelope) || *result) {
+        return 30;
+    }
+    const auto* rejection = std::get_if<earn::ServiceError>(&result->error());
+    if (!rejection || rejection->status != earn::ServiceErrorStatus::RateLimited ||
+        rejection->type != "fixture" || rejection->correlationId != "local-1") {
+        return 31;
+    }
+    if (!exchange(503, jsonHeaders, "{}") || *result) {
+        return 32;
+    }
+    const auto* malformed = std::get_if<bridge::ServiceFailure<earn::Failure>>(&result->error());
+    if (!malformed || malformed->status != 503 ||
+        malformed->failure != earn::Failure{earn::Error::InvalidSchema}) {
+        return 33;
+    }
+    constexpr std::array duplicateHeaders{jsonHeaders.front(), jsonHeaders.front()};
+    if (!exchange(503, duplicateHeaders, envelope) || *result) {
+        return 34;
+    }
+    const auto* media = std::get_if<bridge::ServiceFailure<bridge::Error>>(&result->error());
+    if (!media || media->status != 503 || media->failure != bridge::Error::InvalidContentType) {
+        return 35;
+    }
+    if (!exchange(302, jsonHeaders, envelope) || *result) {
+        return 36;
+    }
+    const auto* unsupported = std::get_if<bridge::ServiceFailure<earn::Failure>>(&result->error());
+    if (!unsupported || unsupported->status != 302 ||
+        unsupported->failure != earn::Failure{earn::Error::UnsupportedStatus}) {
+        return 37;
+    }
+    if (!exchange(200, jsonHeaders, R"({"vaults":[]})") || !*result ||
+        !std::holds_alternative<earn::Catalog>(**result)) {
+        return 38;
+    }
+    if (!bridge::submitDetailed(adapter, plan.origin, plan, options(), now, receive)) {
+        return 39;
+    }
+    adapter.finish(std::unexpected{
+        transport::Failure{transport::Error::TlsFailure, transport::Delivery::NotSent}});
+    if (!result || *result || !std::holds_alternative<transport::Failure>(result->error())) {
+        return 40;
+    }
+    std::optional<bridge::DetailedCatalogResult> catalogResult;
+    const earn::CatalogReadRequest catalogPlan{};
+    if (!bridge::submitDetailed(
+            adapter,
+            catalogPlan.origin,
+            catalogPlan,
+            options(),
+            now,
+            [&](bridge::DetailedCatalogResult value) noexcept {
+                ++calls;
+                catalogResult.emplace(std::move(value));
+            })) {
+        return 41;
+    }
+    adapter.finish(http::acceptReply(*adapter.pending, 403, jsonHeaders, envelope, now));
+    const auto* catalogError = catalogResult && !*catalogResult
+                                   ? std::get_if<earn::ServiceError>(&catalogResult->error())
+                                   : nullptr;
+    return catalogError && catalogError->status == earn::ServiceErrorStatus::Forbidden &&
+                   calls == 7 && adapter.submissions == calls
+               ? 0
+               : 42;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -421,6 +519,9 @@ int main(int argc, char** argv)
         return 13;
     }
     const std::string_view scenario{argv[1]};
+    if (scenario == "detailed-errors") {
+        return detailedErrors();
+    }
     if (scenario == "ownership") {
         return ownership();
     }

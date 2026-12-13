@@ -374,6 +374,8 @@ The ReadHttp and ReadHttps `submit` overloads also accept a Stocks `AssetReadReq
 
 Earn `decodeCatalogObservation(status, body)` provides an additive enriched discovery page with optional APY/TVL metrics and Upshift incentive status for each row. The legacy Catalog and ReadResult remain unchanged. Campaign details and fee schedules are not inferred. See ADR-0135.
 
+Detailed Earn failures: use `read_http::submitDetailed` or `read_https::submitDetailed` with `DetailedEarnCompletion` or `DetailedCatalogCompletion`. The opt-in failure variant preserves transport failure, status plus decoder failure, owned service diagnostics, status plus invalid-media/decoder-unavailable error, or the existing local bridge error. Non-200 bodies are parsed only with the restricted JSON media type and ADR-0141 bounds. Success decoding, origin checks, completion ownership, and existing submit overloads are unchanged; no retries, redirects or raw error-body retention. See ADR-0142.
+
 Enriched Earn discovery: use `earn::CatalogReadRequest{}` with the ReadHttp or ReadHttps submit overload and `CatalogCompletion`. It returns `CatalogResult` containing the existing CatalogObservation, without changing the legacy ReadResult variant or issuing a second request. See ADR-0136.
 
 Earn unsigned response inspection: `inspectUnsignedBatch(status, body, BatchPolicy)` passively compares the restricted unsigned envelope with independently reviewed ordered call targets/calldata, wallet, provider/action and atomicity. Returns only a summary; nonempty capabilities and unknown fields are rejected. No semantic authorization, signing or submission. See ADR-0137.

@@ -50,4 +50,21 @@ export namespace onchain::base::read_https {
     transport::Clock::time_point now,
     read_http::CatalogCompletion completion) -> std::expected<void, read_http::StartFailure>;
 
+/** @brief Origin-bound Earn GET with opt-in typed rejection diagnostics. */
+[[nodiscard]] auto submitDetailed(
+    transport::HttpsHttpTransport& adapter,
+    earn::ReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::DetailedEarnCompletion completion) -> std::expected<void, read_http::StartFailure>;
+
+/** @brief Origin-bound enriched discovery with opt-in typed rejection diagnostics. */
+[[nodiscard]] auto submitDetailed(
+    transport::HttpsHttpTransport& adapter,
+    earn::CatalogReadRequest plan,
+    transport::Options options,
+    transport::Clock::time_point now,
+    read_http::DetailedCatalogCompletion completion)
+    -> std::expected<void, read_http::StartFailure>;
+
 }

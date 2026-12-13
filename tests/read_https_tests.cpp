@@ -36,7 +36,7 @@ using onchain::test::https::Fixture;
 using transport::Clock;
 
 /** @brief A local TLS test only; the service origin label is simulated. */
-template <typename Result, typename Plan>
+template <typename Result, bool detailed = false, typename Plan>
 auto exchange(
     Plan plan,
     std::string reply,
@@ -60,14 +60,30 @@ auto exchange(
         return {};
     }
     const auto target = std::string{plan.target()};
-    const auto denied = bound::submit(
-        **client,
-        plan,
-        {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit},
-        Clock::now(),
-        [&](Result) noexcept {
-            ++calls;
-        });
+
+    const auto submitBound = [&](auto completion) {
+        const transport::Options opts{
+            .deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit};
+        if constexpr (detailed) {
+            return bound::submitDetailed(**client, plan, opts, Clock::now(), std::move(completion));
+        } else {
+            return bound::submit(**client, plan, opts, Clock::now(), std::move(completion));
+        }
+    };
+    const auto submitAbstract = [&](std::string_view origin, Plan request, auto completion) {
+        const transport::Options opts{
+            .deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit};
+        if constexpr (detailed) {
+            return bridge::submitDetailed(
+                **client, origin, std::move(request), opts, Clock::now(), std::move(completion));
+        } else {
+            return bridge::submit(
+                **client, origin, std::move(request), opts, Clock::now(), std::move(completion));
+        }
+    };
+    const auto denied = submitBound([&](Result) noexcept {
+        ++calls;
+    });
     if (denied || denied.error() != bridge::StartFailure{bridge::Error::OriginMismatch} ||
         calls != 0 || !(*client)->idle()) {
         return {};
@@ -75,29 +91,17 @@ auto exchange(
 
     // Explicitly reject the actual fixture origin first. Only the second,
     // synthetic association is allowed to exercise the local adapter.
-    const auto rejected = bridge::submit(
-        **client,
-        "https://localhost",
-        plan,
-        {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit},
-        Clock::now(),
-        [&](Result) noexcept {
-            ++calls;
-        });
+    const auto rejected = submitAbstract("https://localhost", plan, [&](Result) noexcept {
+        ++calls;
+    });
     if (rejected || rejected.error() != bridge::StartFailure{bridge::Error::OriginMismatch} ||
         calls != 0 || !(*client)->idle()) {
         return {};
     }
-    const auto accepted = bridge::submit(
-        **client,
-        Plan::origin,
-        std::move(plan),
-        {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit},
-        Clock::now(),
-        [&](Result value) noexcept {
-            ++calls;
-            result.emplace(std::move(value));
-        });
+    const auto accepted = submitAbstract(Plan::origin, std::move(plan), [&](Result value) noexcept {
+        ++calls;
+        result.emplace(std::move(value));
+    });
     if (!accepted || calls != 0) {
         return {};
     }
@@ -398,6 +402,38 @@ int catalog(const std::filesystem::path& certificate)
                : 22;
 }
 
+int detailedErrors(const std::filesystem::path& certificate)
+{
+    constexpr std::string_view envelope{
+        R"({"errorType":"fixture","errorMessage":"Unavailable","correlationId":"tls-fixture"})"};
+    const auto result = exchange<bridge::DetailedEarnResult, true>(
+        earn::ReadRequest::catalog(),
+        response("429 Too Many Requests", jsonHeader, envelope),
+        certificate);
+    const auto* rejection =
+        result && !*result ? std::get_if<earn::ServiceError>(&result->error()) : nullptr;
+    if (!rejection || rejection->status != earn::ServiceErrorStatus::RateLimited ||
+        rejection->correlationId != "tls-fixture") {
+        return 23;
+    }
+    const auto catalog = exchange<bridge::DetailedCatalogResult, true>(
+        earn::CatalogReadRequest{},
+        response("503 Service Unavailable", jsonHeader, "{}"),
+        certificate);
+    const auto* malformed =
+        catalog && !*catalog ? std::get_if<bridge::ServiceFailure<earn::Failure>>(&catalog->error())
+                             : nullptr;
+    if (!malformed || malformed->status != 503 ||
+        malformed->failure != earn::Failure{earn::Error::InvalidSchema}) {
+        return 24;
+    }
+    const auto success = exchange<bridge::DetailedCatalogResult, true>(
+        earn::CatalogReadRequest{},
+        response("200 OK", jsonHeader, R"({"vaults":[]})"),
+        certificate);
+    return success && *success && (**success).vaults.empty() ? 0 : 25;
+}
+
 }
 
 int main(int argc, char** argv)
@@ -407,6 +443,9 @@ int main(int argc, char** argv)
     }
     const std::string_view name{argv[1]};
     const std::filesystem::path certificate{argv[2]};
+    if (name == "detailed-errors") {
+        return detailedErrors(certificate);
+    }
     if (name == "valid") {
         return valid(certificate);
     }
