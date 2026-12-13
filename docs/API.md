@@ -351,3 +351,5 @@ Earn redemption: `decodeRedemption(status, body, RedemptionPolicy)` matches inde
 ### Tokenized Stocks (restricted reference catalog)
 
 Request the optional `Stocks` component, link `OnchainBaseSdk::Stocks` and import `onchain.base.stocks`. `decodeCatalog(status, body)` projects one caller-associated public catalog response into owned contract identity, optional identifiers, normalized token-unit supply, multiplier, NAV and timestamps, opaque pause codes and continuation metadata. Numbers retain wire spelling; missing values stay unknown. No trading, custody, wallet data, eligibility or onchain proof. See ADR-0124.
+
+Stocks reference endpoints: `decodeProtocolContracts(status, body, chainId)` selects a reported protocol-address tuple by numeric chain ID; `decodeNavFeed(status, body, TokenPolicy)` selects the optional reported feed for a Base mainnet token; `decodeTotalSupply(status, body, TokenPolicy)` preserves the bare normalized supply number lexeme. The supply response does not echo identity; caller owns authenticated association. No onchain or freshness proof. See ADR-0125.

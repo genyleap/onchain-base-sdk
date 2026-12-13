@@ -33,8 +33,166 @@ bool fails(std::string_view data, stocks::Error error)
     return !result && result.error() == stocks::Failure{error};
 }
 
+namespace core = onchain::core;
+
+auto tokenPolicy() -> stocks::TokenPolicy
+{
+    return {
+        core::UInt256::fromDecimal("8453").value(),
+        core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()};
+}
+
+constexpr std::string_view chainRow{
+    R"({"chain_id":"8453","chain":"base","policy_registry_address":"0x0000000000000000000000000000000000000001","token_supply_manager_address":"0x0000000000000000000000000000000000000002","token_factory_address":"0x0000000000000000000000000000000000000003"})"};
+
+constexpr std::string_view feedRow{
+    R"({"contract_address":"0x00000000000000000000000000000000000000AB","nav_feed_address":"0x0000000000000000000000000000000000000004"})"};
+
+auto changed(std::string_view input, std::string_view before, std::string_view after) -> std::string
+{
+    std::string result{input};
+    result.replace(result.find(before), before.size(), after);
+    return result;
+}
+
+auto list(std::string_view key, std::string_view rows) -> std::string
+{
+    return R"({")" + std::string{key} + R"(":[)" + std::string{rows} + "]}";
+}
+
+int protocol()
+{
+    const auto policy = tokenPolicy();
+    auto input = list("chains", changed(chainRow, "8453", "84532") + "," + std::string{chainRow});
+    const auto result = stocks::decodeProtocolContracts(200, input, policy.chainId);
+    input.clear();
+    if (!result || result->chainId != policy.chainId || result->chain != "base" ||
+        result->policyRegistry.toHex() != "0x0000000000000000000000000000000000000001" ||
+        result->tokenSupplyManager.toHex() != "0x0000000000000000000000000000000000000002" ||
+        result->tokenFactory.toHex() != "0x0000000000000000000000000000000000000003") {
+        return 13;
+    }
+    const auto bad = [&](std::string_view data, stocks::Error error) {
+        const auto decoded = stocks::decodeProtocolContracts(200, data, policy.chainId);
+        return !decoded && decoded.error() == stocks::Failure{error};
+    };
+    for (const auto id : {"0", "08453", "-8453", "8.453e3"}) {
+        if (!bad(list("chains", changed(chainRow, "8453", id)), stocks::Error::InvalidSchema)) {
+            return 14;
+        }
+    }
+    const auto zero = stocks::decodeProtocolContracts(200, "{}", core::UInt256{});
+    const auto status = stocks::decodeProtocolContracts(503, "{}", policy.chainId);
+    return bad("{}", stocks::Error::ChainNotFound) &&
+                   bad(list("chains", ""), stocks::Error::ChainNotFound) &&
+                   bad(list("chains", changed(chainRow, "8453", "84532")),
+                       stocks::Error::ChainNotFound) &&
+                   bad(list("chains", std::string{chainRow} + "," + std::string{chainRow}),
+                       stocks::Error::DuplicateChain) &&
+                   bad(list(
+                           "chains",
+                           changed(
+                               chainRow,
+                               "0000000000000000000000000000000000000001",
+                               "0000000000000000000000000000000000000000")),
+                       stocks::Error::InvalidSchema) &&
+                   bad(R"({"chains":null})", stocks::Error::InvalidSchema) &&
+                   bad(R"({"code":14})", stocks::Error::InvalidSchema) && !zero &&
+                   zero.error() == stocks::Failure{stocks::Error::InvalidPolicy} && !status &&
+                   status.error() == stocks::Failure{stocks::Error::UnsupportedStatus}
+               ? 0
+               : 15;
+}
+
+int navFeed()
+{
+    const auto expected = tokenPolicy();
+    const auto result = stocks::decodeNavFeed(
+        200,
+        list("nav_feeds", changed(feedRow, "00AB", "00CD") + "," + std::string{feedRow}),
+        expected);
+    const auto absent =
+        stocks::decodeNavFeed(200, list("nav_feeds", changed(feedRow, "00AB", "00CD")), expected);
+    const auto empty = stocks::decodeNavFeed(200, "{}", expected);
+    if (!result || result->token.contract != expected.contract ||
+        result->token.chainId != expected.chainId || !result->feed ||
+        result->feed->toHex() != "0x0000000000000000000000000000000000000004" || !absent ||
+        absent->feed || !empty || empty->feed) {
+        return 16;
+    }
+    const auto bad = [&](std::string_view data, stocks::Error error) {
+        const auto decoded = stocks::decodeNavFeed(200, data, expected);
+        return !decoded && decoded.error() == stocks::Failure{error};
+    };
+    auto invalid = expected;
+    invalid.chainId = core::UInt256::fromDecimal("84532").value();
+    const auto wrong = stocks::decodeNavFeed(200, list("nav_feeds", feedRow), invalid);
+    invalid = expected;
+    invalid.contract = core::Address{core::Address::Bytes{}};
+    const auto zero = stocks::decodeNavFeed(200, list("nav_feeds", feedRow), invalid);
+    const auto duplicateKey =
+        stocks::decodeNavFeed(200, R"({"nav_feeds":[],"nav_feeds":[]})", expected);
+    return bad(list("nav_feeds", std::string{feedRow} + "," + changed(feedRow, "00AB", "00ab")),
+               stocks::Error::DuplicateContract) &&
+                   bad(list(
+                           "nav_feeds",
+                           changed(
+                               feedRow,
+                               "0000000000000000000000000000000000000004",
+                               "0000000000000000000000000000000000000000")),
+                       stocks::Error::InvalidSchema) &&
+                   bad(R"({"nav_feeds":[null]})", stocks::Error::InvalidSchema) && !duplicateKey &&
+                   duplicateKey.error() ==
+                       stocks::Failure{onchain::encoding::json::Error::DuplicateKey} &&
+                   !wrong && wrong.error() == stocks::Failure{stocks::Error::InvalidPolicy} &&
+                   !zero && zero.error() == stocks::Failure{stocks::Error::InvalidPolicy}
+               ? 0
+               : 17;
+}
+
+int supply()
+{
+    const auto expected = tokenPolicy();
+    for (const auto value : {"0", "9007199254740993.123456", "1.234e-5", "1E+6"}) {
+        auto input = std::string{value};
+        const auto decoded = stocks::decodeTotalSupply(200, input, expected);
+        input.clear();
+        if (!decoded || decoded->token.contract != expected.contract ||
+            decoded->token.chainId != expected.chainId || decoded->normalized != value) {
+            return 18;
+        }
+    }
+    for (const auto value :
+         {"-1", "-0", "null", "true", "[]", R"("123")", R"({"total_supply":123})"}) {
+        const auto decoded = stocks::decodeTotalSupply(200, value, expected);
+        if (decoded || decoded.error() != stocks::Failure{stocks::Error::InvalidSchema}) {
+            return 19;
+        }
+    }
+    auto invalid = expected;
+    invalid.chainId = core::UInt256{};
+    const auto policy = stocks::decodeTotalSupply(200, "0", invalid);
+    const auto missing = stocks::decodeTotalSupply(404, "0", expected);
+    const auto large =
+        stocks::decodeTotalSupply(200, std::string(stocks::maximumCatalogSize + 1, ' '), expected);
+    return !policy && policy.error() == stocks::Failure{stocks::Error::InvalidPolicy} && !missing &&
+                   missing.error() == stocks::Failure{stocks::Error::UnsupportedStatus} && !large &&
+                   large.error() == stocks::Failure{stocks::Error::SizeLimit}
+               ? 0
+               : 20;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "protocol") {
+        return protocol();
+    }
+    if (scenario == "nav-feed") {
+        return navFeed();
+    }
+    if (scenario == "supply") {
+        return supply();
+    }
     if (scenario == "catalog") {
         auto input = body(row);
         input.pop_back();

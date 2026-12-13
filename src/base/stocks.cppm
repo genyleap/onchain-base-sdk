@@ -55,10 +55,67 @@ enum class Error {
     UnsupportedStatus,
     SizeLimit,
     InvalidSchema,
-    DuplicateContract
+    DuplicateContract,
+    DuplicateChain,
+    InvalidPolicy,
+    ChainNotFound
 };
 
 using Failure = std::variant<Error, encoding::json::Error>;
+
+/** @brief Reported protocol addresses for a selected chain, not deployment trust anchors. */
+struct ProtocolContracts final {
+    core::UInt256 chainId;
+    std::string chain;
+    core::Address policyRegistry;
+    core::Address tokenSupplyManager;
+    core::Address tokenFactory;
+};
+
+/** @brief Select an exact numeric chain ID from the bounded chains response. */
+[[nodiscard]] auto decodeProtocolContracts(
+    std::uint16_t status,
+    std::string_view body,
+    const core::UInt256& chainId) -> std::expected<ProtocolContracts, Failure>;
+
+/** @brief Independently selected Base mainnet token identity. */
+struct TokenPolicy final {
+    core::UInt256 chainId;
+    core::Address contract;
+};
+
+/** @brief Configured NAV feed observation; no row means no reported feed. */
+struct NavFeed final {
+    TokenPolicy token;
+    std::optional<core::Address> feed;
+};
+
+/**
+ * @brief Select a feed by exact token address from the bounded Base-only response.
+ * @note Address syntax, not EIP-55 checksum or onchain authenticity, is checked.
+ * Caller authenticates origin and association. Absence does not imply zero NAV.
+ */
+[[nodiscard]] auto decodeNavFeed(
+    std::uint16_t status,
+    std::string_view body,
+    const TokenPolicy& policy) -> std::expected<NavFeed, Failure>;
+
+/** @brief Normalized token units; never divide again by decimals or infer shares. */
+struct TotalSupply final {
+    TokenPolicy token;
+    std::string normalized;
+};
+
+/**
+ * @brief Decode a JSON number from the selected token's supply endpoint.
+ * @note Response does not echo token identity. The policy labels caller-associated
+ * data, not independently proven identity. Preserve exact nonnegative number
+ * spelling; no arithmetic, freshness, network dispatch or onchain proof.
+ */
+[[nodiscard]] auto decodeTotalSupply(
+    std::uint16_t status,
+    std::string_view body,
+    const TokenPolicy& policy) -> std::expected<TotalSupply, Failure>;
 
 /**
  * @brief Decode a caller-associated HTTP response from the official catalog.

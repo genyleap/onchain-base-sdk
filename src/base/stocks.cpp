@@ -185,6 +185,146 @@ auto stockOf(const json::Node& node) -> std::expected<Stock, Error>
     return result;
 }
 
+auto addressOf(const json::Node& node, std::string_view key) -> std::optional<core::Address>
+{
+    const auto* value = fieldOf(node, key, json::Kind::String);
+    if (!value) {
+        return {};
+    }
+    const auto address = core::Address::fromHex(value->text);
+    if (!address || *address == core::Address{core::Address::Bytes{}}) {
+        return {};
+    }
+    return *address;
+}
+
+auto response(std::uint16_t status, std::string_view body) -> std::expected<json::Node, Failure>
+{
+    if (status != 200) {
+        return std::unexpected{Failure{Error::UnsupportedStatus}};
+    }
+    if (body.size() > maximumCatalogSize) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    auto root = json::parse(body);
+    if (!root) {
+        return std::unexpected{Failure{root.error()}};
+    }
+    return std::move(*root);
+}
+
+bool validTokenPolicy(const TokenPolicy& policy)
+{
+    return policy.chainId == core::UInt256::fromDecimal("8453").value() &&
+           policy.contract != core::Address{core::Address::Bytes{}};
+}
+
+}
+
+auto decodeProtocolContracts(
+    std::uint16_t status,
+    std::string_view body,
+    const core::UInt256& chainId) -> std::expected<ProtocolContracts, Failure>
+{
+    if (chainId == core::UInt256{}) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    const auto* rows = fieldOf(*root, "chains", json::Kind::Array);
+    if (!rows) {
+        if (root->kind == json::Kind::Object && root->children.empty()) {
+            return std::unexpected{Failure{Error::ChainNotFound}};
+        }
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (rows->children.size() > 64) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    std::vector<core::UInt256> seen;
+    std::optional<ProtocolContracts> selected;
+    for (const auto& row : rows->children) {
+        const auto* id = fieldOf(row, "chain_id", json::Kind::String);
+        const auto* chain = fieldOf(row, "chain", json::Kind::String);
+        const auto registry = addressOf(row, "policy_registry_address");
+        const auto manager = addressOf(row, "token_supply_manager_address");
+        const auto factory = addressOf(row, "token_factory_address");
+        if (!id || !chain || !printable(chain->text, 128) || !registry || !manager || !factory) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        const auto number = core::UInt256::fromDecimal(id->text);
+        if (!number || *number == core::UInt256{}) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if (std::ranges::find(seen, *number) != seen.end()) {
+            return std::unexpected{Failure{Error::DuplicateChain}};
+        }
+        seen.push_back(*number);
+        if (*number == chainId) {
+            selected = ProtocolContracts{*number, chain->text, *registry, *manager, *factory};
+        }
+    }
+    if (!selected) {
+        return std::unexpected{Failure{Error::ChainNotFound}};
+    }
+    return std::move(*selected);
+}
+
+auto decodeNavFeed(std::uint16_t status, std::string_view body, const TokenPolicy& policy)
+    -> std::expected<NavFeed, Failure>
+{
+    if (!validTokenPolicy(policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    const auto* rows = fieldOf(*root, "nav_feeds", json::Kind::Array);
+    NavFeed result{policy, {}};
+    if (!rows) {
+        if (root->kind == json::Kind::Object && root->children.empty()) {
+            return result;
+        }
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    if (rows->children.size() > 256) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    std::vector<core::Address> seen;
+    for (const auto& row : rows->children) {
+        const auto token = addressOf(row, "contract_address");
+        const auto feed = addressOf(row, "nav_feed_address");
+        if (!token || !feed) {
+            return std::unexpected{Failure{Error::InvalidSchema}};
+        }
+        if (std::ranges::find(seen, *token) != seen.end()) {
+            return std::unexpected{Failure{Error::DuplicateContract}};
+        }
+        seen.push_back(*token);
+        if (*token == policy.contract) {
+            result.feed = *feed;
+        }
+    }
+    return result;
+}
+
+auto decodeTotalSupply(std::uint16_t status, std::string_view body, const TokenPolicy& policy)
+    -> std::expected<TotalSupply, Failure>
+{
+    if (!validTokenPolicy(policy)) {
+        return std::unexpected{Failure{Error::InvalidPolicy}};
+    }
+    const auto root = response(status, body);
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    if (root->kind != json::Kind::Number || root->text.empty() || root->text.front() == '-') {
+        return std::unexpected{Failure{Error::InvalidSchema}};
+    }
+    return TotalSupply{policy, root->text};
 }
 
 auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>

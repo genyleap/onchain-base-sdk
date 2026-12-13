@@ -192,3 +192,5 @@ Earn additionally owns bounded position and earnings projections; independent wa
 Earn additionally owns passive queued-redemption and incentive status observations; the additive wrapper preserves existing detail layout. No claim or financial execution owner is introduced. See ADR-0123.
 
 The optional Stocks owner composes Core and JSON for passive reference catalog projection. It does not select a transport, wallet, verified contract, execution route or legal eligibility policy. See ADR-0124.
+
+Stocks additionally owns passive protocol address, NAV feed and normalized supply observations with independent chain/token selection; no concrete transport or trust anchor is introduced. See ADR-0125.
