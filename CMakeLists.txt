@@ -357,6 +357,18 @@ target_sources(onchain_transport
 )
 target_compile_options(onchain_transport PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_http STATIC)
+add_library(OnchainBaseSdk::Http ALIAS onchain_http)
+target_compile_features(onchain_http PUBLIC cxx_std_26)
+set_target_properties(onchain_http PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME Http)
+target_sources(onchain_http
+    PUBLIC FILE_SET CXX_MODULES FILES src/transport/http.cppm
+    PRIVATE src/transport/http.cpp)
+target_link_libraries(onchain_http PUBLIC OnchainBaseSdk::Transport)
+target_compile_options(onchain_http PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 option(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1 "Build unreviewed secp256k1 recovery candidate" OFF)
 set(ONCHAIN_SECP_PREFIX "" CACHE PATH "Explicit libsecp256k1 0.8.0 install prefix")
 if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1)
@@ -634,7 +646,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_x402 EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -762,6 +774,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_journal PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_journal INTERFACE -fsanitize=address,undefined)
     endif()
+    target_compile_options(onchain_http PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_http INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transport PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transport INTERFACE -fsanitize=address,undefined)
     if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
@@ -1247,6 +1261,16 @@ if(BUILD_TESTING)
             set_tests_properties(rpc.wss.${case} PROPERTIES TIMEOUT 20)
         endforeach()
     endif()
+    add_executable(onchain_http_tests tests/http_transport_tests.cpp)
+    target_link_libraries(onchain_http_tests PRIVATE OnchainBaseSdk::Http)
+    set_target_properties(onchain_http_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_http_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_http_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS ownership invalid limits lifecycle)
+        add_test(NAME transport.http.${case} COMMAND onchain_http_tests ${case})
+    endforeach()
     add_executable(onchain_transport_tests tests/transport_tests.cpp)
     target_link_libraries(onchain_transport_tests PRIVATE OnchainBaseSdk::Transport)
     set_target_properties(onchain_transport_tests PROPERTIES

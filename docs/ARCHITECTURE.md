@@ -84,7 +84,12 @@ remains independent. Default `onchain.encoding.base64` owns canonical RFC 4648
 encoding/decoding without third-party dependencies. Optional `onchain.payment.x402.http`
 composes Base64 and X402Json for passive HTTP 402 status/header projection; no
 transport import, I/O, signature construction, approval or settlement.
-See ADR-0074, ADR-0075 and ADR-0076.
+The provider-neutral `onchain.transport.http` module adds an independent owning
+HTTP request/response and asynchronous exchange contract using existing transport
+controls and delivery evidence. It retains final status and separate header
+occurrences, including non-2xx responses, with no network provider dependency.
+The existing body-only RPC Transport and HTTPS adapter remain unchanged.
+See ADR-0074 through ADR-0077.
 
 ## P09 framework-neutral external signer boundary
 

@@ -27,6 +27,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.evm.contract.erc721 | onchain::evm::contract::erc721 | OnchainBaseSdk::Erc721 |
 | onchain.evm.contract.erc1155 | onchain::evm::contract::erc1155 | OnchainBaseSdk::Erc1155 |
 | onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
+| onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
 | onchain.payment.x402 | onchain::payment::x402 | OnchainBaseSdk::X402 |
 | onchain.encoding.json (opt-in) | onchain::encoding::json | OnchainBaseSdk::Json |
 | onchain.payment.x402.json (opt-in) | onchain::payment::x402::json | OnchainBaseSdk::X402Json |
@@ -225,3 +226,7 @@ With the existing explicit experimental RPC build profile and Boost.JSON prefix,
 ### Base64 and passive x402 HTTP projection
 
 Import `onchain.encoding.base64` and link `OnchainBaseSdk::Base64` for owning RFC 4648 standard Base64 encode/decode of binary-safe strings. Strict canonical padding and zero unused bits; no whitespace or URL-safe alphabet. Decoded byte budget is at most 1 MiB, caller may reduce it. Optional `onchain.payment.x402.http` / `OnchainBaseSdk::X402Http` uses the existing explicit JSON provider profile. `decodeRequired(status, headers, policy)` requires status 402 and exactly one case-insensitive PAYMENT-REQUIRED field; caller supplies an independently parsed response preserving duplicate field occurrences. Boundary space/tab is trimmed; no comma-combined values or embedded whitespace. Limits are 128 fields, 32 KiB aggregate field name/value bytes, and 16 KiB decoded JSON. Returns owning passive Requirement or layered failure. No raw HTTP parser, origin authentication, request submission, retry, signing or settlement; existing JSON-RPC message transport is unchanged. See ADR-0076.
+
+### Provider-neutral HTTP exchange
+
+Import `onchain.transport.http` and `onchain.transport`, link `OnchainBaseSdk::Http`. The default component has no network provider dependency. `http::Request::create` owns a GET/POST request with an origin-form target (maximum 2048 bytes), caller header fields and binary-safe body. GET has no body; request headers have unique case-insensitive names and exclude adapter-controlled routing/framing/encoding fields. Header profile: ASCII token names, ASCII visible values plus space/tab, at most 128 fields and 32 KiB aggregate name/value bytes. Reuse Transport Options and Failure, including cancellation precedence and absolute deadline. `http::acceptReply` accepts a complete independently framed final response (status 200–599), preserves header occurrences, and permits empty bodies; 204/205/304 cannot have content. Non-2xx responses, including 402/429, remain inspectable results. Invalid/late complete replies carry ReplyReceived evidence. Adapter owns origin authentication, framing, bounded receive buffers and initial headers distinct from trailers; no redirect, retry, proxy, upgrade or payment. `http::Transport::submit` uses the existing ownership and exactly-one-terminal-callback convention, separately from RPC message Transport. No concrete network HTTP adapter yet; fake transport tests establish only the contract. See ADR-0077.
