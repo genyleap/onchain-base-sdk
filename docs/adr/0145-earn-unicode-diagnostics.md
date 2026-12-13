@@ -3,7 +3,7 @@
 - Date: 2026-12-13
 - Base: df974ef
 - Authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and locally verified; installed/sanitizer requalification pending.
+- Status: Implemented and locally verified; installed Clang/GCC Earn and ReadHttp and targeted ASan/UBSan passed. Live service and leak-enabled qualification remain open.
 
 ## Decision
 
