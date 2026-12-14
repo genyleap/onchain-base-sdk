@@ -375,6 +375,18 @@ target_sources(onchain_contract
 target_link_libraries(onchain_contract PUBLIC OnchainBaseSdk::Core PRIVATE OnchainBaseSdk::Abi)
 target_compile_options(onchain_contract PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_user_operation STATIC)
+add_library(OnchainBaseSdk::UserOperation ALIAS onchain_user_operation)
+target_compile_features(onchain_user_operation PUBLIC cxx_std_26)
+set_target_properties(onchain_user_operation PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME UserOperation)
+target_sources(onchain_user_operation
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/user_operation.cppm
+    PRIVATE src/evm/user_operation.cpp)
+target_link_libraries(onchain_user_operation PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Crypto)
+target_compile_options(onchain_user_operation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_erc20 STATIC)
 add_library(OnchainBaseSdk::Erc20 ALIAS onchain_erc20)
 target_compile_features(onchain_erc20 PUBLIC cxx_std_26)
@@ -934,7 +946,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_user_operation onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -1082,6 +1094,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_base_fees INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_contract PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_contract INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_user_operation PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_user_operation INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_erc20 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_erc20 INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_erc721 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1421,6 +1435,17 @@ if(BUILD_TESTING)
         add_test(NAME base.fees.${case} COMMAND onchain_base_fees_tests ${case})
     endforeach()
 
+    add_executable(onchain_user_operation_tests tests/user_operation_tests.cpp)
+    target_link_libraries(onchain_user_operation_tests PRIVATE OnchainBaseSdk::UserOperation)
+    set_target_properties(onchain_user_operation_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_user_operation_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_user_operation_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS packing hash rejection)
+        add_test(NAME account.operation.${case} COMMAND onchain_user_operation_tests ${case})
+    endforeach()
+
     add_executable(onchain_erc20_tests tests/erc20_tests.cpp)
     target_link_libraries(onchain_erc20_tests PRIVATE OnchainBaseSdk::Erc20)
     set_target_properties(onchain_erc20_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
@@ -1575,6 +1600,15 @@ if(BUILD_TESTING)
             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/basenames_keccak.py"
                 $<TARGET_FILE:onchain_basenames_keccak_tests>)
         set_tests_properties(identity.basenames.keccak PROPERTIES TIMEOUT 30)
+
+        add_executable(onchain_user_operation_keccak_tests tests/user_operation_keccak_tests.cpp)
+        target_link_libraries(onchain_user_operation_keccak_tests PRIVATE OnchainBaseSdk::UserOperation OnchainBaseSdk::Keccak)
+        set_target_properties(onchain_user_operation_keccak_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_user_operation_keccak_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_user_operation_keccak_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME account.operation.keccak COMMAND onchain_user_operation_keccak_tests)
 
         add_executable(onchain_keccak_tests tests/keccak_tests.cpp)
         target_link_libraries(onchain_keccak_tests

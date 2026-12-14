@@ -234,3 +234,14 @@ foreign normalization provider. Raw and canonical Unicode qualification
 operations use a separately documented 128 KiB cap; the resolver profile
 remains unchanged. Table generation is deterministic developer tooling, not
 part of the build or runtime. Reference data license is installed separately.
+
+
+## E01 — EntryPoint v0.7 UserOperation boundary
+
+`onchain.evm.account.operation` imports Core and Crypto only. This default
+installed component owns bounded passive packed UserOperation fields and
+version-specific hashing; it cannot sign, submit, resolve a deployment or
+select a sponsor. It is not the existing EIP-1559 transaction subsystem.
+Future bundler, account policy and paymaster composition must point inward
+and preserve the explicit version and independently authenticated identity.
+See ADR-0199 and the extension register in ROADMAP.md.

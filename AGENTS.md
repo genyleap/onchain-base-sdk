@@ -3,7 +3,7 @@
 Approved product name: onchain-base-sdk.
 Engineering authority: https://github.com/thecompez/ai-for-modern-cpp/tree/398d3177aafac7f08b4c85abbade1c545010a88b
 Consumer policy lock: [policy.lock.json](policy.lock.json). The lock is a routing floor, not a restriction on applicable canonical rules.
-Execution Level: HIGH for the approved P00–P11 mission (owner directive 2026-12-14). Apply PRF-001–010 before discovery, preserve the level across mission follow-ups, and honor explicit switches without changing scope or permissions. Read upstream EXECUTION_PROFILES, FOUNDATIONS, VERIFICATION_AND_DELIVERY, AGENT_GOVERNANCE and the complete applicable routed policies/guides.
+Execution Level: HIGH for the approved P00–P11 baseline and subsequent owner-approved E01–E05 ecosystem extension mission (owner directive 2026-12-14). Apply PRF-001–010 before discovery, preserve the level across mission follow-ups, and honor explicit switches without changing scope or permissions. Read upstream EXECUTION_PROFILES, FOUNDATIONS, VERIFICATION_AND_DELIVERY, AGENT_GOVERNANCE and the complete applicable routed policies/guides.
 Read the pinned upstream AGENTS.md and complete applicable canonical policies and routed guides before each implementation increment. Resolve the exact revision from a local checkout or GitHub; do not silently follow mutable main. Stop affected work if required guidance is unavailable.
 
 Read docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/EXECUTION_PROTOCOL.md, docs/EXECUTION_STATE.md and docs/VERIFICATION.md. The roadmap is canonical. Apply INI, ARC, MOD, SAFE, SEC, VER, EXE, RDM and CHG policies. Preserve project-owned C++ modules, explicit dependency direction, English technical documentation, and verified evidence.

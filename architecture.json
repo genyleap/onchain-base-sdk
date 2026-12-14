@@ -7,6 +7,7 @@
     "build/**/generated/abi-codegen/*.cpp"
   ],
   "modules": {
+    "onchain.evm.account.operation": ["onchain.core", "onchain.crypto"],
     "onchain.encoding.base64": [],
     "onchain.payment.x402.http": ["onchain.encoding.base64", "onchain.payment.x402", "onchain.payment.x402.json", "onchain.transport.http"],
     "onchain.base.stocks": ["onchain.core", "onchain.encoding.json", "onchain.encoding.abi", "onchain.evm.contract", "onchain.evm.contract.erc20", "onchain.base.finality"],
@@ -137,6 +138,9 @@
     ]
   },
   "targets": {
+    "onchain_user_operation": ["onchain_core", "onchain_crypto"],
+    "onchain_user_operation_tests": ["onchain_user_operation", "onchain_core", "onchain_crypto"],
+    "onchain_user_operation_keccak_tests": ["onchain_user_operation", "onchain_keccak", "onchain_core", "onchain_crypto"],
     "onchain_base64": [],
     "onchain_base64_tests": ["onchain_base64"],
     "onchain_x402_http": ["onchain_base64", "onchain_x402", "onchain_x402_json", "onchain_core", "onchain_json", "onchain_http", "onchain_transport"],
@@ -458,6 +462,9 @@
     ]
   },
   "scanner_targets": {
+    "onchain_user_operation": "onchain.evm.account.operation",
+    "onchain_user_operation_tests": "@user_operation_consumer",
+    "onchain_user_operation_keccak_tests": "@user_operation_keccak_consumer",
     "onchain_base64": "onchain.encoding.base64",
     "onchain_base64_tests": "@base64_consumer",
     "onchain_x402_http": "onchain.payment.x402.http",
@@ -730,6 +737,8 @@
       "onchain.transport",
       "onchain.evm.transaction.journal"
     ],
+    "@user_operation_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.account.operation"],
+    "@user_operation_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.evm.account.operation"],
     "@erc20_consumer": [
       "onchain.core",
       "onchain.encoding.abi",
@@ -804,6 +813,7 @@
     "onchain_base_finality": ["src/base/finality.cpp"],
     "onchain_base_oracle_rpc": ["src/base/oracle_rpc.cpp"],
     "onchain_base_oracle": ["src/base/gas_price_oracle.cpp"],
+    "onchain_user_operation": ["src/evm/user_operation.cpp"],
     "onchain_base_fees": ["src/base/fees.cpp"],
     "onchain_core": [
       "src/core/core.cpp"
@@ -891,7 +901,8 @@
       "onchain_keccak",
       "onchain_x402_digest_keccak_tests",
       "onchain_basenames_keccak_tests",
-      "onchain_keccak_tests"
+      "onchain_keccak_tests",
+      "onchain_user_operation_keccak_tests"
     ],
     "rpc": [
       "onchain_json",

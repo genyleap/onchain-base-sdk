@@ -49,3 +49,17 @@ Historical OpenSSL 3.0 development evidence does not qualify this profile.
 | Q08 | forbidden module dependency or cycle | Fitness gate fails for deliberately invalid graph and passes for observed valid build graph |
 
 Latency/throughput budgets and SLOs are not yet approved; benchmark workloads before selecting them. Apache-2.0 is the proposed distribution license, not yet a published license. Initial development is isolated; no Mainnet writes, production deployments, custody service, blockchain node or hosted API are required.
+
+
+## Owner-approved ecosystem extension (2026-12-14)
+
+Preserve the accepted P00–P11 baseline. Extension E01–E05 adds version-bound
+account abstraction, sponsored operations, Base standard bridging, Flashblocks
+and explicitly enumerated typed financial protocol interfaces. The canonical
+acceptance register is ROADMAP.md. No autonomous financial authorization,
+custody, hidden fallback or new external runtime/library dependency.
+E01 uses independently selected chain, EntryPoint and account signing policy;
+E02 validates sponsor/service identity and operation correlation separately.
+Bridge and Flashblocks observations never imply canonical finality. Each
+financial protocol requires its own authenticated deployment, ABI and
+slippage/limit/approval policy. Arbitrary third-party coverage is not implied.

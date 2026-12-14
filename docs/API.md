@@ -428,3 +428,21 @@ Earn unsigned response inspection: `inspectUnsignedBatch(status, body, BatchPoli
 Stocks metadata descriptions support bounded JSON-validated UTF-8 and LF, not trusted display markup. The cached prospectus projection permits up to 512 entries subject to existing independent JSON/body limits, coalesces identical projected document references and rejects conflicting same-URL metadata. See ADR-0139.
 
 Verify Onchain: `inspectOnchainResponse(status, body, OnchainInspectionPolicy)` inspects a restricted Base Sepolia success envelope and returns only expiration and remaining lifetime. It is structural inspection, not signature validation, identity correlation, authorization or submission. See ADR-0140.
+
+
+## ERC-4337 EntryPoint v0.7 operation primitives (E01)
+
+Request `UserOperation`, import `onchain.evm.account.operation`, link
+`OnchainBaseSdk::UserOperation`. In `onchain::evm::account::operation`,
+`packGasPair(high, low)` packs two UInt256 values into one exact 32-byte word,
+rejecting either above 128 bits. `packFactory(factory, data)` owns address
+and factory calldata; `packPaymaster(paymaster, verificationGas, postOpGas, data)`
+owns the v0.7 52-byte prefix plus opaque bytes. Use an empty span to represent
+absence in `UnsignedV07`. `hashV07(operation, entryPoint, chainId, provider)`
+computes the chain/EntryPoint-bound v0.7 hash excluding the account signature.
+All dynamic input spans are borrowed for the call only; each is limited to
+128 KiB. Invalid identity, width, fee order, size and provider failures remain
+typed. No wallet signature, account deployment, sponsorship approval,
+simulation, RPC dispatch or v0.8/v0.9/EIP-7702 support. EntryPoint and chain
+identity and execution-time gas/prefund admissibility are independent caller
+and future integration gates. See ADR-0199.

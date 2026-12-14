@@ -1618,3 +1618,40 @@ P00–P11 development acceptance 12/12 (100%); independent production gates
 remain NOT VERIFIED. No SDK source/build/dependency changes; no redundant
 executable verification. See the canonical roadmap and P08 exit review for
 all unresolved production prerequisites.
+
+
+## 2026-12-14 — E01 EntryPoint v0.7 UserOperation primitives (ADR-0199)
+
+Base 2ee4b9df0278c75caeac66d438f2d8f0e3b003e1; owner-approved new extension
+scope E01–E05, original accepted P00–P11 retained. V3 additive default
+UserOperation component, pinned account-abstraction v0.7.0 commit
+7af70c8993a6f42973f520ae0752386a5032abe7. Exact gas pair, factory and paymaster
+packing, bounded v0.7 userOpHash with provider/chain/EntryPoint correlation,
+typed negative paths. No new SDK dependency or mutation/authorization.
+
+- Clang 23.1.6 default Release: configure, target build 12/12 and
+  `ctest --test-dir build/p11-current-linux-default -R '^account[.]operation[.]' --output-on-failure --no-tests=error`
+  PASS 3/3 (0.03 s), session 7dd418d1-9d31-425d-b8cc-ce3d50152841 exit 0.
+- Clang 23.1.6 full-profile Release: configure, affected build 17/17,
+  `ctest --test-dir build/p11-current-linux-full -R '^account[.]operation[.]' --output-on-failure --no-tests=error`
+  PASS 4/4 (0.07 s); four actual Keccak digest comparisons against independent
+  host libnettle permutation/Ethereum-padding vectors (empty and abc oracle
+  self-check first); install to p11-current-linux-full-prefix PASS;
+  fresh standalone installed Keccak/UserOperation consumer configure and
+  build 16/16, installed CTest 1/1 (0.01 s); session
+  ce76b31a-9615-41ac-be47-a98ee27a1768 exit 0. No libnettle linked to SDK.
+- Clang 23 RPC Debug ASan/UBSan: configure, targeted build 22/22,
+  `ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/p03-rpc-sanitizer -R '^account[.]operation[.](packing|hash|rejection)$' --output-on-failure --no-tests=error`
+  PASS 3/3 (0.05 s), session 1c74d26f-d51d-48d8-81dc-7bf98630b29d exit 0.
+- Lexical and observed default/full compiler/CMake architecture graphs PASS;
+  default negative graph PASS. Initial full graph invocation omitted combined
+  rpc_https/rpc_wss/journal_rpc profiles; corrected invocation with all
+  actually enabled profiles PASS. Direct clang-format-18 command denied by
+  server restriction; automated formatting NOT VERIFIED. Diff check and
+  manual review. No full clean rebuild, GCC/non-Linux, leak-enabled test,
+  deployed EntryPoint call, account signature, bundler or authenticated sponsor
+  service tested. No hosted CI.
+
+Baseline 12/12 preserved; extension 0/5 accepted. E01 remains in progress
+and E02 only shares the passive wire primitive; no completed extension
+package inferred from the bounded evidence.
