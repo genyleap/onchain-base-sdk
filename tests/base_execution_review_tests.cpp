@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <variant>
@@ -158,6 +160,128 @@ auto checkEffects(const review::Terms& terms, const review::Observation& observe
     return 0;
 }
 
+auto checkObligations(const review::Terms& terms, const review::Observation& observed) -> int
+{
+    using review::AllowanceTransition;
+    using review::NftTransition;
+    using review::NftState;
+    using review::Obligation;
+    using review::ObligationError;
+    using review::OperatorTransition;
+    const auto owner = terms.sender;
+    const auto spender = address(9);
+    const auto collection = address(6);
+    const std::vector<Obligation> intent{
+        AllowanceTransition{address(1), owner, spender, number("100"), number("10")},
+        NftTransition{collection, number("7"), NftState{owner, spender}, NftState{owner, {}}},
+        OperatorTransition{collection, owner, spender, true, false},
+        NftTransition{collection, number("0"), {}, NftState{owner, {}}},
+        NftTransition{collection, number("8"), NftState{owner, {}}, {}},
+        NftTransition{collection, number("9"), NftState{owner, spender}, NftState{address(8), {}}}};
+    const review::ObligationEvidence evidence{observed.chainId, observed.blockHash,
+        observed.blockNumber, owner, observed.preimage, intent};
+    const auto captured = review::ObligationReview::capture(terms, observed, intent, evidence, 1000);
+    if (!captured || captured->obligations() != intent ||
+        captured->economics().budgetedDebitWei != number("1000500")) {
+        return 34;
+    }
+    const auto approved = captured->approve(observed, evidence, 1001, review::Decision::Approve);
+    if (!approved || approved->preimage != observed.preimage || approved->requiredSender != owner ||
+        captured->approve(observed, evidence, 1001, review::Decision::Reject) ||
+        captured->approve(observed, evidence, 1100, review::Decision::Approve) ||
+        captured->approve(observed, evidence, 999, review::Decision::Approve)) {
+        return 35;
+    }
+    auto copy = captured->obligations();
+    copy.clear();
+    if (captured->obligations() != intent) {
+        return 36;
+    }
+    auto changed = evidence;
+    ++changed.blockNumber;
+    if (captured->approve(observed, changed, 1001, review::Decision::Approve) ||
+        review::ObligationReview::capture(terms, observed, intent, changed, 1000)) {
+        return 37;
+    }
+    changed = evidence;
+    changed.sender = address(8);
+    if (captured->approve(observed, changed, 1001, review::Decision::Approve)) {
+        return 38;
+    }
+    changed = evidence;
+    auto wire = observed.preimage;
+    wire.back() ^= 1;
+    changed.preimage = wire;
+    if (captured->approve(observed, changed, 1001, review::Decision::Approve)) {
+        return 39;
+    }
+    changed = evidence;
+    auto actual = intent;
+    std::get<AllowanceTransition>(actual.front()).after = number("11");
+    changed.transitions = actual;
+    if (captured->approve(observed, changed, 1001, review::Decision::Approve) ||
+        review::ObligationReview::capture(terms, observed, intent, changed, 1000)) {
+        return 40;
+    }
+    const auto rejected = [&](std::span<const Obligation> invalid, ObligationError reason) {
+        auto matching = evidence;
+        matching.transitions = invalid;
+        const auto result = review::ObligationReview::capture(terms, observed, invalid, matching, 1000);
+        return !result && result.error() == review::ObligationFailure{reason};
+    };
+    actual = intent;
+    core::UInt256::Bytes maxBytes{};
+    maxBytes.fill(0xff);
+    std::get<AllowanceTransition>(actual.front()).after = core::UInt256{maxBytes};
+    if (!rejected(actual, ObligationError::ForbiddenAuthority)) {
+        return 41;
+    }
+    actual = intent;
+    std::get<OperatorTransition>(actual[2]).after = true;
+    if (!rejected(actual, ObligationError::ForbiddenAuthority)) {
+        return 42;
+    }
+    actual = intent;
+    std::get<NftTransition>(actual.back()).after->approved = spender;
+    if (!rejected(actual, ObligationError::ForbiddenAuthority)) {
+        return 43;
+    }
+    actual = intent;
+    std::get<NftTransition>(actual[1]).before->owner = address(8);
+    std::get<NftTransition>(actual[1]).after->owner = address(8);
+    if (!rejected(actual, ObligationError::InvalidIntent)) {
+        return 44;
+    }
+    actual = intent;
+    std::get<NftTransition>(actual[3]).after->owner = address(0);
+    if (!rejected(actual, ObligationError::InvalidIntent)) {
+        return 45;
+    }
+    actual = intent;
+    actual.push_back(AllowanceTransition{address(1), owner, spender, {}, {}});
+    if (!rejected(actual, ObligationError::DuplicateIdentity) ||
+        !rejected({}, ObligationError::InvalidIntent)) {
+        return 46;
+    }
+    actual.clear();
+    for (std::size_t i = 1; i <= review::maximumObligations; ++i) {
+        actual.emplace_back(AllowanceTransition{address(1), owner,
+            address(static_cast<std::uint8_t>(i + 40)), {}, number("1")});
+    }
+    auto boundary = evidence;
+    boundary.transitions = actual;
+    if (!review::ObligationReview::capture(terms, observed, actual, boundary, 1000)) {
+        return 47;
+    }
+    actual.push_back(intent.front());
+    if (!rejected(actual, ObligationError::InvalidIntent)) {
+        return 48;
+    }
+    auto economicChange = observed;
+    economicChange.estimatedGas = 1;
+    return captured->approve(economicChange, evidence, 1001, review::Decision::Approve) ? 49 : 0;
+}
+
 auto run() -> int
 {
     const contract::Target router{number("8453"), address(9)};
@@ -182,6 +306,9 @@ auto run() -> int
         number("250"), number("100"), number("1000500"),
         {{path[0], owner, number("100"), {}}, {path[1], owner, {}, number("95")}}};
     if (const auto result = checkEffects(terms, observed); result != 0) {
+        return result;
+    }
+    if (const auto result = checkObligations(terms, observed); result != 0) {
         return result;
     }
     const auto captured = review::Review::capture(terms, observed, 1000);

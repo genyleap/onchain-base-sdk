@@ -1572,3 +1572,17 @@ routed policy reread/audit not established. Baseline 12/12, extensions
 of isolated trace, gas and balance evidence, other obligations,
 qualified delegated transfers and broader hooks, deployment and
 isolated reference execution. E01–E04 gates unchanged. Disk ~1.5 GiB free.
+
+## 2026-12-14 — E05 exact persistent-state obligation review
+
+Execution Level: HIGH. Base 18d1f17dba3affd5a60d9feea9a502264f65ebaa.
+ADR-0223 adds immutable economic/obligation composition for finite
+ERC20 allowance and ERC721 existence, ownership, token approval and
+inactive final operator approval. Release 2/2 and installed 2/2 PASS,
+lexical and observed architecture PASS. Initial direct header failure
+corrected; all owned sessions exited. No new dependency, hosted CI,
+financial dispatch, new sanitizer run or full policy audit. Baseline
+12/12, extensions 0/5 accepted. E05 remaining: lending and liquidity
+position obligations, independently authenticated state/trace/gas
+observations, delegated transfers, broader hook profiles and isolated
+reference/deployment qualification. E01–E04 gates unchanged.

@@ -3,6 +3,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <variant>
 #include <vector>
@@ -182,6 +183,109 @@ private:
     Observation m_observed;
     Economics m_economics;
     std::uint64_t m_reviewedAt;
+};
+
+/** @brief Explicit finite ERC20 allowance transition in raw token units. */
+struct AllowanceTransition final {
+    core::Address token;
+    core::Address owner;
+    core::Address spender;
+    core::UInt256 before;
+    core::UInt256 after;
+
+    [[nodiscard]] auto operator==(const AllowanceTransition&) const noexcept -> bool = default;
+};
+
+/** @brief Existing NFT owner and optional token-specific approval. */
+struct NftState final {
+    core::Address owner;
+    std::optional<core::Address> approved;
+
+    [[nodiscard]] auto operator==(const NftState&) const noexcept -> bool = default;
+};
+
+/** @brief Exact NFT state transition; absence means nonexistent token. */
+struct NftTransition final {
+    core::Address collection;
+    core::UInt256 tokenId;
+    std::optional<NftState> before;
+    std::optional<NftState> after;
+
+    [[nodiscard]] auto operator==(const NftTransition&) const noexcept -> bool = default;
+};
+
+/** @brief Exact collection-wide operator state; this profile only permits
+ * an inactive final state, including explicit revocation.
+ */
+struct OperatorTransition final {
+    core::Address collection;
+    core::Address owner;
+    core::Address operatorAddress;
+    bool before;
+    bool after;
+
+    [[nodiscard]] auto operator==(const OperatorTransition&) const noexcept -> bool = default;
+};
+
+/** @brief Closed set of supported persistent authority/ownership changes. */
+using Obligation = std::variant<AllowanceTransition, NftTransition, OperatorTransition>;
+
+/** @brief Local resource bound on ordered persistent-state transitions. */
+inline constexpr std::size_t maximumObligations{32};
+
+/** @brief Borrowed caller-authenticated persistent-state observations of the
+ * same isolated execution as the economic observation.
+ * @note The spans remain valid during capture or approve only.
+ */
+struct ObligationEvidence final {
+    core::UInt256 chainId;
+    core::Hash256 blockHash;
+    std::uint64_t blockNumber;
+    core::Address sender;
+    std::span<const std::uint8_t> preimage;
+    std::span<const Obligation> transitions;
+};
+
+/** @brief Typed rejection of an obligation intent or observed transition. */
+enum class ObligationError {
+    InvalidIntent,
+    EvidenceMismatch,
+    DuplicateIdentity,
+    ForbiddenAuthority
+};
+
+/** @brief Preserve economic and persistent-state validation failures. */
+using ObligationFailure = std::variant<Failure, ObligationError>;
+
+/** @brief Immutable economic review with exact persistent-state transitions.
+ * @note No new blanket NFT approval or unlimited final ERC20 allowance.
+ * An NFT ownership change must involve the sender and clear token approval.
+ * Caller authenticates complete before/after evidence, execution identity,
+ * actual contract semantics and all unmodeled effects. No trace engine,
+ * signer or transaction submission.
+ */
+class ObligationReview final {
+public:
+    [[nodiscard]] static auto capture(const Terms& terms, const Observation& observed,
+        std::span<const Obligation> intent, const ObligationEvidence& evidence,
+        std::uint64_t now) -> std::expected<ObligationReview, ObligationFailure>;
+
+    ObligationReview(const ObligationReview&) = default;
+    auto operator=(const ObligationReview&) -> ObligationReview& = delete;
+
+    [[nodiscard]] auto terms() const -> Terms;
+    [[nodiscard]] auto observation() const -> Observation;
+    [[nodiscard]] auto economics() const noexcept -> Economics;
+    [[nodiscard]] auto obligations() const -> std::vector<Obligation>;
+
+    [[nodiscard]] auto approve(const Observation& current, const ObligationEvidence& evidence,
+        std::uint64_t now, Decision decision) const -> std::expected<Approved, ObligationFailure>;
+
+private:
+    ObligationReview(const Review& economic, std::vector<Obligation> obligations);
+
+    Review m_economic;
+    std::vector<Obligation> m_obligations;
 };
 
 }

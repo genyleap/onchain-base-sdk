@@ -7,6 +7,7 @@ module;
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 module onchain.base.execution_review;
@@ -294,6 +295,140 @@ auto Review::approve(const Observation& current, std::uint64_t now, Decision dec
         return std::unexpected{result.error()};
     }
     return Approved{m_observed.preimage, m_terms.sender, *result};
+}
+
+namespace {
+
+auto sameObligationIdentity(const Obligation& a, const Obligation& b) noexcept -> bool
+{
+    if (const auto* allowance = std::get_if<AllowanceTransition>(&a)) {
+        const auto* other = std::get_if<AllowanceTransition>(&b);
+        return other && allowance->token == other->token &&
+            allowance->owner == other->owner && allowance->spender == other->spender;
+    }
+    if (const auto* nft = std::get_if<NftTransition>(&a)) {
+        const auto* other = std::get_if<NftTransition>(&b);
+        return other && nft->collection == other->collection && nft->tokenId == other->tokenId;
+    }
+    const auto* operation = std::get_if<OperatorTransition>(&a);
+    const auto* other = std::get_if<OperatorTransition>(&b);
+    return operation && other && operation->collection == other->collection &&
+        operation->owner == other->owner && operation->operatorAddress == other->operatorAddress;
+}
+
+auto validNftState(const std::optional<NftState>& state) noexcept -> bool
+{
+    return !state || (state->owner != zeroAddress &&
+        (!state->approved || (*state->approved != zeroAddress && *state->approved != state->owner)));
+}
+
+auto checkObligation(const Obligation& obligation, const core::Address& sender)
+    -> std::expected<void, ObligationError>
+{
+    if (const auto* allowance = std::get_if<AllowanceTransition>(&obligation)) {
+        if (allowance->token == zeroAddress || allowance->owner != sender ||
+            allowance->spender == zeroAddress || allowance->spender == sender) {
+            return std::unexpected{ObligationError::InvalidIntent};
+        }
+        core::UInt256::Bytes maximum{};
+        maximum.fill(0xff);
+        if (allowance->after == core::UInt256{maximum}) {
+            return std::unexpected{ObligationError::ForbiddenAuthority};
+        }
+        return {};
+    }
+    if (const auto* nft = std::get_if<NftTransition>(&obligation)) {
+        if (nft->collection == zeroAddress || (!nft->before && !nft->after) ||
+            !validNftState(nft->before) || !validNftState(nft->after) ||
+            ((!nft->before || nft->before->owner != sender) &&
+                (!nft->after || nft->after->owner != sender))) {
+            return std::unexpected{ObligationError::InvalidIntent};
+        }
+        if (nft->after && nft->after->approved &&
+            (!nft->before || nft->before->owner != nft->after->owner)) {
+            return std::unexpected{ObligationError::ForbiddenAuthority};
+        }
+        return {};
+    }
+    const auto* operation = std::get_if<OperatorTransition>(&obligation);
+    if (!operation || operation->collection == zeroAddress || operation->owner != sender ||
+        operation->operatorAddress == zeroAddress || operation->operatorAddress == sender) {
+        return std::unexpected{ObligationError::InvalidIntent};
+    }
+    if (operation->after) {
+        return std::unexpected{ObligationError::ForbiddenAuthority};
+    }
+    return {};
+}
+
+auto checkObligations(const Observation& observed, std::span<const Obligation> intent,
+    const ObligationEvidence& evidence) -> std::expected<void, ObligationError>
+{
+    if (intent.empty() || intent.size() > maximumObligations) {
+        return std::unexpected{ObligationError::InvalidIntent};
+    }
+    if (evidence.chainId != observed.chainId || evidence.blockHash != observed.blockHash ||
+        evidence.blockNumber != observed.blockNumber || evidence.sender != observed.sender ||
+        !std::ranges::equal(evidence.preimage, observed.preimage) ||
+        !std::ranges::equal(evidence.transitions, intent)) {
+        return std::unexpected{ObligationError::EvidenceMismatch};
+    }
+    for (std::size_t i = 0; i < intent.size(); ++i) {
+        if (std::ranges::any_of(intent.first(i), [&](const auto& prior) {
+                return sameObligationIdentity(prior, intent[i]);
+            })) {
+            return std::unexpected{ObligationError::DuplicateIdentity};
+        }
+        const auto checked = checkObligation(intent[i], observed.sender);
+        if (!checked) {
+            return std::unexpected{checked.error()};
+        }
+    }
+    return {};
+}
+
+}
+
+ObligationReview::ObligationReview(const Review& economic, std::vector<Obligation> obligations)
+    : m_economic{economic}, m_obligations{std::move(obligations)}
+{
+}
+
+auto ObligationReview::capture(const Terms& terms, const Observation& observed,
+    std::span<const Obligation> intent, const ObligationEvidence& evidence, std::uint64_t now)
+    -> std::expected<ObligationReview, ObligationFailure>
+{
+    const auto checked = checkObligations(observed, intent, evidence);
+    if (!checked) {
+        return std::unexpected{ObligationFailure{checked.error()}};
+    }
+    const auto economic = Review::capture(terms, observed, now);
+    if (!economic) {
+        return std::unexpected{ObligationFailure{economic.error()}};
+    }
+    return ObligationReview{*economic, {intent.begin(), intent.end()}};
+}
+
+auto ObligationReview::terms() const -> Terms { return m_economic.terms(); }
+
+auto ObligationReview::observation() const -> Observation { return m_economic.observation(); }
+
+auto ObligationReview::economics() const noexcept -> Economics { return m_economic.economics(); }
+
+auto ObligationReview::obligations() const -> std::vector<Obligation> { return m_obligations; }
+
+auto ObligationReview::approve(const Observation& current, const ObligationEvidence& evidence,
+    std::uint64_t now, Decision decision) const -> std::expected<Approved, ObligationFailure>
+{
+    const auto checked = checkObligations(current, m_obligations, evidence);
+    if (!checked) {
+        return std::unexpected{ObligationFailure{checked.error()}};
+    }
+    auto result = m_economic.approve(current, now, decision);
+    if (!result) {
+        return std::unexpected{ObligationFailure{result.error()}};
+    }
+    return std::move(*result);
 }
 
 }

@@ -2421,3 +2421,28 @@ No new dependency, hosted CI, live trace acquisition, transaction dispatch,
 new sanitizer run or full routed policy audit. Logs and isolated balances
 remain caller-authenticated and correlated; reconciliation is not proof
 of completeness, token semantics or on-chain execution. E05 remains open.
+
+## 2026-12-14 — E05 exact persistent-state obligation review (ADR-0223)
+
+Base 18d1f17dba3affd5a60d9feea9a502264f65ebaa. ObligationReview
+composes immutable economic review with exact ordered ERC20 allowance,
+ERC721 existence/owner/token approval and collection operator transitions.
+Tests cover mint/burn/transfer, token id zero, finite allowances, approval
+revocation, duplicate and unrelated identities, forbidden unlimited or
+collection-wide grants, immutable copies, exact preimage/block/sender
+binding, changed economic evidence, explicit decision and expiry, and
+32-entry boundary/rejection. Synthetic caller-attested state fixtures.
+- Initial incremental Release build failed on missing direct <variant>
+  declarations; corrected the owning implementation header and test
+  size header. Corrected build 13/13, CTest base.execution_review and
+  base.execution_review.rpc 2/2 (0.04s), session
+  d3be3ca5-9ad5-491d-9d07-615aa306de1a exit 0.
+- Installed SDK ordinary consumer build 16/16 and CTest 1/1 (0.01s),
+  RPC consumer build 23/23 and CTest 1/1 (0.01s), combined session
+  29d4e8cb-61c5-42ae-977a-347f4c35a61b exit 0. Existing build trees reused.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, financial dispatch, new sanitizer run
+or complete routed authority audit. Exact observed final-state changes
+are not proof of complete traces, transient authority use or deployed
+contract semantics. Lending/position-liquidity/Permit2 persistent-state
+profiles and independent execution qualification remain open.

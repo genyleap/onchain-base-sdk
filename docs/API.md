@@ -927,3 +927,18 @@ derived result to the existing review Observation or RPC
 SupplementalEvidence. Trace acquisition, token semantic validation,
 provenance and same-execution binding remain caller responsibilities;
 no generic trace or NFT/debt/approval model is implied.
+
+### Persistent-state obligation review (ADR-0223)
+
+`execution_review::ObligationReview` composes the existing economic
+review with 1–32 exact ordered `Obligation` transitions: finite ERC20
+allowance, ERC721 existence/owner/token-specific approval, or inactive
+final ERC721 collection operator approval. `ObligationEvidence`
+binds the observed transitions to the same block, sender and unsigned
+preimage as the economic observation. Capture and approval reject
+mismatched or duplicate entries, unrelated ownership, unlimited
+final allowances and active final collection-wide approvals. NFT
+mint/transfer must end with no token-specific approval. Caller attests
+complete isolated state evidence. The existing ERC20 asset-review
+requirements remain; no general debt/position-liquidity/Permit2
+obligation model, trace verification, signer or submission path.
