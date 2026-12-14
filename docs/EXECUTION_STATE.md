@@ -1134,3 +1134,20 @@ integration. Preserve no-autonomous-authorization boundary. ERC-7677
 stub/final sponsorship response, binding and reapproval remain E02.
 E03–E05 unchanged. No live service, authorization/signature, publication
 or actual chain mutation performed. No active build session remains.
+
+
+## 2026-12-14 — E01/E02 estimation and sponsorship wire profile
+
+Execution Level: HIGH. Base c4bcbe1888ab2c8feab84bf5e9d1c803b7ad37b2.
+Bundler now owns versioned complete-field gas estimation parameters and
+strict result projection, plus unsigned ERC-7677 stub/final service requests
+and expected-paymaster response checks. Targeted Release 5/5, installed
+RPC consumer 5/5 and actual/lexical architecture checks passed.
+No live service, approval or signing. Changed surfaces not instrumented
+this increment; previous sanitizer evidence remains historical.
+Original development baseline 12/12; extension 0/5 accepted.
+Next: account/factory calls, operation-by-hash correlation, explicit
+approval/signing and submission/reconciliation; sponsor policy and
+final-operation reapproval, independent lifecycle fixture. E03–E05 remain
+eligible independently. Disk 98% used, 2.2 GiB free; avoid new large builds
+and preserve valid evidence. No active build session remains.

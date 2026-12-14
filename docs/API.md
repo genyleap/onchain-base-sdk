@@ -477,3 +477,28 @@ Null means unobserved; failed operation is distinct from successful bundle.
 Caller independently authenticates endpoint and chain and correlates
 the JSON-RPC reply. No logs/revert-data projection, simulation, submission,
 canonical inclusion, finality, fee limit or sponsorship approval.
+
+
+### Bundler estimation and ERC-7677 sponsorship wire profile (E01/E02)
+
+The optional Bundler component accepts packed fields with an explicit
+`Domain` (chain, EntryPoint and v0.7/v0.8/v0.9). `estimateRequest`
+produces owned split-field RPC parameters and an explicit stub signature.
+The existing 128 KiB packed-data limit applies; signature limit 64 KiB.
+Factory and paymaster groups are emitted together or omitted. Canonical
+delegation marker is mapped to 0x7702 for v0.8/v0.9 only. No new authorization
+tuple, state override, v0.6 compatibility or automatic dispatch.
+`decodeEstimate` requires exact quantities and sponsor presence correlation;
+reported postOp gas is not authoritative.
+
+`sponsorRequest` emits unsigned ERC-7677 stub/final service parameters
+with a bounded JSON context (16 KiB, depth 28, 4000 nodes), explicit sponsor
+and chain. A final request requires existing matching sponsor data.
+`decodeSponsor` matches the expected address, owns the returned bytes,
+requires stub postOp gas, permits omitted final gas limits, rejects
+legacy packed results and malformed quantities. isFinal is advisory,
+not permission to sign. The application must independently authenticate
+service/chain, correlate RPC replies, validate the final operation,
+rehash and explicitly approve before signing or submitting. No service
+trust, automatic sponsorship or production admission proof is supplied.
+See ERC-7769 and ERC-7677, observed 2026-12-14.

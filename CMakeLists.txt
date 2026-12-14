@@ -735,7 +735,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_bundler
         PUBLIC FILE_SET CXX_MODULES FILES src/evm/bundler.cppm
         PRIVATE src/evm/bundler.cpp)
-    target_link_libraries(onchain_bundler PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec OnchainBaseSdk::Json)
+    target_link_libraries(onchain_bundler PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec OnchainBaseSdk::Json OnchainBaseSdk::UserOperation)
     target_compile_options(onchain_bundler PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_base_receipt_rpc STATIC)
@@ -1800,7 +1800,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_bundler_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS discovery receipt rejection)
+        foreach(case IN ITEMS discovery receipt rejection estimation sponsorship)
             add_test(NAME account.bundler.${case} COMMAND onchain_bundler_tests ${case})
         endforeach()
         add_executable(onchain_base_receipt_rpc_tests tests/base_receipt_rpc_tests.cpp)

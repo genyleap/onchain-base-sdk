@@ -252,3 +252,9 @@ and word encoding; explicit v0.8/v0.9 EIP-712 methods preserve v0.7.
 The optional `onchain.evm.account.bundler` module imports Core, RpcCodec
 and Json; it owns passive read plans and strict correlated receipt projection,
 not endpoint selection, I/O, signing or finality. See ADR-0200.
+
+
+E01/E02 Bundler now additionally imports the existing UserOperation module
+for shared packed operation fields and checked gas widths. Estimation and
+sponsor wire plans and typed response projection reuse existing JSON/RPC
+boundaries; no signing, transport, service selection or custody is added.

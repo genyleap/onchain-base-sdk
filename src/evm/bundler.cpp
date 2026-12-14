@@ -1,11 +1,15 @@
 module;
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 module onchain.evm.account.bundler;
@@ -13,6 +17,7 @@ module onchain.evm.account.bundler;
 import onchain.core;
 import onchain.rpc.codec;
 import onchain.encoding.json;
+import onchain.evm.account.operation;
 
 namespace onchain::evm::account::bundler {
 
@@ -95,6 +100,178 @@ auto paymasterField(const json::Node& object)
         return std::unexpected{Error::InvalidIdentity};
     }
     return *address == zeroAddress ? std::nullopt : std::optional{*address};
+}
+
+constexpr std::size_t maxData = 128 * 1024;
+constexpr std::size_t maxSignature = 64 * 1024;
+constexpr std::size_t maxContext = 16 * 1024;
+constexpr std::size_t addressSize = 20;
+constexpr std::size_t gasSize = 16;
+constexpr std::size_t paymasterPrefix = addressSize + 2 * gasSize;
+constexpr core::Address::Bytes delegationMarker{0x77, 0x02};
+
+auto validVersion(Version version) -> bool
+{
+    switch (version) {
+    case Version::V07:
+    case Version::V08:
+    case Version::V09:
+        return true;
+    }
+    return false;
+}
+
+auto prefixAddress(std::span<const std::uint8_t> input) -> core::Address
+{
+    core::Address::Bytes bytes{};
+    std::ranges::copy(input.first<addressSize>(), bytes.begin());
+    return core::Address{bytes};
+}
+
+auto gasQuantity(std::span<const std::uint8_t, gasSize> input) -> core::UInt256
+{
+    core::UInt256::Bytes bytes{};
+    std::ranges::copy(input, bytes.begin() + gasSize);
+    return core::UInt256{bytes};
+}
+
+auto hexBytes(std::span<const std::uint8_t> bytes) -> std::string
+{
+    constexpr std::string_view alphabet{"0123456789abcdef"};
+    std::string result{"0x"};
+    result.reserve(2 + 2 * bytes.size());
+    for (const auto byte : bytes) {
+        result.push_back(alphabet[byte >> 4]);
+        result.push_back(alphabet[byte & 0x0f]);
+    }
+    return result;
+}
+
+auto hexNibble(char value) -> std::optional<std::uint8_t>
+{
+    constexpr std::string_view lower{"0123456789abcdef"};
+    constexpr std::string_view upper{"0123456789ABCDEF"};
+    const auto index = lower.find(value);
+    if (index != std::string_view::npos) {
+        return static_cast<std::uint8_t>(index);
+    }
+    const auto upperIndex = upper.find(value);
+    if (upperIndex != std::string_view::npos) {
+        return static_cast<std::uint8_t>(upperIndex);
+    }
+    return std::nullopt;
+}
+
+auto parseData(std::string_view text) -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    if (text.size() < 2 || !text.starts_with("0x") || (text.size() - 2) % 2 != 0) {
+        return std::unexpected{Error::InvalidSponsorData};
+    }
+    const auto size = (text.size() - 2) / 2;
+    if (size > maxData - paymasterPrefix) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    std::vector<std::uint8_t> result;
+    result.reserve(size);
+    for (std::size_t index = 2; index < text.size(); index += 2) {
+        const auto high = hexNibble(text[index]);
+        const auto low = hexNibble(text[index + 1]);
+        if (!high || !low) {
+            return std::unexpected{Error::InvalidSponsorData};
+        }
+        result.push_back(static_cast<std::uint8_t>((*high << 4) | *low));
+    }
+    return result;
+}
+
+// All values supplied here are internally encoded hex; keys are fixed literals.
+auto appendField(std::string& body, std::string_view key, std::string_view value) -> void
+{
+    if (body.size() != 1) {
+        body += ',';
+    }
+    body += '"';
+    body += key;
+    body += "\":\"";
+    body += value;
+    body += '"';
+}
+
+auto wireOperation(const Domain& domain, const operation::PackedOperation& input,
+    std::optional<std::span<const std::uint8_t>> signature) -> std::expected<std::string, Error>
+{
+    if (!validVersion(domain.version)) {
+        return std::unexpected{Error::UnsupportedVersion};
+    }
+    if (domain.chainId == core::UInt256{} || domain.entryPoint == zeroAddress ||
+        input.sender == zeroAddress) {
+        return std::unexpected{Error::InvalidIdentity};
+    }
+    if (input.initCode.size() > maxData || input.callData.size() > maxData ||
+        input.paymasterAndData.size() > maxData ||
+        (signature && signature->size() > maxSignature)) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    if (!operation::packGasPair(input.verificationGasLimit, input.callGasLimit) ||
+        !operation::packGasPair(input.maxPriorityFeePerGas, input.maxFeePerGas) ||
+        !input.maxFeePerGas.checkedSubtract(input.maxPriorityFeePerGas)) {
+        return std::unexpected{Error::InvalidOperation};
+    }
+    std::string body{"{"};
+    appendField(body, "sender", input.sender.toHex());
+    appendField(body, "nonce", input.nonce.toQuantity());
+    if (!input.initCode.empty()) {
+        if (input.initCode.size() < addressSize) {
+            return std::unexpected{Error::InvalidOperation};
+        }
+        const auto factory = prefixAddress(input.initCode);
+        if (factory == zeroAddress ||
+            (factory.bytes() == delegationMarker && domain.version == Version::V07)) {
+            return std::unexpected{Error::InvalidOperation};
+        }
+        appendField(body, "factory", factory.bytes() == delegationMarker
+            ? "0x7702" : factory.toHex());
+        appendField(body, "factoryData", hexBytes(input.initCode.subspan(addressSize)));
+    }
+    appendField(body, "callData", hexBytes(input.callData));
+    appendField(body, "callGasLimit", input.callGasLimit.toQuantity());
+    appendField(body, "verificationGasLimit", input.verificationGasLimit.toQuantity());
+    appendField(body, "preVerificationGas", input.preVerificationGas.toQuantity());
+    appendField(body, "maxFeePerGas", input.maxFeePerGas.toQuantity());
+    appendField(body, "maxPriorityFeePerGas", input.maxPriorityFeePerGas.toQuantity());
+    if (!input.paymasterAndData.empty()) {
+        if (input.paymasterAndData.size() < paymasterPrefix) {
+            return std::unexpected{Error::InvalidOperation};
+        }
+        const auto paymaster = prefixAddress(input.paymasterAndData);
+        if (paymaster == zeroAddress) {
+            return std::unexpected{Error::InvalidIdentity};
+        }
+        appendField(body, "paymaster", paymaster.toHex());
+        appendField(body, "paymasterVerificationGasLimit",
+            gasQuantity(input.paymasterAndData.subspan<addressSize, gasSize>()).toQuantity());
+        appendField(body, "paymasterPostOpGasLimit",
+            gasQuantity(input.paymasterAndData.subspan<addressSize + gasSize, gasSize>()).toQuantity());
+        appendField(body, "paymasterData", hexBytes(input.paymasterAndData.subspan(paymasterPrefix)));
+    }
+    if (signature) {
+        appendField(body, "signature", hexBytes(*signature));
+    }
+    body += '}';
+    return body;
+}
+
+auto optionalGas(const json::Node& root, std::string_view key)
+    -> std::expected<std::optional<core::UInt256>, Error>
+{
+    if (!json::field(root, key)) {
+        return std::nullopt;
+    }
+    const auto gas = quantityField(root, key);
+    if (!gas || !operation::packGasPair(*gas, {})) {
+        return std::unexpected{Error::InvalidQuantity};
+    }
+    return std::optional{*gas};
 }
 
 }
@@ -218,6 +395,131 @@ auto decodeReceipt(const ReceiptIdentity& expected, const rpc::codec::Success& r
     }
     return Receipt{expected, *cost, *gas, success->text == "true", *transactionHash,
         *blockHash, *height};
+}
+
+auto estimateRequest(const Domain& domain, const operation::PackedOperation& input,
+    std::span<const std::uint8_t> stubSignature) -> std::expected<EstimateRequest, Error>
+{
+    const auto body = wireOperation(domain, input, stubSignature);
+    if (!body) {
+        return std::unexpected{body.error()};
+    }
+    return EstimateRequest{{"eth_estimateUserOperationGas",
+        "[" + *body + ",\"" + domain.entryPoint.toHex() + "\"]"},
+        !input.paymasterAndData.empty()};
+}
+
+auto decodeEstimate(const EstimateRequest& request, const rpc::codec::Success& result)
+    -> std::expected<GasEstimate, Failure>
+{
+    if (request.request.method != "eth_estimateUserOperationGas") {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    const auto root = json::parse(result.json);
+    if (!root) {
+        return std::unexpected{Failure{root.error()}};
+    }
+    if (root->kind != json::Kind::Object) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto pre = quantityField(*root, "preVerificationGas");
+    const auto verification = quantityField(*root, "verificationGasLimit");
+    const auto call = quantityField(*root, "callGasLimit");
+    const auto sponsor = optionalGas(*root, "paymasterVerificationGasLimit");
+    const auto post = optionalGas(*root, "paymasterPostOpGasLimit");
+    if (!pre || !verification || !call || !sponsor || !post ||
+        !operation::packGasPair(*verification, *call)) {
+        return std::unexpected{Failure{Error::InvalidQuantity}};
+    }
+    if (sponsor->has_value() != request.sponsored ||
+        (!request.sponsored && post->has_value())) {
+        return std::unexpected{Failure{Error::InvalidSponsorData}};
+    }
+    return GasEstimate{*pre, *verification, *call, *sponsor, *post};
+}
+
+auto sponsorRequest(const Domain& domain, const operation::PackedOperation& input,
+    SponsorStage stage, const core::Address& expectedPaymaster, std::string_view context)
+    -> std::expected<SponsorRequest, Failure>
+{
+    if (stage != SponsorStage::Stub && stage != SponsorStage::Final) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    if (expectedPaymaster == zeroAddress) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const auto body = wireOperation(domain, input, std::nullopt);
+    if (!body) {
+        return std::unexpected{Failure{body.error()}};
+    }
+    if ((!input.paymasterAndData.empty() &&
+            prefixAddress(input.paymasterAndData) != expectedPaymaster) ||
+        (stage == SponsorStage::Final && input.paymasterAndData.empty())) {
+        return std::unexpected{Failure{Error::SponsorMismatch}};
+    }
+    if (context.size() > maxContext) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    const auto parsed = json::parse(context, 28, 4000);
+    if (!parsed) {
+        return std::unexpected{Failure{parsed.error()}};
+    }
+    if (parsed->kind != json::Kind::Object) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return SponsorRequest{stage == SponsorStage::Stub
+        ? "pm_getPaymasterStubData" : "pm_getPaymasterData",
+        "[" + *body + ",\"" + domain.entryPoint.toHex() + "\",\"" +
+        domain.chainId.toQuantity() + "\"," + std::string{context} + "]",
+        stage, expectedPaymaster};
+}
+
+auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& result)
+    -> std::expected<SponsorData, Failure>
+{
+    if (request.expectedPaymaster == zeroAddress ||
+        (request.stage != SponsorStage::Stub && request.stage != SponsorStage::Final) ||
+        request.method != (request.stage == SponsorStage::Stub
+            ? "pm_getPaymasterStubData" : "pm_getPaymasterData")) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    const auto root = json::parse(result.json);
+    if (!root) {
+        return std::unexpected{Failure{root.error()}};
+    }
+    if (root->kind != json::Kind::Object || json::field(*root, "paymasterAndData")) {
+        return std::unexpected{Failure{Error::InvalidSponsorData}};
+    }
+    const auto paymaster = addressField(*root, "paymaster");
+    if (!paymaster) {
+        return std::unexpected{Failure{paymaster.error()}};
+    }
+    if (*paymaster != request.expectedPaymaster) {
+        return std::unexpected{Failure{Error::SponsorMismatch}};
+    }
+    const auto dataText = textField(*root, "paymasterData");
+    if (!dataText) {
+        return std::unexpected{Failure{dataText.error()}};
+    }
+    auto data = parseData(*dataText);
+    if (!data) {
+        return std::unexpected{Failure{data.error()}};
+    }
+    const auto verification = optionalGas(*root, "paymasterVerificationGasLimit");
+    const auto post = optionalGas(*root, "paymasterPostOpGasLimit");
+    if (!verification || !post) {
+        return std::unexpected{Failure{Error::InvalidQuantity}};
+    }
+    if (request.stage == SponsorStage::Stub && !post->has_value()) {
+        return std::unexpected{Failure{Error::InvalidSponsorData}};
+    }
+    const auto* final = json::field(*root, "isFinal");
+    if (final && (final->kind != json::Kind::Bool ||
+            (request.stage == SponsorStage::Final && final->text != "true"))) {
+        return std::unexpected{Failure{Error::InvalidSponsorData}};
+    }
+    return SponsorData{*paymaster, std::move(*data), *verification, *post,
+        request.stage == SponsorStage::Final || (final && final->text == "true")};
 }
 
 }

@@ -1,6 +1,8 @@
 module;
 
+#include <cstdint>
 #include <expected>
+#include <span>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,6 +14,7 @@ export module onchain.evm.account.bundler;
 import onchain.core;
 import onchain.rpc.codec;
 import onchain.encoding.json;
+import onchain.evm.account.operation;
 
 export namespace onchain::evm::account::bundler {
 
@@ -23,7 +26,12 @@ enum class Error {
     DuplicateEntryPoint,
     EntryPointLimit,
     InvalidQuantity,
-    InvalidBundleStatus
+    InvalidBundleStatus,
+    UnsupportedVersion,
+    InvalidOperation,
+    SizeLimit,
+    SponsorMismatch,
+    InvalidSponsorData
 };
 
 /** @brief Bounded JSON or typed projection failure. */
@@ -81,5 +89,95 @@ struct Receipt final {
  */
 [[nodiscard]] auto decodeReceipt(const ReceiptIdentity& expected,
     const rpc::codec::Success& result) -> std::expected<std::optional<Receipt>, Failure>;
+
+/** @brief Explicit packed EntryPoint RPC profiles; v0.6 is not supported. */
+enum class Version {
+    V07,
+    V08,
+    V09
+};
+
+/** @brief Independently selected chain, EntryPoint and wire version. */
+struct Domain final {
+    core::UInt256 chainId;
+    core::Address entryPoint;
+    Version version;
+};
+
+/** @brief Passive estimation plan with the sponsor presence captured from the input. */
+struct EstimateRequest final {
+    ReadRequest request;
+    bool sponsored;
+};
+
+/**
+ * @brief Encode a complete packed operation with an explicit stub signature for estimation.
+ * @note Fields are borrowed only during the call; JSON is owned. Zero gas/fee quantities
+ * are allowed. EIP-7702 marker requires an already authorized delegate and v0.8/v0.9;
+ * no authorization tuple, state overrides, I/O, or approval is generated.
+ */
+[[nodiscard]] auto estimateRequest(const Domain& domain,
+    const operation::PackedOperation& input, std::span<const std::uint8_t> stubSignature)
+    -> std::expected<EstimateRequest, Error>;
+
+/** @brief Provider estimates, not gas or spending authorization. */
+struct GasEstimate final {
+    core::UInt256 preVerificationGas;
+    core::UInt256 verificationGasLimit;
+    core::UInt256 callGasLimit;
+    std::optional<core::UInt256> paymasterVerificationGasLimit;
+    std::optional<core::UInt256> reportedPaymasterPostOpGasLimit;
+};
+
+/**
+ * @brief Project canonical quantities from the correlated estimate response.
+ * @note Match sponsorship presence; require sponsor validation gas when sponsored.
+ * Reported postOp gas is observational only; use independently approved sponsor limits.
+ */
+[[nodiscard]] auto decodeEstimate(const EstimateRequest& request,
+    const rpc::codec::Success& result) -> std::expected<GasEstimate, Failure>;
+
+/** @brief ERC-7677 service stage; no stage transition or dispatch is automatic. */
+enum class SponsorStage {
+    Stub,
+    Final
+};
+
+/** @brief Owned unsigned service request and explicit expected sponsor identity. */
+struct SponsorRequest final {
+    std::string_view method;
+    std::string params;
+    SponsorStage stage;
+    core::Address expectedPaymaster;
+};
+
+/**
+ * @brief Prepare a version-matched unsigned sponsorship service request.
+ * @note Context must be a complete bounded JSON object (at most 16 KiB).
+ * Caller selects and authenticates the service and sponsor. No account signature,
+ * authorization tuple or automatic network action. Existing paymaster must match
+ * the expected sponsor when present. Final requests require prior sponsor data.
+ */
+[[nodiscard]] auto sponsorRequest(const Domain& domain, const operation::PackedOperation& input,
+    SponsorStage stage, const core::Address& expectedPaymaster, std::string_view context = "{}")
+    -> std::expected<SponsorRequest, Failure>;
+
+/** @brief Owning service observation; no approval or cryptographic attestation. */
+struct SponsorData final {
+    core::Address paymaster;
+    std::vector<std::uint8_t> data;
+    std::optional<core::UInt256> verificationGasLimit;
+    std::optional<core::UInt256> postOpGasLimit;
+    bool isFinal;
+};
+
+/**
+ * @brief Decode a correlated service result against the request's expected paymaster.
+ * @note Stub requires postOp gas; final may omit gas limits. A stub's isFinal flag
+ * is advisory, not approval. Rebuild, rehash and explicitly approve before signing.
+ * Sponsor display metadata is ignored; no rendering or remote resource access.
+ */
+[[nodiscard]] auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& result)
+    -> std::expected<SponsorData, Failure>;
 
 }

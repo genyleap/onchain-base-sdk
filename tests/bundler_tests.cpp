@@ -1,19 +1,23 @@
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 #include <variant>
 
 import onchain.core;
 import onchain.rpc.codec;
 import onchain.evm.account.bundler;
+import onchain.evm.account.operation;
 
 namespace {
 
 namespace core = onchain::core;
 namespace bundler = onchain::evm::account::bundler;
 namespace codec = onchain::rpc::codec;
+namespace operation = onchain::evm::account::operation;
 
 auto hash(std::uint8_t marker) -> core::Hash256
 {
@@ -194,6 +198,151 @@ auto rejection() -> int
     return 0;
 }
 
+auto sample() -> operation::PackedOperation
+{
+    static constexpr std::array<std::uint8_t, 3> call{0x12, 0x00, 0xab};
+    return {address(3), quantity("0x7"), {}, call, quantity("0x100"),
+        quantity("0x200"), quantity("0x300"), quantity("0x1"), quantity("0x2"), {}};
+}
+
+auto estimation() -> int
+{
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V08};
+    const auto op = sample();
+    constexpr std::array<std::uint8_t, 2> signature{0x00, 0xff};
+    const auto request = bundler::estimateRequest(domain, op, signature);
+    if (!request || request->sponsored || request->request.method != "eth_estimateUserOperationGas" ||
+        !codec::encodeRequest({1}, request->request.method, request->request.params)) {
+        return 18;
+    }
+    const auto expected = R"([{"sender":")" + address(3).toHex() +
+        R"(","nonce":"0x7","callData":"0x1200ab","callGasLimit":"0x200","verificationGasLimit":"0x100","preVerificationGas":"0x300","maxFeePerGas":"0x2","maxPriorityFeePerGas":"0x1","signature":"0x00ff"},")" +
+        address(2).toHex() + R"("])";
+    if (request->request.params != expected) {
+        return 19;
+    }
+    const auto result = bundler::decodeEstimate(*request, {
+        R"({"preVerificationGas":"0x1","verificationGasLimit":"0x2","callGasLimit":"0x3"})"});
+    if (!result || result->preVerificationGas != quantity("0x1") ||
+        result->verificationGasLimit != quantity("0x2") || result->callGasLimit != quantity("0x3") ||
+        result->paymasterVerificationGasLimit || result->reportedPaymasterPostOpGasLimit) {
+        return 20;
+    }
+    const auto sponsoredBody = R"({"preVerificationGas":"0x1","verificationGasLimit":"0x2","callGasLimit":"0x3","paymasterVerificationGasLimit":"0x4","paymasterPostOpGasLimit":"0x5"})";
+    if (!fails(bundler::decodeEstimate(*request, {sponsoredBody}), bundler::Error::InvalidSponsorData) ||
+        !fails(bundler::decodeEstimate(*request, {
+            R"({"preVerificationGas":"0x01","verificationGasLimit":"0x2","callGasLimit":"0x3"})"}),
+            bundler::Error::InvalidQuantity) ||
+        bundler::decodeEstimate(*request, {
+            R"({"preVerificationGas":"0x1","verificationGasLimit":"0x100000000000000000000000000000000","callGasLimit":"0x3"})"})) {
+        return 21;
+    }
+    constexpr std::array<std::uint8_t, 2> data{0x09, 0x08};
+    const auto factory = operation::packFactory(address(5), data);
+    const auto paymaster = operation::packPaymaster(address(4), quantity("0x4"), quantity("0x5"), data);
+    if (!factory || !paymaster) {
+        return 22;
+    }
+    auto sponsored = op;
+    sponsored.initCode = *factory;
+    sponsored.paymasterAndData = *paymaster;
+    const auto plan = bundler::estimateRequest(domain, sponsored, signature);
+    if (!plan || !plan->sponsored ||
+        plan->request.params.find(R"("factoryData":"0x0908")") == std::string::npos ||
+        plan->request.params.find(R"("paymasterVerificationGasLimit":"0x4")") == std::string::npos ||
+        plan->request.params.find(R"("paymasterPostOpGasLimit":"0x5")") == std::string::npos ||
+        plan->request.params.find(R"("paymasterData":"0x0908")") == std::string::npos) {
+        return 23;
+    }
+    const auto estimate = bundler::decodeEstimate(*plan, {sponsoredBody});
+    if (!estimate || estimate->paymasterVerificationGasLimit != quantity("0x4") ||
+        estimate->reportedPaymasterPostOpGasLimit != quantity("0x5") ||
+        bundler::decodeEstimate(*plan, {
+            R"({"preVerificationGas":"0x1","verificationGasLimit":"0x2","callGasLimit":"0x3"})"})) {
+        return 24;
+    }
+    const auto delegated = operation::packDelegatedInitCode(data);
+    if (!delegated) {
+        return 25;
+    }
+    sponsored.initCode = *delegated;
+    const auto delegatedPlan = bundler::estimateRequest(domain, sponsored, {});
+    auto old = domain;
+    old.version = bundler::Version::V07;
+    if (!delegatedPlan ||
+        delegatedPlan->request.params.find(R"("factory":"0x7702")") == std::string::npos ||
+        bundler::estimateRequest(old, sponsored, {})) {
+        return 26;
+    }
+    const std::vector<std::uint8_t> oversized(64 * 1024 + 1);
+    if (bundler::estimateRequest(domain, op, oversized)) {
+        return 27;
+    }
+    return 0;
+}
+
+auto sponsorship() -> int
+{
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V07};
+    const auto op = sample();
+    const auto stub = bundler::sponsorRequest(domain, op, bundler::SponsorStage::Stub,
+        address(4), R"({"policyId":"example"})");
+    if (!stub || stub->method != "pm_getPaymasterStubData" ||
+        stub->params.find("\"signature\"") != std::string::npos ||
+        stub->params.find(R"("0x2105",{"policyId":"example"}])") == std::string::npos ||
+        !codec::encodeRequest({1}, stub->method, stub->params) ||
+        bundler::sponsorRequest(domain, op, bundler::SponsorStage::Final, address(4)) ||
+        bundler::sponsorRequest(domain, op, bundler::SponsorStage::Stub, address(4), "[]") ||
+        bundler::sponsorRequest(domain, op, bundler::SponsorStage::Stub, address(4),
+            R"({"x":1,"x":2})")) {
+        return 28;
+    }
+    const auto prefix = R"({"paymaster":")" + address(4).toHex() + R"(","paymasterData":"0x00ab")";
+    const auto result = bundler::decodeSponsor(*stub, {
+        prefix + R"(,"paymasterPostOpGasLimit":"0x5","isFinal":true})"});
+    if (!result || result->paymaster != address(4) || !result->isFinal ||
+        result->data != std::vector<std::uint8_t>{0, 0xab} ||
+        result->verificationGasLimit || result->postOpGasLimit != quantity("0x5")) {
+        return 29;
+    }
+    if (!fails(bundler::decodeSponsor(*stub, {prefix + "}"}), bundler::Error::InvalidSponsorData) ||
+        !fails(bundler::decodeSponsor(*stub, {prefix + R"(,"paymasterPostOpGasLimit":"0x05"})"}),
+            bundler::Error::InvalidQuantity) ||
+        !fails(bundler::decodeSponsor(*stub, {prefix + R"(,"paymasterAndData":"0x"})"}),
+            bundler::Error::InvalidSponsorData) ||
+        bundler::decodeSponsor(*stub, {R"({"paymaster":")" + address(4).toHex() +
+            R"(","paymasterData":"0x1","paymasterPostOpGasLimit":"0x5"})"})) {
+        return 30;
+    }
+    const auto wrong = R"({"paymaster":")" + address(5).toHex() +
+        R"(","paymasterData":"0x","paymasterPostOpGasLimit":"0x5"})";
+    if (!fails(bundler::decodeSponsor(*stub, {wrong}), bundler::Error::SponsorMismatch)) {
+        return 31;
+    }
+    const auto packed = operation::packPaymaster(address(4), quantity("0x4"),
+        quantity("0x5"), result->data);
+    if (!packed) {
+        return 32;
+    }
+    auto sponsored = op;
+    sponsored.paymasterAndData = *packed;
+    const auto final = bundler::sponsorRequest(domain, sponsored, bundler::SponsorStage::Final,
+        address(4));
+    if (!final || final->method != "pm_getPaymasterData" ||
+        !codec::encodeRequest({2}, final->method, final->params) ||
+        final->params.find(R"("paymasterData":"0x00ab")") == std::string::npos ||
+        bundler::sponsorRequest(domain, sponsored, bundler::SponsorStage::Final, address(5))) {
+        return 33;
+    }
+    const auto observed = bundler::decodeSponsor(*final, {prefix + "}"});
+    if (!observed || !observed->isFinal || observed->postOpGasLimit ||
+        observed->verificationGasLimit ||
+        bundler::decodeSponsor(*final, {prefix + R"(,"isFinal":false})"})) {
+        return 34;
+    }
+    return 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -210,6 +359,12 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "rejection") {
         return rejection();
+    }
+    if (mode == "estimation") {
+        return estimation();
+    }
+    if (mode == "sponsorship") {
+        return sponsorship();
     }
     return 17;
 }

@@ -1690,3 +1690,30 @@ and receipt identity mismatch/duplicate/noncanonical quantities tested.
   or financial mutation claimed. Bundler results are synthetic strict
   schema fixtures, not live service observations. Baseline remains 12/12;
   extension 0/5 accepted; E01/E02 incomplete. No hosted CI.
+
+
+## 2026-12-14 — E01/E02 estimation and sponsorship wire profile
+
+Base c4bcbe1888ab2c8feab84bf5e9d1c803b7ad37b2. Existing C++26 Bundler
+component extended using ERC-7769 (Draft) and ERC-7677 (Review), observed
+2026-12-14 at https://eips.ethereum.org/EIPS/eip-7769 and
+https://eips.ethereum.org/EIPS/eip-7677. Bounded complete-field estimation,
+explicit stub signature, split factory/paymaster fields, canonical delegation
+marker mapping, unsigned sponsor request/context and correlated response
+projection. No signing, approval or live service dispatch. Test cases
+cover exact JSON, canonical gas quantities, gas width, sponsored/unsponsored
+response mismatch, delegation version, signature size, stage and sponsor
+mismatch, context duplicate keys, required stub postOp gas and invalid data.
+
+- Clang full-profile Release affected build 15/15, targeted Bundler CTest
+  5/5 PASS (0.09 s), session 91bb3500-25d1-4feb-8497-b8588c6b60f2 exit 0.
+- Installed full prefix, affected independent RPC consumer build 16/16,
+  installed Bundler CTest 5/5 PASS (0.06 s), session
+  8bb8fc3b-79eb-40ad-bea9-699aa153a43b exit 0.
+- Lexical and observed full-profile architecture checks PASS; diff check PASS.
+  Existing ASan/UBSan evidence is historical; changed surfaces not instrumented
+  in this increment. Automated format, leak-enabled and non-Linux verification,
+  live service and isolated reference lifecycle remain unverified.
+  Server had 2.2 GiB free (98% used); reuse existing build trees.
+  No new external dependency, hosted CI, transaction or deployment.
+  Original 12/12 baseline unchanged; extension acceptance 0/5.
