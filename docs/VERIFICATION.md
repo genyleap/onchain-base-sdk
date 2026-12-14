@@ -2707,3 +2707,41 @@ user funds or production change. Shared funding domain, arbitrary
 deployed hooks, delegated transfer, source-to-runtime deployment
 provenance and full independent obligation/trace/fee qualification
 remain open. E05 is not fully accepted.
+
+## 2026-12-14 — E05 independent Aave lending obligations and local L2 fees
+
+Candidate cfaf46bcd40fe7a2e7cc771a577cb391533a238d. V2 installed test
+adapter and opt-in isolated reference runner only. Reused configured
+build; no production source or public API, dependency or topology change.
+Existing pinned Aave 1.19.3 package SHA-512 verified. Four borrower
+operations on independently deployed reference constructors and proxies
+with zero-rate fixed-price fixture.
+
+- Build: `cmake --build build/p11-full-consumer-ordinary --target onchain_defi_reference_probe --parallel 1` PASS 4/4.
+- Run: `python3 tests/consumer/aave_reference_lifecycle.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe` PASS 4/4 reviewed borrower operations plus original lender setup and lifecycle assertions; session df8d966e-5e28-40a7-b5bc-24ac3e61474a exit 0, combined elapsed 90.633s.
+
+| Borrower operation | Gas used | Actual execution fee (wei) | Maximum wire fee budget (wei) |
+|---|---:|---:|---:|
+| Supply | 225561 | 227650499887209 | 16932632898043904 |
+| Borrow | 251482 | 253524797339352 | 16913497929547776 |
+| Repay | 149673 | 150606486702993 | 16881852828614656 |
+| Withdraw | 158194 | 159058532582910 | 16868903737098240 |
+
+Independent receipt Transfer-event gross effects and owner balance
+changes match fixture intent; block parent, mined hash, sender, target,
+nonce, calldata and empty access list correlate with actual type-2
+transaction. Actual effective gas price equals min(maxFee, baseFee +
+priority); native balance debit equals gasUsed times effective price.
+SDK ObligationReview approves the retrospective fixture evidence and
+matches independently specified final risk states, fee arithmetic and
+wire budget. Rejected decision, modified block number, modified health
+factor and inadequate total fee budget reject. No actual signing or
+broadcast by SDK. The SDK derives unsigned preimage from observed
+fields; no independent RLP/signature proof. Python independently derives
+ERC20 effects; SDK deriveEffects was not rerun for Aave. No trace engine,
+prospective approval or current deployed Aave mutation qualification.
+Only isolated L2-style execution gas; no Base L1/operator fees.
+Lexical architecture and diff checks PASS. No fresh full SDK build,
+new sanitizer, formatter, pinned knowledge contract or complete policy
+audit in this increment. No new runtime dependency or hosted CI.
+E05 remains open.

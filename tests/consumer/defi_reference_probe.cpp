@@ -16,6 +16,8 @@
 import onchain.core;
 import onchain.crypto;
 import onchain.base.execution_review;
+import onchain.base.fees;
+import onchain.evm.transaction;
 import onchain.evm.contract;
 import onchain.evm.contract.defi;
 
@@ -165,6 +167,89 @@ auto integer64(std::string_view text) -> std::optional<std::uint64_t>
         return std::nullopt;
     }
     return value;
+}
+
+// Retrospective simulation evidence from a network-disabled reference execution.
+auto lendingReview(int argc, char** argv) -> int
+{
+    if (argc != 36) {
+        return 2;
+    }
+    const auto pool = target(argv[2], true);
+    const auto owner = address(argv[3]);
+    const auto oracle = address(argv[4]);
+    const auto block = core::Hash256::fromHex(argv[5]);
+    const auto height = integer64(argv[6]);
+    const auto stamp = integer64(argv[7]);
+    const auto nonce = integer64(argv[8]);
+    const auto gasLimit = integer64(argv[9]);
+    const auto gasUsed = integer64(argv[12]);
+    const auto wire = bytes(argv[16]);
+    if (!block || !height || !stamp || !nonce || !gasLimit || !gasUsed || !wire ||
+        *stamp > std::numeric_limits<std::uint64_t>::max() - 60) {
+        return 2;
+    }
+    const auto risk = [&](int i) -> review::LendingRiskState {
+        return {number(argv[i]), number(argv[i + 1]), number(argv[i + 2])};
+    };
+    const auto expected = risk(23);
+    const auto token0 = address(argv[26]);
+    const auto token1 = address(argv[31]);
+    const review::Terms terms{{pool, *wire}, owner, {}, *nonce, *gasLimit,
+        number(argv[10]), number(argv[11]), {}, {}, number(argv[15]), *stamp + 60,
+        {{token0, owner, number(argv[27]), number(argv[28])},
+         {token1, owner, number(argv[32]), number(argv[33])}}};
+    namespace transaction = onchain::evm::transaction;
+    const auto preimage = transaction::prepare(pool.chainId, {pool.chainId, *nonce,
+        terms.maxPriorityFeePerGas, terms.maxFeePerGas, *gasLimit, pool.address, {},
+        *wire});
+    if (!preimage) {
+        return 3;
+    }
+    const review::Observation observed{pool.chainId, *block, *height, *stamp, owner,
+        *nonce, *preimage, review::SimulationOutcome::Succeeded, *gasUsed,
+        number(argv[13]), {}, {}, number(argv[14]),
+        {{token0, owner, number(argv[29]), number(argv[30])},
+         {token1, owner, number(argv[34]), number(argv[35])}}};
+    const review::LendingTransition intent{pool.address, owner, oracle, number("100000000"),
+        risk(17), expected, expected.debtBase, expected.collateralBase,
+        number("1000000000000000000")};
+    auto actual = intent;
+    actual.after = risk(20);
+    const std::array intentions{review::Obligation{intent}};
+    const std::array transitions{review::Obligation{actual}};
+    const review::ObligationEvidence evidence{pool.chainId, *block, *height,
+        owner, *preimage, transitions};
+    const auto captured = review::ObligationReview::capture(terms, observed, intentions,
+        evidence, *stamp);
+    if (!captured) {
+        return 4;
+    }
+    const auto approved = captured->approve(observed, evidence, *stamp, review::Decision::Approve);
+    auto changed = evidence;
+    changed.blockNumber ^= 1;
+    if (!approved || approved->requiredSender != owner || approved->preimage != *preimage ||
+        captured->approve(observed, evidence, *stamp, review::Decision::Reject) ||
+        captured->approve(observed, changed, *stamp, review::Decision::Approve)) {
+        return 5;
+    }
+    auto mismatched = actual;
+    mismatched.after.healthFactorWad = {};
+    const std::array wrong{review::Obligation{mismatched}};
+    changed = evidence;
+    changed.transitions = wrong;
+    if (captured->approve(observed, changed, *stamp, review::Decision::Approve)) {
+        return 6;
+    }
+    auto insufficient = terms;
+    insufficient.maximumTotalDebitWei = number("1");
+    if (review::ObligationReview::capture(insufficient, observed, intentions, evidence, *stamp)) {
+        return 7;
+    }
+    const auto economics = approved->economics;
+    std::println("{} {}", economics.estimatedFees.totalFee.toDecimal(),
+        economics.budgetedDebitWei.toDecimal());
+    return 0;
 }
 
 auto hookReview(int argc, char** argv, std::string_view mode) -> int
@@ -391,6 +476,9 @@ auto run(int argc, char** argv) -> int
     }
     if (mode == "effects") {
         return effects(argc, argv);
+    }
+    if (mode == "lending-review") {
+        return lendingReview(argc, argv);
     }
     const auto weth = address("0x4200000000000000000000000000000000000006");
     const auto usdc = address("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913");

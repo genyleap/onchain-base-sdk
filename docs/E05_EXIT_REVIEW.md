@@ -87,6 +87,21 @@ balances and debt-token supply/repay changes match exact reference
 expectations. This qualifies the historical reference lending profile,
 not the current Base proxy implementation or production economics.
 
+The subsequent installed C++26 lending-review adapter composes the
+actual four borrower operations with ObligationReview. Independently
+specified expected collateral/debt/health transitions match observed
+account data; complete receipt ERC20 gross effects and before/after
+owner balances reconcile. Parent block, transaction identity, nonce,
+calldata, empty access list and type-2 fee arithmetic are correlated.
+Actual native gas debit and maximum wire fee budget match the SDK.
+Rejected approval, changed block/health evidence and insufficient
+fee budget are rejected for every operation. Four reviewed operations
+PASS (session df8d966e-5e28-40a7-b5bc-24ac3e61474a exit 0).
+This is retrospective evidence using an isolated reference execution,
+not a prospective approval or independently authenticated trace.
+Only local L2-style execution gas is observed; Base L1/operator fees,
+allowance obligations, nonzero rates and current deployment remain open.
+
 Run separately without repeating the Uniswap/Permit2 suite:
 
 ```sh

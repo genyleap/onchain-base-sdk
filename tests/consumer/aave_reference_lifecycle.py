@@ -16,7 +16,7 @@ import sys
 import tarfile
 import urllib.request
 
-from defi_reference_probe import addr, data, decoded, hexdata, raw, sdk, word, words, ZERO
+from defi_reference_probe import addr, data, decoded, hexdata, keccak256, raw, sdk, word, words, ZERO
 from isolated_evm import require, rpc, with_node
 
 PACKAGE = "https://registry.npmjs.org/@aave/core-v3/-/core-v3-1.19.3.tgz"
@@ -221,10 +221,77 @@ def lifecycle(executable, compiled):
             decoded(executable, "aave", result, values)
             return values
 
-        def operation(mode, token, user, amount, signature, arguments):
+        def operation(mode, token, user, amount, signature, arguments,
+                      expected_risk=None, asset_limits=()):
             prepared = sdk(executable, mode, pool, token, user, amount)
             require(prepared == data(signature, arguments), f"{mode} ABI mismatch")
-            transact(pool, prepared, mode, sender=user)
+            if expected_risk is None:
+                transact(pool, prepared, mode, sender=user)
+                return
+            # Retrospective qualification, not a real-world preflight approval.
+            require(user == owner and len(asset_limits) == 2, "Review fixture scope")
+            risk_before = account(user)
+            balances = [balance(asset, user) for asset, _, _ in asset_limits]
+            header = rpc(name, "eth_getBlockByNumber", ["latest", False])
+            nonce = int(rpc(name, "eth_getTransactionCount", [user, "latest"]), 16)
+            native_before = int(rpc(name, "eth_getBalance", [user, "latest"]), 16)
+            require(rpc(name, "eth_getBlockByNumber", ["latest", False])["hash"] ==
+                    header["hash"], "Pre-execution anchor changed")
+            receipt = transact(pool, prepared, mode, sender=user)
+            actual = rpc(name, "eth_getTransactionByHash", [receipt["transactionHash"]])
+            mined = rpc(name, "eth_getBlockByNumber", [receipt["blockNumber"], False])
+            require(mined["parentHash"] == header["hash"] and
+                    mined["hash"] == receipt["blockHash"] == actual["blockHash"] and
+                    actual["hash"] == receipt["transactionHash"] and
+                    actual["from"].lower() == user.lower() and
+                    actual["to"].lower() == pool.lower() and actual["input"] == prepared and
+                    int(actual["nonce"], 16) == nonce and int(actual["value"], 16) == 0 and
+                    actual["type"] == "0x2" and not actual["accessList"],
+                    "Transaction/receipt anchor mismatch")
+            gas, price = int(receipt["gasUsed"], 16), int(receipt["effectiveGasPrice"], 16)
+            gas_limit = int(actual["gas"], 16)
+            priority = int(actual["maxPriorityFeePerGas"], 16)
+            max_fee = int(actual["maxFeePerGas"], 16)
+            require(price == min(max_fee, int(mined["baseFeePerGas"], 16) + priority) and
+                    0 < gas <= gas_limit, "Independent type-2 fee mismatch")
+            native_after = int(rpc(name, "eth_getBalance", [user, "latest"]), 16)
+            require(native_before - native_after == gas * price, "Native gas debit mismatch")
+            risk_after = account(user)
+            transfer = hexdata(keccak256(b"Transfer(address,address,uint256)"))
+            user_word = hexdata(addr(user))
+            gross = {asset.lower(): [0, 0] for asset, _, _ in asset_limits}
+            for entry in receipt["logs"]:
+                topics = entry["topics"]
+                if not topics or topics[0] != transfer:
+                    continue
+                require(len(topics) == 3 and len(raw(entry["data"])) == 32,
+                        "Unexpected Transfer event shape")
+                if user_word not in topics[1:]:
+                    continue
+                asset = entry["address"].lower()
+                require(asset in gross, "Unreviewed owner asset")
+                amount_word = words(entry["data"])[0]
+                if topics[1] == user_word:
+                    gross[asset][0] += amount_word
+                if topics[2] == user_word:
+                    gross[asset][1] += amount_word
+            arguments = []
+            for (asset, maximum_debit, minimum_credit), before in zip(asset_limits, balances):
+                debit, credit = gross[asset.lower()]
+                require(debit == maximum_debit and credit == minimum_credit and
+                        balance(asset, user) == before + credit - debit,
+                        "Independent gross effect/balance mismatch")
+                arguments.extend((asset, maximum_debit, minimum_credit, debit, credit))
+            project = lambda state: (state[0], state[1], state[5])
+            result = sdk(executable, "lending-review", pool, user, oracle, header["hash"],
+                         int(header["number"], 16), int(header["timestamp"], 16), nonce,
+                         gas_limit, priority, max_fee, gas, price, native_before,
+                         gas_limit * max_fee, prepared, *project(risk_before),
+                         *project(risk_after), *expected_risk, *arguments)
+            require(result == f"{gas * price} {gas_limit * max_fee}", "SDK fee composition")
+            require(rpc(name, "eth_getBlockByNumber", ["latest", False])["hash"] ==
+                    mined["hash"], "Post-execution anchor changed")
+            print(mode, "obligation and exact L2 gas debit PASS", result, flush=True)
 
         supply_sig = "supply(address,uint256,address,uint16)"
         require(account(owner) == [0, 0, 0, 0, 0, MAX_UINT], "Initial borrower account")
@@ -232,13 +299,17 @@ def lifecycle(executable, compiled):
                   addr(debt)+word(1000*UNIT)+addr(lender)+word(0))
         require(balance(debt_a, lender) == 1000*UNIT, "Lender aToken mismatch")
         operation("aave-supply", collateral, owner, 1000*UNIT, supply_sig,
-                  addr(collateral)+word(1000*UNIT)+addr(owner)+word(0))
+                  addr(collateral)+word(1000*UNIT)+addr(owner)+word(0),
+                  (1000*BASE, 0, MAX_UINT),
+                  ((collateral, 1000*UNIT, 0), (collateral_a, 0, 1000*UNIT)))
         require(balance(collateral, owner) == 0 and balance(collateral_a, owner) == 1000*UNIT,
                 "Supply effects")
         supplied = account(owner)
         require(supplied == [1000*BASE, 0, 750*BASE, 8000, 7500, MAX_UINT], "Collateral projection")
         operation("aave-borrow", debt, owner, 100*UNIT, "borrow(address,uint256,uint256,uint16,address)",
-                  addr(debt)+word(100*UNIT)+word(2)+word(0)+addr(owner))
+                  addr(debt)+word(100*UNIT)+word(2)+word(0)+addr(owner),
+                  (1000*BASE, 100*BASE, 8*WAD),
+                  ((debt, 0, 100*UNIT), (debt_v, 0, 100*UNIT)))
         borrowed = account(owner)
         require(borrowed == [1000*BASE, 100*BASE, 650*BASE, 8000, 7500, 8*WAD],
                 "Debt/health projection")
@@ -247,11 +318,15 @@ def lifecycle(executable, compiled):
 
         send(debt, "approve(address,uint256)", addr(pool)+word(100*UNIT))
         operation("aave-repay", debt, owner, 100*UNIT, "repay(address,uint256,uint256,address)",
-                  addr(debt)+word(100*UNIT)+word(2)+addr(owner))
+                  addr(debt)+word(100*UNIT)+word(2)+addr(owner),
+                  (1000*BASE, 0, MAX_UINT),
+                  ((debt, 100*UNIT, 0), (debt_v, 100*UNIT, 0)))
         require(account(owner) == supplied and balance(debt_v, owner) == 0
                 and balance(debt, owner) == 0, "Repayment effects")
         operation("aave-withdraw", collateral, owner, 1000*UNIT, "withdraw(address,uint256,address)",
-                  addr(collateral)+word(1000*UNIT)+addr(owner))
+                  addr(collateral)+word(1000*UNIT)+addr(owner),
+                  (0, 0, MAX_UINT),
+                  ((collateral, 0, 1000*UNIT), (collateral_a, 1000*UNIT, 0)))
         require(account(owner) == [0, 0, 0, 0, 0, MAX_UINT]
                 and balance(collateral_a, owner) == 0
                 and balance(collateral, owner) == 1000*UNIT, "Withdrawal effects")

@@ -1684,3 +1684,20 @@ mutation not qualified. Next: independent economic obligation and gas
 reconciliation using already authorized network-disabled reference
 fixtures; preserve all production and security gates.
 Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.
+
+## 2026-12-14 — E05 independent lending obligation and fee reconciliation
+
+Execution Level: HIGH. Base cfaf46bcd40fe7a2e7cc771a577cb391533a238d.
+Installed C++26 adapter now consumes independently reconciled actual
+Aave V3 borrower receipt effects, account risk and type-2 transaction
+fields. Supply/borrow/repay/withdraw obligation and local L2 gas
+reconciliation PASS 4/4; rejected decision, mutated block/health and
+insufficient fee budget rejected per operation. Session
+df8d966e-5e28-40a7-b5bc-24ac3e61474a exit 0. Lexical architecture and
+diff checks PASS. Retrospective network-disabled reference execution;
+not preflight approval, current deployed mutation or Base L1/operator
+fee qualification. No production code change, new SDK dependency,
+public writes, hosted CI or new sanitizer/full policy audit.
+Next: complete independent allowance/NFT/liquidity/Permit2 obligation
+reconciliation, then remaining funding/deployment trust gates.
+Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.
