@@ -1,5 +1,6 @@
 module;
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -14,6 +15,8 @@ import onchain.core;
 import onchain.crypto;
 import onchain.identity.siwe;
 import onchain.identity.siwe.challenge;
+import onchain.identity.siwe.account;
+import onchain.base.finality;
 import onchain.encoding.json;
 
 export namespace onchain::identity::verify {
@@ -340,5 +343,34 @@ private:
     core::Address m_wallet;
     std::string m_action;
 };
+
+/** @brief Keep request/store and independent account evidence failures distinct. */
+using CheckedPreparationFailure = std::variant<ConsumptionFailure, siwe::account::Failure>;
+
+/** @brief Owning payload and check-time account snapshot; not dispatch authorization. */
+struct CheckedPreparedRequest final {
+    PreparedRequest request;
+    siwe::account::Result account;
+};
+
+/**
+ * @brief Revalidate exact Verify resources and current account evidence, then
+ * prepare the payload and consume the challenge once.
+ * @note No store call on policy/evidence rejection; no payload on uncertain
+ * consumption. Caller authenticates signature providers, clock, heads,
+ * observation, scope and durable store, and keeps borrowed inputs immutable.
+ * Empty code at check time is not proof of EOA status at commit or dispatch.
+ * No I/O except the explicit store invocation, credentials, session issuance,
+ * automatic retries or service requests.
+ */
+[[nodiscard]] auto prepareCheckedRequest(
+    const VerifiedRequest& verified,
+    const RequestPolicy& current,
+    const siwe::account::Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store)
+    -> std::expected<CheckedPreparedRequest, CheckedPreparationFailure>;
 
 }

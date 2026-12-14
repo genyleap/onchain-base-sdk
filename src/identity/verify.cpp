@@ -3,6 +3,7 @@ module;
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <optional>
 #include <span>
 #include <cstddef>
@@ -19,6 +20,8 @@ import onchain.core;
 import onchain.crypto;
 import onchain.identity.siwe;
 import onchain.identity.siwe.challenge;
+import onchain.identity.siwe.account;
+import onchain.base.finality;
 import onchain.encoding.json;
 
 namespace onchain::identity::verify {
@@ -498,6 +501,33 @@ auto PreparedRequest::prepare(
         return std::unexpected{consumed.error()};
     }
     return prepared;
+}
+
+auto prepareCheckedRequest(
+    const VerifiedRequest& verified,
+    const RequestPolicy& current,
+    const siwe::account::Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store)
+    -> std::expected<CheckedPreparedRequest, CheckedPreparationFailure>
+{
+    const auto original = verified.message();
+    const auto checked = validateRequest(original.text, current);
+    if (!checked) {
+        return std::unexpected{CheckedPreparationFailure{ConsumptionFailure{checked.error()}}};
+    }
+    const auto account = siwe::account::inspectCurrentObservation(
+        *checked, current.identity.now, observation, heads, maximumAge);
+    if (!account) {
+        return std::unexpected{CheckedPreparationFailure{account.error()}};
+    }
+    auto prepared = PreparedRequest::prepare(verified, current, scope, store);
+    if (!prepared) {
+        return std::unexpected{CheckedPreparationFailure{prepared.error()}};
+    }
+    return CheckedPreparedRequest{std::move(*prepared), *account};
 }
 
 auto PreparedRequest::body() const noexcept -> std::string_view

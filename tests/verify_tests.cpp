@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -15,6 +16,8 @@ import onchain.core;
 import onchain.crypto;
 import onchain.identity.siwe;
 import onchain.identity.siwe.challenge;
+import onchain.identity.siwe.account;
+import onchain.base.finality;
 import onchain.identity.verify;
 import onchain.encoding.json;
 
@@ -534,6 +537,180 @@ int backend(bool testToken = false)
                : 41;
 }
 
+int checkedBackend()
+{
+    namespace account = siwe::account;
+    namespace finality = onchain::base::finality;
+
+    const auto signature =
+        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
+    const auto original = std::string{fixture} + std::string{resources};
+    const verify::RequestPolicy expected{policy(), verify::Provider::X, "fixture_action", traits};
+    Keccak keccak;
+    Recovery recovery;
+    const auto verified =
+        verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
+    if (!verified) {
+        return 100;
+    }
+    const auto message = verified->message();
+    const auto one =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
+            .value();
+    const auto two =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
+            .value();
+    const auto three =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000003")
+            .value();
+    const challenge::Scope scope{one, two};
+    const finality::Heads heads{
+        {message.chainId, 42, one}, {message.chainId, 40, two}, {message.chainId, 38, three}};
+    const account::Observation initial{
+        message.account, heads.unsafe, expected.identity.now - time::seconds{10}, "0x"};
+    Store store{
+        scope,
+        message.account,
+        message.chainId,
+        original,
+        verified->digest(),
+        message.issuedAt,
+        message.expiresAt,
+        expected.identity.now};
+    auto current = expected;
+    auto observation = initial;
+    auto currentHeads = heads;
+    const auto prepare = [&](time::seconds age = time::seconds{10},
+                             std::optional<challenge::Scope> selectedScope = std::nullopt) {
+        return verify::prepareCheckedRequest(
+            *verified,
+            current,
+            observation,
+            currentHeads,
+            age,
+            selectedScope.value_or(scope),
+            store);
+    };
+    const auto rejects = [](const auto& result, account::Failure error) {
+        return !result && result.error() == verify::CheckedPreparationFailure{error};
+    };
+    current.action = "different_action";
+    const auto policyMismatch = prepare();
+    if (policyMismatch ||
+        policyMismatch.error() !=
+            verify::CheckedPreparationFailure{verify::ConsumptionFailure{
+                verify::RequestFailure{verify::RequestError::ResourceMismatch}}} ||
+        store.calls != 0) {
+        return 101;
+    }
+    current = expected;
+    current.identity.now = message.expiresAt;
+    const auto expired = prepare();
+    if (expired ||
+        expired.error() != verify::CheckedPreparationFailure{verify::ConsumptionFailure{
+                               verify::RequestFailure{siwe::Error::OutsideWindow}}} ||
+        store.calls != 0) {
+        return 102;
+    }
+    current = expected;
+    observation.account = core::Address{core::Address::Bytes{}};
+    if (!rejects(prepare(), account::Error::AccountMismatch)) {
+        return 103;
+    }
+    observation = initial;
+    observation.block.chainId = core::UInt256::fromDecimal("8453").value();
+    if (!rejects(prepare(), account::Error::ChainMismatch)) {
+        return 104;
+    }
+    observation = initial;
+    observation.block = heads.safe;
+    if (!rejects(prepare(), account::Error::NotCurrentHead)) {
+        return 105;
+    }
+    observation = initial;
+    observation.blockTime = expected.identity.now + time::seconds{1};
+    if (!rejects(prepare(), account::Error::InvalidBlockTime)) {
+        return 106;
+    }
+    observation = initial;
+    if (!rejects(prepare(time::seconds{9}), account::Error::StaleObservation) ||
+        !rejects(prepare(time::seconds::zero()), account::Error::InvalidAgeLimit) ||
+        !rejects(prepare(time::hours{25}), account::Error::InvalidAgeLimit)) {
+        return 107;
+    }
+    observation.code.reset();
+    if (!rejects(prepare(), account::Error::MissingCode)) {
+        return 108;
+    }
+    observation.code = "0x00";
+    if (!rejects(prepare(), account::Error::NonemptyOrInvalidCode) || store.calls != 0) {
+        return 109;
+    }
+    observation = initial;
+    currentHeads.safe.number = 43;
+    if (!rejects(prepare(), finality::Error::InconsistentHeads) || store.calls != 0) {
+        return 110;
+    }
+    currentHeads = heads;
+    const auto wrongScope = prepare(time::seconds{10}, challenge::Scope{two, one});
+    if (wrongScope ||
+        wrongScope.error() != verify::CheckedPreparationFailure{verify::ConsumptionFailure{
+                                  challenge::Error::MissingOrMismatch}} ||
+        store.calls != 1 || store.consumed) {
+        return 111;
+    }
+    for (const auto [outcome, error] : std::array{
+             std::pair{challenge::Outcome::Expired, challenge::Error::Expired},
+             std::pair{challenge::Outcome::Unavailable, challenge::Error::Unavailable},
+             std::pair{challenge::Outcome::Indeterminate, challenge::Error::Indeterminate}}) {
+        store.outcome = outcome;
+        const auto before = store.calls;
+        const auto result = prepare();
+        if (result ||
+            result.error() !=
+                verify::CheckedPreparationFailure{verify::ConsumptionFailure{error}} ||
+            store.calls != before + 1 || !store.matched || store.consumed) {
+            return 112;
+        }
+    }
+    store.outcome = challenge::Outcome::Consumed;
+    auto prepared = prepare();
+    if (!prepared || !store.consumed || store.calls != 5 ||
+        prepared->account.account != message.account || prepared->account.block != heads.unsafe ||
+        prepared->account.blockTime != initial.blockTime ||
+        prepared->account.checkedAt != expected.identity.now ||
+        prepared->account.finality != finality::Status::Unsafe) {
+        return 113;
+    }
+    namespace json = onchain::encoding::json;
+    const auto parsed = json::parse(prepared->request.body());
+    const auto* wireMessage = parsed ? json::field(*parsed, "message") : nullptr;
+    const auto* wireSignature = parsed ? json::field(*parsed, "signature") : nullptr;
+    if (!wireMessage || wireMessage->text != original || !wireSignature ||
+        wireSignature->text != "0x" + std::string{fixtureCompact} + "1c") {
+        return 114;
+    }
+    const auto replay = prepare();
+    if (replay ||
+        replay.error() != verify::CheckedPreparationFailure{verify::ConsumptionFailure{
+                              challenge::Error::AlreadyConsumed}} ||
+        store.calls != 6) {
+        return 115;
+    }
+    // Passive inspection must avoid signed time-point subtraction overflow.
+    auto extreme = message;
+    extreme.issuedAt = time::sys_seconds::min();
+    extreme.expiresAt = time::sys_seconds::max();
+    observation.blockTime = extreme.issuedAt;
+    const auto extremeResult = account::inspectCurrentObservation(
+        extreme, extreme.expiresAt - time::seconds{1}, observation, heads, time::hours{24});
+    if (extremeResult ||
+        extremeResult.error() != account::Failure{account::Error::StaleObservation}) {
+        return 116;
+    }
+    return 0;
+}
+
 int check()
 {
     const auto signature =
@@ -678,6 +855,9 @@ int run(std::string_view scenario)
     }
     if (scenario == "token-consumption") {
         return signature_fixture::backend(true);
+    }
+    if (scenario == "checked-backend") {
+        return signature_fixture::checkedBackend();
     }
     if (scenario == "backend") {
         return signature_fixture::backend();

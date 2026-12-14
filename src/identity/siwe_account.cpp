@@ -33,10 +33,28 @@ auto checkImpl(
     if (!validated) {
         return std::unexpected{Failure{validated.error()}};
     }
-    if (observation.account != validated->account) {
+    return inspectCurrentObservation(*validated, current.now, observation, heads, maximumAge);
+}
+
+}
+
+auto inspectCurrentObservation(
+    const siwe::Message& message,
+    std::chrono::sys_seconds now,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>
+{
+    if (maximumAge <= std::chrono::seconds::zero() || maximumAge > std::chrono::hours{24}) {
+        return std::unexpected{Failure{Error::InvalidAgeLimit}};
+    }
+    if (now < message.issuedAt || now >= message.expiresAt) {
+        return std::unexpected{Failure{siwe::Error::OutsideWindow}};
+    }
+    if (observation.account != message.account) {
         return std::unexpected{Failure{Error::AccountMismatch}};
     }
-    if (observation.block.chainId != validated->chainId) {
+    if (observation.block.chainId != message.chainId) {
         return std::unexpected{Failure{Error::ChainMismatch}};
     }
     const auto status = base::finality::classify(heads, observation.block);
@@ -46,10 +64,12 @@ auto checkImpl(
     if (observation.block != heads.unsafe) {
         return std::unexpected{Failure{Error::NotCurrentHead}};
     }
-    if (observation.blockTime < validated->issuedAt || observation.blockTime > current.now) {
+    if (observation.blockTime < message.issuedAt || observation.blockTime > now) {
         return std::unexpected{Failure{Error::InvalidBlockTime}};
     }
-    if (current.now - observation.blockTime > maximumAge) {
+    // Avoid subtracting two unbounded signed time points.
+    if (now >= std::chrono::sys_seconds::min() + maximumAge &&
+        observation.blockTime < now - maximumAge) {
         return std::unexpected{Failure{Error::StaleObservation}};
     }
     if (!observation.code) {
@@ -58,10 +78,7 @@ auto checkImpl(
     if (*observation.code != "0x") {
         return std::unexpected{Failure{Error::NonemptyOrInvalidCode}};
     }
-    return Result{
-        observation.account, observation.block, observation.blockTime, current.now, *status};
-}
-
+    return Result{observation.account, observation.block, observation.blockTime, now, *status};
 }
 
 auto check(

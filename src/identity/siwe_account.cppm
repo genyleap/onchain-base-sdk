@@ -50,6 +50,20 @@ enum class Error {
 
 using Failure = std::variant<siwe::Error, base::finality::Error, Error>;
 
+/**
+ * @brief Inspect current empty-code evidence against a passive message projection.
+ * @note This does not validate the message text, signature, or independently
+ * authenticate the clock, heads or observation. The caller supplies a previously
+ * validated projection and authoritative time. No store invocation or permission
+ * grant. Reject an invalid message time window and unsafe/stale account evidence.
+ */
+[[nodiscard]] auto inspectCurrentObservation(
+    const siwe::Message& message,
+    std::chrono::sys_seconds now,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>;
+
 /** @brief Revalidate SIWE and require an empty-code observation at the
  * independently attested current unsafe head.
  * @note All inputs are borrowed synchronously. Maximum age is positive and
