@@ -719,12 +719,16 @@ namespace uniswap_v4 {
 
 namespace {
 
-auto validPool(const PoolKey& pool) noexcept -> bool
+auto poolShape(const PoolKey& pool) noexcept -> bool
 {
     return pool.currency1 != zeroAddress && pool.currency0 != pool.currency1 &&
         std::ranges::lexicographical_compare(pool.currency0.bytes(), pool.currency1.bytes()) &&
-        pool.fee < 1000000 && pool.tickSpacing > 0 && pool.tickSpacing <= 32767 &&
-        pool.hooks == zeroAddress;
+        pool.tickSpacing > 0 && pool.tickSpacing <= 32767;
+}
+
+auto validPool(const PoolKey& pool) noexcept -> bool
+{
+    return poolShape(pool) && pool.fee < 1000000 && pool.hooks == zeroAddress;
 }
 
 auto boundedDelta(const core::UInt256& amount) noexcept -> bool
@@ -812,9 +816,10 @@ auto settleSwap(Target router, const core::Address& input, const core::Address& 
 auto swapPlan(Target router, const PoolKey& pool, bool zeroForOne,
     const core::UInt256& amount, const core::UInt256& limit,
     const core::UInt256& minimumHopPriceX36, Deadline deadline, bool exactOutput,
-    bool nativeFunding = false) -> PreparedCall
+    bool nativeFunding = false, bool reviewedHook = false) -> PreparedCall
 {
-    if (!validIdentity(router, router.address) || !validPool(pool)) {
+    if (!validIdentity(router, router.address) ||
+        !(reviewedHook ? beforeSwapHookPool(pool) : validPool(pool))) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     if (!boundedDelta(amount) || !boundedDelta(limit)) {
@@ -870,7 +875,7 @@ auto positionPlan(Target manager, std::span<const std::uint8_t> actions,
 auto poolId(const PoolKey& pool, const crypto::KeccakProvider& provider)
     -> std::expected<core::Hash256, PoolFailure>
 {
-    if (!validPool(pool)) {
+    if (!validPool(pool) && !beforeSwapHookPool(pool)) {
         return std::unexpected{PoolFailure{Error::InvalidIdentity}};
     }
     const auto encoded = aggregate::encode(keySchema(), keyNode(pool));
@@ -882,6 +887,156 @@ auto poolId(const PoolKey& pool, const crypto::KeccakProvider& provider)
         return std::unexpected{PoolFailure{hash.error()}};
     }
     return *hash;
+}
+
+auto beforeSwapHookPool(const PoolKey& pool) noexcept -> bool
+{
+    const auto bytes = pool.hooks.bytes();
+    const auto permissions = ((static_cast<std::uint32_t>(bytes[18]) << 8u) |
+        bytes[19]) & 0x3fffu;
+    return poolShape(pool) && pool.hooks != zeroAddress && permissions == 0x80u &&
+        (pool.fee < 1000000 || pool.fee == dynamicFeeFlag);
+}
+
+auto getSlot0(Target stateView, const core::Hash256& pool) -> PreparedCall
+{
+    if (!validIdentity(stateView, stateView.address) || pool == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const std::array values{abi::Value{pool.bytes()}};
+    return flat(stateView, {0xc8, 0x15, 0x64, 0x1c}, values);
+}
+
+namespace {
+
+auto validSlot(const Slot0& slot) noexcept -> bool
+{
+    return slot.sqrtPriceX96 != core::UInt256{} && fits(slot.sqrtPriceX96, 20) &&
+        slot.tick >= -887272 && slot.tick <= 887272 &&
+        slot.protocolFee <= 0xffffffu && (slot.protocolFee & 0xfffu) <= 1000 &&
+        (slot.protocolFee >> 12u) <= 1000 && slot.lpFee <= 1000000;
+}
+
+constexpr core::Hash256 emptyHash{core::Hash256::Bytes{}};
+
+auto hookTargetEqual(const Target& a, const Target& b) noexcept -> bool
+{
+    return a.chainId == b.chainId && a.address == b.address;
+}
+
+auto hookObservationEqual(const HookObservation& a, const HookObservation& b) noexcept -> bool
+{
+    return hookTargetEqual(a.router, b.router) && hookTargetEqual(a.manager, b.manager) &&
+        a.poolId == b.poolId && a.hookCodeHash == b.hookCodeHash &&
+        a.blockHash == b.blockHash && a.blockNumber == b.blockNumber &&
+        a.blockUnixSeconds == b.blockUnixSeconds &&
+        a.slot.sqrtPriceX96 == b.slot.sqrtPriceX96 && a.slot.tick == b.slot.tick &&
+        a.slot.protocolFee == b.slot.protocolFee && a.slot.lpFee == b.slot.lpFee;
+}
+
+auto checkHookTerms(const HookSwapTerms& terms, const HookObservation& observed,
+    std::uint64_t now) -> std::expected<void, HookFailure>
+{
+    const auto input = terms.zeroForOne ? terms.pool.currency0 : terms.pool.currency1;
+    if (!beforeSwapHookPool(terms.pool) || input == zeroAddress ||
+        !validIdentity(terms.router, terms.caller) || !validIdentity(terms.manager, terms.manager.address) ||
+        terms.router.chainId != terms.manager.chainId || terms.router.address == terms.manager.address ||
+        terms.router.address == terms.pool.hooks || terms.manager.address == terms.pool.hooks ||
+        terms.caller == terms.pool.hooks ||
+        !hookTargetEqual(terms.router, observed.router) ||
+        !hookTargetEqual(terms.manager, observed.manager) || observed.poolId == emptyHash ||
+        observed.blockHash == emptyHash || terms.expectedHookCodeHash == emptyHash ||
+        terms.expectedHookCodeHash != observed.hookCodeHash || !validSlot(observed.slot)) {
+        return std::unexpected{HookFailure{HookError::InvalidObservation}};
+    }
+    if (!boundedDelta(terms.amount) || !boundedDelta(terms.limit) ||
+        !finiteAmount(terms.minimumHopPriceX36) ||
+        (terms.direction != uniswap_v3::Direction::ExactInput &&
+            terms.direction != uniswap_v3::Direction::ExactOutput)) {
+        return std::unexpected{HookFailure{Failure{Error::InvalidAmount}}};
+    }
+    if (now < observed.blockUnixSeconds || now - observed.blockUnixSeconds > 120 ||
+        terms.expiresSeconds <= now || terms.expiresSeconds - observed.blockUnixSeconds > 120) {
+        return std::unexpected{HookFailure{Failure{Error::Expired}}};
+    }
+    if (terms.maximumObservedLpFee >= 1000000 ||
+        observed.slot.lpFee > terms.maximumObservedLpFee ||
+        (terms.pool.fee != dynamicFeeFlag && terms.pool.fee != observed.slot.lpFee)) {
+        return std::unexpected{HookFailure{HookError::FeeBound}};
+    }
+    return {};
+}
+
+}
+
+auto decodeSlot0(std::span<const std::uint8_t> result) -> std::expected<Slot0, Failure>
+{
+    constexpr std::array types{u160, i24, u24, u24};
+    const auto values = abi::decodeScalars(types, result);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    const auto tick = std::get<abi::SignedWord>((*values)[1]).bytes;
+    const auto protocol = std::get<core::UInt256>((*values)[2]).bytes();
+    const auto lp = std::get<core::UInt256>((*values)[3]).bytes();
+    const Slot0 slot{std::get<core::UInt256>((*values)[0]),
+        signed24(std::span{tick}.last<3>()), read24(std::span{protocol}.last<3>()),
+        read24(std::span{lp}.last<3>())};
+    if (!validSlot(slot)) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return slot;
+}
+
+HookSwapReview::HookSwapReview(HookSwapTerms terms, HookObservation observed, std::uint64_t now) noexcept
+    : m_terms{terms}, m_observed{observed}, m_reviewedAt{now}
+{
+}
+
+auto HookSwapReview::capture(const HookSwapTerms& terms, const HookObservation& observed,
+    std::uint64_t now, const crypto::KeccakProvider& provider)
+    -> std::expected<HookSwapReview, HookFailure>
+{
+    const auto intent = terms;
+    const auto observation = observed;
+    const auto checked = checkHookTerms(intent, observation, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto id = poolId(intent.pool, provider);
+    if (!id) {
+        return std::unexpected{HookFailure{id.error()}};
+    }
+    if (*id != observation.poolId) {
+        return std::unexpected{HookFailure{HookError::InvalidObservation}};
+    }
+    return HookSwapReview{intent, observation, now};
+}
+
+auto HookSwapReview::terms() const noexcept -> HookSwapTerms { return m_terms; }
+auto HookSwapReview::observation() const noexcept -> HookObservation { return m_observed; }
+
+auto HookSwapReview::prepare(const HookObservation& current, std::uint64_t now,
+    HookDecision decision) const -> std::expected<contract::Call, HookFailure>
+{
+    if (decision != HookDecision::Approve) {
+        return std::unexpected{HookFailure{HookError::NotApproved}};
+    }
+    if (!hookObservationEqual(m_observed, current) || now < m_reviewedAt) {
+        return std::unexpected{HookFailure{HookError::ObservationChanged}};
+    }
+    const auto checked = checkHookTerms(m_terms, current, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    auto call = swapPlan(m_terms.router, m_terms.pool, m_terms.zeroForOne,
+        m_terms.amount, m_terms.limit, m_terms.minimumHopPriceX36,
+        {now, m_terms.expiresSeconds}, m_terms.direction == uniswap_v3::Direction::ExactOutput,
+        false, true);
+    if (!call) {
+        return std::unexpected{HookFailure{call.error()}};
+    }
+    return std::move(*call);
 }
 
 auto swapExactInput(Target router, const PoolKey& pool, bool zeroForOne,

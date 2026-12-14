@@ -764,3 +764,22 @@ invalidation does not revoke already granted allowance. Caller owns
 authorization, actual sender, independent token-level allowance,
 deployment and state validation. Batch permits, SignatureTransfer,
 EIP-1271, EIP-2098 and atomic permit-and-swap are outside this profile.
+
+
+### V4 reviewed beforeSwap hooks (ADR-0212)
+
+`beforeSwapHookPool` checks the narrow beforeSwap-only permission mask
+and accepts static fee below one million or `dynamicFeeFlag` (0x800000).
+The ordinary swap and position mutation APIs still reject hooks.
+`getSlot0` and `decodeSlot0` project the reference StateView price,
+tick, packed directional protocol fees and cached LP fee.
+`HookSwapReview::capture` binds exact single-pool ERC20-input terms,
+expected hook code hash, pool identity, router/manager and same-block
+observation. Both local observation freshness and deadline are limited
+to 120 seconds from observed block time. `prepare` requires unchanged
+observation and explicit approval, and emits the existing bounded
+single-pool swap/settle/take plan with empty hookData. The observed LP fee
+bound is not an execution-time override cap. Caller must independently
+qualify hook behavior and dependencies, actual sender, deployment and
+execution state. No generic hooks, native-funded hook swaps, hook data,
+automatic approval or dispatch. See ADR-0212.

@@ -193,7 +193,8 @@ struct PositionRange final {
 
 namespace uniswap_v4 {
 
-/** @brief Static-fee, hookless pool. Zero currency0 denotes native ETH; currency1 is ERC20. */
+/** @brief V4 pool key. Zero currency0 denotes native ETH; currency1 is ERC20.
+ * @note Ordinary call plans remain static-fee and hookless. */
 struct PoolKey final {
     core::Address currency0;
     core::Address currency1;
@@ -207,6 +208,91 @@ using PoolFailure = std::variant<Error, encoding::abi::Error, crypto::Error>;
 /** @brief Protocol pool identifier; chain and manager are not part of this hash. */
 [[nodiscard]] auto poolId(const PoolKey& pool, const crypto::KeccakProvider& provider)
     -> std::expected<core::Hash256, PoolFailure>;
+
+/** @brief V4 fee flag, not a numeric fee in millionths. */
+inline constexpr std::uint32_t dynamicFeeFlag{0x800000};
+
+/** @brief Narrow beforeSwap-only hook profile, without returned deltas.
+ * @note This is address/fee shape validation, not behavior authentication.
+ */
+[[nodiscard]] auto beforeSwapHookPool(const PoolKey& pool) noexcept -> bool;
+
+struct Slot0 final {
+    core::UInt256 sqrtPriceX96;
+    std::int32_t tick;
+    std::uint32_t protocolFee;
+    std::uint32_t lpFee;
+};
+
+/** @brief Passive StateView read; caller verifies its manager and block. */
+[[nodiscard]] auto getSlot0(Target stateView, const core::Hash256& pool)
+    -> PreparedCall;
+[[nodiscard]] auto decodeSlot0(std::span<const std::uint8_t> result)
+    -> std::expected<Slot0, Failure>;
+
+/** @brief Exact caller-reviewed hook swap with independently selected code hash.
+ * @note Empty hookData only; ERC20 input; no returned-delta permissions.
+ * maximumObservedLpFee bounds the observed cached fee, NOT an execution-time
+ * fee override. Output floor/input cap and hop-price bound are on-wire limits.
+ */
+struct HookSwapTerms final {
+    Target router;
+    Target manager;
+    PoolKey pool;
+    core::Address caller;
+    core::Hash256 expectedHookCodeHash;
+    bool zeroForOne;
+    uniswap_v3::Direction direction;
+    core::UInt256 amount;
+    core::UInt256 limit;
+    core::UInt256 minimumHopPriceX36;
+    std::uint32_t maximumObservedLpFee;
+    std::uint64_t expiresSeconds;
+};
+
+struct HookObservation final {
+    Target router;
+    Target manager;
+    core::Hash256 poolId;
+    core::Hash256 hookCodeHash;
+    core::Hash256 blockHash;
+    std::uint64_t blockNumber;
+    std::uint64_t blockUnixSeconds;
+    Slot0 slot;
+};
+
+enum class HookDecision { Undecided, Approve, Reject };
+enum class HookError { InvalidObservation, ObservationChanged, FeeBound, NotApproved };
+using HookFailure = std::variant<Failure, PoolFailure, HookError>;
+
+/** @brief Immutable narrow hook review. Caller independently authenticates
+ * hook semantics, code/dependencies, manager/router, same-block evidence,
+ * execution sender and decision. Code hash alone is not a behavior proof.
+ */
+class HookSwapReview final {
+public:
+    [[nodiscard]] static auto capture(const HookSwapTerms& terms,
+        const HookObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& provider) -> std::expected<HookSwapReview, HookFailure>;
+
+    HookSwapReview(const HookSwapReview&) = default;
+    auto operator=(const HookSwapReview&) -> HookSwapReview& = delete;
+
+    [[nodiscard]] auto terms() const noexcept -> HookSwapTerms;
+    [[nodiscard]] auto observation() const noexcept -> HookObservation;
+
+    /** @brief Return passive fixed swap/settle/take calldata only after approval.
+     * @note Actual fee may change; no execution-time fee cap is encoded.
+     */
+    [[nodiscard]] auto prepare(const HookObservation& current, std::uint64_t now,
+        HookDecision decision) const -> std::expected<contract::Call, HookFailure>;
+
+private:
+    HookSwapReview(HookSwapTerms terms, HookObservation observed, std::uint64_t now) noexcept;
+    HookSwapTerms m_terms;
+    HookObservation m_observed;
+    std::uint64_t m_reviewedAt;
+};
 
 /** @brief Pinned Universal Router V4 single-pool input cap and output floor.
  * @note SETTLE_ALL and TAKE_ALL bind currency debts/credits to the caller.

@@ -1372,3 +1372,20 @@ modes, block-bound swap/liquidity approval, isolated reference execution,
 real provider and deployment/funding-domain qualification. E01–E04
 remaining gates unchanged. Disk 98% used, about 1.7 GiB free.
 Policy lock unchanged; no complete new authority audit claimed.
+
+
+## 2026-12-14 — E05 reviewed beforeSwap hook and fee observation
+
+Execution Level: HIGH. Base e6ade85a9e731a82ca2b08badc8f3ba00fea8d17.
+ADR-0212 implements a narrow beforeSwap-only static/dynamic fee profile,
+StateView slot decoding and immutable same-block single-pool ERC20-input
+swap review, with caller-selected expected hook code hash and explicit
+approval. Cached LP fee bound does not constrain runtime overrides.
+Release 11/11, installed 11/11, ASan/UBSan 11/11 (leaks disabled),
+lexical and observed architecture PASS. All owned sessions exited 0.
+No new dependency, hosted CI or financial dispatch. Baseline 12/12,
+extensions 0/5 accepted. E05 remaining: broader hook permissions and
+typed payloads, multi-hop/position/payable hook profiles, real provider,
+isolated reference execution, broader Permit2 modes and deployment/
+funding-domain qualification. E01–E04 gates unchanged.
+Disk approximately 1.7 GiB free; policy lock unchanged.

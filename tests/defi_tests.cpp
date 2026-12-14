@@ -1251,6 +1251,136 @@ auto permit2() -> int
     return 0;
 }
 
+class HookHashFixture final : public onchain::crypto::KeccakProvider {
+public:
+    mutable std::vector<std::uint8_t> input;
+    auto digest(std::span<const std::byte> bytes) const
+        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    {
+        input.clear();
+        for (const auto byte : bytes) {
+            input.push_back(std::to_integer<std::uint8_t>(byte));
+        }
+        return core::Hash256::fromHex(
+            "0xd57d6027b8dcb9ef6f4840a5af958a9994bf9ec1fd525a4b5fe8ba4b4d2778b0").value();
+    }
+};
+
+auto v4Hooks() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    using defi::uniswap_v3::Direction;
+    const auto hook = core::Address::fromHex("0x0000000000000000000000000000000000000080").value();
+    const v4::PoolKey pool{address(1), address(2), v4::dynamicFeeFlag, 60, hook};
+    auto invalid = pool;
+    invalid.hooks = core::Address::fromHex("0x0000000000000000000000000000000000000088").value();
+    if (!v4::beforeSwapHookPool(pool) || v4::beforeSwapHookPool(invalid) ||
+        v4::swapExactInput(target(), pool, true, number("100"), number("90"), number("7"), {1000, 1100})) {
+        return 82;
+    }
+    invalid = pool;
+    invalid.hooks = address(0);
+    const HookHashFixture provider;
+    if (v4::poolId(invalid, provider)) {
+        return 83;
+    }
+    const auto id = v4::poolId(pool, provider);
+    std::vector<std::uint8_t> key(160);
+    addressWord(key, 0, 1);
+    addressWord(key, 32, 2);
+    word(key, 64, v4::dynamicFeeFlag);
+    word(key, 96, 60);
+    word(key, 128, 128);
+    if (!id || provider.input != key) {
+        return 84;
+    }
+    const auto view = v4::getSlot0(target(), *id);
+    std::vector<std::uint8_t> expected(36);
+    selector(expected, {0xc8, 0x15, 0x64, 0x1c});
+    std::ranges::copy(id->bytes(), expected.begin() + 4);
+    if (!view || view->calldata != expected) {
+        return 85;
+    }
+    std::vector<std::uint8_t> result(128);
+    result[19] = 1; // 2^96.
+    word(result, 64, (200u << 12u) | 100u);
+    word(result, 96, 500);
+    const auto slot = v4::decodeSlot0(result);
+    if (!slot || slot->sqrtPriceX96 != number("79228162514264337593543950336") ||
+        slot->tick != 0 || slot->lpFee != 500 || slot->protocolFee != ((200u << 12u) | 100u)) {
+        return 86;
+    }
+    word(result, 64, 1001);
+    if (v4::decodeSlot0(result)) {
+        return 87;
+    }
+    const auto codeHash = core::Hash256::fromHex(
+        "0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const auto blockHash = core::Hash256::fromHex(
+        "0x2222222222222222222222222222222222222222222222222222222222222222").value();
+    const Target manager{target().chainId, address(8)};
+    const v4::HookSwapTerms terms{target(), manager, pool, address(4), codeHash, true,
+        Direction::ExactInput, number("100"), number("90"), number("7"), 600, 1100};
+    const v4::HookObservation observed{target(), manager, *id, codeHash, blockHash, 99, 1000, *slot};
+    const auto review = v4::HookSwapReview::capture(terms, observed, 1000, provider);
+    if (!review || review->prepare(observed, 1001, v4::HookDecision::Reject) ||
+        review->prepare(observed, 999, v4::HookDecision::Approve) ||
+        review->prepare(observed, 1100, v4::HookDecision::Approve)) {
+        return 88;
+    }
+    auto changed = observed;
+    changed.slot.lpFee = 601;
+    if (review->prepare(changed, 1001, v4::HookDecision::Approve) ||
+        v4::HookSwapReview::capture(terms, changed, 1001, provider)) {
+        return 89;
+    }
+    changed = observed;
+    changed.hookCodeHash = blockHash;
+    if (v4::HookSwapReview::capture(terms, changed, 1001, provider)) {
+        return 90;
+    }
+    auto unbounded = terms;
+    unbounded.minimumHopPriceX36 = {};
+    if (v4::HookSwapReview::capture(unbounded, observed, 1000, provider)) {
+        return 91;
+    }
+    const auto call = review->prepare(observed, 1001, v4::HookDecision::Approve);
+    std::vector<std::uint8_t> swap(384);
+    word(swap, 0, 32);
+    std::ranges::copy(key, swap.begin() + 32);
+    word(swap, 192, 1);
+    word(swap, 224, 100);
+    word(swap, 256, 90);
+    word(swap, 288, 7);
+    word(swap, 320, 320);
+    std::vector<std::uint8_t> debt(64), credit(64);
+    addressWord(debt, 0, 1);
+    word(debt, 32, 100);
+    addressWord(credit, 0, 2);
+    word(credit, 32, 90);
+    const std::array<std::uint8_t, 3> actions{0x06, 0x0c, 0x0f};
+    const std::array params{swap, debt, credit};
+    const auto payload = actionsFixture(actions, params);
+    expected.assign(100, 0);
+    selector(expected, {0x35, 0x93, 0x56, 0x4c});
+    word(expected, 4, 96);
+    word(expected, 36, 160);
+    word(expected, 68, 1100);
+    const std::array<std::uint8_t, 1> command{0x10};
+    append(expected, dynamicBytes(command));
+    const std::array inputs{payload};
+    append(expected, bytesArray(inputs));
+    if (!call || call->calldata != expected) {
+        return 92;
+    }
+    auto exactOutput = terms;
+    exactOutput.direction = Direction::ExactOutput;
+    exactOutput.amount = number("90");
+    exactOutput.limit = number("100");
+    const auto exactReview = v4::HookSwapReview::capture(exactOutput, observed, 1000, provider);
+    return exactReview && exactReview->prepare(observed, 1001, v4::HookDecision::Approve) ? 0 : 93;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -1288,6 +1418,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "permit2") {
         return permit2();
+    }
+    if (mode == "v4-hooks") {
+        return v4Hooks();
     }
     return 17;
 }

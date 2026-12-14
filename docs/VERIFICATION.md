@@ -2102,3 +2102,27 @@ No new dependency, hosted CI, actual signature or financial dispatch,
 isolated execution, deployed domain verification, leak-enabled run,
 full policy audit, automated formatting or non-Linux verification.
 E05 acceptance remains open.
+
+
+## 2026-12-14 — E05 reviewed beforeSwap hooks (ADR-0212)
+
+Base e6ade85a9e731a82ca2b08badc8f3ba00fea8d17. Narrow V4 beforeSwap-only
+static/dynamic fee pool shape, StateView slot projection and immutable
+single-pool hook swap review. Ordinary call APIs retain hookless
+restrictions. Independent host Keccak oracle verified getSlot0 selector
+and synthetic dynamic pool key hash; fixture validates preimage and
+calldata, uses injected digest, not real provider qualification.
+Tests cover exact hook permission mask, cached LP/protocol fee bounds,
+same-block/code hash correlation, deadline, approval and required
+economic limits. Cached LP fee bound is not a runtime fee cap.
+- Release targeted build 15/15, CTest 11/11 (0.23s), session
+  bf8a72d9-77d9-4a57-a6c1-f0ee78ad8ece exit 0.
+- Installed ordinary consumer build 12/12, CTest 11/11 (0.17s),
+  session 7eeb3e83-71bc-4759-98ac-3fd6fecb23dd exit 0.
+- ASan/UBSan targeted build 15/15, CTest 11/11 (0.76s),
+  session 789236b0-5340-441a-a12d-4f9d82a07a11 exit 0; leaks disabled.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, live financial dispatch, actual hook
+execution, authenticated deployment/behavior, real-provider integration,
+leak-enabled run, full policy audit or non-Linux qualification.
+E05 acceptance remains open.
