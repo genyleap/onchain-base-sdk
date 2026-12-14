@@ -15,6 +15,14 @@ onchain-base-sdk is a standalone native C++26 library, usable by independent C++
 
 Core fixed-width values and checked conversion; EVM codecs and crypto; HTTP/WebSocket and JSON-RPC; transaction lifecycle and signing; typed contracts and tokens; Base extensions including ERC-8021; event/reorg handling; payments and x402; versioned Base services; platform adapters; distribution and qualification. No chain expansion claimed until separately qualified.
 
+## Native implementation policy
+
+Owner directive (2026-12-14): all new SDK behavior is implemented with native
+C++26 and the standard library, with no additional external library or language
+runtime. ENSIP-15 uses versioned immutable Unicode/ENS reference data compiled
+into project-owned C++ code. No Zig or foreign normalization dependency. Existing
+explicit provider policies remain in force, including the OpenSSL floor below.
+
 ## Network provider version policy
 
 Owner requirement (2026-12-14): every SDK surface using OpenSSL requires

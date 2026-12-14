@@ -22,3 +22,14 @@ Never fall back to 3.0 or infer release security from the minimum version. Prese
 ## Server-only verification
 
 Owner directive (2026-12-13): execute build, test, diagnostics, provenance and packaging qualification directly on the authorized development server or another explicitly authorized local platform. GitHub is source hosting only. Do not create, restore or dispatch GitHub Actions workflows, including manual workflows. Preserve the reusable local test scripts and all security/release gates. Unavailable toolchains or independent trust inputs remain unqualified; never substitute a hosted run or waive a gate.
+
+## Native C++ dependency discipline
+
+Owner directive (2026-12-14): implement SDK behavior in native C++26 using
+project-owned modules and the standard library; do not introduce new external
+library or language-runtime dependencies. Retire the experimental Zig ENSIP-15
+provider and use pinned reference data with project-owned C++ algorithms.
+Immutable standards/reference data and existing test/development tooling are
+not runtime libraries; preserve provenance and applicable notices. Existing
+explicit provider contracts, including the OpenSSL >= 3.5 requirement, are
+unchanged by this increment. Do not silently replace or weaken cryptography.

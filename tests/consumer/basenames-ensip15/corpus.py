@@ -1,7 +1,6 @@
-"""Exercise the pinned corpus through the bounded native candidate adapter.
+"""Exercise the pinned ENS and Unicode corpora against the native C++ implementation.
 
 Inventory mode only inspects the data/profile projection; never reports conformance.
-Do not run the native corpus against the synthetic ABI fixture.
 """
 import hashlib
 import json
@@ -91,9 +90,32 @@ def prepare(path, raw_mode=False):
     return cases, counts
 
 
+def canonical(path, executable):
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != "bd3bd94a831c2461c045424223b7057975336bfd83394bd455eefa0f0f472479":
+        raise ValueError("Unicode corpus digest mismatch")
+    rows = [row for group in json.loads(raw).values() for row in group]
+    if len(rows) != 20034:
+        raise ValueError("Unicode corpus row count mismatch")
+    data = "".join(row[0].encode("utf-8").hex() + "\n" for row in rows)
+    for mode, column in (("--nfd", 1), ("--nfc", 2)):
+        result = subprocess.run([executable, mode], input=data, capture_output=True,
+                                text=True, check=True, timeout=70)
+        actual = result.stdout.splitlines()
+        if len(actual) != len(rows):
+            raise RuntimeError("Unicode output count mismatch")
+        for index, (row, reply) in enumerate(zip(rows, actual, strict=True)):
+            if reply != "ok:" + row[column].encode("utf-8").hex():
+                raise RuntimeError(f"Unicode {mode} mismatch at row {index}")
+        print(f"PASS {len(rows)}/{len(rows)} {mode} cases", flush=True)
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[3] == "--canonical":
+        canonical(sys.argv[1], sys.argv[2])
+        return
     if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--raw"):
-        raise SystemExit("usage: corpus.py CORPUS NATIVE_EXECUTABLE|--inventory [--raw]")
+        raise SystemExit("usage: corpus.py CORPUS NATIVE_EXECUTABLE|--inventory [--raw|--canonical]")
     raw_mode = len(sys.argv) == 4
     profile = "raw" if raw_mode else "bounded"
     cases, counts = prepare(sys.argv[1], raw_mode)

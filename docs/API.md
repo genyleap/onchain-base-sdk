@@ -29,6 +29,7 @@ set_property(TARGET MyApp PROPERTY CXX_SCAN_FOR_MODULES ON)
 | onchain.transport | onchain::transport | OnchainBaseSdk::Transport |
 | onchain.transport.http | onchain::transport::http | OnchainBaseSdk::Http |
 | onchain.identity.basenames | onchain::identity::basenames | OnchainBaseSdk::Basenames |
+| onchain.identity.basenames.ensip15 | onchain::identity::basenames::ensip15 | OnchainBaseSdk::BasenamesEnsip15 |
 | onchain.identity.basenames.resolver | onchain::identity::basenames::resolver | OnchainBaseSdk::BasenamesResolver |
 | onchain.identity.basenames.resolver.rpc | onchain::identity::basenames::resolver::rpc | OnchainBaseSdk::BasenamesResolverRpc |
 | onchain.identity.siwe | onchain::identity::siwe | OnchainBaseSdk::Siwe |
@@ -316,6 +317,23 @@ With the optional RPC profile, request `SiweAccountRpc`, import `onchain.identit
 ### Basenames local namehash
 
 Request `Basenames`, import `onchain.identity.basenames` and link `OnchainBaseSdk::Basenames`. `basenames::nameHash(name, provider)` derives ENS namehash over canonical lowercase ASCII alphanumeric labels separated by dots; empty input is the root. SDK-local bounds: 255 bytes overall and 63 per label. Reject other characters, empty labels and excess length before provider dispatch. `basenames::reverseNode(account, chainId, provider)` derives chain-specific reverse nodes for Base 8453 or Base Sepolia 84532; unsupported chains fail. Caller selects KeccakProvider; no concrete provider loads by default. Errors propagate using Crypto's typed error vocabulary. This restricted subset does not normalize names, implement full ENSIP-15, perform RPC, verify registration or establish identity. See ADR-0107.
+
+### Native ENSIP-15 normalization
+
+Request `BasenamesEnsip15`, import `onchain.identity.basenames.ensip15`, and construct
+`basenames::ensip15::NativeEnsNormalizer`. This project-owned C++26 implementation
+uses compiled immutable ENS reference v1.11.1 / Unicode 17.0.0 tables and no
+external normalization library, language runtime, or network call. It implements
+the existing NameNormalizer contract with the 255-byte input/output and
+63-byte output-label policy; root, invalid input and size failures remain
+distinct. Pass it explicitly to the existing namehash and resolver UTF-8
+contracts. No implicit normalization of signed or hashed bytes.
+
+The distinct `normalizeRawEns` reference-profile operation and
+`normalizeCanonical` Unicode NFC/NFD operation accept up to 128 KiB input/output
+for conformance; they do not substitute for the bounded resolver profile.
+Results own UTF-8, immutable tables are shared safely, and allocation exceptions
+may propagate. No registration, display-safety or identity proof. See ADR-0197.
 
 ### Basenames native read-only call preparation
 

@@ -222,3 +222,15 @@ Earn owns passive unsigned envelope inspection, separate from transport and tran
 The existing HTTPS owner also accepts a single bounded HTTP/1.1 chunked response coding; dechunked body and initial field observations remain separate from trailers and wire serialization. See ADR-0138.
 
 The Verify owner separates passive Onchain response inspection from the existing social verification token lifecycle (ADR-0140). ADR-0163 adds restricted Base Sepolia EOA request validation and passive JSON preparation using explicit consumer identity, exact signed-resource validation, account evidence and atomic challenge consumption. ADR-0164 adds explicit candidate SignerRegistry view-call preparation and block/call/reply correlation, consuming existing ABI and Contract owners; caller authenticates registry deployment, consumer policy and provider evidence. ADR-0165 adds the opt-in VerifyRpc component, a caller-driven four-request registry read session with exact network, EIP-1898 block-hash call, unchanged latest header/time and fresh response validation. ADR-0166 additionally supports caller-driven current head acquisition (finalized/safe/latest, six reads in total) without requiring externally assembled head evidence. No onchain authorization, signing, credential dispatch or write execution boundary is added.
+
+## Native ENSIP-15 (ADR-0197)
+
+`onchain.identity.basenames.ensip15` owns the native Unicode/ENS normalization
+algorithm and immutable compiled reference tables. It depends inward on the
+existing Basenames and Crypto contracts; the lightweight ASCII/namehash and
+resolver components do not depend on it. Applications select its bounded
+`NativeEnsNormalizer` explicitly. The installed static component links no
+foreign normalization provider. Raw and canonical Unicode qualification
+operations use a separately documented 128 KiB cap; the resolver profile
+remains unchanged. Table generation is deterministic developer tooling, not
+part of the build or runtime. Reference data license is installed separately.

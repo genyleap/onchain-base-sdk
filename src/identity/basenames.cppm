@@ -82,7 +82,8 @@ public:
  * maximumNameSize bytes. Output must be nonempty with nonempty dot-separated
  * labels within the existing byte limits. Reject malformed provider output.
  * Provider semantics, resource use and exceptions remain its responsibility.
- * No built-in ENSIP-15 implementation, registration or display-safety claim.
+ * A separate BasenamesEnsip15 component supplies native normalization.
+ * This wrapper itself does not establish registration or display safety.
  */
 [[nodiscard]] auto normalizeUtf8Name(std::string_view name, const NameNormalizer& normalizer)
     -> std::expected<std::string, crypto::Error>;

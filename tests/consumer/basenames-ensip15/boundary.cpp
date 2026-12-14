@@ -1,58 +1,42 @@
-#include <array>
-#include <cstddef>
 #include <expected>
 #include <string>
 #include <string_view>
-#include <utility>
 
 import onchain.crypto;
 import onchain.identity.basenames;
-import onchain.identity.basenames.ensip15.candidate;
-
-namespace onchain::test::ensip15 {
-
-auto callCount() noexcept -> std::size_t;
-
-auto outstanding() noexcept -> std::size_t;
-
-}
+import onchain.identity.basenames.ensip15;
 
 int main()
 {
     namespace names = onchain::identity::basenames;
-    namespace fixture = onchain::test::ensip15;
     using onchain::crypto::Error;
-
-    const names::ZigEnsNormalizer normalizer;
-    if (normalizer.normalize("") != std::expected<std::string, Error>{std::string{}} ||
-        normalizer.normalize(std::string_view{"a\0b", 3}) || normalizer.normalize("\xc0\x80") ||
-        normalizer.normalize(std::string(256, 'a')) || fixture::callCount() != 0) {
+    const names::ensip15::NativeEnsNormalizer normalizer;
+    const auto root = normalizer.normalize("");
+    const auto ascii = normalizer.normalize("EXAMPLE.BASE.ETH");
+    const auto accent = normalizer.normalize("e\xcc\x81");
+    const auto emoji = normalizer.normalize("\xe2\x9d\xa4\xef\xb8\x8f");
+    if (!root || !root->empty() || !ascii || *ascii != "example.base.eth" || !accent ||
+        *accent != "\xc3\xa9" || !emoji || *emoji != "\xe2\x9d\xa4") {
         return 1;
     }
-    const std::string source{"Nick.ETH-extra"};
-    const auto normalized = normalizer.normalize(std::string_view{source}.substr(0, 8));
-    if (!normalized || *normalized != "nick.eth" || fixture::outstanding() != 0 ||
-        fixture::callCount() != 1) {
-        return 2;
-    }
-    const auto throughSdk = names::normalizeUtf8Name("Nick.ETH", normalizer);
-    if (!throughSdk || *throughSdk != "nick.eth" || fixture::callCount() != 2) {
-        return 3;
-    }
-    const std::array cases{
-        std::pair{"mixed", Error::InvalidInput},
-        std::pair{"oom", Error::ProviderFailure},
-        std::pair{"unknown", Error::ProviderFailure},
-        std::pair{"oversize", Error::SizeLimit},
-        std::pair{"badutf8", Error::ProviderFailure},
-        std::pair{"longlabel", Error::SizeLimit},
-        std::pair{"null", Error::ProviderFailure},
-        std::pair{"empty", Error::ProviderFailure}};
-    for (const auto& [input, expected] : cases) {
-        const auto result = normalizer.normalize(input);
-        if (result || result.error() != expected || fixture::outstanding() != 0) {
-            return 4;
+    for (const auto invalid :
+         {std::string_view{"\xc0\x80"},
+          std::string_view{"\xed\xa0\x80"},
+          std::string_view{"\xf4\x90\x80\x80"},
+          std::string_view{"a\0b", 3},
+          std::string_view{"a..b"},
+          std::string_view{"a_b"},
+          std::string_view{"xn--abc"}}) {
+        const auto result = normalizer.normalize(invalid);
+        if (result || result.error() != Error::InvalidInput) {
+            return 2;
         }
     }
-    return fixture::callCount() == 10 && *normalized == "nick.eth" ? 0 : 5;
+    for (const auto& oversized : {std::string(64, 'a'), std::string(256, 'a')}) {
+        const auto result = normalizer.normalize(oversized);
+        if (result || result.error() != Error::SizeLimit) {
+            return 3;
+        }
+    }
+    return 0;
 }
