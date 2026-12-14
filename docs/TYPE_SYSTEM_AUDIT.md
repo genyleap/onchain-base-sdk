@@ -35,7 +35,7 @@ were not included in code-level inspection.
 | `src/core/core.cpp[m]` | `UInt256` retains 32-byte exact big-endian storage and checked add/subtract, bounded canonical hexadecimal/decimal conversions. `Address` (20 bytes) and `Hash256` (32 bytes) correctly model distinct wire domains. **Preserved.** | FEAT-034/035/037/038 | No change. |
 | RLP and ABI encoding | `std::size_t` is appropriate for in-process extents; lengths, offsets and words are explicitly encoded in network representation with resource ceilings and canonical checks. **Preserved.** | FEAT-035/037/038 | No wire/layout change. |
 | Event checkpoints and journal | Checkpoint integer widths are explicitly serialized and bounded (64 retained blocks, at most 1024 logs/block). Journal records use bounded fixed-size buffers; Windows UTF-8 path length is checked before conversion to `int`. **Preserved**, pending native Windows testing. | FEAT-035/037/038 | No persistence change. |
-| Base fee and payment domains | Gas, scalar and fee amounts retain typed fixed-width inputs or `UInt256`; exact payment amounts and supply conversion use checked decimal/integer arithmetic rather than binary floating point. **Preserved.** | FEAT-034/036/037 | No API or payment change. |
+| Base fee and payment domains | Gas, scalar and fee amounts retain typed fixed-width inputs or `UInt256`; exact payment amounts and supply conversion use checked decimal/integer arithmetic rather than binary floating point. Follow-up inspection of `src/payment/` confirmed the timeout conversion is bounded by a `uint32_t` policy field, JSON version conversions are checked against the target maximum, and digest byte extraction masks to eight bits. **Preserved.** | FEAT-034/036/037 | No API or payment change. |
 | JSON parsing | The external parser's `on_double(double, ...)` callback discards the converted `double` and preserves the original numeric lexeme. Changing the callback type would break the provider interface. **Preserved.** | FEAT-036/038 | External ABI/interface retained. |
 | SIMD and compact floating storage | No demonstrated numeric throughput bottleneck or accuracy-preserving baseline warrants a representation or SIMD rewrite. **Deferred**, not presumed faster. | FEAT-036/039, PERF-002/003 | No new feature or dependency. |
 
@@ -50,9 +50,12 @@ The existing operator fee division uses a remainder below 1,000,000, so the
 ## Native numeric capability probes
 
 Isolated CMake C++26 `CheckCXXSourceCompiles` compile/link probes,
-stored outside version-controlled source under
+initially stored outside version-controlled source under
 `build/type-audit-probe/`, ran with CMake 4.5.1 and Ninja on the
-current Linux x86-64 server. Each alias probe checks the corresponding
+current Linux x86-64 server. The reproducible standalone fixture now lives
+at `tests/fixtures/numeric-capabilities/CMakeLists.txt`; it is not part of
+the normal SDK build. The SIMD probe was corrected from `std::simd<int>`
+to the current `std::simd::vec<int>` API and rerun with a fresh cache. Each alias probe checks the corresponding
 implementation macro, `numeric_limits`, construction and linking.
 
 | API / feature | Clang 23.1.6 environment | GCC 16.2.0 environment |
@@ -67,7 +70,7 @@ implementation macro, `numeric_limits`, construction and linking.
 | Global `ckd_add` (feature-gated) | Unavailable | Native compile/link PASS |
 | `std::add_sat` (legacy spelling) | Native compile/link PASS | Unavailable |
 | `std::saturating_add` (new spelling) | Unavailable | Native compile/link PASS |
-| `std::simd<int>` in `<simd>` (feature-gated) | Unavailable | Unavailable |
+| `std::simd::vec<int>` in `<simd>` (feature-gated) | Unavailable | Unavailable |
 
 These are **native compile/link capability** results in the tested
 compiler/library environments, not runtime mathematical accuracy,
@@ -76,6 +79,37 @@ cross-platform availability. No compatibility layer, new dependency,
 optional feature requirement, standard downgrade or unsupported C++29
 API was introduced. There is no tested fallback for the optional
 extended-float/SIMD features because the SDK does not require them.
+
+## Follow-up runtime checks (2026-12-14)
+
+Fresh standalone configure commands (CMake 4.5.1, Ninja, C++26, Linux x86-64):
+```sh
+cmake -S tests/fixtures/numeric-capabilities -B build/numeric-capabilities-clang -G Ninja -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23
+cmake -S tests/fixtures/numeric-capabilities -B build/numeric-capabilities-gcc -G Ninja -DCMAKE_CXX_COMPILER=/opt/gcc-16.2.0/bin/g++
+```
+
+Both configure/generate processes exited 0; their capability probes compile,
+link and, for the selected arithmetic families, execute standalone C++
+programs during configuration. Both compiler environments implicitly link
+libstdc++; exact runtime library revision correspondence is not asserted.
+
+| Runtime family | Clang 23.1.6 | GCC 16.2.0 |
+| --- | --- | --- |
+| Global checked add/subtract/multiply, six valid/overflow cases | Not available | PASS |
+| Legacy saturation add/subtract/multiply/divide/cast, five boundary cases | PASS | Not available |
+| Renamed saturation add/subtract/multiply/divide/cast, five boundary cases | Not available | PASS |
+
+Sessions: Clang `dc90fd9f-a004-46d6-ba6e-17be6c7c74c4` (8.9 s);
+GCC `ba2efcac-82a0-4f4d-89f2-a36820867ad0` (27.8 s).
+The corrected SIMD probe fails on both; GCC fails the required
+`__cpp_lib_simd >= 202411L` gate, not a demonstrated absence of every
+experimental SIMD API. No SDK fallback is needed for an unused feature.
+Runtime checks are explicitly skipped when cross-compiling. Use a fresh
+build directory for each toolchain/flag change. This is a standalone
+capability fixture, not an SDK regression or release test; no SDK build
+or SDK CTest was needed for this test-only increment. The pinned authority's
+`ctest --test-dir build/data-modeling-check -R '^knowledge_contract$' --output-on-failure --no-tests=error`
+passed 1/1 (exit 0).
 
 ## Changed-file verification
 
