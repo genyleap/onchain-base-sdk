@@ -548,6 +548,64 @@ int earnings()
                : 29;
 }
 
+int claimDateProjection()
+{
+    auto queued = policy();
+    queued.provider = earn::Provider::Upshift;
+    const auto seconds = [](std::string_view value) {
+        return onchain::core::UInt256::fromDecimal(value).value();
+    };
+
+    struct Case final {
+        std::uint64_t mined;
+        std::string_view lag;
+        std::string_view expected;
+        std::optional<std::string_view> estimate;
+        earn::ValueComparison comparison;
+    };
+
+    constexpr std::array cases{
+        Case{0, "0", "1970-01-01", {}, earn::ValueComparison::Unavailable},
+        Case{1709164799, "1", "2024-02-29", "2024-02-28", earn::ValueComparison::Different},
+        Case{1708992000, "259200", "2024-03-01", "2024-03-01", earn::ValueComparison::Equal},
+        Case{1735689599, "1", "2025-01-01", {}, earn::ValueComparison::Unavailable},
+        Case{253402300798, "1", "9999-12-31", "9999-12-31", earn::ValueComparison::Equal}};
+    for (const auto& item : cases) {
+        const auto result =
+            earn::projectQueuedClaimDate(queued, item.mined, seconds(item.lag), item.estimate);
+        if (!result || result->candidateDate != item.expected ||
+            result->estimate != item.comparison) {
+            return 61;
+        }
+    }
+    const auto rejected = [&](std::uint64_t mined,
+                              std::string_view lag,
+                              std::optional<std::string_view> estimate,
+                              earn::ClaimDateError error) {
+        const auto result = earn::projectQueuedClaimDate(queued, mined, seconds(lag), estimate);
+        return !result && result.error() == error;
+    };
+    if (!rejected(253402300800, "0", {}, earn::ClaimDateError::TimeOutOfRange) ||
+        !rejected(253402300799, "1", {}, earn::ClaimDateError::TimeOutOfRange) ||
+        !rejected(0, "253402300800", {}, earn::ClaimDateError::TimeOutOfRange) ||
+        !rejected(
+            0,
+            "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+            {},
+            earn::ClaimDateError::TimeOutOfRange) ||
+        !rejected(0, "0", "2025-02-29", earn::ClaimDateError::InvalidEstimate) ||
+        !rejected(0, "0", "", earn::ClaimDateError::InvalidEstimate)) {
+        return 62;
+    }
+    const auto morpho = earn::projectQueuedClaimDate(policy(), 0, seconds("0"));
+    queued.id = "invalid";
+    const auto invalid = earn::projectQueuedClaimDate(queued, 0, seconds("0"));
+    return !morpho && morpho.error() == earn::ClaimDateError::InvalidPolicy && !invalid &&
+                   invalid.error() == earn::ClaimDateError::InvalidPolicy
+               ? 0
+               : 63;
+}
+
 int redemption()
 {
     constexpr std::string_view raw{
@@ -999,6 +1057,9 @@ int run(std::string_view scenario)
     }
     if (scenario == "request-plan") {
         return requestPlan();
+    }
+    if (scenario == "claim-date-projection") {
+        return claimDateProjection();
     }
     if (scenario == "redemption") {
         return redemption();

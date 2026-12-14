@@ -4,6 +4,7 @@ module;
 #include <array>
 #include <charconv>
 #include <chrono>
+#include <format>
 #include <type_traits>
 #include <utility>
 #include <cstddef>
@@ -983,6 +984,51 @@ auto decodeVaultObservation(std::uint16_t status, std::string_view body, const V
     }
     result.incentives = *incentives;
     return result;
+}
+
+auto projectQueuedClaimDate(
+    const VaultPolicy& vault,
+    std::uint64_t minedUnixSeconds,
+    const core::UInt256& lagSeconds,
+    std::optional<std::string_view> estimatedDate)
+    -> std::expected<ClaimDateProjection, ClaimDateError>
+{
+    if (!validVaultPolicy(vault) || vault.provider != Provider::Upshift) {
+        return std::unexpected{ClaimDateError::InvalidPolicy};
+    }
+    if (estimatedDate &&
+        (estimatedDate->size() != 10 || !utcSecond(std::string{*estimatedDate} + "T00:00:00Z"))) {
+        return std::unexpected{ClaimDateError::InvalidEstimate};
+    }
+
+    // 9999-12-31T23:59:59Z. Bound the full integer before any conversion.
+    constexpr std::uint64_t maximumUnixSeconds{253402300799};
+    if (minedUnixSeconds > maximumUnixSeconds) {
+        return std::unexpected{ClaimDateError::TimeOutOfRange};
+    }
+    const auto remaining = maximumUnixSeconds - minedUnixSeconds;
+    const auto bytes = lagSeconds.bytes();
+    std::uint64_t lag{};
+    for (const auto byte : bytes) {
+        if (byte > remaining || lag > (remaining - byte) / 256) {
+            return std::unexpected{ClaimDateError::TimeOutOfRange};
+        }
+        lag = lag * 256 + byte;
+    }
+
+    namespace time = std::chrono;
+    const auto instant =
+        time::sys_seconds{time::seconds{static_cast<time::seconds::rep>(minedUnixSeconds + lag)}};
+    const time::year_month_day date{time::floor<time::days>(instant)};
+    auto candidate = std::format(
+        "{:04}-{:02}-{:02}",
+        static_cast<int>(date.year()),
+        static_cast<unsigned>(date.month()),
+        static_cast<unsigned>(date.day()));
+    const auto comparison = !estimatedDate                ? ValueComparison::Unavailable
+                            : *estimatedDate == candidate ? ValueComparison::Equal
+                                                          : ValueComparison::Different;
+    return ClaimDateProjection{std::move(candidate), comparison};
 }
 
 auto decodeRedemption(std::uint16_t status, std::string_view body, const RedemptionPolicy& policy)

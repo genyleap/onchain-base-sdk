@@ -431,6 +431,35 @@ struct Redemption final {
     std::string_view body,
     const RedemptionPolicy& policy) -> std::expected<Redemption, Failure>;
 
+enum class ClaimDateError {
+    InvalidPolicy,
+    TimeOutOfRange,
+    InvalidEstimate
+};
+
+/** @brief Calendar projection, not an observed queue record or claim authorization. */
+struct ClaimDateProjection final {
+    std::string candidateDate;
+    ValueComparison estimate;
+};
+
+/**
+ * @brief Project the UTC date of a caller-supplied mined timestamp plus queue lag.
+ * @note Upshift only. Both inputs must be independently established by the caller;
+ * the full uint256 lag is checked before narrowing. Restrict the sum to the UTC
+ * calendar range 1970-01-01 through 9999-12-31, with no leap seconds.
+ * Compare an optional service estimate without treating absence as agreement.
+ * This is calendar arithmetic, not proof of the receipt, event, queue key,
+ * maturity, actual contract rounding or claimability. Confirm the actual queue
+ * record separately. No I/O or financial action. Output owns the date.
+ */
+[[nodiscard]] auto projectQueuedClaimDate(
+    const VaultPolicy& vault,
+    std::uint64_t minedUnixSeconds,
+    const core::UInt256& lagSeconds,
+    std::optional<std::string_view> estimatedDate = {})
+    -> std::expected<ClaimDateProjection, ClaimDateError>;
+
 /** @brief Reported incentive status; count only, not campaign eligibility. */
 struct IncentiveStatus final {
     bool available;
