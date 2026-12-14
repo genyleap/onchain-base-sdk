@@ -937,17 +937,18 @@ auto hookObservationEqual(const HookObservation& a, const HookObservation& b) no
 }
 
 auto checkHookTerms(const HookSwapTerms& terms, const HookObservation& observed,
-    std::uint64_t now) -> std::expected<void, HookFailure>
+    std::uint64_t now, bool allowHookless = false) -> std::expected<void, HookFailure>
 {
     const auto input = terms.zeroForOne ? terms.pool.currency0 : terms.pool.currency1;
-    if (!beforeSwapHookPool(terms.pool) || input == zeroAddress ||
+    const bool hookless = allowHookless && validPool(terms.pool);
+    if ((!hookless && !beforeSwapHookPool(terms.pool)) || input == zeroAddress ||
         !validIdentity(terms.router, terms.caller) || !validIdentity(terms.manager, terms.manager.address) ||
         terms.router.chainId != terms.manager.chainId || terms.router.address == terms.manager.address ||
         terms.router.address == terms.pool.hooks || terms.manager.address == terms.pool.hooks ||
         terms.caller == terms.pool.hooks ||
         !hookTargetEqual(terms.router, observed.router) ||
         !hookTargetEqual(terms.manager, observed.manager) || observed.poolId == emptyHash ||
-        observed.blockHash == emptyHash || terms.expectedHookCodeHash == emptyHash ||
+        observed.blockHash == emptyHash || (hookless != (terms.expectedHookCodeHash == emptyHash)) ||
         terms.expectedHookCodeHash != observed.hookCodeHash || !validSlot(observed.slot)) {
         return std::unexpected{HookFailure{HookError::InvalidObservation}};
     }
@@ -1065,7 +1066,7 @@ struct RoutePath final {
 };
 
 auto routePath(std::span<const PoolKey> pools, const core::Address& input,
-    uniswap_v3::Direction direction) -> std::expected<RoutePath, Error>
+    uniswap_v3::Direction direction, bool reviewedHooks = false) -> std::expected<RoutePath, Error>
 {
     if (pools.empty() || pools.size() > maximumHops ||
         (direction != uniswap_v3::Direction::ExactInput &&
@@ -1081,7 +1082,8 @@ auto routePath(std::span<const PoolKey> pools, const core::Address& input,
     for (std::size_t i = 0; i < pools.size(); ++i) {
         const auto& pool = pools[i];
         const auto current = currencies[i];
-        if (!validPool(pool) || (current != pool.currency0 && current != pool.currency1)) {
+        if ((!validPool(pool) && !(reviewedHooks && beforeSwapHookPool(pool))) ||
+            (current != pool.currency0 && current != pool.currency1)) {
             return std::unexpected{Error::InvalidPath};
         }
         const auto next = current == pool.currency0 ? pool.currency1 : pool.currency0;
@@ -1114,7 +1116,8 @@ namespace {
 
 auto swapPathPlan(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
     uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline, bool nativeFunding) -> PreparedCall
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline, bool nativeFunding,
+    bool reviewedHooks = false) -> PreparedCall
 {
     if (!validIdentity(router, router.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1129,7 +1132,7 @@ auto swapPathPlan(Target router, std::span<const PoolKey> pools, const core::Add
         minimumHopPricesX36.size() != pools.size())) {
         return std::unexpected{Failure{Error::InvalidPath}};
     }
-    auto route = routePath(pools, currencyIn, direction);
+    auto route = routePath(pools, currencyIn, direction, reviewedHooks);
     if (!route) {
         return std::unexpected{Failure{route.error()}};
     }
@@ -1165,6 +1168,125 @@ auto nativeResult(PreparedCall call, uniswap_v3::Direction direction,
         direction == uniswap_v3::Direction::ExactOutput ? limit : amount};
 }
 
+}
+
+namespace {
+
+auto checkHookPath(const HookPathTerms& terms, std::span<const HookObservation> observed,
+    std::uint64_t now) -> std::expected<void, HookFailure>
+{
+    if (terms.hops.size() < 2 || terms.hops.size() > maximumHops ||
+        observed.size() != terms.hops.size() || terms.currencyIn == zeroAddress) {
+        return std::unexpected{HookFailure{Failure{Error::InvalidPath}}};
+    }
+    const auto& block = observed.front();
+    std::array currencies{zeroAddress, zeroAddress, zeroAddress, zeroAddress, zeroAddress};
+    static_assert(currencies.size() == maximumHops + 1);
+    currencies[0] = terms.currencyIn;
+    bool hasHook = false;
+    for (std::size_t i = 0; i < terms.hops.size(); ++i) {
+        const auto& hop = terms.hops[i];
+        const auto& observation = observed[i];
+        const auto input = currencies[i];
+        if (hop.pool.currency0 == zeroAddress ||
+            (input != hop.pool.currency0 && input != hop.pool.currency1) ||
+            observation.blockHash != block.blockHash ||
+            observation.blockNumber != block.blockNumber ||
+            observation.blockUnixSeconds != block.blockUnixSeconds) {
+            return std::unexpected{HookFailure{HookError::InvalidObservation}};
+        }
+        const bool zeroForOne = input == hop.pool.currency0;
+        const auto next = zeroForOne ? hop.pool.currency1 : hop.pool.currency0;
+        const auto prior = std::span{currencies}.first(i + 1);
+        if (std::ranges::find(prior, next) != prior.end()) {
+            return std::unexpected{HookFailure{Failure{Error::InvalidPath}}};
+        }
+        currencies[i + 1] = next;
+        for (const auto& previous : std::span{terms.hops}.first(i)) {
+            if (previous.pool.hooks == hop.pool.hooks &&
+                previous.expectedHookCodeHash != hop.expectedHookCodeHash) {
+                return std::unexpected{HookFailure{HookError::InvalidObservation}};
+            }
+        }
+        const HookSwapTerms single{terms.router, terms.manager, hop.pool, terms.caller,
+            hop.expectedHookCodeHash, zeroForOne, terms.direction, terms.amount, terms.limit,
+            hop.minimumHopPriceX36, hop.maximumObservedLpFee, terms.expiresSeconds};
+        const auto checked = checkHookTerms(single, observation, now, true);
+        if (!checked) {
+            return std::unexpected{checked.error()};
+        }
+        hasHook = hasHook || beforeSwapHookPool(hop.pool);
+    }
+    if (!hasHook) {
+        return std::unexpected{HookFailure{Failure{Error::InvalidPath}}};
+    }
+    return {};
+}
+
+}
+
+HookPathReview::HookPathReview(HookPathTerms terms, std::vector<HookObservation> observed,
+    std::uint64_t reviewedAt) noexcept
+    : m_terms{std::move(terms)}, m_observed{std::move(observed)}, m_reviewedAt{reviewedAt}
+{
+}
+
+auto HookPathReview::capture(const HookPathTerms& terms,
+    std::span<const HookObservation> observed, std::uint64_t now,
+    const crypto::KeccakProvider& provider) -> std::expected<HookPathReview, HookFailure>
+{
+    if (terms.hops.size() < 2 || terms.hops.size() > maximumHops ||
+        observed.size() != terms.hops.size()) {
+        return std::unexpected{HookFailure{Failure{Error::InvalidPath}}};
+    }
+    auto intent = terms;
+    std::vector<HookObservation> observations{observed.begin(), observed.end()};
+    const auto checked = checkHookPath(intent, observations, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    for (std::size_t i = 0; i < intent.hops.size(); ++i) {
+        const auto id = poolId(intent.hops[i].pool, provider);
+        if (!id) {
+            return std::unexpected{HookFailure{id.error()}};
+        }
+        if (*id != observations[i].poolId) {
+            return std::unexpected{HookFailure{HookError::InvalidObservation}};
+        }
+    }
+    return HookPathReview{std::move(intent), std::move(observations), now};
+}
+
+auto HookPathReview::terms() const -> HookPathTerms { return m_terms; }
+auto HookPathReview::observations() const -> std::vector<HookObservation> { return m_observed; }
+
+auto HookPathReview::prepare(std::span<const HookObservation> current,
+    std::uint64_t now, HookDecision decision) const -> std::expected<HookPathCall, HookFailure>
+{
+    if (decision != HookDecision::Approve) {
+        return std::unexpected{HookFailure{HookError::NotApproved}};
+    }
+    if (now < m_reviewedAt || !std::ranges::equal(m_observed, current, hookObservationEqual)) {
+        return std::unexpected{HookFailure{HookError::ObservationChanged}};
+    }
+    const auto checked = checkHookPath(m_terms, current, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    std::vector<PoolKey> pools;
+    std::vector<core::UInt256> prices;
+    pools.reserve(m_terms.hops.size());
+    prices.reserve(m_terms.hops.size());
+    for (const auto& hop : m_terms.hops) {
+        pools.push_back(hop.pool);
+        prices.push_back(hop.minimumHopPriceX36);
+    }
+    auto call = swapPathPlan(m_terms.router, pools, m_terms.currencyIn, m_terms.direction,
+        m_terms.amount, m_terms.limit, prices, {now, m_terms.expiresSeconds}, false, true);
+    if (!call) {
+        return std::unexpected{HookFailure{call.error()}};
+    }
+    return HookPathCall{std::move(*call), m_terms.caller};
 }
 
 auto swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,

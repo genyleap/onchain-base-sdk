@@ -315,6 +315,67 @@ private:
  */
 inline constexpr std::size_t maximumHops{4};
 
+/** @brief Per-hop reviewed cached fee, minimum price and expected hook code.
+ * @note Hookless hops require a zero code hash. Hooked hops require a nonzero
+ * code hash and the narrow beforeSwap-only permission profile.
+ */
+struct HookPathHop final {
+    PoolKey pool;
+    core::Hash256 expectedHookCodeHash;
+    core::UInt256 minimumHopPriceX36;
+    std::uint32_t maximumObservedLpFee;
+};
+
+/** @brief Forward route of two to four distinct ERC20 currency hops. */
+struct HookPathTerms final {
+    Target router;
+    Target manager;
+    core::Address caller;
+    core::Address currencyIn;
+    uniswap_v3::Direction direction;
+    core::UInt256 amount;
+    core::UInt256 limit;
+    std::uint64_t expiresSeconds;
+    std::vector<HookPathHop> hops;
+};
+
+/** @brief Passive zero-value route with an explicit required transaction sender. */
+struct HookPathCall final {
+    contract::Call call;
+    core::Address requiredSender;
+};
+
+/** @brief Immutable reviewed path, including at least one beforeSwap-only hook.
+ * @note All observations must describe the same authenticated block, router
+ * and manager in forward route order. Empty hookData, no native funding or
+ * returned-delta permissions. Cached fee limits are not execution-time caps.
+ * Caller independently qualifies each hook, dependencies, deployment,
+ * observation and actual sender; this is not a behavior proof.
+ */
+class HookPathReview final {
+public:
+    [[nodiscard]] static auto capture(const HookPathTerms& terms,
+        std::span<const HookObservation> observed, std::uint64_t now,
+        const crypto::KeccakProvider& provider) -> std::expected<HookPathReview, HookFailure>;
+
+    HookPathReview(const HookPathReview&) = default;
+    auto operator=(const HookPathReview&) -> HookPathReview& = delete;
+
+    [[nodiscard]] auto terms() const -> HookPathTerms;
+    [[nodiscard]] auto observations() const -> std::vector<HookObservation>;
+
+    [[nodiscard]] auto prepare(std::span<const HookObservation> current,
+        std::uint64_t now, HookDecision decision) const -> std::expected<HookPathCall, HookFailure>;
+
+private:
+    HookPathReview(HookPathTerms terms, std::vector<HookObservation> observed,
+        std::uint64_t reviewedAt) noexcept;
+
+    HookPathTerms m_terms;
+    std::vector<HookObservation> m_observed;
+    std::uint64_t m_reviewedAt;
+};
+
 [[nodiscard]] auto swapPath(Target router, std::span<const PoolKey> pools,
     const core::Address& currencyIn, uniswap_v3::Direction direction,
     const core::UInt256& amount, const core::UInt256& limit,

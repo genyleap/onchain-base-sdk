@@ -1490,3 +1490,21 @@ delegated transfer and broader hooks, isolated reference execution,
 block-bound economic approval, deployment/funding-domain and
 production security qualification. E01–E04 gates unchanged.
 Policy lock unchanged; complete authority reread not established.
+
+
+## 2026-12-14 — E05 reviewed V4 hook paths
+
+Execution Level: HIGH. Base e0ab085ad253b6a32e2e5949a7ad2d56c3636de4.
+ADR-0218 adds immutable mixed hookless/beforeSwap-only 2–4-hop ERC20
+route review, per-hop price/cached fee limits, exact same-block pool
+and code identity observations, explicit approval and required sender.
+Release 18/18, installed ordinary 17/17 and installed crypto 1/1;
+lexical and observed architecture PASS. Two-hop exact input/output
+fixture; no actual hook execution. All owned sessions exited 0.
+No new dependency, hosted CI or financial dispatch. Sanitizer not rerun.
+Baseline 12/12, extensions 0/5 accepted. E05 remaining: qualified
+delegated transfer, broader hook permissions/payloads and runtime
+qualification, block-bound economic approval, isolated reference execution,
+deployment/funding-domain qualification. E01–E04 gates unchanged.
+Disk ~1.6 GiB free; policy lock unchanged, complete authority reread
+not established for this increment.

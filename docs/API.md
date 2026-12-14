@@ -853,3 +853,17 @@ same captured terms. All existing direct-owner, nonce, deadline,
 amount and approval checks remain. Permit2 does not itself enforce
 the equality of witness fields and transferDetails; the actual owner
 must authorize the transaction. Delegated execution is not qualified.
+
+### Reviewed V4 hook paths (ADR-0218)
+
+`HookPathReview` captures two to four ordered ERC20 hops, at least one
+with the restricted beforeSwap-only permission profile. Each hop owns
+its pool key, expected hook code hash, nonzero minimum price and
+cached LP fee ceiling. Observations must match the exact pool ids
+and a common block/router/manager. `prepare` requires unchanged
+ordered observations, fresh time and explicit approval; it returns
+`HookPathCall` with required sender and passive zero-value calldata.
+Static hookless hops may participate. A fee ceiling on an observation
+does not cap dynamic execution-time fees. Ordinary swap/quote APIs
+remain hookless. Caller independently qualifies hook behavior and
+dependencies and authorizes the exact execution.

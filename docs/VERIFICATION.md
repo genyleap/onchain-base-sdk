@@ -2290,3 +2290,32 @@ sanitizer/complete default or cross-platform run, hosted CI,
 financial dispatch or full policy audit. The pinned policy revision
 was inspected; complete routed policy reread not established.
 E05 remains open.
+
+
+## 2026-12-14 — E05 reviewed V4 hook paths (ADR-0218)
+
+Base e0ab085ad253b6a32e2e5949a7ad2d56c3636de4. V3 affected public API
+and installed-consumer verification. HookPathReview owns a 2–4-hop
+ERC20 path and per-hop same-block observations. Independent host Keccak
+oracle verified the second synthetic pool id; the fixture checks both
+canonical pool preimages and exact mixed two-hop input/output calldata.
+Tests exercise changed/reordered evidence, cached fee bound, price bound,
+cycle rejection, immutable capture, expiry and explicit decision; ordinary
+hookless path restrictions remain. No three/four-hop execution evidence.
+- Release configure/generate, build 20/20, CTest 18/18 (0.13s), including
+  actual-provider Permit2 regression; session eff22ad4-9550-4e9c-96b4-688ca0bf7460 exit 0.
+  cmake -S . -B build/p11-current-linux-full;
+  cmake --build build/p11-current-linux-full --target onchain_defi_tests onchain_defi_crypto_tests --parallel 1;
+  ctest --test-dir build/p11-current-linux-full -R '^defi[.]' --output-on-failure --no-tests=error.
+- Installed ordinary configure/generate and build 12/12, CTest 17/17
+  (0.10s); installed crypto configure/generate and build 13/13, CTest
+  1/1 (0.01s). Combined session 0fd6bdda-c344-49be-8401-94bd5a8e9314 exit 0.
+  Reinstalled full prefix, configured tests/consumer in
+  build/p11-full-consumer-ordinary, built onchain_defi_consumer and
+  ran installed.defi.*; rebuilt onchain_defi_crypto_consumer in
+  build/p11-full-consumer-defi-crypto and ran installed.defi.crypto.*.
+- Lexical/observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, financial dispatch or actual hook execution.
+Cached fee ceilings do not constrain execution-time overrides. No new
+sanitizer run, complete policy reread/audit or deployment qualification.
+E05 remains open.

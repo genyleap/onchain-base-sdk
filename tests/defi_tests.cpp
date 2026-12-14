@@ -2047,6 +2047,157 @@ auto signatureTransferBatchWitness() -> int
         ? 0 : 132;
 }
 
+class HookPathHashFixture final : public onchain::crypto::KeccakProvider {
+public:
+    auto digest(std::span<const std::byte> bytes) const
+        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    {
+        std::vector<std::uint8_t> key(160);
+        addressWord(key, 0, 1);
+        addressWord(key, 32, 2);
+        word(key, 64, defi::uniswap_v4::dynamicFeeFlag);
+        word(key, 96, 60);
+        word(key, 128, 128);
+        if (std::ranges::equal(bytes, std::as_bytes(std::span{key}))) {
+            return core::Hash256::fromHex(
+                "0xd57d6027b8dcb9ef6f4840a5af958a9994bf9ec1fd525a4b5fe8ba4b4d2778b0").value();
+        }
+        key.assign(160, 0);
+        addressWord(key, 0, 2);
+        addressWord(key, 32, 3);
+        word(key, 64, 500);
+        word(key, 96, 10);
+        if (std::ranges::equal(bytes, std::as_bytes(std::span{key}))) {
+            return core::Hash256::fromHex(
+                "0xaff61504c684166e13d82c0b5a36e05d33d12f0f878d11a049de34164c42cdfe").value();
+        }
+        return std::unexpected{onchain::crypto::Error::InvalidInput};
+    }
+};
+
+auto v4HookPaths() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    using defi::uniswap_v3::Direction;
+    const auto hook = core::Address::fromHex("0x0000000000000000000000000000000000000080").value();
+    const auto codeHash = core::Hash256::fromHex(
+        "0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const auto block = core::Hash256::fromHex(
+        "0x2222222222222222222222222222222222222222222222222222222222222222").value();
+    const core::Hash256 noHook{core::Hash256::Bytes{}};
+    const std::array pools{v4::PoolKey{address(1), address(2), v4::dynamicFeeFlag, 60, hook},
+        v4::PoolKey{address(2), address(3), 500, 10, address(0)}};
+    const Target manager{target().chainId, address(8)};
+    const HookPathHashFixture provider;
+    const v4::Slot0 slot{number("79228162514264337593543950336"), 0, 100, 500};
+    const std::array observations{
+        v4::HookObservation{target(), manager, v4::poolId(pools[0], provider).value(),
+            codeHash, block, 99, 1000, slot},
+        v4::HookObservation{target(), manager, v4::poolId(pools[1], provider).value(),
+            noHook, block, 99, 1000, slot}};
+    const v4::HookPathTerms terms{target(), manager, address(4), address(1),
+        Direction::ExactInput, number("100"), number("90"), 1100,
+        {{pools[0], codeHash, number("7"), 600}, {pools[1], noHook, number("8"), 500}}};
+    const auto review = v4::HookPathReview::capture(terms, observations, 1000, provider);
+    if (!review || review->prepare(observations, 1001, v4::HookDecision::Reject) ||
+        review->prepare(observations, 999, v4::HookDecision::Approve) ||
+        review->prepare(observations, 1100, v4::HookDecision::Approve)) {
+        return 133;
+    }
+    auto changed = observations;
+    ++changed[1].blockNumber;
+    if (v4::HookPathReview::capture(terms, changed, 1000, provider) ||
+        review->prepare(changed, 1001, v4::HookDecision::Approve)) {
+        return 134;
+    }
+    changed = observations;
+    changed[1].slot.lpFee = 501;
+    if (v4::HookPathReview::capture(terms, changed, 1000, provider)) {
+        return 135;
+    }
+    changed = observations;
+    std::swap(changed[0], changed[1]);
+    if (v4::HookPathReview::capture(terms, changed, 1000, provider) ||
+        review->prepare(changed, 1001, v4::HookDecision::Approve)) {
+        return 136;
+    }
+    auto invalid = terms;
+    invalid.hops[1].minimumHopPriceX36 = {};
+    if (v4::HookPathReview::capture(invalid, observations, 1000, provider)) {
+        return 137;
+    }
+    invalid = terms;
+    invalid.hops[1].pool = pools[0];
+    if (v4::HookPathReview::capture(invalid, observations, 1000, provider)) {
+        return 138;
+    }
+    const auto expected = [&](bool exactOutput) {
+        std::vector<std::uint8_t> path(480);
+        word(path, 0, 2);
+        word(path, 32, 64);
+        word(path, 64, 256);
+        addressWord(path, 96, exactOutput ? 1 : 2);
+        word(path, 128, v4::dynamicFeeFlag);
+        word(path, 160, 60);
+        word(path, 192, 128);
+        word(path, 224, 160);
+        addressWord(path, 288, exactOutput ? 2 : 3);
+        word(path, 320, 500);
+        word(path, 352, 10);
+        word(path, 416, 160);
+        std::vector<std::uint8_t> swap(192);
+        word(swap, 0, 32);
+        addressWord(swap, 32, exactOutput ? 3 : 1);
+        word(swap, 64, 160);
+        word(swap, 96, 640);
+        word(swap, 128, 100);
+        word(swap, 160, 90);
+        append(swap, path);
+        std::vector<std::uint8_t> prices(96);
+        word(prices, 0, 2);
+        word(prices, 32, 7);
+        word(prices, 64, 8);
+        append(swap, prices);
+        std::vector<std::uint8_t> debt(64), credit(64);
+        addressWord(debt, 0, 1);
+        word(debt, 32, exactOutput ? 90 : 100);
+        addressWord(credit, 0, 3);
+        word(credit, 32, exactOutput ? 100 : 90);
+        const std::array<std::uint8_t, 3> actions{
+            static_cast<std::uint8_t>(exactOutput ? 0x09 : 0x07), 0x0c, 0x0f};
+        const std::array params{swap, debt, credit};
+        const auto payload = actionsFixture(actions, params);
+        std::vector<std::uint8_t> result(100);
+        selector(result, {0x35, 0x93, 0x56, 0x4c});
+        word(result, 4, 96);
+        word(result, 36, 160);
+        word(result, 68, 1100);
+        const std::array<std::uint8_t, 1> command{0x10};
+        append(result, dynamicBytes(command));
+        const std::array inputs{payload};
+        append(result, bytesArray(inputs));
+        return result;
+    };
+    const auto input = review->prepare(observations, 1001, v4::HookDecision::Approve);
+    auto outputTerms = terms;
+    outputTerms.direction = Direction::ExactOutput;
+    const auto outputReview = v4::HookPathReview::capture(outputTerms, observations, 1000, provider);
+    if (!input || input->requiredSender != address(4) || input->call.calldata != expected(false) ||
+        !outputReview) {
+        return 139;
+    }
+    const auto output = outputReview->prepare(observations, 1001, v4::HookDecision::Approve);
+    const std::array prices{number("7"), number("8")};
+    if (!output || output->call.calldata != expected(true) ||
+        v4::swapPath(target(), pools, address(1), Direction::ExactInput,
+            number("100"), number("90"), prices, {1000, 1100})) {
+        return 140;
+    }
+    auto copy = review->terms();
+    copy.hops.clear();
+    return review->terms().hops.size() == 2 ? 0 : 141;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -2102,6 +2253,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "signature-transfer-batch-witness") {
         return signatureTransferBatchWitness();
+    }
+    if (mode == "v4-hook-paths") {
+        return v4HookPaths();
     }
     return 17;
 }
