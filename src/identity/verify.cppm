@@ -155,16 +155,20 @@ enum class Provider {
     TikTok
 };
 
-/** @brief Explicit numeric or boolean comparison in the restricted trait catalog. */
+/** @brief Explicit comparison in the bounded Verify trait catalog. */
 enum class Operation {
     Equal,
     Greater,
     GreaterEqual,
     Less,
-    LessEqual
+    LessEqual,
+    In
 };
 
-/** @brief Caller-owned expected trait; canonical boolean or unsigned decimal value. */
+/** @brief Caller-owned expected trait; canonical boolean, unsigned decimal or bounded URI text.
+ * @note String values use unreserved ASCII; In is supported for X verified_type
+ * with a comma-separated list of distinct documented values in exact policy order.
+ */
 struct Trait final {
     std::string_view name;
     Operation operation;
@@ -177,6 +181,7 @@ struct RequestPolicy final {
     Provider provider;
     std::string_view action;
     std::span<const Trait> traits;
+    std::string_view statement{};
 };
 
 /** @brief Local policy and resource validation failure. */
@@ -192,9 +197,10 @@ using RequestFailure = std::variant<RequestError, siwe::Error>;
 /**
  * @brief Validate the restricted SIWE prefix and exact Verify resource set.
  * @note Requires a single final Resources section, one provider and action,
- * and exactly the expected boolean/integer traits. Order is immaterial;
- * duplicates and unknown entries fail. No optional statement, fractional
- * timestamp or string traits in this profile. Original full bytes are owned
+ * and exactly the expected bounded traits. Resource order is immaterial;
+ * duplicates and unknown entries fail. The optional caller-owned statement
+ * must match exactly; fractional timestamps are unsupported. String traits
+ * use the restricted URI text profile. Original full bytes are owned
  * by the returned passive message, which is NOT signature verification.
  * Caller must verify the complete original signature and consume replay
  * state before backend dispatch. No credentials, I/O or authorization.

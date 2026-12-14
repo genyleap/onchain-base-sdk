@@ -75,8 +75,50 @@ auto operationName(Operation operation) -> std::string_view
         return "lt";
     case Operation::LessEqual:
         return "lte";
+    case Operation::In:
+        return "in";
     }
     return {};
+}
+
+bool validTextTrait(std::string_view value)
+{
+    constexpr std::size_t maximumTextSize{128};
+    return !value.empty() && value.size() <= maximumTextSize &&
+           std::ranges::all_of(value, [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                      c == '-' || c == '.' || c == '_' || c == '~';
+           });
+}
+
+bool validVerificationType(const Trait& trait)
+{
+    constexpr std::array<std::string_view, 4> types{"blue", "government", "business", "none"};
+    if (trait.operation == Operation::Equal) {
+        return std::ranges::find(types, trait.value) != types.end();
+    }
+    if (trait.operation != Operation::In || trait.value.empty() || trait.value.size() > 29) {
+        return false;
+    }
+    std::array<bool, types.size()> seen{};
+    auto remaining = trait.value;
+    while (true) {
+        const auto comma = remaining.find(',');
+        const auto value = remaining.substr(0, comma);
+        const auto found = std::ranges::find(types, value);
+        if (found == types.end()) {
+            return false;
+        }
+        const auto index = static_cast<std::size_t>(found - types.begin());
+        if (seen[index]) {
+            return false;
+        }
+        seen[index] = true;
+        if (comma == std::string_view::npos) {
+            return true;
+        }
+        remaining.remove_prefix(comma + 1);
+    }
 }
 
 bool validTrait(Provider provider, const Trait& trait)
@@ -88,13 +130,24 @@ bool validTrait(Provider provider, const Trait& trait)
         return trait.operation == Operation::Equal &&
                (trait.value == "true" || trait.value == "false");
     }
+    if (provider == Provider::X && trait.name == "verified_type") {
+        return validVerificationType(trait);
+    }
+    const bool text =
+        (provider == Provider::Instagram &&
+         (trait.name == "username" || trait.name == "instagram_id")) ||
+        (provider == Provider::TikTok &&
+         (trait.name == "open_id" || trait.name == "union_id" || trait.name == "display_name"));
+    if (text) {
+        return trait.operation == Operation::Equal && validTextTrait(trait.value);
+    }
     const bool integer = (provider == Provider::X && trait.name == "followers") ||
                          (provider == Provider::Instagram && trait.name == "followers_count") ||
                          (provider == Provider::TikTok &&
                           (trait.name == "follower_count" || trait.name == "following_count" ||
                            trait.name == "likes_count" || trait.name == "video_count"));
-    return integer && !operationName(trait.operation).empty() && trait.value.size() <= 20 &&
-           core::UInt256::fromDecimal(trait.value).has_value();
+    return integer && trait.operation != Operation::In && !operationName(trait.operation).empty() &&
+           trait.value.size() <= 20 && core::UInt256::fromDecimal(trait.value).has_value();
 }
 
 bool validToken(std::string_view token)
@@ -394,7 +447,8 @@ auto validateRequest(std::string_view input, const RequestPolicy& policy)
     if (start == std::string_view::npos) {
         return std::unexpected{RequestFailure{RequestError::InvalidResources}};
     }
-    auto message = siwe::validate(input.substr(0, start), policy.identity);
+    auto message = siwe::validateExtended(
+        input.substr(0, start), siwe::ExtendedPolicy{policy.identity, policy.statement});
     if (!message) {
         return std::unexpected{RequestFailure{message.error()}};
     }

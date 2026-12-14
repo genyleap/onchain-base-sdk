@@ -149,7 +149,7 @@ int resourcePolicyChecks()
           verify::Trait{"followers", verify::Operation::Equal, "-1"},
           verify::Trait{"followers", verify::Operation::Equal, "1:2"},
           verify::Trait{"unknown", verify::Operation::Equal, "1"},
-          verify::Trait{"verified_type", verify::Operation::Equal, "blue"}}) {
+          verify::Trait{"verified_type", verify::Operation::Equal, "unsupported"}}) {
         const std::array list{trait};
         expected.traits = list;
         if (!invalid()) {
@@ -180,6 +180,136 @@ int resourcePolicyChecks()
                    oversized.error() == verify::RequestFailure{verify::RequestError::SizeLimit}
                ? 0
                : 21;
+}
+
+int documentedTraitChecks()
+{
+    using verify::Operation;
+    using verify::Provider;
+    using verify::Trait;
+    auto expected = requestPolicy();
+    const auto makeInput = [&](std::string_view provider, std::string_view resource) {
+        auto input = std::string{prefix};
+        input += "\nResources:\n- urn:verify:provider:";
+        input += provider;
+        input += "\n- urn:verify:provider:";
+        input += provider;
+        input += ':';
+        input += resource;
+        input += "\n- urn:verify:action:fixture_action";
+        return input;
+    };
+
+    struct Case final {
+        Provider provider;
+        std::string_view name;
+        Trait trait;
+        std::string_view resource;
+    };
+
+    constexpr std::array cases{
+        Case{
+            Provider::X, "x", {"verified_type", Operation::Equal, "blue"}, "verified_type:eq:blue"},
+        Case{
+            Provider::X,
+            "x",
+            {"verified_type", Operation::In, "blue,government,business,none"},
+            "verified_type:in:blue,government,business,none"},
+        Case{
+            Provider::Instagram,
+            "instagram",
+            {"username", Operation::Equal, "Fixture.User_1"},
+            "username:eq:Fixture.User_1"},
+        Case{
+            Provider::Instagram,
+            "instagram",
+            {"instagram_id", Operation::Equal, "1234567890"},
+            "instagram_id:eq:1234567890"},
+        Case{
+            Provider::TikTok,
+            "tiktok",
+            {"open_id", Operation::Equal, "fixture-id"},
+            "open_id:eq:fixture-id"},
+        Case{
+            Provider::TikTok,
+            "tiktok",
+            {"union_id", Operation::Equal, "fixture_id"},
+            "union_id:eq:fixture_id"},
+        Case{
+            Provider::TikTok,
+            "tiktok",
+            {"display_name", Operation::Equal, "Fixture"},
+            "display_name:eq:Fixture"}};
+    for (const auto& item : cases) {
+        const std::array list{item.trait};
+        expected.provider = item.provider;
+        expected.traits = list;
+        const auto input = makeInput(item.name, item.resource);
+        const auto accepted = verify::validateRequest(input, expected);
+        if (!accepted || accepted->text != input ||
+            verify::validateRequest(input + "\n- urn:verify:provider:x", expected)) {
+            return 22;
+        }
+        auto changed = input;
+        changed.replace(changed.find(item.resource), item.resource.size(), "unrelated:eq:test");
+        if (verify::validateRequest(changed, expected)) {
+            return 23;
+        }
+    }
+    expected.provider = Provider::X;
+    for (const auto& trait :
+         {Trait{"verified_type", Operation::In, "blue,blue"},
+          Trait{"verified_type", Operation::In, "blue,"},
+          Trait{"verified_type", Operation::In, ",blue"},
+          Trait{"verified_type", Operation::In, "blue,unknown"},
+          Trait{"verified_type", Operation::Equal, "blue,government"},
+          Trait{"verified_type", Operation::Greater, "blue"},
+          Trait{"followers", Operation::In, "100"},
+          Trait{"verified", Operation::In, "true"}}) {
+        const std::array list{trait};
+        expected.traits = list;
+        const auto result = verify::validateRequest(prefix, expected);
+        if (result ||
+            result.error() != verify::RequestFailure{verify::RequestError::InvalidPolicy}) {
+            return 24;
+        }
+    }
+    expected.provider = Provider::Instagram;
+    const std::string tooLong(129, 'a');
+    for (const auto value :
+         {std::string_view{},
+          std::string_view{"a:b"},
+          std::string_view{"a,b"},
+          std::string_view{"a%20b"},
+          std::string_view{"a b"},
+          std::string_view{"a\nb"},
+          std::string_view{tooLong}}) {
+        const std::array list{Trait{"username", Operation::Equal, value}};
+        expected.traits = list;
+        const auto result = verify::validateRequest(prefix, expected);
+        if (result ||
+            result.error() != verify::RequestFailure{verify::RequestError::InvalidPolicy}) {
+            return 25;
+        }
+    }
+    const std::array list{Trait{"verified_type", Operation::In, "blue,government"}};
+    expected.provider = Provider::X;
+    expected.traits = list;
+    const auto unsignedText = makeInput("x", "verified_type:in:blue,government");
+    if (verify::validateRequest(makeInput("x", "verified_type:in:government,blue"), expected)) {
+        return 26;
+    }
+    expected.statement = "Verify your X account";
+    auto withStatement = unsignedText;
+    withStatement.insert(
+        withStatement.find("\n\n\nURI:") + 2, std::string{expected.statement} + '\n');
+    const auto accepted = verify::validateRequest(withStatement, expected);
+    if (!accepted || accepted->text != withStatement ||
+        verify::validateRequest(unsignedText, expected)) {
+        return 27;
+    }
+    expected.statement = {};
+    return verify::validateRequest(withStatement, expected) ? 28 : 0;
 }
 
 namespace signature_fixture {
@@ -1201,6 +1331,9 @@ int run(std::string_view scenario)
     }
     if (scenario == "resource-policy") {
         return resourcePolicyChecks();
+    }
+    if (scenario == "documented-traits") {
+        return documentedTraitChecks();
     }
     if (scenario == "reports") {
         const auto result = verify::decodeResponse(200, success, policy());
