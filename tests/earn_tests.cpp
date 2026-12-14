@@ -403,6 +403,81 @@ int vaultRead()
                : 0;
 }
 
+int metricsAge()
+{
+    using State = earn::MetricAgeState;
+    using Error = earn::MetricAgeError;
+    constexpr earn::MetricAgePolicy clock{1709251200, 1, 0};
+    const auto matches =
+        [](const earn::MetricAge& age, State state, std::optional<std::uint64_t> seconds = {}) {
+            return age.state == state && age.ageSeconds == seconds;
+        };
+    const auto absent = earn::assessMetricsAge({}, clock);
+    if (!absent || !matches(absent->apy, State::Unavailable) ||
+        !matches(absent->tvlUsd, State::Unavailable) ||
+        !matches(absent->tvlUnderlying, State::Unavailable)) {
+        return 110;
+    }
+    const auto decoded = earn::decodeVault(
+        200,
+        detail(change(
+            R"("metrics":{"ignored":true})",
+            R"("metrics":{"apy":{"oneHour":{"totalBps":0,"baseBps":0,"rewardBps":0},"updatedAt":"2024-02-29T23:59:59Z"},"tvlUsd":"0","tvlUpdatedAt":"2024-02-29T23:59:59Z"})")),
+        policy());
+    if (!decoded) {
+        return 111;
+    }
+    const auto actual = earn::assessMetricsAge(decoded->metrics, clock);
+    if (!actual || !matches(actual->apy, State::WithinAgeLimit, 1) ||
+        !matches(actual->tvlUsd, State::Stale, 1) ||
+        !matches(actual->tvlUnderlying, State::Unavailable)) {
+        return 112;
+    }
+    auto metrics = decoded->metrics;
+    metrics->apy->updatedAt.reset();
+    metrics->tvlUpdatedAt = "2024-03-01T00:00:01Z";
+    metrics->tvlUnderlying = onchain::core::UInt256{};
+    const auto future = earn::assessMetricsAge(metrics, clock);
+    if (!future || !matches(future->apy, State::MissingTimestamp) ||
+        !matches(future->tvlUsd, State::FutureTimestamp) ||
+        !matches(future->tvlUnderlying, State::FutureTimestamp)) {
+        return 113;
+    }
+    metrics->apy->oneHour.reset();
+    metrics->apy->updatedAt = "2024-03-01T00:00:00Z";
+    metrics->tvlUpdatedAt = *metrics->apy->updatedAt;
+    const auto same = earn::assessMetricsAge(metrics, clock);
+    if (!same || !matches(same->apy, State::Unavailable) ||
+        !matches(same->tvlUsd, State::WithinAgeLimit, 0) ||
+        !matches(same->tvlUnderlying, State::WithinAgeLimit, 0)) {
+        return 114;
+    }
+    metrics->apy->updatedAt = "2025-02-29T00:00:00Z";
+    const auto invalid = earn::assessMetricsAge(metrics, clock);
+    if (invalid || invalid.error() != Error::InvalidTimestamp) {
+        return 115;
+    }
+    metrics->apy.reset();
+    metrics->tvlUpdatedAt = "0001-01-01T00:00:00Z";
+    const auto ancient = earn::assessMetricsAge(metrics, {0, 0, 0});
+    if (!ancient || !matches(ancient->tvlUsd, State::Stale, 62135596800ULL)) {
+        return 116;
+    }
+    metrics->tvlUpdatedAt = "9999-12-31T23:59:59Z";
+    const auto last = earn::assessMetricsAge(metrics, {253402300799ULL, 0, 0});
+    const auto outOfRange = earn::assessMetricsAge(metrics, {253402300800ULL, 0, 0});
+    if (!last || !matches(last->tvlUsd, State::WithinAgeLimit, 0) || outOfRange ||
+        outOfRange.error() != Error::InvalidReferenceTime) {
+        return 117;
+    }
+    metrics->tvlUpdatedAt.reset();
+    const auto missing = earn::assessMetricsAge(metrics, clock);
+    return missing && matches(missing->tvlUsd, State::MissingTimestamp) &&
+                   matches(missing->tvlUnderlying, State::MissingTimestamp)
+               ? 0
+               : 118;
+}
+
 int metrics()
 {
     const auto expected = policy();
@@ -1220,6 +1295,9 @@ int run(std::string_view scenario)
     }
     if (scenario == "details") {
         return details();
+    }
+    if (scenario == "metrics-age") {
+        return metricsAge();
     }
     if (scenario == "metrics") {
         return metrics();

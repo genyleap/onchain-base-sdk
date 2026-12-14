@@ -202,11 +202,13 @@ bool optionalAmount(
     return true;
 }
 
-bool utcSecond(std::string_view text)
+constexpr std::uint64_t maximumUnixSeconds{253402300799};
+
+auto utcTimestamp(std::string_view text) -> std::optional<std::int64_t>
 {
     if (text.size() != 20 || text[4] != '-' || text[7] != '-' || text[10] != 'T' ||
         text[13] != ':' || text[16] != ':' || text[19] != 'Z') {
-        return false;
+        return std::nullopt;
     }
     const auto read = [&](std::size_t offset, std::size_t size) -> int {
         int number{};
@@ -226,14 +228,24 @@ bool utcSecond(std::string_view text)
     const auto second = read(17, 2);
     if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 ||
         minute < 0 || minute > 59 || second < 0 || second > 59) {
-        return false;
+        return std::nullopt;
     }
     namespace time = std::chrono;
-    return time::year_month_day{
+    const time::year_month_day date{
         time::year{year},
         time::month{static_cast<unsigned>(month)},
-        time::day{static_cast<unsigned>(day)}}
-        .ok();
+        time::day{static_cast<unsigned>(day)}};
+    if (!date.ok()) {
+        return std::nullopt;
+    }
+    // The four-digit year bounds the signed day count and all arithmetic.
+    const auto days = static_cast<std::int64_t>(time::sys_days{date}.time_since_epoch().count());
+    return days * 86400 + hour * 3600 + minute * 60 + second;
+}
+
+bool utcSecond(std::string_view text)
+{
+    return utcTimestamp(text).has_value();
 }
 
 bool optionalTime(const json::Node& node, std::string_view key, std::optional<std::string>& result)
@@ -838,6 +850,58 @@ auto decodeVault(std::uint16_t status, std::string_view body, const VaultPolicy&
     return detailsOf(*node, policy);
 }
 
+auto assessMetricsAge(const std::optional<Metrics>& metrics, const MetricAgePolicy& policy)
+    -> std::expected<MetricsAge, MetricAgeError>
+{
+    if (policy.nowUnixSeconds > maximumUnixSeconds) {
+        return std::unexpected{MetricAgeError::InvalidReferenceTime};
+    }
+    const MetricAge unavailable{MetricAgeState::Unavailable, {}};
+    if (!metrics) {
+        return MetricsAge{unavailable, unavailable, unavailable};
+    }
+
+    const auto assess = [&](bool hasValue,
+                            const std::optional<std::string>& timestamp,
+                            std::uint64_t maximumAge) -> std::expected<MetricAge, MetricAgeError> {
+        const auto parsed = timestamp ? utcTimestamp(*timestamp) : std::nullopt;
+        if (timestamp && !parsed) {
+            return std::unexpected{MetricAgeError::InvalidTimestamp};
+        }
+        if (!hasValue) {
+            return unavailable;
+        }
+        if (!parsed) {
+            return MetricAge{MetricAgeState::MissingTimestamp, {}};
+        }
+        const auto now = static_cast<std::int64_t>(policy.nowUnixSeconds);
+        if (*parsed > now) {
+            return MetricAge{MetricAgeState::FutureTimestamp, {}};
+        }
+        // Both timestamps are bounded to four-digit calendar years.
+        const auto age = static_cast<std::uint64_t>(now - *parsed);
+        return MetricAge{
+            age <= maximumAge ? MetricAgeState::WithinAgeLimit : MetricAgeState::Stale, age};
+    };
+    const auto& apy = metrics->apy;
+    const std::optional<std::string> missingTimestamp{};
+    const auto apyAge = assess(
+        apy && (apy->oneHour || apy->oneDay || apy->sevenDay || apy->thirtyDay),
+        apy ? apy->updatedAt : missingTimestamp,
+        policy.maximumApyAgeSeconds);
+    const auto tvlAge = assess(
+        metrics->tvlUsd || metrics->tvlUnderlying,
+        metrics->tvlUpdatedAt,
+        policy.maximumTvlAgeSeconds);
+    if (!apyAge || !tvlAge) {
+        return std::unexpected{MetricAgeError::InvalidTimestamp};
+    }
+    return MetricsAge{
+        *apyAge,
+        metrics->tvlUsd ? *tvlAge : unavailable,
+        metrics->tvlUnderlying ? *tvlAge : unavailable};
+}
+
 auto prepareVaultRead(const VaultPolicy& policy, const base::finality::BlockPosition& block)
     -> std::expected<VaultReadPlan, VaultReadFailure>
 {
@@ -1135,7 +1199,6 @@ auto projectQueuedClaimDate(
     }
 
     // 9999-12-31T23:59:59Z. Bound the full integer before any conversion.
-    constexpr std::uint64_t maximumUnixSeconds{253402300799};
     if (minedUnixSeconds > maximumUnixSeconds) {
         return std::unexpected{ClaimDateError::TimeOutOfRange};
     }

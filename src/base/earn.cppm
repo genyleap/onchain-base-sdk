@@ -141,6 +141,52 @@ struct Metrics final {
     std::optional<std::string> tvlUpdatedAt;
 };
 
+/** @brief Age classification of reported metrics, not authenticated freshness. */
+enum class MetricAgeState {
+    Unavailable,
+    MissingTimestamp,
+    WithinAgeLimit,
+    Stale,
+    FutureTimestamp
+};
+
+/** @brief Age is present only for an available metric with a nonfuture timestamp. */
+struct MetricAge final {
+    MetricAgeState state;
+    std::optional<std::uint64_t> ageSeconds;
+};
+
+/** @brief Independently selected UTC clock and inclusive maximum ages in seconds. */
+struct MetricAgePolicy final {
+    std::uint64_t nowUnixSeconds;
+    std::uint64_t maximumApyAgeSeconds;
+    std::uint64_t maximumTvlAgeSeconds;
+};
+
+enum class MetricAgeError {
+    InvalidReferenceTime,
+    InvalidTimestamp
+};
+
+struct MetricsAge final {
+    MetricAge apy;
+    MetricAge tvlUsd;
+    MetricAge tvlUnderlying;
+};
+
+/**
+ * @brief Classify reported APY and TVL ages using independent caller policy.
+ * @note Reference time is Unix epoch through 9999-12-31T23:59:59Z.
+ * Revalidate every supplied timestamp using the existing UTC grammar.
+ * An APY timestamp applies only to present windows; a TVL timestamp
+ * applies separately to each present valuation. Missing data stays unavailable.
+ * No clock I/O, numerical validation of manually constructed metric values,
+ * authentication, freshness guarantee or investment recommendation.
+ */
+[[nodiscard]] auto assessMetricsAge(
+    const std::optional<Metrics>& metrics,
+    const MetricAgePolicy& policy) -> std::expected<MetricsAge, MetricAgeError>;
+
 /** @brief Caller-approved identity; not established by the service response. */
 struct VaultPolicy final {
     std::string_view id;
