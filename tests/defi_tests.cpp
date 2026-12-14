@@ -1166,6 +1166,39 @@ public:
         if (bytesMatch(expected)) {
             return hash("0x296456d136d549d76ce3b50af31bcceda49eb6698b71bf94f59a1f49675dc7d4");
         }
+        const auto permissionType = hash("0x618358ac3db8dc274f0cd8829da7e234bd48cd73c4a740aede1adec9846d06a1");
+        const auto transferType = hash("0x939c21a48a8dbe3a9a2404a1d46691e4d39f6583d6ec6b35714604c986d80106");
+        const auto permissionHash = hash("0xa27f7f0286bacce6e09f2073e48fe00074d31b6a57d1e660498496bc96bbe9da");
+        const auto transferHash = hash("0x3d5a5b7627dec7210c8cc555d15441ee6595c564eaf766ba45367d57eed10a4f");
+        if (textMatches("TokenPermissions(address token,uint256 amount)")) {
+            return permissionType;
+        }
+        if (textMatches("PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
+            "TokenPermissions(address token,uint256 amount)")) {
+            return transferType;
+        }
+        expected.assign(96, 0);
+        std::ranges::copy(permissionType.bytes(), expected.begin());
+        addressWord(expected, 32, 1);
+        word(expected, 64, 100);
+        if (bytesMatch(expected)) {
+            return permissionHash;
+        }
+        expected.assign(160, 0);
+        std::ranges::copy(transferType.bytes(), expected.begin());
+        std::ranges::copy(permissionHash.bytes(), expected.begin() + 32);
+        addressWord(expected, 64, 4);
+        word(expected, 96, 511);
+        word(expected, 128, 1100);
+        if (bytesMatch(expected)) {
+            return transferHash;
+        }
+        expected.assign({0x19, 0x01});
+        append(expected, domain.bytes());
+        append(expected, transferHash.bytes());
+        if (bytesMatch(expected)) {
+            return hash("0xa169bdd73d1747df157b6bcf804b4f3006178ef8a4af8faaccdf002e5e48268d");
+        }
         // Deliberately fake recovery boundary; not real curve or provider qualification.
         if (bytesMatch(std::vector<std::uint8_t>(64, 5))) {
             core::Hash256::Bytes result{};
@@ -1186,7 +1219,9 @@ public:
         if (digest != core::Hash256::fromHex(
             "0x5ede12eb07dcbf1eb12feeeb4bfff2915ed37850a2b4746c1f13e7930bef5759").value() &&
             digest != core::Hash256::fromHex(
-                "0x296456d136d549d76ce3b50af31bcceda49eb6698b71bf94f59a1f49675dc7d4").value()) {
+                "0x296456d136d549d76ce3b50af31bcceda49eb6698b71bf94f59a1f49675dc7d4").value() &&
+            digest != core::Hash256::fromHex(
+                "0xa169bdd73d1747df157b6bcf804b4f3006178ef8a4af8faaccdf002e5e48268d").value()) {
             return std::unexpected{onchain::crypto::Error::InvalidSignature};
         }
         onchain::crypto::PublicKey::Bytes key{};
@@ -1532,6 +1567,104 @@ auto permit2Batch() -> int
     return 0;
 }
 
+auto signatureTransfer() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    const auto nonce = number("511");
+    const auto split = v4::splitTransferNonce(nonce);
+    core::UInt256::Bytes topBit{};
+    topBit.front() = 0x80;
+    const core::UInt256 expectedMask{topBit};
+    if (split.word != number("1") || split.bit != 255 || split.mask != expectedMask ||
+        !v4::transferNonceUsed(nonce, expectedMask) || v4::transferNonceUsed(nonce, number("1"))) {
+        return 104;
+    }
+    const auto first = v4::splitTransferNonce({});
+    core::UInt256::Bytes maximum{};
+    maximum.fill(0xff);
+    const auto last = v4::splitTransferNonce(core::UInt256{maximum});
+    maximum.front() = 0;
+    if (first.word != core::UInt256{} || first.bit != 0 || first.mask != number("1") ||
+        last.word != core::UInt256{maximum} || last.bit != 255 || last.mask != expectedMask) {
+        return 105;
+    }
+    const auto read = v4::transferNonceBitmap(target(), address(4), nonce);
+    std::vector<std::uint8_t> expected(68);
+    selector(expected, {0x4f, 0xe0, 0x2b, 0x44});
+    addressWord(expected, 4, 4);
+    word(expected, 36, 1);
+    if (!read || read->calldata != expected ||
+        v4::decodeTransferNonceBitmap(topBit) != expectedMask ||
+        v4::decodeTransferNonceBitmap(std::span{topBit}.first(31))) {
+        return 106;
+    }
+    const auto cancel = v4::invalidateTransferNonce(target(), nonce);
+    expected.assign(68, 0);
+    selector(expected, {0x3f, 0xf9, 0xdc, 0xb1});
+    word(expected, 4, 1);
+    expected[36] = 0x80;
+    if (!cancel || cancel->calldata != expected) {
+        return 107;
+    }
+    const auto domain = core::Hash256::fromHex(
+        "0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366").value();
+    const auto block = core::Hash256::fromHex(
+        "0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const v4::SignatureTransferTerms terms{target(), {target().chainId, address(4)},
+        address(4), address(1), address(6), number("100"), nonce, 1100};
+    const v4::SignatureTransferObservation observed{target(), address(4), nonce,
+        block, 99, 1000, domain, number("1")};
+    PermitHashFixture keccak;
+    PermitRecoveryFixture recovery;
+    const auto review = v4::SignatureTransferReview::capture(terms, observed, 1000, keccak);
+    if (!review || review->hashes().digest != core::Hash256::fromHex(
+        "0xa169bdd73d1747df157b6bcf804b4f3006178ef8a4af8faaccdf002e5e48268d").value() ||
+        keccak.calls != 8 || review->terms().recipient != address(6)) {
+        return 108;
+    }
+    auto invalid = terms;
+    invalid.spender.address = address(8);
+    auto used = observed;
+    used.bitmap = expectedMask;
+    if (v4::SignatureTransferReview::capture(invalid, observed, 1000, keccak) ||
+        v4::SignatureTransferReview::capture(terms, used, 1000, keccak) ||
+        v4::SignatureTransferReview::capture(terms, observed, 1100, keccak)) {
+        return 109;
+    }
+    onchain::crypto::Signature::Bytes compact{};
+    compact[31] = 1;
+    compact[63] = 2;
+    const auto signature = onchain::crypto::Signature::fromCompact(compact, 1).value();
+    if (review->prepare(used, 1001, v4::PermitDecision::Approve, signature, keccak, recovery) ||
+        review->prepare(observed, 1001, v4::PermitDecision::Reject, signature, keccak, recovery) ||
+        review->prepare(observed, 999, v4::PermitDecision::Approve, signature, keccak, recovery) ||
+        recovery.calls != 0) {
+        return 110;
+    }
+    keccak.wrongSigner = true;
+    if (review->prepare(observed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery)) {
+        return 111;
+    }
+    keccak.wrongSigner = false;
+    const auto call = review->prepare(observed, 1001, v4::PermitDecision::Approve,
+        signature, keccak, recovery);
+    expected.assign(388, 0);
+    selector(expected, {0x30, 0xf2, 0x8b, 0x7a});
+    addressWord(expected, 4, 1);
+    word(expected, 36, 100);
+    word(expected, 68, 511);
+    word(expected, 100, 1100);
+    addressWord(expected, 132, 6);
+    word(expected, 164, 100);
+    addressWord(expected, 196, 4);
+    word(expected, 228, 256);
+    word(expected, 260, 65);
+    std::ranges::copy(compact, expected.begin() + 292);
+    expected[356] = 28;
+    return call && call->requiredSender == address(4) && call->call.calldata == expected &&
+        recovery.calls == 2 ? 0 : 112;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -1575,6 +1708,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "permit2-batch") {
         return permit2Batch();
+    }
+    if (mode == "signature-transfer") {
+        return signatureTransfer();
     }
     return 17;
 }

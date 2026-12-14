@@ -1405,3 +1405,20 @@ reference integration, independent deployment/funding-domain
 qualification and block-bound economic approval. E01–E04 gates
 unchanged. Disk ~1.7 GiB free; policy lock unchanged, complete routed
 policy reread not established for this increment.
+
+
+## 2026-12-14 — E05 direct-owner SignatureTransfer
+
+Execution Level: HIGH. Base 95514cb8447aa51082f8bdc9607accf62f4c5a90.
+ADR-0214 adds single-token direct-owner SignatureTransfer review,
+full-width unordered nonce bitmap read and single-bit invalidation.
+Recipient is not signed by the permit itself; actual owner must approve
+transaction recipient and amount, and the plan identifies required sender.
+Release 13/13, installed 13/13, ASan/UBSan 13/13 (leaks disabled), lexical
+and observed architecture PASS. All owned sessions exited 0. No new
+dependency, hosted CI or financial dispatch. Baseline 12/12, extensions
+0/5 accepted. Remaining E05: broader hook profiles, delegated/batch/witness
+transfer with qualified recipient-binding semantics, actual crypto provider,
+isolated reference execution, deployment/funding-domain qualification and
+block-bound economic approval. E01–E04 gates unchanged. Disk ~1.7 GiB
+free; policy lock unchanged, complete routed policy reread not established.

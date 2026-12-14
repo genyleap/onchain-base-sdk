@@ -800,3 +800,19 @@ lockdown for 2–16 distinct tokens; it does not invalidate outstanding
 signatures. Actual sender, domain, state, provider and execution
 authorization remain independently authenticated prerequisites. No
 automatic signing, dispatch or new runtime dependency.
+
+
+### Permit2 direct-owner SignatureTransfer (ADR-0214)
+
+`splitTransferNonce` and `transferNonceUsed` model the full uint256
+unordered nonce and its uint248 word/uint8 bit. `transferNonceBitmap`
+and `decodeTransferNonceBitmap` prepare and project an owner-specific
+bitmap read; `invalidateTransferNonce` prepares single-bit invalidation
+by the actual owner. `SignatureTransferReview` accepts an authenticated
+same-block nonce/domain observation, an exact amount and deadline, and
+an explicit direct-owner spender. Preparation requires a fresh unchanged
+observation, approval and a canonical external EOA signature. It returns
+a passive call plus required sender. Standard SignatureTransfer does not
+sign the recipient; the owner must separately authorize the exact
+transaction. Third-party spenders, batch/witness profiles and automatic
+dispatch are outside this initial profile. No new runtime dependency.

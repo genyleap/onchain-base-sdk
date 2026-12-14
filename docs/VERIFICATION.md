@@ -2152,3 +2152,28 @@ leak-enabled test or non-Linux qualification. Pinned AGENTS, execution
 profile, type-selection and namespace guides reread; complete routed
 policy reread not established, no complete policy audit claimed.
 E05 acceptance remains open.
+
+
+## 2026-12-14 — E05 direct-owner SignatureTransfer (ADR-0214)
+
+Base 95514cb8447aa51082f8bdc9607accf62f4c5a90. Add full-width
+unordered nonce word/bit/mask, bitmap read/decode and single-bit
+invalidation, and immutable direct-owner single-token SignatureTransfer
+review. Pinned reference ABI, independent host Keccak oracle for three
+selectors and complete synthetic EIP-712 digest. Manual byte fixtures
+verify uint248/uint8 boundaries including maximum nonce and bit 255,
+strict result size, unused nonce, explicit approval, unchanged block,
+wrong signer, required sender and exact calldata. Recovery fixture is
+not real ECDSA integration.
+- Release targeted build 15/15, CTest 13/13 (0.04s), session
+  f1da931c-db12-4c4b-a607-b5dc7abfba63 exit 0.
+- Installed ordinary consumer build 12/12, CTest 13/13 (0.03s),
+  session 5f807b39-61c2-4d79-8369-27376739d6be exit 0.
+- ASan/UBSan targeted build 15/15, CTest 13/13 (0.31s),
+  session b07ab312-65ac-4d33-b9fb-e68da8de5b72 exit 0; leaks disabled.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, actual financial dispatch, isolated
+contract execution, real signature recovery, delegated/batch/witness
+transfer, deployed qualification, leak-enabled test or non-Linux
+qualification. Complete routed policy reread not established.
+E05 remains open.

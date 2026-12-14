@@ -1931,6 +1931,208 @@ auto PermitBatchReview::prepare(std::span<const PermitObservation> current, std:
     return std::move(*call);
 }
 
+auto splitTransferNonce(const core::UInt256& nonce) noexcept -> TransferNonce
+{
+    const auto bytes = nonce.bytes();
+    core::UInt256::Bytes word{};
+    std::ranges::copy(std::span{bytes}.first<31>(), word.begin() + 1);
+    const auto bit = bytes.back();
+    core::UInt256::Bytes mask{};
+    const auto byteIndex = mask.size() - 1 - static_cast<std::size_t>(bit / 8u);
+    mask[byteIndex] = static_cast<std::uint8_t>(1u << (bit % 8u));
+    return TransferNonce{core::UInt256{word}, bit, core::UInt256{mask}};
+}
+
+auto transferNonceUsed(const core::UInt256& nonce, const core::UInt256& bitmap) noexcept -> bool
+{
+    const auto bit = nonce.bytes().back();
+    const auto bytes = bitmap.bytes();
+    return (bytes[bytes.size() - 1 - static_cast<std::size_t>(bit / 8u)] &
+        (1u << (bit % 8u))) != 0;
+}
+
+auto transferNonceBitmap(Target permit2, const core::Address& owner,
+    const core::UInt256& nonce) -> PreparedCall
+{
+    if (!validIdentity(permit2, owner)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const std::array values{abi::Value{owner}, abi::Value{splitTransferNonce(nonce).word}};
+    return flat(permit2, {0x4f, 0xe0, 0x2b, 0x44}, values);
+}
+
+auto decodeTransferNonceBitmap(std::span<const std::uint8_t> result)
+    -> std::expected<core::UInt256, Failure>
+{
+    const auto values = abi::decode(std::array{abi::Type::UInt256}, result);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    return std::get<core::UInt256>(values->front());
+}
+
+auto invalidateTransferNonce(Target permit2, const core::UInt256& nonce) -> PreparedCall
+{
+    if (!validIdentity(permit2, permit2.address)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const auto split = splitTransferNonce(nonce);
+    const std::array values{abi::Value{split.word}, abi::Value{split.mask}};
+    return flat(permit2, {0x3f, 0xf9, 0xdc, 0xb1}, values);
+}
+
+namespace {
+
+auto sameTransferObservation(const SignatureTransferObservation& a,
+    const SignatureTransferObservation& b) noexcept -> bool
+{
+    return sameTarget(a.permit2, b.permit2) && a.owner == b.owner &&
+        a.nonce == b.nonce && a.blockHash == b.blockHash &&
+        a.blockNumber == b.blockNumber && a.blockUnixSeconds == b.blockUnixSeconds &&
+        a.domainSeparator == b.domainSeparator && a.bitmap == b.bitmap;
+}
+
+auto checkSignatureTransfer(const SignatureTransferTerms& terms,
+    const SignatureTransferObservation& observed, std::uint64_t now)
+    -> std::expected<void, PermitFailure>
+{
+    if (!permitIdentity(terms.permit2, terms.spender, terms.token) ||
+        terms.owner != terms.spender.address || terms.recipient == zeroAddress ||
+        terms.recipient == terms.permit2.address ||
+        !sameTarget(terms.permit2, observed.permit2) ||
+        terms.owner != observed.owner || terms.nonce != observed.nonce ||
+        observed.blockHash == zeroHash || observed.domainSeparator == zeroHash) {
+        return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
+    }
+    if (!finiteAmount(terms.amount)) {
+        return std::unexpected{PermitFailure{Failure{Error::InvalidAmount}}};
+    }
+    if (transferNonceUsed(terms.nonce, observed.bitmap)) {
+        return std::unexpected{PermitFailure{PermitError::InvalidNonce}};
+    }
+    if (now < observed.blockUnixSeconds || now - observed.blockUnixSeconds > permitMaxAge ||
+        terms.deadline <= now || terms.deadline - observed.blockUnixSeconds > permitMaxAge) {
+        return std::unexpected{PermitFailure{Failure{Error::Expired}}};
+    }
+    return {};
+}
+
+auto deriveSignatureTransfer(const SignatureTransferTerms& terms,
+    const crypto::KeccakProvider& provider) -> std::expected<PermitHashes, PermitFailure>
+{
+    const auto domain = permitDomainHash(terms.permit2, provider);
+    if (!domain) {
+        return std::unexpected{domain.error()};
+    }
+    const auto permissionsType = hashText(provider, "TokenPermissions(address token,uint256 amount)");
+    if (!permissionsType) {
+        return std::unexpected{permissionsType.error()};
+    }
+    const std::array permissions{abi::Value{permissionsType->bytes()}, abi::Value{terms.token},
+        abi::Value{terms.amount}};
+    const auto details = hashValues(provider, permissions);
+    if (!details) {
+        return std::unexpected{details.error()};
+    }
+    const auto type = hashText(provider,
+        "PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
+        "TokenPermissions(address token,uint256 amount)");
+    if (!type) {
+        return std::unexpected{type.error()};
+    }
+    const std::array values{abi::Value{type->bytes()}, abi::Value{details->bytes()},
+        abi::Value{terms.spender.address}, abi::Value{terms.nonce}, abi::Value{number(terms.deadline)}};
+    const auto structure = hashValues(provider, values);
+    if (!structure) {
+        return std::unexpected{structure.error()};
+    }
+    std::array<std::uint8_t, 66> preimage{0x19, 0x01};
+    const auto domainBytes = domain->bytes();
+    const auto structureBytes = structure->bytes();
+    const auto out = std::ranges::copy(domainBytes, preimage.begin() + 2).out;
+    std::ranges::copy(structureBytes, out);
+    const auto digest = provider.digest(std::as_bytes(std::span{preimage}));
+    if (!digest) {
+        return std::unexpected{PermitFailure{digest.error()}};
+    }
+    if (*digest == zeroHash) {
+        return std::unexpected{PermitFailure{crypto::Error::InvalidInput}};
+    }
+    return PermitHashes{*domain, *details, *structure, *digest};
+}
+
+}
+
+SignatureTransferReview::SignatureTransferReview(SignatureTransferTerms terms,
+    SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt) noexcept
+    : m_terms{terms}, m_observed{observed}, m_hashes{hashes}, m_reviewedAt{reviewedAt}
+{
+}
+
+auto SignatureTransferReview::capture(const SignatureTransferTerms& terms,
+    const SignatureTransferObservation& observed, std::uint64_t now,
+    const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferReview, PermitFailure>
+{
+    const auto intent = terms;
+    const auto observation = observed;
+    const auto checked = checkSignatureTransfer(intent, observation, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto hashes = deriveSignatureTransfer(intent, keccak);
+    if (!hashes) {
+        return std::unexpected{hashes.error()};
+    }
+    if (hashes->domainSeparator != observation.domainSeparator) {
+        return std::unexpected{PermitFailure{PermitError::DomainMismatch}};
+    }
+    return SignatureTransferReview{intent, observation, *hashes, now};
+}
+
+auto SignatureTransferReview::terms() const noexcept -> SignatureTransferTerms { return m_terms; }
+auto SignatureTransferReview::observation() const noexcept -> SignatureTransferObservation
+{
+    return m_observed;
+}
+auto SignatureTransferReview::hashes() const noexcept -> PermitHashes { return m_hashes; }
+
+auto SignatureTransferReview::prepare(const SignatureTransferObservation& current,
+    std::uint64_t now, PermitDecision decision, const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
+    -> std::expected<SignatureTransferCall, PermitFailure>
+{
+    if (decision != PermitDecision::Approve) {
+        return std::unexpected{PermitFailure{PermitError::NotApproved}};
+    }
+    if (now < m_reviewedAt || !sameTransferObservation(m_observed, current)) {
+        return std::unexpected{PermitFailure{PermitError::ObservationChanged}};
+    }
+    const auto checked = checkSignatureTransfer(m_terms, current, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto canonical = signature;
+    const auto recovered = crypto::recoverAddress(recovery, keccak, m_hashes.digest, canonical);
+    if (!recovered) {
+        return std::unexpected{PermitFailure{recovered.error()}};
+    }
+    if (*recovered != m_terms.owner) {
+        return std::unexpected{PermitFailure{PermitError::WrongSigner}};
+    }
+    const auto bytes = canonical.bytes();
+    abi::Bytes wire{bytes.begin(), bytes.end()};
+    wire.push_back(static_cast<std::uint8_t>(27u + canonical.parity()));
+    const std::array values{abi::Value{m_terms.token}, abi::Value{m_terms.amount},
+        abi::Value{m_terms.nonce}, abi::Value{number(m_terms.deadline)},
+        abi::Value{m_terms.recipient}, abi::Value{m_terms.amount}, abi::Value{m_terms.owner},
+        abi::Value{std::move(wire)}};
+    auto call = flat(m_terms.permit2, {0x30, 0xf2, 0x8b, 0x7a}, values);
+    if (!call) {
+        return std::unexpected{PermitFailure{call.error()}};
+    }
+    return SignatureTransferCall{std::move(*call), m_terms.owner};
+}
+
 auto revokeAllowances(Target permit2, Target spender, std::span<const core::Address> tokens)
     -> PreparedCall
 {

@@ -572,6 +572,95 @@ private:
     std::uint64_t m_reviewedAt;
 };
 
+/** @brief Unordered SignatureTransfer nonce split (uint248 word, uint8 bit). */
+struct TransferNonce final {
+    core::UInt256 word;
+    std::uint8_t bit;
+    core::UInt256 mask;
+};
+
+[[nodiscard]] auto splitTransferNonce(const core::UInt256& nonce) noexcept -> TransferNonce;
+[[nodiscard]] auto transferNonceUsed(const core::UInt256& nonce,
+    const core::UInt256& bitmap) noexcept -> bool;
+
+/** @brief Passive owner-specific bitmap read for the selected nonce. */
+[[nodiscard]] auto transferNonceBitmap(Target permit2, const core::Address& owner,
+    const core::UInt256& nonce) -> PreparedCall;
+[[nodiscard]] auto decodeTransferNonceBitmap(std::span<const std::uint8_t> result)
+    -> std::expected<core::UInt256, Failure>;
+
+/** @brief Invalidate only the selected unordered nonce; actual sender is its owner. */
+[[nodiscard]] auto invalidateTransferNonce(Target permit2, const core::UInt256& nonce)
+    -> PreparedCall;
+
+/** @brief Single-token SignatureTransfer terms, separate from AllowanceTransfer.
+ * @note This initial direct-owner profile requires spender.address == owner.
+ * The protocol signs the spender and amount cap, not the recipient. The actual
+ * owner must authorize the transaction containing the exact recipient and amount.
+ */
+struct SignatureTransferTerms final {
+    Target permit2;
+    Target spender;
+    core::Address owner;
+    core::Address token;
+    core::Address recipient;
+    core::UInt256 amount;
+    core::UInt256 nonce;
+    std::uint64_t deadline;
+};
+
+struct SignatureTransferObservation final {
+    Target permit2;
+    core::Address owner;
+    core::UInt256 nonce;
+    core::Hash256 blockHash;
+    std::uint64_t blockNumber;
+    std::uint64_t blockUnixSeconds;
+    core::Hash256 domainSeparator;
+    core::UInt256 bitmap;
+};
+
+/** @brief Passive zero-value call with an explicit required transaction sender. */
+struct SignatureTransferCall final {
+    contract::Call call;
+    core::Address requiredSender;
+};
+
+/** @brief Immutable direct-owner review; no signing, broadcasting or key custody.
+ * @note Unused nonce, exact same observation, positive finite amount, deadline
+ * at most 120s from observed block time, canonical EOA signature and explicit
+ * approval required. Caller independently authenticates deployment, token,
+ * owner, state, signature providers and actual transaction sender.
+ */
+class SignatureTransferReview final {
+public:
+    [[nodiscard]] static auto capture(const SignatureTransferTerms& terms,
+        const SignatureTransferObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak)
+        -> std::expected<SignatureTransferReview, PermitFailure>;
+
+    SignatureTransferReview(const SignatureTransferReview&) = default;
+    auto operator=(const SignatureTransferReview&) -> SignatureTransferReview& = delete;
+
+    [[nodiscard]] auto terms() const noexcept -> SignatureTransferTerms;
+    [[nodiscard]] auto observation() const noexcept -> SignatureTransferObservation;
+    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+
+    [[nodiscard]] auto prepare(const SignatureTransferObservation& current,
+        std::uint64_t now, PermitDecision decision, const crypto::Signature& signature,
+        const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
+        -> std::expected<SignatureTransferCall, PermitFailure>;
+
+private:
+    SignatureTransferReview(SignatureTransferTerms terms, SignatureTransferObservation observed,
+        PermitHashes hashes, std::uint64_t reviewedAt) noexcept;
+
+    SignatureTransferTerms m_terms;
+    SignatureTransferObservation m_observed;
+    PermitHashes m_hashes;
+    std::uint64_t m_reviewedAt;
+};
+
 /** @brief Atomic same-spender lockdown of 2–16 distinct token allowances.
  * @note The actual owner must send the transaction. Nonces remain unchanged.
  */
