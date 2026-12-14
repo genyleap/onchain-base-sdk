@@ -6,6 +6,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -1378,6 +1379,259 @@ auto approve(Target permit2, Target spender, const core::Address& token,
     const std::array values{abi::ScalarValue{token}, abi::ScalarValue{spender.address},
         abi::ScalarValue{amount}, abi::ScalarValue{number(expiry.expiresSeconds)}};
     return typed(permit2, {0x87, 0x51, 0x7c, 0x45}, types, values);
+}
+
+namespace {
+
+constexpr std::uint64_t permitMax48 = (std::uint64_t{1} << 48u) - 1;
+constexpr std::uint64_t permitMaxDuration = 24 * 60 * 60;
+constexpr std::uint64_t permitMaxAge = 120;
+constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
+
+auto sameTarget(const Target& a, const Target& b) noexcept -> bool
+{
+    return a.chainId == b.chainId && a.address == b.address;
+}
+
+auto sameObservation(const PermitObservation& a, const PermitObservation& b) noexcept -> bool
+{
+    return sameTarget(a.permit2, b.permit2) && a.owner == b.owner &&
+        a.token == b.token && a.spender == b.spender &&
+        a.blockHash == b.blockHash && a.blockNumber == b.blockNumber &&
+        a.blockUnixSeconds == b.blockUnixSeconds && a.domainSeparator == b.domainSeparator &&
+        a.allowance.amount == b.allowance.amount &&
+        a.allowance.expiration == b.allowance.expiration && a.allowance.nonce == b.allowance.nonce;
+}
+
+auto permitIdentity(Target permit2, Target spender, const core::Address& token) noexcept -> bool
+{
+    return validIdentity(permit2, spender.address) && spender.chainId == permit2.chainId &&
+        token != zeroAddress && spender.address != permit2.address;
+}
+
+auto checkPermit(const PermitTerms& terms, const PermitObservation& observed, std::uint64_t now)
+    -> std::expected<void, PermitFailure>
+{
+    if (!permitIdentity(terms.permit2, terms.spender, terms.token) || terms.owner == zeroAddress ||
+        !sameTarget(terms.permit2, observed.permit2) || terms.owner != observed.owner ||
+        terms.token != observed.token || terms.spender.address != observed.spender ||
+        observed.blockHash == zeroHash || observed.domainSeparator == zeroHash ||
+        !fits(observed.allowance.amount, 20) || observed.allowance.expiration > permitMax48) {
+        return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
+    }
+    const auto bytes = terms.amount.bytes();
+    if (!finiteAmount(terms.amount) || !fits(terms.amount, 20) ||
+        std::ranges::all_of(std::span{bytes}.last(20), [](auto byte) { return byte == 0xffu; })) {
+        return std::unexpected{PermitFailure{Failure{Error::InvalidAmount}}};
+    }
+    if (terms.nonce >= permitMax48 || observed.allowance.nonce != terms.nonce) {
+        return std::unexpected{PermitFailure{PermitError::InvalidNonce}};
+    }
+    if (now < observed.blockUnixSeconds || now - observed.blockUnixSeconds > permitMaxAge ||
+        terms.expiration <= now || terms.signatureDeadline <= now ||
+        terms.signatureDeadline > terms.expiration || terms.expiration > permitMax48 ||
+        terms.expiration - observed.blockUnixSeconds > permitMaxDuration) {
+        return std::unexpected{PermitFailure{Failure{Error::Expired}}};
+    }
+    return {};
+}
+
+auto hashText(const crypto::KeccakProvider& provider, std::string_view value)
+    -> std::expected<core::Hash256, PermitFailure>
+{
+    const auto result = provider.digest(std::as_bytes(std::span{value.data(), value.size()}));
+    if (!result) {
+        return std::unexpected{PermitFailure{result.error()}};
+    }
+    return *result;
+}
+
+auto hashValues(const crypto::KeccakProvider& provider, std::span<const abi::Value> values)
+    -> std::expected<core::Hash256, PermitFailure>
+{
+    const auto encoded = abi::encode(values);
+    if (!encoded) {
+        return std::unexpected{PermitFailure{Failure{encoded.error()}}};
+    }
+    const auto result = provider.digest(std::as_bytes(std::span{*encoded}));
+    if (!result) {
+        return std::unexpected{PermitFailure{result.error()}};
+    }
+    return *result;
+}
+
+auto derivePermit(const PermitTerms& terms, const crypto::KeccakProvider& provider)
+    -> std::expected<PermitHashes, PermitFailure>
+{
+    const auto domainType = hashText(provider,
+        "EIP712Domain(string name,uint256 chainId,address verifyingContract)");
+    if (!domainType) {
+        return std::unexpected{domainType.error()};
+    }
+    const auto name = hashText(provider, "Permit2");
+    if (!name) {
+        return std::unexpected{name.error()};
+    }
+    const std::array domainValues{abi::Value{domainType->bytes()}, abi::Value{name->bytes()},
+        abi::Value{terms.permit2.chainId}, abi::Value{terms.permit2.address}};
+    const auto domain = hashValues(provider, domainValues);
+    if (!domain) {
+        return std::unexpected{domain.error()};
+    }
+    const auto detailsType = hashText(provider,
+        "PermitDetails(address token,uint160 amount,uint48 expiration,uint48 nonce)");
+    if (!detailsType) {
+        return std::unexpected{detailsType.error()};
+    }
+    const std::array detailValues{abi::Value{detailsType->bytes()}, abi::Value{terms.token},
+        abi::Value{terms.amount}, abi::Value{number(terms.expiration)}, abi::Value{number(terms.nonce)}};
+    const auto details = hashValues(provider, detailValues);
+    if (!details) {
+        return std::unexpected{details.error()};
+    }
+    const auto singleType = hashText(provider,
+        "PermitSingle(PermitDetails details,address spender,uint256 sigDeadline)"
+        "PermitDetails(address token,uint160 amount,uint48 expiration,uint48 nonce)");
+    if (!singleType) {
+        return std::unexpected{singleType.error()};
+    }
+    const std::array singleValues{abi::Value{singleType->bytes()}, abi::Value{details->bytes()},
+        abi::Value{terms.spender.address}, abi::Value{number(terms.signatureDeadline)}};
+    const auto structure = hashValues(provider, singleValues);
+    if (!structure) {
+        return std::unexpected{structure.error()};
+    }
+    std::array<std::uint8_t, 66> preimage{0x19, 0x01};
+    const auto domainBytes = domain->bytes();
+    const auto structureBytes = structure->bytes();
+    const auto out = std::ranges::copy(domainBytes, preimage.begin() + 2).out;
+    std::ranges::copy(structureBytes, out);
+    const auto digest = provider.digest(std::as_bytes(std::span{preimage}));
+    if (!digest) {
+        return std::unexpected{PermitFailure{digest.error()}};
+    }
+    if (*digest == zeroHash) {
+        return std::unexpected{PermitFailure{crypto::Error::InvalidInput}};
+    }
+    return PermitHashes{*domain, *details, *structure, *digest};
+}
+
+}
+
+auto permitDomain(Target permit2) -> PreparedCall
+{
+    if (!validIdentity(permit2, permit2.address)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    return flat(permit2, {0x36, 0x44, 0xe5, 0x15}, {});
+}
+
+auto decodePermitDomain(std::span<const std::uint8_t> result)
+    -> std::expected<core::Hash256, Failure>
+{
+    const auto values = abi::decode(std::array{abi::Type::Bytes32}, result);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    const core::Hash256 domain{std::get<abi::Word>(values->front())};
+    if (domain == zeroHash) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return domain;
+}
+
+PermitReview::PermitReview(PermitTerms terms, PermitObservation observed, PermitHashes hashes,
+    std::uint64_t reviewedAt) noexcept
+    : m_terms{terms}, m_observed{observed}, m_hashes{hashes}, m_reviewedAt{reviewedAt}
+{
+}
+
+auto PermitReview::capture(const PermitTerms& terms, const PermitObservation& observed,
+    std::uint64_t now, const crypto::KeccakProvider& keccak)
+    -> std::expected<PermitReview, PermitFailure>
+{
+    const auto intent = terms;
+    const auto observation = observed;
+    const auto checked = checkPermit(intent, observation, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto hashes = derivePermit(intent, keccak);
+    if (!hashes) {
+        return std::unexpected{hashes.error()};
+    }
+    if (hashes->domainSeparator != observation.domainSeparator) {
+        return std::unexpected{PermitFailure{PermitError::DomainMismatch}};
+    }
+    return PermitReview{intent, observation, *hashes, now};
+}
+
+auto PermitReview::terms() const noexcept -> PermitTerms { return m_terms; }
+auto PermitReview::observation() const noexcept -> PermitObservation { return m_observed; }
+auto PermitReview::hashes() const noexcept -> PermitHashes { return m_hashes; }
+
+auto PermitReview::prepare(const PermitObservation& current, std::uint64_t now,
+    PermitDecision decision, const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
+    -> std::expected<contract::Call, PermitFailure>
+{
+    if (decision != PermitDecision::Approve) {
+        return std::unexpected{PermitFailure{PermitError::NotApproved}};
+    }
+    if (!sameObservation(m_observed, current) || now < m_reviewedAt) {
+        return std::unexpected{PermitFailure{PermitError::ObservationChanged}};
+    }
+    const auto checked = checkPermit(m_terms, current, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto canonicalSignature = signature;
+    const auto recovered = crypto::recoverAddress(recovery, keccak, m_hashes.digest, canonicalSignature);
+    if (!recovered) {
+        return std::unexpected{PermitFailure{recovered.error()}};
+    }
+    if (*recovered != m_terms.owner) {
+        return std::unexpected{PermitFailure{PermitError::WrongSigner}};
+    }
+    const auto bytes = canonicalSignature.bytes();
+    abi::Bytes wire{bytes.begin(), bytes.end()};
+    wire.push_back(static_cast<std::uint8_t>(27u + canonicalSignature.parity()));
+    // PermitSingle is a static nested tuple; its words are inlined.
+    const std::array values{abi::Value{m_terms.owner}, abi::Value{m_terms.token},
+        abi::Value{m_terms.amount}, abi::Value{number(m_terms.expiration)},
+        abi::Value{number(m_terms.nonce)}, abi::Value{m_terms.spender.address},
+        abi::Value{number(m_terms.signatureDeadline)}, abi::Value{std::move(wire)}};
+    auto call = flat(m_terms.permit2, {0x2b, 0x67, 0xb5, 0x70}, values);
+    if (!call) {
+        return std::unexpected{PermitFailure{call.error()}};
+    }
+    return std::move(*call);
+}
+
+auto revokeAllowance(Target permit2, Target spender, const core::Address& token) -> PreparedCall
+{
+    if (!permitIdentity(permit2, spender, token)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    constexpr std::array types{addr, addr, u160, abi::ScalarType{abi::ScalarKind::Unsigned, 48}};
+    const std::array values{abi::ScalarValue{token}, abi::ScalarValue{spender.address},
+        abi::ScalarValue{core::UInt256{}}, abi::ScalarValue{core::UInt256{}}};
+    return typed(permit2, {0x87, 0x51, 0x7c, 0x45}, types, values);
+}
+
+auto invalidatePermitNonce(Target permit2, Target spender, const core::Address& token,
+    std::uint64_t observedNonce, std::uint64_t newNonce) -> PreparedCall
+{
+    if (!permitIdentity(permit2, spender, token)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (newNonce > permitMax48 || newNonce <= observedNonce || newNonce - observedNonce > 65535) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    constexpr std::array types{addr, addr, abi::ScalarType{abi::ScalarKind::Unsigned, 48}};
+    const std::array values{abi::ScalarValue{token}, abi::ScalarValue{spender.address},
+        abi::ScalarValue{number(newNonce)}};
+    return typed(permit2, {0x65, 0xd9, 0x72, 0x3c}, types, values);
 }
 
 }

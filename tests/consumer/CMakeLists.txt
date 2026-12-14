@@ -105,7 +105,7 @@ endforeach()
 add_executable(onchain_defi_consumer ../defi_tests.cpp)
 target_link_libraries(onchain_defi_consumer PRIVATE OnchainBaseSdk::Defi)
 set_target_properties(onchain_defi_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
-foreach(case IN ITEMS exchange liquidity lending rejection v3 v4 v4-paths router02 v4-native)
+foreach(case IN ITEMS exchange liquidity lending rejection v3 v4 v4-paths router02 v4-native permit2)
     add_test(NAME installed.defi.${case} COMMAND onchain_defi_consumer ${case})
 endforeach()
 

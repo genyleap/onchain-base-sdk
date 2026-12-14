@@ -359,6 +359,104 @@ struct Allowance final {
 [[nodiscard]] auto approve(Target permit2, Target spender, const core::Address& token,
     const core::UInt256& amount, Deadline expiry) -> PreparedCall;
 
+/** @brief Single-token AllowanceTransfer permit (not SignatureTransfer). */
+struct PermitTerms final {
+    Target permit2;
+    Target spender;
+    core::Address owner;
+    core::Address token;
+    core::UInt256 amount;
+    std::uint64_t expiration;
+    std::uint64_t nonce;
+    std::uint64_t signatureDeadline;
+};
+
+/** @brief Caller-authenticated same-block observation of exact allowance and domain. */
+struct PermitObservation final {
+    Target permit2;
+    core::Address owner;
+    core::Address token;
+    core::Address spender;
+    core::Hash256 blockHash;
+    std::uint64_t blockNumber;
+    std::uint64_t blockUnixSeconds;
+    core::Hash256 domainSeparator;
+    Allowance allowance;
+};
+
+enum class PermitError {
+    InvalidObservation,
+    ObservationChanged,
+    DomainMismatch,
+    InvalidNonce,
+    NotApproved,
+    WrongSigner
+};
+
+enum class PermitDecision { Undecided, Approve, Reject };
+using PermitFailure = std::variant<Failure, crypto::Error, PermitError>;
+
+struct PermitHashes final {
+    core::Hash256 domainSeparator;
+    core::Hash256 detailsHash;
+    core::Hash256 structHash;
+    core::Hash256 digest;
+};
+
+/** @brief Read deployed Permit2 EIP-712 domain; caller correlates the response. */
+[[nodiscard]] auto permitDomain(Target permit2) -> PreparedCall;
+[[nodiscard]] auto decodePermitDomain(std::span<const std::uint8_t> result)
+    -> std::expected<core::Hash256, Failure>;
+
+/** @brief Immutable caller-attested permit review. No keys, network or signer.
+ * @note The 24-hour allowance cap, 120-second observation freshness, strict
+ * nonce and signature deadline policy are local constraints. Caller authenticates
+ * the observation, providers and human decision. No on-chain replay guarantee.
+ */
+class PermitReview final {
+public:
+    [[nodiscard]] static auto capture(const PermitTerms& terms,
+        const PermitObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak) -> std::expected<PermitReview, PermitFailure>;
+
+    PermitReview(const PermitReview&) = default;
+    auto operator=(const PermitReview&) -> PermitReview& = delete;
+
+    [[nodiscard]] auto terms() const noexcept -> PermitTerms;
+    [[nodiscard]] auto observation() const noexcept -> PermitObservation;
+    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+
+    /** @brief Verify external canonical EOA signature and explicit approval of
+     * this exact review, then prepare zero-value permit calldata.
+     * @note Same block/allowance/domain required. EIP-1271 and EIP-2098
+     * are outside this profile. A new block requires fresh review.
+     */
+    [[nodiscard]] auto prepare(const PermitObservation& current, std::uint64_t now,
+        PermitDecision decision, const crypto::Signature& signature,
+        const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
+        -> std::expected<contract::Call, PermitFailure>;
+
+private:
+    PermitReview(PermitTerms terms, PermitObservation observed, PermitHashes hashes,
+        std::uint64_t reviewedAt) noexcept;
+
+    PermitTerms m_terms;
+    PermitObservation m_observed;
+    PermitHashes m_hashes;
+    std::uint64_t m_reviewedAt;
+};
+
+/** @brief Caller-owned allowance revocation. Does not invalidate unused permits. */
+[[nodiscard]] auto revokeAllowance(Target permit2, Target spender, const core::Address& token)
+    -> PreparedCall;
+
+/** @brief Caller-owned nonce invalidation, strictly increasing by at most 65535.
+ * @note Separate from revocation; observedNonce must be authenticated for msg.sender.
+ */
+[[nodiscard]] auto invalidatePermitNonce(Target permit2, Target spender,
+    const core::Address& token, std::uint64_t observedNonce, std::uint64_t newNonce)
+    -> PreparedCall;
+
 }
 
 namespace aave_v3 {

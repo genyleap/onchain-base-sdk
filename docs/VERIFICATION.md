@@ -2077,3 +2077,28 @@ claim of isolated per-transaction refund or safe shared funding domain.
 No new dependency, hosted CI, live financial execution, isolated
 contract execution, funding-domain/deployment qualification, full
 policy audit, leak-enabled run or non-Linux qualification. E05 open.
+
+
+## 2026-12-14 — E05 Permit2 signed single allowance (ADR-0211)
+
+Base e39bb7314ad062bc0e9314ed7f94617947f16844. Pinned Permit2
+AllowanceTransfer profile, immutable review, EIP-712 domain/nonce
+correlation, external canonical EOA signature verification boundary,
+passive permit/revocation/nonce invalidation. Independent host libnettle
+Keccak permutation oracle verified three selectors and the complete
+synthetic EIP-712 digest, including domain, details and structure.
+Manual preimage and calldata fixtures check hashes, explicit approval,
+changed nonce, deadline, clock rollback, wrong signer, nonce wrap,
+domain mismatch and cancellation limits. Recovery and owner-hash
+fixtures are deliberately fake; no real signature recovery integration.
+- Release targeted build 15/15, CTest 10/10 (0.06s), session
+  246edc69-3719-4a40-a500-4edaff3d609e exit 0.
+- Installed ordinary consumer build 12/12, CTest 10/10 (0.03s),
+  session 7c88e40b-8019-4025-9a88-845edf6953fa exit 0.
+- ASan/UBSan targeted build 15/15, CTest 10/10 (0.16s), session
+  8806cdc4-c6ba-4c56-bfab-c17bea3615c2 exit 0; leaks disabled.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, actual signature or financial dispatch,
+isolated execution, deployed domain verification, leak-enabled run,
+full policy audit, automated formatting or non-Linux verification.
+E05 acceptance remains open.

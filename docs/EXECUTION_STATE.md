@@ -1355,3 +1355,20 @@ signed Permit2 lifecycle, block-bound economics and authorization,
 isolated execution and deployment/funding-domain qualification.
 E01–E04 remaining gates unchanged. Disk 98% used, ~1.7 GiB free.
 Policy lock unchanged; no new complete authority audit claimed.
+
+
+## 2026-12-14 — E05 Permit2 single allowance review
+
+Execution Level: HIGH. Base e39bb7314ad062bc0e9314ed7f94617947f16844.
+ADR-0211 adds immutable same-block PermitSingle EIP-712 review, explicit
+approval, external canonical EOA recovery boundary, passive permit,
+revocation and nonce invalidation. Release 10/10, installed 10/10,
+ASan/UBSan 10/10 (leaks disabled), lexical and observed architecture PASS.
+Independent digest oracle; fixture recovery only, no real provider
+integration or live execution. All owned sessions exited 0. No new
+dependency, hosted CI or financial dispatch. Baseline 12/12, extensions
+0/5 accepted. E05 remaining: hook/dynamic-fee profiles, broader permit
+modes, block-bound swap/liquidity approval, isolated reference execution,
+real provider and deployment/funding-domain qualification. E01–E04
+remaining gates unchanged. Disk 98% used, about 1.7 GiB free.
+Policy lock unchanged; no complete new authority audit claimed.

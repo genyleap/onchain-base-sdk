@@ -743,3 +743,24 @@ approval and execution. Do not use on an unqualified shared balance
 domain. No arbitrary recipient or automatic dispatch. Native funded
 position calls retain positive two-sided spending caps. Hook/dynamic
 fee behavior and signed Permit2 remain outside this profile.
+
+
+### Permit2 signed single-token allowance (ADR-0211)
+
+`permitDomain` and `decodePermitDomain` expose deployed domain
+observation. `PermitReview::capture` binds exact PermitTerms and a
+caller-authenticated same-block PermitObservation, checks nonce and
+deadlines, computes PermitSingle EIP-712 hashes and compares the
+observed domain. `prepare` requires explicit approval, unchanged
+observation, fresh caller time and external canonical EOA signature
+recovered to the reviewed owner through trusted existing providers.
+It returns passive zero-value permit calldata, not a signer or
+dispatcher. Local limits: finite nonzero uint160 amount, expiry at
+most 24h, observation age at most 120s, no maximum uint48 nonce.
+`revokeAllowance` zeros the allowance; `invalidatePermitNonce`
+increments the nonce by at most 65535. These operations are independent:
+revocation does not invalidate outstanding signatures and nonce
+invalidation does not revoke already granted allowance. Caller owns
+authorization, actual sender, independent token-level allowance,
+deployment and state validation. Batch permits, SignatureTransfer,
+EIP-1271, EIP-2098 and atomic permit-and-swap are outside this profile.
