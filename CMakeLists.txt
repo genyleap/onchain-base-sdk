@@ -714,6 +714,21 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_link_libraries(onchain_base_receipt_rpc PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec)
     target_compile_options(onchain_base_receipt_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+    add_library(onchain_verify_rpc STATIC)
+    add_library(OnchainBaseSdk::VerifyRpc ALIAS onchain_verify_rpc)
+    target_compile_features(onchain_verify_rpc PUBLIC cxx_std_26)
+    set_target_properties(onchain_verify_rpc PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME VerifyRpc)
+    target_sources(onchain_verify_rpc
+        PUBLIC FILE_SET CXX_MODULES FILES src/identity/verify_rpc.cppm
+        PRIVATE src/identity/verify_rpc.cpp)
+    target_link_libraries(onchain_verify_rpc PUBLIC OnchainBaseSdk::Verify
+        OnchainBaseSdk::Core OnchainBaseSdk::BaseFinality OnchainBaseSdk::Events
+        OnchainBaseSdk::EventsRpc OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec
+        OnchainBaseSdk::Transport)
+    target_compile_options(onchain_verify_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
     add_library(onchain_siwe_account_rpc STATIC)
     add_library(OnchainBaseSdk::SiweAccountRpc ALIAS onchain_siwe_account_rpc)
     target_compile_features(onchain_siwe_account_rpc PUBLIC cxx_std_26)
@@ -911,7 +926,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc onchain_siwe_account_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc onchain_siwe_account_rpc onchain_verify_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -1079,6 +1094,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_transaction_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_base_receipt_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_base_receipt_rpc INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_verify_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_verify_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_siwe_account_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_siwe_account_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_base_finality_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1646,6 +1663,17 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS values invalid operator)
             add_test(NAME base.receipt.rpc.${case} COMMAND onchain_base_receipt_rpc_tests ${case})
+        endforeach()
+
+        add_executable(onchain_verify_rpc_tests tests/verify_rpc_tests.cpp)
+        target_link_libraries(onchain_verify_rpc_tests PRIVATE OnchainBaseSdk::VerifyRpc)
+        set_target_properties(onchain_verify_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_verify_rpc_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_verify_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS reads failures lifecycle)
+            add_test(NAME identity.verify.rpc.${case} COMMAND onchain_verify_rpc_tests ${case})
         endforeach()
 
         add_executable(onchain_siwe_account_rpc_tests tests/siwe_account_rpc_tests.cpp)
