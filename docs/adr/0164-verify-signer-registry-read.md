@@ -1,0 +1,16 @@
+# ADR-0164: Explicit block-bound Base Verify SignerRegistry read
+
+- Date: 2026-12-14
+- Base: 1b66e08
+- Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
+- Status: Implemented; targeted server regression 14/14 and actual architecture checks passed. Deployment and actual registry execution remain unqualified.
+
+## References and decision
+
+The official Base Verify Onchain guide (https://docs.base.org/sdks/base-verify/verify-users-onchain, consulted 2026-12-14) describes a Sepolia-only SignerRegistry at 0x4f15593fbF7e3491d15080e1610E7AF8deBA1a02, which checks the wallet, consumer policy, expiration and signer allowlist. A published verified implementation ABI at https://sepolia.basescan.org/address/0x16617468cd2c249a85db54ee06b9f2df7771b384 includes the view method isValidVerification(address,address,bytes32,uint40,bytes) returning bool. The explorer page was available through indexed ABI text, but the direct proxy and implementation pages could not be opened. Proxy-to-implementation linkage, deployed code, ABI provenance and current consumer policy are NOT independently verified. No address is hardcoded. Use the explicit boolean method as a restricted candidate ABI, rather than treating empty successful bytes from a no-output function as proof or guessing EIP-712 internals. Pinned offline network-disabled Cast reproduced selector 0x8aa4a4bc.
+
+Add RegistryPolicy, RegistryRead, RegistryReply and RegistryObservation to the existing Verify owner. Share the previous exact bounded JSON parser; the passive inspection API retains its structural-only acceptance profile. The new read profile additionally validates the 65-byte signature's canonical low-S structure and v=27/28, nonzero addresses, Base Sepolia chain, a caller-attested coherent current unsafe head and nonzero block timestamp within a caller bound of 1..3600 seconds. Response expiration is strictly after caller time under the existing freshness profile. Encode the exact five-parameter call using the existing ABI/Contract owners; add explicit public edges to those existing components, no new third-party dependency. Caller authenticates the deployment/consumer policy, associated service response, clock, block timestamp, head provenance and successful eth_call result. Confirm by recomputing the complete call and comparing target, chain, calldata and block identity, then accept only canonical ABI true. False, malformed/empty output, incorrect correlation and stale/invalid evidence fail closed. The receipt is passive historical evidence, not independent proof of signer validity, entitlement, deduplication, or authorization for a future transaction. Identity hash and signature should not be logged. No implicit I/O, signing, simulation of writes, transaction submission, discovery, retries or fallback.
+
+## Qualification
+
+Targeted Verify regression, exact selector/ABI offsets/bytes, invalid parity, false/malformed output, changed wallet/consumer/registry/response/call/block, stale or inconsistent head evidence and expiration. Scripted reply is not actual EVM or service evidence. Full native registry execution, independent deployed ABI and signer trust, real service attestation, policy-hash qualification and installed consumer execution remain separate gates. No hosted CI or production mutation. Record observed outcomes before accepting the increment.

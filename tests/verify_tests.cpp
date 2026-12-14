@@ -20,6 +20,8 @@ import onchain.identity.siwe.account;
 import onchain.base.finality;
 import onchain.identity.verify;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
 
 namespace {
 
@@ -967,6 +969,159 @@ int check()
 
 }
 
+int registryRead()
+{
+    namespace finality = onchain::base::finality;
+    namespace abi = onchain::encoding::abi;
+    using E = verify::RegistryError;
+    const auto chain = core::UInt256::fromDecimal("84532").value();
+    const auto registry =
+        core::Address::fromHex("0x0000000000000000000000000000000000000011").value();
+    const auto consumer =
+        core::Address::fromHex("0x0000000000000000000000000000000000000022").value();
+    const auto wallet =
+        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const auto one = core::Hash256::fromHex("0x" + std::string(64, '1')).value();
+    const auto two = core::Hash256::fromHex("0x" + std::string(64, '2')).value();
+    const auto three = core::Hash256::fromHex("0x" + std::string(64, '3')).value();
+    const finality::Heads heads{{chain, 42, one}, {chain, 40, two}, {chain, 38, three}};
+    const verify::RegistryPolicy expected{
+        {84532, 1723497000, 600},
+        {chain, registry},
+        consumer,
+        wallet,
+        heads.unsafe,
+        1723496990,
+        10};
+    // Synthetic attestation envelope: signature structure only, no real signer claim.
+    const auto wireSignature = "0x" + std::string{signature_fixture::fixtureCompact} + "1c";
+    const auto make = [&](std::string_view signature, std::string_view hash) {
+        return std::string{R"({"identityHash":")"} + std::string{hash} +
+               R"(","expiration":1723497600,"signature":")" + std::string{signature} + "\"}";
+    };
+    const auto body = make(wireSignature, one.toHex());
+    const auto read = verify::prepareRegistryRead(200, body, expected, heads);
+    if (!read || read->block != heads.unsafe || read->call.target.address != registry ||
+        read->call.target.chainId != chain || read->call.calldata.size() != 292) {
+        return 140;
+    }
+    // Independent fixed Solidity ABI word offsets and selector from pinned Cast.
+    const std::array<std::uint8_t, 4> selector{0x8a, 0xa4, 0xa4, 0xbc};
+    const auto& data = read->call.calldata;
+    const auto word = [&](std::size_t index) {
+        return std::span{data}.subspan(4 + 32 * index, 32);
+    };
+    if (!std::ranges::equal(std::span{data}.first(4), selector) ||
+        !std::ranges::equal(word(0).last(20), consumer.bytes()) ||
+        !std::ranges::equal(word(1).last(20), wallet.bytes()) ||
+        !std::ranges::equal(word(2), one.bytes()) ||
+        !std::ranges::equal(word(3), core::UInt256::fromDecimal("1723497600").value().bytes()) ||
+        !std::ranges::equal(word(4), core::UInt256::fromDecimal("160").value().bytes()) ||
+        !std::ranges::equal(word(5), core::UInt256::fromDecimal("65").value().bytes()) ||
+        !std::ranges::equal(
+            std::span{data}.subspan(196, 64),
+            signature_fixture::fixtureBytes<64>(signature_fixture::fixtureCompact)) ||
+        data[260] != 28 || !std::ranges::all_of(std::span{data}.subspan(261), [](auto b) {
+            return b == 0;
+        })) {
+        return 141;
+    }
+    std::array<std::uint8_t, 32> reply{};
+    reply.back() = 1;
+    const auto confirm = [&](const verify::RegistryRead& actual,
+                             const verify::RegistryPolicy& policy,
+                             const finality::Heads& currentHeads,
+                             std::span<const std::uint8_t> bytes) {
+        return verify::confirmRegistryRead(200, body, policy, currentHeads, {actual, bytes});
+    };
+    const auto rejects = [](const auto& result, verify::RegistryFailure error) {
+        return !result && result.error() == error;
+    };
+    const auto result = confirm(*read, expected, heads, reply);
+    if (!result || result->registry.address != registry || result->consumer != consumer ||
+        result->wallet != wallet || result->identityHash != one || result->block != heads.unsafe ||
+        result->finality != finality::Status::Unsafe || result->expiration != 1723497600) {
+        return 142;
+    }
+    auto current = expected;
+    current.consumer = wallet;
+    if (!rejects(confirm(*read, current, heads, reply), E::ObservationMismatch)) {
+        return 143;
+    }
+    current = expected;
+    current.wallet = consumer;
+    if (!rejects(confirm(*read, current, heads, reply), E::ObservationMismatch)) {
+        return 144;
+    }
+    current = expected;
+    current.registry.address = wallet;
+    if (!rejects(confirm(*read, current, heads, reply), E::ObservationMismatch)) {
+        return 145;
+    }
+    current = expected;
+    current.block = heads.safe;
+    if (!rejects(confirm(*read, current, heads, reply), E::NotCurrentHead)) {
+        return 146;
+    }
+    current = expected;
+    current.blockUnixSeconds -= 1;
+    if (!rejects(confirm(*read, current, heads, reply), E::InvalidBlockTime)) {
+        return 147;
+    }
+    current = expected;
+    current.response.nowUnixSeconds = 1723497600;
+    if (!rejects(
+            confirm(*read, current, heads, reply),
+            verify::OnchainInspectionFailure{verify::OnchainInspectionError::Expired})) {
+        return 148;
+    }
+    current = expected;
+    auto actual = *read;
+    actual.call.calldata.back() = 1;
+    if (!rejects(confirm(actual, current, heads, reply), E::ObservationMismatch)) {
+        return 149;
+    }
+    actual = *read;
+    actual.block.hash = two;
+    if (!rejects(confirm(actual, current, heads, reply), E::ObservationMismatch)) {
+        return 150;
+    }
+    auto changed = heads;
+    changed.safe.number = 43;
+    if (!rejects(confirm(*read, current, changed, reply), finality::Error::InconsistentHeads)) {
+        return 151;
+    }
+    if (!rejects(
+            verify::confirmRegistryRead(
+                200, make(wireSignature, two.toHex()), current, heads, {*read, reply}),
+            E::ObservationMismatch) ||
+        !rejects(
+            verify::prepareRegistryRead(
+                200, make(wireSignature.substr(0, 130) + "00", one.toHex()), current, heads),
+            onchain::crypto::Error::InvalidParity)) {
+        return 152;
+    }
+    reply.back() = 0;
+    if (!rejects(confirm(*read, current, heads, reply), E::Rejected)) {
+        return 153;
+    }
+    reply.back() = 2;
+    if (confirm(*read, current, heads, reply) ||
+        confirm(*read, current, heads, std::span<const std::uint8_t>{}) ||
+        confirm(*read, current, heads, std::span{reply}.first(31))) {
+        return 154;
+    }
+    reply.back() = 1;
+    reply.front() = 1;
+    if (confirm(*read, current, heads, reply)) {
+        return 155;
+    }
+    current = expected;
+    current.registry.address = core::Address{core::Address::Bytes{}};
+    return rejects(verify::prepareRegistryRead(200, body, current, heads), E::InvalidPolicy) ? 0
+                                                                                             : 156;
+}
+
 int onchainInspection()
 {
     using E = verify::OnchainInspectionError;
@@ -1017,6 +1172,9 @@ int onchainInspection()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "onchain-registry") {
+        return registryRead();
+    }
     if (scenario == "onchain-preparation") {
         return signature_fixture::onchainPreparation();
     }

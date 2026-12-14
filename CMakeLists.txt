@@ -631,7 +631,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_verify
         PUBLIC FILE_SET CXX_MODULES FILES src/identity/verify.cppm
         PRIVATE src/identity/verify.cpp)
-    target_link_libraries(onchain_verify PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Json OnchainBaseSdk::Siwe OnchainBaseSdk::Crypto OnchainBaseSdk::SiweChallenge OnchainBaseSdk::SiweAccount OnchainBaseSdk::BaseFinality)
+    target_link_libraries(onchain_verify PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Json OnchainBaseSdk::Siwe OnchainBaseSdk::Crypto OnchainBaseSdk::SiweChallenge OnchainBaseSdk::SiweAccount OnchainBaseSdk::BaseFinality OnchainBaseSdk::Abi OnchainBaseSdk::Contract)
     target_compile_options(onchain_verify PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_x402_json STATIC)
@@ -1600,7 +1600,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_verify_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reports correlation malformed limits resources resource-policy signature consumption backend token-consumption onchain-inspection checked-backend onchain-preparation)
+        foreach(case IN ITEMS reports correlation malformed limits resources resource-policy signature consumption backend token-consumption onchain-inspection checked-backend onchain-preparation onchain-registry)
             add_test(NAME identity.verify.${case} COMMAND onchain_verify_tests ${case})
         endforeach()
 

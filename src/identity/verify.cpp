@@ -23,6 +23,8 @@ import onchain.identity.siwe.challenge;
 import onchain.identity.siwe.account;
 import onchain.base.finality;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
 
 namespace onchain::identity::verify {
 
@@ -147,11 +149,18 @@ auto signatureHex(const crypto::Signature& signature) -> std::string
 
 }
 
-auto inspectOnchainResponse(
+namespace {
+
+struct ParsedOnchain final {
+    OnchainObservation observation;
+    core::Hash256 identityHash;
+    std::array<std::uint8_t, 65> signature;
+};
+
+auto parseOnchain(
     std::uint16_t status,
     std::string_view body,
-    const OnchainInspectionPolicy& policy)
-    -> std::expected<OnchainObservation, OnchainInspectionFailure>
+    const OnchainInspectionPolicy& policy) -> std::expected<ParsedOnchain, OnchainInspectionFailure>
 {
     using E = OnchainInspectionError;
     constexpr std::uint64_t maximumExpiration{(std::uint64_t{1} << 40) - 1};
@@ -204,7 +213,147 @@ auto inspectOnchainResponse(
     if (remaining > policy.maximumRemainingSeconds) {
         return std::unexpected{OnchainInspectionFailure{E::LifetimeExceeded}};
     }
-    return OnchainObservation{seconds, remaining};
+    const auto nibble = [](char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        return c >= 'a' ? c - 'a' + 10 : c - 'A' + 10;
+    };
+    std::array<std::uint8_t, 65> bytes{};
+    for (std::size_t i{}; i < bytes.size(); ++i) {
+        bytes[i] = static_cast<std::uint8_t>(
+            nibble(signature->text[2 + i * 2]) * 16 + nibble(signature->text[3 + i * 2]));
+    }
+    return ParsedOnchain{
+        {seconds, remaining}, core::Hash256::fromHex(identity->text).value(), bytes};
+}
+
+struct CheckedRegistry final {
+    ParsedOnchain attestation;
+    RegistryRead read;
+    base::finality::Status finality;
+};
+
+auto checkedRegistry(
+    std::uint16_t status,
+    std::string_view body,
+    const RegistryPolicy& policy,
+    const base::finality::Heads& heads) -> std::expected<CheckedRegistry, RegistryFailure>
+{
+    namespace abi = encoding::abi;
+    namespace contract = evm::contract;
+    constexpr core::Address zero{core::Address::Bytes{}};
+    const auto chain = *core::UInt256::fromDecimal("84532");
+    if (policy.registry.chainId != chain || policy.block.chainId != chain ||
+        policy.registry.address == zero || policy.consumer == zero || policy.wallet == zero ||
+        policy.maximumBlockAgeSeconds == 0 || policy.maximumBlockAgeSeconds > 3600) {
+        return std::unexpected{RegistryFailure{RegistryError::InvalidPolicy}};
+    }
+    const auto attestation = parseOnchain(status, body, policy.response);
+    if (!attestation) {
+        return std::unexpected{RegistryFailure{attestation.error()}};
+    }
+    if (policy.blockUnixSeconds == 0 || policy.blockUnixSeconds > policy.response.nowUnixSeconds ||
+        policy.response.nowUnixSeconds - policy.blockUnixSeconds > policy.maximumBlockAgeSeconds) {
+        return std::unexpected{RegistryFailure{RegistryError::InvalidBlockTime}};
+    }
+    const auto finality = base::finality::classify(heads, policy.block);
+    if (!finality) {
+        return std::unexpected{RegistryFailure{finality.error()}};
+    }
+    if (policy.block != heads.unsafe) {
+        return std::unexpected{RegistryFailure{RegistryError::NotCurrentHead}};
+    }
+    const auto v = attestation->signature.back();
+    if (v != 27 && v != 28) {
+        return std::unexpected{RegistryFailure{crypto::Error::InvalidParity}};
+    }
+    const auto canonical = crypto::Signature::fromCompact(
+        std::span{attestation->signature}.first<64>(), static_cast<std::uint8_t>(v - 27));
+    if (!canonical) {
+        return std::unexpected{RegistryFailure{canonical.error()}};
+    }
+    constexpr crypto::Selector selector{0x8a, 0xa4, 0xa4, 0xbc};
+    const std::array<abi::Value, 5> values{
+        policy.consumer,
+        policy.wallet,
+        attestation->identityHash.bytes(),
+        *core::UInt256::fromDecimal(std::to_string(attestation->observation.expiration)),
+        abi::Bytes{attestation->signature.begin(), attestation->signature.end()}};
+    const auto parameters = abi::encode(values);
+    if (!parameters) {
+        return std::unexpected{RegistryFailure{parameters.error()}};
+    }
+    auto call = contract::bindCall(policy.registry, selector, *parameters);
+    if (!call) {
+        return std::unexpected{RegistryFailure{call.error()}};
+    }
+    return CheckedRegistry{*attestation, {std::move(*call), policy.block}, *finality};
+}
+
+}
+
+auto inspectOnchainResponse(
+    std::uint16_t status,
+    std::string_view body,
+    const OnchainInspectionPolicy& policy)
+    -> std::expected<OnchainObservation, OnchainInspectionFailure>
+{
+    const auto parsed = parseOnchain(status, body, policy);
+    if (!parsed) {
+        return std::unexpected{parsed.error()};
+    }
+    return parsed->observation;
+}
+
+auto prepareRegistryRead(
+    std::uint16_t status,
+    std::string_view body,
+    const RegistryPolicy& policy,
+    const base::finality::Heads& heads) -> std::expected<RegistryRead, RegistryFailure>
+{
+    auto checked = checkedRegistry(status, body, policy, heads);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    return std::move(checked->read);
+}
+
+auto confirmRegistryRead(
+    std::uint16_t status,
+    std::string_view body,
+    const RegistryPolicy& policy,
+    const base::finality::Heads& heads,
+    const RegistryReply& reply) -> std::expected<RegistryObservation, RegistryFailure>
+{
+    namespace abi = encoding::abi;
+    const auto checked = checkedRegistry(status, body, policy, heads);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto& expected = checked->read;
+    if (reply.read.block != expected.block ||
+        reply.read.call.target.chainId != expected.call.target.chainId ||
+        reply.read.call.target.address != expected.call.target.address ||
+        reply.read.call.calldata != expected.call.calldata) {
+        return std::unexpected{RegistryFailure{RegistryError::ObservationMismatch}};
+    }
+    const std::array schema{abi::Type::Bool};
+    const auto decoded = abi::decode(schema, reply.data);
+    if (!decoded) {
+        return std::unexpected{RegistryFailure{decoded.error()}};
+    }
+    if (!std::get<bool>(decoded->front())) {
+        return std::unexpected{RegistryFailure{RegistryError::Rejected}};
+    }
+    return RegistryObservation{
+        policy.registry,
+        policy.consumer,
+        policy.wallet,
+        checked->attestation.identityHash,
+        policy.block,
+        checked->finality,
+        checked->attestation.observation.expiration};
 }
 
 auto validateRequest(std::string_view input, const RequestPolicy& policy)

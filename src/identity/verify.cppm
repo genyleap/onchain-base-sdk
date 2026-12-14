@@ -18,6 +18,8 @@ import onchain.identity.siwe.challenge;
 import onchain.identity.siwe.account;
 import onchain.base.finality;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
 
 export namespace onchain::identity::verify {
 
@@ -63,6 +65,87 @@ struct OnchainObservation final {
     std::string_view body,
     const OnchainInspectionPolicy& policy)
     -> std::expected<OnchainObservation, OnchainInspectionFailure>;
+
+/** @brief Independently selected registry, wallet, consumer and current block context. */
+struct RegistryPolicy final {
+    OnchainInspectionPolicy response;
+    evm::contract::Target registry;
+    core::Address consumer;
+    core::Address wallet;
+    base::finality::BlockPosition block;
+    std::uint64_t blockUnixSeconds;
+    std::uint64_t maximumBlockAgeSeconds;
+};
+
+enum class RegistryError {
+    InvalidPolicy,
+    InvalidBlockTime,
+    NotCurrentHead,
+    ObservationMismatch,
+    Rejected
+};
+
+using RegistryFailure = std::variant<
+    OnchainInspectionFailure,
+    RegistryError,
+    crypto::Error,
+    encoding::abi::Error,
+    evm::contract::Error,
+    base::finality::Error>;
+
+/** @brief Owning read plan, not transaction or execution authority. */
+struct RegistryRead final {
+    evm::contract::Call call;
+    base::finality::BlockPosition block;
+};
+
+/** @brief Borrowed successful provider result, correlated to the full read plan. */
+struct RegistryReply final {
+    const RegistryRead& read;
+    std::span<const std::uint8_t> data;
+};
+
+/** @brief Historical positive registry result; not proof of eligibility at dispatch. */
+struct RegistryObservation final {
+    evm::contract::Target registry;
+    core::Address consumer;
+    core::Address wallet;
+    core::Hash256 identityHash;
+    base::finality::BlockPosition block;
+    base::finality::Status finality;
+    std::uint64_t expiration;
+};
+
+/**
+ * @brief Prepare an explicit Base Sepolia registry isValidVerification view read.
+ * @note Restricted ABI candidate from published SignerRegistry implementation.
+ * Caller independently authenticates registry implementation, consumer policy,
+ * response association, clock and coherent current heads. Requires exact unsafe
+ * head and bounded age (1..3600 seconds), canonical low-S 65-byte signature
+ * with v=27/28 and valid response expiry. No RPC, signing or transaction.
+ * Inputs borrowed synchronously; output owns calldata; allocation may throw.
+ */
+[[nodiscard]] auto prepareRegistryRead(
+    std::uint16_t status,
+    std::string_view body,
+    const RegistryPolicy& policy,
+    const base::finality::Heads& heads) -> std::expected<RegistryRead, RegistryFailure>;
+
+/**
+ * @brief Recompute exact call and validate a correlated, canonical ABI true reply.
+ * @note Caller authenticates successful eth_call, exact block identity, block
+ * timestamp, current heads and deployed registry/consumer code and policy.
+ * False, revert (not a successful reply), empty/malformed bytes, changed block
+ * or calldata never establish a positive result. No deduplication or dispatch
+ * authority; registry acceptance is historical and may change before execution.
+ * No implicit I/O or retries. Do not log identity hashes or signature bytes.
+ */
+[[nodiscard]] auto confirmRegistryRead(
+    std::uint16_t status,
+    std::string_view body,
+    const RegistryPolicy& policy,
+    const base::finality::Heads& heads,
+    const RegistryReply& reply) -> std::expected<RegistryObservation, RegistryFailure>;
 
 /** @brief Documented single-provider request scope. */
 enum class Provider {
