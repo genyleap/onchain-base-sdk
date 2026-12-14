@@ -344,3 +344,45 @@ At c7520ed, recovered the pending root CMake/architecture corpus registration fr
 At 1d0d1e3, added default-off ONCHAIN_RUN_LIVE_EARN_POSITIONS in the installed ReadHttps standalone consumer. Four fixed public GET cases use the wallet and vault identities in the official Get Position, List Positions and Get Earnings documentation (https://docs.base.org/sdks/base-earn/api-reference/get-position, https://docs.base.org/sdks/base-earn/api-reference/list-positions, https://docs.base.org/sdks/base-earn/api-reference/get-earnings; reviewed 2026-12-14). No caller wallet, credential, body/balance logging, financial transaction, redirect, retry or traversal. Existing enriched position and earnings correlation contracts, no production SDK change. GCC 16.2 existing installed p09-gcc16-p08-prefix (OpenSSL 3.5.9 and explicit host CA bundle): configure PASS; initial 48/49 build failed because the existing consumer lacked direct <expected> include (9116c49e-d7ad-45f6-b932-c767e046a465); added header, affected build 4/4 and four actual HTTPS CTests PASS (list positions, Morpho position, Upshift position, seven-day earnings; 2.17 s; eebc0220-ce1e-4016-b6a3-baca9e7954e6 exit 0). Pinned formatting and diff checks pass. This qualifies observed public GET route/schema and local correlation only, not populated wallet holdings, redemption, economics, freshness, chain equivalence, deployment provenance, credentialed Verify or all supported platforms. No new dependency or GitHub Actions. P08/P09/P10/P11 remain open (8/12 accepted).
 
 Concurrent P11 local preflight: fresh Clang 23 Release configure in build/p11-current-linux-default PASS; build reached 158/323 then deliberately terminated (23d3f042-3e7a-48f7-a332-b835a02c4fa1 SIGTERM) to free a process slot for P08; independent Simurgh process untouched. No Release tests/install/consumer ran. A separate pending tests/architecture_negative.py edit removes the Debug-only argument to allow actual single-config Release graph checking, not staged with this live increment until verified. Next executable release preflight action: cmake --build build/p11-current-linux-default --parallel 1, then full CTest, actual/negative graph checks, dedicated prefix installation and ordinary independent consumer (exact original session command available). Free space approximately 2.2 GiB. Independent registered Verify backend/authorized resource-bearing signature, deployed trust provenance, target-platform runners, independent security/leak evidence and owner license approval still required; no release authority inferred.
+
+## 2026-12-14 — P08 focused exit reconciliation and final public Earn GET
+
+Base: 38f1563. Added the remaining documented Earn GET redemption route to the
+existing opt-in installed ReadHttps consumer, using the fixed public documentation
+example (https://docs.base.org/sdks/base-earn/api-reference/get-redemption,
+reviewed 2026-12-14), Upshift vault policy and exact documented UTC date
+2026-10-05. No caller wallet, claim submission, amount/response logging,
+credential, retry, financial action or new library. Configure PASS, affected
+GCC 16.2 build 19/19 PASS, real HTTPS CTest 1/1 PASS (0.37 s, session
+c0f8fe0e-2518-45fa-b485-ccf3982fefde exit 0), installed p09-gcc16-p08-prefix
+with OpenSSL 3.5.9 and explicit host CA bundle. Pinned layout and diff PASS.
+Together with the preceding live observations, all six currently documented
+Earn GET routes have positive observed schema/correlation evidence.
+All ten currently documented Stocks GET routes have earlier positive evidence
+(ADR-0139 and continuation/action-detail review). This does not prove economic
+freshness, nonempty queue maturity, independently audited deployed contracts,
+authenticated Verify, or financial write semantics.
+
+Current P08 development exit disposition (not release approval):
+
+| Scope | Verified evidence | Remaining acceptance limitation |
+|---|---|---|
+| SIWE | Native local validation, exact timestamp/bytes, actual EOA oracle, durable challenge/session fixtures | Production application policy/store remains integrator responsibility; live Verify fixture still required |
+| Basenames | Native ENSIP-15 full pinned corpus, real Keccak vectors, both resolver sessions, ASan/UBSan and fixed public resolver read | Independent deployment provenance and broader live Unicode resolver trust not established |
+| Earn | All six documented GET routes observed through installed SDK; four unsigned lending envelope contracts pass offline, no automatic actions | Independent deployed economics/ABI provenance and authorized nonempty wallet/queue state; early-access Borrow not claimed |
+| Stocks | All ten documented GET routes, bounded continuation and public finalized supply comparison observed | Independent B20 deployment provenance, economic freshness and common block anchor not established |
+| Verify | Local bounded resource/message/signature-policy and durable token tests; candidate registry association and read-only runtime hashes | Registered backend, valid independent resource-bearing wallet signature and actual authorized service response; deployed ABI/source trust |
+
+The canonical P08 requirement is independent current service access and schema
+qualification, not merely implementation or locally mocked HTTP. Official Base
+Verify documentation (https://docs.base.org/sdks/base-verify/verify-social-accounts,
+reviewed 2026-12-14, Getting Started and Authentication) explicitly requires app
+registration with domain and redirect URI, backend-only secret and wallet-signed
+SIWE. No approved service fixture or credential has been provisioned for this
+qualification. Do not request or expose a secret in chat, logs or Git. The owner
+must arrange registered backend access and a consented test wallet/signature
+through the authorized environment. The remaining independent deployment
+anchors must be supplied or approved with evidence; public RPC observations
+are not source-to-bytecode proofs. P08 remains 0/1; 8/12 overall. No change to
+acceptance criteria. No P09/P10/P11 work in this increment. Pending unrelated
+tests/architecture_negative.py edit remains untouched and unstaged.

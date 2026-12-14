@@ -260,6 +260,20 @@ int earnPositionRead(std::string_view service)
                 return 0;
             });
     }
+    if (service == "earn-redemption") {
+        auto plan = earn::ReadRequest::redemption({wallet, vaults.back(), "2026-10-05"});
+        if (!plan) {
+            return 36;
+        }
+        return read<bridge::EarnResult>(
+            "api.base.org", std::move(*plan), [](const earn::ReadResult& reply) {
+                if (!std::holds_alternative<earn::Redemption>(reply)) {
+                    return 37;
+                }
+                std::println("Public documented redemption schema and date correlation observed");
+                return 0;
+            });
+    }
     const auto& vault = service == "earn-position-morpho" ? vaults.front() : vaults.back();
     auto plan = earn::PositionReadRequest::position(wallet, vault);
     if (!plan) {
@@ -638,7 +652,8 @@ int main(int argc, char** argv)
         return earnDetail();
     }
     if (service == "earn-positions" || service == "earn-position-morpho" ||
-        service == "earn-position-upshift" || service == "earn-earnings") {
+        service == "earn-position-upshift" || service == "earn-earnings" ||
+        service == "earn-redemption") {
         return earnPositionRead(service);
     }
     if (service == "stocks-protocol") {
