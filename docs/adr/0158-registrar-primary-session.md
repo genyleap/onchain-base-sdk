@@ -3,7 +3,7 @@
 - Date: 2026-12-14
 - Base: 84cab85
 - Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
-- Status: Implemented and consolidated targeted verification passed; independent deployment and concrete normalization remain open.
+- Status: Implemented; targeted and independent installed isolated EVM verification passed. Live deployment and concrete normalization remain open.
 
 ## Decision
 

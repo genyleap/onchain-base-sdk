@@ -1,4 +1,4 @@
-"""Reproduce the three synthetic read-only contract artifacts using pinned solcjs."""
+"""Reproduce the synthetic read-only contract artifacts using pinned solcjs."""
 import hashlib
 import json
 from pathlib import Path
@@ -6,7 +6,8 @@ import subprocess
 import sys
 
 SOURCE = Path(__file__).resolve().parents[2] / "fixtures/contracts/TestBasenames.sol"
-NAMES = ("TestBasenamesRegistry", "TestBasenamesReverse", "TestBasenamesForward")
+NAMES = ("TestBasenamesRegistry", "TestBasenamesReverse", "TestBasenamesForward",
+         "TestStandaloneReverseRegistrar")
 VERSION = "0.8.30+commit.73712a01.Emscripten.clang"
 
 

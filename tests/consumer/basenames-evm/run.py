@@ -14,11 +14,16 @@ from isolated_evm import block, require, rpc, with_node
 REGISTRY = "0x" + "0" * 36 + "1001"
 REVERSE = "0x" + "0" * 36 + "1002"
 FORWARD = "0x" + "0" * 36 + "1003"
+REGISTRAR = "0x" + "0" * 36 + "1004"
 ACCOUNT = "0x" + "0" * 38 + "33"
+MISMATCH = "0x" + "0" * 38 + "34"
+ABSENT = "0x" + "0" * 38 + "35"
+MODES = ("manual", "composed", "registrar", "registrar-mismatch", "registrar-absent")
 CONTRACTS = {
     REGISTRY: "TestBasenamesRegistry",
     REVERSE: "TestBasenamesReverse",
     FORWARD: "TestBasenamesForward",
+    REGISTRAR: "TestStandaloneReverseRegistrar",
 }
 
 
@@ -46,34 +51,40 @@ def fixture(name):
     return head, runtimes
 
 
-def expected_reads(head):
+def expected_reads(head, mode, account):
     vectors = json.loads((TESTS / "fixtures/basenames_namehash.json").read_text())["vectors"]
     nodes = {entry["name"]: entry["node"][2:] for entry in vectors}
     reverse = nodes[ACCOUNT[2:] + ".80014a34.reverse"]
     forward = nodes["fixture.basetest.eth"]
     pinned = {"blockHash": head["hash"], "requireCanonical": True}
-    for address, data in (
-        (REGISTRY, "0178b8bf" + reverse),
-        (REVERSE, "691f3431" + reverse),
-        (REGISTRY, "0178b8bf" + forward),
-        (FORWARD, "f1cb7e06" + forward + "0" * 56 + "80014a34"),
-    ):
+    if mode.startswith("registrar"):
+        calls = [(REGISTRAR, "4ec3bd23" + "0" * 24 + account[2:])]
+    else:
+        calls = [(REGISTRY, "0178b8bf" + reverse), (REVERSE, "691f3431" + reverse)]
+    if mode != "registrar-absent":
+        calls.extend([(REGISTRY, "0178b8bf" + forward),
+                      (FORWARD, "f1cb7e06" + forward + "0" * 56 + "80014a34")])
+    for address, data in calls:
         yield "eth_chainId", []
         yield "eth_call", [{"to": address, "data": "0x" + data}, pinned]
         yield "eth_getBlockByNumber", [head["number"], False]
 
 
-def verify(name, executable, composed):
+def verify(name, executable, mode):
     head, runtimes = fixture(name)
-    arguments = [executable, REGISTRY, ACCOUNT, head["number"], head["hash"]]
-    if composed:
-        arguments.append("composed")
+    account = {"registrar-mismatch": MISMATCH, "registrar-absent": ABSENT}.get(mode, ACCOUNT)
+    arguments = [executable, REGISTRY, account, head["number"], head["hash"]]
+    if mode != "manual":
+        arguments.append(mode)
+    if mode.startswith("registrar"):
+        arguments.append(REGISTRAR)
+    reads = list(expected_reads(head, mode, account))
     with subprocess.Popen(arguments, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           text=True, bufsize=1) as child:
         try:
             with selectors.DefaultSelector() as ready:
                 ready.register(child.stdout, selectors.EVENT_READ)
-                for identifier, (method, params) in enumerate(expected_reads(head), 1):
+                for identifier, (method, params) in enumerate(reads, 1):
                     require(ready.select(timeout=10), "SDK request timeout")
                     line = child.stdout.readline(4096)
                     require(line.endswith("\n"), "Missing or oversized request")
@@ -98,14 +109,14 @@ def verify(name, executable, composed):
     require(block(name, "latest")["hash"] == head["hash"], "Fixture head changed during reads")
     for address, runtime in runtimes.items():
         require(rpc(name, "eth_getCode", [address, pinned]) == runtime, "Fixture code changed")
-    mode = "composed" if composed else "manual"
-    print(f"{mode}: 12 exact read requests; four native records; real Keccak primary-name correlation passed.")
+    print(f"{mode}: {len(reads)} exact read requests; expected terminal outcome passed.")
 
 
 def main():
-    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "composed"):
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] not in MODES):
         return 2
-    with_node("onchain-sdk-basenames-", lambda name: verify(name, sys.argv[1], len(sys.argv) == 3),
+    mode = sys.argv[2] if len(sys.argv) == 3 else "manual"
+    with_node("onchain-sdk-basenames-", lambda name: verify(name, sys.argv[1], mode),
               accounts=0, chain_id=84532, historical_siwe=True)
     return 0
 

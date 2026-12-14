@@ -11,5 +11,10 @@ add_test(NAME installed.identity.basenames.evm
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run.py $<TARGET_FILE:basenames_evm>)
 add_test(NAME installed.identity.basenames.evm.composed
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run.py $<TARGET_FILE:basenames_evm> composed)
+foreach(mode IN ITEMS registrar registrar-mismatch registrar-absent)
+    add_test(NAME installed.identity.basenames.evm.${mode}
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run.py $<TARGET_FILE:basenames_evm> ${mode})
+    set_tests_properties(installed.identity.basenames.evm.${mode} PROPERTIES TIMEOUT 180)
+endforeach()
 set_tests_properties(installed.identity.basenames.evm installed.identity.basenames.evm.composed
     PROPERTIES TIMEOUT 180)

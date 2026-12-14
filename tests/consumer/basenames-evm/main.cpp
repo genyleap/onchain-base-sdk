@@ -56,6 +56,66 @@ auto observe(
     return std::nullopt;
 }
 
+int registrarRun(char** argv, std::string_view mode)
+{
+    const auto chain = core::UInt256::fromDecimal("84532").value();
+    const auto registry = core::Address::fromHex(argv[1]);
+    const auto account = core::Address::fromHex(argv[2]);
+    const auto number = core::UInt256::fromQuantity(argv[3]);
+    const auto hash = core::Hash256::fromHex(argv[4]);
+    const auto registrar = core::Address::fromHex(argv[6]);
+    if (!registry || !account || !number || !hash || !registrar) {
+        return 17;
+    }
+    const onchain::crypto::EthashKeccak provider;
+    onchain::test::local_evm::Bridge bridge;
+    onchain::rpc::client::Client client{bridge};
+    const transport::Options options{
+        .deadline = transport::Clock::now() + std::chrono::seconds{90}};
+    auto session = rpc::RegistrarPrimaryNameSession::create(
+        client,
+        {chain, *registrar},
+        {chain, *registry},
+        *account,
+        {*number, *hash},
+        options,
+        rpc::AsciiNameProfile::Alphanumeric,
+        provider);
+    if (!session) {
+        return 18;
+    }
+    for (int step{}; step < 12; ++step) {
+        auto result = (*session)->advance();
+        if (!result) {
+            const auto* error = std::get_if<rpc::ConfirmationFailure>(&result.error());
+            const auto expected = mode == "registrar-absent"
+                                      ? rpc::ConfirmationError::MissingName
+                                      : rpc::ConfirmationError::AddressMismatch;
+            return mode != "registrar" && error && *error == rpc::ConfirmationFailure{expected} &&
+                           (*session)->phase() == rpc::PrimaryReadPhase::Failed &&
+                           !(*session)->advance()
+                       ? 0
+                       : 19;
+        }
+        if (*result) {
+            const auto& confirmed = **result;
+            const auto& primary = confirmed.primary;
+            return mode == "registrar" && confirmed.registrar.chainId == chain &&
+                           confirmed.registrar.address == *registrar &&
+                           primary.name == "fixture.basetest.eth" && primary.account == *account &&
+                           primary.registry.address == *registry &&
+                           primary.registry.chainId == chain && primary.block.hash == *hash &&
+                           primary.block.number == *number &&
+                           (*session)->phase() == rpc::PrimaryReadPhase::Complete &&
+                           !(*session)->advance()
+                       ? 0
+                       : 20;
+        }
+        bridge.poll();
+    }
+    return 21;
+}
+
 int run(char** argv, bool composed)
 {
     const auto chain = core::UInt256::fromDecimal("84532").value();
@@ -182,6 +242,12 @@ int main(int argc, char** argv)
     }
     if (argc == 6 && std::string_view{argv[5]} == "composed") {
         return run(argv, true);
+    }
+    if (argc == 7) {
+        const std::string_view mode{argv[5]};
+        if (mode == "registrar" || mode == "registrar-mismatch" || mode == "registrar-absent") {
+            return registrarRun(argv, mode);
+        }
     }
     return 12;
 }
