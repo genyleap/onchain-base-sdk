@@ -630,6 +630,159 @@ auto v4() -> int
     return 0;
 }
 
+auto v4Paths() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    using defi::uniswap_v3::Direction;
+    const std::array pools{v4::PoolKey{address(1), address(2), 3000, 60, address(0)},
+        v4::PoolKey{address(2), address(3), 500, 10, address(0)}};
+    const std::array prices{number("7"), number("8")};
+    const auto routeBytes = [](bool exactOutput) {
+        // Dynamic array of dynamic tuples, each with an empty hookData tail.
+        std::vector<std::uint8_t> path(480);
+        word(path, 0, 2);
+        word(path, 32, 64);
+        word(path, 64, 256);
+        addressWord(path, 96, exactOutput ? 1 : 2);
+        word(path, 128, 3000);
+        word(path, 160, 60);
+        word(path, 224, 160);
+        addressWord(path, 288, exactOutput ? 2 : 3);
+        word(path, 320, 500);
+        word(path, 352, 10);
+        word(path, 416, 160);
+        return path;
+    };
+    const auto quoteFixture = [&](bool exactOutput) {
+        std::vector<std::uint8_t> expected(132);
+        selector(expected, exactOutput ? std::array<std::uint8_t, 4>{0x14, 0x7d, 0x2a, 0xf9}
+            : std::array<std::uint8_t, 4>{0xca, 0x25, 0x3d, 0xc9});
+        word(expected, 4, 32);
+        addressWord(expected, 36, exactOutput ? 3 : 1);
+        word(expected, 68, 96);
+        word(expected, 100, 100);
+        append(expected, routeBytes(exactOutput));
+        return expected;
+    };
+    const auto in = v4::quotePath(target(), pools, address(1), Direction::ExactInput, number("100"));
+    const auto out = v4::quotePath(target(), pools, address(1), Direction::ExactOutput, number("100"));
+    if (!in || !out || in->calldata != quoteFixture(false) || out->calldata != quoteFixture(true)) {
+        return 42;
+    }
+    const auto swapFixture = [&](bool exactOutput) {
+        std::vector<std::uint8_t> swap(192);
+        word(swap, 0, 32);
+        addressWord(swap, 32, exactOutput ? 3 : 1);
+        word(swap, 64, 160);
+        word(swap, 96, 640);
+        word(swap, 128, 100);
+        word(swap, 160, 90);
+        append(swap, routeBytes(exactOutput));
+        std::vector<std::uint8_t> priceWords(96);
+        word(priceWords, 0, 2);
+        word(priceWords, 32, 7);
+        word(priceWords, 64, 8);
+        append(swap, priceWords);
+        std::vector<std::uint8_t> debt(64), credit(64);
+        addressWord(debt, 0, 1);
+        word(debt, 32, exactOutput ? 90 : 100);
+        addressWord(credit, 0, 3);
+        word(credit, 32, exactOutput ? 100 : 90);
+        const std::array<std::uint8_t, 3> actions{
+            static_cast<std::uint8_t>(exactOutput ? 0x09 : 0x07), 0x0c, 0x0f};
+        const std::array params{swap, debt, credit};
+        const auto payload = actionsFixture(actions, params);
+        std::vector<std::uint8_t> expected(100);
+        selector(expected, {0x35, 0x93, 0x56, 0x4c});
+        word(expected, 4, 96);
+        word(expected, 36, 160);
+        word(expected, 68, 1200);
+        const std::array<std::uint8_t, 1> command{0x10};
+        append(expected, dynamicBytes(command));
+        const std::array inputs{payload};
+        append(expected, bytesArray(inputs));
+        return expected;
+    };
+    const auto swapIn = v4::swapPath(target(), pools, address(1), Direction::ExactInput,
+        number("100"), number("90"), prices, {1000, 1200});
+    const auto swapOut = v4::swapPath(target(), pools, address(1), Direction::ExactOutput,
+        number("100"), number("90"), prices, {1000, 1200});
+    if (!swapIn || !swapOut || swapIn->calldata != swapFixture(false) ||
+        swapOut->calldata != swapFixture(true)) {
+        return 43;
+    }
+    const std::array cyclic{pools[0], pools[0]};
+    auto invalid = pools;
+    invalid[1].hooks = address(4);
+    if (v4::quotePath(target(), cyclic, address(1), Direction::ExactInput, number("100")) ||
+        v4::quotePath(target(), invalid, address(1), Direction::ExactInput, number("100")) ||
+        v4::quotePath(target(), pools, address(4), Direction::ExactInput, number("100")) ||
+        v4::swapPath(target(), pools, address(1), Direction::ExactInput, number("100"),
+            number("90"), std::span{prices}.first(1), {1000, 1200})) {
+        return 44;
+    }
+    std::vector<std::uint8_t> response(64);
+    word(response, 0, 95);
+    word(response, 32, 123456);
+    const auto quote = v4::decodeQuote(response);
+    if (!quote || quote->amount != number("95") || quote->gasEstimate != number("123456")) {
+        return 45;
+    }
+    response[16] = 0x80;
+    if (v4::decodeQuote(response)) {
+        return 46;
+    }
+    const auto info = v4::getPoolAndPositionInfo(target(), number("7"));
+    const auto liquidity = v4::getPositionLiquidity(target(), number("7"));
+    std::vector<std::uint8_t> expected(36);
+    word(expected, 4, 7);
+    selector(expected, {0x7b, 0xa0, 0x3a, 0xad});
+    if (!info || info->calldata != expected) {
+        return 47;
+    }
+    selector(expected, {0x1e, 0xfe, 0xed, 0x33});
+    if (!liquidity || liquidity->calldata != expected) {
+        return 48;
+    }
+    expected.assign(192, 0);
+    addressWord(expected, 0, 1);
+    addressWord(expected, 32, 2);
+    word(expected, 64, 3000);
+    word(expected, 96, 60);
+    const auto hash = core::Hash256::fromHex(
+        "0xb5ea8ddef4e3db41e212cb7f2b274c27071725aa3d3e6a2b48f02503bca5c023").value();
+    const auto bytes = hash.bytes();
+    std::ranges::copy(std::span{bytes}.first<25>(), expected.begin() + 160);
+    expected[187] = 120;
+    expected[188] = 0xff;
+    expected[189] = 0xff;
+    expected[190] = 0x88;
+    expected[191] = 1;
+    const PoolHashFixture provider;
+    const auto position = v4::decodePositionInfo(expected, provider);
+    if (!position || position->poolId != hash || position->tickLower != -120 ||
+        position->tickUpper != 120 || !position->hasSubscriber ||
+        position->pool.currency0 != address(1) || position->pool.tickSpacing != 60) {
+        return 49;
+    }
+    expected[160] ^= 1;
+    if (v4::decodePositionInfo(expected, provider)) {
+        return 50;
+    }
+    expected[160] ^= 1;
+    expected[191] = 2;
+    if (v4::decodePositionInfo(expected, provider)) {
+        return 51;
+    }
+    expected.assign(32, 0);
+    word(expected, 0, 7);
+    if (v4::decodePositionLiquidity(expected) != number("7")) {
+        return 52;
+    }
+    expected[15] = 1;
+    return v4::decodePositionLiquidity(expected) ? 53 : 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -655,6 +808,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "v4") {
         return v4();
+    }
+    if (mode == "v4-paths") {
+        return v4Paths();
     }
     return 17;
 }

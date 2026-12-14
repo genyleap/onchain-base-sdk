@@ -1306,3 +1306,18 @@ position reads; economic approval, block correlation, isolated execution
 and deployment qualification. E01–E04 gates unchanged. Disk approximately
 1.7 GiB free; reuse existing builds. All owned sessions exited; policy lock
 unchanged.
+
+
+## 2026-12-14 — E05 V4 multi-hop and position observations
+
+Execution Level: HIGH. Base 55edca9788783b4f474f2cf97fcceea27504694f.
+ADR-0208 extends V4 with bounded multi-hop swap/quote and packed position
+and liquidity reads. Exact output preserves V4 forward pool order and
+encodes previous currency. Release 7/7, installed 7/7, ASan/UBSan 7/7
+(leaks disabled), lexical and observed architecture PASS.
+All owned test sessions exited 0. No new dependency, hosted CI or
+financial dispatch. Baseline 12/12, extension 0/5 accepted.
+Next: V3 position reads/deployment-compatible router, V4 native/hook
+policy and signed Permit2 lifecycle, economic approval and block
+correlation, isolated execution and deployment qualification.
+Disk 98% used, approximately 1.7 GiB free. Policy lock unchanged.

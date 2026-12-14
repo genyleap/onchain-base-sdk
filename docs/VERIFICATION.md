@@ -2008,3 +2008,25 @@ uint128/uint160/uint48 and signed tick encoding, explicit bounds and rejection.
   leak-enabled run, automatic formatting or non-Linux verification claimed.
   Local allowance policy is at most 24h; caller must independently authorize
   token amount, spender and expiry. E05 remains open.
+
+
+## 2026-12-14 — E05 V4 multi-hop and position observations (ADR-0208)
+
+Base 55edca9788783b4f474f2cf97fcceea27504694f. Bounded forward-order
+hookless V4 pool routes, exact-input/output path encoding, shared fixed
+settlement, V4Quoter projection, packed position and uint128 liquidity
+reads. Reference gitlinks unchanged. Independent host Keccak selectors
+for the four new functions; independent nested calldata fixtures and
+recording hash provider cover both route directions, prices, settlement,
+position prefix, signed ticks, subscriber flag and width rejection.
+- Release targeted build 15/15, CTest 7/7, session
+  3fe8e610-29db-440a-b984-fd7359d8a48a exit 0.
+- Installed ordinary consumer build 12/12, CTest 7/7, session
+  bd2a19f9-fe39-4bd7-8c74-dccb856b1a25 exit 0.
+- ASan/UBSan targeted build 15/15, CTest 7/7, session
+  dd6d4c91-cadf-42af-b6ae-84e6bc5cce85 exit 0; leaks disabled.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, real-provider pool hash integration, live
+transaction, independent deployed ABI qualification, isolated execution,
+leak-enabled test, automatic format verification or non-Linux run.
+E05 acceptance remains open.

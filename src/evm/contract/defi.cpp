@@ -595,6 +595,38 @@ auto actionPlan(std::span<const std::uint8_t> actions,
     return aggregate::encode(schema, value);
 }
 
+auto settleSwap(Target router, const core::Address& input, const core::Address& output,
+    const core::UInt256& amount, const core::UInt256& limit, Deadline deadline,
+    bool exactOutput, std::uint8_t action, const abi::Bytes& swap) -> PreparedCall
+{
+    const std::array debt{abi::Value{input}, abi::Value{exactOutput ? limit : amount}};
+    const std::array credit{abi::Value{output}, abi::Value{exactOutput ? amount : limit}};
+    const auto settle = abi::encode(debt);
+    const auto take = abi::encode(credit);
+    if (!settle) {
+        return std::unexpected{Failure{settle.error()}};
+    }
+    if (!take) {
+        return std::unexpected{Failure{take.error()}};
+    }
+
+    // Exactly one swap, SETTLE_ALL, TAKE_ALL. The caller pays and receives.
+    const std::array<std::uint8_t, 3> actions{
+        action, 0x0c, 0x0f};
+    const std::array params{swap, *settle, *take};
+    auto payload = actionPlan(actions, params);
+    if (!payload) {
+        return std::unexpected{Failure{payload.error()}};
+    }
+    const auto bytes = scalar(abi::ScalarKind::DynamicBytes);
+    const auto executeSchema = tuple({bytes, array(bytes), scalar(abi::ScalarKind::Unsigned, 256)});
+    const aggregate::Node execute{aggregate::Node::Children{
+        {abi::ScalarValue{abi::Bytes{0x10}}},
+        {aggregate::Node::Children{{abi::ScalarValue{std::move(*payload)}}}},
+        {abi::ScalarValue{number(deadline.expiresSeconds)}}}};
+    return bind(router, {0x35, 0x93, 0x56, 0x4c}, aggregate::encode(executeSchema, execute));
+}
+
 auto swapPlan(Target router, const PoolKey& pool, bool zeroForOne,
     const core::UInt256& amount, const core::UInt256& limit,
     const core::UInt256& minimumHopPriceX36, Deadline deadline, bool exactOutput)
@@ -623,32 +655,8 @@ auto swapPlan(Target router, const PoolKey& pool, bool zeroForOne,
     }
     const auto input = zeroForOne ? pool.currency0 : pool.currency1;
     const auto output = zeroForOne ? pool.currency1 : pool.currency0;
-    const std::array debt{abi::Value{input}, abi::Value{exactOutput ? limit : amount}};
-    const std::array credit{abi::Value{output}, abi::Value{exactOutput ? amount : limit}};
-    const auto settle = abi::encode(debt);
-    const auto take = abi::encode(credit);
-    if (!settle) {
-        return std::unexpected{Failure{settle.error()}};
-    }
-    if (!take) {
-        return std::unexpected{Failure{take.error()}};
-    }
-
-    // Exactly one swap, SETTLE_ALL, TAKE_ALL. The caller pays and receives.
-    const std::array<std::uint8_t, 3> actions{
-        static_cast<std::uint8_t>(exactOutput ? 0x08 : 0x06), 0x0c, 0x0f};
-    const std::array params{*swap, *settle, *take};
-    auto payload = actionPlan(actions, params);
-    if (!payload) {
-        return std::unexpected{Failure{payload.error()}};
-    }
-    const auto bytes = scalar(abi::ScalarKind::DynamicBytes);
-    const auto executeSchema = tuple({bytes, array(bytes), scalar(abi::ScalarKind::Unsigned, 256)});
-    const aggregate::Node execute{aggregate::Node::Children{
-        {abi::ScalarValue{abi::Bytes{0x10}}},
-        {aggregate::Node::Children{{abi::ScalarValue{std::move(*payload)}}}},
-        {abi::ScalarValue{number(deadline.expiresSeconds)}}}};
-    return bind(router, {0x35, 0x93, 0x56, 0x4c}, aggregate::encode(executeSchema, execute));
+    return settleSwap(router, input, output, amount, limit, deadline, exactOutput,
+        static_cast<std::uint8_t>(exactOutput ? 0x08 : 0x06), *swap);
 }
 
 auto positionPlan(Target manager, std::span<const std::uint8_t> actions,
@@ -696,6 +704,210 @@ auto swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne,
 {
     return swapPlan(router, pool, zeroForOne, amountOut, maximumIn,
         minimumHopPriceX36, deadline, true);
+}
+
+namespace {
+
+struct RoutePath final {
+    core::Address output;
+    aggregate::Node path;
+};
+
+auto routePath(std::span<const PoolKey> pools, const core::Address& input,
+    uniswap_v3::Direction direction) -> std::expected<RoutePath, Error>
+{
+    if (pools.empty() || pools.size() > maximumHops || input == zeroAddress ||
+        (direction != uniswap_v3::Direction::ExactInput &&
+            direction != uniswap_v3::Direction::ExactOutput)) {
+        return std::unexpected{Error::InvalidPath};
+    }
+    const bool exactOutput = direction == uniswap_v3::Direction::ExactOutput;
+    std::array currencies{zeroAddress, zeroAddress, zeroAddress, zeroAddress, zeroAddress};
+    static_assert(currencies.size() == maximumHops + 1);
+    currencies[0] = input;
+    aggregate::Node::Children nodes;
+    nodes.reserve(pools.size());
+    for (std::size_t i = 0; i < pools.size(); ++i) {
+        const auto& pool = pools[i];
+        const auto current = currencies[i];
+        if (!validPool(pool) || (current != pool.currency0 && current != pool.currency1)) {
+            return std::unexpected{Error::InvalidPath};
+        }
+        const auto next = current == pool.currency0 ? pool.currency1 : pool.currency0;
+        const auto prior = std::span{currencies}.first(i + 1);
+        if (std::ranges::find(prior, next) != prior.end()) {
+            return std::unexpected{Error::InvalidPath};
+        }
+        currencies[i + 1] = next;
+        nodes.push_back({aggregate::Node::Children{
+            {abi::ScalarValue{exactOutput ? current : next}},
+            {abi::ScalarValue{number(pool.fee)}},
+            {abi::ScalarValue{signedTick(pool.tickSpacing)}},
+            {abi::ScalarValue{pool.hooks}},
+            {abi::ScalarValue{abi::Bytes{}}}}});
+    }
+    return RoutePath{currencies[pools.size()], {std::move(nodes)}};
+}
+
+auto pathSchema() -> aggregate::Schema
+{
+    return array(tuple({scalar(abi::ScalarKind::Address),
+        scalar(abi::ScalarKind::Unsigned, 24), scalar(abi::ScalarKind::Signed, 24),
+        scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::DynamicBytes)}));
+}
+
+auto read24(std::span<const std::uint8_t, 3> bytes) noexcept -> std::uint32_t
+{
+    return (static_cast<std::uint32_t>(bytes[0]) << 16u) |
+        (static_cast<std::uint32_t>(bytes[1]) << 8u) | bytes[2];
+}
+
+auto signed24(std::span<const std::uint8_t, 3> bytes) noexcept -> std::int32_t
+{
+    const auto value = static_cast<std::int32_t>(read24(bytes));
+    return value >= 0x800000 ? value - 0x1000000 : value;
+}
+
+auto positionRead(Target manager, const core::UInt256& tokenId, const Selector& selector)
+    -> PreparedCall
+{
+    if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const std::array values{abi::Value{tokenId}};
+    return flat(manager, selector, values);
+}
+
+}
+
+auto swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
+    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(router, router.address)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!boundedDelta(amount) || !boundedDelta(limit)) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    if (pools.size() < 2 || (!minimumHopPricesX36.empty() &&
+        minimumHopPricesX36.size() != pools.size())) {
+        return std::unexpected{Failure{Error::InvalidPath}};
+    }
+    auto route = routePath(pools, currencyIn, direction);
+    if (!route) {
+        return std::unexpected{Failure{route.error()}};
+    }
+    const bool exactOutput = direction == uniswap_v3::Direction::ExactOutput;
+    aggregate::Node::Children prices;
+    prices.reserve(minimumHopPricesX36.size());
+    for (const auto& price : minimumHopPricesX36) {
+        prices.push_back({abi::ScalarValue{price}});
+    }
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::Address), pathSchema(),
+        array(scalar(abi::ScalarKind::Unsigned, 256)), scalar(abi::ScalarKind::Unsigned, 128),
+        scalar(abi::ScalarKind::Unsigned, 128)})});
+    const aggregate::Node value{aggregate::Node::Children{
+        {aggregate::Node::Children{{abi::ScalarValue{exactOutput ? route->output : currencyIn}},
+            std::move(route->path), {std::move(prices)}, {abi::ScalarValue{amount}},
+            {abi::ScalarValue{limit}}}}}};
+    const auto swap = aggregate::encode(schema, value);
+    if (!swap) {
+        return std::unexpected{Failure{swap.error()}};
+    }
+    return settleSwap(router, currencyIn, route->output, amount, limit, deadline,
+        exactOutput, static_cast<std::uint8_t>(exactOutput ? 0x09 : 0x07), *swap);
+}
+
+auto quotePath(Target quoter, std::span<const PoolKey> pools, const core::Address& currencyIn,
+    uniswap_v3::Direction direction, const core::UInt256& amount) -> PreparedCall
+{
+    if (!validIdentity(quoter, quoter.address)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!boundedDelta(amount)) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    auto route = routePath(pools, currencyIn, direction);
+    if (!route) {
+        return std::unexpected{Failure{route.error()}};
+    }
+    const bool exactOutput = direction == uniswap_v3::Direction::ExactOutput;
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::Address), pathSchema(),
+        scalar(abi::ScalarKind::Unsigned, 128)})});
+    const aggregate::Node value{aggregate::Node::Children{
+        {aggregate::Node::Children{{abi::ScalarValue{exactOutput ? route->output : currencyIn}},
+            std::move(route->path), {abi::ScalarValue{amount}}}}}};
+    const auto selector = exactOutput ? Selector{0x14, 0x7d, 0x2a, 0xf9}
+        : Selector{0xca, 0x25, 0x3d, 0xc9};
+    return bind(quoter, selector, aggregate::encode(schema, value));
+}
+
+auto decodeQuote(std::span<const std::uint8_t> result) -> std::expected<Quote, Failure>
+{
+    constexpr std::array types{u256, u256};
+    const auto values = abi::decodeScalars(types, result);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    const auto amount = std::get<core::UInt256>((*values)[0]);
+    if (!boundedDelta(amount)) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return Quote{amount, std::get<core::UInt256>((*values)[1])};
+}
+
+auto getPoolAndPositionInfo(Target manager, const core::UInt256& tokenId) -> PreparedCall
+{
+    return positionRead(manager, tokenId, {0x7b, 0xa0, 0x3a, 0xad});
+}
+
+auto getPositionLiquidity(Target manager, const core::UInt256& tokenId) -> PreparedCall
+{
+    return positionRead(manager, tokenId, {0x1e, 0xfe, 0xed, 0x33});
+}
+
+auto decodePositionInfo(std::span<const std::uint8_t> result, const crypto::KeccakProvider& provider)
+    -> std::expected<PositionInfo, PoolFailure>
+{
+    constexpr std::array types{addr, addr, u24, i24, addr, u256};
+    const auto values = abi::decodeScalars(types, result);
+    if (!values) {
+        return std::unexpected{PoolFailure{values.error()}};
+    }
+    const auto fee = std::get<core::UInt256>((*values)[2]).bytes();
+    const auto spacing = std::get<abi::SignedWord>((*values)[3]).bytes;
+    const PoolKey pool{std::get<core::Address>((*values)[0]), std::get<core::Address>((*values)[1]),
+        read24(std::span{fee}.last<3>()), signed24(std::span{spacing}.last<3>()),
+        std::get<core::Address>((*values)[4])};
+    const auto hash = poolId(pool, provider);
+    if (!hash) {
+        return std::unexpected{hash.error()};
+    }
+    const auto packed = std::get<core::UInt256>((*values)[5]).bytes();
+    const auto lower = signed24(std::span{packed}.subspan<28, 3>());
+    const auto upper = signed24(std::span{packed}.subspan<25, 3>());
+    const auto hashBytes = hash->bytes();
+    if (!std::ranges::equal(std::span{packed}.first<25>(), std::span{hashBytes}.first<25>()) ||
+        packed.back() > 1 || lower < -887272 || upper > 887272 || lower >= upper ||
+        lower % pool.tickSpacing != 0 || upper % pool.tickSpacing != 0) {
+        return std::unexpected{PoolFailure{Error::InvalidResult}};
+    }
+    return PositionInfo{pool, *hash, lower, upper, packed.back() == 1};
+}
+
+auto decodePositionLiquidity(std::span<const std::uint8_t> result)
+    -> std::expected<core::UInt256, Failure>
+{
+    constexpr std::array types{u128};
+    const auto values = abi::decodeScalars(types, result);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    return std::get<core::UInt256>(values->front());
 }
 
 auto mint(Target manager, const PoolKey& pool, std::int32_t tickLower,

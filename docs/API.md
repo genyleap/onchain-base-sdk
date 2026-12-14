@@ -688,3 +688,22 @@ Token allowance, actual approval and dispatch are not automatic.
 All plans require zero native value; native currencies, dynamic fees,
 nonzero hooks, arbitrary action sequences, signed permits and deployment
 qualification are outside this profile. See ADR-0207.
+
+
+### V4 multi-hop and position observations
+
+`uniswap_v4::swapPath` and `quotePath` accept forward-ordered
+hookless ERC20 PoolKeys, initial currency and the existing direction enum.
+Swaps require 2–4 hops, quotes 1–4. Disconnected or cyclic routes fail.
+Exact output preserves pool order but encodes previous currency per hop.
+Optional per-hop minimum X36 prices are empty or one per forward hop.
+The existing settlement path bounds input and output and pays/takes for
+the caller. `decodeQuote` validates two exact result words; quotes are
+not proof of fill or future execution. `getPoolAndPositionInfo`,
+`getPositionLiquidity`, `decodePositionInfo` and
+`decodePositionLiquidity` expose reference position observations.
+The decoder matches the packed 200-bit prefix to the full computed
+PoolId and validates signed aligned ticks and subscriber flag. Caller
+authenticates and correlates both reads at the same block and independently
+establishes token ownership. No new dependency, implicit permit or dispatch.
+See ADR-0208.

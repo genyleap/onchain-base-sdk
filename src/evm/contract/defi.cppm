@@ -179,6 +179,54 @@ using PoolFailure = std::variant<Error, encoding::abi::Error, crypto::Error>;
     const core::UInt256& amountOut, const core::UInt256& maximumIn,
     const core::UInt256& minimumHopPriceX36, Deadline deadline) -> PreparedCall;
 
+/** @brief Forward-ordered pool route; 2–4 hops, distinct currencies, hookless ERC20.
+ * @note Exact output uses the same hop order, with previous rather than next
+ * currency encoded in each PathKey. Prices are in forward hop order.
+ */
+inline constexpr std::size_t maximumHops{4};
+
+[[nodiscard]] auto swapPath(Target router, std::span<const PoolKey> pools,
+    const core::Address& currencyIn, uniswap_v3::Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline) -> PreparedCall;
+
+/** @brief Reference V4Quoter simulation; one to four pools.
+ * @note Quotes do not prove full delivery or execution readiness.
+ */
+[[nodiscard]] auto quotePath(Target quoter, std::span<const PoolKey> pools,
+    const core::Address& currencyIn, uniswap_v3::Direction direction,
+    const core::UInt256& amount) -> PreparedCall;
+
+struct Quote final {
+    core::UInt256 amount;
+    core::UInt256 gasEstimate;
+};
+
+[[nodiscard]] auto decodeQuote(std::span<const std::uint8_t> result)
+    -> std::expected<Quote, Failure>;
+
+/** @brief Read the exact pool and packed position info, and liquidity separately.
+ * @note Correlate both results with the requested token and same block externally.
+ */
+[[nodiscard]] auto getPoolAndPositionInfo(Target manager, const core::UInt256& tokenId)
+    -> PreparedCall;
+[[nodiscard]] auto getPositionLiquidity(Target manager, const core::UInt256& tokenId)
+    -> PreparedCall;
+
+struct PositionInfo final {
+    PoolKey pool;
+    core::Hash256 poolId;
+    std::int32_t tickLower;
+    std::int32_t tickUpper;
+    bool hasSubscriber;
+};
+
+/** @brief Validate the packed 200-bit pool prefix against full computed PoolId. */
+[[nodiscard]] auto decodePositionInfo(std::span<const std::uint8_t> result,
+    const crypto::KeccakProvider& provider) -> std::expected<PositionInfo, PoolFailure>;
+[[nodiscard]] auto decodePositionLiquidity(std::span<const std::uint8_t> result)
+    -> std::expected<core::UInt256, Failure>;
+
 /** @brief Mint exact liquidity with explicit spending caps and owner.
  * @note Pool is already initialized. Hookless ERC20 only; no arbitrary actions.
  */
