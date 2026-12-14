@@ -156,6 +156,7 @@
     "onchain_basenames": ["onchain_core", "onchain_crypto"],
     "onchain_basenames_ensip15": ["onchain_basenames", "onchain_core", "onchain_crypto"],
     "onchain_basenames_ensip15_tests": ["onchain_basenames_ensip15", "onchain_basenames", "onchain_core", "onchain_crypto"],
+    "onchain_basenames_ensip15_corpus_cli": ["onchain_basenames_ensip15", "onchain_basenames", "onchain_core", "onchain_crypto"],
     "onchain_basenames_resolver": ["onchain_core", "onchain_crypto", "onchain_basenames", "onchain_abi", "onchain_contract"],
     "onchain_basenames_resolver_rpc": ["onchain_basenames_resolver", "onchain_basenames", "onchain_core", "onchain_crypto", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
     "onchain_basenames_resolver_rpc_tests": ["onchain_basenames_ensip15", "onchain_basenames_resolver_rpc", "onchain_basenames_resolver", "onchain_basenames", "onchain_core", "onchain_crypto", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
@@ -476,6 +477,7 @@
     "onchain_basenames": "onchain.identity.basenames",
     "onchain_basenames_ensip15": "onchain.identity.basenames.ensip15",
     "onchain_basenames_ensip15_tests": "@basenames_ensip15_consumer",
+    "onchain_basenames_ensip15_corpus_cli": "@basenames_ensip15_corpus",
     "onchain_basenames_resolver": "onchain.identity.basenames.resolver",
     "onchain_basenames_resolver_rpc": "onchain.identity.basenames.resolver.rpc",
     "onchain_basenames_resolver_rpc_tests": "@basenames_resolver_rpc_consumer",
@@ -602,6 +604,7 @@
     "@verify_consumer": ["onchain.core", "onchain.identity.verify", "onchain.encoding.json", "onchain.identity.siwe", "onchain.crypto", "onchain.identity.siwe.challenge", "onchain.identity.siwe.account", "onchain.base.finality", "onchain.encoding.abi", "onchain.evm.contract"],
     "@basenames_consumer": ["onchain.core", "onchain.crypto", "onchain.identity.basenames"],
     "@basenames_ensip15_consumer": ["onchain.crypto", "onchain.identity.basenames", "onchain.identity.basenames.ensip15"],
+    "@basenames_ensip15_corpus": ["onchain.crypto", "onchain.identity.basenames", "onchain.identity.basenames.ensip15"],
     "@basenames_resolver_consumer": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract", "onchain.identity.basenames.resolver"],
     "@basenames_resolver_rpc_consumer": ["onchain.identity.basenames.ensip15", "onchain.core", "onchain.crypto", "onchain.identity.basenames", "onchain.evm.contract", "onchain.identity.basenames.resolver", "onchain.identity.basenames.resolver.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "@basenames_keccak_consumer": ["onchain.identity.basenames.ensip15", "onchain.core", "onchain.crypto", "onchain.crypto.keccak", "onchain.identity.basenames"],
@@ -875,6 +878,7 @@
     ]
   },
   "optional_profiles": {
+    "ensip15_corpus": ["onchain_basenames_ensip15_corpus_cli"],
     "x402_crypto": ["onchain_x402_verification_crypto_tests"],
     "siwe_crypto": ["onchain_siwe_verification_crypto_tests"],
     "x402_payload_crypto": ["onchain_x402_payload_crypto_tests"],

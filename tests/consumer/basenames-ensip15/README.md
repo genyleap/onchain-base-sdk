@@ -40,7 +40,23 @@ output, separate from the unchanged SDK byte profile (255 bytes per name,
 63 per output label). Raw ENS, bounded ENS, Unicode NFC/NFD and boundary
 tests are separate. Unknown errors cannot count as a semantic rejection.
 
-The consumer must import the actual installed SDK feature; it does not build
+For source-tree and instrumented qualification, use the default-off root
+`ONCHAIN_ENABLE_ENSIP15_CORPUS_TESTS` option with both absolute pinned corpus
+paths. The root test driver verifies the reference digests before comparing
+results; it does not download any inputs. Reuse a compatible local build tree:
+
+```sh
+cmake -S . -B build/ensip15-qualification \
+  -DONCHAIN_ENABLE_ENSIP15_CORPUS_TESTS=ON \
+  -DONCHAIN_ENS_CORPUS=/absolute/reference/validate/tests.json \
+  -DONCHAIN_ENS_NF_CORPUS=/absolute/reference/derive/output/nf-tests.json
+cmake --build build/ensip15-qualification --parallel 1 \
+  --target onchain_basenames_ensip15_corpus_cli onchain_basenames_ensip15_tests
+ctest --test-dir build/ensip15-qualification -R '^identity[.]basenames[.]ensip15[.]' \
+  --output-on-failure --no-tests=error
+```
+
+The standalone consumer must import the actual installed SDK feature; it does not build
 its own copy of the normalizer. Record observed conformance and integration
 before claiming acceptance. No automatic fallback to an external library. No identity, registration, display-safety,
 security or deployed resolver trust claim follows from name normalization.
