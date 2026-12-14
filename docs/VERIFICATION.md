@@ -2319,3 +2319,30 @@ No new dependency, hosted CI, financial dispatch or actual hook execution.
 Cached fee ceilings do not constrain execution-time overrides. No new
 sanitizer run, complete policy reread/audit or deployment qualification.
 E05 remains open.
+
+
+## 2026-12-14 — E05 reviewed V4 liquidity hooks (ADR-0219)
+
+Base 11f2b924ff7185403a326874cdf2a703976a4975. Exact static-fee
+beforeAdd/beforeRemove-only ERC20 profile, immutable same-block
+owner/position review and passive mint/increase/decrease/collect plans.
+Independent host Keccak oracle computed pool id
+6fc1b3b70161609d3e1f28df706e4bc3e3b18882c0206a5f1a3ba26dfd1e4161.
+Fixtures check canonical key preimage, packed position prefix, exact
+four mutation calldata layouts, owner and subscriber checks, expiry,
+explicit decision, uint128 increase overflow and insufficient liquidity.
+Existing hookless APIs reject this profile. Hash provider fixture
+checks encoding, not actual hook behavior.
+- Initial Release configure/generate and target build 20/20,
+  CTest 19/19 (0.05s), session 4586fd33-f92e-4921-af7a-160ad8f13719 exit 0.
+- Final incremental Release build of onchain_defi_tests and
+  onchain_defi_crypto_tests and CTest 19/19; installed ordinary build
+  12/12 and CTest 18/18 (0.06s); installed crypto build 13/13 and
+  CTest 1/1 (0.01s). Combined session
+  a9903139-c2b2-43d6-929f-e8e1231acf7c exit 0.
+  Reinstalled build/p11-current-linux-full-prefix and rebuilt existing
+  ordinary and crypto consumers. Includes real-provider Permit2 regression.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, live financial dispatch or actual hook
+execution. No new sanitizer run, full routed authority audit or
+independent deployment/funding-domain qualification. E05 remains open.

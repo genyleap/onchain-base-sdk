@@ -487,6 +487,86 @@ struct PositionInfo final {
     const core::UInt256& minimum0, const core::UInt256& minimum1,
     const core::Address& recipient, Deadline deadline) -> PreparedCall;
 
+/** @brief Static-fee ERC20 pool with exactly beforeAdd and beforeRemove permissions.
+ * @note No returned deltas, swap hooks or arbitrary hookData.
+ */
+[[nodiscard]] auto liquidityHookPool(const PoolKey& pool) noexcept -> bool;
+
+enum class HookLiquidityAction { Mint, Increase, Decrease, Collect };
+
+/** @brief Direct-owner position intent with exact principal limits.
+ * @note Mint has no tokenId; existing positions must have one. Collect
+ * requires zero liquidity and limits; no guaranteed fee payout.
+ */
+struct HookLiquidityTerms final {
+    Target positionManager;
+    Target poolManager;
+    PoolKey pool;
+    core::Address owner;
+    core::Hash256 expectedHookCodeHash;
+    HookLiquidityAction action;
+    std::optional<core::UInt256> tokenId;
+    std::int32_t tickLower;
+    std::int32_t tickUpper;
+    core::UInt256 liquidity;
+    core::UInt256 limit0;
+    core::UInt256 limit1;
+    std::uint64_t expiresSeconds;
+};
+
+struct HookPositionState final {
+    core::UInt256 tokenId;
+    core::Address owner;
+    PositionInfo info;
+    core::UInt256 liquidity;
+};
+
+/** @brief Caller-authenticated common-block state and exact position, if existing. */
+struct HookLiquidityObservation final {
+    Target positionManager;
+    Target poolManager;
+    core::Hash256 poolId;
+    core::Hash256 hookCodeHash;
+    core::Hash256 blockHash;
+    std::uint64_t blockNumber;
+    std::uint64_t blockUnixSeconds;
+    Slot0 slot;
+    std::optional<HookPositionState> position;
+};
+
+/** @brief Passive zero-value position plan, direct owner as required sender. */
+struct HookLiquidityCall final {
+    contract::Call call;
+    core::Address requiredSender;
+};
+
+/** @brief Immutable reviewed liquidity intent. Caller authenticates hook
+ * behavior, dependencies, deployments, exact position/owner and same-block
+ * observations. Subscribers are excluded. No dispatch or runtime guarantee.
+ */
+class HookLiquidityReview final {
+public:
+    [[nodiscard]] static auto capture(const HookLiquidityTerms& terms,
+        const HookLiquidityObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& provider) -> std::expected<HookLiquidityReview, HookFailure>;
+
+    HookLiquidityReview(const HookLiquidityReview&) = default;
+    auto operator=(const HookLiquidityReview&) -> HookLiquidityReview& = delete;
+
+    [[nodiscard]] auto terms() const noexcept -> HookLiquidityTerms;
+    [[nodiscard]] auto observation() const noexcept -> HookLiquidityObservation;
+    [[nodiscard]] auto prepare(const HookLiquidityObservation& current, std::uint64_t now,
+        HookDecision decision) const -> std::expected<HookLiquidityCall, HookFailure>;
+
+private:
+    HookLiquidityReview(HookLiquidityTerms terms, HookLiquidityObservation observed,
+        std::uint64_t reviewedAt) noexcept;
+
+    HookLiquidityTerms m_terms;
+    HookLiquidityObservation m_observed;
+    std::uint64_t m_reviewedAt;
+};
+
 /** @brief Passive Permit2 allowance query; deployment and chain selected by caller. */
 [[nodiscard]] auto allowance(Target permit2, const core::Address& owner,
     const core::Address& token, const core::Address& spender) -> PreparedCall;

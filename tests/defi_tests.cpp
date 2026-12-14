@@ -1455,6 +1455,12 @@ auto permit2() -> int
 
 class HookHashFixture final : public onchain::crypto::KeccakProvider {
 public:
+    explicit HookHashFixture(core::Hash256 result = core::Hash256::fromHex(
+        "0xd57d6027b8dcb9ef6f4840a5af958a9994bf9ec1fd525a4b5fe8ba4b4d2778b0").value())
+        : m_result{result}
+    {
+    }
+
     mutable std::vector<std::uint8_t> input;
     auto digest(std::span<const std::byte> bytes) const
         -> std::expected<core::Hash256, onchain::crypto::Error> override
@@ -1463,9 +1469,11 @@ public:
         for (const auto byte : bytes) {
             input.push_back(std::to_integer<std::uint8_t>(byte));
         }
-        return core::Hash256::fromHex(
-            "0xd57d6027b8dcb9ef6f4840a5af958a9994bf9ec1fd525a4b5fe8ba4b4d2778b0").value();
+        return m_result;
     }
+
+private:
+    core::Hash256 m_result;
 };
 
 auto v4Hooks() -> int
@@ -2198,6 +2206,167 @@ auto v4HookPaths() -> int
     return review->terms().hops.size() == 2 ? 0 : 141;
 }
 
+auto v4HookLiquidity() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    const auto hook = core::Address::fromHex("0x0000000000000000000000000000000000000a00").value();
+    const auto codeHash = core::Hash256::fromHex(
+        "0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const auto block = core::Hash256::fromHex(
+        "0x2222222222222222222222222222222222222222222222222222222222222222").value();
+    const v4::PoolKey pool{address(1), address(2), 3000, 60, hook};
+    const Target poolManager{target().chainId, address(8)};
+    const auto expectedId = core::Hash256::fromHex(
+        "0x6fc1b3b70161609d3e1f28df706e4bc3e3b18882c0206a5f1a3ba26dfd1e4161").value();
+    const HookHashFixture provider{expectedId};
+    const auto id = v4::poolId(pool, provider);
+    std::vector<std::uint8_t> key(160);
+    addressWord(key, 0, 1);
+    addressWord(key, 32, 2);
+    word(key, 64, 3000);
+    word(key, 96, 60);
+    word(key, 128, 0x0a00);
+    if (!id || *id != expectedId || provider.input != key || !v4::liquidityHookPool(pool) ||
+        v4::mint(target(), pool, -120, 120, number("10"), number("100"),
+            number("200"), address(4), {1000, 1100})) {
+        return 142;
+    }
+    auto packed = key;
+    packed.resize(192);
+    const auto hashBytes = expectedId.bytes();
+    std::ranges::copy(std::span{hashBytes}.first<25>(), packed.begin() + 160);
+    packed[187] = 120;
+    packed[188] = 0xff;
+    packed[189] = 0xff;
+    packed[190] = 0x88;
+    const auto info = v4::decodePositionInfo(packed, provider);
+    if (!info || info->poolId != expectedId || info->tickLower != -120 ||
+        info->tickUpper != 120 || info->hasSubscriber) {
+        return 155;
+    }
+    packed[160] ^= 1;
+    if (v4::decodePositionInfo(packed, provider)) {
+        return 156;
+    }
+    auto invalidPool = pool;
+    invalidPool.hooks = core::Address::fromHex("0x0000000000000000000000000000000000000a01").value();
+    if (v4::liquidityHookPool(invalidPool)) {
+        return 143;
+    }
+    const v4::Slot0 slot{number("79228162514264337593543950336"), 0, 100, 3000};
+    const v4::HookLiquidityObservation observed{target(), poolManager, *id, codeHash,
+        block, 99, 1000, slot, {}};
+    const v4::HookLiquidityTerms terms{target(), poolManager, pool, address(4), codeHash,
+        v4::HookLiquidityAction::Mint, {}, -120, 120, number("10"), number("100"), number("200"), 1100};
+    const auto review = v4::HookLiquidityReview::capture(terms, observed, 1000, provider);
+    if (!review || review->prepare(observed, 1001, v4::HookDecision::Reject) ||
+        review->prepare(observed, 999, v4::HookDecision::Approve) ||
+        review->prepare(observed, 1100, v4::HookDecision::Approve)) {
+        return 144;
+    }
+    const auto position = [](std::span<const std::uint8_t> payload) {
+        std::vector<std::uint8_t> expected(68);
+        selector(expected, {0xdd, 0x46, 0x50, 0x8f});
+        word(expected, 4, 64);
+        word(expected, 36, 1100);
+        append(expected, dynamicBytes(payload));
+        return expected;
+    };
+    std::vector<std::uint8_t> mint(416);
+    std::ranges::copy(key, mint.begin());
+    std::ranges::fill(std::span{mint}.subspan(160, 32), 0xff);
+    mint[191] = 0x88;
+    word(mint, 192, 120);
+    word(mint, 224, 10);
+    word(mint, 256, 100);
+    word(mint, 288, 200);
+    addressWord(mint, 320, 4);
+    word(mint, 352, 384);
+    std::vector<std::uint8_t> pair(64);
+    addressWord(pair, 0, 1);
+    addressWord(pair, 32, 2);
+    const std::array<std::uint8_t, 2> mintActions{0x02, 0x0d};
+    const std::array mintParams{mint, pair};
+    const auto created = review->prepare(observed, 1001, v4::HookDecision::Approve);
+    if (!created || created->requiredSender != address(4) ||
+        created->call.calldata != position(actionsFixture(mintActions, mintParams))) {
+        return 145;
+    }
+    auto existing = observed;
+    existing.position = v4::HookPositionState{number("7"), address(4),
+        {pool, *id, -120, 120, false}, number("50")};
+    auto change = terms;
+    change.tokenId = number("7");
+    change.action = v4::HookLiquidityAction::Increase;
+    const auto increased = v4::HookLiquidityReview::capture(change, existing, 1000, provider);
+    if (!increased) {
+        return 146;
+    }
+    auto changed = existing;
+    changed.position->owner = address(5);
+    if (increased->prepare(changed, 1001, v4::HookDecision::Approve) ||
+        v4::HookLiquidityReview::capture(change, changed, 1000, provider)) {
+        return 147;
+    }
+    changed = existing;
+    changed.position->info.hasSubscriber = true;
+    if (v4::HookLiquidityReview::capture(change, changed, 1000, provider)) {
+        return 148;
+    }
+    core::UInt256::Bytes maxLiquidity{};
+    std::ranges::fill(std::span{maxLiquidity}.last<16>(), 0xff);
+    changed = existing;
+    changed.position->liquidity = core::UInt256{maxLiquidity};
+    if (v4::HookLiquidityReview::capture(change, changed, 1000, provider)) {
+        return 149;
+    }
+    std::vector<std::uint8_t> modify(192);
+    word(modify, 0, 7);
+    word(modify, 32, 10);
+    word(modify, 64, 100);
+    word(modify, 96, 200);
+    word(modify, 128, 160);
+    std::vector<std::uint8_t> close0(32), close1(32);
+    addressWord(close0, 0, 1);
+    addressWord(close1, 0, 2);
+    const std::array<std::uint8_t, 3> increaseActions{0x00, 0x12, 0x12};
+    const std::array increaseParams{modify, close0, close1};
+    const auto addition = increased->prepare(existing, 1001, v4::HookDecision::Approve);
+    if (!addition || addition->call.calldata != position(actionsFixture(increaseActions, increaseParams))) {
+        return 150;
+    }
+    change.action = v4::HookLiquidityAction::Decrease;
+    const auto decrease = v4::HookLiquidityReview::capture(change, existing, 1000, provider);
+    if (!decrease) {
+        return 151;
+    }
+    pair.resize(96);
+    addressWord(pair, 64, 4);
+    const std::array<std::uint8_t, 2> decreaseActions{0x01, 0x11};
+    const std::array decreaseParams{modify, pair};
+    const auto removal = decrease->prepare(existing, 1001, v4::HookDecision::Approve);
+    change.liquidity = number("51");
+    if (!removal || removal->call.calldata != position(actionsFixture(decreaseActions, decreaseParams)) ||
+        v4::HookLiquidityReview::capture(change, existing, 1000, provider)) {
+        return 152;
+    }
+    change.action = v4::HookLiquidityAction::Collect;
+    change.liquidity = {};
+    change.limit0 = {};
+    change.limit1 = {};
+    const auto collect = v4::HookLiquidityReview::capture(change, existing, 1000, provider);
+    word(modify, 32, 0);
+    word(modify, 64, 0);
+    word(modify, 96, 0);
+    const std::array collectParams{modify, pair};
+    if (!collect) {
+        return 153;
+    }
+    const auto payout = collect->prepare(existing, 1001, v4::HookDecision::Approve);
+    return payout && payout->call.calldata == position(actionsFixture(decreaseActions, collectParams))
+        ? 0 : 154;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -2256,6 +2425,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "v4-hook-paths") {
         return v4HookPaths();
+    }
+    if (mode == "v4-hook-liquidity") {
+        return v4HookLiquidity();
     }
     return 17;
 }

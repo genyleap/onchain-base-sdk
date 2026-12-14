@@ -867,3 +867,18 @@ Static hookless hops may participate. A fee ceiling on an observation
 does not cap dynamic execution-time fees. Ordinary swap/quote APIs
 remain hookless. Caller independently qualifies hook behavior and
 dependencies and authorizes the exact execution.
+
+### Reviewed V4 liquidity hooks (ADR-0219)
+
+`liquidityHookPool` admits static-fee ERC20 pools with exactly
+beforeAddLiquidity and beforeRemoveLiquidity permissions.
+`HookLiquidityReview` captures immutable mint/increase/decrease/collect
+intent, the expected hook code hash, both managers and an authenticated
+same-block observation. Existing positions require exact owner, token,
+pool, tick range and liquidity, and no subscriber. Principal limits are
+positive for mint/increase/decrease; collect uses zero limits and makes
+no payout guarantee. Preparation requires explicit approval and
+unchanged fresh evidence, and returns passive calldata with the owner
+as required sender. Ordinary mutation APIs still reject hooks. Caller
+independently qualifies hook behavior, deployment, state and execution.
+No arbitrary hookData, returned deltas, native funding or dispatch.

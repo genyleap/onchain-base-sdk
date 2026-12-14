@@ -877,7 +877,7 @@ auto positionPlan(Target manager, std::span<const std::uint8_t> actions,
 auto poolId(const PoolKey& pool, const crypto::KeccakProvider& provider)
     -> std::expected<core::Hash256, PoolFailure>
 {
-    if (!validPool(pool) && !beforeSwapHookPool(pool)) {
+    if (!validPool(pool) && !beforeSwapHookPool(pool) && !liquidityHookPool(pool)) {
         return std::unexpected{PoolFailure{Error::InvalidIdentity}};
     }
     const auto encoded = aggregate::encode(keySchema(), keyNode(pool));
@@ -898,6 +898,15 @@ auto beforeSwapHookPool(const PoolKey& pool) noexcept -> bool
         bytes[19]) & 0x3fffu;
     return poolShape(pool) && pool.hooks != zeroAddress && permissions == 0x80u &&
         (pool.fee < 1000000 || pool.fee == dynamicFeeFlag);
+}
+
+auto liquidityHookPool(const PoolKey& pool) noexcept -> bool
+{
+    const auto bytes = pool.hooks.bytes();
+    const auto permissions = ((static_cast<std::uint32_t>(bytes[18]) << 8u) |
+        bytes[19]) & 0x3fffu;
+    return poolShape(pool) && pool.currency0 != zeroAddress && pool.fee < 1000000 &&
+        permissions == 0x0a00u;
 }
 
 auto getSlot0(Target stateView, const core::Hash256& pool) -> PreparedCall
@@ -1416,9 +1425,11 @@ namespace {
 auto mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower,
     std::int32_t tickUpper, const core::UInt256& liquidity,
     const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline, bool nativeFunding) -> PreparedCall
+    const core::Address& owner, Deadline deadline, bool nativeFunding,
+    bool reviewedHook = false) -> PreparedCall
 {
-    if (!validIdentity(manager, owner) || !explicitRecipient(owner) || !validPool(pool) ||
+    if (!validIdentity(manager, owner) || !explicitRecipient(owner) ||
+        !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) ||
         (pool.currency0 == zeroAddress) != nativeFunding ||
         tickLower < -887272 || tickUpper > 887272 || tickLower >= tickUpper ||
         tickLower % pool.tickSpacing != 0 || tickUpper % pool.tickSpacing != 0) {
@@ -1454,9 +1465,11 @@ auto mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower,
 
 auto increasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& maximum0,
-    const core::UInt256& maximum1, Deadline deadline, bool nativeFunding) -> PreparedCall
+    const core::UInt256& maximum1, Deadline deadline, bool nativeFunding,
+    bool reviewedHook = false) -> PreparedCall
 {
-    if (!validIdentity(manager, manager.address) || !validPool(pool) ||
+    if (!validIdentity(manager, manager.address) ||
+        !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) ||
         (pool.currency0 == zeroAddress) != nativeFunding || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
@@ -1541,11 +1554,13 @@ auto increaseNativeLiquidity(Target manager, const PoolKey& pool, const core::UI
         maximum0, maximum1, deadline, true), maximum0);
 }
 
-auto collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall
+namespace {
+
+auto collectPlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::Address& recipient, Deadline deadline, bool reviewedHook = false) -> PreparedCall
 {
     if (!validIdentity(manager, recipient) || !explicitRecipient(recipient) ||
-        !validPool(pool) || !finiteAmount(tokenId)) {
+        !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     if (expired(deadline)) {
@@ -1571,13 +1586,13 @@ auto collectFees(Target manager, const PoolKey& pool, const core::UInt256& token
     return positionPlan(manager, actions, params, deadline);
 }
 
-auto decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+auto decreasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& minimum0,
-    const core::UInt256& minimum1, const core::Address& recipient, Deadline deadline)
-    -> PreparedCall
+    const core::UInt256& minimum1, const core::Address& recipient, Deadline deadline,
+    bool reviewedHook = false) -> PreparedCall
 {
     if (!validIdentity(manager, recipient) || !explicitRecipient(recipient) ||
-        !validPool(pool) || !finiteAmount(tokenId)) {
+        !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     if (!boundedDelta(liquidity) || !boundedDelta(minimum0) || !boundedDelta(minimum1)) {
@@ -1603,6 +1618,185 @@ auto decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256&
     constexpr std::array<std::uint8_t, 2> actions{0x01, 0x11};
     const std::array params{*decrease, *take};
     return positionPlan(manager, actions, params, deadline);
+}
+
+auto equalPool(const PoolKey& a, const PoolKey& b) noexcept -> bool
+{
+    return a.currency0 == b.currency0 && a.currency1 == b.currency1 &&
+        a.fee == b.fee && a.tickSpacing == b.tickSpacing && a.hooks == b.hooks;
+}
+
+auto equalPosition(const HookPositionState& a, const HookPositionState& b) noexcept -> bool
+{
+    return a.tokenId == b.tokenId && a.owner == b.owner && a.liquidity == b.liquidity &&
+        equalPool(a.info.pool, b.info.pool) && a.info.poolId == b.info.poolId &&
+        a.info.tickLower == b.info.tickLower && a.info.tickUpper == b.info.tickUpper &&
+        a.info.hasSubscriber == b.info.hasSubscriber;
+}
+
+auto equalLiquidityObservation(const HookLiquidityObservation& a,
+    const HookLiquidityObservation& b) noexcept -> bool
+{
+    return hookTargetEqual(a.positionManager, b.positionManager) &&
+        hookTargetEqual(a.poolManager, b.poolManager) &&
+        a.poolId == b.poolId && a.hookCodeHash == b.hookCodeHash &&
+        a.blockHash == b.blockHash && a.blockNumber == b.blockNumber &&
+        a.blockUnixSeconds == b.blockUnixSeconds &&
+        a.slot.sqrtPriceX96 == b.slot.sqrtPriceX96 && a.slot.tick == b.slot.tick &&
+        a.slot.protocolFee == b.slot.protocolFee && a.slot.lpFee == b.slot.lpFee &&
+        a.position.has_value() == b.position.has_value() &&
+        (!a.position || equalPosition(*a.position, *b.position));
+}
+
+auto checkLiquidityReview(const HookLiquidityTerms& terms,
+    const HookLiquidityObservation& observed, std::uint64_t now)
+    -> std::expected<void, HookFailure>
+{
+    if (!liquidityHookPool(terms.pool) ||
+        !validIdentity(terms.positionManager, terms.owner) || !explicitRecipient(terms.owner) ||
+        !validIdentity(terms.poolManager, terms.poolManager.address) ||
+        terms.positionManager.chainId != terms.poolManager.chainId ||
+        terms.positionManager.address == terms.poolManager.address ||
+        terms.owner == terms.positionManager.address || terms.owner == terms.poolManager.address ||
+        terms.owner == terms.pool.hooks || terms.positionManager.address == terms.pool.hooks ||
+        terms.poolManager.address == terms.pool.hooks ||
+        !hookTargetEqual(terms.positionManager, observed.positionManager) ||
+        !hookTargetEqual(terms.poolManager, observed.poolManager) ||
+        observed.poolId == emptyHash || observed.blockHash == emptyHash ||
+        terms.expectedHookCodeHash == emptyHash || terms.expectedHookCodeHash != observed.hookCodeHash ||
+        !validSlot(observed.slot) || observed.slot.lpFee != terms.pool.fee ||
+        terms.tickLower < -887272 || terms.tickUpper > 887272 ||
+        terms.tickLower >= terms.tickUpper ||
+        terms.tickLower % terms.pool.tickSpacing != 0 || terms.tickUpper % terms.pool.tickSpacing != 0) {
+        return std::unexpected{HookFailure{HookError::InvalidObservation}};
+    }
+    if (now < observed.blockUnixSeconds || now - observed.blockUnixSeconds > 120 ||
+        terms.expiresSeconds <= now || terms.expiresSeconds - observed.blockUnixSeconds > 120) {
+        return std::unexpected{HookFailure{Failure{Error::Expired}}};
+    }
+    if (terms.action == HookLiquidityAction::Collect) {
+        if (terms.liquidity != core::UInt256{} || terms.limit0 != core::UInt256{} ||
+            terms.limit1 != core::UInt256{}) {
+            return std::unexpected{HookFailure{Failure{Error::InvalidAmount}}};
+        }
+    } else if (!boundedDelta(terms.liquidity) || !boundedDelta(terms.limit0) ||
+        !boundedDelta(terms.limit1)) {
+        return std::unexpected{HookFailure{Failure{Error::InvalidAmount}}};
+    }
+    if (terms.action == HookLiquidityAction::Mint) {
+        if (terms.tokenId || observed.position) {
+            return std::unexpected{HookFailure{HookError::InvalidObservation}};
+        }
+        return {};
+    }
+    if (terms.action != HookLiquidityAction::Increase &&
+        terms.action != HookLiquidityAction::Decrease && terms.action != HookLiquidityAction::Collect) {
+        return std::unexpected{HookFailure{Failure{Error::InvalidIdentity}}};
+    }
+    if (!terms.tokenId || !finiteAmount(*terms.tokenId) || !observed.position) {
+        return std::unexpected{HookFailure{HookError::InvalidObservation}};
+    }
+    const auto& state = *observed.position;
+    if (state.tokenId != *terms.tokenId || state.owner != terms.owner ||
+        !equalPool(state.info.pool, terms.pool) || state.info.poolId != observed.poolId ||
+        state.info.tickLower != terms.tickLower || state.info.tickUpper != terms.tickUpper ||
+        state.info.hasSubscriber || !fits(state.liquidity, 16)) {
+        return std::unexpected{HookFailure{HookError::InvalidObservation}};
+    }
+    if (terms.action == HookLiquidityAction::Increase) {
+        const auto total = state.liquidity.checkedAdd(terms.liquidity);
+        if (!total || !fits(*total, 16)) {
+            return std::unexpected{HookFailure{Failure{Error::InvalidAmount}}};
+        }
+    }
+    if (terms.action == HookLiquidityAction::Decrease &&
+        !state.liquidity.checkedSubtract(terms.liquidity)) {
+        return std::unexpected{HookFailure{Failure{Error::InvalidAmount}}};
+    }
+    return {};
+}
+
+}
+
+auto collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall
+{
+    return collectPlan(manager, pool, tokenId, recipient, deadline);
+}
+
+auto decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::UInt256& liquidity, const core::UInt256& minimum0,
+    const core::UInt256& minimum1, const core::Address& recipient, Deadline deadline)
+    -> PreparedCall
+{
+    return decreasePlan(manager, pool, tokenId, liquidity, minimum0, minimum1, recipient, deadline);
+}
+
+HookLiquidityReview::HookLiquidityReview(HookLiquidityTerms terms,
+    HookLiquidityObservation observed, std::uint64_t reviewedAt) noexcept
+    : m_terms{terms}, m_observed{observed}, m_reviewedAt{reviewedAt}
+{
+}
+
+auto HookLiquidityReview::capture(const HookLiquidityTerms& terms,
+    const HookLiquidityObservation& observed, std::uint64_t now,
+    const crypto::KeccakProvider& provider) -> std::expected<HookLiquidityReview, HookFailure>
+{
+    const auto intent = terms;
+    const auto observation = observed;
+    const auto checked = checkLiquidityReview(intent, observation, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto id = poolId(intent.pool, provider);
+    if (!id) {
+        return std::unexpected{HookFailure{id.error()}};
+    }
+    if (*id != observation.poolId) {
+        return std::unexpected{HookFailure{HookError::InvalidObservation}};
+    }
+    return HookLiquidityReview{intent, observation, now};
+}
+
+auto HookLiquidityReview::terms() const noexcept -> HookLiquidityTerms { return m_terms; }
+auto HookLiquidityReview::observation() const noexcept -> HookLiquidityObservation { return m_observed; }
+
+auto HookLiquidityReview::prepare(const HookLiquidityObservation& current, std::uint64_t now,
+    HookDecision decision) const -> std::expected<HookLiquidityCall, HookFailure>
+{
+    if (decision != HookDecision::Approve) {
+        return std::unexpected{HookFailure{HookError::NotApproved}};
+    }
+    if (now < m_reviewedAt || !equalLiquidityObservation(m_observed, current)) {
+        return std::unexpected{HookFailure{HookError::ObservationChanged}};
+    }
+    const auto checked = checkLiquidityReview(m_terms, current, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const Deadline deadline{now, m_terms.expiresSeconds};
+    const auto& terms = m_terms;
+    auto call = [&]() -> PreparedCall {
+        switch (terms.action) {
+        case HookLiquidityAction::Mint:
+            return mintPlan(terms.positionManager, terms.pool, terms.tickLower, terms.tickUpper,
+                terms.liquidity, terms.limit0, terms.limit1, terms.owner, deadline, false, true);
+        case HookLiquidityAction::Increase:
+            return increasePlan(terms.positionManager, terms.pool, *terms.tokenId,
+                terms.liquidity, terms.limit0, terms.limit1, deadline, false, true);
+        case HookLiquidityAction::Decrease:
+            return decreasePlan(terms.positionManager, terms.pool, *terms.tokenId,
+                terms.liquidity, terms.limit0, terms.limit1, terms.owner, deadline, true);
+        case HookLiquidityAction::Collect:
+            return collectPlan(terms.positionManager, terms.pool, *terms.tokenId,
+                terms.owner, deadline, true);
+        }
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }();
+    if (!call) {
+        return std::unexpected{HookFailure{call.error()}};
+    }
+    return HookLiquidityCall{std::move(*call), terms.owner};
 }
 
 auto allowance(Target permit2, const core::Address& owner, const core::Address& token,

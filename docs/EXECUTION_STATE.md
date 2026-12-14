@@ -1508,3 +1508,21 @@ qualification, block-bound economic approval, isolated reference execution,
 deployment/funding-domain qualification. E01–E04 gates unchanged.
 Disk ~1.6 GiB free; policy lock unchanged, complete authority reread
 not established for this increment.
+
+
+## 2026-12-14 — E05 reviewed V4 liquidity hooks
+
+Execution Level: HIGH. Base 11f2b924ff7185403a326874cdf2a703976a4975.
+ADR-0219 adds static-fee ERC20 beforeAdd/beforeRemove-only profile,
+immutable owner/position/block review, exact principal limits and
+passive mint/increase/decrease/collect plans with required owner sender.
+Release 19/19, installed ordinary 18/18 and crypto 1/1; lexical and
+observed architecture PASS. Independent pool hash oracle and exact
+ABI fixtures; no actual hook execution. All owned sessions exited 0.
+No new dependency, hosted CI or financial dispatch. Sanitizer not rerun.
+Baseline 12/12, extensions 0/5 accepted. Remaining E05: qualified
+delegated transfer, broader hook profiles/payloads, runtime behavior,
+block-bound economic approval, isolated reference execution and
+deployment/funding-domain qualification. E01–E04 gates unchanged.
+Disk ~1.6 GiB free; policy lock unchanged, complete authority reread
+not established for this increment.
