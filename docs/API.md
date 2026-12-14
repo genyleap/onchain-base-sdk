@@ -956,3 +956,15 @@ ownership, without final token-specific approval. Both alternatives
 use the existing immutable ObligationReview; callers must rebuild
 against the extended variant. No independent oracle, lending
 valuation, position identity or trace proof is provided.
+
+### Permit2 persistent-state obligations (ADR-0225)
+
+`PermitAllowanceTransition` checks exact before/after uint160 allowance,
+uint48 expiration and sequential nonce for a direct-owner Permit2
+identity. Positive final allowances must be finite and expire within
+24 hours of the observed block. `PermitNonceBitmapTransition` checks
+exact uint248 word and uint256 bitmap, with no cleared bits.
+Both alternatives integrate with ObligationReview and reject duplicate
+identities. The caller authenticates all state evidence and semantic
+correspondence to the operation; this is not independent trace or
+deployment verification. Rebuild consumers against the extended variant.

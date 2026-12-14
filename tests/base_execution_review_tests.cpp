@@ -456,6 +456,154 @@ auto checkProtocolObligations(const review::Terms& seed, const review::Observati
         review::Decision::Approve) ? 70 : 0;
 }
 
+auto checkPermitObligations(const review::Terms& seed, const review::Observation& observation) -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    using review::Obligation;
+    using review::ObligationError;
+    using review::PermitAllowanceTransition;
+    using review::PermitNonceBitmapTransition;
+    const auto owner = seed.sender;
+    const auto permit2 = seed.call.target;
+    const contract::Target spender{permit2.chainId, address(8)};
+    const auto token = seed.assets.front().token;
+    const auto revoke = v4::revokeAllowance(permit2, spender, token);
+    if (!revoke) {
+        return 71;
+    }
+    auto terms = seed;
+    terms.call = *revoke;
+    terms.assets = {{token, owner, {}, {}}};
+    auto observed = observation;
+    observed.preimage = prepare(terms).value();
+    observed.effects = {{token, owner, {}, {}}};
+    const PermitAllowanceTransition allowance{permit2.address, owner, token, spender.address,
+        {number("100"), 1200, 7}, {{}, 1000, 7}};
+    const std::array intent{Obligation{allowance}};
+    const review::ObligationEvidence evidence{observed.chainId, observed.blockHash,
+        observed.blockNumber, owner, observed.preimage, intent};
+    const auto captured = review::ObligationReview::capture(terms, observed, intent, evidence, 1000);
+    if (!captured || !captured->approve(observed, evidence, 1001, review::Decision::Approve)) {
+        return 72;
+    }
+    const auto rejected = [&](const std::vector<Obligation>& invalid, ObligationError reason) {
+        auto matching = evidence;
+        matching.transitions = invalid;
+        const auto result = review::ObligationReview::capture(terms, observed, invalid, matching, 1000);
+        return !result && result.error() == review::ObligationFailure{reason};
+    };
+    auto changed = allowance;
+    changed.after.nonce = 6;
+    if (!rejected({changed}, ObligationError::NonceRegression)) {
+        return 73;
+    }
+    changed.after.nonce = 65543;
+    if (!rejected({changed}, ObligationError::NonceRegression)) {
+        return 74;
+    }
+    changed = allowance;
+    changed.after.nonce = std::uint64_t{1} << 48u;
+    if (!rejected({changed}, ObligationError::InvalidIntent)) {
+        return 75;
+    }
+    changed = allowance;
+    changed.before.expirationSeconds = std::uint64_t{1} << 48u;
+    if (!rejected({changed}, ObligationError::InvalidIntent)) {
+        return 76;
+    }
+    core::UInt256::Bytes amount{};
+    amount[11] = 1;
+    changed = allowance;
+    changed.after.amount = core::UInt256{amount};
+    if (!rejected({changed}, ObligationError::InvalidIntent)) {
+        return 77;
+    }
+    amount.fill(0);
+    std::ranges::fill(std::span{amount}.last<20>(), 0xff);
+    changed.after.amount = core::UInt256{amount};
+    if (!rejected({changed}, ObligationError::ForbiddenAuthority)) {
+        return 78;
+    }
+    changed = allowance;
+    changed.after.amount = number("1");
+    changed.after.expirationSeconds = 87401;
+    if (!rejected({changed}, ObligationError::ForbiddenAuthority)) {
+        return 79;
+    }
+    changed.after.expirationSeconds = 1000;
+    if (!rejected({changed}, ObligationError::ForbiddenAuthority)) {
+        return 80;
+    }
+    changed = allowance;
+    changed.owner = address(6);
+    if (!rejected({changed}, ObligationError::InvalidIntent) ||
+        !rejected({allowance, allowance}, ObligationError::DuplicateIdentity)) {
+        return 81;
+    }
+    const auto invalidate = v4::invalidatePermitNonce(permit2, spender, token, 7, 65542);
+    if (!invalidate) {
+        return 82;
+    }
+    auto nonceTerms = terms;
+    nonceTerms.call = *invalidate;
+    auto nonceObserved = observed;
+    nonceObserved.preimage = prepare(nonceTerms).value();
+    changed = allowance;
+    changed.after = changed.before;
+    changed.after.nonce = 65542;
+    const std::array nonceIntent{Obligation{changed}};
+    const review::ObligationEvidence nonceEvidence{nonceObserved.chainId,
+        nonceObserved.blockHash, nonceObserved.blockNumber, owner, nonceObserved.preimage, nonceIntent};
+    const auto nonceReview = review::ObligationReview::capture(
+        nonceTerms, nonceObserved, nonceIntent, nonceEvidence, 1000);
+    if (!nonceReview || !nonceReview->approve(nonceObserved, nonceEvidence, 1001,
+        review::Decision::Approve)) {
+        return 83;
+    }
+    const auto nonce = number("511");
+    const auto split = v4::splitTransferNonce(nonce);
+    const auto invalidateBit = v4::invalidateTransferNonce(permit2, nonce);
+    if (!invalidateBit) {
+        return 84;
+    }
+    auto bitmapTerms = terms;
+    bitmapTerms.call = *invalidateBit;
+    auto bitmapObserved = observed;
+    bitmapObserved.preimage = prepare(bitmapTerms).value();
+    const PermitNonceBitmapTransition bitmap{permit2.address, owner, split.word, number("1"),
+        split.mask.checkedAdd(number("1")).value()};
+    const std::array bitmapIntent{Obligation{bitmap}};
+    const review::ObligationEvidence bitmapEvidence{bitmapObserved.chainId,
+        bitmapObserved.blockHash, bitmapObserved.blockNumber, owner,
+        bitmapObserved.preimage, bitmapIntent};
+    const auto bitmapReview = review::ObligationReview::capture(
+        bitmapTerms, bitmapObserved, bitmapIntent, bitmapEvidence, 1000);
+    if (!bitmapReview || !bitmapReview->approve(bitmapObserved, bitmapEvidence, 1001,
+        review::Decision::Approve)) {
+        return 85;
+    }
+    auto invalidBitmap = bitmap;
+    invalidBitmap.after = split.mask;
+    if (!rejected({invalidBitmap}, ObligationError::NonceRegression)) {
+        return 86;
+    }
+    invalidBitmap = bitmap;
+    core::UInt256::Bytes word{};
+    word.front() = 1;
+    invalidBitmap.word = core::UInt256{word};
+    if (!rejected({invalidBitmap}, ObligationError::InvalidIntent) ||
+        !rejected({bitmap, bitmap}, ObligationError::DuplicateIdentity)) {
+        return 87;
+    }
+    invalidBitmap = bitmap;
+    invalidBitmap.after = invalidBitmap.before;
+    const std::array altered{Obligation{invalidBitmap}};
+    auto changedEvidence = bitmapEvidence;
+    changedEvidence.transitions = altered;
+    return bitmapReview->approve(bitmapObserved, changedEvidence, 1001,
+        review::Decision::Approve) ? 88 : 0;
+}
+
 auto run() -> int
 {
     const contract::Target router{number("8453"), address(9)};
@@ -486,6 +634,9 @@ auto run() -> int
         return result;
     }
     if (const auto result = checkProtocolObligations(terms, observed); result != 0) {
+        return result;
+    }
+    if (const auto result = checkPermitObligations(terms, observed); result != 0) {
         return result;
     }
     const auto captured = review::Review::capture(terms, observed, 1000);

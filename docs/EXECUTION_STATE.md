@@ -1600,3 +1600,11 @@ extensions 0/5 accepted. Remaining E05: Permit2 persistent-state
 obligations, independent state/trace/gas and oracle qualification,
 delegated transfers, broader hooks and isolated reference/deployment
 execution. E01–E04 gates unchanged. Disk ~1.5 GiB free.
+
+## 2026-12-14 — E05 Permit2 persistent-state obligations
+
+ADR-0225: exact finite Permit2 packed allowances and monotonic nonce
+bitmap transitions. Release 2/2 and installed 2/2 PASS; lexical and
+observed architecture PASS. All owned sessions exited. No new
+dependency, hosted CI or dispatch. Independent deployment and state
+qualification remain open. Baseline 12/12, extensions 0/5 accepted.

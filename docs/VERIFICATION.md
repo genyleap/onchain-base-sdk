@@ -2479,3 +2479,23 @@ complete routed authority audit, independent oracle/trace verification,
 or deployed execution. V4 position increase fixture only; no separate
 V3 position mutation integration, mint/burn execution or full release
 gate. Public Obligation variant changed; consumers must rebuild.
+
+## 2026-12-14 — E05 Permit2 persistent-state obligations (ADR-0225)
+
+Base 071cc79a00edd43971e9522b93fac7dd0a7ee983. Extend ObligationReview
+with exact Permit2 packed allowance and unordered nonce bitmap states.
+Fixtures combine reference revocation and sequential/unordered nonce
+invalidation calls with synthetic before/after evidence. Negative cases
+cover uint160/48/248 widths, unlimited final allowance, expiration,
+nonce regression and excessive advance, cleared bitmap bits, wrong
+owner, duplicate identities and changed evidence. Exact semantic
+correlation and complete state provenance remain caller responsibilities.
+- Release incremental build 15/15, CTest base.execution_review and
+  base.execution_review.rpc 2/2 (0.04s), session
+  3f8caa8d-92c0-49b7-b5ed-6d2cf55597ef exit 0.
+- Lexical and observed full-profile architecture and diff checks PASS.
+- Installed ordinary build 16/16 and RPC build 23/23, CTest 2/2,
+  combined session 87e571c5-0803-439a-8f20-7605d05bdc1a exit 0.
+No new dependency, hosted CI, signing or dispatch, sanitizer rerun,
+independent deployment/state qualification or complete policy audit.
+Public Obligation variant changed; consumers must rebuild.

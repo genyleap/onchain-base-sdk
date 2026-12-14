@@ -319,6 +319,16 @@ auto sameObligationIdentity(const Obligation& a, const Obligation& b) noexcept -
         return other && position->collection == other->collection &&
             position->tokenId == other->tokenId;
     }
+    if (const auto* permit = std::get_if<PermitAllowanceTransition>(&a)) {
+        const auto* other = std::get_if<PermitAllowanceTransition>(&b);
+        return other && permit->permit2 == other->permit2 && permit->owner == other->owner &&
+            permit->token == other->token && permit->spender == other->spender;
+    }
+    if (const auto* bitmap = std::get_if<PermitNonceBitmapTransition>(&a)) {
+        const auto* other = std::get_if<PermitNonceBitmapTransition>(&b);
+        return other && bitmap->permit2 == other->permit2 && bitmap->owner == other->owner &&
+            bitmap->word == other->word;
+    }
     const auto* operation = std::get_if<OperatorTransition>(&a);
     const auto* other = std::get_if<OperatorTransition>(&b);
     return operation && other && operation->collection == other->collection &&
@@ -349,7 +359,64 @@ auto fitsLiquidity(const std::optional<core::UInt256>& value) noexcept -> bool
         [](std::uint8_t byte) { return byte == 0; });
 }
 
-auto checkObligation(const Obligation& obligation, const core::Address& sender)
+constexpr std::uint64_t maximumPermit48{(std::uint64_t{1} << 48u) - 1};
+constexpr std::uint64_t maximumPermitDurationSeconds{86'400};
+constexpr std::uint64_t maximumPermitNonceAdvance{65'535};
+
+auto validPermitState(const PermitAllowanceState& state) noexcept -> bool
+{
+    const auto bytes = state.amount.bytes();
+    return state.expirationSeconds <= maximumPermit48 && state.nonce <= maximumPermit48 &&
+        std::ranges::all_of(std::span{bytes}.first<12>(),
+            [](std::uint8_t byte) { return byte == 0; });
+}
+
+auto checkPermitAllowance(const PermitAllowanceTransition& permit, const core::Address& sender,
+    std::uint64_t blockSeconds) -> std::expected<void, ObligationError>
+{
+    if (permit.permit2 == zeroAddress || permit.owner != sender ||
+        permit.permit2 == sender || permit.token == zeroAddress ||
+        permit.token == permit.permit2 || permit.spender == zeroAddress ||
+        permit.spender == permit.permit2 || !validPermitState(permit.before) ||
+        !validPermitState(permit.after)) {
+        return std::unexpected{ObligationError::InvalidIntent};
+    }
+    if (permit.after.nonce < permit.before.nonce ||
+        permit.after.nonce - permit.before.nonce > maximumPermitNonceAdvance) {
+        return std::unexpected{ObligationError::NonceRegression};
+    }
+    const auto bytes = permit.after.amount.bytes();
+    if (std::ranges::all_of(std::span{bytes}.last<20>(),
+            [](std::uint8_t byte) { return byte == 0xffu; })) {
+        return std::unexpected{ObligationError::ForbiddenAuthority};
+    }
+    if (permit.after.amount != core::UInt256{} &&
+        (permit.after.expirationSeconds <= blockSeconds ||
+            permit.after.expirationSeconds - blockSeconds > maximumPermitDurationSeconds)) {
+        return std::unexpected{ObligationError::ForbiddenAuthority};
+    }
+    return {};
+}
+
+auto checkPermitBitmap(const PermitNonceBitmapTransition& bitmap, const core::Address& sender)
+    -> std::expected<void, ObligationError>
+{
+    if (bitmap.permit2 == zeroAddress || bitmap.permit2 == sender || bitmap.owner != sender ||
+        bitmap.word.bytes().front() != 0) {
+        return std::unexpected{ObligationError::InvalidIntent};
+    }
+    const auto before = bitmap.before.bytes();
+    const auto after = bitmap.after.bytes();
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        if ((before[i] & after[i]) != before[i]) {
+            return std::unexpected{ObligationError::NonceRegression};
+        }
+    }
+    return {};
+}
+
+auto checkObligation(const Obligation& obligation, const core::Address& sender,
+    std::uint64_t blockSeconds)
     -> std::expected<void, ObligationError>
 {
     if (const auto* allowance = std::get_if<AllowanceTransition>(&obligation)) {
@@ -399,6 +466,12 @@ auto checkObligation(const Obligation& obligation, const core::Address& sender)
         }
         return {};
     }
+    if (const auto* permit = std::get_if<PermitAllowanceTransition>(&obligation)) {
+        return checkPermitAllowance(*permit, sender, blockSeconds);
+    }
+    if (const auto* bitmap = std::get_if<PermitNonceBitmapTransition>(&obligation)) {
+        return checkPermitBitmap(*bitmap, sender);
+    }
     const auto* operation = std::get_if<OperatorTransition>(&obligation);
     if (!operation || operation->collection == zeroAddress || operation->owner != sender ||
         operation->operatorAddress == zeroAddress || operation->operatorAddress == sender) {
@@ -444,7 +517,7 @@ auto checkObligations(const Observation& observed, std::span<const Obligation> i
             })) {
             return std::unexpected{ObligationError::DuplicateIdentity};
         }
-        const auto checked = checkObligation(intent[i], observed.sender);
+        const auto checked = checkObligation(intent[i], observed.sender, observed.blockUnixSeconds);
         if (!checked) {
             return std::unexpected{checked.error()};
         }

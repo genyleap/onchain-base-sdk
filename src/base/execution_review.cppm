@@ -271,9 +271,47 @@ struct PositionLiquidityTransition final {
     [[nodiscard]] auto operator==(const PositionLiquidityTransition&) const noexcept -> bool = default;
 };
 
+/** @brief Permit2 packed allowance state; amount is uint160 and time/nonce uint48. */
+struct PermitAllowanceState final {
+    core::UInt256 amount;
+    std::uint64_t expirationSeconds;
+    std::uint64_t nonce;
+
+    [[nodiscard]] auto operator==(const PermitAllowanceState&) const noexcept -> bool = default;
+};
+
+/** @brief Exact direct-owner Permit2 allowance transition and final authority bounds.
+ * @note Positive final allowance must expire within 24 hours of the observed block.
+ * The caller independently qualifies the Permit2 deployment and spender.
+ */
+struct PermitAllowanceTransition final {
+    core::Address permit2;
+    core::Address owner;
+    core::Address token;
+    core::Address spender;
+    PermitAllowanceState before;
+    PermitAllowanceState after;
+
+    [[nodiscard]] auto operator==(const PermitAllowanceTransition&) const noexcept -> bool = default;
+};
+
+/** @brief Exact Permit2 unordered nonce bitmap transition (uint248 word index).
+ * @note Only monotonic bit setting is accepted, including explicit invalidation.
+ */
+struct PermitNonceBitmapTransition final {
+    core::Address permit2;
+    core::Address owner;
+    core::UInt256 word;
+    core::UInt256 before;
+    core::UInt256 after;
+
+    [[nodiscard]] auto operator==(const PermitNonceBitmapTransition&) const noexcept -> bool = default;
+};
+
 /** @brief Closed set of supported persistent authority, ownership and risk changes. */
 using Obligation = std::variant<AllowanceTransition, NftTransition, OperatorTransition,
-    LendingTransition, PositionLiquidityTransition>;
+    LendingTransition, PositionLiquidityTransition, PermitAllowanceTransition,
+    PermitNonceBitmapTransition>;
 
 /** @brief Local resource bound on ordered persistent-state transitions. */
 inline constexpr std::size_t maximumObligations{32};
@@ -298,7 +336,8 @@ enum class ObligationError {
     DuplicateIdentity,
     ForbiddenAuthority,
     RiskLimitExceeded,
-    PositionMismatch
+    PositionMismatch,
+    NonceRegression
 };
 
 /** @brief Preserve economic and persistent-state validation failures. */
