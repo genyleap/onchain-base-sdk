@@ -103,3 +103,23 @@ production approval. Supplemental network/storage and process-resource
 baseline now exists; controlled measurements, independent security/provider
 trust, P08 service access and deferred P11 platform/license/release gates
 remain. Local disposition 11/12 (91.7%); original acceptance 9/12 (75%).
+
+## 2026-12-14 — Actual runtime provider file selection and hashes
+
+At 6bad221, added opt-in test-only Linux runtime-evidence target to the
+current-source Release I/O project. Actual HTTPS factory and Keccak
+known-answer check; concrete loaded OpenSSL SSL/Crypto symbol-file
+identity versus selected CMake paths, bounded self-loader image file
+enumeration and on-disk hashes, no external request. Configure PASS,
+build 10/10, CTest selection/mismatch 2/2 PASS (0.36 s), exact wrong-file
+rejection status 3; session dfc6290c-96b9-4c16-98a5-4e99704d1390 exit 0.
+OpenSSL 3.5.9, Boost 1_83 headers, seven loaded DSO files plus executable
+and static Keccak link input; independent hashlib comparison 9/9.
+Actual Ninja link path checked. Clean pinned ethash/secp source tag/commit
+identities rechecked. See DEPENDENCIES.md for exact SHA-256 evidence,
+reproduction and limitations. No production code, new SDK library,
+hosted CI, trust waiver or publication. Observed file identity is not
+independent provenance; release patch candidate 3.5.10, applicable
+transitive security/license and package revision evidence, independent
+review and other gates remain open. Local disposition 11/12 (91.7%),
+original acceptance 9/12 (75%).

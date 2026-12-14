@@ -148,3 +148,61 @@ At 852aa9c, corrected the standalone provider diagnostic CMake project to discar
 ## 2026-12-14 — Native C++26 ENSIP-15 replaces Zig (ADR-0197)
 
 Owner requires native C++26, standard-library-first behavior and no new external library/runtime dependencies. Retired the experimental external Zig C ABI and synthetic fixture, implemented project-owned immutable Unicode 17/ENS reference v1.11.1 tables and normalization algorithms, and exported separate BasenamesEnsip15 in the default installed SDK. Reused NameNormalizer and existing bounds; raw/NFC/NFD qualification is separately bounded to 128 KiB. Reference MIT notice installed; developer-only generator is deterministic, byte-identical, no normal build/runtime generator. Clang 23 standalone Release CTest 4/4 (1.55 s, dae341cb-928f-4d34-8b4b-2ec924cf5135), GCC 16.2 neutral direct boundary 1/1 (69a1ea5f-9594-4698-b496-74ffe8f6c2b2; later install failed for unrelated missing libonchain_base64.a), GCC production affected target and existing complete tree install, fresh independent installed consumer 4/4 (4.17 s, cdee067f-54dc-4582-94eb-9059d7db31bd exit 0). Each full native corpus: 38,613 raw, 38,595 bounded, 40,068 NFC/NFD checks PASS; 18 input-size exclusions and 1,380 expected output-size outcomes explicit. Actual new compiler-scanned graph and lexical checks PASS. No foreign normalization provider, new dependency, hosted CI, full clean build, sanitizer/leak, external audit or non-Linux qualification. Native functional conformance slice satisfied; former Zig/archive gate no longer applies. Remaining P08 independent resolver/service/deployment and authenticated Verify evidence; P09 platform, P10/P11 security/provenance/license remain open. Overall 8/12 accepted. No change to existing OpenSSL >= 3.5 policy. Next: required integration and security gates, not peripheral capabilities.
+
+## Runtime provider file identity evidence (2026-12-14)
+
+At 6bad2210d1eee9994cb1f7b9a9e20af8718fca9f, added the opt-in,
+test-only Linux io_runtime_evidence target to tests/benchmark/io. It uses
+actual current-source HTTPS factory and Keccak adapter, verifies a fixed
+Keccak-256 public known-answer vector, and checks the OpenSSL headers and
+runtime version floor and pinned Boost header version. No network request,
+system provisioning or SDK production-code change. Existing CMake
+OpenSSL prefix validation remains active. The Linux loader resolves the
+actual SSL_CTX_new and OpenSSL_version_num symbol files; each must be
+filesystem-equivalent to the concrete selected imported target. This
+diagnostic requires shared OpenSSL; static linking and other platforms are
+not qualified by it. Enumerates only its own loader image list, omits main
+entry and virtual vDSO, canonicalizes file paths and hashes on-disk regular
+files (bounded to 256 MiB per file, at most 128 images). No load addresses,
+credentials, process memory inspection, or unrelated process access.
+Reports the executable and selected static Keccak archive separately.
+Actual link line confirms that archive path. This is file identity evidence,
+not a proof that mapped pages or linked object bytes equal the on-disk
+files, source-to-binary provenance, signature authenticity or a complete
+transitive SBOM. Use a quiescent authorized runner; hashing is not atomic
+against external file replacement.
+
+Clang 23.1.6 Linux Release, existing build/p10-io-benchmark-bbf6336.
+Reconfigure with -DONCHAIN_RUNTIME_CA_FILE=/etc/ssl/certs/ca-certificates.crt,
+build --target io_runtime_evidence --parallel 1 (10/10); CTest
+-R '^evidence[.]runtime[.]' -V --no-tests=error 2/2 PASS (0.36 s).
+Positive observation and explicit swapped SSL/Crypto expected-file
+negative (exact status 3 and mismatch message) passed, session
+dfc6290c-96b9-4c16-98a5-4e99704d1390 exit 0. Observed OpenSSL 3.5.9 headers
+and runtime, Boost 1_83 headers. Nine hashes recorded and separately checked
+against Python hashlib SHA-256 (9/9) on the actual CTest log. Exact local
+file evidence:
+
+| File or role | SHA-256 |
+|---|---|
+| io_runtime_evidence | 84f6b9a4b94143514c8c7aa7549f9a1451368e87c56fb4a6db540c8fe9602407 |
+| ethash libkeccak.a (link input) | 2e4361c1fff03b0ffd45803182909d7e8975f136526949d1479bbec2a631ff47 |
+| /opt/openssl-3.5.9/lib/libcrypto.so.3 | a50f2e35e3c90792d25dba5190696202d0a6314135baa0716f06d803c0b12549 |
+| /opt/openssl-3.5.9/lib/libssl.so.3 | a0933aa51f69f18de9be57e8655dfabd605e2ec67c7bf623f0627df82e816389 |
+| ld-linux-x86-64.so.2 | bc3a160bc03c5b3d03f8eefada00cc99cb9dee5b0c1057565551b667e087df64 |
+| libc.so.6 | 097407f53c91508039447fce0de01efeb60360abaa6508a47ec9023ff1d63514 |
+| libgcc_s.so.1 | 96c052980c61f341ed58c5286b8c4f14d798ddfd83bd72a2e80a4a8262b0a76f |
+| libm.so.6 | 9f251faba7797b5ff70da47a84169d1d1d3f31516660f55cf301bb5647222416 |
+| libstdc++.so.6.0.33 | a0a19f42e7000e42d63823b037626f771c2ee79be75869aed9bb16b011cc70e1 |
+
+The five system images resolved under /usr/lib/x86_64-linux-gnu.
+Local ignored build evidence is revision/profile-bound, not a release BOM.
+The exact clean ethash and secp source checkout commit and tag objects
+still match dependencies.json. No trusted key was imported, no restricted
+package query or GPG/system-policy workaround attempted. The observed
+runtime is 3.5.9, not the selected release candidate 3.5.10; Boost.JSON
+binary and secp runtime are outside this HTTPS/Keccak process. Package
+patch identity, independently approved signature keys, full transitive
+licenses/advisories and current applicable target qualification remain
+open. No new SDK dependency. Original acceptance remains 9/12 (75%);
+local engineering disposition remains 11/12 (91.7%).
