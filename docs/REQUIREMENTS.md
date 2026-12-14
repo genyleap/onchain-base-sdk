@@ -15,6 +15,16 @@ onchain-base-sdk is a standalone native C++26 library, usable by independent C++
 
 Core fixed-width values and checked conversion; EVM codecs and crypto; HTTP/WebSocket and JSON-RPC; transaction lifecycle and signing; typed contracts and tokens; Base extensions including ERC-8021; event/reorg handling; payments and x402; versioned Base services; platform adapters; distribution and qualification. No chain expansion claimed until separately qualified.
 
+## Network provider version policy
+
+Owner requirement (2026-12-14): every SDK surface using OpenSSL requires
+OpenSSL 3.5 or newer at configure, installed-package consumption, compile
+and runtime initialization. This minimum is not a security approval for
+every patch release. An explicitly selected compatible and security-qualified
+provider prefix is required; old system installations must not be accepted
+as a fallback. The network-neutral SDK retains no OpenSSL dependency.
+Historical OpenSSL 3.0 development evidence does not qualify this profile.
+
 ## Measurable acceptance scenarios
 
 | ID | Stimulus | Required response and evidence |

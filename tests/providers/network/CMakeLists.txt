@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.5)
 project(OnchainNetworkProviderProbe LANGUAGES CXX)
 
 find_package(Boost 1.83.0 EXACT CONFIG REQUIRED)
-find_package(OpenSSL 3.0 REQUIRED COMPONENTS SSL Crypto)
+find_package(OpenSSL 3.5 REQUIRED MODULE COMPONENTS SSL Crypto)
 find_package(Threads REQUIRED)
 message(STATUS "Network host candidates: Boost ${Boost_VERSION}, OpenSSL ${OPENSSL_VERSION}")
 add_executable(network_provider_probe main.cpp)

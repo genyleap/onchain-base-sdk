@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 4.5)
+project(OnchainNetworkVersionConsumer LANGUAGES CXX)
+
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Https Wss)
+if(TARGET OnchainBaseSdk::RpcClient OR TARGET Boost::json OR TARGET ethash::keccak
+   OR TARGET libsecp256k1::secp256k1)
+    message(FATAL_ERROR "Network version consumer unexpectedly loaded other providers.")
+endif()
+set(ONCHAIN_NETWORK_CA_FILE "" CACHE FILEPATH "Explicit local CA bundle for factory-only qualification")
+if(NOT EXISTS "${ONCHAIN_NETWORK_CA_FILE}")
+    message(FATAL_ERROR "An existing local CA bundle must be supplied.")
+endif()
+add_executable(network_version main.cpp)
+target_link_libraries(network_version PRIVATE OnchainBaseSdk::Https OnchainBaseSdk::Wss OpenSSL::Crypto)
+set_target_properties(network_version PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+enable_testing()
+add_test(NAME installed.network.version COMMAND network_version "${ONCHAIN_NETWORK_CA_FILE}")

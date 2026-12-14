@@ -22,6 +22,7 @@ module;
 #include <boost/beast/http.hpp>
 #include <boost/beast/ssl.hpp>
 #include <boost/system/error_code.hpp>
+#include <openssl/crypto.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 
@@ -44,6 +45,8 @@ namespace wire = beast::http;
 using net::ip::tcp;
 
 using boost::system::error_code;
+
+static_assert(OPENSSL_VERSION_NUMBER >= 0x30500000L, "OpenSSL 3.5 or newer is required");
 
 constexpr std::uint32_t headerLimit{16 * 1024};
 
@@ -485,6 +488,9 @@ auto makeEngine(HttpsEndpoint endpoint, bool resolve)
             return std::unexpected{HttpsError::InvalidEndpoint};
         }
         route.emplace(address, endpoint.port);
+    }
+    if (OpenSSL_version_num() < 0x30500000L) {
+        return std::unexpected{HttpsError::TrustConfiguration};
     }
     auto impl = std::make_unique<Impl>(std::move(endpoint), route);
     if (SSL_CTX_set_min_proto_version(impl->context.native_handle(), TLS1_2_VERSION) != 1) {

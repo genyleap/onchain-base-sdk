@@ -10,7 +10,8 @@
       "tagObject": "777d7e2866af4d21e9b1080c696ba5422b953d4f",
       "commit": "938b2b47eb2a7c2d12fd0f23aa14b560249883ca",
       "license": "Apache-2.0",
-      "scope": "Keccak-256 candidate and future TLS",
+      "scope": "Keccak-256 candidate and TLS provider; minimum 3.5 for every OpenSSL-dependent component",
+      "minimumVersion": "3.5",
       "status": "candidate",
       "releaseDate": "2026-12-01",
       "supportUntil": "2030-04-08"

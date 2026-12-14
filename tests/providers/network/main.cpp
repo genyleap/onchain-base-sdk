@@ -12,6 +12,7 @@
 #include <boost/beast/http.hpp>
 #include <boost/beast/websocket.hpp>
 #include <boost/system/error_code.hpp>
+#include <openssl/crypto.h>
 #include <openssl/ssl.h>
 
 namespace {
@@ -55,6 +56,10 @@ int httpTest()
 
 int tlsTest()
 {
+    static_assert(OPENSSL_VERSION_NUMBER >= 0x30500000L);
+    if (OpenSSL_version_num() < 0x30500000L) {
+        return 8;
+    }
     net::io_context io{};
     ssl::context context{ssl::context::tls_client};
     if (SSL_CTX_set_min_proto_version(context.native_handle(), TLS1_2_VERSION) != 1) {

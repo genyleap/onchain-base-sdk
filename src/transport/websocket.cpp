@@ -20,6 +20,7 @@ module;
 #include <boost/beast/websocket.hpp>
 #include <boost/beast/websocket/ssl.hpp>
 #include <boost/system/error_code.hpp>
+#include <openssl/crypto.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 
@@ -40,6 +41,8 @@ namespace ws = beast::websocket;
 using net::ip::tcp;
 
 using boost::system::error_code;
+
+static_assert(OPENSSL_VERSION_NUMBER >= 0x30500000L, "OpenSSL 3.5 or newer is required");
 
 enum class Stage {
     Connect,
@@ -307,6 +310,9 @@ auto WssTransport::create(WssEndpoint endpoint)
         return std::unexpected{WssError::InvalidEndpoint};
     }
     const auto port = endpoint.port;
+    if (OpenSSL_version_num() < 0x30500000L) {
+        return std::unexpected{WssError::TrustConfiguration};
+    }
     auto impl = std::make_unique<Impl>(std::move(endpoint), tcp::endpoint{address, port});
     if (SSL_CTX_set_min_proto_version(impl->context.native_handle(), TLS1_2_VERSION) != 1) {
         return std::unexpected{WssError::TrustConfiguration};
@@ -668,6 +674,9 @@ auto WssSession::create(WssEndpoint endpoint)
         return std::unexpected{WssError::InvalidEndpoint};
     }
     const auto port = endpoint.port;
+    if (OpenSSL_version_num() < 0x30500000L) {
+        return std::unexpected{WssError::TrustConfiguration};
+    }
     auto impl = std::make_unique<Impl>(std::move(endpoint), tcp::endpoint{address, port});
     if (SSL_CTX_set_min_proto_version(impl->context.native_handle(), TLS1_2_VERSION) != 1) {
         return std::unexpected{WssError::TrustConfiguration};

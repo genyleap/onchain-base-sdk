@@ -13,6 +13,12 @@ evidence below is retained for traceability only and is not current qualificatio
 | Security diagnostics | scripts/ci/run.py security |
 | Independent provenance | scripts/ci/run.py provenance |
 
+Current network qualification requires an explicit OpenSSL >= 3.5 prefix
+and exact Boost 1.83.0. Supply `--openssl-prefix` pointing to a compatible
+installation; do not use `/usr` if it only provides OpenSSL 3.0. Historical
+commands below preserve the provider versions that ran at their revisions.
+No GitHub Actions execution is permitted.
+
 The scripts are reusable local test drivers; they do not dispatch hosted jobs.
 Use existing approved toolchains, dependency prefixes and build caches.
 Do not run scripts/ci/setup-linux.sh or modify server system dependencies

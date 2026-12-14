@@ -12,6 +12,13 @@ Standalone execute/resume reconciles and continues the approved mission. status 
 
 Owner directive (2026-12-13): complete coherent functional acceptance packages rather than repeatedly testing small intermediate changes. Consolidate verification at delivery boundaries; preserve the mandatory evidence and repair causal failures. Do not claim an unexecuted gate passed.
 
+## OpenSSL version floor
+
+Owner directive (2026-12-14): all OpenSSL-dependent components, consumers
+and qualification probes require OpenSSL >= 3.5. SDK build and import
+use an explicit compatible provider prefix; host-only probes are diagnostic.
+Never fall back to 3.0 or infer release security from the minimum version. Preserve patch-level, provenance and runtime qualification.
+
 ## Server-only verification
 
 Owner directive (2026-12-13): execute build, test, diagnostics, provenance and packaging qualification directly on the authorized development server or another explicitly authorized local platform. GitHub is source hosting only. Do not create, restore or dispatch GitHub Actions workflows, including manual workflows. Preserve the reusable local test scripts and all security/release gates. Unavailable toolchains or independent trust inputs remain unqualified; never substitute a hosted run or waive a gate.

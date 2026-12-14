@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # A probe is not an SDK dependency. Run in a fresh build tree for each provider/toolchain.
-find_package(OpenSSL QUIET COMPONENTS Crypto)
+find_package(OpenSSL 3.5 QUIET MODULE COMPONENTS Crypto)
 message(STATUS "OpenSSL found: ${OpenSSL_FOUND}, version: ${OPENSSL_VERSION}")
 if(OpenSSL_FOUND)
     cmake_push_check_state(RESET)

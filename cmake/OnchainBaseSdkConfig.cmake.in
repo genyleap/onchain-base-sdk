@@ -158,7 +158,11 @@ if((("Https" IN_LIST OnchainBaseSdk_FIND_COMPONENTS OR "ReadHttps" IN_LIST Oncha
         find_package(Boost 1.83.0 EXACT CONFIG QUIET
             PATHS "${OnchainBaseSdk_HTTPS_BOOST_PREFIX}" NO_DEFAULT_PATH)
         set(OPENSSL_ROOT_DIR "${OnchainBaseSdk_HTTPS_OPENSSL_PREFIX}")
-        find_package(OpenSSL 3.0.13 EXACT QUIET COMPONENTS SSL Crypto)
+        find_package(OpenSSL 3.5 QUIET MODULE COMPONENTS SSL Crypto)
+        if(NOT OpenSSL_FOUND)
+            set(OnchainBaseSdk_NOT_FOUND_MESSAGE
+                "HTTPS/WSS requires OpenSSL 3.5 or newer from the explicit provider prefix.")
+        endif()
         find_package(Threads QUIET)
         if(Boost_FOUND AND OpenSSL_FOUND AND Threads_FOUND AND TARGET Boost::headers)
             file(REAL_PATH "${OnchainBaseSdk_HTTPS_BOOST_PREFIX}" _onchain_https_boost)
