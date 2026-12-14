@@ -2030,3 +2030,26 @@ No new dependency, hosted CI, real-provider pool hash integration, live
 transaction, independent deployed ABI qualification, isolated execution,
 leak-enabled test, automatic format verification or non-Linux run.
 E05 acceptance remains open.
+
+
+## 2026-12-14 — E05 V3 Router02 and position reads (ADR-0209)
+
+Base f32abb0651c899b9bbf5033316f03e30c749f483. Add reference Router02
+single/multi-pool exact-input/output deadline-checked multicall plans,
+strict single-result limit projection, and all 12 V3 position fields.
+Independent host Keccak permutation oracle verified six selectors.
+Independent ABI fixtures cover packed forward/reverse paths, nested
+multicall, exact-output zero price limit, special recipient rejection,
+malformed result, signed int24 ticks, uint96 nonce and range validation.
+- Release targeted build 15/15, CTest 8/8 (0.11s), session
+  2706510f-2f5f-47be-ab51-444accc030ae exit 0.
+- Installed ordinary consumer build 12/12, CTest 8/8 (0.08s),
+  session 5c793a99-93cd-4c39-84d0-fe75dfb35c2c exit 0.
+- ASan/UBSan targeted build 15/15, CTest 8/8 (0.12s),
+  session 9e291cf4-e586-4fe9-b9c2-e0aa780b8626 exit 0.
+  Initial launch rejected by two-session capacity, retry succeeded.
+  Leak detection disabled; halt-on-error enabled.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, live trade, independently authenticated
+deployment, isolated reference execution, leak-enabled test, automated
+formatting or non-Linux verification. E05 acceptance remains open.

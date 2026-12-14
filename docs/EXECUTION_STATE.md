@@ -1321,3 +1321,19 @@ Next: V3 position reads/deployment-compatible router, V4 native/hook
 policy and signed Permit2 lifecycle, economic approval and block
 correlation, isolated execution and deployment qualification.
 Disk 98% used, approximately 1.7 GiB free. Policy lock unchanged.
+
+
+## 2026-12-14 — E05 V3 Router02 and position reads
+
+Execution Level: HIGH. Base f32abb0651c899b9bbf5033316f03e30c749f483.
+ADR-0209 adds reference Router02 deadline-bound single-call multicall,
+single/multi-pool swap and strict result limit projection, and complete
+12-field position read projection. Release 8/8, installed 8/8,
+ASan/UBSan 8/8 (leaks disabled), lexical and observed architecture PASS.
+All owned sessions exited 0. No new dependency, hosted CI or financial
+dispatch. Baseline 12/12, extensions 0/5 accepted.
+Remaining E05: native/hook-specific V4 and signed Permit2 lifecycle,
+broader liquidity/deployment-specific profiles, block-bound economics
+and authorization, isolated execution and deployment qualification.
+E01–E04 gates unchanged. Disk 98% used, approximately 1.7 GiB free.
+Policy lock unchanged.

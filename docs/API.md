@@ -707,3 +707,19 @@ PoolId and validates signed aligned ticks and subscriber flag. Caller
 authenticates and correlates both reads at the same block and independently
 establishes token ownership. No new dependency, implicit permit or dispatch.
 See ADR-0208.
+
+
+### V3 SwapRouter02 and position observations
+
+`uniswap_v3::swapRouter02` and `swapSingleRouter02` prepare
+reference Router02 swaps in a deadline-checked single-call multicall.
+They are separate from the legacy ISwapRouter ABI. Explicit recipients
+exclude router/sentinel addresses; exact-output single swaps require
+zero price limit. All plans require zero native value.
+`decodeRouter02Result` requires a canonical one-result bytes array
+and validates the returned exact-input output floor or exact-output
+input cap. `positions` and `decodePosition` expose all 12 reference
+position fields, preserving exact quantities and signed ticks with
+caller-authenticated spacing. The approved operator is not the NFT owner;
+independently authenticate ownership, block, token and deployment.
+No automatic approval or transaction dispatch. See ADR-0209.

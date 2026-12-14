@@ -783,6 +783,137 @@ auto v4Paths() -> int
     return v4::decodePositionLiquidity(expected) ? 53 : 0;
 }
 
+auto router02() -> int
+{
+    namespace v3 = defi::uniswap_v3;
+    using v3::Direction;
+    const std::array tokens{address(1), address(2), address(3)};
+    constexpr std::array<std::uint32_t, 2> fees{500, 3000};
+    const auto wrap = [](const std::vector<std::uint8_t>& inner) {
+        std::vector<std::uint8_t> expected(68);
+        selector(expected, {0x5a, 0xe4, 0x01, 0xdc});
+        word(expected, 4, 1200);
+        word(expected, 36, 64);
+        const std::array inputs{inner};
+        append(expected, bytesArray(inputs));
+        return expected;
+    };
+    std::vector<std::uint8_t> packed(20, 1);
+    packed.insert(packed.end(), {0, 1, 0xf4});
+    packed.insert(packed.end(), 20, 2);
+    packed.insert(packed.end(), {0, 0x0b, 0xb8});
+    packed.insert(packed.end(), 20, 3);
+    std::vector<std::uint8_t> inner(164);
+    selector(inner, {0xb8, 0x58, 0x18, 0x3f});
+    word(inner, 4, 32);
+    word(inner, 36, 128);
+    addressWord(inner, 68, 4);
+    word(inner, 100, 100);
+    word(inner, 132, 90);
+    append(inner, dynamicBytes(packed));
+    const auto in = v3::swapRouter02(target(), tokens, fees, Direction::ExactInput,
+        number("100"), number("90"), address(4), {1000, 1200});
+    if (!in || in->calldata != wrap(inner)) {
+        return 54;
+    }
+    std::vector<std::uint8_t> reversed(20, 3);
+    reversed.insert(reversed.end(), {0, 0x0b, 0xb8});
+    reversed.insert(reversed.end(), 20, 2);
+    reversed.insert(reversed.end(), {0, 1, 0xf4});
+    reversed.insert(reversed.end(), 20, 1);
+    selector(inner, {0x09, 0xb8, 0x13, 0x46});
+    std::ranges::copy(reversed, inner.begin() + 196);
+    const auto out = v3::swapRouter02(target(), tokens, fees, Direction::ExactOutput,
+        number("100"), number("90"), address(4), {1000, 1200});
+    if (!out || out->calldata != wrap(inner)) {
+        return 55;
+    }
+    inner.assign(228, 0);
+    selector(inner, {0x04, 0xe4, 0x5a, 0xaf});
+    addressWord(inner, 4, 1);
+    addressWord(inner, 36, 2);
+    word(inner, 68, 500);
+    addressWord(inner, 100, 4);
+    word(inner, 132, 100);
+    word(inner, 164, 90);
+    word(inner, 196, 4295128740ULL);
+    const auto single = v3::swapSingleRouter02(target(), address(1), address(2), 500,
+        Direction::ExactInput, number("100"), number("90"), number("4295128740"),
+        address(4), {1000, 1200});
+    if (!single || single->calldata != wrap(inner)) {
+        return 56;
+    }
+    selector(inner, {0x50, 0x23, 0xb4, 0xdf});
+    word(inner, 196, 0);
+    const auto singleOut = v3::swapSingleRouter02(target(), address(1), address(2), 500,
+        Direction::ExactOutput, number("100"), number("90"), {}, address(4), {1000, 1200});
+    if (!singleOut || singleOut->calldata != wrap(inner) ||
+        v3::swapSingleRouter02(target(), address(1), address(2), 500, Direction::ExactOutput,
+            number("100"), number("90"), number("4295128740"), address(4), {1000, 1200}) ||
+        v3::swapRouter02(target(), tokens, fees, Direction::ExactInput, {}, number("90"),
+            address(4), {1000, 1200}) ||
+        v3::swapRouter02(target(), tokens, fees, Direction::ExactInput, number("100"), number("90"),
+            core::Address::fromHex("0x0000000000000000000000000000000000000001").value(), {1000, 1200})) {
+        return 57;
+    }
+    std::vector<std::uint8_t> result(160);
+    word(result, 0, 32);
+    word(result, 32, 1);
+    word(result, 64, 32);
+    word(result, 96, 32);
+    word(result, 128, 95);
+    if (v3::decodeRouter02Result(result, Direction::ExactInput, number("90")) != number("95") ||
+        v3::decodeRouter02Result(result, Direction::ExactOutput, number("100")) != number("95") ||
+        v3::decodeRouter02Result(result, Direction::ExactInput, number("96")) ||
+        v3::decodeRouter02Result(result, Direction::ExactOutput, number("94"))) {
+        return 58;
+    }
+    word(result, 96, 31);
+    if (v3::decodeRouter02Result(result, Direction::ExactInput, number("90"))) {
+        return 59;
+    }
+    const auto read = v3::positions(target(), number("7"));
+    std::vector<std::uint8_t> expected(36);
+    selector(expected, {0x99, 0xfb, 0xab, 0x88});
+    word(expected, 4, 7);
+    if (!read || read->calldata != expected) {
+        return 60;
+    }
+    expected.assign(384, 0);
+    word(expected, 0, 9);
+    addressWord(expected, 32, 4);
+    addressWord(expected, 64, 1);
+    addressWord(expected, 96, 2);
+    word(expected, 128, 3000);
+    std::ranges::fill(std::span{expected}.subspan(160, 32), 0xff);
+    expected[191] = 0x88;
+    word(expected, 192, 120);
+    word(expected, 224, 11);
+    word(expected, 256, 12);
+    word(expected, 288, 13);
+    word(expected, 320, 14);
+    word(expected, 352, 15);
+    const auto position = v3::decodePosition(expected, 60);
+    if (!position || position->nonce != number("9") ||
+        position->approvedOperator != address(4) || position->token0 != address(1) ||
+        position->token1 != address(2) || position->fee != 3000 ||
+        position->tickLower != -120 || position->tickUpper != 120 ||
+        position->liquidity != number("11") ||
+        position->feeGrowthInside0LastX128 != number("12") ||
+        position->feeGrowthInside1LastX128 != number("13") ||
+        position->tokensOwed0 != number("14") || position->tokensOwed1 != number("15") ||
+        v3::decodePosition(expected, 7) || v3::decodePosition(expected, 0)) {
+        return 61;
+    }
+    expected[0] = 1;
+    if (v3::decodePosition(expected, 60)) {
+        return 62;
+    }
+    expected[0] = 0;
+    expected[160] = 0;
+    return v3::decodePosition(expected, 60) ? 63 : 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -811,6 +942,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "v4-paths") {
         return v4Paths();
+    }
+    if (mode == "router02") {
+        return router02();
     }
     return 17;
 }

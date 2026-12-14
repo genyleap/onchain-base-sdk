@@ -158,6 +158,41 @@ constexpr abi::ScalarType i24{abi::ScalarKind::Signed, 24};
 constexpr abi::ScalarType addr{abi::ScalarKind::Address, 0};
 
 
+auto read24(std::span<const std::uint8_t, 3> bytes) noexcept -> std::uint32_t
+{
+    return (static_cast<std::uint32_t>(bytes[0]) << 16u) |
+        (static_cast<std::uint32_t>(bytes[1]) << 8u) | bytes[2];
+}
+
+auto signed24(std::span<const std::uint8_t, 3> bytes) noexcept -> std::int32_t
+{
+    const auto value = static_cast<std::int32_t>(read24(bytes));
+    return value >= 0x800000 ? value - 0x1000000 : value;
+}
+
+
+
+auto explicitRecipient(const core::Address& recipient) noexcept -> bool
+{
+    const auto bytes = recipient.bytes();
+    return recipient != zeroAddress &&
+        !(std::ranges::all_of(std::span{bytes}.first(19), [](auto byte) { return byte == 0; }) &&
+            (bytes.back() == 1 || bytes.back() == 2));
+}
+
+
+
+auto positionRead(Target manager, const core::UInt256& tokenId, const Selector& selector)
+    -> PreparedCall
+{
+    if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const std::array values{abi::Value{tokenId}};
+    return flat(manager, selector, values);
+}
+
+
 auto validateLending(Target pool, const core::Address& asset, const core::UInt256& amount,
     const core::Address& account) -> std::expected<void, Failure>
 {
@@ -463,6 +498,145 @@ auto swapSingle(Target router, const core::Address& tokenIn, const core::Address
     return typed(router, selector, types, values);
 }
 
+namespace {
+
+auto router02Wrap(Target router, PreparedCall inner, Deadline deadline) -> PreparedCall
+{
+    if (!inner) {
+        return std::unexpected{inner.error()};
+    }
+    const auto bytes = scalar(abi::ScalarKind::DynamicBytes);
+    const auto schema = tuple({scalar(abi::ScalarKind::Unsigned, 256), array(bytes)});
+    const aggregate::Node value{aggregate::Node::Children{
+        {abi::ScalarValue{number(deadline.expiresSeconds)}},
+        {aggregate::Node::Children{{abi::ScalarValue{std::move(inner->calldata)}}}}}};
+    return bind(router, {0x5a, 0xe4, 0x01, 0xdc}, aggregate::encode(schema, value));
+}
+
+}
+
+auto swapRouter02(Target router, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(router, recipient) || !explicitRecipient(recipient) ||
+        recipient == router.address) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!finiteAmount(amount) || !finiteAmount(limit) || amount.bytes()[0] >= 0x80u) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    auto path = packPath(tokens, fees, direction);
+    if (!path) {
+        return std::unexpected{Failure{path.error()}};
+    }
+    const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::DynamicBytes),
+        scalar(abi::ScalarKind::Address), uint, uint})});
+    const aggregate::Node value{aggregate::Node::Children{
+        {aggregate::Node::Children{{abi::ScalarValue{std::move(*path)}},
+            {abi::ScalarValue{recipient}}, {abi::ScalarValue{amount}},
+            {abi::ScalarValue{limit}}}}}};
+    const auto selector = direction == Direction::ExactInput
+        ? Selector{0xb8, 0x58, 0x18, 0x3f} : Selector{0x09, 0xb8, 0x13, 0x46};
+    return router02Wrap(router, bind(router, selector, aggregate::encode(schema, value)), deadline);
+}
+
+auto swapSingleRouter02(Target router, const core::Address& tokenIn,
+    const core::Address& tokenOut, std::uint32_t fee, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient,
+    Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(router, recipient) || !explicitRecipient(recipient) ||
+        recipient == router.address || !validPair(tokenIn, tokenOut)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!validFee(fee) || !validDirection(direction)) {
+        return std::unexpected{Failure{Error::InvalidPath}};
+    }
+    if (!finiteAmount(amount) || !finiteAmount(limit) || amount.bytes()[0] >= 0x80u ||
+        !fits(sqrtPriceLimitX96, 20) ||
+        (direction == Direction::ExactInput && sqrtPriceLimitX96 == core::UInt256{}) ||
+        (direction == Direction::ExactOutput && sqrtPriceLimitX96 != core::UInt256{})) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    constexpr std::array types{addr, addr, u24, addr, u256, u256, u160};
+    const std::array values{abi::ScalarValue{tokenIn}, abi::ScalarValue{tokenOut},
+        abi::ScalarValue{number(fee)}, abi::ScalarValue{recipient},
+        abi::ScalarValue{amount}, abi::ScalarValue{limit}, abi::ScalarValue{sqrtPriceLimitX96}};
+    const auto selector = direction == Direction::ExactInput
+        ? Selector{0x04, 0xe4, 0x5a, 0xaf} : Selector{0x50, 0x23, 0xb4, 0xdf};
+    return router02Wrap(router, typed(router, selector, types, values), deadline);
+}
+
+auto decodeRouter02Result(std::span<const std::uint8_t> result, Direction direction,
+    const core::UInt256& limit) -> std::expected<core::UInt256, Failure>
+{
+    if (!validDirection(direction) || !finiteAmount(limit) || result.size() != 160) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto schema = tuple({array(scalar(abi::ScalarKind::DynamicBytes))});
+    const auto decoded = aggregate::decode(schema, result);
+    if (!decoded) {
+        return std::unexpected{Failure{decoded.error()}};
+    }
+    const auto& nodes = std::get<aggregate::Node::Children>(
+        std::get<aggregate::Node::Children>(decoded->data).front().data);
+    if (nodes.size() != 1) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto& bytes = std::get<abi::Bytes>(std::get<abi::ScalarValue>(nodes.front().data));
+    const auto values = abi::decodeScalars(std::array{u256}, bytes);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    const auto amount = std::get<core::UInt256>(values->front());
+    if (!finiteAmount(amount) || (direction == Direction::ExactInput
+        ? !amount.checkedSubtract(limit) : !limit.checkedSubtract(amount))) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return amount;
+}
+
+auto positions(Target manager, const core::UInt256& tokenId) -> PreparedCall
+{
+    return positionRead(manager, tokenId, {0x99, 0xfb, 0xab, 0x88});
+}
+
+auto decodePosition(std::span<const std::uint8_t> result, std::int32_t tickSpacing)
+    -> std::expected<Position, Failure>
+{
+    constexpr std::array types{abi::ScalarType{abi::ScalarKind::Unsigned, 96},
+        addr, addr, addr, u24, i24, i24, u128, u256, u256, u128, u128};
+    const auto values = abi::decodeScalars(types, result);
+    if (!values) {
+        return std::unexpected{Failure{values.error()}};
+    }
+    const auto& fields = *values;
+    const auto fee = std::get<core::UInt256>(fields[4]).bytes();
+    const auto lower = std::get<abi::SignedWord>(fields[5]).bytes;
+    const auto upper = std::get<abi::SignedWord>(fields[6]).bytes;
+    const PositionRange range{std::get<core::Address>(fields[2]), std::get<core::Address>(fields[3]),
+        read24(std::span{fee}.last<3>()), signed24(std::span{lower}.last<3>()),
+        signed24(std::span{upper}.last<3>()), tickSpacing};
+    if (!validRange(range)) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return Position{std::get<core::UInt256>(fields[0]), std::get<core::Address>(fields[1]),
+        range.token0, range.token1, range.fee, range.tickLower, range.tickUpper,
+        std::get<core::UInt256>(fields[7]), std::get<core::UInt256>(fields[8]),
+        std::get<core::UInt256>(fields[9]), std::get<core::UInt256>(fields[10]),
+        std::get<core::UInt256>(fields[11])};
+}
+
 auto mint(Target manager, const PositionRange& range, const LiquidityLimit& a,
     const LiquidityLimit& b, const core::Address& recipient, Deadline deadline) -> PreparedCall
 {
@@ -550,14 +724,6 @@ auto validPool(const PoolKey& pool) noexcept -> bool
         std::ranges::lexicographical_compare(pool.currency0.bytes(), pool.currency1.bytes()) &&
         pool.fee < 1000000 && pool.tickSpacing > 0 && pool.tickSpacing <= 32767 &&
         pool.hooks == zeroAddress;
-}
-
-auto explicitRecipient(const core::Address& recipient) noexcept -> bool
-{
-    const auto bytes = recipient.bytes();
-    return recipient != zeroAddress &&
-        !(std::ranges::all_of(std::span{bytes}.first(19), [](auto byte) { return byte == 0; }) &&
-            (bytes.back() == 1 || bytes.back() == 2));
 }
 
 auto boundedDelta(const core::UInt256& amount) noexcept -> bool
@@ -756,27 +922,6 @@ auto pathSchema() -> aggregate::Schema
         scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::DynamicBytes)}));
 }
 
-auto read24(std::span<const std::uint8_t, 3> bytes) noexcept -> std::uint32_t
-{
-    return (static_cast<std::uint32_t>(bytes[0]) << 16u) |
-        (static_cast<std::uint32_t>(bytes[1]) << 8u) | bytes[2];
-}
-
-auto signed24(std::span<const std::uint8_t, 3> bytes) noexcept -> std::int32_t
-{
-    const auto value = static_cast<std::int32_t>(read24(bytes));
-    return value >= 0x800000 ? value - 0x1000000 : value;
-}
-
-auto positionRead(Target manager, const core::UInt256& tokenId, const Selector& selector)
-    -> PreparedCall
-{
-    if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
-        return std::unexpected{Failure{Error::InvalidIdentity}};
-    }
-    const std::array values{abi::Value{tokenId}};
-    return flat(manager, selector, values);
-}
 
 }
 

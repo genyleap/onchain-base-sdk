@@ -120,6 +120,48 @@ struct Quote final {
     const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient,
     Deadline deadline) -> PreparedCall;
 
+/** @brief SwapRouter02 reference profile; always wrapped in deadline-checked
+ * multicall with exactly one typed swap. No unguarded inner call is exposed.
+ */
+[[nodiscard]] auto swapRouter02(Target router, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall;
+
+[[nodiscard]] auto swapSingleRouter02(Target router, const core::Address& tokenIn,
+    const core::Address& tokenOut, std::uint32_t fee, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient,
+    Deadline deadline) -> PreparedCall;
+
+/** @brief Strict single-result multicall projection against the requested limit. */
+[[nodiscard]] auto decodeRouter02Result(std::span<const std::uint8_t> result,
+    Direction direction, const core::UInt256& limit) -> std::expected<core::UInt256, Failure>;
+
+/** @brief Reference position manager read. Owner is independently read via ERC721.
+ * @note Caller correlates token ID, manager and block; operator is not the owner.
+ */
+[[nodiscard]] auto positions(Target manager, const core::UInt256& tokenId) -> PreparedCall;
+
+struct Position final {
+    core::UInt256 nonce;
+    core::Address approvedOperator;
+    core::Address token0;
+    core::Address token1;
+    std::uint32_t fee;
+    std::int32_t tickLower;
+    std::int32_t tickUpper;
+    core::UInt256 liquidity;
+    core::UInt256 feeGrowthInside0LastX128;
+    core::UInt256 feeGrowthInside1LastX128;
+    core::UInt256 tokensOwed0;
+    core::UInt256 tokensOwed1;
+};
+
+/** @brief Strict widths and range, with independently authenticated tick spacing. */
+[[nodiscard]] auto decodePosition(std::span<const std::uint8_t> result,
+    std::int32_t tickSpacing) -> std::expected<Position, Failure>;
+
 /** @brief Caller-authenticated pool tick spacing; tokens in ascending address order. */
 struct PositionRange final {
     core::Address token0;
