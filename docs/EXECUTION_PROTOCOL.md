@@ -17,6 +17,19 @@ contracts, security or release requirements. No unexecuted target is verified
 or supported for release by this decision. Preserve the existing native-platform
 qualification driver and the exact outstanding platform matrix.
 
+Owner direction (2026-12-14, P10/P11): finish and close the remaining work.
+Interpret this as closing the local engineering work on the existing evidence,
+not as authorizing a release or waiving independent acceptance. P10 local
+threat-model, numerical-safety, diagnostic and baseline-performance work and
+P11 local neutral Release build/install/package preflight are closed for
+this development revision. The original phase acceptance register remains
+unchanged until all mandatory gates pass. Track local engineering closure
+separately from original acceptance coverage; remaining controlled
+measurements, security/provenance, service, platform and license/publication
+gates are still required. Reopen local engineering if subsequent evidence
+requires a code or packaging correction. No new feature work or repetitive
+unchanged verification merely to claim progress.
+
 Stage, commit and push each verified coherent stage to origin/main under the owner's explicit 2026-12-11 authorization. Verify the remote head and never force-push. Releases, deployments, system dependency installation and real-money transactions require separate authorization. Do not create parallel work or claim evidence not collected. If session/tool/time limits intervene, persist exact recovery point and continue only in a new authorized turn.
 
 Initial working directory on development host: /opt/genyleap/onchain-base-sdk (environment-local; do not put private endpoint credentials in source).
