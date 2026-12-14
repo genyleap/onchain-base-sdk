@@ -1,0 +1,155 @@
+{
+  "contractName": "V4DynamicReviewHookFixture",
+  "compiler": "solc 0.8.30+commit.73712a01",
+  "sourceSha256": "e4ac9d1bf87201f8354c69161b475984f2a166c961ad9ee7fa9c7467dbc57384",
+  "optimizer": {
+    "enabled": true,
+    "runs": 200
+  },
+  "evmVersion": "cancun",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "components": [
+            {
+              "internalType": "address",
+              "name": "currency0",
+              "type": "address"
+            },
+            {
+              "internalType": "address",
+              "name": "currency1",
+              "type": "address"
+            },
+            {
+              "internalType": "uint24",
+              "name": "fee",
+              "type": "uint24"
+            },
+            {
+              "internalType": "int24",
+              "name": "tickSpacing",
+              "type": "int24"
+            },
+            {
+              "internalType": "address",
+              "name": "hooks",
+              "type": "address"
+            }
+          ],
+          "internalType": "struct DynamicPoolKey",
+          "name": "",
+          "type": "tuple"
+        },
+        {
+          "components": [
+            {
+              "internalType": "bool",
+              "name": "zeroForOne",
+              "type": "bool"
+            },
+            {
+              "internalType": "int256",
+              "name": "amountSpecified",
+              "type": "int256"
+            },
+            {
+              "internalType": "uint160",
+              "name": "sqrtPriceLimitX96",
+              "type": "uint160"
+            }
+          ],
+          "internalType": "struct V4DynamicReviewHookFixture.SwapParams",
+          "name": "",
+          "type": "tuple"
+        },
+        {
+          "internalType": "bytes",
+          "name": "hookData",
+          "type": "bytes"
+        }
+      ],
+      "name": "beforeSwap",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        },
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint24",
+          "name": "",
+          "type": "uint24"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "components": [
+            {
+              "internalType": "address",
+              "name": "currency0",
+              "type": "address"
+            },
+            {
+              "internalType": "address",
+              "name": "currency1",
+              "type": "address"
+            },
+            {
+              "internalType": "uint24",
+              "name": "fee",
+              "type": "uint24"
+            },
+            {
+              "internalType": "int24",
+              "name": "tickSpacing",
+              "type": "int24"
+            },
+            {
+              "internalType": "address",
+              "name": "hooks",
+              "type": "address"
+            }
+          ],
+          "internalType": "struct DynamicPoolKey",
+          "name": "key",
+          "type": "tuple"
+        }
+      ],
+      "name": "configure",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "swapCount",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "deployedBytecode": "0x608060405234801561000f575f5ffd5b506004361061003f575f3560e01c80632eff0d9e1461004357806343afbfb31461005e578063575e24b414610073575b5f5ffd5b61004b5f5481565b6040519081526020015b60405180910390f35b61007161006c3660046101cf565b6100b1565b005b61008661008136600461020b565b610161565b604080516001600160e01b03199094168452602084019290925262ffffff1690820152606001610055565b306100c260a08301608084016102b5565b6001600160a01b03161480156100ee57506100e360608201604083016102e0565b62ffffff1662800000145b6100f6575f5ffd5b604051635275965160e01b815273498581ff718922c3f8e6a244956af099b2652b2b9063527596519061013190849061012c906004016102f9565b5f604051808303815f87803b158015610148575f5ffd5b505af115801561015a573d5f5f3e3d5ffd5b5050505050565b5f80803373498581ff718922c3f8e6a244956af099b2652b2b148015610185575083155b61018d575f5ffd5b5f5f815461019a90610387565b909155506315d7892d60e21b985f9850624001f4975095505050505050565b5f60a082840312156101c9575f5ffd5b50919050565b5f60a082840312156101df575f5ffd5b6101e983836101b9565b9392505050565b80356001600160a01b0381168114610206575f5ffd5b919050565b5f5f5f5f5f858703610140811215610221575f5ffd5b61022a876101f0565b955061023988602089016101b9565b9450606060bf198201121561024c575f5ffd5b5060c08601925061012086013567ffffffffffffffff81111561026d575f5ffd5b8601601f8101881361027d575f5ffd5b803567ffffffffffffffff811115610293575f5ffd5b8860208284010111156102a4575f5ffd5b959894975092955050506020019190565b5f602082840312156102c5575f5ffd5b6101e9826101f0565b803562ffffff81168114610206575f5ffd5b5f602082840312156102f0575f5ffd5b6101e9826102ce565b60c081016001600160a01b0361030e856101f0565b1682526001600160a01b03610325602086016101f0565b16602083015262ffffff61033b604086016102ce565b16604083015260608401358060020b808214610355575f5ffd5b6060840152506001600160a01b0361036f608086016101f0565b16608083015262ffffff831660a08301529392505050565b5f600182016103a457634e487b7160e01b5f52601160045260245ffd5b506001019056fea164736f6c634300081e000a",
+  "runtimeSha256": "fbbb9cb9b6a329e57e1e505d1276ac716bd60851b0bbd6312324d8ce9a5707a8"
+}

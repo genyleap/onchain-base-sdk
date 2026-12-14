@@ -236,12 +236,117 @@ auto hookReview(int argc, char** argv, std::string_view mode) -> int
     return prepared && prepared->requiredSender == owner ? emit(prepared->call) : 8;
 }
 
+auto pathReview(int argc, char** argv, std::string_view mode) -> int
+{
+    if (argc != 19) {
+        return 2;
+    }
+    const auto router = target(argv[2], true);
+    const auto manager = target(argv[3], true);
+    const auto owner = address(argv[4]);
+    const auto zero = address("0x0000000000000000000000000000000000000000");
+    const auto currency0 = address(argv[5]);
+    const auto currency1 = address(argv[6]);
+    const auto currency2 = address(argv[7]);
+    const bool exactOutput = mode.ends_with("-out");
+    const auto direction = exactOutput ? v3::Direction::ExactOutput : v3::Direction::ExactInput;
+    const auto amount = number(exactOutput ? "5" : "10");
+    const auto limit = number(exactOutput ? "20" : "1");
+    const auto height = integer64(argv[11]);
+    const auto now = integer64(argv[12]);
+    if (!height || !now || *now > std::numeric_limits<std::uint64_t>::max() - 60) {
+        return 2;
+    }
+    const defi::Deadline deadline{*now, *now + 60};
+    const std::array prices{number("1"), number("1")};
+    if (mode.starts_with("native-path-")) {
+        const std::array pools{v4::PoolKey{zero, currency1, 500, 10, zero},
+            v4::PoolKey{currency1, currency2, 500, 10, zero}};
+        const auto prepared = v4::swapNativeInputPath(router, pools, direction, amount,
+            limit, prices, deadline, v4::NativeRefund::EntireContractBalanceToCaller);
+        if (!prepared || currency0 != zero) {
+            return 3;
+        }
+        std::println("{}", prepared->value.toDecimal());
+        return emit(prepared->call);
+    }
+    const auto hook = address(argv[8]);
+    const auto code = core::Hash256::fromHex(argv[9]).value();
+    const auto block = core::Hash256::fromHex(argv[10]).value();
+    const auto key0 = bytes(argv[15]);
+    const auto key1 = bytes(argv[17]);
+    const auto slotWire0 = bytes(argv[13]);
+    const auto slotWire1 = bytes(argv[14]);
+    if (!key0 || !key1 || key0->size() != 160 || key1->size() != 160 ||
+        !slotWire0 || !slotWire1) {
+        return 2;
+    }
+    const auto slot0 = v4::decodeSlot0(*slotWire0);
+    const auto slot1 = v4::decodeSlot0(*slotWire1);
+    if (!slot0 || !slot1) {
+        return 3;
+    }
+    const auto id0 = core::Hash256::fromHex(argv[16]).value();
+    const auto id1 = core::Hash256::fromHex(argv[18]).value();
+    class RouteHash final : public onchain::crypto::KeccakProvider {
+    public:
+        RouteHash(PoolFixtureHash first, PoolFixtureHash second)
+            : m_first{first}, m_second{second} {}
+        auto digest(std::span<const std::byte> key) const
+            -> std::expected<core::Hash256, onchain::crypto::Error> override
+        {
+            const auto first = m_first.digest(key);
+            return first ? first : m_second.digest(key);
+        }
+    private:
+        PoolFixtureHash m_first;
+        PoolFixtureHash m_second;
+    };
+    const RouteHash provider{PoolFixtureHash{*key0, id0}, PoolFixtureHash{*key1, id1}};
+    const v4::PoolKey pool0{currency0, currency1, v4::dynamicFeeFlag, 10, hook};
+    const v4::PoolKey pool1{currency1, currency2, 500, 10, zero};
+    const auto emptyHash = core::Hash256{core::Hash256::Bytes{}};
+    const std::array observed{v4::HookObservation{router, manager, id0, code, block,
+        *height, *now, *slot0}, v4::HookObservation{router, manager, id1, emptyHash,
+        block, *height, *now, *slot1}};
+    if (mode.starts_with("dynamic-single-")) {
+        const v4::HookSwapTerms terms{router, manager, pool0, owner, code, true, direction,
+            amount, limit, prices.front(), 500, deadline.expiresSeconds};
+        const auto reviewed = v4::HookSwapReview::capture(terms, observed.front(), *now, provider);
+        if (!reviewed || reviewed->prepare(observed.front(), *now, v4::HookDecision::Reject)) {
+            return 4;
+        }
+        const auto prepared = reviewed->prepare(observed.front(), *now, v4::HookDecision::Approve);
+        return prepared ? emit(*prepared) : 5;
+    }
+    if (!mode.starts_with("dynamic-path-")) {
+        return 2;
+    }
+    const v4::HookPathTerms terms{router, manager, owner, currency0, direction,
+        amount, limit, deadline.expiresSeconds,
+        {{pool0, code, prices[0], 500}, {pool1, emptyHash, prices[1], 500}}};
+    const auto reviewed = v4::HookPathReview::capture(terms, observed, *now, provider);
+    if (!reviewed || reviewed->prepare(observed, *now, v4::HookDecision::Reject)) {
+        return 6;
+    }
+    auto changed = observed;
+    changed.front().slot.lpFee = 501;
+    if (reviewed->prepare(changed, *now, v4::HookDecision::Approve)) {
+        return 7;
+    }
+    const auto prepared = reviewed->prepare(observed, *now, v4::HookDecision::Approve);
+    return prepared && prepared->requiredSender == owner ? emit(prepared->call) : 8;
+}
+
 auto run(int argc, char** argv) -> int
 {
     if (argc < 3) {
         return 2;
     }
     const std::string_view mode{argv[1]};
+    if (mode.starts_with("dynamic-") || mode.starts_with("native-path-")) {
+        return pathReview(argc, argv, mode);
+    }
     if (mode.starts_with("hook-")) {
         return hookReview(argc, argv, mode);
     }

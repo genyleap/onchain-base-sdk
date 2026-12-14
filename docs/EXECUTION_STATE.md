@@ -1653,3 +1653,17 @@ funding domain, dynamic-fee/multihop/deployed hook qualification,
 independent economic obligation/trace and deployment provenance;
 historical Aave reference not current deployed mutation proof.
 Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.
+
+## 2026-12-14 — E05 independent dynamic fee and two-hop qualification
+
+Execution Level: HIGH. Base a88eb84aac4a87908d6f8f6f61431f0eb0de7d75.
+Actual reviewed dynamic single and mixed two-hop exact-input/output
+swaps and native hookless two-hop exact-input/output independently
+execute PASS. Cached 300 ppm versus actual 500 ppm fee, callbacks,
+asset/native balance and refund evidence verified. All six scenarios,
+installed adapter and lexical boundaries PASS. No production change,
+new dependency, public writes, hosted CI or sanitizer/full policy audit.
+Remaining E05: qualified delegated transfer, three/four-hop runtime and
+shared funding-domain/deployed hook qualification, independent economic
+obligation/trace and deployment provenance; current deployed Aave
+mutation not qualified. Baseline 12/12, extensions 0/5 accepted.

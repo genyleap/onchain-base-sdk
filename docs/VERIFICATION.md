@@ -2635,3 +2635,38 @@ No authenticated fork or source-to-runtime proof.
   dynamic-fee/multihop/deployed hook behavior, shared funding domain
   and full security/obligation/provenance gates are not established.
   E05 acceptance remains open.
+
+## 2026-12-14 — E05 independent V4 dynamic fee and two-hop lifecycles
+
+Candidate a88eb84aac4a87908d6f8f6f61431f0eb0de7d75. Test-only
+installed C++26 adapter and independent opt-in isolated runner.
+Five pinned observed reference runtime identities match at finalized
+block 0x4331861, hash
+0xecee80d6cab15c1e6212c84522fedddddde6b136dacfb34b6124f84ced434c2f.
+Source-to-runtime and second-provider proofs not claimed.
+- V4DynamicReviewHookFixture independently compiled using the existing
+  solc 0.8.30+commit.73712a01, optimizer 200, Cancun, metadata hash none.
+  952-byte runtime SHA-256
+  fbbb9cb9b6a329e57e1e505d1276ac716bd60851b0bbd6312324d8ce9a5707a8.
+  Source/runtime integrity checked; fixture configures 300 ppm cached
+  fee and returns 500 ppm override, no returned delta.
+- Installed adapter build 4/4 (ab2518ab-1887-4af3-87a6-7a8ce90810b9
+  exit 0); independent run b5bf6f4a-7136-4743-a214-58f17eda8af5
+  exit 0, 39.285s. Actual reviewed dynamic single input 10→8
+  (174057 gas), output 7→5 (134735 gas); mixed two-hop input 10→6
+  (192078 gas), output 9→5 (170051 gas). Hook callback increments
+  exactly once each; cached fee 300 and actual fee 500 verified
+  from state and swap events. Hookless second hop actual fee 500;
+  owner intermediate balance unchanged. Rejected decision and
+  changed fee observation fail preparation. Native two-hop input
+  10 wei→6 (157545 gas), output 9 wei→5 (142313 gas), refund 11
+  from value cap 20. Gas-adjusted native debit equals PoolManager
+  balance increase; empty Router funding balance before/after;
+  no hook callback in native path. All six executions PASS.
+- Lexical module boundaries and diff checks PASS. Isolated container
+  stopped; owned sessions exited 0. No production code changes,
+  new SDK dependencies, public writes, hosted CI or new sanitizer/
+  complete policy audit. Exact two-hop reference fixture only,
+  no three/four-hop execution, arbitrary deployed hook semantics,
+  shared funding domain, delegated transfer or complete independent
+  obligation/trace/fee/deployment qualification. E05 remains open.

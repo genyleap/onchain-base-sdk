@@ -133,10 +133,36 @@ python3 tests/consumer/v4_hook_reference_lifecycle.py --isolated \
   build/p11-full-consumer-ordinary/onchain_defi_reference_probe
 ```
 
+### V4 dynamic fee and two-hop execution
+
+A separate independently compiled beforeSwap-only hook fixture sets a
+300 ppm cached LP fee and returns a fixed 500 ppm override with no
+returned delta. The existing SDK HookSwapReview and HookPathReview
+prepare single-pool and mixed dynamic/hookless two-hop exact-input and
+exact-output plans. A test-only provider verifies the exact canonical
+pool preimages against independent Keccak hashes. The reference
+PoolManager swap logs establish the actual 500 ppm fee while the
+cached observation remains 300 ppm; callback counts and exact asset
+changes are checked. Changed fee observations and rejected decisions
+cannot prepare the reviewed path. Native two-hop exact-input/output
+plans use two hookless pools and verify exact wei, gas-adjusted debit,
+intermediate owner balances and whole-balance refund in an empty
+synthetic funding domain. All six executions pass.
+
+```sh
+python3 tests/consumer/v4_path_reference_lifecycle.py --isolated \
+  build/p11-full-consumer-ordinary/onchain_defi_reference_probe
+```
+
+The dynamic fee cap remains a bound on the observed cached fee, not an
+execution-time cap. The fixture uses a fixed override for reproducible
+qualification, not arbitrary deployed hook semantics. This execution
+covers two hops, not three/four-hop runtime qualification.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
-dynamic-fee/reviewed multi-hop hook execution and native multi-hop or
-shared funding-domain qualification, qualified delegated Permit2
+three/four-hop runtime execution or shared funding-domain qualification,
+qualified delegated Permit2
 execution, complete independent economic obligation/trace/fee
 qualification, independent security review and full platform/release
 gates. The independently deployed historical Aave reference is not a
