@@ -13,13 +13,14 @@ CORPUS_SHA256 = "7b20fb69f190c07f8b59ff30aea4efcdc0fa592667ff1f7a2a1f7122743d089
 SPEC_HASH = "4febc8f5d285cbf80d2320fb0c1777ac25e378eb72910c34ec963d0a4e319c84"
 MAX_NAME = 255
 MAX_LABEL = 63
+MAX_RAW_BYTES = 128 * 1024
 
 
 def has_control(text):
     return any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in text)
 
 
-def prepare(path):
+def prepare(path, raw_mode=False):
     raw = Path(path).read_bytes()
     if hashlib.sha256(raw).hexdigest() != CORPUS_SHA256:
         raise ValueError("Corpus does not match the pinned candidate fixture")
@@ -40,7 +41,26 @@ def prepare(path):
         try:
             encoded = name.encode("utf-8")
         except UnicodeEncodeError:
+            if raw_mode:
+                raise ValueError(f"Unencodable raw case {index}") from None
             counts["excluded_unencodable"] += 1
+            continue
+        if raw_mode:
+            if len(encoded) > MAX_RAW_BYTES:
+                raise ValueError(f"Raw fixture budget exceeded at entry {index}")
+            if entry.get("error", False):
+                counts["reference_invalid"] += 1
+                expected = "invalid"
+            else:
+                norm = entry.get("norm", name)
+                if not isinstance(norm, str):
+                    raise ValueError(f"Unexpected normalized value at entry {index}")
+                normalized = norm.encode("utf-8")
+                if len(normalized) > MAX_RAW_BYTES:
+                    raise ValueError(f"Raw output budget exceeded at entry {index}")
+                counts["reference_valid"] += 1
+                expected = "ok:" + normalized.hex()
+            cases.append((index, encoded.hex(), expected))
             continue
         if len(encoded) > MAX_NAME:
             counts["excluded_raw_size"] += 1
@@ -72,15 +92,18 @@ def prepare(path):
 
 
 def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: corpus.py CORPUS NATIVE_EXECUTABLE | --inventory")
-    cases, counts = prepare(sys.argv[1])
-    print(f"Corpus inventory: {len(cases)} bounded cases; {counts}", flush=True)
+    if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--raw"):
+        raise SystemExit("usage: corpus.py CORPUS NATIVE_EXECUTABLE|--inventory [--raw]")
+    raw_mode = len(sys.argv) == 4
+    profile = "raw" if raw_mode else "bounded"
+    cases, counts = prepare(sys.argv[1], raw_mode)
+    print(f"Corpus inventory: {len(cases)} {profile} cases; {counts}", flush=True)
     if sys.argv[2] == "--inventory":
         print("Inventory only; no provider execution or conformance claim.")
         return
     data = "".join(value + "\n" for _, value, _ in cases)
-    result = subprocess.run([sys.argv[2]], input=data, capture_output=True,
+    command = [sys.argv[2]] + (["--raw"] if raw_mode else [])
+    result = subprocess.run(command, input=data, capture_output=True,
                             text=True, check=True, timeout=150)
     replies = result.stdout.splitlines()
     if len(replies) != len(cases):
@@ -89,7 +112,7 @@ def main():
         if actual != expected:
             # Do not log untrusted Unicode or provider output.
             raise RuntimeError(f"Native adapter mismatch at corpus entry {index}")
-    print(f"PASS {len(cases)}/{len(cases)} bounded corpus cases; exclusions remain explicit.")
+    print(f"PASS {len(cases)}/{len(cases)} {profile} corpus cases; exclusions remain explicit.")
 
 
 if __name__ == "__main__":
