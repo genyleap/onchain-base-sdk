@@ -18,3 +18,16 @@ foreach(mode IN ITEMS registrar registrar-mismatch registrar-absent)
 endforeach()
 set_tests_properties(installed.identity.basenames.evm installed.identity.basenames.evm.composed
     PROPERTIES TIMEOUT 180)
+
+option(ONCHAIN_RUN_LIVE_BASENAMES "Run fixed public native Basenames reads" OFF)
+if(ONCHAIN_RUN_LIVE_BASENAMES)
+    find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS BasenamesResolverRpc Keccak Https)
+    add_executable(basenames_live live.cpp)
+    target_link_libraries(basenames_live PRIVATE OnchainBaseSdk::BasenamesResolverRpc
+        OnchainBaseSdk::Basenames OnchainBaseSdk::Keccak OnchainBaseSdk::Https
+        OnchainBaseSdk::EventsRpc)
+    set_target_properties(basenames_live PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(basenames_live PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+    add_test(NAME installed.identity.basenames.live COMMAND basenames_live --live)
+    set_tests_properties(installed.identity.basenames.live PROPERTIES TIMEOUT 75 LABELS "live;read-only")
+endif()
