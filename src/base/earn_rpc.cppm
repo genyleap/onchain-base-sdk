@@ -15,6 +15,7 @@ export module onchain.base.earn.rpc;
 import onchain.core;
 import onchain.base.earn;
 import onchain.base.finality;
+import onchain.evm.contract;
 import onchain.evm.events;
 import onchain.evm.events.rpc;
 import onchain.rpc.client;
@@ -28,7 +29,8 @@ enum class Error {
     InvalidChainReply,
     ChainMismatch,
     ChangedBlock,
-    InvalidWord
+    InvalidWord,
+    InconsistentPosition
 };
 
 using Failure = std::variant<
@@ -38,7 +40,24 @@ using Failure = std::variant<
     onchain::rpc::client::Failure,
     onchain::rpc::codec::RemoteError>;
 
-using Observation = std::variant<VaultChainObservation, VaultComparison>;
+/** @brief Gross share conversion at the same observed block as the vault data. */
+struct PositionChainObservation final {
+    VaultChainObservation vault;
+    core::Address wallet;
+    core::UInt256 shares;
+    core::UInt256 convertedAssets;
+};
+
+/** @brief Reported position alongside independent chain values, not net proceeds. */
+struct PositionComparison final {
+    PositionObservation reported;
+    PositionChainObservation chain;
+    ValueComparison shares;
+    ValueComparison grossAssets;
+};
+
+using Observation = std::
+    variant<VaultChainObservation, VaultComparison, PositionChainObservation, PositionComparison>;
 
 enum class Phase {
     Ready,
@@ -58,6 +77,9 @@ enum class Phase {
  * freshness guarantee. Comparison with an HTTP response is not simultaneous.
  * Own policy and optional API response. Borrow client exclusively; serialize
  * advances/callbacks and drain accepted I/O even after failure or destruction.
+ * Position mode adds balanceOf(wallet) and convertToAssets(balance), for at most
+ * eleven reads. The wallet is an independently selected public address, not a
+ * signer or authenticated account. Gross conversion is not net redemption.
  * One absolute deadline and cancellation, no retries, writes or wallet actions.
  */
 class VaultReadSession final {
@@ -74,6 +96,26 @@ public:
         onchain::rpc::client::Client& client,
         std::uint16_t status,
         std::string_view body,
+        const VaultPolicy& policy,
+        const base::finality::BlockPosition& block,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+
+    /** @brief Acquire same-block vault data and the selected wallet's gross position. */
+    [[nodiscard]] static auto createPosition(
+        onchain::rpc::client::Client& client,
+        const core::Address& wallet,
+        const VaultPolicy& policy,
+        const base::finality::BlockPosition& block,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+
+    /** @brief Validate and own a reported position, then compare gross amounts. */
+    [[nodiscard]] static auto createPositionComparison(
+        onchain::rpc::client::Client& client,
+        std::uint16_t status,
+        std::string_view body,
+        const core::Address& wallet,
         const VaultPolicy& policy,
         const base::finality::BlockPosition& block,
         transport::Options options)
@@ -103,6 +145,7 @@ private:
     [[nodiscard]] auto readHeader(Phase next) -> Result;
     [[nodiscard]] auto readCall() -> Result;
     [[nodiscard]] auto finish() -> Result;
+    [[nodiscard]] auto readPosition() -> Result;
 
     onchain::rpc::client::Client& m_client;
     std::string m_id;
@@ -116,6 +159,11 @@ private:
     std::optional<evm::events::BlockHeader> m_header{};
     std::array<core::Hash256::Bytes, 6> m_words{};
     std::size_t m_index{};
+    std::optional<core::Address> m_wallet{};
+    std::optional<PositionObservation> m_reportedPosition{};
+    std::optional<evm::contract::Call> m_positionCall{};
+    std::optional<core::UInt256> m_shares{};
+    std::optional<core::UInt256> m_convertedAssets{};
 };
 
 }

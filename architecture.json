@@ -12,7 +12,7 @@
     "onchain.base.stocks": ["onchain.core", "onchain.encoding.json"],
     "onchain.base.read_https": ["onchain.base.read_http", "onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.https"],
     "onchain.base.read_http": ["onchain.base.earn", "onchain.base.stocks", "onchain.transport", "onchain.transport.http"],
-    "onchain.base.earn.rpc": ["onchain.core","onchain.base.earn","onchain.base.finality","onchain.evm.events","onchain.evm.events.rpc","onchain.rpc.client","onchain.rpc.codec","onchain.transport"],
+    "onchain.base.earn.rpc": ["onchain.core","onchain.base.earn","onchain.base.finality","onchain.encoding.abi","onchain.evm.contract","onchain.evm.contract.erc20","onchain.evm.events","onchain.evm.events.rpc","onchain.rpc.client","onchain.rpc.codec","onchain.transport"],
     "onchain.base.earn": ["onchain.core", "onchain.encoding.json", "onchain.encoding.abi", "onchain.evm.contract", "onchain.evm.contract.erc20", "onchain.base.finality"],
     "onchain.identity.verify": ["onchain.core", "onchain.encoding.json", "onchain.identity.siwe", "onchain.crypto", "onchain.identity.siwe.challenge", "onchain.identity.siwe.account", "onchain.base.finality", "onchain.encoding.abi", "onchain.evm.contract"],
     "onchain.identity.basenames": ["onchain.core", "onchain.crypto"],

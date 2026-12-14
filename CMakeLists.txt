@@ -723,7 +723,8 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_earn_rpc
         PUBLIC FILE_SET CXX_MODULES FILES src/base/earn_rpc.cppm
         PRIVATE src/base/earn_rpc.cpp)
-    target_link_libraries(onchain_earn_rpc PUBLIC OnchainBaseSdk::Earn
+    target_link_libraries(onchain_earn_rpc PUBLIC OnchainBaseSdk::Earn OnchainBaseSdk::Abi
+        OnchainBaseSdk::Contract OnchainBaseSdk::Erc20
         OnchainBaseSdk::Core OnchainBaseSdk::BaseFinality OnchainBaseSdk::Events
         OnchainBaseSdk::EventsRpc OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec
         OnchainBaseSdk::Transport)
@@ -1689,7 +1690,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_earn_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reads comparison failures lifecycle)
+        foreach(case IN ITEMS reads comparison failures lifecycle position)
             add_test(NAME base.earn.rpc.${case} COMMAND onchain_earn_rpc_tests ${case})
         endforeach()
 

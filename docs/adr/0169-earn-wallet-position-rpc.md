@@ -1,0 +1,12 @@
+# ADR-0169: Same-block Earn wallet position acquisition
+
+- Date: 2026-12-14
+- Base: 4cf2a80
+- Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
+- Status: Implemented; targeted RPC scenarios 5/5 and actual architecture checks passed. Independent installed and live EVM/deployment qualification remain open.
+
+Extend the optional EarnRpc VaultReadSession with createPosition and createPositionComparison. The independently selected nonzero public wallet address is not a signer or proof of ownership. The Morpho/Base-mainnet policy and exact block remain mandatory. Before I/O, validate and own the optional associated position response using decodePositionObservation; keep the existing six vault reads and append two calls at the same EIP-1898 canonical block hash: ERC-20 balanceOf(wallet), then ERC-4626 convertToAssets of the actual decoded share balance. Do not multiply the one-share conversion rate, avoiding rounding drift. Reject balances exceeding the observed total supply and nonzero conversion of zero shares. Strict word width and existing vault identity/precision checks are required before any result; recheck the selected header and parent. At most eleven sequential read-only requests with one deadline/cancellation and no retries or partial results.
+
+Expose PositionChainObservation and PositionComparison, preserving exact atomic amounts and the reported position metadata. Compare shares and gross assets, not net proceeds, rewards, fees, slippage or withdrawability. API and chain are not necessarily simultaneous; caller authenticates response association, deployment, provider and block. No authorization, credentials, transaction, signing or financial action. No new third-party dependency. Explicit direct imports and CMake edges for the existing ABI/Contract/ERC20 owners. Existing vault-only factories and nine-request sequence are preserved; the experimental Observation variant gains two alternatives and session layout changes, requiring recompilation and adjustment of exhaustive visitors.
+
+Scripted coverage includes eleven exact reads and dynamic conversion calldata, owning inputs, zero position, reported equality/difference, invalid wallet, mismatched reported wallet, impossible balance, invalid zero conversion, changed block, malformed reply and request ID mismatch. Installed consumer scenario registered; no actual deployed vault, live service, independent finality or comprehensive authority audit claimed. No hosted CI.

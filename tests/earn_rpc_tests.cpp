@@ -233,6 +233,135 @@ int reads(bool comparison)
                : 5;
 }
 
+constexpr std::string_view positionBody{
+    R"({"vaultId":"11111111-2222-4333-8444-555555555555","address":"0x0000000000000000000000000000000000000033","network":"base","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"shares":"123","assets":"42"})"};
+
+int positionReads()
+{
+    for (int mode{}; mode < 8; ++mode) {
+        ScriptedTransport io;
+        client::Client endpoint{io};
+        std::string id{fixtureId};
+        std::string json{positionBody};
+        auto session =
+            mode == 1 ? rpc::VaultReadSession::createPositionComparison(
+                            endpoint, 200, json, address(0x33), policy(id), block(), controls())
+                      : rpc::VaultReadSession::createPosition(
+                            endpoint, address(0x33), policy(id), block(), controls());
+        if (!session || !io.requests.empty()) {
+            return 30;
+        }
+        id.clear();
+        json.clear();
+        const auto base = replies();
+        const auto shareValue = mode == 2 || mode == 4 ? "0"
+                                : mode == 3            ? "1000000000000000001"
+                                                       : "123";
+        const auto assetValue = mode == 2 ? "0" : "41";
+        std::array values{
+            base[0],
+            base[1],
+            base[2],
+            base[3],
+            base[4],
+            base[5],
+            base[6],
+            base[7],
+            word(shareValue),
+            word(assetValue),
+            base[8]};
+        std::size_t last{10};
+        if (mode == 3) {
+            last = 8;
+        } else if (mode == 4) {
+            last = 9;
+        } else if (mode == 5) {
+            values[10] = header("0x2a", 99, 41);
+        } else if (mode == 6) {
+            values[9] = R"("0x")";
+            last = 9;
+        } else if (mode == 7) {
+            last = 9;
+        }
+        auto& read = **session;
+        auto result = read.advance();
+        for (std::size_t i{}; i <= last; ++i) {
+            const auto method = i == 0              ? "eth_chainId"
+                                : i == 1 || i == 10 ? "eth_getBlockByNumber"
+                                                    : "eth_call";
+            std::string params;
+            if (i == 0) {
+                params = "[]";
+            } else if (i == 1 || i == 10) {
+                params = R"(["0x2a",false])";
+            } else if (i < 8) {
+                params = callParams(i - 2);
+            } else {
+                const auto data = i == 8 ? "70a08231" + std::string(62, '0') + "33"
+                                         : "07a2d13a" + std::string(62, '0') +
+                                               (mode == 2 || mode == 4 ? "00" : "7b");
+                params = R"([{"to":")" + address(0x22).toHex() + R"(","data":"0x)" + data +
+                         R"("},{"blockHash":")" + hash(42).toHex() +
+                         R"(","requireCanonical":true}])";
+            }
+            const auto expected = codec::encodeRequest({i + 1}, method, params);
+            if (!expected || !pending(result) || !pending(read.advance()) ||
+                io.requests.size() != i + 1 || io.requests.back() != *expected ||
+                !io.finish(response(mode == 7 && i == last ? 99 : i + 1, values[i]))) {
+                return 31;
+            }
+            result = read.advance();
+        }
+        if (mode <= 2) {
+            if (!result || !*result || read.phase() != rpc::Phase::Complete) {
+                return 32;
+            }
+            const auto* compared = std::get_if<rpc::PositionComparison>(&**result);
+            if (mode == 1 && (!compared || compared->shares != earn::ValueComparison::Equal ||
+                              compared->grossAssets != earn::ValueComparison::Different ||
+                              compared->reported.position.vaultId != fixtureId)) {
+                return 33;
+            }
+            const auto* position = mode == 1
+                                       ? &compared->chain
+                                       : std::get_if<rpc::PositionChainObservation>(&**result);
+            if (!position || position->wallet != address(0x33) ||
+                position->vault.block != block() || position->shares.toDecimal() != shareValue ||
+                position->convertedAssets.toDecimal() != assetValue) {
+                return 34;
+            }
+        } else {
+            if (result || read.phase() != rpc::Phase::Failed ||
+                ((mode == 3 || mode == 4) && !fails(result, rpc::Error::InconsistentPosition)) ||
+                (mode == 5 && !fails(result, rpc::Error::ChangedBlock)) ||
+                (mode == 6 && !fails(result, rpc::Error::InvalidWord))) {
+                return 35;
+            }
+            if (mode == 7) {
+                const auto* failure = std::get_if<client::Failure>(&result.error());
+                const auto* cause = failure ? std::get_if<codec::Error>(&failure->cause) : nullptr;
+                if (!cause || *cause != codec::Error::CorrelationMismatch) {
+                    return 36;
+                }
+            }
+        }
+        if (io.pending || io.requests.size() != last + 1 ||
+            !fails(read.advance(), rpc::Error::InvalidState)) {
+            return 37;
+        }
+    }
+    ScriptedTransport io;
+    client::Client endpoint{io};
+    if (rpc::VaultReadSession::createPosition(
+            endpoint, address(0), policy(fixtureId), block(), controls()) ||
+        rpc::VaultReadSession::createPositionComparison(
+            endpoint, 200, positionBody, address(0x44), policy(fixtureId), block(), controls()) ||
+        !io.requests.empty()) {
+        return 38;
+    }
+    return 0;
+}
+
 int failures()
 {
     for (int mode{}; mode < 8; ++mode) {
@@ -357,6 +486,9 @@ int main(int argc, char** argv)
     const std::string_view scenario{argv[1]};
     if (scenario == "reads" || scenario == "comparison") {
         return reads(scenario == "comparison");
+    }
+    if (scenario == "position") {
+        return positionReads();
     }
     if (scenario == "failures") {
         return failures();

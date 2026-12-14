@@ -17,6 +17,9 @@ module onchain.base.earn.rpc;
 import onchain.core;
 import onchain.base.earn;
 import onchain.base.finality;
+import onchain.encoding.abi;
+import onchain.evm.contract;
+import onchain.evm.contract.erc20;
 import onchain.evm.events;
 import onchain.evm.events.rpc;
 import onchain.rpc.client;
@@ -41,15 +44,16 @@ auto stringResult(std::string_view json) -> std::optional<std::string_view>
     return json.substr(1, json.size() - 2);
 }
 
-auto callParams(const VaultRead& read) -> std::string
+auto callParams(const evm::contract::Call& call, const base::finality::BlockPosition& block)
+    -> std::string
 {
     constexpr std::string_view digits{"0123456789abcdef"};
-    std::string params = R"([{"to":")" + read.call.target.address.toHex() + R"(","data":"0x)";
-    for (const auto byte : read.call.calldata) {
+    std::string params = R"([{"to":")" + call.target.address.toHex() + R"(","data":"0x)";
+    for (const auto byte : call.calldata) {
         params += digits[byte >> 4u];
         params += digits[byte & 0x0fu];
     }
-    params += R"("},{"blockHash":")" + read.block.hash.toHex() + R"(","requireCanonical":true}])";
+    params += R"("},{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}])";
     return params;
 }
 
@@ -103,6 +107,52 @@ auto VaultReadSession::createComparison(
     return session;
 }
 
+auto VaultReadSession::createPosition(
+    client::Client& client,
+    const core::Address& wallet,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+{
+    if (wallet == core::Address{core::Address::Bytes{}}) {
+        return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
+    }
+    auto session = create(client, policy, block, options);
+    if (!session) {
+        return std::unexpected{session.error()};
+    }
+    auto call = evm::contract::erc20::balanceOf({block.chainId, policy.vault}, wallet);
+    if (!call) {
+        return std::unexpected{VaultReadFailure{call.error()}};
+    }
+    (*session)->m_wallet = wallet;
+    (*session)->m_positionCall.emplace(std::move(*call));
+    return session;
+}
+
+auto VaultReadSession::createPositionComparison(
+    client::Client& client,
+    std::uint16_t status,
+    std::string_view body,
+    const core::Address& wallet,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+{
+    auto session = createPosition(client, wallet, policy, block, options);
+    if (!session) {
+        return std::unexpected{session.error()};
+    }
+    auto reported = decodePositionObservation(status, body, wallet, policy);
+    if (!reported) {
+        return std::unexpected{VaultReadFailure{reported.error()}};
+    }
+    (*session)->m_reportedPosition.emplace(std::move(*reported));
+    return session;
+}
+
 auto VaultReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
     -> Result
 {
@@ -129,7 +179,14 @@ auto VaultReadSession::readHeader(Phase next) -> Result
 
 auto VaultReadSession::readCall() -> Result
 {
-    return dispatch("eth_call", callParams(m_plan[m_index]), Phase::CallPending);
+    return dispatch(
+        "eth_call", callParams(m_plan[m_index].call, m_plan[m_index].block), Phase::CallPending);
+}
+
+auto VaultReadSession::readPosition() -> Result
+{
+    return dispatch(
+        "eth_call", callParams(*m_positionCall, m_plan.front().block), Phase::CallPending);
 }
 
 auto VaultReadSession::finish() -> Result
@@ -153,6 +210,23 @@ auto VaultReadSession::finish() -> Result
     const auto observed = confirmVaultRead(m_policy, m_plan.front().block, replies);
     if (!observed) {
         return std::unexpected{Failure{observed.error()}};
+    }
+    if (m_wallet) {
+        const PositionChainObservation position{
+            *observed, *m_wallet, *m_shares, *m_convertedAssets};
+        if (m_reportedPosition) {
+            const auto shares = m_reportedPosition->position.shares == position.shares
+                                    ? ValueComparison::Equal
+                                    : ValueComparison::Different;
+            const auto assets = m_reportedPosition->position.assets == position.convertedAssets
+                                    ? ValueComparison::Equal
+                                    : ValueComparison::Different;
+            m_phase = Phase::Complete;
+            return Observation{
+                PositionComparison{std::move(*m_reportedPosition), position, shares, assets}};
+        }
+        m_phase = Phase::Complete;
+        return Observation{position};
     }
     m_phase = Phase::Complete;
     return Observation{*observed};
@@ -229,11 +303,44 @@ auto VaultReadSession::advance() -> Result
         if (!word) {
             return std::unexpected{Failure{Error::InvalidWord}};
         }
-        m_words[m_index] = word->bytes();
-        if (++m_index == m_words.size()) {
-            return readHeader(Phase::RecheckPending);
+        if (m_index < m_words.size()) {
+            m_words[m_index] = word->bytes();
+            if (++m_index < m_words.size()) {
+                return readCall();
+            }
+            return m_wallet ? readPosition() : readHeader(Phase::RecheckPending);
         }
-        return readCall();
+        const auto amount = evm::contract::erc20::decodeAmount(word->bytes());
+        if (!amount) {
+            return std::unexpected{Failure{VaultReadFailure{amount.error()}}};
+        }
+        if (!m_shares) {
+            // Share balance cannot exceed the total supply observed at the same block.
+            const core::UInt256 supply{m_words[4]};
+            if (!supply.checkedSubtract(*amount)) {
+                return std::unexpected{Failure{Error::InconsistentPosition}};
+            }
+            m_shares = *amount;
+            namespace abi = encoding::abi;
+            const std::array<abi::Value, 1> argument{*amount};
+            const auto encoded = abi::encode(argument);
+            if (!encoded) {
+                return std::unexpected{Failure{VaultReadFailure{encoded.error()}}};
+            }
+            constexpr std::array<std::uint8_t, 4> selector{0x07, 0xa2, 0xd1, 0x3a};
+            auto call =
+                evm::contract::bindCall({block.chainId, m_policy.vault}, selector, *encoded);
+            if (!call) {
+                return std::unexpected{Failure{VaultReadFailure{call.error()}}};
+            }
+            m_positionCall.emplace(std::move(*call));
+            return readPosition();
+        }
+        if (*m_shares == core::UInt256{} && *amount != core::UInt256{}) {
+            return std::unexpected{Failure{Error::InconsistentPosition}};
+        }
+        m_convertedAssets = *amount;
+        return readHeader(Phase::RecheckPending);
     }
     default:
         return std::unexpected{Failure{Error::InvalidState}};
