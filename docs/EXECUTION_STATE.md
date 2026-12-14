@@ -783,3 +783,44 @@ Concurrent P11 local preflight: fresh Clang 23 Release configure in build/p11-cu
 ## 2026-12-14 — P08 focused final public GET qualification
 
 At 38f1563, added and executed the documented Earn redemption GET through installed GCC 16.2 ReadHttps / OpenSSL 3.5.9 (build 19/19, actual HTTPS CTest 1/1, session c0f8fe0e-2518-45fa-b485-ccf3982fefde exit 0). All six documented Earn GET routes and ten Stocks GET routes now have positive public observations; no transaction, additional library or hosted CI. Consolidated P08 exit matrix records independently qualified scopes and precise blockers. Base Verify app registration, backend-only credential and consented wallet-signed resource-bearing message must be provisioned by authorized owner; independent deployment provenance remains outstanding. No production secret sought, no waiver. P08 remains open, 8/12 accepted; suspend other phase work per owner priority. Pending unrelated architecture_negative.py change excluded.
+
+## 2026-12-14 — P09 native desktop qualification gate and current Linux Release
+
+At 64b37c5, added the explicit native-platform mode to the existing local
+CI driver and standalone tests/fixtures/native-platform CMake probe. The
+fresh workspace, exact requested host/configured OS, host processor, actual
+compiler target macros, 64-bit pointer width and successful execution are
+required before running baseline or native-journal verification. No system
+provisioning, new dependency, cross-compile-as-native claim, or hosted CI.
+The probe is process identity, not independent physical machine or translation
+layer provenance. Android/iOS/WASM are outside this desktop driver.
+
+V2 local driver diagnostic: `python3 scripts/ci/run.py native-platform --work build/p09-native-linux-probe-64b37c5 --cxx /usr/bin/clang++-23 --target-system Linux --target-arch x86_64 --platform-profile preflight` exit 0; actual native compile/run PASS. Three negative invocations rejected the requested Windows target, requested ARM64 host architecture, and reused nonempty work directory, respectively. The diagnostic mode explicitly reports SDK platform qualification NOT VERIFIED. Full driver dispatch profiles reuse the existing baseline/journal functions; they were not separately executed in this increment.
+
+Completed the previously interrupted fresh Clang 23.1.6 Linux x86-64
+Release default build (initial session 23d3f042-3e7a-48f7-a332-b835a02c4fa1,
+158/323 before deliberate interruption; resumed 165/165). No production or
+root build/test topology change between 1d0d1e3 and 64b37c5; source changes
+in this increment are qualification tools only. Session
+e19767bb-20c5-4821-a336-637cd9929454 exit 0 (227.271 s):
+`cmake --build build/p11-current-linux-default --parallel 1`, complete
+CTest 119/119 (0.91 s), lexical and actual Release codemodel/P1689 graph,
+negative architecture tests (removed prior hardcoded Debug argument),
+install into previously absent build/p11-current-linux-prefix; fresh
+standalone tests/consumer configure with same Clang, Ninja, Release and
+absolute prefix, build 154/154, CTest 58/58 (0.19 s), including installed
+signing and provider-isolation tests. 177/177 combined executions. Existing
+base_attribution_tests.cpp missing-services-initializer warning observed,
+not introduced here. Pinned knowledge contract and diff checks PASS.
+Default neutral profile only: optional RPC, HTTPS, WSS, concrete crypto,
+native journal, sanitizers and offline ENS corpus option disabled. No full
+all-enabled or leak-enabled requalification, no release authorization.
+
+P09 functional framework-neutral signer and Linux default Release evidence
+are complete for this scope. Actual current macOS/Windows x86-64/ARM64,
+Linux ARM64 and Android/iOS/WASM qualification remains unavailable; configured
+SSH profiles empty and no authorized alternate target runner available.
+Use docs/CI.md native-platform commands on authorized desktops, then qualify
+mobile/WASM separately without lowering C++26 or STL/module requirements.
+P09 remains 0/1 and overall 8/12; no gate waiver. P08 remains separately
+blocked on owner-arranged Verify access. No P10/P11 acceptance claim.

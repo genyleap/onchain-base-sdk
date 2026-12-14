@@ -63,6 +63,21 @@ def baseline(work, compiler):
     build_and_test(consumer)
 
 
+def native_platform(work, compiler, system, arch, profile):
+    # The workspace must be fresh; no stale prefix or cached execution result.
+    configure(ROOT / "tests/fixtures/native-platform", work / "platform-probe",
+              compiler, f"-DONCHAIN_EXPECTED_SYSTEM={system}",
+              f"-DONCHAIN_EXPECTED_ARCH={arch}")
+    if profile == "preflight":
+        print("Native process probe only; SDK platform qualification NOT VERIFIED")
+        return
+    if profile == "journal-native":
+        journal_diagnostics(work, compiler, sanitizers=False)
+    else:
+        baseline(work, compiler)
+    print(f"Native {system}/{arch} {profile}: build, tests and installed consumer PASS")
+
+
 def journal_diagnostics(work, compiler, sanitizers=True):
     build, prefix = work / "sdk", work / "prefix"
     env = (dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
@@ -294,7 +309,11 @@ def https_diagnostics(work, compiler, boost_prefix, openssl_prefix):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc", "https", "journal", "journal-native", "journal-rpc"])
+    parser.add_argument("mode", choices=["baseline", "security", "provenance", "rpc", "https", "journal", "journal-native", "journal-rpc", "native-platform"])
+    parser.add_argument("--target-system", choices=["Linux", "Darwin", "Windows"])
+    parser.add_argument("--target-arch", choices=["x86_64", "arm64"])
+    parser.add_argument("--platform-profile", choices=["preflight", "baseline", "journal-native"],
+                        default="baseline")
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
@@ -302,12 +321,22 @@ if __name__ == "__main__":
     parser.add_argument("--openssl-prefix", type=Path)
     args = parser.parse_args()
     work = args.work.resolve()
+    if args.mode == "native-platform":
+        if not args.target_system or not args.target_arch:
+            parser.error("native-platform requires --target-system and --target-arch")
+        if work.exists() and (not work.is_dir() or any(work.iterdir())):
+            parser.error("native-platform requires a fresh empty --work directory")
+    elif args.target_system or args.target_arch or args.platform_profile != "baseline":
+        parser.error("platform arguments require native-platform")
     work.mkdir(parents=True, exist_ok=True)
     if args.mode != "provenance":
         run("cmake", "--version")
         run("ninja", "--version")
         run(args.cxx, "--version")
-    if args.mode == "baseline":
+    if args.mode == "native-platform":
+        native_platform(work, args.cxx, args.target_system, args.target_arch,
+                        args.platform_profile)
+    elif args.mode == "baseline":
         baseline(work, args.cxx)
     elif args.mode == "journal":
         journal_diagnostics(work, args.cxx)

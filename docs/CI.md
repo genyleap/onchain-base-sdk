@@ -8,6 +8,7 @@ evidence below is retained for traceability only and is not current qualificatio
 | Local verification | Entry point |
 |---|---|
 | Baseline | scripts/ci/run.py baseline |
+| Native desktop qualification (explicit OS/ISA) | scripts/ci/run.py native-platform |
 | RPC and HTTPS | scripts/ci/run.py rpc / https |
 | Journal profiles | scripts/ci/run.py journal / journal-native / journal-rpc |
 | Security diagnostics | scripts/ci/run.py security |
@@ -52,6 +53,33 @@ For a clean baseline when resources permit:
 ```sh
 python3 scripts/ci/run.py baseline --work build/ci-local-validation --cxx /usr/bin/clang++-23
 ```
+
+## Native desktop platform acceptance (P09)
+
+On each authorized desktop runner, use an independently provisioned CMake
+4.5+, Ninja and eligible C++26 compiler/STL. Select the actual native system
+(`Linux`, `Darwin` or `Windows`) and process architecture (`x86_64` or
+`arm64`). Use a different fresh, empty work directory for each profile:
+
+```sh
+python3 scripts/ci/run.py native-platform --work build/p09-native-baseline --cxx /path/to/approved/compiler --target-system Darwin --target-arch arm64
+python3 scripts/ci/run.py native-platform --work build/p09-native-journal --cxx /path/to/approved/compiler --target-system Darwin --target-arch arm64 --platform-profile journal-native
+```
+
+The native platform preflight verifies the host and configured OS, host
+processor, actual compiled target macros, 64-bit pointer width and a
+successful execution. It rejects cross-configuration and host mismatches,
+then runs the existing full SDK, graph/negative, installation and independent
+consumer checks. The journal profile additionally requires the existing
+platform-specific filesystem and durability contract; no relaxed fallback.
+`--platform-profile preflight` is diagnostic only and never qualifies the
+SDK. Retain actual commands, exact commit, compiler/runtime and complete
+results for each profile. This is process/target identity evidence, not
+independent physical machine or emulator provenance; the operator must
+identify the authorized runner and any translation layer. Android, iOS and
+WASM need their own toolchain/runtime profiles and are not covered by this
+desktop driver. No system provisioning, new runtime dependency, hosted CI
+or publication is performed.
 
 Independent provenance requires owner-approved public OpenPGP certificates
 matching dependencies.json; the local provenance driver must fail closed

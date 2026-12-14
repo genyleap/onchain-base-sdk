@@ -71,3 +71,44 @@ Owner explicitly required every OpenSSL-dependent component to use at least 3.5.
 ## 2026-12-14 — Public live TLS trust under OpenSSL 3.5 (ADR-0191)
 
 At 4225914, added shared optional ONCHAIN_LIVE_CA_FILE setting across all ten standalone public live consumer projects. Separate /opt/openssl-3.5.9 default CA directory empty, no cert.pem observed. Explicit operator-selected CA path checked and supplied as SSL_CERT_FILE only to live-labeled CTest processes; no global trust change, no exclusive trust/pinning claim, existing TLS peer and hostname verification unchanged. Reconfigured installed GCC 16.2 public-catalogs consumer with matching 3.5.9 provider paths and /etc/ssl/certs/ca-certificates.crt; CTest listing verified selected CA environment. Built public_earn_vault_smoke (24/24 final steps), session 68db4845-43a2-476f-bec1-8b2c407a7e06 exit 0 (30.961 s), targeted public-catalog.earn-queue-comparison PASS 1/1 (2.38 s). Actual public Earn GET and twelve bounded RPC reads at provider-reported finalized Base block 70273071 hash 0xac5c8f42baa37d3f8520376d05bb19fb5d3ea78631f06749f9ec3427eb835c75; both pause flags false, lag 259200 seconds, all three comparisons equal; no common API block anchor. Other nine live projects wired but not rerun. No production code, dependencies, full regression, new sanitizer/leaks, non-Linux, complete authority audit or hosted CI. P08/P09/P10/P11 remain open, 8/12 accepted; OpenSSL 3.5.10 candidate independent patch/provenance still open. Disk 2.9 GiB. Remaining independent inputs unchanged.
+
+## 2026-12-14 — P09 native desktop qualification gate and current Linux Release
+
+At 64b37c5, added the explicit native-platform mode to the existing local
+CI driver and standalone tests/fixtures/native-platform CMake probe. The
+fresh workspace, exact requested host/configured OS, host processor, actual
+compiler target macros, 64-bit pointer width and successful execution are
+required before running baseline or native-journal verification. No system
+provisioning, new dependency, cross-compile-as-native claim, or hosted CI.
+The probe is process identity, not independent physical machine or translation
+layer provenance. Android/iOS/WASM are outside this desktop driver.
+
+V2 local driver diagnostic: `python3 scripts/ci/run.py native-platform --work build/p09-native-linux-probe-64b37c5 --cxx /usr/bin/clang++-23 --target-system Linux --target-arch x86_64 --platform-profile preflight` exit 0; actual native compile/run PASS. Three negative invocations rejected the requested Windows target, requested ARM64 host architecture, and reused nonempty work directory, respectively. The diagnostic mode explicitly reports SDK platform qualification NOT VERIFIED. Full driver dispatch profiles reuse the existing baseline/journal functions; they were not separately executed in this increment.
+
+Completed the previously interrupted fresh Clang 23.1.6 Linux x86-64
+Release default build (initial session 23d3f042-3e7a-48f7-a332-b835a02c4fa1,
+158/323 before deliberate interruption; resumed 165/165). No production or
+root build/test topology change between 1d0d1e3 and 64b37c5; source changes
+in this increment are qualification tools only. Session
+e19767bb-20c5-4821-a336-637cd9929454 exit 0 (227.271 s):
+`cmake --build build/p11-current-linux-default --parallel 1`, complete
+CTest 119/119 (0.91 s), lexical and actual Release codemodel/P1689 graph,
+negative architecture tests (removed prior hardcoded Debug argument),
+install into previously absent build/p11-current-linux-prefix; fresh
+standalone tests/consumer configure with same Clang, Ninja, Release and
+absolute prefix, build 154/154, CTest 58/58 (0.19 s), including installed
+signing and provider-isolation tests. 177/177 combined executions. Existing
+base_attribution_tests.cpp missing-services-initializer warning observed,
+not introduced here. Pinned knowledge contract and diff checks PASS.
+Default neutral profile only: optional RPC, HTTPS, WSS, concrete crypto,
+native journal, sanitizers and offline ENS corpus option disabled. No full
+all-enabled or leak-enabled requalification, no release authorization.
+
+P09 functional framework-neutral signer and Linux default Release evidence
+are complete for this scope. Actual current macOS/Windows x86-64/ARM64,
+Linux ARM64 and Android/iOS/WASM qualification remains unavailable; configured
+SSH profiles empty and no authorized alternate target runner available.
+Use docs/CI.md native-platform commands on authorized desktops, then qualify
+mobile/WASM separately without lowering C++26 or STL/module requirements.
+P09 remains 0/1 and overall 8/12; no gate waiver. P08 remains separately
+blocked on owner-arranged Verify access. No P10/P11 acceptance claim.
