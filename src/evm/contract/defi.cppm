@@ -76,6 +76,78 @@ inline constexpr std::size_t maximumPathTokens{5};
 
 }
 
+namespace uniswap_v3 {
+
+/** @brief Reference ISwapRouter (deadline-bearing), not SwapRouter02 or Universal Router. */
+enum class Direction { ExactInput, ExactOutput };
+inline constexpr std::size_t maximumHops{4};
+
+/** @brief Forward token order for both directions; fees are millionths, one per hop. */
+[[nodiscard]] auto packPath(std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction)
+    -> std::expected<std::vector<std::uint8_t>, Error>;
+
+/** @brief Exact input with minimum output, or exact output with maximum input. */
+[[nodiscard]] auto swap(Target router, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall;
+
+/** @brief QuoterV2 simulation plan, not a transaction or executable price. */
+[[nodiscard]] auto quote(Target quoter, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount) -> PreparedCall;
+
+struct Quote final {
+    core::UInt256 amount;
+    std::vector<core::UInt256> sqrtPricesX96;
+    std::vector<std::uint32_t> initializedTicksCrossed;
+    core::UInt256 gasEstimate;
+};
+
+[[nodiscard]] auto decodeQuote(std::span<const std::uint8_t> result,
+    std::size_t expectedHops) -> std::expected<Quote, Failure>;
+
+/** @brief Single-pool reference router swap.
+ * @note Exact input requires an explicit nonzero price limit and may spend less
+ * than the input cap. Exact output requires zero price limit so the reference
+ * router enforces full delivery. Caller verifies current pool price and state.
+ */
+[[nodiscard]] auto swapSingle(Target router, const core::Address& tokenIn,
+    const core::Address& tokenOut, std::uint32_t fee, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient,
+    Deadline deadline) -> PreparedCall;
+
+/** @brief Caller-authenticated pool tick spacing; tokens in ascending address order. */
+struct PositionRange final {
+    core::Address token0;
+    core::Address token1;
+    std::uint32_t fee;
+    std::int32_t tickLower;
+    std::int32_t tickUpper;
+    std::int32_t tickSpacing;
+};
+
+/** @brief Both sides require positive minima in this deliberately two-sided profile. */
+[[nodiscard]] auto mint(Target manager, const PositionRange& range,
+    const LiquidityLimit& a, const LiquidityLimit& b,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall;
+
+[[nodiscard]] auto increaseLiquidity(Target manager, const core::UInt256& tokenId,
+    const LiquidityLimit& a, const LiquidityLimit& b, Deadline deadline) -> PreparedCall;
+
+[[nodiscard]] auto decreaseLiquidity(Target manager, const core::UInt256& tokenId,
+    const core::UInt256& liquidity, const core::UInt256& minimum0,
+    const core::UInt256& minimum1, Deadline deadline) -> PreparedCall;
+
+/** @brief Explicit uint128 collection caps; zero permitted on one side only. */
+[[nodiscard]] auto collect(Target manager, const core::UInt256& tokenId,
+    const core::Address& recipient, const core::UInt256& maximum0,
+    const core::UInt256& maximum1) -> PreparedCall;
+
+}
+
 namespace aave_v3 {
 
 /** @brief Passive reference V3 pool supply, with exact non-sentinel amount. */

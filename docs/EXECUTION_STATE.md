@@ -1269,3 +1269,22 @@ next eligible work, with economic review/approval, block correlation
 and isolated reference integration. E01–E04 remaining gates unchanged.
 Original 12/12, extension 0/5. All owned build sessions exited 0.
 Disk approximately 1.7 GiB free, 98% used. Policy lock unchanged.
+
+
+## 2026-12-14 — E05 Uniswap V3 reference profile
+
+Execution Level: HIGH. Base 281d57af60a17e426f5fe132da819a0b99739cdf.
+ADR-0206 adds bounded forward/reverse fee paths, reference deadline-bearing
+V3 router swap and QuoterV2 simulation/projection, NFT mint/increase/
+decrease/collect with signed ticks and exact width checks. Independent
+selector calculation corrected increaseLiquidity; exact-output single-pool
+requires zero price limit for full delivery. Final Release 5/5 and installed
+5/5, architecture PASS. Changed-surface sanitizer launch rejected by
+process capacity; not verified. No new dependency, hosted CI or financial
+dispatch. Original baseline 12/12, extension 0/5. Next: mandatory Uniswap
+V4 typed PoolKey/actions, settlement, positions and bounded Permit2;
+V3 deployment-compatible router profiles and position reads remain
+explicitly open, as do economic approval, block correlation and isolated
+reference integration. E01–E04 remaining gates unchanged. Disk 98% used,
+approximately 1.7 GiB free. Policy lock unchanged. Owned build sessions
+completed; no new active sanitizer session.

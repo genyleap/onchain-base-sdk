@@ -1536,7 +1536,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_defi_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS exchange liquidity lending rejection)
+    foreach(case IN ITEMS exchange liquidity lending rejection v3)
         add_test(NAME defi.${case} COMMAND onchain_defi_tests ${case})
     endforeach()
 

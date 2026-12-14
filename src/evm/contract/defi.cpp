@@ -252,6 +252,291 @@ auto removeLiquidity(Target router, const core::Address& tokenA, const core::Add
 
 }
 
+namespace uniswap_v3 {
+
+namespace {
+
+auto validDirection(Direction direction) noexcept -> bool
+{
+    return direction == Direction::ExactInput || direction == Direction::ExactOutput;
+}
+
+auto validFee(std::uint32_t fee) noexcept -> bool
+{
+    return fee > 0 && fee < 1000000;
+}
+
+auto fits(const core::UInt256& value, std::size_t bytes) noexcept -> bool
+{
+    const auto word = value.bytes();
+    return std::ranges::all_of(std::span{word}.first(word.size() - bytes),
+        [](auto byte) { return byte == 0; });
+}
+
+auto signedTick(std::int32_t tick) noexcept -> abi::SignedWord
+{
+    abi::SignedWord word{};
+    word.bytes.fill(tick < 0 ? 0xff : 0);
+    const auto bits = static_cast<std::uint32_t>(tick);
+    for (std::size_t i = 0; i < 4; ++i) {
+        word.bytes[31 - i] = static_cast<std::uint8_t>(bits >> (8 * i));
+    }
+    return word;
+}
+
+auto validRange(const PositionRange& range) noexcept -> bool
+{
+    return validPair(range.token0, range.token1) &&
+        std::ranges::lexicographical_compare(range.token0.bytes(), range.token1.bytes()) &&
+        validFee(range.fee) && range.tickSpacing > 0 && range.tickSpacing <= 16383 &&
+        range.tickLower >= -887272 && range.tickUpper <= 887272 &&
+        range.tickLower < range.tickUpper &&
+        range.tickLower % range.tickSpacing == 0 && range.tickUpper % range.tickSpacing == 0;
+}
+
+auto expired(Deadline deadline) noexcept -> bool
+{
+    return deadline.expiresSeconds <= deadline.observedSeconds;
+}
+
+auto typed(Target target, const Selector& selector,
+    std::span<const abi::ScalarType> types, std::span<const abi::ScalarValue> values)
+    -> PreparedCall
+{
+    return bind(target, selector, abi::encodeScalars(types, values));
+}
+
+constexpr abi::ScalarType u256{abi::ScalarKind::Unsigned, 256};
+constexpr abi::ScalarType u128{abi::ScalarKind::Unsigned, 128};
+constexpr abi::ScalarType u160{abi::ScalarKind::Unsigned, 160};
+constexpr abi::ScalarType u24{abi::ScalarKind::Unsigned, 24};
+constexpr abi::ScalarType i24{abi::ScalarKind::Signed, 24};
+constexpr abi::ScalarType addr{abi::ScalarKind::Address, 0};
+
+}
+
+auto packPath(std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
+    Direction direction) -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    if (!validDirection(direction) || !validPath(tokens) ||
+        fees.size() != tokens.size() - 1 ||
+        !std::ranges::all_of(fees, validFee)) {
+        return std::unexpected{Error::InvalidPath};
+    }
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(20 + 23 * fees.size());
+    const bool reverse = direction == Direction::ExactOutput;
+    for (std::size_t i = 0; i < tokens.size(); ++i) {
+        const auto token = tokens[reverse ? tokens.size() - 1 - i : i].bytes();
+        bytes.insert(bytes.end(), token.begin(), token.end());
+        if (i < fees.size()) {
+            const auto fee = fees[reverse ? fees.size() - 1 - i : i];
+            bytes.push_back(static_cast<std::uint8_t>(fee >> 16));
+            bytes.push_back(static_cast<std::uint8_t>(fee >> 8));
+            bytes.push_back(static_cast<std::uint8_t>(fee));
+        }
+    }
+    return bytes;
+}
+
+auto swap(Target router, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(router, recipient)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!finiteAmount(amount) || !finiteAmount(limit)) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    auto path = packPath(tokens, fees, direction);
+    if (!path) {
+        return std::unexpected{Failure{path.error()}};
+    }
+    const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::DynamicBytes),
+        scalar(abi::ScalarKind::Address), uint, uint, uint})});
+    const aggregate::Node value{aggregate::Node::Children{
+        {aggregate::Node::Children{{abi::ScalarValue{std::move(*path)}},
+            {abi::ScalarValue{recipient}}, {abi::ScalarValue{number(deadline.expiresSeconds)}},
+            {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}}}}};
+    const auto selector = direction == Direction::ExactInput
+        ? Selector{0xc0, 0x4b, 0x8d, 0x59} : Selector{0xf2, 0x8c, 0x04, 0x98};
+    return bind(router, selector, aggregate::encode(schema, value));
+}
+
+auto quote(Target quoter, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount) -> PreparedCall
+{
+    if (!validIdentity(quoter, quoter.address)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!finiteAmount(amount)) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    auto path = packPath(tokens, fees, direction);
+    if (!path) {
+        return std::unexpected{Failure{path.error()}};
+    }
+    const std::array values{abi::Value{std::move(*path)}, abi::Value{amount}};
+    const auto selector = direction == Direction::ExactInput
+        ? Selector{0xcd, 0xca, 0x17, 0x53} : Selector{0x2f, 0x80, 0xbb, 0x1d};
+    return flat(quoter, selector, values);
+}
+
+auto decodeQuote(std::span<const std::uint8_t> result, std::size_t expectedHops)
+    -> std::expected<Quote, Failure>
+{
+    if (expectedHops == 0 || expectedHops > maximumHops ||
+        result.size() != (6 + 2 * expectedHops) * 32) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
+    const auto schema = tuple({uint, array(scalar(abi::ScalarKind::Unsigned, 160)),
+        array(scalar(abi::ScalarKind::Unsigned, 32)), uint});
+    const auto decoded = aggregate::decode(schema, result);
+    if (!decoded) {
+        return std::unexpected{Failure{decoded.error()}};
+    }
+    const auto& fields = std::get<aggregate::Node::Children>(decoded->data);
+    const auto read = [](const aggregate::Node& node) {
+        return std::get<core::UInt256>(std::get<abi::ScalarValue>(node.data));
+    };
+    const auto& prices = std::get<aggregate::Node::Children>(fields[1].data);
+    const auto& ticks = std::get<aggregate::Node::Children>(fields[2].data);
+    if (prices.size() != expectedHops || ticks.size() != expectedHops ||
+        !finiteAmount(read(fields[0]))) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    Quote quoteResult{read(fields[0]), {}, {}, read(fields[3])};
+    for (std::size_t i = 0; i < expectedHops; ++i) {
+        const auto price = read(prices[i]);
+        if (price == core::UInt256{}) {
+            return std::unexpected{Failure{Error::InvalidResult}};
+        }
+        quoteResult.sqrtPricesX96.push_back(price);
+        const auto bytes = read(ticks[i]).bytes();
+        std::uint32_t count{};
+        for (std::size_t j = 28; j < bytes.size(); ++j) {
+            count = (count << 8u) | bytes[j];
+        }
+        quoteResult.initializedTicksCrossed.push_back(count);
+    }
+    return quoteResult;
+}
+
+auto swapSingle(Target router, const core::Address& tokenIn, const core::Address& tokenOut,
+    std::uint32_t fee, Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, const core::UInt256& sqrtPriceLimitX96,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(router, recipient) || !validPair(tokenIn, tokenOut)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!validFee(fee) || !validDirection(direction)) {
+        return std::unexpected{Failure{Error::InvalidPath}};
+    }
+    if (!finiteAmount(amount) || !finiteAmount(limit) ||
+        !fits(sqrtPriceLimitX96, 20) ||
+        (direction == Direction::ExactInput && sqrtPriceLimitX96 == core::UInt256{}) ||
+        (direction == Direction::ExactOutput && sqrtPriceLimitX96 != core::UInt256{})) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    constexpr std::array types{addr, addr, u24, addr, u256, u256, u256, u160};
+    const std::array values{abi::ScalarValue{tokenIn}, abi::ScalarValue{tokenOut},
+        abi::ScalarValue{number(fee)}, abi::ScalarValue{recipient},
+        abi::ScalarValue{number(deadline.expiresSeconds)}, abi::ScalarValue{amount},
+        abi::ScalarValue{limit}, abi::ScalarValue{sqrtPriceLimitX96}};
+    const auto selector = direction == Direction::ExactInput
+        ? Selector{0x41, 0x4b, 0xf3, 0x89} : Selector{0xdb, 0x3e, 0x21, 0x98};
+    return typed(router, selector, types, values);
+}
+
+auto mint(Target manager, const PositionRange& range, const LiquidityLimit& a,
+    const LiquidityLimit& b, const core::Address& recipient, Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(manager, recipient) || !validRange(range)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!validLimit(a) || !validLimit(b)) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    constexpr std::array types{addr, addr, u24, i24, i24, u256, u256, u256, u256, addr, u256};
+    const std::array values{abi::ScalarValue{range.token0}, abi::ScalarValue{range.token1},
+        abi::ScalarValue{number(range.fee)}, abi::ScalarValue{signedTick(range.tickLower)},
+        abi::ScalarValue{signedTick(range.tickUpper)}, abi::ScalarValue{a.desired},
+        abi::ScalarValue{b.desired}, abi::ScalarValue{a.minimum}, abi::ScalarValue{b.minimum},
+        abi::ScalarValue{recipient}, abi::ScalarValue{number(deadline.expiresSeconds)}};
+    return typed(manager, {0x88, 0x31, 0x64, 0x56}, types, values);
+}
+
+auto increaseLiquidity(Target manager, const core::UInt256& tokenId,
+    const LiquidityLimit& a, const LiquidityLimit& b, Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!validLimit(a) || !validLimit(b)) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    const std::array values{abi::Value{tokenId}, abi::Value{a.desired}, abi::Value{b.desired},
+        abi::Value{a.minimum}, abi::Value{b.minimum}, abi::Value{number(deadline.expiresSeconds)}};
+    return flat(manager, {0x21, 0x9f, 0x5d, 0x17}, values);
+}
+
+auto decreaseLiquidity(Target manager, const core::UInt256& tokenId,
+    const core::UInt256& liquidity, const core::UInt256& minimum0,
+    const core::UInt256& minimum1, Deadline deadline) -> PreparedCall
+{
+    if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!finiteAmount(liquidity) || !fits(liquidity, 16) ||
+        !finiteAmount(minimum0) || !finiteAmount(minimum1)) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    if (expired(deadline)) {
+        return std::unexpected{Failure{Error::Expired}};
+    }
+    constexpr std::array types{u256, u128, u256, u256, u256};
+    const std::array values{abi::ScalarValue{tokenId}, abi::ScalarValue{liquidity},
+        abi::ScalarValue{minimum0}, abi::ScalarValue{minimum1},
+        abi::ScalarValue{number(deadline.expiresSeconds)}};
+    return typed(manager, {0x0c, 0x49, 0xcc, 0xbe}, types, values);
+}
+
+auto collect(Target manager, const core::UInt256& tokenId, const core::Address& recipient,
+    const core::UInt256& maximum0, const core::UInt256& maximum1) -> PreparedCall
+{
+    if (!validIdentity(manager, recipient) || !finiteAmount(tokenId)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!fits(maximum0, 16) || !fits(maximum1, 16) ||
+        (maximum0 == core::UInt256{} && maximum1 == core::UInt256{})) {
+        return std::unexpected{Failure{Error::InvalidAmount}};
+    }
+    constexpr std::array types{u256, addr, u128, u128};
+    const std::array values{abi::ScalarValue{tokenId}, abi::ScalarValue{recipient},
+        abi::ScalarValue{maximum0}, abi::ScalarValue{maximum1}};
+    return typed(manager, {0xfc, 0x6f, 0x78, 0x65}, types, values);
+}
+
+}
+
 namespace aave_v3 {
 
 auto supply(Target pool, const core::Address& asset, const core::UInt256& amount,

@@ -1943,3 +1943,34 @@ malformed quote and inconsistent lending thresholds.
   Owner explicitly expanded E05 to mandatory Uniswap V3/V4; scope and
   initial pinned references recorded in ADR-0205. Neither V3 nor V4
   implementation or acceptance is claimed in this increment. E05 open.
+
+
+## 2026-12-14 — E05 Uniswap V3 reference router and positions (ADR-0206)
+
+Base 281d57af60a17e426f5fe132da819a0b99739cdf. Existing Defi component
+extended with explicit deadline-bearing reference ISwapRouter ABI,
+QuoterV2 multi-hop simulation/projection, packed paths in both directions,
+and NFT position mint/increase/decrease/collect. Pinned sources in ADR-0206.
+Independent host libnettle Keccak permutation oracle, Ethereum padding and
+empty digest self-check verified all ten selectors. Independent ABI
+fixtures exercise dynamic offsets, signed ticks, uint128/uint160/uint32
+widths, reverse exact-output paths and bounded fee/tick/deadline policy.
+Initial increaseLiquidity selector transcription mismatch (21961dd0)
+corrected to independently computed 219f5d17 before delivery. Reference
+SwapRouter exact-output source confirms that nonzero price limit can
+permit partial delivery; local single exact-output profile requires zero.
+
+- Initial Release build/test 5/5, session b99556bd-0294-4eba-a58a-0744b49e477d.
+  Intermediate exact-output correction build/installed test session
+  0dc42720-21a4-4e11-84a3-e0a894980d5a exited 0, superseded by final revision.
+- Final corrected full-profile Release affected build and CTest 5/5;
+  installed ordinary consumer build and CTest 5/5 (0.06s), combined
+  session 1dfcc418-f302-49ee-99e5-c7f3cf67b641 exit 0.
+- Lexical and observed full-profile architecture checks and diff check PASS.
+- Changed V3 code ASan/UBSan NOT VERIFIED: launch rejected by two-session
+  capacity limit. Prior V2/Aave sanitizer evidence is historical.
+  No new dependency, hosted CI, live trade, deployed reference execution,
+  automatic formatting, leak-enabled run, non-Linux qualification or
+  complete policy audit. Disk 98% used, approximately 1.7 GiB free.
+  Explicit reference router only; SwapRouter02 and V4 are not implemented.
+  E05 remains open.

@@ -640,6 +640,28 @@ zero native value; callers independently verify ABI, deployment, quote,
 allowances, balances, economic limits and authorization. No automatic
 approval, signing, dispatch or financial decision.
 
-Uniswap V3 and V4 are mandatory remaining E05 deliverables, not currently
-implemented by this component. See ADR-0205 for the explicit scope and
-pinned reference inputs.
+Uniswap V3 and V4 are mandatory E05 deliverables. See ADR-0205 for
+scope and reference inputs and the following V3 section for implemented
+coverage.
+
+
+### Uniswap V3 reference profile (E05)
+
+The existing Defi component now exposes `uniswap_v3`. The
+`packPath` helper accepts forward token order and fees in millionths;
+exact output reverses tokens and fees. `swap` and `swapSingle` prepare
+the deadline-bearing reference ISwapRouter ABI, not SwapRouter02 or
+Universal Router. Positive explicit input/output limits are required.
+Single exact input uses an explicit nonzero uint160 price limit and
+may spend less than the cap; single exact output requires zero price
+limit to enforce full delivery in the reference router.
+`quote` and `decodeQuote` support QuoterV2 multi-hop simulation and
+strict hop-count/uint160/uint32 projection. `mint`, `increaseLiquidity`,
+`decreaseLiquidity` and `collect` prepare reference NFT position
+manager calls, with signed aligned ticks, explicit spacing, two-sided
+positive minima and checked uint128 liquidity/collection limits.
+All plans require zero native value. Caller independently verifies
+deployment, pool, ownership, balances, approvals, current block/time
+and economic policy. No position reads, burn, one-sided position
+profile, automatic approval, signing, dispatch or live execution.
+Uniswap V4 remains mandatory and unimplemented. See ADR-0206.
