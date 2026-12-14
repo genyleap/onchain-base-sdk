@@ -1222,3 +1222,19 @@ transaction/log timestamp projection and sustained canonical stream/recovery
 integration. E05 independently eligible. No new dependency or hosted CI.
 Disk 98% used, approximately 2 GiB free. No active test session from this
 increment. Policy lock unchanged.
+
+
+## 2026-12-14 — E04 timed continuity and mined projections
+
+Execution Level: HIGH. Base 96dfbeb5e9c6af727fddab6cfcbef4a59f73681b.
+TimedCursor composes BlockCursor with bounded 64-slot timing metadata,
+fail-closed staged observations, duplicate consistency and explicit
+rewind. Header-correlated mined transaction and log projections now
+available. Release 5/5, installed consumer 5/5, ASan/UBSan 5/5
+(leaks disabled); actual/lexical architecture PASS. All sessions exit 0.
+No new dependency or hosted CI. Original baseline 12/12; extension 0/5.
+E04 remaining: sustained live SDK stream and recovery integration and
+independent acceptance. No new live network evidence or durable storage
+claim. E01/E02/E03 gates unchanged; E05 remains independently eligible.
+Disk approximately 1.9 GiB free; no active test session from this increment.
+Policy lock unchanged.

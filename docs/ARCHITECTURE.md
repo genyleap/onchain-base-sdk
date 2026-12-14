@@ -289,3 +289,12 @@ validates adjacent 200ms canonical block observations; existing cursor,
 subscription and finality owners retain their responsibilities. The
 retired Flashblocks wire protocol is superseded rather than duplicated.
 See ADR-0204.
+
+
+Denim TimedCursor composes the existing BlockCursor for structural
+continuity and retains only bounded timing metadata alongside that
+history. Staged observation prevents timing failures from advancing
+the underlying cursor. Mined transaction and log projections correlate
+against explicit header identity; existing event RPC decoding remains
+the owner of log ordering and removal validation. No duplicate
+transport or durable storage implementation.

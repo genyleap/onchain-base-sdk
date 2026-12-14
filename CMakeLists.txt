@@ -1939,7 +1939,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_base_denim_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS timestamps continuity requests)
+        foreach(case IN ITEMS timestamps continuity requests stream projection)
             add_test(NAME base.denim.${case} COMMAND onchain_base_denim_tests ${case})
         endforeach()
 

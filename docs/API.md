@@ -598,3 +598,25 @@ provider-attested head classification. No implicit dispatch, stream
 reconnection, consensus proof or finality inference. Flashblocks-specific
 RPC streams are retired by Base; E04 tracks their replacement instead.
 See ADR-0204.
+
+
+### Denim timed continuity and mined projections
+
+`TimedCursor::start` requires an authenticated post-Denim anchor with
+explicit millisecond metadata. `observe` accepts typed headers or already
+correlated notification results. It composes BlockCursor and a fixed
+64-slot timestamp history, requires exact adjacent cadence, checks
+duplicates against their retained timestamp, and freezes on the first
+decode, timing, fork or continuity fault without advancing. `interrupt`
+freezes after uncertain delivery. `rewind` requires an externally
+authenticated retained ancestor and prior rollback of affected effects.
+Neither a transport nor a durable effects transaction is supplied.
+
+`decodeTransaction(block, expectedHash, result)` correlates mined
+transaction hash, block hash/height and index; `decodeLog` preserves
+removal status; `decodeBlockLogs` reuses ordered non-removed batch
+validation. Returned timestamps come only from the supplied header;
+the transaction/log projections do not authenticate chain membership.
+Historical headers without millisecond metadata remain supported for
+projection, not for TimedCursor. No finality promotion, implicit network
+read, or automatic recovery.

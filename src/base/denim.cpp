@@ -1,12 +1,13 @@
 module;
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 module onchain.base.denim;
 
@@ -146,6 +147,211 @@ auto blockByHash(const core::Hash256& hash) -> std::expected<Request, Error>
         return std::unexpected{Error::InvalidIdentity};
     }
     return Request{"eth_getBlockByHash", "[\"" + hash.toHex() + "\",false]"};
+}
+
+namespace {
+
+auto validHeader(const TimedHeader& header) noexcept -> bool
+{
+    const auto& position = header.header.position;
+    return supported(position.chainId) && position.hash != zeroHash &&
+        (position.number == 0 || header.header.parentHash != zeroHash);
+}
+
+auto timeSlot(std::uint64_t height) noexcept -> std::size_t
+{
+    return static_cast<std::size_t>(height % evm::events::maximumBlockHistory);
+}
+
+}
+
+TimedCursor::TimedCursor(const TimedHeader& anchor, evm::events::BlockCursor cursor) noexcept
+    : m_cursor{cursor}
+{
+    m_times[timeSlot(anchor.header.position.number)] = *anchor.timestampMilliseconds;
+}
+
+auto TimedCursor::start(const TimedHeader& anchor) noexcept
+    -> std::expected<TimedCursor, StreamFailure>
+{
+    if (!validHeader(anchor)) {
+        return std::unexpected{StreamFailure{Error::InvalidIdentity}};
+    }
+    if (!validTime(anchor)) {
+        return std::unexpected{StreamFailure{Error::InvalidTimestamp}};
+    }
+    if (!anchor.timestampMilliseconds) {
+        return std::unexpected{StreamFailure{Error::MissingMilliseconds}};
+    }
+    const auto cursor = evm::events::BlockCursor::start(anchor.header);
+    if (!cursor) {
+        return std::unexpected{StreamFailure{cursor.error()}};
+    }
+    return TimedCursor{anchor, *cursor};
+}
+
+auto TimedCursor::fail(StreamFailure error) noexcept
+    -> std::expected<evm::events::Observation, StreamFailure>
+{
+    m_failure = error;
+    return std::unexpected{error};
+}
+
+auto TimedCursor::observe(const TimedHeader& header) noexcept
+    -> std::expected<evm::events::Observation, StreamFailure>
+{
+    if (m_failure) {
+        return std::unexpected{StreamFailure{Error::RecoveryRequired}};
+    }
+    if (!validHeader(header)) {
+        return fail(Error::InvalidIdentity);
+    }
+    if (!validTime(header)) {
+        return fail(Error::InvalidTimestamp);
+    }
+    if (!header.timestampMilliseconds) {
+        return fail(Error::MissingMilliseconds);
+    }
+
+    auto candidate = m_cursor;
+    const auto observed = candidate.observe(header.header);
+    if (!observed) {
+        return fail(observed.error());
+    }
+    const auto slot = timeSlot(header.header.position.number);
+    if (*observed == evm::events::Observation::Duplicate) {
+        if (m_times[slot] != *header.timestampMilliseconds) {
+            return fail(Error::ConflictingTimestamp);
+        }
+        return *observed;
+    }
+    const auto adjacency = validateAdjacent(tip(), header);
+    if (!adjacency) {
+        return fail(adjacency.error());
+    }
+    m_cursor = candidate;
+    m_times[slot] = *header.timestampMilliseconds;
+    return *observed;
+}
+
+auto TimedCursor::observe(const codec::Success& result)
+    -> std::expected<evm::events::Observation, StreamFailure>
+{
+    if (m_failure) {
+        return std::unexpected{StreamFailure{Error::RecoveryRequired}};
+    }
+    const auto decoded = decodeHeader(m_cursor.tip().position.chainId, result);
+    if (!decoded) {
+        return fail(decoded.error());
+    }
+    return observe(*decoded);
+}
+
+void TimedCursor::interrupt() noexcept
+{
+    if (!m_failure) {
+        m_failure = StreamFailure{Error::RecoveryRequired};
+    }
+}
+
+auto TimedCursor::rewind(const evm::events::BlockPosition& ancestor) noexcept
+    -> std::expected<std::size_t, StreamFailure>
+{
+    const auto removed = m_cursor.rewind(ancestor);
+    if (!removed) {
+        return std::unexpected{StreamFailure{removed.error()}};
+    }
+    m_failure.reset();
+    return *removed;
+}
+
+auto TimedCursor::tip() const noexcept -> TimedHeader
+{
+    const auto header = m_cursor.tip();
+    const auto milliseconds = m_times[timeSlot(header.position.number)];
+    return {header, milliseconds / millisecondsPerSecond, milliseconds};
+}
+
+auto TimedCursor::failure() const noexcept -> std::optional<StreamFailure>
+{
+    return m_failure;
+}
+
+auto decodeTransaction(const TimedHeader& block, const core::Hash256& expected,
+    const codec::Success& result) -> std::expected<TimedTransaction, Failure>
+{
+    if (!validHeader(block) || expected == zeroHash) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!validTime(block)) {
+        return std::unexpected{Failure{Error::InvalidTimestamp}};
+    }
+    constexpr std::array keys{std::string_view{"hash"}, std::string_view{"blockHash"},
+        std::string_view{"blockNumber"}, std::string_view{"transactionIndex"}};
+    const auto fields = codec::projectStrings(result, keys);
+    if (!fields) {
+        return std::unexpected{Failure{fields.error()}};
+    }
+    const auto hash = core::Hash256::fromHex((*fields)[0]);
+    const auto blockHash = core::Hash256::fromHex((*fields)[1]);
+    const auto number = quantity64((*fields)[2]);
+    const auto index = quantity64((*fields)[3]);
+    if (!hash || !blockHash || !number || !index || *hash == zeroHash) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (*hash != expected) {
+        return std::unexpected{Failure{Error::TransactionMismatch}};
+    }
+    if (*blockHash != block.header.position.hash || *number != block.header.position.number) {
+        return std::unexpected{Failure{Error::BlockMismatch}};
+    }
+    return TimedTransaction{block, *hash, *index};
+}
+
+auto decodeLog(const TimedHeader& block, const codec::Success& result)
+    -> std::expected<TimedLog, Failure>
+{
+    if (!validHeader(block)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!validTime(block)) {
+        return std::unexpected{Failure{Error::InvalidTimestamp}};
+    }
+    const auto log = evm::events::rpc::decodeLog(block.header.position.chainId, result);
+    if (!log) {
+        return std::unexpected{Failure{log.error()}};
+    }
+    if (log->position.block != block.header.position) {
+        return std::unexpected{Failure{Error::BlockMismatch}};
+    }
+    if (log->position.transactionHash == zeroHash) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    return TimedLog{block, *log};
+}
+
+auto decodeBlockLogs(const TimedHeader& block, const codec::Success& result)
+    -> std::expected<std::vector<TimedLog>, Failure>
+{
+    if (!validHeader(block)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    if (!validTime(block)) {
+        return std::unexpected{Failure{Error::InvalidTimestamp}};
+    }
+    const auto logs = evm::events::rpc::decodeBlockLogs(block.header.position, result);
+    if (!logs) {
+        return std::unexpected{Failure{logs.error()}};
+    }
+    std::vector<TimedLog> timed;
+    timed.reserve(logs->size());
+    for (const auto& log : *logs) {
+        if (log.transactionHash == zeroHash) {
+            return std::unexpected{Failure{Error::InvalidIdentity}};
+        }
+        timed.push_back(TimedLog{block, {log, false}});
+    }
+    return timed;
 }
 
 }

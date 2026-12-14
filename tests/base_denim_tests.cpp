@@ -143,6 +143,121 @@ auto requests() -> int
     return 0;
 }
 
+auto stream() -> int
+{
+    const denim::TimedHeader first{{{chain(), 32, hash(2)}, hash(1)}, 42, 42800};
+    const denim::TimedHeader second{{{chain(), 33, hash(3)}, hash(2)}, 43, 43000};
+    const denim::TimedHeader third{{{chain(), 34, hash(4)}, hash(3)}, 43, 43200};
+    auto cursor = denim::TimedCursor::start(first);
+    if (!cursor || cursor->observe(second) != events::Observation::Advanced ||
+        cursor->observe(first) != events::Observation::Duplicate ||
+        cursor->tip().timestampMilliseconds != 43000) {
+        return 15;
+    }
+    auto wrongTime = first;
+    wrongTime.timestampMilliseconds = 42600;
+    const auto conflict = cursor->observe(wrongTime);
+    if (conflict || conflict.error() != denim::StreamFailure{denim::Error::ConflictingTimestamp} ||
+        cursor->observe(third) || cursor->tip().header != second.header ||
+        cursor->failure() != denim::StreamFailure{denim::Error::ConflictingTimestamp}) {
+        return 16;
+    }
+    if (cursor->rewind(first.header.position) != 1 ||
+        cursor->tip().timestampMilliseconds != 42800 ||
+        cursor->observe(second) != events::Observation::Advanced ||
+        cursor->observe(third) != events::Observation::Advanced) {
+        return 17;
+    }
+    cursor->interrupt();
+    if (cursor->observe(third) || cursor->rewind(third.header.position) != 0) {
+        return 18;
+    }
+    auto bad = third;
+    bad.header.position.number = 35;
+    bad.header.position.hash = hash(5);
+    bad.header.parentHash = hash(4);
+    bad.timestampMilliseconds = 43600;
+    const auto cadence = cursor->observe(bad);
+    if (cadence || cadence.error() != denim::StreamFailure{denim::Error::InvalidCadence} ||
+        cursor->tip().header != third.header ||
+        cursor->rewind(third.header.position) != 0) {
+        return 19;
+    }
+    const auto malformed = cursor->observe(codec::Success{"null"});
+    if (malformed || !cursor->failure() || cursor->tip().header != third.header ||
+        cursor->rewind(third.header.position) != 0) {
+        return 20;
+    }
+    // More than the existing 64-block history; retained timestamps survive ring wrap.
+    auto rolling = denim::TimedCursor::start(first);
+    if (!rolling) {
+        return 21;
+    }
+    auto last = first;
+    for (std::uint64_t i = 1; i <= 70; ++i) {
+        const auto ms = 42800 + i * 200;
+        denim::TimedHeader next{{{chain(), 32 + i, hash(static_cast<std::uint8_t>(2 + i))},
+            last.header.position.hash}, ms / 1000, ms};
+        if (rolling->observe(next) != events::Observation::Advanced) {
+            return 22;
+        }
+        last = next;
+    }
+    const events::BlockPosition retained{chain(), 40, hash(10)};
+    if (rolling->rewind(retained) != 62 ||
+        rolling->tip().timestampMilliseconds != 44400 ||
+        rolling->rewind(first.header.position)) {
+        return 23;
+    }
+    return 0;
+}
+
+auto projection() -> int
+{
+    const denim::TimedHeader block{{{chain(), 32, hash(2)}, hash(1)}, 42, 42800};
+    const auto transaction = R"({"hash":")" + hash(7).toHex() +
+        R"(","blockHash":")" + hash(2).toHex() +
+        R"(","blockNumber":"0x20","transactionIndex":"0x3"})";
+    const auto tx = denim::decodeTransaction(block, hash(7), {transaction});
+    if (!tx || tx->transactionIndex != 3 || tx->block.timestampMilliseconds != 42800 ||
+        tx->transactionHash != hash(7) || denim::decodeTransaction(block, hash(8), {transaction}) ||
+        denim::decodeTransaction(block, hash(7), {"null"})) {
+        return 24;
+    }
+    auto other = block;
+    other.header.position.hash = hash(9);
+    if (denim::decodeTransaction(other, hash(7), {transaction})) {
+        return 25;
+    }
+    const auto log = [&](std::uint8_t txId, std::string_view index, bool removed) {
+        return R"({"blockHash":")" + hash(2).toHex() +
+            R"(","blockNumber":"0x20","transactionHash":")" + hash(txId).toHex() +
+            R"(","logIndex":")" + std::string{index} + R"(","removed":)" +
+            (removed ? "true}" : "false}");
+    };
+    const auto one = log(7, "0x0", false);
+    const auto two = log(8, "0x1", false);
+    const auto removed = log(7, "0x0", true);
+    const auto value = denim::decodeLog(block, {removed});
+    const auto batch = denim::decodeBlockLogs(block, {"[" + one + "," + two + "]"});
+    if (!value || !value->log.removed || value->block.timestampMilliseconds != 42800 ||
+        !batch || batch->size() != 2 || batch->back().log.position.logIndex != 1 ||
+        batch->front().block.timestampMilliseconds != 42800 ||
+        denim::decodeBlockLogs(block, {"[" + removed + "]"}) ||
+        denim::decodeBlockLogs(block, {"[" + two + "," + one + "]"}) ||
+        denim::decodeLog(other, {one}) || denim::decodeLog(block, {log(0, "0x0", false)})) {
+        return 26;
+    }
+    auto historical = block;
+    historical.timestampMilliseconds.reset();
+    const auto old = denim::decodeLog(historical, {one});
+    const auto empty = denim::decodeBlockLogs(block, {"[]"});
+    if (!old || old->block.timestampMilliseconds || !empty || !empty->empty()) {
+        return 27;
+    }
+    return 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -159,6 +274,12 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "requests") {
         return requests();
+    }
+    if (mode == "stream") {
+        return stream();
+    }
+    if (mode == "projection") {
+        return projection();
     }
     return 14;
 }

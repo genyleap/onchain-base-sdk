@@ -1844,3 +1844,32 @@ independent finality proof, automated formatting, leak-enabled run,
 non-Linux test, full rebuild or production qualification. E03 unchanged
 this increment; E04 acceptance remains open. Policy lock unchanged,
 no new full authority audit claimed. Disk 98% used, approximately 2 GiB free.
+
+
+## 2026-12-14 — E04 timed continuity and mined projections
+
+Base 96dfbeb5e9c6af727fddab6cfcbef4a59f73681b. Extend BaseDenim with
+TimedCursor composition of the existing BlockCursor, 64 retained timestamp
+slots, staged fail-closed observation, duplicate metadata consistency,
+explicit interruption/rewind and mined transaction/log time correlation.
+All timestamps in projections are from the supplied header. Tests cover
+exact adjacent cadence, conflicting duplicates, frozen state, malformed
+notification results, explicit rewind, history wrap (70 advances), expected
+transaction and block identities, log removal/order, zero transaction hash,
+empty batches and absent historical milliseconds.
+
+- Clang full-profile Release affected build 17/17 and targeted CTest 5/5
+  (0.10 s), session ef34ad6a-a18c-4e61-a440-0dabcd2057a3 exit 0.
+- Installed full prefix, affected RPC consumer build 14/14 and CTest 5/5
+  (0.09 s), session 4ee76819-0a0e-4ac8-8313-3ae5194af347 exit 0.
+- Clang RPC Debug ASan/UBSan affected build 17/17, CTest 5/5 (0.22 s),
+  session 6ab90117-753c-4086-808c-35ca546ef428 exit 0;
+  detect_leaks=0:halt_on_error=1, UBSAN halt_on_error=1.
+- Lexical and observed full-profile architecture checks PASS; diff check
+  PASS. No new dependency, hosted CI, network mutation or deployment.
+  No sustained live SDK stream, independent canonicality/finality,
+  durable effects commit, leak-enabled run, automated formatting,
+  full policy audit or non-Linux qualification. Prior direct read-only
+  RPC evidence is unchanged, not an end-to-end SDK test. E04 remains
+  open pending sustained live read-only stream/recovery acceptance.
+  Disk 98% used (approximately 1.9 GiB free).
