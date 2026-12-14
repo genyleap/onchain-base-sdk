@@ -2,6 +2,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <expected>
 #include <memory>
 #include <optional>
 #include <print>
@@ -200,6 +201,77 @@ int earnDetail()
                     std::println("Earn catalog/detail correlation observed");
                     return 0;
                 });
+        });
+}
+
+/** @brief Fixed public examples from the official Base Earn GET documentation.
+ * @note No caller-supplied wallet, secret, balance logging or transaction path.
+ */
+int earnPositionRead(std::string_view service)
+{
+    namespace core = onchain::core;
+    const auto wallet =
+        core::Address::fromHex("0x742d35Cc6634C0532925a3b844Bc454e4438f44e").value();
+    const auto morphoShare =
+        core::Address::fromHex("0x0c7bca9e3dd98396ffff130e5e03097e3701e815").value();
+    const std::array vaults{
+        earn::VaultPolicy{
+            "01a23de5-1ff9-7bbd-af0d-f534e0ea628b",
+            earn::Provider::Morpho,
+            morphoShare,
+            core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value(),
+            morphoShare,
+            6,
+            18},
+        earn::VaultPolicy{
+            "8d068ba8-072e-421c-b553-6cf989cefeec",
+            earn::Provider::Upshift,
+            core::Address::fromHex("0x2c4198361f5af870ec2be0fffe243610cde7f84b").value(),
+            core::Address::fromHex("0xcb585250f852c6c6bf90434ab21a00f02833a4af").value(),
+            core::Address::fromHex("0xf7cf01e5d58b3f1ba228920978c47b5b79b67bf4").value(),
+            6,
+            6}};
+    if (service == "earn-positions") {
+        auto plan = earn::PositionReadRequest::positions(wallet, vaults);
+        if (!plan) {
+            return 30;
+        }
+        return read<bridge::PositionResult>(
+            "api.base.org", std::move(*plan), [](const earn::PositionReadResult& reply) {
+                if (!std::holds_alternative<earn::PositionsObservation>(reply)) {
+                    return 31;
+                }
+                std::println("Public documented positions schema and policy correlation observed");
+                return 0;
+            });
+    }
+    if (service == "earn-earnings") {
+        auto plan =
+            earn::ReadRequest::earnings({wallet, vaults.front(), earn::Period::SevenDays, {}, {}});
+        if (!plan) {
+            return 32;
+        }
+        return read<bridge::EarnResult>(
+            "api.base.org", std::move(*plan), [](const earn::ReadResult& reply) {
+                if (!std::holds_alternative<earn::Earnings>(reply)) {
+                    return 33;
+                }
+                std::println("Public documented earnings schema and policy correlation observed");
+                return 0;
+            });
+    }
+    const auto& vault = service == "earn-position-morpho" ? vaults.front() : vaults.back();
+    auto plan = earn::PositionReadRequest::position(wallet, vault);
+    if (!plan) {
+        return 34;
+    }
+    return read<bridge::PositionResult>(
+        "api.base.org", std::move(*plan), [](const earn::PositionReadResult& reply) {
+            if (!std::holds_alternative<earn::PositionObservation>(reply)) {
+                return 35;
+            }
+            std::println("Public documented position schema and policy correlation observed");
+            return 0;
         });
 }
 
@@ -564,6 +636,10 @@ int main(int argc, char** argv)
     }
     if (service == "earn-detail") {
         return earnDetail();
+    }
+    if (service == "earn-positions" || service == "earn-position-morpho" ||
+        service == "earn-position-upshift" || service == "earn-earnings") {
+        return earnPositionRead(service);
     }
     if (service == "stocks-protocol") {
         return stocksRead<stocks::ProtocolContracts>(

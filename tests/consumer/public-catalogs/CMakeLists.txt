@@ -20,6 +20,15 @@ if(ONCHAIN_RUN_LIVE_CATALOGS)
     endforeach()
 endif()
 
+# Fixed documentation-example wallet only; no credentials, balances in logs or writes.
+option(ONCHAIN_RUN_LIVE_EARN_POSITIONS "Enable public documented Earn position GETs" OFF)
+if(ONCHAIN_RUN_LIVE_EARN_POSITIONS)
+    foreach(service IN ITEMS earn-positions earn-position-morpho earn-position-upshift earn-earnings)
+        add_test(NAME public-catalog.${service} COMMAND public_catalog_smoke ${service})
+        set_tests_properties(public-catalog.${service} PROPERTIES TIMEOUT 45 LABELS "live;read-only")
+    endforeach()
+endif()
+
 # Separately opt in to one fixed public onchain vault, not a wallet or trading path.
 option(ONCHAIN_RUN_LIVE_EARN_VAULT "Enable public read-only Base vault qualification" OFF)
 if(ONCHAIN_RUN_LIVE_EARN_VAULT)
