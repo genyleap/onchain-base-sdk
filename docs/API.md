@@ -664,4 +664,27 @@ All plans require zero native value. Caller independently verifies
 deployment, pool, ownership, balances, approvals, current block/time
 and economic policy. No position reads, burn, one-sided position
 profile, automatic approval, signing, dispatch or live execution.
-Uniswap V4 remains mandatory and unimplemented. See ADR-0206.
+See ADR-0206 for V3 and the following section for the separate V4 profile.
+
+
+### Uniswap V4 hookless reference profile (E05)
+
+`uniswap_v4::PoolKey` describes ordered ERC20 currencies, static fee,
+tick spacing and zero hook address. `poolId` uses an explicit existing
+Keccak provider; the protocol hash does not identify a chain or manager.
+`swapExactInput` and `swapExactOutput` prepare the pinned Universal
+Router V4 single-pool swap, with explicit amounts, output floor/input
+cap, optional X36 minimum hop price (zero disables that additional
+check), deadline, bounded SETTLE_ALL and TAKE_ALL to the caller.
+`mint`, `increaseLiquidity`, `decreaseLiquidity` and `collectFees`
+prepare reference position-manager actions with exact liquidity and
+explicit spending/output bounds. Increase closes both currencies to
+the caller; fee collection can return zero. Caller authenticates the
+position and pool before preparing existing-position calls.
+`allowance` and `decodeAllowance` project Permit2 allowance, expiry
+and nonce; `approve` prepares a finite nonzero uint160 amount and
+future uint48 expiry no more than 24h, with explicit same-chain spender.
+Token allowance, actual approval and dispatch are not automatic.
+All plans require zero native value; native currencies, dynamic fees,
+nonzero hooks, arbitrary action sequences, signed permits and deployment
+qualification are outside this profile. See ADR-0207.

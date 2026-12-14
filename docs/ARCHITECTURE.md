@@ -307,3 +307,11 @@ No duplicate ABI encoder, new dependency, transport or authorization.
 The owner-approved scope also requires separate Uniswap V3/V4 profiles
 with their own wire semantics, bounds and deployment verification;
 ADR-0205 records this acceptance expansion.
+
+
+E05 Defi reuses the existing Core, Abi, AbiAggregate and Crypto provider
+interfaces for versioned V3/V4 contract encodings. V4 owns the fixed
+typed single-pool action sequences, pool key and bounded Permit2 wire
+profile; existing integer-width helpers are shared with V3. No new
+external dependencies, transport, signing or automatic authorization.
+See ADR-0206 and ADR-0207.

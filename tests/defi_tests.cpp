@@ -2,11 +2,13 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <span>
 #include <string_view>
 #include <vector>
 
 import onchain.core;
+import onchain.crypto;
 import onchain.evm.contract;
 import onchain.evm.contract.defi;
 
@@ -408,6 +410,226 @@ auto v3() -> int
     return 0;
 }
 
+auto append(std::vector<std::uint8_t>& output, std::span<const std::uint8_t> bytes) -> void
+{
+    output.insert(output.end(), bytes.begin(), bytes.end());
+}
+
+auto dynamicBytes(std::span<const std::uint8_t> bytes) -> std::vector<std::uint8_t>
+{
+    std::vector<std::uint8_t> value(32 + ((bytes.size() + 31) / 32) * 32);
+    word(value, 0, bytes.size());
+    std::ranges::copy(bytes, value.begin() + 32);
+    return value;
+}
+
+auto bytesArray(std::span<const std::vector<std::uint8_t>> values) -> std::vector<std::uint8_t>
+{
+    std::vector<std::uint8_t> output(32 + 32 * values.size());
+    word(output, 0, values.size());
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        word(output, 32 + 32 * i, output.size() - 32);
+        append(output, dynamicBytes(values[i]));
+    }
+    return output;
+}
+
+auto actionsFixture(std::span<const std::uint8_t> actions,
+    std::span<const std::vector<std::uint8_t>> parameters) -> std::vector<std::uint8_t>
+{
+    const auto commands = dynamicBytes(actions);
+    std::vector<std::uint8_t> output(64);
+    word(output, 0, 64);
+    word(output, 32, 64 + commands.size());
+    append(output, commands);
+    append(output, bytesArray(parameters));
+    return output;
+}
+
+class PoolHashFixture final : public onchain::crypto::KeccakProvider {
+public:
+    mutable std::vector<std::uint8_t> input;
+    auto digest(std::span<const std::byte> data) const
+        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    {
+        input.clear();
+        for (const auto byte : data) {
+            input.push_back(std::to_integer<std::uint8_t>(byte));
+        }
+        return core::Hash256::fromHex(
+            "0xb5ea8ddef4e3db41e212cb7f2b274c27071725aa3d3e6a2b48f02503bca5c023").value();
+    }
+};
+
+auto v4() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    const v4::PoolKey pool{address(1), address(2), 3000, 60, address(0)};
+    std::vector<std::uint8_t> key(160);
+    addressWord(key, 0, 1);
+    addressWord(key, 32, 2);
+    word(key, 64, 3000);
+    word(key, 96, 60);
+    const PoolHashFixture hash;
+    const auto id = v4::poolId(pool, hash);
+    if (!id || hash.input != key ||
+        *id != core::Hash256::fromHex(
+            "0xb5ea8ddef4e3db41e212cb7f2b274c27071725aa3d3e6a2b48f02503bca5c023").value()) {
+        return 31;
+    }
+    std::vector<std::uint8_t> swap(384);
+    word(swap, 0, 32);
+    std::ranges::copy(key, swap.begin() + 32);
+    word(swap, 192, 1);
+    word(swap, 224, 100);
+    word(swap, 256, 90);
+    word(swap, 288, 7);
+    word(swap, 320, 320);
+    std::vector<std::uint8_t> debt(64), credit(64);
+    addressWord(debt, 0, 1);
+    word(debt, 32, 100);
+    addressWord(credit, 0, 2);
+    word(credit, 32, 90);
+    const std::array<std::uint8_t, 1> command{0x10};
+    const auto execute = [&](std::span<const std::uint8_t> payload) {
+        std::vector<std::uint8_t> expected(100);
+        selector(expected, {0x35, 0x93, 0x56, 0x4c});
+        word(expected, 4, 96);
+        word(expected, 36, 160);
+        word(expected, 68, 1200);
+        append(expected, dynamicBytes(command));
+        const std::array inputs{std::vector<std::uint8_t>{payload.begin(), payload.end()}};
+        append(expected, bytesArray(inputs));
+        return expected;
+    };
+    const std::array<std::uint8_t, 3> exactIn{0x06, 0x0c, 0x0f};
+    const auto input = v4::swapExactInput(target(), pool, true, number("100"),
+        number("90"), number("7"), {1000, 1200});
+    const std::array inputParams{swap, debt, credit};
+    if (!input || input->calldata != execute(actionsFixture(exactIn, inputParams))) {
+        return 32;
+    }
+    word(swap, 192, 0);
+    word(swap, 224, 90);
+    word(swap, 256, 100);
+    addressWord(debt, 0, 2);
+    addressWord(credit, 0, 1);
+    const std::array<std::uint8_t, 3> exactOut{0x08, 0x0c, 0x0f};
+    const auto output = v4::swapExactOutput(target(), pool, false, number("90"),
+        number("100"), number("7"), {1000, 1200});
+    const std::array outputParams{swap, debt, credit};
+    if (!output || output->calldata != execute(actionsFixture(exactOut, outputParams))) {
+        return 33;
+    }
+    const auto position = [&](std::span<const std::uint8_t> payload) {
+        std::vector<std::uint8_t> expected(68);
+        selector(expected, {0xdd, 0x46, 0x50, 0x8f});
+        word(expected, 4, 64);
+        word(expected, 36, 1200);
+        append(expected, dynamicBytes(payload));
+        return expected;
+    };
+    std::vector<std::uint8_t> mint(416);
+    std::ranges::copy(key, mint.begin());
+    std::ranges::fill(std::span{mint}.subspan(160, 32), 0xff);
+    mint[191] = 0x88;
+    word(mint, 192, 120);
+    word(mint, 224, 10);
+    word(mint, 256, 100);
+    word(mint, 288, 200);
+    addressWord(mint, 320, 4);
+    word(mint, 352, 384);
+    std::vector<std::uint8_t> pair(64);
+    addressWord(pair, 0, 1);
+    addressWord(pair, 32, 2);
+    const std::array<std::uint8_t, 2> mintActions{0x02, 0x0d};
+    const std::array mintParams{mint, pair};
+    const auto created = v4::mint(target(), pool, -120, 120, number("10"),
+        number("100"), number("200"), address(4), {1000, 1200});
+    if (!created || created->calldata != position(actionsFixture(mintActions, mintParams))) {
+        return 34;
+    }
+    std::vector<std::uint8_t> modify(192);
+    word(modify, 0, 7);
+    word(modify, 32, 10);
+    word(modify, 64, 100);
+    word(modify, 96, 200);
+    word(modify, 128, 160);
+    std::vector<std::uint8_t> close0(32), close1(32);
+    addressWord(close0, 0, 1);
+    addressWord(close1, 0, 2);
+    const std::array<std::uint8_t, 3> increaseActions{0x00, 0x12, 0x12};
+    const std::array increaseParams{modify, close0, close1};
+    const auto increased = v4::increaseLiquidity(target(), pool, number("7"), number("10"),
+        number("100"), number("200"), {1000, 1200});
+    if (!increased || increased->calldata != position(actionsFixture(increaseActions, increaseParams))) {
+        return 35;
+    }
+    pair.resize(96);
+    addressWord(pair, 64, 4);
+    const std::array<std::uint8_t, 2> decreaseActions{0x01, 0x11};
+    const std::array decreaseParams{modify, pair};
+    const auto decreased = v4::decreaseLiquidity(target(), pool, number("7"), number("10"),
+        number("100"), number("200"), address(4), {1000, 1200});
+    if (!decreased || decreased->calldata != position(actionsFixture(decreaseActions, decreaseParams))) {
+        return 36;
+    }
+    word(modify, 32, 0);
+    word(modify, 64, 0);
+    word(modify, 96, 0);
+    const std::array collectParams{modify, pair};
+    const auto collected = v4::collectFees(target(), pool, number("7"), address(4), {1000, 1200});
+    if (!collected || collected->calldata != position(actionsFixture(decreaseActions, collectParams))) {
+        return 37;
+    }
+    const Target spender{target().chainId, address(8)};
+    const auto approval = v4::approve(target(), spender, address(1), number("100"), {1000, 1200});
+    std::vector<std::uint8_t> expected(132);
+    selector(expected, {0x87, 0x51, 0x7c, 0x45});
+    addressWord(expected, 4, 1);
+    addressWord(expected, 36, 8);
+    word(expected, 68, 100);
+    word(expected, 100, 1200);
+    if (!approval || approval->calldata != expected) {
+        return 38;
+    }
+    const auto query = v4::allowance(target(), address(4), address(1), spender.address);
+    expected.assign(100, 0);
+    selector(expected, {0x92, 0x7d, 0xa1, 0x05});
+    addressWord(expected, 4, 4);
+    addressWord(expected, 36, 1);
+    addressWord(expected, 68, 8);
+    if (!query || query->calldata != expected) {
+        return 39;
+    }
+    expected.assign(96, 0);
+    word(expected, 0, 100);
+    word(expected, 32, 1200);
+    word(expected, 64, 7);
+    const auto allowance = v4::decodeAllowance(expected);
+    if (!allowance || allowance->amount != number("100") || allowance->expiration != 1200 ||
+        allowance->nonce != 7) {
+        return 40;
+    }
+    expected[32] = 1;
+    const auto overDelta = number("170141183460469231731687303715884105728");
+    const auto unlimited = number("1461501637330902918203684832716283019655932542975");
+    auto bad = pool;
+    bad.hooks = address(8);
+    if (v4::decodeAllowance(expected) || v4::poolId(bad, hash) ||
+        v4::swapExactInput(target(), pool, true, overDelta, number("90"), {}, {1000, 1200}) ||
+        v4::swapExactInput(target(), pool, true, {}, number("90"), {}, {1000, 1200}) ||
+        v4::swapExactOutput(target(), pool, true, number("90"), number("100"), {}, {1200, 1200}) ||
+        v4::mint(target(), pool, -121, 120, number("10"), number("100"), number("200"),
+            address(4), {1000, 1200}) ||
+        v4::approve(target(), spender, address(1), unlimited, {1000, 1200}) ||
+        v4::approve(target(), spender, address(1), number("100"), {1000, 87401}) ||
+        v4::approve(target(), {number("1"), spender.address}, address(1), number("100"), {1000, 1200})) {
+        return 41;
+    }
+    return 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -430,6 +652,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "v3") {
         return v3();
+    }
+    if (mode == "v4") {
+        return v4();
     }
     return 17;
 }

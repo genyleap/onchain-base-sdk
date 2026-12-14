@@ -1288,3 +1288,21 @@ explicitly open, as do economic approval, block correlation and isolated
 reference integration. E01–E04 remaining gates unchanged. Disk 98% used,
 approximately 1.7 GiB free. Policy lock unchanged. Owned build sessions
 completed; no new active sanitizer session.
+
+
+## 2026-12-14 — E05 Uniswap V4 hookless settlement
+
+Execution Level: HIGH. Base 9de8c930396c60678bfcd937bee71de42ede4d10.
+ADR-0207 adds pinned Universal Router V4 single-pool input/output plans,
+PoolKey/PoolId, fixed settlement actions, NFT position liquidity/fee plans
+and bounded direct Permit2 allowance. Pinned compatible source gitlinks
+verified. Release 6/6, installed 6/6, ASan/UBSan 6/6 (leaks disabled),
+architecture PASS. V3 changed-surface sanitizer coverage now present.
+No new dependency, hosted CI or financial dispatch. Original baseline
+12/12, extension 0/5 accepted. All five extension phases have implementation
+increments. E05 remaining: V4 multi-hop/quotes, native/hook-specific policy,
+position reads and signed permit lifecycle; V3 deployment-compatible routing,
+position reads; economic approval, block correlation, isolated execution
+and deployment qualification. E01–E04 gates unchanged. Disk approximately
+1.7 GiB free; reuse existing builds. All owned sessions exited; policy lock
+unchanged.

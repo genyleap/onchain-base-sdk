@@ -408,7 +408,7 @@ set_target_properties(onchain_defi PROPERTIES
 target_sources(onchain_defi
     PUBLIC FILE_SET CXX_MODULES FILES src/evm/contract/defi.cppm
     PRIVATE src/evm/contract/defi.cpp)
-target_link_libraries(onchain_defi PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi
+target_link_libraries(onchain_defi PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::Crypto
     PRIVATE OnchainBaseSdk::AbiAggregate)
 target_compile_options(onchain_defi PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
@@ -1536,7 +1536,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_defi_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS exchange liquidity lending rejection v3)
+    foreach(case IN ITEMS exchange liquidity lending rejection v3 v4)
         add_test(NAME defi.${case} COMMAND onchain_defi_tests ${case})
     endforeach()
 

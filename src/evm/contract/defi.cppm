@@ -10,6 +10,7 @@ module;
 export module onchain.evm.contract.defi;
 
 import onchain.core;
+import onchain.crypto;
 import onchain.encoding.abi;
 import onchain.evm.contract;
 
@@ -145,6 +146,88 @@ struct PositionRange final {
 [[nodiscard]] auto collect(Target manager, const core::UInt256& tokenId,
     const core::Address& recipient, const core::UInt256& maximum0,
     const core::UInt256& maximum1) -> PreparedCall;
+
+}
+
+namespace uniswap_v4 {
+
+/** @brief Static-fee, hookless ERC20 pool profile. Native and hook pools rejected. */
+struct PoolKey final {
+    core::Address currency0;
+    core::Address currency1;
+    std::uint32_t fee;
+    std::int32_t tickSpacing;
+    core::Address hooks;
+};
+
+using PoolFailure = std::variant<Error, encoding::abi::Error, crypto::Error>;
+
+/** @brief Protocol pool identifier; chain and manager are not part of this hash. */
+[[nodiscard]] auto poolId(const PoolKey& pool, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, PoolFailure>;
+
+/** @brief Pinned Universal Router V4 single-pool input cap and output floor.
+ * @note SETTLE_ALL and TAKE_ALL bind currency debts/credits to the caller.
+ * Zero native value; no arbitrary actions, hooks, dispatch or approval.
+ */
+[[nodiscard]] auto swapExactInput(Target router, const PoolKey& pool, bool zeroForOne,
+    const core::UInt256& amountIn, const core::UInt256& minimumOut,
+    const core::UInt256& minimumHopPriceX36, Deadline deadline) -> PreparedCall;
+
+/** @brief Pinned reference exact-output action with full-delivery enforcement. */
+[[nodiscard]] auto swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne,
+    const core::UInt256& amountOut, const core::UInt256& maximumIn,
+    const core::UInt256& minimumHopPriceX36, Deadline deadline) -> PreparedCall;
+
+/** @brief Mint exact liquidity with explicit spending caps and owner.
+ * @note Pool is already initialized. Hookless ERC20 only; no arbitrary actions.
+ */
+[[nodiscard]] auto mint(Target manager, const PoolKey& pool,
+    std::int32_t tickLower, std::int32_t tickUpper, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1,
+    const core::Address& owner, Deadline deadline) -> PreparedCall;
+
+/** @brief Add exact liquidity to a caller-authenticated position; close both deltas
+ * to the transaction caller (fees may offset principal). */
+[[nodiscard]] auto increaseLiquidity(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1,
+    Deadline deadline) -> PreparedCall;
+
+/** @brief Collect accrued fees via zero-liquidity decrease and TAKE_PAIR.
+ * @note No arbitrary recipient sentinel, no guarantee of a nonzero payout.
+ */
+[[nodiscard]] auto collectFees(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::Address& recipient, Deadline deadline)
+    -> PreparedCall;
+
+/** @brief Decrease position with explicit minima and recipient.
+ * @note Caller independently authenticates the position's exact pool and owner.
+ */
+[[nodiscard]] auto decreaseLiquidity(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& minimum0, const core::UInt256& minimum1,
+    const core::Address& recipient, Deadline deadline) -> PreparedCall;
+
+/** @brief Passive Permit2 allowance query; deployment and chain selected by caller. */
+[[nodiscard]] auto allowance(Target permit2, const core::Address& owner,
+    const core::Address& token, const core::Address& spender) -> PreparedCall;
+
+struct Allowance final {
+    core::UInt256 amount;
+    std::uint64_t expiration;
+    std::uint64_t nonce;
+};
+
+[[nodiscard]] auto decodeAllowance(std::span<const std::uint8_t> result)
+    -> std::expected<Allowance, Failure>;
+
+/** @brief Prepare finite exact allowance, at most 24 hours, to an explicit spender.
+ * @note Requires separately authorized amount and expiry; no signature or dispatch.
+ * Unlimited sentinel rejected; token-level allowance remains independently required.
+ */
+[[nodiscard]] auto approve(Target permit2, Target spender, const core::Address& token,
+    const core::UInt256& amount, Deadline expiry) -> PreparedCall;
 
 }
 

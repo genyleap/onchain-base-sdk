@@ -1974,3 +1974,37 @@ permit partial delivery; local single exact-output profile requires zero.
   complete policy audit. Disk 98% used, approximately 1.7 GiB free.
   Explicit reference router only; SwapRouter02 and V4 are not implemented.
   E05 remains open.
+
+
+## 2026-12-14 — E05 Uniswap V4 hookless settlement (ADR-0207)
+
+Base 9de8c930396c60678bfcd937bee71de42ede4d10. Reference Universal Router
+and its actual v4-periphery gitlink, periphery core and Permit2 gitlinks
+resolved and pinned in ADR-0207. Typed hookless static-fee ERC20 PoolKey,
+PoolId provider input, single-pool swap and fixed settlement actions,
+position mint/increase/decrease/fee collection, and finite Permit2 allowance
+read/decode/approve. Independent host libnettle Keccak permutation with
+Ethereum padding and empty digest self-check verified four function
+selectors and one pool-key digest. The SDK pool hash test uses a recording
+provider and independently generated injected digest, not a real provider
+integration. Manual byte fixtures exercise exact nested action payloads,
+uint128/uint160/uint48 and signed tick encoding, explicit bounds and rejection.
+
+- Initial Release affected build compiled the implementation but failed
+  fixture string comparison (session bf8afa88-687d-495c-884f-fe253d2a18d2);
+  corrected to typed Hash256 comparison. Final build and CTest 6/6 PASS,
+  session 97229fd3-0b6b-46c3-bd03-ac51ba78501f exit 0 (0.41s).
+- Installed full prefix, ordinary consumer build 12/12 and CTest 6/6
+  (0.06s), session eaacc221-570f-49ed-b88a-2214250a1643 exit 0.
+- Clang RPC Debug ASan/UBSan affected build 15/15 and CTest 6/6 (0.74s),
+  session b203dff9-4f4c-4816-8245-759f2e871e31 exit 0. Leak detection
+  disabled; halt-on-error enabled. Covers changed V3/V4 and prior profiles.
+  Initial sanitizer launch rejected by two-session capacity; successful
+  launch after consumer completion.
+- Lexical and observed full-profile architecture and diff checks PASS.
+  No new external dependency, hosted CI, financial dispatch or deployment.
+  No full rebuild, live/isolated reference execution, deployment qualification,
+  signed permits, native/hook-specific pool support, multi-hop V4 quote/swap,
+  leak-enabled run, automatic formatting or non-Linux verification claimed.
+  Local allowance policy is at most 24h; caller must independently authorize
+  token amount, spender and expiry. E05 remains open.

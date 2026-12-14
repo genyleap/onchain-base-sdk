@@ -107,7 +107,7 @@
       "onchain.core",
       "onchain.encoding.abi"
     ],
-    "onchain.evm.contract.defi": ["onchain.core", "onchain.encoding.abi", "onchain.encoding.abi.aggregate", "onchain.evm.contract"],
+    "onchain.evm.contract.defi": ["onchain.core", "onchain.crypto", "onchain.encoding.abi", "onchain.encoding.abi.aggregate", "onchain.evm.contract"],
     "onchain.evm.contract.simple_account": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract"],
     "onchain.evm.contract.erc20": [
       "onchain.core",
@@ -402,8 +402,8 @@
       "onchain_core",
       "onchain_abi"
     ],
-    "onchain_defi": ["onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate"],
-    "onchain_defi_tests": ["onchain_defi", "onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate"],
+    "onchain_defi": ["onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate", "onchain_crypto"],
+    "onchain_defi_tests": ["onchain_defi", "onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate", "onchain_crypto"],
     "onchain_simple_account": ["onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_simple_account_tests": ["onchain_simple_account", "onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_erc20": [
@@ -770,7 +770,7 @@
     "@user_operation_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.account.operation"],
     "@base_bridge_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.base.bridge"],
     "@user_operation_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.evm.account.operation"],
-    "@defi_consumer": ["onchain.core", "onchain.evm.contract", "onchain.evm.contract.defi"],
+    "@defi_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.contract", "onchain.evm.contract.defi"],
     "@simple_account_consumer": ["onchain.core", "onchain.evm.contract", "onchain.evm.contract.simple_account"],
     "@erc20_consumer": [
       "onchain.core",
