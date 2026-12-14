@@ -1,0 +1,307 @@
+{
+  "contractName": "V4ReviewHookFixture",
+  "compiler": "solc 0.8.30+commit.73712a01",
+  "sourceSha256": "a9383413ec4ee370a21aec2a19d087c1e34c83d17b364fb5992dc9bb13e67662",
+  "optimizer": {
+    "enabled": true,
+    "runs": 200
+  },
+  "evmVersion": "cancun",
+  "abi": [
+    {
+      "inputs": [],
+      "name": "addCount",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "components": [
+            {
+              "internalType": "address",
+              "name": "currency0",
+              "type": "address"
+            },
+            {
+              "internalType": "address",
+              "name": "currency1",
+              "type": "address"
+            },
+            {
+              "internalType": "uint24",
+              "name": "fee",
+              "type": "uint24"
+            },
+            {
+              "internalType": "int24",
+              "name": "tickSpacing",
+              "type": "int24"
+            },
+            {
+              "internalType": "address",
+              "name": "hooks",
+              "type": "address"
+            }
+          ],
+          "internalType": "struct V4ReviewHookFixture.PoolKey",
+          "name": "",
+          "type": "tuple"
+        },
+        {
+          "components": [
+            {
+              "internalType": "int24",
+              "name": "tickLower",
+              "type": "int24"
+            },
+            {
+              "internalType": "int24",
+              "name": "tickUpper",
+              "type": "int24"
+            },
+            {
+              "internalType": "int256",
+              "name": "liquidityDelta",
+              "type": "int256"
+            },
+            {
+              "internalType": "bytes32",
+              "name": "salt",
+              "type": "bytes32"
+            }
+          ],
+          "internalType": "struct V4ReviewHookFixture.ModifyLiquidityParams",
+          "name": "params",
+          "type": "tuple"
+        },
+        {
+          "internalType": "bytes",
+          "name": "hookData",
+          "type": "bytes"
+        }
+      ],
+      "name": "beforeAddLiquidity",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "components": [
+            {
+              "internalType": "address",
+              "name": "currency0",
+              "type": "address"
+            },
+            {
+              "internalType": "address",
+              "name": "currency1",
+              "type": "address"
+            },
+            {
+              "internalType": "uint24",
+              "name": "fee",
+              "type": "uint24"
+            },
+            {
+              "internalType": "int24",
+              "name": "tickSpacing",
+              "type": "int24"
+            },
+            {
+              "internalType": "address",
+              "name": "hooks",
+              "type": "address"
+            }
+          ],
+          "internalType": "struct V4ReviewHookFixture.PoolKey",
+          "name": "",
+          "type": "tuple"
+        },
+        {
+          "components": [
+            {
+              "internalType": "int24",
+              "name": "tickLower",
+              "type": "int24"
+            },
+            {
+              "internalType": "int24",
+              "name": "tickUpper",
+              "type": "int24"
+            },
+            {
+              "internalType": "int256",
+              "name": "liquidityDelta",
+              "type": "int256"
+            },
+            {
+              "internalType": "bytes32",
+              "name": "salt",
+              "type": "bytes32"
+            }
+          ],
+          "internalType": "struct V4ReviewHookFixture.ModifyLiquidityParams",
+          "name": "params",
+          "type": "tuple"
+        },
+        {
+          "internalType": "bytes",
+          "name": "hookData",
+          "type": "bytes"
+        }
+      ],
+      "name": "beforeRemoveLiquidity",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        },
+        {
+          "components": [
+            {
+              "internalType": "address",
+              "name": "currency0",
+              "type": "address"
+            },
+            {
+              "internalType": "address",
+              "name": "currency1",
+              "type": "address"
+            },
+            {
+              "internalType": "uint24",
+              "name": "fee",
+              "type": "uint24"
+            },
+            {
+              "internalType": "int24",
+              "name": "tickSpacing",
+              "type": "int24"
+            },
+            {
+              "internalType": "address",
+              "name": "hooks",
+              "type": "address"
+            }
+          ],
+          "internalType": "struct V4ReviewHookFixture.PoolKey",
+          "name": "",
+          "type": "tuple"
+        },
+        {
+          "components": [
+            {
+              "internalType": "bool",
+              "name": "zeroForOne",
+              "type": "bool"
+            },
+            {
+              "internalType": "int256",
+              "name": "amountSpecified",
+              "type": "int256"
+            },
+            {
+              "internalType": "uint160",
+              "name": "sqrtPriceLimitX96",
+              "type": "uint160"
+            }
+          ],
+          "internalType": "struct V4ReviewHookFixture.SwapParams",
+          "name": "",
+          "type": "tuple"
+        },
+        {
+          "internalType": "bytes",
+          "name": "hookData",
+          "type": "bytes"
+        }
+      ],
+      "name": "beforeSwap",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        },
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint24",
+          "name": "",
+          "type": "uint24"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "removeCount",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "swapCount",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "deployedBytecode": "0x608060405234801561000f575f5ffd5b5060043610610060575f3560e01c806321d0ee7014610064578063259982e5146100955780632eff0d9e146100a8578063575e24b4146100be5780636cefce6e146100fc57806376ad649714610105575b5f5ffd5b610077610072366004610294565b61010e565b6040516001600160e01b031990911681526020015b60405180910390f35b6100776100a3366004610294565b61016c565b6100b05f5481565b60405190815260200161008c565b6100d16100cc366004610313565b6101c9565b604080516001600160e01b03199094168452602084019290925262ffffff169082015260600161008c565b6100b060015481565b6100b060025481565b5f3373498581ff718922c3f8e6a244956af099b2652b2b148015610130575081155b801561014057505f846040013513155b610148575f5ffd5b60025f815461015690610375565b9091555063021d0ee760e41b9695505050505050565b5f3373498581ff718922c3f8e6a244956af099b2652b2b14801561018e575081155b801561019d57505f8460400135135b6101a5575f5ffd5b60015f81546101b390610375565b9091555063259982e560e01b9695505050505050565b5f80803373498581ff718922c3f8e6a244956af099b2652b2b1480156101ed575083155b6101f5575f5ffd5b5f5f815461020290610375565b909155506315d7892d60e21b985f985088975095505050505050565b80356001600160a01b0381168114610234575f5ffd5b919050565b5f60a08284031215610249575f5ffd5b50919050565b5f5f83601f84011261025f575f5ffd5b50813567ffffffffffffffff811115610276575f5ffd5b60208301915083602082850101111561028d575f5ffd5b9250929050565b5f5f5f5f5f8587036101608112156102aa575f5ffd5b6102b38761021e565b95506102c28860208901610239565b9450608060bf19820112156102d5575f5ffd5b5060c08601925061014086013567ffffffffffffffff8111156102f6575f5ffd5b6103028882890161024f565b969995985093965092949392505050565b5f5f5f5f5f858703610140811215610329575f5ffd5b6103328761021e565b95506103418860208901610239565b9450606060bf1982011215610354575f5ffd5b5060c08601925061012086013567ffffffffffffffff8111156102f6575f5ffd5b5f6001820161039257634e487b7160e01b5f52601160045260245ffd5b506001019056fea164736f6c634300081e000a",
+  "runtimeSha256": "cf4896fe55c4f95879e2891822ee01cee3d694469fc4e2231a4f5a1a28911e43"
+}

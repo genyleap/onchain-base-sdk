@@ -1637,3 +1637,19 @@ only, not current deployed mutation qualification. Remaining E05
 gates: native funding, hooks, delegated transfer, complete independent
 economic obligations/gas/trace and deployment provenance. Baseline
 12/12, extensions 0/5 accepted. E01–E04 unchanged.
+
+## 2026-12-14 — E05 independent native and static-hook qualification
+
+Execution Level: HIGH. Base 99cc763992edd517ccb49b892ffc8c45dba4c24f.
+Pinned V4 runtime read identities match; isolated native single-pool
+mint/increase/exact input/output/decrease/collect with actual gas-
+adjusted wei and refund reconciliation PASS. Independently compiled
+static hook fixture with actual HookSwapReview/HookLiquidityReview
+execution, callback counters, owner/position and gross balance checks
+PASS. Both sessions exited 0. No production code change or new SDK
+dependency, public writes, hosted CI, new sanitizer/full policy audit.
+Remaining E05: qualified delegated transfer, native multihop/shared
+funding domain, dynamic-fee/multihop/deployed hook qualification,
+independent economic obligation/trace and deployment provenance;
+historical Aave reference not current deployed mutation proof.
+Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.

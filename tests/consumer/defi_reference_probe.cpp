@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <array>
+#include <limits>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +13,7 @@
 #include <vector>
 
 import onchain.core;
+import onchain.crypto;
 import onchain.base.execution_review;
 import onchain.evm.contract;
 import onchain.evm.contract.defi;
@@ -130,12 +133,118 @@ auto effects(int argc, char** argv) -> int
     return 0;
 }
 
+// Test-only oracle: verify the exact canonical pool preimage before returning
+// the independently computed hash. Not a general cryptographic provider.
+class PoolFixtureHash final : public onchain::crypto::KeccakProvider {
+public:
+    PoolFixtureHash(std::span<const std::uint8_t> key, core::Hash256 digest)
+        : m_key{key.begin(), key.end()}, m_digest{digest}
+    {
+    }
+
+    auto digest(std::span<const std::byte> key) const
+        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    {
+        if (!std::ranges::equal(key, std::as_bytes(std::span{m_key}))) {
+            return std::unexpected{onchain::crypto::Error::InvalidInput};
+        }
+        return m_digest;
+    }
+
+private:
+    std::vector<std::uint8_t> m_key;
+    core::Hash256 m_digest;
+};
+
+auto integer64(std::string_view text) -> std::optional<std::uint64_t>
+{
+    std::uint64_t value{};
+    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size()) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+auto hookReview(int argc, char** argv, std::string_view mode) -> int
+{
+    if (argc != 18) {
+        return 2;
+    }
+    const auto destination = target(argv[2], true);
+    const auto manager = target(argv[3], true);
+    const v4::PoolKey pool{address(argv[4]), address(argv[5]), 500, 10, address(argv[7])};
+    const auto owner = address(argv[6]);
+    const auto id = core::Hash256::fromHex(argv[8]).value();
+    const auto code = core::Hash256::fromHex(argv[9]).value();
+    const auto block = core::Hash256::fromHex(argv[10]).value();
+    const auto height = integer64(argv[11]);
+    const auto now = integer64(argv[12]);
+    const auto slotWire = bytes(argv[13]);
+    const auto key = bytes(argv[14]);
+    const auto positionWire = bytes(argv[15]);
+    if (!height || !now || *now > std::numeric_limits<std::uint64_t>::max() - 60 || !slotWire ||
+        !key || key->size() != 160 || !positionWire) {
+        return 2;
+    }
+    const auto slot = v4::decodeSlot0(*slotWire);
+    if (!slot) {
+        return 3;
+    }
+    const PoolFixtureHash provider{*key, id};
+    if (mode == "hook-swap") {
+        const v4::HookSwapTerms terms{destination, manager, pool, owner, code, true,
+            v3::Direction::ExactInput, number("10"), number("1"), number("1"), 500, *now+60};
+        const v4::HookObservation observation{destination, manager, id, code, block,
+            *height, *now, *slot};
+        const auto review = v4::HookSwapReview::capture(terms, observation, *now, provider);
+        if (!review || review->prepare(observation, *now, v4::HookDecision::Reject)) {
+            return 4;
+        }
+        const auto prepared = review->prepare(observation, *now, v4::HookDecision::Approve);
+        return prepared ? emit(*prepared) : 5;
+    }
+    const bool mint = mode == "hook-mint";
+    const bool increase = mode == "hook-increase";
+    const bool decrease = mode == "hook-decrease";
+    if (!mint && !increase && !decrease && mode != "hook-collect") {
+        return 2;
+    }
+    const auto action = mint ? v4::HookLiquidityAction::Mint :
+        increase ? v4::HookLiquidityAction::Increase :
+        decrease ? v4::HookLiquidityAction::Decrease : v4::HookLiquidityAction::Collect;
+    const auto tokenId = number(argv[17]);
+    std::optional<v4::HookPositionState> state;
+    if (!mint) {
+        const auto info = v4::decodePositionInfo(*positionWire, provider);
+        if (!info) {
+            return 6;
+        }
+        state = v4::HookPositionState{tokenId, owner, *info, number(argv[16])};
+    }
+    const auto limit = number(mint ? "100" : increase ? "20" : decrease ? "1" : "0");
+    const v4::HookLiquidityTerms terms{destination, manager, pool, owner, code, action,
+        mint ? std::nullopt : std::optional{tokenId}, -10, 10,
+        number(mint ? "100000" : increase || decrease ? "10000" : "0"), limit, limit, *now+60};
+    const v4::HookLiquidityObservation observed{destination, manager, id, code,
+        block, *height, *now, *slot, state};
+    const auto review = v4::HookLiquidityReview::capture(terms, observed, *now, provider);
+    if (!review || review->prepare(observed, *now, v4::HookDecision::Reject)) {
+        return 7;
+    }
+    const auto prepared = review->prepare(observed, *now, v4::HookDecision::Approve);
+    return prepared && prepared->requiredSender == owner ? emit(prepared->call) : 8;
+}
+
 auto run(int argc, char** argv) -> int
 {
     if (argc < 3) {
         return 2;
     }
     const std::string_view mode{argv[1]};
+    if (mode.starts_with("hook-")) {
+        return hookReview(argc, argv, mode);
+    }
     if (mode == "effects") {
         return effects(argc, argv);
     }
@@ -270,6 +379,41 @@ auto run(int argc, char** argv) -> int
             }
         }
         return 4;
+    }
+    if ((mode == "native-mint" || mode == "native-increase" ||
+            mode == "native-swap-in" || mode == "native-swap-out") && argc == 7) {
+        const v4::PoolKey pool{zero, address(argv[4]), 500, 10, zero};
+        const auto localTarget = target(argv[2], true);
+        const auto owner = address(argv[5]);
+        std::uint64_t now{};
+        const std::string_view stamp{argv[6]};
+        const auto parsed = std::from_chars(stamp.data(), stamp.data() + stamp.size(), now);
+        if (parsed.ec != std::errc{} || parsed.ptr != stamp.data() + stamp.size() ||
+            now >= (std::uint64_t{1} << 48u) - 600 || address(argv[3]) != zero) {
+            return 2;
+        }
+        const defi::Deadline deadline{now, now + 600};
+        constexpr auto refund = v4::NativeRefund::EntireContractBalanceToCaller;
+        const auto prepared = [&]() -> std::expected<v4::NativeCall, defi::Failure> {
+            if (mode == "native-mint") {
+                return v4::mintNative(localTarget, pool, -10, 10, number("100000"),
+                    number("100"), number("100"), owner, deadline, refund);
+            }
+            if (mode == "native-increase") {
+                return v4::increaseNativeLiquidity(localTarget, pool, number("1"),
+                    number("10000"), number("20"), number("20"), deadline, refund);
+            }
+            const bool exactOutput = mode == "native-swap-out";
+            return v4::swapNativeInput(localTarget, pool,
+                exactOutput ? v3::Direction::ExactOutput : v3::Direction::ExactInput,
+                number(exactOutput ? "5" : "10"), number(exactOutput ? "20" : "1"),
+                number("1"), deadline, refund);
+        }();
+        if (!prepared) {
+            return 1;
+        }
+        std::println("{}", prepared->value.toDecimal());
+        return emit(prepared->call);
     }
     if ((mode == "v4-mint" || mode == "v4-increase" || mode == "v4-decrease" ||
             mode == "v4-collect" || mode == "v4-swap") && argc == 7) {

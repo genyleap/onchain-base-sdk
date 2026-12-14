@@ -94,9 +94,49 @@ python3 tests/consumer/aave_reference_lifecycle.py --isolated \
   build/p11-full-consumer-ordinary/onchain_defi_reference_probe
 ```
 
+### V4 native funding and reviewed static hooks
+
+Five runtime identities (Permit2, PoolManager, PositionManager, Universal
+Router and StateView) match the previously observed pinned Keccak hashes
+at the provider-reported finalized block 70455432. Separate isolated
+runs use fresh synthetic storage and balances. Native single-pool mint,
+increase, exact input/output swap, decrease and collect all pass.
+Every payable operation requires an empty target funding balance before
+and after, compares the SDK msg.value with the expected cap and measures
+actual native debit net of receipt gas against PoolManager balance.
+The tested refund is exclusively the synthetic fixture's excess value;
+no third-party balance is involved or authorized. This is not a generic
+shared-router funding-domain proof or a native multihop execution test.
+
+The static Hook fixture is independently compiled with existing solc
+0.8.30+commit.73712a01, optimizer 200, Cancun, metadata hash disabled.
+Source/runtime SHA-256 checked; runtime is installed at exact permission
+addresses solely in the network-disabled synthetic EVM. It counts
+beforeSwap, beforeAddLiquidity and beforeRemoveLiquidity, requires
+manager caller and empty hookData, and returns no delta or fee override.
+BeforeSwap-only pool is seeded with independent reference calldata.
+Actual SDK HookSwapReview and HookLiquidityReview use same-block slot,
+code and position observations, including owner, decoded packed position
+and uint128 liquidity. A test-only provider verifies the exact canonical
+pool preimage and returns the independent Keccak digest (not a general
+crypto provider). Static exact-input swap and all four reviewed liquidity
+operations execute successfully; callback counters and position/asset
+changes match. Neither arbitrary deployed hook behavior nor dynamic-fee,
+reviewed multi-hop, or returned-delta behavior is qualified by this run.
+
+Run separately without repeating previous suites:
+
+```sh
+python3 tests/consumer/v4_native_reference_lifecycle.py --isolated \
+  build/p11-full-consumer-ordinary/onchain_defi_reference_probe
+python3 tests/consumer/v4_hook_reference_lifecycle.py --isolated \
+  build/p11-full-consumer-ordinary/onchain_defi_reference_probe
+```
+
 Not established: independent consensus/state proof or second provider,
-source-to-runtime-bytecode reproducibility, deployed hook behavior and
-native funding-domain qualification, qualified delegated Permit2
+source-to-runtime-bytecode reproducibility, deployed hook behavior,
+dynamic-fee/reviewed multi-hop hook execution and native multi-hop or
+shared funding-domain qualification, qualified delegated Permit2
 execution, complete independent economic obligation/trace/fee
 qualification, independent security review and full platform/release
 gates. The independently deployed historical Aave reference is not a

@@ -2592,3 +2592,46 @@ sanitizer run, current deployed Aave mutation or independent
 source-to-runtime rebuild proof. Zero-rate synthetic lifecycle is
 not a production interest/valuation model. Remaining acceptance
 gates retained in E05_EXIT_REVIEW.md and ROADMAP.md.
+
+## 2026-12-14 — E05 independent V4 native and static-hook lifecycles
+
+Candidate 99cc763992edd517ccb49b892ffc8c45dba4c24f. Test-only installed
+C++26 adapter extension and separate opt-in isolated runners. Reuse
+previously observed pinned five runtime Keccak identities; public
+read-only finalized block 0x4331088, hash
+0xeb94a49426eb45880a5703658192c1f1a6e3176c7790bd5e42af7b6cead48fdc.
+Provider header recheck and exact code hash checks PASS in both runs.
+No authenticated fork or source-to-runtime proof.
+- Installed adapter build 4/4 (b7858378-a5d4-41c2-8996-a04c2d4c4837
+  exit 0). Native run 8f37c656-a20d-46ff-97ce-0525b8826a52 exit 0,
+  32.937s. Two native mints: each msg.value 100, actual debit 50,
+  refund 50, ERC20 debit 50. Position 1 liquidity 100000. Increase:
+  value 20, debit 5, refund 15, ERC20 debit 5, liquidity 110000.
+  Exact input: value/debit 10, ERC20 credit 8. Exact output: cap/value
+  20, debit 7, refund 13, ERC20 credit 5. Decrease: native credit 6,
+  token credit 4, liquidity 100000. Collect PASS. All native debits/
+  credits exclude actual receipt gas and reconcile PoolManager
+  balance; funding target balances zero before and after.
+- Test-only V4ReviewHookFixture compiled with existing solc
+  0.8.30+commit.73712a01, optimizer 200, Cancun, no metadata hash;
+  934-byte runtime SHA-256
+  cf4896fe55c4f95879e2891822ee01cee3d694469fc4e2231a4f5a1a28911e43.
+  Source/runtime integrity checked. Exact static beforeSwap and
+  beforeAdd/beforeRemove-only permission addresses, no fee override
+  or returned delta. Updated installed adapter build 4/4
+  (5ba00bde-50e8-4996-9604-98d9c46c00e2 exit 0). Static-hook run
+  ad551b59-e30d-4256-94a3-360f3879dbf1 exit 0, 51.523s.
+  Actual HookSwapReview swap (gas 174094): debit 10 credit 8,
+  beforeSwap count 1. HookLiquidityReview mint (427961 gas),
+  increase (181964), decrease (164042), collect (89005) PASS;
+  observed liquidity 100000→110000→100000, add count 2,
+  remove count 2, swap count 0 on liquidity hook. Position owner
+  and packed pool info checked. Test-only hash provider compares
+  exact canonical preimage to independently hashed pool key.
+- Lexical module boundary and diff checks PASS. Both isolated
+  containers stopped and all owned sessions exited. No public
+  writes, user funds, new runtime dependency, production code change
+  or hosted CI. No new sanitizer/full policy audit. Native multihop,
+  dynamic-fee/multihop/deployed hook behavior, shared funding domain
+  and full security/obligation/provenance gates are not established.
+  E05 acceptance remains open.
