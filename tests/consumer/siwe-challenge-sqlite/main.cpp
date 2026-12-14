@@ -1,6 +1,7 @@
 #include <sqlite3.h>
 
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +9,8 @@
 #include <cstdlib>
 #include <expected>
 #include <memory>
+#include <optional>
+#include <system_error>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -102,6 +105,205 @@ private:
     std::string_view m_mode;
 };
 
+/** @brief Read typed fields from the disposable fixture without retaining SQLite views. */
+auto columnText(sqlite3_stmt* statement, int column) -> std::string_view
+{
+    require(sqlite3_column_type(statement, column) == SQLITE_TEXT);
+    const auto* value = sqlite3_column_text(statement, column);
+    const auto count = sqlite3_column_bytes(statement, column);
+    require(value != nullptr && count >= 0 && count <= 256);
+    return {reinterpret_cast<const char*>(value), static_cast<std::size_t>(count)};
+}
+
+auto columnTime(sqlite3_stmt* statement, int column) -> time::sys_seconds
+{
+    require(sqlite3_column_type(statement, column) == SQLITE_INTEGER);
+    return time::sys_seconds{time::seconds{sqlite3_column_int64(statement, column)}};
+}
+
+auto loadSession(sqlite3* db, const account::SessionLookup& lookup, time::sys_seconds now)
+    -> std::optional<account::SessionState>
+{
+    const auto query = prepare(db, R"(
+        SELECT s.block_number,s.block_hash,s.block_time,s.checked_at,s.expires_at,
+               s.finality,r.revoked_at
+        FROM established_session s
+        LEFT JOIN revoked_session r ON r.relying_party=s.relying_party AND r.id=s.id
+        WHERE s.relying_party=?1 AND s.id=?2 AND s.account=?3 AND s.chain_id=?4
+    )");
+    bind(query.get(), 1, lookup.relyingParty.toHex());
+    bind(query.get(), 2, lookup.id.toHex());
+    bind(query.get(), 3, lookup.account.toHex());
+    bind(query.get(), 4, lookup.chainId.toDecimal());
+    const auto step = sqlite3_step(query.get());
+    if (step == SQLITE_DONE) {
+        return std::nullopt;
+    }
+    require(step == SQLITE_ROW);
+    const auto numberText = columnText(query.get(), 0);
+    std::uint64_t number{};
+    const auto [end, error] =
+        std::from_chars(numberText.data(), numberText.data() + numberText.size(), number);
+    require(error == std::errc{} && end == numberText.data() + numberText.size());
+    const auto blockHash = core::Hash256::fromHex(columnText(query.get(), 1));
+    require(blockHash.has_value());
+    const auto blockTime = columnTime(query.get(), 2);
+    const auto checkedAt = columnTime(query.get(), 3);
+    const auto expiresAt = columnTime(query.get(), 4);
+    const auto statusText = columnText(query.get(), 5);
+    require(statusText == "unsafe");
+    const auto revokedAt = sqlite3_column_type(query.get(), 6) == SQLITE_NULL
+                               ? std::optional<time::sys_seconds>{}
+                               : std::optional{columnTime(query.get(), 6)};
+    require(sqlite3_step(query.get()) == SQLITE_DONE);
+    return account::SessionState{
+        {lookup.relyingParty,
+         {lookup.id, expiresAt},
+         {lookup.account,
+          {lookup.chainId, number, *blockHash},
+          blockTime,
+          checkedAt,
+          finality::Status::Unsafe}},
+        now,
+        revokedAt};
+}
+
+class Lifecycle final : public account::SessionLifecycleStore {
+public:
+    Lifecycle(const char* path, std::string_view mode) : m_path{path}, m_mode{mode}
+    {
+    }
+
+    auto read(const account::SessionLookup& lookup) noexcept
+        -> std::expected<std::optional<account::SessionState>, account::SessionReadError> override
+    {
+        try {
+            const auto db = open(m_path);
+            const auto now = clock();
+            return loadSession(db.get(), lookup, now);
+        } catch (...) {
+            return std::unexpected{account::SessionReadError::Unavailable};
+        }
+    }
+
+    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept
+        -> account::RevocationOutcome override
+    {
+        using enum account::RevocationOutcome;
+        bool commitAttempted{};
+        try {
+            const auto db = open(m_path);
+            execute(db.get(), "BEGIN IMMEDIATE");
+            const auto now = clock();
+            if (now < lookup.checkedAt) {
+                return Unavailable;
+            }
+            const auto state = loadSession(db.get(), lookup, now);
+            if (!state) {
+                return MissingOrMismatch;
+            }
+            if (now < state->record.account.checkedAt) {
+                return Unavailable;
+            }
+            if (state->revokedAt) {
+                return AlreadyRevoked;
+            }
+            const auto insert = prepare(
+                db.get(),
+                "INSERT INTO revoked_session(relying_party,id,revoked_at) VALUES(?1,?2,?3)");
+            bind(insert.get(), 1, lookup.relyingParty.toHex());
+            bind(insert.get(), 2, lookup.id.toHex());
+            bind(insert.get(), 3, now);
+            require(sqlite3_step(insert.get()) == SQLITE_DONE && sqlite3_changes(db.get()) == 1);
+            if (m_mode == "revoke-before-commit") {
+                std::_Exit(71);
+            }
+            commitAttempted = true;
+            execute(db.get(), "COMMIT");
+            if (m_mode == "revoke-after-commit") {
+                std::_Exit(72);
+            }
+            return m_mode == "revoke-lost-ack" ? Indeterminate : Revoked;
+        } catch (...) {
+            return commitAttempted ? Indeterminate : Unavailable;
+        }
+    }
+
+private:
+    auto clock() const -> time::sys_seconds
+    {
+        return policy().now +
+               (m_mode == "inspect-expired" || m_mode == "revoke-expired"     ? time::seconds{180}
+                : m_mode == "inspect-rollback" || m_mode == "revoke-rollback" ? time::seconds{-1}
+                                                                              : time::seconds{1});
+    }
+
+    const char* m_path;
+    std::string_view m_mode;
+};
+
+int lifecycle(const char* path, std::string_view mode)
+{
+    if (mode == "revoke-race" && std::getchar() != 'g') {
+        return 90;
+    }
+    const auto current = policy();
+    account::SessionLookup lookup{
+        expectedScope.relyingParty, hash(4), current.account, current.chainId, current.now};
+    if (mode.ends_with("-wrong-party")) {
+        lookup.relyingParty = hash(9);
+    } else if (mode.ends_with("-wrong-id")) {
+        lookup.id = hash(9);
+    } else if (mode.ends_with("-wrong-wallet")) {
+        lookup.account =
+            core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    } else if (mode.ends_with("-wrong-chain")) {
+        lookup.chainId = core::UInt256::fromDecimal("8453").value();
+    }
+    const auto exit = [](account::SessionLifecycleError error) {
+        using enum account::SessionLifecycleError;
+        switch (error) {
+        case MissingOrMismatch:
+            return 11;
+        case Expired:
+            return 12;
+        case Unavailable:
+            return 13;
+        case Indeterminate:
+            return 14;
+        case Revoked:
+            return 17;
+        case AlreadyRevoked:
+            return 18;
+        case InvalidRecord:
+            return 19;
+        case InvalidIdentity:
+            return 20;
+        }
+        return 99;
+    };
+    Lifecycle store{path, mode};
+    if (mode.starts_with("revoke-")) {
+        const auto result = account::revokeSession(lookup, store);
+        return result ? 0 : exit(result.error());
+    }
+    const auto result = account::inspectSession(lookup, store);
+    if (!result) {
+        return exit(result.error());
+    }
+    const auto& record = result->record;
+    return record.relyingParty == lookup.relyingParty && record.intent.id == lookup.id &&
+                   record.intent.expiresAt == current.now + time::minutes{3} &&
+                   record.account.account == lookup.account &&
+                   record.account.block == finality::BlockPosition{lookup.chainId, 42, hash(1)} &&
+                   record.account.blockTime == current.now - time::seconds{10} &&
+                   record.account.checkedAt == current.now &&
+                   record.account.finality == finality::Status::Unsafe &&
+                   result->observedAt == current.now + time::seconds{1} && !result->revokedAt
+               ? 0
+               : 98;
+}
+
 int challengeExit(const std::expected<void, challenge::Failure>& result)
 {
     if (result) {
@@ -129,6 +331,9 @@ int challengeExit(const std::expected<void, challenge::Failure>& result)
 
 int run(const char* path, std::string_view mode)
 {
+    if (mode.starts_with("inspect-") || mode.starts_with("revoke-")) {
+        return lifecycle(path, mode);
+    }
     const bool session = mode.starts_with("session-");
     const bool checked = session || mode.starts_with("checked-");
     if (checked) {

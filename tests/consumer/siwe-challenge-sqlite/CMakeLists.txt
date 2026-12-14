@@ -37,3 +37,10 @@ foreach(case IN ITEMS restart concurrent before-commit after-commit lost-ack bin
             "$<TARGET_FILE:siwe_challenge_sqlite_consumer>" "${case}")
     set_tests_properties(installed.identity.siwe.session.sqlite.${case} PROPERTIES TIMEOUT 40)
 endforeach()
+
+foreach(case IN ITEMS binding expiry before-commit after-commit lost-ack concurrent unavailable malformed)
+    add_test(NAME installed.identity.siwe.session.lifecycle.${case}
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/lifecycle.py"
+            "$<TARGET_FILE:siwe_challenge_sqlite_consumer>" "${case}")
+    set_tests_properties(installed.identity.siwe.session.lifecycle.${case} PROPERTIES TIMEOUT 40)
+endforeach()

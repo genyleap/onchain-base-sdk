@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 import onchain.core;
@@ -110,8 +111,175 @@ private:
     account::Observation m_observation;
 };
 
+class LifecycleProbe final : public account::SessionLifecycleStore {
+public:
+    explicit LifecycleProbe(account::SessionState initial) : state{initial}
+    {
+    }
+
+    auto read(const account::SessionLookup& lookup) noexcept
+        -> std::expected<std::optional<account::SessionState>, account::SessionReadError> override
+    {
+        ++reads;
+        matched = lookup.relyingParty == expectedScope.relyingParty && lookup.id == hash(4) &&
+                  lookup.account == policy().account && lookup.chainId == policy().chainId &&
+                  lookup.checkedAt == policy().now;
+        return state;
+    }
+
+    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept
+        -> account::RevocationOutcome override
+    {
+        ++revocations;
+        matched = lookup.relyingParty == expectedScope.relyingParty && lookup.id == hash(4) &&
+                  lookup.account == policy().account && lookup.chainId == policy().chainId &&
+                  lookup.checkedAt == policy().now;
+        return outcome;
+    }
+
+    std::expected<std::optional<account::SessionState>, account::SessionReadError> state;
+    account::RevocationOutcome outcome{account::RevocationOutcome::Revoked};
+    unsigned reads{};
+    unsigned revocations{};
+    bool matched{};
+};
+
+int lifecycle()
+{
+    using account::RevocationOutcome;
+    using account::SessionLifecycleError;
+    const auto current = policy();
+    const account::SessionLookup lookup{
+        expectedScope.relyingParty, hash(4), current.account, current.chainId, current.now};
+    const account::SessionState initial{
+        {lookup.relyingParty,
+         {lookup.id, current.now + time::minutes{3}},
+         {lookup.account,
+          {lookup.chainId, 42, hash(1)},
+          current.now - time::seconds{10},
+          current.now - time::seconds{5},
+          finality::Status::Unsafe}},
+        current.now,
+        std::nullopt};
+    LifecycleProbe store{initial};
+    const auto rejects = [](const auto& result, SessionLifecycleError error) {
+        return !result && result.error() == error;
+    };
+    auto invalid = lookup;
+    invalid.id = hash(0);
+    if (!rejects(account::inspectSession(invalid, store), SessionLifecycleError::InvalidIdentity) ||
+        !rejects(account::revokeSession(invalid, store), SessionLifecycleError::InvalidIdentity) ||
+        store.reads != 0 || store.revocations != 0) {
+        return 60;
+    }
+    invalid = lookup;
+    invalid.chainId = core::UInt256::fromDecimal("1").value();
+    if (!rejects(account::inspectSession(invalid, store), SessionLifecycleError::InvalidIdentity) ||
+        store.reads != 0) {
+        return 61;
+    }
+    const auto active = account::inspectSession(lookup, store);
+    if (!active || active->record.intent.id != lookup.id || active->observedAt != current.now ||
+        store.reads != 1 || !store.matched) {
+        return 62;
+    }
+    store.state = std::nullopt;
+    if (!rejects(
+            account::inspectSession(lookup, store), SessionLifecycleError::MissingOrMismatch)) {
+        return 63;
+    }
+    store.state = std::unexpected{account::SessionReadError::Unavailable};
+    if (!rejects(account::inspectSession(lookup, store), SessionLifecycleError::Unavailable)) {
+        return 64;
+    }
+    store.state = std::unexpected{account::SessionReadError::InvalidRecord};
+    if (!rejects(account::inspectSession(lookup, store), SessionLifecycleError::InvalidRecord)) {
+        return 65;
+    }
+    for (int mutation{}; mutation < 11; ++mutation) {
+        auto state = initial;
+        auto expected = SessionLifecycleError::InvalidRecord;
+        switch (mutation) {
+        case 0:
+            state.record.relyingParty = hash(9);
+            expected = SessionLifecycleError::MissingOrMismatch;
+            break;
+        case 1:
+            state.record.intent.id = hash(9);
+            expected = SessionLifecycleError::MissingOrMismatch;
+            break;
+        case 2:
+            state.record.account.account = core::Address{core::Address::Bytes{}};
+            expected = SessionLifecycleError::MissingOrMismatch;
+            break;
+        case 3:
+            state.record.account.block.chainId = core::UInt256::fromDecimal("8453").value();
+            expected = SessionLifecycleError::MissingOrMismatch;
+            break;
+        case 4:
+            state.record.account.block.hash = hash(0);
+            break;
+        case 5:
+            state.record.account.finality = finality::Status::Unknown;
+            break;
+        case 6:
+            state.record.account.blockTime = current.now + time::seconds{1};
+            break;
+        case 7:
+            state.record.intent.expiresAt = state.record.account.checkedAt;
+            break;
+        case 8:
+            state.observedAt -= time::seconds{1};
+            break;
+        case 9:
+            state.revokedAt = state.observedAt + time::seconds{1};
+            break;
+        case 10:
+            state.revokedAt = state.record.account.checkedAt - time::seconds{1};
+            break;
+        }
+        store.state = state;
+        if (!rejects(account::inspectSession(lookup, store), expected)) {
+            return 66;
+        }
+    }
+    auto state = initial;
+    state.observedAt = state.record.intent.expiresAt;
+    store.state = state;
+    if (!rejects(account::inspectSession(lookup, store), SessionLifecycleError::Expired)) {
+        return 67;
+    }
+    state.revokedAt = current.now;
+    store.state = state;
+    if (!rejects(account::inspectSession(lookup, store), SessionLifecycleError::Revoked)) {
+        return 68;
+    }
+    const auto reads = store.reads;
+    if (!account::revokeSession(lookup, store) || store.revocations != 1 || !store.matched) {
+        return 69;
+    }
+    for (const auto [outcome, error] : std::array{
+             std::pair{RevocationOutcome::AlreadyRevoked, SessionLifecycleError::AlreadyRevoked},
+             std::pair{
+                 RevocationOutcome::MissingOrMismatch, SessionLifecycleError::MissingOrMismatch},
+             std::pair{RevocationOutcome::Unavailable, SessionLifecycleError::Unavailable},
+             std::pair{RevocationOutcome::Indeterminate, SessionLifecycleError::Indeterminate},
+             std::pair{static_cast<RevocationOutcome>(99), SessionLifecycleError::Indeterminate}}) {
+        store.outcome = outcome;
+        const auto before = store.revocations;
+        if (!rejects(account::revokeSession(lookup, store), error) ||
+            store.revocations != before + 1 || store.reads != reads || !store.matched) {
+            return 70;
+        }
+    }
+    return 0;
+}
+
 int run(std::string_view scenario)
 {
+    if (scenario == "session-lifecycle") {
+        return lifecycle();
+    }
     const auto signature =
         crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {

@@ -254,4 +254,84 @@ auto establishSessionExtended(
         });
 }
 
+namespace {
+
+bool validLookup(const SessionLookup& lookup) noexcept
+{
+    constexpr core::Hash256 zero{core::Hash256::Bytes{}};
+    return lookup.relyingParty != zero && lookup.id != zero &&
+           lookup.account != core::Address{core::Address::Bytes{}} &&
+           (lookup.chainId == *core::UInt256::fromQuantity("0x2105") ||
+            lookup.chainId == *core::UInt256::fromQuantity("0x14a34"));
+}
+
+bool validFinality(base::finality::Status status) noexcept
+{
+    using base::finality::Status;
+    return status == Status::Unsafe || status == Status::Safe || status == Status::Finalized;
+}
+
+}
+
+auto inspectSession(const SessionLookup& lookup, SessionLifecycleStore& store)
+    -> std::expected<SessionState, SessionLifecycleError>
+{
+    using enum SessionLifecycleError;
+    if (!validLookup(lookup)) {
+        return std::unexpected{InvalidIdentity};
+    }
+    const auto state = store.read(lookup);
+    if (!state) {
+        return std::unexpected{
+            state.error() == SessionReadError::InvalidRecord ? InvalidRecord : Unavailable};
+    }
+    if (!*state) {
+        return std::unexpected{MissingOrMismatch};
+    }
+    const auto& snapshot = **state;
+    const auto& record = snapshot.record;
+    const auto& account = record.account;
+    if (record.relyingParty != lookup.relyingParty || record.intent.id != lookup.id ||
+        account.account != lookup.account || account.block.chainId != lookup.chainId) {
+        return std::unexpected{MissingOrMismatch};
+    }
+    constexpr core::Hash256 zero{core::Hash256::Bytes{}};
+    if (account.block.hash == zero || !validFinality(account.finality) ||
+        account.blockTime > account.checkedAt || account.checkedAt >= record.intent.expiresAt ||
+        account.checkedAt > lookup.checkedAt || snapshot.observedAt < lookup.checkedAt ||
+        (snapshot.revokedAt &&
+         (*snapshot.revokedAt < account.checkedAt || *snapshot.revokedAt > snapshot.observedAt))) {
+        return std::unexpected{InvalidRecord};
+    }
+    if (snapshot.revokedAt) {
+        return std::unexpected{Revoked};
+    }
+    if (snapshot.observedAt >= record.intent.expiresAt) {
+        return std::unexpected{Expired};
+    }
+    return snapshot;
+}
+
+auto revokeSession(const SessionLookup& lookup, SessionLifecycleStore& store)
+    -> std::expected<void, SessionLifecycleError>
+{
+    using enum SessionLifecycleError;
+    if (!validLookup(lookup)) {
+        return std::unexpected{InvalidIdentity};
+    }
+    switch (store.compareAndRevoke(lookup)) {
+    case RevocationOutcome::Revoked:
+        return {};
+    case RevocationOutcome::AlreadyRevoked:
+        return std::unexpected{AlreadyRevoked};
+    case RevocationOutcome::MissingOrMismatch:
+        return std::unexpected{MissingOrMismatch};
+    case RevocationOutcome::Unavailable:
+        return std::unexpected{Unavailable};
+    case RevocationOutcome::Indeterminate:
+        return std::unexpected{Indeterminate};
+    }
+    return std::unexpected{Indeterminate};
+}
+
 }

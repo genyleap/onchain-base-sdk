@@ -1210,7 +1210,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_siwe_account_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS current identity time code checked-consumption extended-consumption session-establishment)
+    foreach(case IN ITEMS current identity time code checked-consumption extended-consumption session-establishment session-lifecycle)
         add_test(NAME identity.siwe.account.${case} COMMAND onchain_siwe_account_tests ${case})
     endforeach()
 

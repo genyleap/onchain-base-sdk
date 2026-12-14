@@ -157,7 +157,7 @@ struct SessionCommitRequest final {
  * session record while consuming the challenge. A session ID collision is
  * MissingOrMismatch. Consumed means both effects committed; never report it
  * for either effect alone. All other outcomes follow challenge::Store.
- * The application owns session authentication, revocation and policy; this
+ * The application owns session authentication, lifecycle storage and policy; this
  * interface does not mint credentials, authorize requests or extend validity.
  */
 class SessionStore {
@@ -203,5 +203,85 @@ using SessionFailure = std::variant<SessionError, Failure, challenge::Failure>;
     const challenge::Scope& scope,
     const SessionIntent& intent,
     SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>;
+
+/** @brief Independently authenticated session record identity, not a credential. */
+struct SessionLookup final {
+    core::Hash256 relyingParty;
+    core::Hash256 id;
+    core::Address account;
+    core::UInt256 chainId;
+    std::chrono::sys_seconds checkedAt;
+};
+
+/** @brief Owning store snapshot at the store's authoritative observation time. */
+struct SessionState final {
+    EstablishedSession record;
+    std::chrono::sys_seconds observedAt;
+    std::optional<std::chrono::sys_seconds> revokedAt;
+};
+
+enum class SessionReadError {
+    Unavailable,
+    InvalidRecord
+};
+
+enum class RevocationOutcome {
+    Revoked,
+    AlreadyRevoked,
+    MissingOrMismatch,
+    Unavailable,
+    Indeterminate
+};
+
+/**
+ * @brief Application-owned session lifecycle storage, separate from establishment.
+ * @note Read one coherent current record and revocation state (never a stale
+ * cached result); observedAt is the authoritative clock, not before checkedAt.
+ * Revocation must atomically match all identity fields and persist a permanent
+ * tombstone at authoritative time not before checkedAt or establishment.
+ * Expired sessions may be revoked; never reactivate or reuse record IDs.
+ * Report Revoked only after confirmed commit, Unavailable only for known
+ * non-commit, otherwise Indeterminate. Concurrent operations must be coherent.
+ * No credential handling, automatic retries or privilege decisions.
+ */
+class SessionLifecycleStore {
+public:
+    virtual ~SessionLifecycleStore() = default;
+
+    [[nodiscard]] virtual auto read(const SessionLookup& lookup) noexcept
+        -> std::expected<std::optional<SessionState>, SessionReadError> = 0;
+
+    [[nodiscard]] virtual auto compareAndRevoke(const SessionLookup& lookup) noexcept
+        -> RevocationOutcome = 0;
+};
+
+enum class SessionLifecycleError {
+    InvalidIdentity,
+    MissingOrMismatch,
+    InvalidRecord,
+    Expired,
+    Revoked,
+    AlreadyRevoked,
+    Unavailable,
+    Indeterminate
+};
+
+/**
+ * @brief Check an independently authenticated record identity against current storage.
+ * @note This is passive lifecycle inspection, not authentication by session ID
+ * or authorization for an external action. Success is historical at observedAt;
+ * concurrent revocation may follow. Caller authenticates scope, account,
+ * chain, time and store, and enforces the application's own access policy.
+ * No implicit refresh, extension, network dispatch or mutation.
+ */
+[[nodiscard]] auto inspectSession(const SessionLookup& lookup, SessionLifecycleStore& store)
+    -> std::expected<SessionState, SessionLifecycleError>;
+
+/** @brief Attempt one explicitly authorized atomic revocation.
+ * @note No preceding read, retry or credential issuance. Caller independently
+ * authorizes revocation; only confirmed commit reports success.
+ */
+[[nodiscard]] auto revokeSession(const SessionLookup& lookup, SessionLifecycleStore& store)
+    -> std::expected<void, SessionLifecycleError>;
 
 }
