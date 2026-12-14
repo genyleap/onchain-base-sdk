@@ -15,6 +15,7 @@
 #include <vector>
 
 import onchain.core;
+import onchain.base.denim;
 import onchain.evm.events;
 import onchain.evm.events.rpc;
 import onchain.rpc.client;
@@ -25,6 +26,7 @@ import onchain.transport.https;
 namespace {
 
 namespace core = onchain::core;
+namespace denim = onchain::base::denim;
 namespace events = onchain::evm::events;
 namespace read = onchain::evm::events::rpc;
 namespace rpc = onchain::rpc::client;
@@ -192,6 +194,100 @@ int live()
     return 0;
 }
 
+// Bounded live HTTP observation and backfill, not a WebSocket subscription.
+int denimLive()
+{
+    auto backend = transport::HttpsTransport::createResolved({.hostname = std::string{hostname}});
+    if (!backend) {
+        return 20;
+    }
+    rpc::Client client{**backend};
+    const auto deadline = Clock::now() + std::chrono::seconds{75};
+    const auto chain = query(client, **backend, "eth_chainId", "[]", deadline);
+    if (!chain || chain->json != R"("0x14a34")") {
+        return 21;
+    }
+    const auto fetch = [&](const denim::Request& plan) -> std::optional<denim::TimedHeader> {
+        const auto result = query(client, **backend, plan.method, plan.params, deadline);
+        if (!result) {
+            return std::nullopt;
+        }
+        const auto decoded = denim::decodeHeader(selectedChain(), *result);
+        if (!decoded || !decoded->timestampMilliseconds) {
+            std::println(stderr, "Missing or invalid millisecond metadata");
+            return std::nullopt;
+        }
+        return *decoded;
+    };
+    const auto latest = fetch(denim::latestBlock());
+    if (!latest) {
+        return 22;
+    }
+    // Follow the hash-linked history, not guessed heights or timestamps.
+    constexpr std::size_t history = 12;
+    std::vector<denim::TimedHeader> path{*latest};
+    path.reserve(history);
+    while (path.size() < history) {
+        const auto plan = denim::blockByHash(path.back().header.parentHash);
+        const auto parent = plan ? fetch(*plan) : std::nullopt;
+        if (!parent || !denim::validateAdjacent(*parent, path.back())) {
+            return 23;
+        }
+        path.push_back(*parent);
+    }
+    auto cursor = denim::TimedCursor::start(path.back());
+    if (!cursor) {
+        return 24;
+    }
+    for (std::size_t index = path.size() - 1; index > 0; --index) {
+        if (cursor->observe(path[index - 1]) != events::Observation::Advanced) {
+            return 25;
+        }
+    }
+    cursor->interrupt();
+    if (cursor->observe(path.front()) || cursor->tip().header != latest->header ||
+        cursor->rewind(path[2].header.position) != std::size_t{2} ||
+        cursor->observe(path[1]) != events::Observation::Advanced ||
+        cursor->observe(path[0]) != events::Observation::Advanced ||
+        cursor->observe(path[0]) != events::Observation::Duplicate) {
+        return 26;
+    }
+
+    // Re-read latest and backfill a bounded gap. Reject an unlinked branch;
+    // this smoke does not claim to have observed a real chain reorganization.
+    std::this_thread::sleep_for(std::chrono::milliseconds{400});
+    const auto next = fetch(denim::latestBlock());
+    if (!next || next->header.position.number <= latest->header.position.number) {
+        return 27;
+    }
+    std::vector<denim::TimedHeader> backfill{*next};
+    constexpr std::size_t backfillLimit = 48;
+    while (backfill.back().header.parentHash != latest->header.position.hash) {
+        if (backfill.size() >= backfillLimit ||
+            backfill.back().header.position.number <= latest->header.position.number) {
+            return 28;
+        }
+        const auto plan = denim::blockByHash(backfill.back().header.parentHash);
+        const auto parent = plan ? fetch(*plan) : std::nullopt;
+        if (!parent || !denim::validateAdjacent(*parent, backfill.back())) {
+            return 29;
+        }
+        backfill.push_back(*parent);
+    }
+    for (auto item = backfill.rbegin(); item != backfill.rend(); ++item) {
+        if (cursor->observe(*item) != events::Observation::Advanced) {
+            return 30;
+        }
+    }
+    if (cursor->tip().header != next->header || cursor->failure()) {
+        return 31;
+    }
+    std::println("Denim live chain=0x14a34 anchor={} firstTip={} finalTip={} adjacent={} recovery=simulated-interruption-rewind-backfill intervalMs=200",
+        path.back().header.position.number, latest->header.position.number,
+        next->header.position.number, history - 1 + backfill.size());
+    return 0;
+}
+
 int offline()
 {
     const auto parentHash = *core::Hash256::fromHex(
@@ -217,6 +313,9 @@ int main(int argc, char** argv)
     }
     if (argc == 2 && std::string_view{argv[1]} == "--live") {
         return live();
+    }
+    if (argc == 2 && std::string_view{argv[1]} == "--denim") {
+        return denimLive();
     }
     return 1;
 }

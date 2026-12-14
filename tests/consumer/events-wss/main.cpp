@@ -17,6 +17,7 @@
 #include "../../support/wss_fixture.hpp"
 
 import onchain.core;
+import onchain.base.denim;
 import onchain.evm.events;
 import onchain.evm.events.rpc;
 import onchain.rpc.client;
@@ -27,6 +28,7 @@ import onchain.transport.websocket;
 namespace {
 
 namespace core = onchain::core;
+namespace denim = onchain::base::denim;
 namespace events = onchain::evm::events;
 namespace read = onchain::evm::events::rpc;
 namespace rpc = onchain::rpc::client;
@@ -350,6 +352,72 @@ auto suffix(const std::filesystem::path& base, std::string_view tail) -> std::fi
     return path;
 }
 
+int timedReconnect(const std::filesystem::path& base)
+{
+    const auto baseChain = core::UInt256::fromQuantity("0x14a34").value();
+    const denim::TimedHeader anchor{{{baseChain, 32, hash(1)}, hash(9)}, 42, 42800};
+    const denim::TimedHeader old{{{baseChain, 33, hash(2)}, hash(1)}, 43, 43000};
+    const denim::TimedHeader middle{{{baseChain, 34, hash(3)}, hash(2)}, 43, 43200};
+    const denim::TimedHeader latest{{{baseChain, 35, hash(4)}, hash(3)}, 43, 43400};
+    const auto notice = [](std::string_view id, const denim::TimedHeader& timed) {
+        auto payload = headerJson(timed.header);
+        payload.pop_back();
+        payload += ",\"timestamp\":\"" + quantity(timed.timestampSeconds) +
+            "\",\"timestampMs\":\"" + quantity(*timed.timestampMilliseconds) + "\"}";
+        return "{\"jsonrpc\":\"2.0\",\"method\":\"eth_subscription\",\"params\":{\"subscription\":\"" +
+            std::string{id} + "\",\"result\":" + payload + "}}";
+    };
+    auto cursor = denim::TimedCursor::start(anchor);
+    if (!cursor) {
+        return 30;
+    }
+    {
+        Fixture server{"", suffix(base, "-denim-old.pem"), false, true, false,
+            {{response(1, R"("old")"), notice("old", old)}}};
+        Subscription lost{server};
+        if (!lost.start() || !lost.receive()) {
+            return 31;
+        }
+        const auto observed = lost.pop();
+        if (!observed || cursor->observe(observed->result) != events::Observation::Advanced ||
+            cursor->tip().timestampMilliseconds != old.timestampMilliseconds) {
+            return 32;
+        }
+        boost::system::error_code error{};
+        server.stream.next_layer().next_layer().close(error);
+        if (error || lost.receive() || !lost.transportFailed() || !lost.failed()) {
+            return 33;
+        }
+        cursor->interrupt();
+    }
+    Fixture server{"", suffix(base, "-denim-fresh.pem"), false, true, false,
+        {{response(1, R"("new")"), notice("new", latest), notice("old", old)}}};
+    Subscription fresh{server};
+    if (!fresh.start() || !fresh.receive()) {
+        return 34;
+    }
+    const auto observed = fresh.pop();
+    if (!observed || cursor->observe(observed->result) ||
+        cursor->tip().header != old.header) {
+        return 35;
+    }
+    // These are independently supplied fixture observations, not a second
+    // network read. The live HTTPS fixture separately exercises hash backfill.
+    if (cursor->rewind(anchor.header.position) != std::size_t{1} ||
+        cursor->observe(old) != events::Observation::Advanced ||
+        cursor->observe(middle) != events::Observation::Advanced ||
+        cursor->observe(observed->result) != events::Observation::Advanced ||
+        cursor->tip().timestampMilliseconds != latest.timestampMilliseconds ||
+        cursor->observe(latest) != events::Observation::Duplicate) {
+        return 36;
+    }
+    if (fresh.receive() || !fresh.failed() || fresh.transportFailed()) {
+        return 37;
+    }
+    cursor->interrupt();
+    return cursor->failure() && cursor->tip().header == latest.header ? 0 : 38;
+}
+
 int reconnect(std::string_view test, const std::filesystem::path& base)
 {
     const auto anchor = header(1, 1, 0);
@@ -459,11 +527,11 @@ int main(int argc, char** argv)
         return 1;
     }
     const std::string_view test{argv[1]};
-    if (test != "gap" && test != "reorg" && test != "changed-header") {
+    if (test != "gap" && test != "reorg" && test != "changed-header" && test != "denim") {
         return 2;
     }
     try {
-        return reconnect(test, argv[2]);
+        return test == "denim" ? timedReconnect(argv[2]) : reconnect(test, argv[2]);
     } catch (const std::exception&) {
         return 3;
     }

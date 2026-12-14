@@ -1238,3 +1238,19 @@ independent acceptance. No new live network evidence or durable storage
 claim. E01/E02/E03 gates unchanged; E05 remains independently eligible.
 Disk approximately 1.9 GiB free; no active test session from this increment.
 Policy lock unchanged.
+
+
+## 2026-12-14 — E04 installed live and local TLS interoperability
+
+Execution Level: HIGH. Base 6611c806dd49c983ddc9646cbb81f804a238c013.
+Actual installed SDK HTTPS observed 25 consecutive Base Sepolia blocks,
+24 exact 200ms intervals and simulated interruption/rewind/backfill.
+Local WSS installed consumer 4/4 includes actual TCP disconnect,
+new subscription, timed recovery and stale subscription rejection.
+Offline HTTPS 1/1 and live Denim 1/1; initial cache and CA failures
+resolved without weakening TLS. See VERIFICATION.md. Production code
+unchanged. No active test session remains. Baseline 12/12, extension
+0/5. E04 bounded live HTTPS and local WSS verified, sustained live
+subscription and independent acceptance remain explicit. Next eligible
+implementation E05 financial protocol interfaces; E01/E02/E03 remaining
+gates unchanged. No hosted CI, new dependency, or financial operation.

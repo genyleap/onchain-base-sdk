@@ -1873,3 +1873,39 @@ empty batches and absent historical milliseconds.
   RPC evidence is unchanged, not an end-to-end SDK test. E04 remains
   open pending sustained live read-only stream/recovery acceptance.
   Disk 98% used (approximately 1.9 GiB free).
+
+
+## 2026-12-14 — E04 installed live HTTPS and local WSS recovery evidence
+
+Base 6611c806dd49c983ddc9646cbb81f804a238c013. Existing standalone installed
+Sepolia events fixture extended with opt-in Denim live test; existing
+local WSS fixture extended with timed subscription disconnect/reconnect,
+freeze, rewind, replay and stale subscription rejection. Production
+SDK source and public API unchanged. No new dependency.
+
+- Reused installed full prefix and p06-sepolia-events consumer with
+  Clang 23 Release and explicit OpenSSL 3.5.9. Initial configure
+  session 9a73243e-33cf-458f-b651-4c2b02ba470d rejected cached system
+  OpenSSL 3.0; corrected explicit include/SSL/Crypto library paths.
+  Session 23d5a2dd-514e-45dc-b528-f4aebc0d5336 built 33/33;
+  offline test PASS, initial live eth_chainId transport failure.
+  Configured existing ONCHAIN_LIVE_CA_FILE=/etc/ssl/certs/ca-certificates.crt
+  without disabling TLS verification, then bounded live CTest PASS 1/1
+  (4.71s). Observed chain 0x14a34, anchor 71733405, initial tip 71733416,
+  final tip 71733429; 25 consecutive provider-observed blocks, 24 exact
+  200ms adjacency checks, simulated interruption/rewind and hash-linked
+  backfill PASS. Actual SDK HTTPS/RPC and TimedCursor, not curl.
+- Installed local WSS consumer configured against same explicit SDK and
+  OpenSSL 3.5.9 prefix; build 30/30, CTest 4/4 (4.37s), session
+  28277a8e-27b7-44ec-b6e8-03d7ba575e6a exit 0. Prior gap, reorg,
+  changed-header scenarios pass; new timed Denim scenario passes actual
+  loopback TLS/TCP disconnect, new subscription, explicit recovery,
+  timestamp consistency and stale subscription rejection.
+- Lexical architecture and diff check PASS. No hosted CI, live mutation,
+  deployment, dependency addition or production code changes. Prior
+  sanitizer evidence remains revision-bound to unchanged SDK; new
+  consumer fixture not sanitizer-qualified this increment. No sustained
+  live public WSS subscription, real live reorg, independent canonicality
+  or external acceptance claim. E04 bounded live HTTPS interoperability
+  and deterministic WSS recovery verified; remaining sustained live
+  subscription/independent acceptance gates are retained.
