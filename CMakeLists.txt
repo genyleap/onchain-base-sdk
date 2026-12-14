@@ -351,6 +351,19 @@ target_sources(onchain_base_fees
 target_link_libraries(onchain_base_fees PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_base_fees PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_base_execution_review STATIC)
+add_library(OnchainBaseSdk::BaseExecutionReview ALIAS onchain_base_execution_review)
+target_compile_features(onchain_base_execution_review PUBLIC cxx_std_26)
+set_target_properties(onchain_base_execution_review PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME BaseExecutionReview)
+target_sources(onchain_base_execution_review
+    PUBLIC FILE_SET CXX_MODULES FILES src/base/execution_review.cppm
+    PRIVATE src/base/execution_review.cpp)
+target_link_libraries(onchain_base_execution_review PUBLIC OnchainBaseSdk::Core
+    OnchainBaseSdk::BaseFees OnchainBaseSdk::Contract OnchainBaseSdk::Transaction)
+target_compile_options(onchain_base_execution_review PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_base_bridge STATIC)
 add_library(OnchainBaseSdk::BaseBridge ALIAS onchain_base_bridge)
 target_compile_features(onchain_base_bridge PUBLIC cxx_std_26)
@@ -1008,7 +1021,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_user_operation onchain_simple_account onchain_defi onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_bridge onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_user_operation onchain_simple_account onchain_defi onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_execution_review onchain_base_bridge onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -1156,6 +1169,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_base_finality INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_fees PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_base_fees INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_base_execution_review PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_base_execution_review INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_contract PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_contract INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_user_operation PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1528,6 +1543,15 @@ if(BUILD_TESTING)
     foreach(case IN ITEMS packing hash rejection)
         add_test(NAME account.operation.${case} COMMAND onchain_user_operation_tests ${case})
     endforeach()
+
+    add_executable(onchain_base_execution_review_tests tests/base_execution_review_tests.cpp)
+    target_link_libraries(onchain_base_execution_review_tests PRIVATE OnchainBaseSdk::BaseExecutionReview OnchainBaseSdk::Defi)
+    set_target_properties(onchain_base_execution_review_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_base_execution_review_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_base_execution_review_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    add_test(NAME base.execution_review COMMAND onchain_base_execution_review_tests)
 
     add_executable(onchain_defi_tests tests/defi_tests.cpp)
     target_link_libraries(onchain_defi_tests PRIVATE OnchainBaseSdk::Defi)

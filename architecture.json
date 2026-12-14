@@ -46,6 +46,7 @@
     "onchain.base.bridge": ["onchain.core", "onchain.crypto", "onchain.encoding.abi", "onchain.encoding.abi.aggregate", "onchain.evm.contract"],
     "onchain.base.gas_price_oracle": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract"],
     "onchain.base.fees": ["onchain.core"],
+    "onchain.base.execution_review": ["onchain.core", "onchain.base.fees", "onchain.evm.contract", "onchain.evm.transaction"],
     "onchain.core": [],
     "onchain.encoding.rlp": [],
     "onchain.encoding.abi": [
@@ -227,6 +228,8 @@
     "onchain_base_oracle_tests": ["onchain_base_oracle", "onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_base_fees": ["onchain_core"],
     "onchain_base_fees_tests": ["onchain_base_fees", "onchain_core"],
+    "onchain_base_execution_review": ["onchain_core", "onchain_base_fees", "onchain_contract", "onchain_transaction", "onchain_abi", "onchain_rlp"],
+    "onchain_base_execution_review_tests": ["onchain_base_execution_review", "onchain_defi", "onchain_core", "onchain_base_fees", "onchain_contract", "onchain_transaction", "onchain_abi", "onchain_rlp", "onchain_crypto", "onchain_abi_aggregate"],
     "onchain_core": [],
     "onchain_core_tests": [
       "onchain_core"
@@ -563,6 +566,8 @@
     "onchain_base_oracle_tests": "@base_oracle_consumer",
     "onchain_base_fees": "onchain.base.fees",
     "onchain_base_fees_tests": "@base_fees_consumer",
+    "onchain_base_execution_review": "onchain.base.execution_review",
+    "onchain_base_execution_review_tests": "@base_execution_review_consumer",
     "onchain_core": "onchain.core",
     "onchain_core_tests": "@consumer",
     "onchain_rlp": "onchain.encoding.rlp",
@@ -668,6 +673,7 @@
     "@base_bridge_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.contract", "onchain.base.bridge"],
     "@base_oracle_consumer": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract", "onchain.base.gas_price_oracle"],
     "@base_fees_consumer": ["onchain.core", "onchain.base.fees"],
+    "@base_execution_review_consumer": ["onchain.core", "onchain.base.execution_review", "onchain.base.fees", "onchain.evm.contract", "onchain.evm.transaction", "onchain.evm.contract.defi"],
     "@consumer": [
       "onchain.core"
     ],
@@ -854,6 +860,7 @@
     "onchain_base_oracle": ["src/base/gas_price_oracle.cpp"],
     "onchain_user_operation": ["src/evm/user_operation.cpp"],
     "onchain_base_fees": ["src/base/fees.cpp"],
+    "onchain_base_execution_review": ["src/base/execution_review.cpp"],
     "onchain_core": [
       "src/core/core.cpp"
     ],

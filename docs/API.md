@@ -882,3 +882,20 @@ unchanged fresh evidence, and returns passive calldata with the owner
 as required sender. Ordinary mutation APIs still reject hooks. Caller
 independently qualifies hook behavior, deployment, state and execution.
 No arbitrary hookData, returned deltas, native funding or dispatch.
+
+### Base execution economic review (ADR-0220)
+
+Link `OnchainBaseSdk::BaseExecutionReview` and import
+`onchain.base.execution_review`. `Terms` combines a passive contract
+call with required sender, exact native value, type-2 transaction fields,
+explicit fee budgets, expiry and ordered ERC20 gross debit/credit limits.
+`Observation` carries caller-authenticated same-block simulation evidence,
+exact unsigned preimage, gas/fee estimates, sender balance and matching
+asset effects. `Review::capture` validates bounds and composes estimated
+and budgeted fee/value totals; `approve` requires unchanged evidence,
+fresh time and explicit decision. Output is unsigned only. Preserve
+required sender and value from protocol-specific plans; authenticate
+the exact call and the underlying evidence independently. L1/operator
+budgets are not execution-time caps. Native refunds, NFT/debt/approval
+effects and arbitrary state changes are not modeled; no trace engine,
+RPC, signing or dispatch is introduced.

@@ -315,3 +315,12 @@ typed single-pool action sequences, pool key and bounded Permit2 wire
 profile; existing integer-width helpers are shared with V3. No new
 external dependencies, transport, signing or automatic authorization.
 See ADR-0206 and ADR-0207.
+
+
+E05 BaseExecutionReview composes Core, BaseFees, Contract and Transaction
+at the Base layer. It owns immutable economic review terms and
+caller-attested same-block simulation evidence, checks exact unsigned
+preimage identity, ERC20 gross effects and native fee/value budgets,
+and emits passive unsigned approval output. Defi remains independent
+of Base-specific fee policy. No duplicate encoding, fee arithmetic,
+simulation engine, signer or transport. See ADR-0220.

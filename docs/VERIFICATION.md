@@ -2346,3 +2346,30 @@ checks encoding, not actual hook behavior.
 No new dependency, hosted CI, live financial dispatch or actual hook
 execution. No new sanitizer run, full routed authority audit or
 independent deployment/funding-domain qualification. E05 remains open.
+
+
+## 2026-12-14 — E05 Base execution economic review (ADR-0220)
+
+Base a0dcfd623c259b1317e60b59c0fcbb65bae6714c. New default
+BaseExecutionReview composes existing BaseFees and Transaction with
+exact passive contract call, native value, required sender and local
+asset/fee bounds. Synthetic V2 ERC20 and payable V4 integration fixtures
+check estimated/budgeted fees, immutable capture, identical preimage,
+explicit decision, expired/changed state, rejected simulation, gas
+and fee bounds, ERC20 gross limits, insufficient balance, duplicate
+limits, invalid gas-price ordering, overflow and dropped native value.
+No actual RPC simulation or deployment evidence.
+- Initial Release compile failed on missing directly owned vector
+  comparison declarations; added explicit <vector> headers to the
+  implementation and test. Corrected incremental build 9/9 and
+  CTest base.execution_review 1/1 (0.02s), session
+  94da7a1a-3ff4-447a-8340-9858b56ab813 exit 0.
+- Installed existing full prefix; ordinary consumer configure and
+  build 18/18, CTest installed.base.execution_review 1/1 (0.01s),
+  session c5c674dd-640d-48a6-bab2-3004ac2ba574 exit 0.
+- Lexical and observed full-profile architecture checks PASS after
+  completed compiler scans. Diff checks PASS.
+No new dependency, hosted CI, signing, financial dispatch, new sanitizer
+run or full policy audit. Same-block evidence is caller-attested;
+L1/operator budgets are not runtime caps; no complete NFT/debt/approval
+or native refund effect model. E05 remains open.
