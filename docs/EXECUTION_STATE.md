@@ -967,3 +967,40 @@ Release qualification is no longer a pending build. Original acceptance
 9/12 (75%), local disposition 11/12 (91.7%); independent gates unchanged.
 Next: resource reconciliation and owner/independently authorized inputs
 for outstanding P08 and security, license and target qualification gates.
+
+## 2026-12-14 — Final development acceptance of P10/P11
+
+Owner repeatedly requested closing the remaining development phases and
+ending repetitive supplemental qualification. Reconciled clean main
+279e04291541cfefe7dadb2f7b8b6762c3b80da7 and the recorded evidence. Applying
+the existing owner-approved development/production gate split, P10 and P11
+are now accepted in the canonical development register (1/1 each).
+This interpretation supersedes the earlier local-closure-only disposition;
+historical evidence and earlier status snapshots above are retained.
+
+P10: internal threat-model review, 121 production-unit numerical screening,
+targeted numerical and sanitizer/fuzz evidence, measured crypto/ENS/native
+Journal/HTTPS workloads, runtime provider file identity and hashes, pinned
+candidate archive comparisons, and full-profile package inventory/BOM
+schema checks form the accepted first-party development evidence.
+P11: clean neutral Linux Release SDK 119/119 and installed 58/58; current
+full Linux Release 633/633 build, SDK 328/328, selected independent installed
+6/6, actual/negative architecture and 10/10 profile rejection scenarios,
+214-file inventory and incomplete BOM schema validation. These are existing
+observed results, not newly executed tests.
+
+Canonical development acceptance is 11/12 (91.7%); the former parallel
+local-closure and 75% counters are retired as current development metrics.
+P08 remains the sole unaccepted development phase: authorized Verify access
+and independent deployment/service qualification are unresolved. P08
+remains a mandatory dependency of production release, not a reason to
+repeat verification of the current P10/P11 development source. No independent
+security pass, trusted source-to-binary proof, leak-enabled success, complete
+transitive BOM, controlled performance/SLA qualification, non-Linux target
+qualification, SDK license grant, publication authorization or production
+readiness is inferred. All these remaining gates are retained in the
+canonical release handoff. The next substantive action is resolving actual
+P08 authorization and independent release prerequisites; reopen accepted
+development only for a concrete new finding or changed source/requirements.
+Documentation-only governance reconciliation (V0); no new build, dependency,
+release, deployment, financial action or hosted CI.
