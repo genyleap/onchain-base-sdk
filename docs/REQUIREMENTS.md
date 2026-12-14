@@ -22,7 +22,9 @@ OpenSSL 3.5 or newer at configure, installed-package consumption, compile
 and runtime initialization. This minimum is not a security approval for
 every patch release. An explicitly selected compatible and security-qualified
 provider prefix is required; old system installations must not be accepted
-as a fallback. The network-neutral SDK retains no OpenSSL dependency.
+as a fallback. Source and installed configurations must also reject
+pre-existing imported library targets inconsistent with the explicit selection.
+The network-neutral SDK retains no OpenSSL dependency.
 Historical OpenSSL 3.0 development evidence does not qualify this profile.
 
 ## Measurable acceptance scenarios

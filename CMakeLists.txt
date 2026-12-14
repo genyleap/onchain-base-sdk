@@ -866,14 +866,11 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS OR ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
     endforeach()
     set(OPENSSL_ROOT_DIR "${ONCHAIN_HTTPS_OPENSSL_PREFIX}")
     find_package(OpenSSL 3.5 REQUIRED MODULE COMPONENTS SSL Crypto)
-    file(REAL_PATH "${ONCHAIN_HTTPS_OPENSSL_PREFIX}" httpsSslPrefix)
-    foreach(location IN ITEMS OPENSSL_INCLUDE_DIR OPENSSL_SSL_LIBRARY OPENSSL_CRYPTO_LIBRARY)
-        file(REAL_PATH "${${location}}" httpsSslLocation)
-        cmake_path(IS_PREFIX httpsSslPrefix "${httpsSslLocation}" NORMALIZE httpsSslWithin)
-        if(NOT httpsSslWithin)
-            message(FATAL_ERROR "HTTPS OpenSSL location is outside the explicit prefix.")
-        endif()
-    endforeach()
+    include(cmake/OnchainOpenSSLSelection.cmake)
+    _onchain_validate_openssl_selection("${ONCHAIN_HTTPS_OPENSSL_PREFIX}" httpsSslValid)
+    if(NOT httpsSslValid)
+        message(FATAL_ERROR "HTTPS/WSS OpenSSL imported targets do not match the explicit provider selection.")
+    endif()
     find_package(Threads REQUIRED)
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS)
@@ -1012,6 +1009,7 @@ write_basic_package_version_file(
 install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/OnchainBaseSdkConfigVersion.cmake"
+    cmake/OnchainOpenSSLSelection.cmake
     DESTINATION "${packageDirectory}"
 )
 install(PROGRAMS tools/abi_codegen.py
