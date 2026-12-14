@@ -13,6 +13,9 @@
 #include <variant>
 
 import onchain.core;
+import onchain.crypto;
+import onchain.crypto.keccak;
+import onchain.crypto.secp256k1;
 import onchain.encoding.abi;
 import onchain.base.earn;
 import onchain.base.stocks;
@@ -24,6 +27,8 @@ namespace {
 namespace core = onchain::core;
 
 namespace abi = onchain::encoding::abi;
+
+namespace crypto = onchain::crypto;
 
 namespace earn = onchain::base::earn;
 
@@ -79,6 +84,80 @@ void measure(
         samples[sampleCount / 2],
         samples.back(),
         checksum);
+}
+
+struct RecoveryInput final {
+    core::Hash256 digest;
+    crypto::Signature signature;
+
+    [[nodiscard]] constexpr std::size_t size() const noexcept
+    {
+        return 32 + 64 + 1;
+    }
+};
+
+void measureCrypto()
+{
+    const crypto::EthashKeccak keccak{};
+    const crypto::Secp256k1Recovery recovery{};
+    constexpr std::string_view abc{"abc"};
+    std::string longText{"123456789"};
+    for (int index{1}; index < 14; ++index) {
+        longText += " 123456789";
+    }
+    require(longText.size() == 139);
+    const auto hashWorkload =
+        [&](std::string_view name, std::string_view input, std::string_view expectedHex) {
+            const auto expected = core::Hash256::fromHex(expectedHex);
+            require(expected.has_value());
+            measure(name, input, 10000, 32, [&](std::string_view value) {
+                const auto result = keccak.digest(std::as_bytes(std::span{value}));
+                require(result && *result == *expected);
+                return result->bytes().size();
+            });
+        };
+    hashWorkload(
+        "keccak_3", abc, "0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45");
+    hashWorkload(
+        "keccak_139",
+        longText,
+        "0x1dcaebdfd9d624671c1816da0d8aeba875712c0c89e02502e8b65e160555e440");
+
+    // Reuse the public synthetic recovery vector from secp256k1_tests.cpp.
+    // No private key, signature creation or signing path participates.
+    const auto x = core::Hash256::fromHex(
+        "0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798");
+    const auto y = core::Hash256::fromHex(
+        "0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8");
+    require(x && y);
+    const auto xBytes = x->bytes();
+    const auto yBytes = y->bytes();
+    crypto::Signature::Bytes compact{};
+    std::ranges::copy(xBytes, compact.begin());
+    std::ranges::copy(xBytes, compact.begin() + 32);
+    crypto::PublicKey::Bytes generator{};
+    generator.front() = 4;
+    std::ranges::copy(xBytes, generator.begin() + 1);
+    std::ranges::copy(yBytes, generator.begin() + 33);
+    const auto signature = crypto::Signature::fromCompact(compact, 0);
+    const auto address = core::Address::fromHex("0x7e5f4552091a69125d5dfcb7b8c2659029395bdf");
+    require(signature && address);
+    const RecoveryInput input{core::Hash256{core::Hash256::Bytes{}}, *signature};
+
+    // Initialize provider self-test before recording warm-operation batches.
+    const auto initial = recovery.recover(input.digest, input.signature);
+    require(initial && initial->bytes() == generator);
+    measure(
+        "secp256k1_recover_verify", input, 1000, generator.size(), [&](const RecoveryInput& value) {
+            const auto result = recovery.recover(value.digest, value.signature);
+            require(result && result->bytes() == generator);
+            return result->bytes().size();
+        });
+    measure("evm_recover_address", input, 1000, 20, [&](const RecoveryInput& value) {
+        const auto result = crypto::recoverAddress(recovery, keccak, value.digest, value.signature);
+        require(result && *result == *address);
+        return result->bytes().size();
+    });
 }
 
 std::string stockPage(std::size_t count)
@@ -172,6 +251,7 @@ int main()
 
     std::println(
         "workload,bytes,iterations,samples,min_ns_per_op,median_ns_per_op,max_ns_per_op,checksum");
+    measureCrypto();
     constexpr std::string_view decimal{
         "115792089237316195423570985008687907853269984665640564039457584007913129639935"};
     const auto maximum = core::UInt256::fromDecimal(decimal);

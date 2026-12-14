@@ -8,11 +8,14 @@ endif()
 set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(ONCHAIN_ENABLE_SANITIZERS OFF CACHE BOOL "" FORCE)
 set(ONCHAIN_ENABLE_EXPERIMENTAL_RPC ON CACHE BOOL "" FORCE)
+set(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK ON CACHE BOOL "" FORCE)
+set(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1 ON CACHE BOOL "" FORCE)
 add_subdirectory(../.. sdk EXCLUDE_FROM_ALL)
 
 add_executable(reference_benchmark reference.cpp)
 target_link_libraries(reference_benchmark PRIVATE OnchainBaseSdk::Earn OnchainBaseSdk::Stocks
-    OnchainBaseSdk::Verify OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::RpcCodec)
+    OnchainBaseSdk::Verify OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::RpcCodec
+    OnchainBaseSdk::Crypto OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)
 set_target_properties(reference_benchmark PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 target_compile_options(reference_benchmark PRIVATE -Wall -Wextra -Wpedantic)
 

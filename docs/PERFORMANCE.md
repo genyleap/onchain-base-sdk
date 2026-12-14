@@ -1,23 +1,26 @@
 # Local reference decoder performance baseline
 
 This standalone benchmark is a test-only P10 evidence increment. It is not
-part of the SDK target graph, default tests, or installation. No network,
-wallet credentials, transaction, provider execution, or external benchmark
-dependency is required.
+part of the default SDK target graph, tests, or installation. It measures the
+SDK decoder and explicit Keccak/recovery provider paths without network,
+wallet credentials, signing, transactions, or an external benchmark framework.
 
 ## Reproduction
 
 ```sh
 cmake -S tests/benchmark -B build/p10-reference-benchmark -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 \
-  -DONCHAIN_BOOST_JSON_PREFIX=/usr
+  -DONCHAIN_BOOST_JSON_PREFIX=/usr \
+  -DONCHAIN_KECCAK_PREFIX="$PWD/build/ethash-v1.1.0-prefix" \
+  -DONCHAIN_SECP_PREFIX="$PWD/build/secp256k1-v0.8.0-prefix"
 cmake --build build/p10-reference-benchmark --parallel 1
 ctest --test-dir build/p10-reference-benchmark -V --no-tests=error
 ```
 
-Use a compatible local toolchain and exact Boost.JSON prefix. Do not
-run a benchmark concurrently with a build or other heavy operation where
-possible. This benchmark requires an optimized Release configuration;
+Use a compatible local toolchain, exact Boost.JSON prefix and explicitly
+selected installed ethash 1.1.0 and libsecp256k1 0.8.0 candidates.
+Do not run a benchmark concurrently with a build or other heavy operation
+where possible. This benchmark requires an optimized Release configuration;
 it intentionally excludes sanitizer overhead. Run diagnostic and
 correctness tests separately. No hosted CI.
 
@@ -87,3 +90,40 @@ Production revision `363ba6c`; existing Clang 23.1.6 Release benchmark. Added fo
 | RPC 100 logs decode/project | 30521 | 80 | 2000276.9 / 2801458.4 / 4250937.5 | 2055537.3 / 3903472.7 / 5460709.6 |
 
 Substantial variation across runs and previously measured workloads indicates uncontrolled execution conditions. Do not infer a regression, improvement or SLA. Further controlled measurement and profiling are required before choosing any parser optimization. No P10 acceptance or independent security gate is claimed.
+
+## Cryptographic provider extension (2026-12-14)
+
+Production revision `e9b4cd9e74d3baa8a37dc9f3dce3f1931e2bbe2d`. Reused the
+Clang 23.1.6 Release build (-O3 -DNDEBUG), with the explicit locally
+installed ethash 1.1.0 and libsecp256k1 0.8.0 Release archives. The
+benchmark now includes both SDK candidate adapters and the composition
+for recovering an EVM address. No OpenSSL-dependent surface is enabled
+in this benchmark profile; the SDK-wide OpenSSL 3.5 minimum is unchanged.
+The two Keccak inputs use the existing independent known-answer fixtures
+in keccak_tests.cpp. The recovery input is the existing public synthetic
+zero-digest vector from secp256k1_tests.cpp. No signer, key creation,
+transaction or service is involved. Each operation checks the full hash,
+public key or address. Recovery self-test runs before measurement.
+Recovery input size is the logical 32-byte digest, 64-byte signature and
+one parity byte; not an object-size or allocation measurement.
+
+Same measurement method (two warmup, fifteen measured batches). One
+complete run of 17 workloads passed, CTest 1/1 (15.83 s), all checksums
+matched; session 3b353f35-bc84-4111-8112-c2e5a09933f7 exit 0 (313.412 s
+including configure/build). The four new workloads:
+
+| Workload | Input bytes | Iterations/batch | Min / median / max (ns/op) |
+|---|---:|---:|---:|
+| Keccak 3 bytes | 3 | 10000 | 1124.5 / 2788.8 / 5253.7 |
+| Keccak 139 bytes | 139 | 10000 | 3805.8 / 4628.1 / 8739.1 |
+| secp256k1 recover and verify | 97 | 1000 | 50061.6 / 60233.8 / 113201.5 |
+| EVM recover address | 97 | 1000 | 57800.8 / 60295.2 / 134813.3 |
+
+This is an initial warm synthetic baseline for the actual adapter paths.
+One run, fixed public input, no CPU affinity/frequency or independent
+background-load control, substantial observed dispersion; no comparative
+speedup, throughput guarantee, individual-operation percentile, constant-
+time claim or side-channel qualification. No independent provider source/
+binary provenance, cold behavior, varied inputs, network, storage,
+concurrency, allocation, peak memory or security acceptance inferred.
+Production source and APIs unchanged. No hosted CI.
