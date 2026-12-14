@@ -267,3 +267,10 @@ version-specific operation digest and own the full reviewed wire snapshot.
 Caller-attested simulation, explicit approval, external signer/verifier and
 passive submission/lookup plans remain separate boundaries. No custody,
 automatic dispatch or finality. See ADR-0201.
+
+
+E03 BaseBridge imports Core, Crypto, Abi and Contract. Passive transfer
+calls preserve native value and explicit chain pair; withdrawal hash
+and read flags are separate protocol observations. No provider selection,
+token approval, proof construction, transaction dispatch or finality
+inference. See ADR-0202.

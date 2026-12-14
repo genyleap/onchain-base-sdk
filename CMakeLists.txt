@@ -351,6 +351,18 @@ target_sources(onchain_base_fees
 target_link_libraries(onchain_base_fees PUBLIC OnchainBaseSdk::Core)
 target_compile_options(onchain_base_fees PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_base_bridge STATIC)
+add_library(OnchainBaseSdk::BaseBridge ALIAS onchain_base_bridge)
+target_compile_features(onchain_base_bridge PUBLIC cxx_std_26)
+set_target_properties(onchain_base_bridge PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME BaseBridge)
+target_sources(onchain_base_bridge
+    PUBLIC FILE_SET CXX_MODULES FILES src/base/bridge.cppm
+    PRIVATE src/base/bridge.cpp)
+target_link_libraries(onchain_base_bridge PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::Crypto)
+target_compile_options(onchain_base_bridge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_base_oracle STATIC)
 add_library(OnchainBaseSdk::BaseOracle ALIAS onchain_base_oracle)
 target_compile_features(onchain_base_oracle PUBLIC cxx_std_26)
@@ -970,7 +982,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_user_operation onchain_simple_account onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_user_operation onchain_simple_account onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_bridge onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -1082,6 +1094,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_crypto INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_transaction PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_transaction INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_base_bridge PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_base_bridge INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_base_oracle PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_base_oracle INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_x402_verification PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1255,6 +1269,17 @@ if(BUILD_TESTING)
     add_test(NAME abi.codegen.generated COMMAND onchain_codegen_tests)
     add_test(NAME abi.codegen.parser
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_abi_codegen.py")
+
+    add_executable(onchain_base_bridge_tests tests/base_bridge_tests.cpp)
+    target_link_libraries(onchain_base_bridge_tests PRIVATE OnchainBaseSdk::BaseBridge)
+    set_target_properties(onchain_base_bridge_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_base_bridge_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_base_bridge_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS transfers rejection withdrawal)
+        add_test(NAME base.bridge.${case} COMMAND onchain_base_bridge_tests ${case})
+    endforeach()
 
     add_executable(onchain_base_oracle_tests tests/base_oracle_tests.cpp)
     target_link_libraries(onchain_base_oracle_tests PRIVATE OnchainBaseSdk::BaseOracle)
@@ -1639,6 +1664,15 @@ if(BUILD_TESTING)
             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/basenames_keccak.py"
                 $<TARGET_FILE:onchain_basenames_keccak_tests>)
         set_tests_properties(identity.basenames.keccak PROPERTIES TIMEOUT 30)
+
+        add_executable(onchain_base_bridge_keccak_tests tests/base_bridge_keccak_tests.cpp)
+        target_link_libraries(onchain_base_bridge_keccak_tests PRIVATE OnchainBaseSdk::BaseBridge OnchainBaseSdk::Keccak)
+        set_target_properties(onchain_base_bridge_keccak_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_base_bridge_keccak_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_base_bridge_keccak_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME base.bridge.keccak COMMAND onchain_base_bridge_keccak_tests)
 
         add_executable(onchain_user_operation_keccak_tests tests/user_operation_keccak_tests.cpp)
         target_link_libraries(onchain_user_operation_keccak_tests PRIVATE OnchainBaseSdk::UserOperation OnchainBaseSdk::Keccak)

@@ -1171,3 +1171,19 @@ account-specific verifier, durable reconciliation of uncertain submission,
 sponsor service lifecycle and economic policy. E03–E05 remain independently
 eligible. Disk 98% used, 2.1 GiB free; reuse build trees or reclaim verified
 disposable artifacts before large new builds. No active test session remains.
+
+
+## 2026-12-14 — E03 bridge primitives
+
+Execution Level: HIGH. Base 194da2b24d1c83cef138656497aa50dd406238fd.
+ADR-0202 adds default BaseBridge: passive ETH/ERC20 transfers in both
+directions for matched mainnet/testnet pairs, explicit native value,
+withdrawal digest and strict sent/finalized read flags. Release 3/3
+plus Keccak 1/1; installed consumers 3/3 + 1/1; ASan/UBSan 3/3
+(leaks disabled); actual and lexical graph PASS. All sessions exited 0.
+No new dependency, hosted CI or financial action.
+Baseline 12/12 accepted; extension 0/5, E01/E02/E03 in progress.
+Next E03: version-specific portal proof/finalization call preparation
+and correlated status, isolated lifecycle and deployment evidence.
+E01/E02 independent lifecycle gates remain; E04/E05 independently eligible.
+Disk remains constrained. No active test session remains.

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainBaseSdkConsumer LANGUAGES CXX)
 
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS SimpleAccount Erc20 Erc721 Erc1155 BaseFees BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction X402)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS SimpleAccount Erc20 Erc721 Erc1155 BaseFees BaseBridge BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction X402)
 if(TARGET Qt6::Core OR TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
    TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak OR
    TARGET OnchainBaseSdk::Json OR TARGET OnchainBaseSdk::X402Json OR TARGET OnchainBaseSdk::X402Http OR
@@ -59,6 +59,13 @@ add_executable(onchain_signing_consumer ../signing_tests.cpp)
 target_link_libraries(onchain_signing_consumer PRIVATE OnchainBaseSdk::TransactionSigning)
 set_target_properties(onchain_signing_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 add_test(NAME installed.signing_digest COMMAND onchain_signing_consumer)
+
+add_executable(onchain_base_bridge_consumer ../base_bridge_tests.cpp)
+target_link_libraries(onchain_base_bridge_consumer PRIVATE OnchainBaseSdk::BaseBridge)
+set_target_properties(onchain_base_bridge_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+foreach(case IN ITEMS transfers rejection withdrawal)
+    add_test(NAME installed.base.bridge.${case} COMMAND onchain_base_bridge_consumer ${case})
+endforeach()
 
 add_executable(onchain_base_oracle_consumer ../base_oracle_tests.cpp)
 target_link_libraries(onchain_base_oracle_consumer PRIVATE OnchainBaseSdk::BaseOracle)

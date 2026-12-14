@@ -42,6 +42,7 @@
     "onchain.base.finality.rpc": ["onchain.core", "onchain.evm.events", "onchain.evm.events.rpc", "onchain.base.finality", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "onchain.base.finality": ["onchain.core", "onchain.evm.events"],
     "onchain.base.gas_price_oracle.rpc": ["onchain.core", "onchain.evm.contract", "onchain.base.gas_price_oracle", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
+    "onchain.base.bridge": ["onchain.core", "onchain.crypto", "onchain.encoding.abi", "onchain.evm.contract"],
     "onchain.base.gas_price_oracle": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract"],
     "onchain.base.fees": ["onchain.core"],
     "onchain.core": [],
@@ -142,6 +143,7 @@
   "targets": {
     "onchain_user_operation": ["onchain_core", "onchain_crypto"],
     "onchain_user_operation_tests": ["onchain_user_operation", "onchain_core", "onchain_crypto"],
+    "onchain_base_bridge_keccak_tests": ["onchain_base_bridge", "onchain_keccak", "onchain_core", "onchain_crypto", "onchain_contract", "onchain_abi"],
     "onchain_user_operation_keccak_tests": ["onchain_user_operation", "onchain_keccak", "onchain_core", "onchain_crypto"],
     "onchain_base64": [],
     "onchain_base64_tests": ["onchain_base64"],
@@ -215,6 +217,8 @@
     "onchain_base_finality_tests": ["onchain_base_finality", "onchain_core", "onchain_events"],
     "onchain_base_oracle_rpc": ["onchain_base_oracle", "onchain_core", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
     "onchain_base_oracle_rpc_tests": ["onchain_base_oracle_rpc", "onchain_base_oracle", "onchain_core", "onchain_contract", "onchain_abi", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
+    "onchain_base_bridge": ["onchain_contract", "onchain_core", "onchain_abi", "onchain_crypto"],
+    "onchain_base_bridge_tests": ["onchain_base_bridge", "onchain_contract", "onchain_core", "onchain_abi", "onchain_crypto"],
     "onchain_base_oracle": ["onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_base_oracle_tests": ["onchain_base_oracle", "onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_base_fees": ["onchain_core"],
@@ -470,6 +474,7 @@
   "scanner_targets": {
     "onchain_user_operation": "onchain.evm.account.operation",
     "onchain_user_operation_tests": "@user_operation_consumer",
+    "onchain_base_bridge_keccak_tests": "@base_bridge_keccak_consumer",
     "onchain_user_operation_keccak_tests": "@user_operation_keccak_consumer",
     "onchain_base64": "onchain.encoding.base64",
     "onchain_base64_tests": "@base64_consumer",
@@ -543,6 +548,8 @@
     "onchain_base_finality_tests": "@base_finality_consumer",
     "onchain_base_oracle_rpc": "onchain.base.gas_price_oracle.rpc",
     "onchain_base_oracle_rpc_tests": "@base_oracle_rpc_consumer",
+    "onchain_base_bridge": "onchain.base.bridge",
+    "onchain_base_bridge_tests": "@base_bridge_consumer",
     "onchain_base_oracle": "onchain.base.gas_price_oracle",
     "onchain_base_oracle_tests": "@base_oracle_consumer",
     "onchain_base_fees": "onchain.base.fees",
@@ -645,6 +652,7 @@
     "@base_finality_rpc_consumer": ["onchain.core", "onchain.evm.events", "onchain.base.finality", "onchain.base.finality.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "@base_finality_consumer": ["onchain.core", "onchain.evm.events", "onchain.base.finality"],
     "@base_oracle_rpc_consumer": ["onchain.core", "onchain.evm.contract", "onchain.base.gas_price_oracle", "onchain.base.gas_price_oracle.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
+    "@base_bridge_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.contract", "onchain.base.bridge"],
     "@base_oracle_consumer": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract", "onchain.base.gas_price_oracle"],
     "@base_fees_consumer": ["onchain.core", "onchain.base.fees"],
     "@consumer": [
@@ -749,6 +757,7 @@
       "onchain.evm.transaction.journal"
     ],
     "@user_operation_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.account.operation"],
+    "@base_bridge_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.base.bridge"],
     "@user_operation_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.evm.account.operation"],
     "@simple_account_consumer": ["onchain.core", "onchain.evm.contract", "onchain.evm.contract.simple_account"],
     "@erc20_consumer": [
@@ -825,6 +834,7 @@
     "onchain_base_finality_rpc": ["src/base/finality_rpc.cpp"],
     "onchain_base_finality": ["src/base/finality.cpp"],
     "onchain_base_oracle_rpc": ["src/base/oracle_rpc.cpp"],
+    "onchain_base_bridge": ["src/base/bridge.cpp"],
     "onchain_base_oracle": ["src/base/gas_price_oracle.cpp"],
     "onchain_user_operation": ["src/evm/user_operation.cpp"],
     "onchain_base_fees": ["src/base/fees.cpp"],
@@ -916,7 +926,8 @@
       "onchain_x402_digest_keccak_tests",
       "onchain_basenames_keccak_tests",
       "onchain_keccak_tests",
-      "onchain_user_operation_keccak_tests"
+      "onchain_user_operation_keccak_tests",
+      "onchain_base_bridge_keccak_tests"
     ],
     "rpc": [
       "onchain_json",

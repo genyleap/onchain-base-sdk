@@ -1750,3 +1750,30 @@ account signature verification. No financial dispatch or deployment.
   fee policy, durable journal, leak-enabled/format/non-Linux qualification
   or production acceptance claimed. Disk 2.1 GiB free (98% used).
   Original development acceptance remains 12/12, extension 0/5.
+
+
+## 2026-12-14 — E03 standard bridge transfer and withdrawal primitives (ADR-0202)
+
+Base 194da2b24d1c83cef138656497aa50dd406238fd. Default BaseBridge
+component, pinned OP Contracts v1.8.0 ABI reference, explicit supported
+chain pairs, ETH/ERC20 value semantics, strict bounds, canonical withdrawal
+encoding and sent/finalized flags. Independent selectors and withdrawal
+digest generated using host libnettle permutation with Ethereum padding
+after standard empty digest check; no added SDK dependency.
+
+- Clang 23 full-profile Release affected build 14/14, targeted
+  base.bridge CTest 3/3 (0.06 s), session
+  a64b7360-fa50-4c3b-aabd-832a30ca7b18 exit 0.
+- Optional existing Keccak provider build 10/10, real withdrawal digest
+  CTest 1/1 (0.04 s). Installed full prefix, ordinary consumer build
+  11/11 and CTest 3/3, Keccak consumer build 16/16 and CTest 1/1;
+  session 264b4c62-cfcb-402c-ab85-7e2587497d02 exit 0.
+- Clang RPC Debug ASan/UBSan affected build 14/14, targeted CTest 3/3
+  (0.17 s), ASAN_OPTIONS=detect_leaks=0:halt_on_error=1,
+  UBSAN_OPTIONS=halt_on_error=1; session
+  18cd0dec-04c9-483d-b977-fedb30c79339 exit 0.
+- Lexical and observed full-profile architecture checks PASS; diff
+  check PASS. No full rebuild, live bridge transfer, deployed contract
+  qualification, proof/finalize lifecycle, leak-enabled run, automatic
+  formatting or non-Linux qualification. No hosted CI. Disk 98% used.
+  Original baseline 12/12; extension 0/5 accepted.

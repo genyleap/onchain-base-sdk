@@ -534,3 +534,28 @@ No key custody, actual simulation, account verifier implementation,
 gas/economic policy, service trust, dispatch, retry, durable journal or
 canonicality proof. Caller must authenticate observations and approval,
 refresh block, and reconcile uncertain outcomes. See ADR-0201.
+
+
+### Base standard bridge primitives (E03)
+
+Request `BaseBridge`, import `onchain.base.bridge`, link
+`OnchainBaseSdk::BaseBridge`. Supply explicit local and remote
+bridge targets in `Route`. Supported chain pairs are Ethereum 1 /
+Base 8453 and Ethereum Sepolia 11155111 / Base Sepolia 84532 in
+both directions. `bridgeETHTo` returns a passive call with exact
+native transaction value; `bridgeERC20To` returns zero native value
+and encodes the exact local/remote token pair and raw token units.
+Both require nonzero identities, amount and uint32 relay gas, reject
+remote bridge recipient and limit extra data to 16 KiB. Caller
+authenticates deployments, token mapping, allowances and recipient.
+No fee estimate, automatic approval, signing, dispatch or delivery.
+
+`hashWithdrawal` encodes nonce, sender, target, value, gas limit and
+borrowed data according to the reference OP protocol, then uses the
+explicit Keccak provider; data limited to 128 KiB. No chain binding
+or inclusion proof. `sentMessages` and `finalizedWithdrawals` prepare
+read calls for caller-authenticated Base message passer and Ethereum
+portal; `decodeFlag` requires canonical bool. A true finalization flag
+does not imply target execution success. Proof/finalize call lifecycle,
+deployment qualification and independent cross-chain evidence remain
+open. See ADR-0202.
