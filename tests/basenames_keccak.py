@@ -28,4 +28,10 @@ assert len(utf8_vectors) == 3
 for entry in utf8_vectors:
     subprocess.run([sys.argv[1], "utf8", entry["name"], entry["node"]],
                    check=True, timeout=10)
-print("SDK real Keccak: 6 strict, 2 reverse-node, 5 extended and 3 UTF-8 comparisons passed.")
+# The canonical digest comes from the existing independent fixture, not the SDK.
+accent = next(entry for entry in utf8_vectors if entry["name"] == "\u00e9.base.eth")
+for alias in ("e\u0301.base.eth", "\u00c9.BASE.ETH"):
+    subprocess.run([sys.argv[1], "normalize-hash", alias, accent["name"], accent["node"]],
+                   check=True, timeout=10)
+print("SDK real Keccak: 6 strict, 2 reverse-node, 5 extended, 3 native UTF-8 "
+      "and 2 explicit normalization comparisons passed.")
