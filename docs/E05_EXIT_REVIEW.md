@@ -139,6 +139,19 @@ operations execute successfully; callback counters and position/asset
 changes match. Neither arbitrary deployed hook behavior nor dynamic-fee,
 reviewed multi-hop, or returned-delta behavior is qualified by this run.
 
+The subsequent installed position-review adapter reconciles all four
+hook liquidity operations with SDK ObligationReview. NFT identity,
+owner and token-specific approval, liquidity, ERC20 gross receipt
+effects, before/after balances and exact local type-2 execution fee
+are checked. Mint identity is correlated by nextTokenId, owner NFT
+count and canonical mint event. Missing NFT obligation, changed
+liquidity and rejected approval are rejected. Four obligation cases
+and the static swap regression PASS (session
+5a6b12c3-864e-4434-8e1e-2b086586e213 exit 0). Retrospective isolated
+evidence only; not current deployed hook qualification or an
+independent trace proof. Allowance/operator and Permit2 persistent
+obligations remain separate.
+
 Run separately without repeating previous suites:
 
 ```sh

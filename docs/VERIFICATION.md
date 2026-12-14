@@ -2745,3 +2745,41 @@ Lexical architecture and diff checks PASS. No fresh full SDK build,
 new sanitizer, formatter, pinned knowledge contract or complete policy
 audit in this increment. No new runtime dependency or hosted CI.
 E05 remains open.
+
+## 2026-12-14 — E05 independent V4 position obligations and local fees
+
+Candidate base 17f98e90de4607b15125ef658749325a89a4ec9f. V2 test-only
+installed adapter and existing opt-in isolated runner. No production
+code, API, topology or dependency change. Existing build reused.
+Five pinned observed runtime identities match finalized block
+0x4332e77, hash
+0x344635a45a0a353d32efb4b2fcfc6bcec3db5ebc4a912271ed64aec3f9297b1d.
+
+- Build: `cmake --build build/p11-full-consumer-ordinary --target onchain_defi_reference_probe --parallel 1` PASS 4/4.
+- Run: `python3 tests/consumer/v4_hook_reference_lifecycle.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe` PASS four obligation cases and static swap regression; session 5a6b12c3-864e-4434-8e1e-2b086586e213 exit 0, combined elapsed 73.822s.
+
+| Operation | Final liquidity | Gas used | Local execution fee (wei) | Wire fee budget (wei) |
+|---|---:|---:|---:|---:|
+| Mint | 100000 | 427961 | 515890813709732 | 6320093722050560 |
+| Increase | 110000 | 181964 | 214810719049376 | 6189283719249920 |
+| Decrease | 100000 | 164042 | 189997034295128 | 6072418351185920 |
+| Collect | 100000 | 89005 | 101346472551205 | 5969860052910080 |
+
+Static swap regression 174094 gas, debit 10 and credit 8. Actual
+NFT owner and token approval read from reference PositionManager;
+nextTokenId, mint Transfer event and NFT count correlate mint identity.
+Existing position owner, pool and liquidity read before operation;
+final liquidity compared with independent fixed fixture intent.
+Receipt ERC20 gross effects and owner balances reconcile; transaction
+nonce, sender, target, calldata, type, empty access list and block
+parent/receipt anchor checked. Actual gas debit equals receipt gas
+used times effective price and SDK local fee composition. SDK
+ObligationReview rejects missing NFT obligation, changed liquidity
+and rejected approval. Retrospective fixture only; no independent
+RLP/signature proof, trace completeness, prospective approval,
+current deployed hook, L1/operator fee or allowance/Permit2 obligation
+qualification. Python independently derives ERC20 effects, not an
+additional SDK deriveEffects run. Lexical architecture and diff checks
+PASS. No fresh full SDK build, sanitizer, formatter, pinned knowledge
+contract or complete policy audit. No hosted CI or public writes.
+E05 remains open.

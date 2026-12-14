@@ -1701,3 +1701,19 @@ public writes, hosted CI or new sanitizer/full policy audit.
 Next: complete independent allowance/NFT/liquidity/Permit2 obligation
 reconciliation, then remaining funding/deployment trust gates.
 Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.
+
+## 2026-12-14 — E05 independent V4 NFT and liquidity obligations
+
+Execution Level: HIGH. Base 17f98e90de4607b15125ef658749325a89a4ec9f.
+Installed C++26 adapter reconciles four reviewed static hook liquidity
+operations against observed NFT ownership/approval, liquidity,
+receipt effects, balances and local type-2 gas. Four obligation cases
+and static swap regression PASS, session
+5a6b12c3-864e-4434-8e1e-2b086586e213 exit 0. Missing ownership
+obligation, altered liquidity and rejected decision fail preparation.
+Lexical architecture and diff checks PASS. Retrospective isolated
+fixture only, not full trace, deployment or Base L1/operator fee proof.
+No production changes, new runtime dependency or hosted CI.
+Next: independent finite ERC20/Permit2 allowance and nonce bitmap
+obligation reconciliation; shared funding-domain and other provenance
+and security gates remain open. Baseline 12/12, extensions 0/5 accepted.

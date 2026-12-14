@@ -252,6 +252,97 @@ auto lendingReview(int argc, char** argv) -> int
     return 0;
 }
 
+// Retrospective NFT and liquidity evidence from the isolated reference fixture.
+auto positionReview(int argc, char** argv) -> int
+{
+    if (argc != 34) {
+        return 2;
+    }
+    const auto collection = target(argv[2], true);
+    const auto owner = address(argv[3]);
+    const auto block = core::Hash256::fromHex(argv[4]);
+    const auto height = integer64(argv[5]);
+    const auto stamp = integer64(argv[6]);
+    const auto nonce = integer64(argv[7]);
+    const auto gasLimit = integer64(argv[8]);
+    const auto gasUsed = integer64(argv[11]);
+    const auto wire = bytes(argv[15]);
+    if (!block || !height || !stamp || !nonce || !gasLimit || !gasUsed || !wire ||
+        *stamp > std::numeric_limits<std::uint64_t>::max() - 60) {
+        return 2;
+    }
+    const auto tokenId = number(argv[16]);
+    const auto zero = address("0x0000000000000000000000000000000000000000");
+    const auto state = [&](int index) -> std::optional<review::NftState> {
+        const auto account = address(argv[index]);
+        const auto approved = address(argv[index + 1]);
+        if (account == zero) {
+            return std::nullopt;
+        }
+        return review::NftState{account, approved == zero
+                ? std::nullopt : std::optional{approved}};
+    };
+    const auto before = state(17);
+    const auto after = state(19);
+    const auto oldLiquidity = before ? std::optional{number(argv[21])} : std::nullopt;
+    const auto newLiquidity = number(argv[22]);
+    const auto expectedLiquidity = number(argv[23]);
+    const auto token0 = address(argv[24]);
+    const auto token1 = address(argv[29]);
+    const review::Terms terms{{collection, *wire}, owner, {}, *nonce, *gasLimit,
+        number(argv[9]), number(argv[10]), {}, {}, number(argv[14]), *stamp + 60,
+        {{token0, owner, number(argv[25]), number(argv[26])},
+         {token1, owner, number(argv[30]), number(argv[31])}}};
+    namespace transaction = onchain::evm::transaction;
+    const auto preimage = transaction::prepare(collection.chainId, {collection.chainId,
+        *nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas, *gasLimit,
+        collection.address, {}, *wire});
+    if (!preimage) {
+        return 3;
+    }
+    const review::Observation observed{collection.chainId, *block, *height, *stamp,
+        owner, *nonce, *preimage, review::SimulationOutcome::Succeeded, *gasUsed,
+        number(argv[12]), {}, {}, number(argv[13]),
+        {{token0, owner, number(argv[27]), number(argv[28])},
+         {token1, owner, number(argv[32]), number(argv[33])}}};
+    const review::NftState expectedOwner{owner, {}};
+    const review::NftTransition nft{collection.address, tokenId,
+        before ? std::optional{expectedOwner} : std::nullopt, expectedOwner};
+    const review::PositionLiquidityTransition position{collection.address, tokenId,
+        oldLiquidity, expectedLiquidity};
+    const std::array intent{review::Obligation{nft}, review::Obligation{position}};
+    const std::array actual{review::Obligation{review::NftTransition{
+        collection.address, tokenId, before, after}},
+        review::Obligation{review::PositionLiquidityTransition{collection.address,
+            tokenId, oldLiquidity, newLiquidity}}};
+    const review::ObligationEvidence evidence{collection.chainId, *block, *height,
+        owner, *preimage, actual};
+    const auto captured = review::ObligationReview::capture(terms, observed, intent,
+        evidence, *stamp);
+    if (!captured) {
+        return 4;
+    }
+    const auto approved = captured->approve(observed, evidence, *stamp, review::Decision::Approve);
+    const std::array missingOwner{review::Obligation{position}};
+    auto changed = evidence;
+    changed.transitions = missingOwner;
+    if (!approved || approved->preimage != *preimage || approved->requiredSender != owner ||
+        captured->approve(observed, evidence, *stamp, review::Decision::Reject) ||
+        review::ObligationReview::capture(terms, observed, missingOwner, changed, *stamp)) {
+        return 5;
+    }
+    auto wrongPosition = position;
+    wrongPosition.after = {};
+    const std::array wrong{review::Obligation{nft}, review::Obligation{wrongPosition}};
+    changed.transitions = wrong;
+    if (captured->approve(observed, changed, *stamp, review::Decision::Approve)) {
+        return 6;
+    }
+    std::println("{} {}", approved->economics.estimatedFees.totalFee.toDecimal(),
+        approved->economics.budgetedDebitWei.toDecimal());
+    return 0;
+}
+
 auto hookReview(int argc, char** argv, std::string_view mode) -> int
 {
     if (argc != 18) {
@@ -479,6 +570,9 @@ auto run(int argc, char** argv) -> int
     }
     if (mode == "lending-review") {
         return lendingReview(argc, argv);
+    }
+    if (mode == "position-review") {
+        return positionReview(argc, argv);
     }
     const auto weth = address("0x4200000000000000000000000000000000000006");
     const auto usdc = address("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913");

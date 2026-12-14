@@ -134,7 +134,97 @@ def lifecycle(executable, observed):
                        address, pool_id, hook_hash, before["hash"],
                        int(before["number"], 16), int(before["timestamp"], 16),
                        slot, hexdata(key), position, units, token_id)
-            return send(destination, wire, mode)
+            if mode == "hook-swap":
+                return send(destination, wire, mode)
+
+            mint = mode == "hook-mint"
+            expected_liquidity = {"hook-mint": 100000, "hook-increase": 110000,
+                                  "hook-decrease": 100000, "hook-collect": 100000}[mode]
+            maximum_debit = {"hook-mint": 100, "hook-increase": 20,
+                             "hook-decrease": 0, "hook-collect": 0}[mode]
+            minimum_credit = 1 if mode == "hook-decrease" else 0
+            def nft_state():
+                result = raw(call(V4_POSITIONS, "ownerOf(uint256)", word(token_id)))
+                approval = raw(call(V4_POSITIONS, "getApproved(uint256)", word(token_id)))
+                require(len(result) == len(approval) == 32 and
+                        result[:12] == approval[:12] == bytes(12), "NFT state shape")
+                return hexdata(result[12:]), hexdata(approval[12:])
+
+            old_state = (ZERO, ZERO) if mint else nft_state()
+            old_count = words(call(V4_POSITIONS, "balanceOf(address)", addr(owner)))[0]
+            if mint:
+                require(words(call(V4_POSITIONS, "nextTokenId()")) == [token_id],
+                        "Unexpected next NFT identity")
+            tokens = (token0, token1)
+            balances = [balance(token) for token in tokens]
+            nonce = int(rpc(name, "eth_getTransactionCount", [owner, "latest"]), 16)
+            native_before = int(rpc(name, "eth_getBalance", [owner, "latest"]), 16)
+            require(header()["hash"] == before["hash"], "Pre-execution anchor changed")
+            receipt = send(destination, wire, mode)
+            actual = rpc(name, "eth_getTransactionByHash", [receipt["transactionHash"]])
+            mined = rpc(name, "eth_getBlockByNumber", [receipt["blockNumber"], False])
+            require(mined["parentHash"] == before["hash"] and
+                    mined["hash"] == receipt["blockHash"] == actual["blockHash"] and
+                    actual["hash"] == receipt["transactionHash"] and
+                    actual["from"].lower() == owner.lower() and
+                    actual["to"].lower() == destination.lower() and actual["input"] == wire and
+                    int(actual["nonce"], 16) == nonce and int(actual["value"], 16) == 0 and
+                    actual["type"] == "0x2" and not actual["accessList"],
+                    "Transaction identity mismatch")
+            gas, price = int(receipt["gasUsed"], 16), int(receipt["effectiveGasPrice"], 16)
+            gas_limit = int(actual["gas"], 16)
+            priority = int(actual["maxPriorityFeePerGas"], 16)
+            max_fee = int(actual["maxFeePerGas"], 16)
+            require(0 < gas <= gas_limit and
+                    price == min(max_fee, int(mined["baseFeePerGas"], 16) + priority) and
+                    native_before - int(rpc(name, "eth_getBalance", [owner, "latest"]), 16) ==
+                    gas * price, "Native fee mismatch")
+            new_state = nft_state()
+            new_liquidity = liquidity(token_id)
+            require(new_state == (owner.lower(), ZERO) and
+                    words(call(V4_POSITIONS, "balanceOf(address)", addr(owner))) ==
+                    [old_count + int(mint)], "NFT ownership/approval mismatch")
+
+            transfer = hexdata(keccak256(b"Transfer(address,address,uint256)"))
+            owner_word = hexdata(addr(owner))
+            gross = {token.lower(): [0, 0] for token in tokens}
+            nft_transfers = []
+            for entry in receipt["logs"]:
+                topics = entry["topics"]
+                if not topics or topics[0] != transfer:
+                    continue
+                emitter = entry["address"].lower()
+                if emitter == V4_POSITIONS.lower():
+                    require(len(topics) == 4 and entry["data"] == "0x", "NFT event shape")
+                    nft_transfers.append(topics[1:])
+                    continue
+                require(len(topics) == 3 and len(raw(entry["data"])) == 32, "ERC20 event shape")
+                if owner_word not in topics[1:]:
+                    continue
+                require(emitter in gross, "Unreviewed owner asset")
+                amount = words(entry["data"])[0]
+                if topics[1] == owner_word:
+                    gross[emitter][0] += amount
+                if topics[2] == owner_word:
+                    gross[emitter][1] += amount
+            require(nft_transfers == ([[hexdata(addr(ZERO)), owner_word,
+                                       hexdata(word(token_id))]] if mint else []),
+                    "Unexpected NFT transition")
+            fields = []
+            for token, previous in zip(tokens, balances):
+                debit, credit = gross[token.lower()]
+                require(debit <= maximum_debit and credit >= minimum_credit and
+                        balance(token) == previous + credit - debit, "Gross effect mismatch")
+                fields.extend((token, maximum_debit, minimum_credit, debit, credit))
+            result = sdk(executable, "position-review", destination, owner, before["hash"],
+                         int(before["number"], 16), int(before["timestamp"], 16), nonce,
+                         gas_limit, priority, max_fee, gas, price, native_before,
+                         gas_limit * max_fee, wire, token_id, *old_state, *new_state,
+                         units, new_liquidity, expected_liquidity, *fields)
+            require(result == f"{gas * price} {gas_limit * max_fee}", "SDK fee composition")
+            require(header()["hash"] == mined["hash"], "Post-execution anchor changed")
+            print(mode, "NFT/liquidity obligation and gas PASS", result, flush=True)
+            return receipt
 
         before = [balance(token0), balance(token1)]
         reviewed("hook-swap", SWAP_HOOK)
