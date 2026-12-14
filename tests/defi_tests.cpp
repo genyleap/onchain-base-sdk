@@ -1129,6 +1129,43 @@ public:
         if (bytesMatch(expected)) {
             return hash("0x5ede12eb07dcbf1eb12feeeb4bfff2915ed37850a2b4746c1f13e7930bef5759");
         }
+        const auto batchType = hash("0xaf1b0d30d2cab0380e68f0689007e3254993c596f2fdd0aaa7f4d04f79440863");
+        const auto secondDetail = hash("0xcb41b6b7b8b9efa2807b02639bc0d1126d27a521eef553427c4fc406243b0da8");
+        const auto batchDetails = hash("0x904745b58400a193457cfe82ec5733bc439878316cc9208d44d37d84c78304fd");
+        const auto batchStructure = hash("0x42ec9d91c378ee18d726dac720ab4d7dba999bf26f67281fd35001fb120ee072");
+        if (textMatches("PermitBatch(PermitDetails[] details,address spender,uint256 sigDeadline)"
+            "PermitDetails(address token,uint160 amount,uint48 expiration,uint48 nonce)")) {
+            return batchType;
+        }
+        expected.assign(160, 0);
+        std::ranges::copy(detailsType.bytes(), expected.begin());
+        addressWord(expected, 32, 2);
+        word(expected, 64, 200);
+        word(expected, 96, 1300);
+        word(expected, 128, 9);
+        if (bytesMatch(expected)) {
+            return secondDetail;
+        }
+        expected.clear();
+        append(expected, details.bytes());
+        append(expected, secondDetail.bytes());
+        if (bytesMatch(expected)) {
+            return batchDetails;
+        }
+        expected.assign(128, 0);
+        std::ranges::copy(batchType.bytes(), expected.begin());
+        std::ranges::copy(batchDetails.bytes(), expected.begin() + 32);
+        addressWord(expected, 64, 8);
+        word(expected, 96, 1100);
+        if (bytesMatch(expected)) {
+            return batchStructure;
+        }
+        expected.assign({0x19, 0x01});
+        append(expected, domain.bytes());
+        append(expected, batchStructure.bytes());
+        if (bytesMatch(expected)) {
+            return hash("0x296456d136d549d76ce3b50af31bcceda49eb6698b71bf94f59a1f49675dc7d4");
+        }
         // Deliberately fake recovery boundary; not real curve or provider qualification.
         if (bytesMatch(std::vector<std::uint8_t>(64, 5))) {
             core::Hash256::Bytes result{};
@@ -1147,7 +1184,9 @@ public:
     {
         ++calls;
         if (digest != core::Hash256::fromHex(
-            "0x5ede12eb07dcbf1eb12feeeb4bfff2915ed37850a2b4746c1f13e7930bef5759").value()) {
+            "0x5ede12eb07dcbf1eb12feeeb4bfff2915ed37850a2b4746c1f13e7930bef5759").value() &&
+            digest != core::Hash256::fromHex(
+                "0x296456d136d549d76ce3b50af31bcceda49eb6698b71bf94f59a1f49675dc7d4").value()) {
             return std::unexpected{onchain::crypto::Error::InvalidSignature};
         }
         onchain::crypto::PublicKey::Bytes key{};
@@ -1381,6 +1420,118 @@ auto v4Hooks() -> int
     return exactReview && exactReview->prepare(observed, 1001, v4::HookDecision::Approve) ? 0 : 93;
 }
 
+auto permit2Batch() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    const Target spender{target().chainId, address(8)};
+    const auto domain = core::Hash256::fromHex(
+        "0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366").value();
+    const auto block = core::Hash256::fromHex(
+        "0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const std::array terms{v4::PermitTerms{target(), spender, address(4), address(1),
+        number("100"), 1200, 7, 1100}, v4::PermitTerms{target(), spender, address(4), address(2),
+        number("200"), 1300, 9, 1100}};
+    const std::array observed{v4::PermitObservation{target(), address(4), address(1), address(8),
+        block, 99, 1000, domain, {number("5"), 1020, 7}},
+        v4::PermitObservation{target(), address(4), address(2), address(8),
+        block, 99, 1000, domain, {number("6"), 1030, 9}}};
+    PermitHashFixture keccak;
+    PermitRecoveryFixture recovery;
+    const auto review = v4::PermitBatchReview::capture(terms, observed, 1000, keccak);
+    const auto expectedDigest = core::Hash256::fromHex(
+        "0x296456d136d549d76ce3b50af31bcceda49eb6698b71bf94f59a1f49675dc7d4").value();
+    if (!review || review->hashes().digest != expectedDigest || keccak.calls != 10 ||
+        review->terms().size() != 2 || review->observations()[1].allowance.nonce != 9) {
+        return 94;
+    }
+    auto copied = review->terms();
+    copied[0].amount = number("999");
+    if (review->terms()[0].amount != number("100")) {
+        return 95;
+    }
+    onchain::crypto::Signature::Bytes compact{};
+    compact[31] = 1;
+    compact[63] = 2;
+    const auto signature = onchain::crypto::Signature::fromCompact(compact, 1).value();
+    auto changed = observed;
+    changed[1].allowance.nonce = 10;
+    if (review->prepare(changed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery) ||
+        review->prepare(observed, 1001, v4::PermitDecision::Reject, signature, keccak, recovery) ||
+        review->prepare(observed, 1100, v4::PermitDecision::Approve, signature, keccak, recovery) ||
+        review->prepare(std::span{observed}.first(1), 1001, v4::PermitDecision::Approve,
+            signature, keccak, recovery) || recovery.calls != 0) {
+        return 96;
+    }
+    keccak.wrongSigner = true;
+    if (review->prepare(observed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery)) {
+        return 97;
+    }
+    keccak.wrongSigner = false;
+    const auto call = review->prepare(observed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery);
+    std::vector<std::uint8_t> expected(612);
+    selector(expected, {0x2a, 0x2d, 0x80, 0xd1});
+    addressWord(expected, 4, 4);
+    word(expected, 36, 96);
+    word(expected, 68, 480);
+    word(expected, 100, 96);
+    addressWord(expected, 132, 8);
+    word(expected, 164, 1100);
+    word(expected, 196, 2);
+    addressWord(expected, 228, 1);
+    word(expected, 260, 100);
+    word(expected, 292, 1200);
+    word(expected, 324, 7);
+    addressWord(expected, 356, 2);
+    word(expected, 388, 200);
+    word(expected, 420, 1300);
+    word(expected, 452, 9);
+    word(expected, 484, 65);
+    std::ranges::copy(compact, expected.begin() + 516);
+    expected[580] = 28;
+    if (!call || call->calldata != expected || recovery.calls != 2) {
+        return 98;
+    }
+    auto invalid = terms;
+    invalid[1].token = invalid[0].token;
+    changed = observed;
+    changed[1].token = changed[0].token;
+    if (v4::PermitBatchReview::capture(invalid, changed, 1000, keccak) ||
+        v4::PermitBatchReview::capture(std::span{terms}.first(1), observed, 1000, keccak)) {
+        return 99;
+    }
+    changed = observed;
+    ++changed[1].blockNumber;
+    if (v4::PermitBatchReview::capture(terms, changed, 1000, keccak)) {
+        return 100;
+    }
+    invalid = terms;
+    invalid[1].signatureDeadline = 1150;
+    if (v4::PermitBatchReview::capture(invalid, observed, 1000, keccak)) {
+        return 101;
+    }
+    changed = observed;
+    std::swap(changed[0], changed[1]);
+    if (review->prepare(changed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery)) {
+        return 102;
+    }
+    const std::array tokens{address(1), address(2)};
+    const auto lockdown = v4::revokeAllowances(target(), spender, tokens);
+    expected.assign(196, 0);
+    selector(expected, {0xcc, 0x53, 0x28, 0x7f});
+    word(expected, 4, 32);
+    word(expected, 36, 2);
+    addressWord(expected, 68, 1);
+    addressWord(expected, 100, 8);
+    addressWord(expected, 132, 2);
+    addressWord(expected, 164, 8);
+    if (!lockdown || lockdown->calldata != expected ||
+        v4::revokeAllowances(target(), spender, std::array{address(1), address(1)}) ||
+        v4::revokeAllowances(target(), spender, std::span{tokens}.first(1))) {
+        return 103;
+    }
+    return 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -1421,6 +1572,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "v4-hooks") {
         return v4Hooks();
+    }
+    if (mode == "permit2-batch") {
+        return permit2Batch();
     }
     return 17;
 }

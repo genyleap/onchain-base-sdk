@@ -532,6 +532,52 @@ private:
     std::uint64_t m_reviewedAt;
 };
 
+/** @brief Bounded ordered batch of single-token PermitTerms sharing owner,
+ * spender, Permit2 target and signature deadline. Each token has its own nonce.
+ */
+inline constexpr std::size_t maximumPermitBatchTokens{16};
+
+/** @brief Immutable review of PermitBatch (AllowanceTransfer).
+ * @note All terms and observations are copied in signed order. Require 2–16
+ * distinct tokens, the same authenticated block/domain and matching allowances.
+ * The same local expiry, recovery, explicit approval and trust requirements
+ * as PermitReview apply to every entry. No SignatureTransfer or dispatch.
+ * detailsHash in hashes() is the EIP-712 hash of concatenated detail hashes.
+ */
+class PermitBatchReview final {
+public:
+    [[nodiscard]] static auto capture(std::span<const PermitTerms> terms,
+        std::span<const PermitObservation> observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak) -> std::expected<PermitBatchReview, PermitFailure>;
+
+    PermitBatchReview(const PermitBatchReview&) = default;
+    auto operator=(const PermitBatchReview&) -> PermitBatchReview& = delete;
+
+    [[nodiscard]] auto terms() const -> std::vector<PermitTerms>;
+    [[nodiscard]] auto observations() const -> std::vector<PermitObservation>;
+    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+
+    [[nodiscard]] auto prepare(std::span<const PermitObservation> current, std::uint64_t now,
+        PermitDecision decision, const crypto::Signature& signature,
+        const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
+        -> std::expected<contract::Call, PermitFailure>;
+
+private:
+    PermitBatchReview(std::vector<PermitTerms> terms, std::vector<PermitObservation> observed,
+        PermitHashes hashes, std::uint64_t reviewedAt) noexcept;
+
+    std::vector<PermitTerms> m_terms;
+    std::vector<PermitObservation> m_observed;
+    PermitHashes m_hashes;
+    std::uint64_t m_reviewedAt;
+};
+
+/** @brief Atomic same-spender lockdown of 2–16 distinct token allowances.
+ * @note The actual owner must send the transaction. Nonces remain unchanged.
+ */
+[[nodiscard]] auto revokeAllowances(Target permit2, Target spender,
+    std::span<const core::Address> tokens) -> PreparedCall;
+
 /** @brief Caller-owned allowance revocation. Does not invalidate unused permits. */
 [[nodiscard]] auto revokeAllowance(Target permit2, Target spender, const core::Address& token)
     -> PreparedCall;

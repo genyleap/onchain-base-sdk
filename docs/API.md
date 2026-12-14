@@ -783,3 +783,20 @@ bound is not an execution-time override cap. Caller must independently
 qualify hook behavior and dependencies, actual sender, deployment and
 execution state. No generic hooks, native-funded hook swaps, hook data,
 automatic approval or dispatch. See ADR-0212.
+
+
+### Permit2 batch allowance (ADR-0213)
+
+`PermitBatchReview::capture` accepts ordered matching spans of 2–16
+distinct token terms and observations. Common owner, spender, target,
+signature deadline, block and domain are mandatory; each nonce, amount
+and expiration is checked independently. The batch EIP-712 details hash
+is the hash of concatenated ordered per-token detail hashes. The review
+owns its terms and observations. `prepare` requires explicit approval,
+the same ordered observations and fresh time, and verifies an external
+canonical EOA signature through the existing providers before preparing
+the typed PermitBatch call. `revokeAllowances` prepares same-spender
+lockdown for 2–16 distinct tokens; it does not invalidate outstanding
+signatures. Actual sender, domain, state, provider and execution
+authorization remain independently authenticated prerequisites. No
+automatic signing, dispatch or new runtime dependency.

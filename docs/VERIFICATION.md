@@ -2126,3 +2126,29 @@ No new dependency, hosted CI, live financial dispatch, actual hook
 execution, authenticated deployment/behavior, real-provider integration,
 leak-enabled run, full policy audit or non-Linux qualification.
 E05 acceptance remains open.
+
+
+## 2026-12-14 — E05 ordered Permit2 batch allowance (ADR-0213)
+
+Base 1f284eebf084d6eb115196b621074ab8548accf9. Add immutable ordered
+PermitBatch review (2–16 distinct tokens) and same-spender lockdown.
+Reuse single-entry policy and EIP-712 domain/detail/envelope helpers.
+Independent host Keccak oracle verified two selectors, ordered detail
+hash, structure and complete synthetic batch digest. Manual byte
+fixtures verify nested ABI, array order, explicit approval, independent
+nonce checks, changed block/observation, duplicate rejection, copied
+review ownership, wrong signer and lockdown. The recovery fixture is
+not real ECDSA provider qualification.
+- Release targeted build 15/15, CTest 12/12 (0.04s), session
+  4ab654d9-5464-4a46-854f-d155cc647e66 exit 0.
+- Installed ordinary consumer build 12/12, CTest 12/12 (0.04s),
+  session 56cc2029-3bac-4df0-866d-0072e3a1bbff exit 0.
+- ASan/UBSan targeted build 15/15, CTest 12/12 (0.19s), session
+  e54b8f01-a984-4e57-9d67-2bdd5aed63ae exit 0; leaks disabled.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new runtime dependency, hosted CI, real signature recovery, live
+financial dispatch, isolated contract execution, deployed qualification,
+leak-enabled test or non-Linux qualification. Pinned AGENTS, execution
+profile, type-selection and namespace guides reread; complete routed
+policy reread not established, no complete policy audit claimed.
+E05 acceptance remains open.

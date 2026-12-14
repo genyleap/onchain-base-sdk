@@ -1389,3 +1389,19 @@ typed payloads, multi-hop/position/payable hook profiles, real provider,
 isolated reference execution, broader Permit2 modes and deployment/
 funding-domain qualification. E01–E04 gates unchanged.
 Disk approximately 1.7 GiB free; policy lock unchanged.
+
+
+## 2026-12-14 — E05 Permit2 batch allowance review
+
+Execution Level: HIGH. Base 1f284eebf084d6eb115196b621074ab8548accf9.
+ADR-0213 adds ordered 2–16-token immutable PermitBatch review and
+same-spender lockdown; shared single/batch hash helpers. Release 12/12,
+installed 12/12, ASan/UBSan 12/12 (leaks disabled), lexical and observed
+architecture PASS. Independent digest oracle; fixture recovery only.
+All owned sessions exited 0. No new dependency, hosted CI or financial
+dispatch. Baseline 12/12, extensions 0/5 accepted. E05 remaining:
+broader hook profiles and permit modes, actual provider/isolated
+reference integration, independent deployment/funding-domain
+qualification and block-bound economic approval. E01–E04 gates
+unchanged. Disk ~1.7 GiB free; policy lock unchanged, complete routed
+policy reread not established for this increment.
