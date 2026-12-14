@@ -8,6 +8,18 @@ set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # A probe is not an SDK dependency. Run in a fresh build tree for each provider/toolchain.
+# Never carry an earlier execution result across configurations or treat a
+# cross-compile without an executable runner as a successful runtime check.
+foreach(probe IN ITEMS ONCHAIN_OPENSSL_KECCAK256_VECTORS ONCHAIN_SECP_RECOVERY_VECTORS)
+    unset(${probe} CACHE)
+    unset(${probe})
+endforeach()
+if(CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
+    message(STATUS "OpenSSL KECCAK-256: UNQUALIFIED (no runtime runner)")
+    message(STATUS "libsecp256k1 verification/recovery: UNQUALIFIED (no runtime runner)")
+    return()
+endif()
+
 find_package(OpenSSL 3.5 QUIET MODULE COMPONENTS Crypto)
 message(STATUS "OpenSSL found: ${OpenSSL_FOUND}, version: ${OPENSSL_VERSION}")
 if(OpenSSL_FOUND)
@@ -50,12 +62,12 @@ else()
 endif()
 
 # Explicit PASS/UNQUALIFIED labels; configuration success alone is not qualification.
-if(ONCHAIN_OPENSSL_KECCAK256_VECTORS)
+if(OpenSSL_FOUND AND "${ONCHAIN_OPENSSL_KECCAK256_VECTORS}" STREQUAL "1")
     message(STATUS "OpenSSL KECCAK-256: PASS")
 else()
     message(STATUS "OpenSSL KECCAK-256: UNQUALIFIED")
 endif()
-if(ONCHAIN_SECP_RECOVERY_VECTORS)
+if("${ONCHAIN_SECP_RECOVERY_VECTORS}" STREQUAL "1")
     message(STATUS "libsecp256k1 verification/recovery: PASS")
 else()
     message(STATUS "libsecp256k1 verification/recovery: UNQUALIFIED")
