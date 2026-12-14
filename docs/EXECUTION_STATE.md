@@ -1558,3 +1558,17 @@ audit established. Baseline 12/12, extensions 0/5 accepted. E05 remaining:
 independent gas/effect and contract qualification, other obligations,
 delegated transfers, broader hooks and isolated reference execution.
 E01–E04 gates unchanged. Disk ~1.5 GiB free.
+
+## 2026-12-14 — E05 ERC20 transfer-effect reconciliation
+
+Execution Level: HIGH. Base 13f5681048a7e9844ab30e3730499622b6110464.
+ADR-0222 adds checked ERC20 log projection and balance replay to
+BaseExecutionReview. Existing RPC supplemental evidence accepts the
+resulting owning effects. Release 2/2 and installed 2/2 PASS, lexical
+and observed architecture PASS. All owned sessions exited 0. No new
+dependency, hosted CI, financial dispatch or new sanitizer run. Full
+routed policy reread/audit not established. Baseline 12/12, extensions
+0/5 accepted. E05 remaining: independent acquisition/authentication
+of isolated trace, gas and balance evidence, other obligations,
+qualified delegated transfers and broader hooks, deployment and
+isolated reference execution. E01–E04 gates unchanged. Disk ~1.5 GiB free.

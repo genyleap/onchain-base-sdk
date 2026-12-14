@@ -2400,3 +2400,24 @@ or independent trace/effect evidence.
 No new dependency, hosted CI, transaction signing or dispatch,
 live endpoint qualification, independently verified gas/effects,
 new sanitizer run or complete routed policy audit. E05 remains open.
+
+## 2026-12-14 — E05 ERC20 transfer-effect reconciliation (ADR-0222)
+
+Base 13f5681048a7e9844ab30e3730499622b6110464. Add deriveEffects to
+BaseExecutionReview: canonical raw Transfer log validation, ordered
+uint256 gross debit/credit accumulation, before/after balance replay,
+protected account coverage and explicit asset limits. Fixtures exercise
+positive swap integration, duplicate ordering, unknown token, malformed
+word/padding, inconsistent/missing balances and logs, running underflow,
+self-transfer gross budget, mint/burn, gross overflow and duplicate limits.
+- Release incremental build 17/17, CTest base.execution_review and
+  base.execution_review.rpc 2/2 (0.02s), session
+  c3ccf06b-7e1d-484d-83ef-66ae202591cf exit 0.
+- Reinstalled full SDK; ordinary consumer build 16/16 and CTest 1/1
+  (0.02s), RPC consumer build 23/23 and CTest 1/1 (0.01s), combined
+  session 65e6694d-5189-47c8-9c04-d1d766c6e416 exit 0.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, live trace acquisition, transaction dispatch,
+new sanitizer run or full routed policy audit. Logs and isolated balances
+remain caller-authenticated and correlated; reconciliation is not proof
+of completeness, token semantics or on-chain execution. E05 remains open.

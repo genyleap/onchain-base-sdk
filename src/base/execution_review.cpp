@@ -4,6 +4,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -133,6 +134,120 @@ auto check(const Terms& terms, const Observation& observed, std::uint64_t now)
     return Economics{*estimated, *budgeted, *estimatedDebit, *budgetedDebit};
 }
 
+}
+
+auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
+    std::span<const AssetBalanceChange> balances)
+    -> std::expected<std::vector<AssetEffect>, EffectError>
+{
+    if (terms.sender == zeroAddress || terms.assets.empty() ||
+        terms.assets.size() > maximumAssetLimits || terms.assets.size() != balances.size()) {
+        return std::unexpected{EffectError::InvalidLimits};
+    }
+    if (logs.size() > maximumTransferLogs) {
+        return std::unexpected{EffectError::InvalidLog};
+    }
+    std::vector<AssetEffect> effects;
+    std::vector<core::UInt256> running;
+    effects.reserve(terms.assets.size());
+    running.reserve(terms.assets.size());
+    for (std::size_t i = 0; i < terms.assets.size(); ++i) {
+        const auto& limit = terms.assets[i];
+        const auto& balance = balances[i];
+        if (limit.token == zeroAddress || limit.account == zeroAddress ||
+            (limit.account != terms.sender && limit.maximumDebit != core::UInt256{}) ||
+            limit.token != balance.token || limit.account != balance.account ||
+            std::ranges::any_of(std::span{terms.assets}.first(i), [&](const auto& prior) {
+                return prior.token == limit.token && prior.account == limit.account;
+            })) {
+            return std::unexpected{EffectError::InvalidLimits};
+        }
+        effects.push_back({limit.token, limit.account, {}, {}});
+        running.push_back(balance.before);
+    }
+    const auto transferTopic = core::Hash256::fromHex(
+        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef").value();
+    const auto decodeAddress = [](const core::Hash256& topic) -> std::optional<core::Address> {
+        const auto bytes = topic.bytes();
+        constexpr std::size_t prefixSize{12};
+        if (std::ranges::any_of(std::span{bytes}.first<prefixSize>(),
+                [](std::uint8_t byte) { return byte != 0; })) {
+            return std::nullopt;
+        }
+        core::Address::Bytes result{};
+        std::ranges::copy(std::span{bytes}.subspan<prefixSize>(), result.begin());
+        return core::Address{result};
+    };
+    const auto apply = [&](const core::Address& token, const core::Address& account,
+        const core::UInt256& amount, bool debit) -> std::expected<void, EffectError> {
+        if (account == zeroAddress) {
+            return {};
+        }
+        bool protectedAccount = account == terms.sender;
+        for (std::size_t i = 0; i < effects.size(); ++i) {
+            auto& effect = effects[i];
+            if (effect.account != account) {
+                continue;
+            }
+            protectedAccount = true;
+            if (effect.token != token) {
+                continue;
+            }
+            auto& total = debit ? effect.grossDebit : effect.grossCredit;
+            const auto nextTotal = total.checkedAdd(amount);
+            if (!nextTotal) {
+                return std::unexpected{EffectError::ArithmeticOverflow};
+            }
+            const auto nextBalance = debit ? running[i].checkedSubtract(amount)
+                : running[i].checkedAdd(amount);
+            if (!nextBalance) {
+                return std::unexpected{debit ? EffectError::BalanceMismatch
+                    : EffectError::ArithmeticOverflow};
+            }
+            total = *nextTotal;
+            running[i] = *nextBalance;
+            return {};
+        }
+        if (protectedAccount) {
+            return std::unexpected{EffectError::UnreviewedAsset};
+        }
+        return {};
+    };
+    std::optional<std::uint64_t> previous;
+    for (const auto& log : logs) {
+        if (log.token == zeroAddress || (previous && log.index <= *previous) ||
+            log.topics.size() != 3 || log.topics.front() != transferTopic ||
+            log.data.size() != core::UInt256::Bytes{}.size()) {
+            return std::unexpected{EffectError::InvalidLog};
+        }
+        previous = log.index;
+        const auto from = decodeAddress(log.topics[1]);
+        const auto to = decodeAddress(log.topics[2]);
+        if (!from || !to || (*from == zeroAddress && *to == zeroAddress)) {
+            return std::unexpected{EffectError::InvalidLog};
+        }
+        core::UInt256::Bytes bytes{};
+        std::ranges::copy(log.data, bytes.begin());
+        const core::UInt256 amount{bytes};
+        const auto debit = apply(log.token, *from, amount, true);
+        if (!debit) {
+            return std::unexpected{debit.error()};
+        }
+        const auto credit = apply(log.token, *to, amount, false);
+        if (!credit) {
+            return std::unexpected{credit.error()};
+        }
+    }
+    for (std::size_t i = 0; i < effects.size(); ++i) {
+        if (running[i] != balances[i].after) {
+            return std::unexpected{EffectError::BalanceMismatch};
+        }
+        if (!atMost(effects[i].grossDebit, terms.assets[i].maximumDebit) ||
+            !atMost(terms.assets[i].minimumCredit, effects[i].grossCredit)) {
+            return std::unexpected{EffectError::LimitExceeded};
+        }
+    }
+    return effects;
 }
 
 Review::Review(Terms terms, Observation observed, Economics economics,

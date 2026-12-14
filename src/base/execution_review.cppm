@@ -3,6 +3,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -52,6 +53,54 @@ struct Terms final {
     std::uint64_t expiresSeconds;
     std::vector<AssetLimit> assets;
 };
+
+/** @brief Maximum number of ordered ERC20 Transfer logs in one evidence batch. */
+inline constexpr std::size_t maximumTransferLogs{1024};
+
+/** @brief Borrowed raw Transfer log from a caller-authenticated successful trace.
+ * @note Include every ERC20 Transfer log in execution order, including mint,
+ * burn and zero-value logs. No reverted-frame logs or unrelated events.
+ * The spans must remain valid for the duration of deriveEffects.
+ */
+struct TransferLog final {
+    std::uint64_t index;
+    core::Address token;
+    std::span<const core::Hash256> topics;
+    std::span<const std::uint8_t> data;
+};
+
+/** @brief Exact before/after balance of a reviewed token/account pair.
+ * @note Both balances must refer to the same isolated simulated execution.
+ */
+struct AssetBalanceChange final {
+    core::Address token;
+    core::Address account;
+    core::UInt256 before;
+    core::UInt256 after;
+};
+
+enum class EffectError {
+    InvalidLimits,
+    InvalidLog,
+    UnreviewedAsset,
+    BalanceMismatch,
+    LimitExceeded,
+    ArithmeticOverflow
+};
+
+/** @brief Project checked gross effects from canonical ordered ERC20 logs,
+ * reconciling each reviewed account's running and final balances.
+ * @note Reject any transfer touching a protected account (sender or listed
+ * account) without a matching token/account limit, and malformed ERC20 logs.
+ * Zero-address mint/burn endpoints are supported; both zero is rejected.
+ * No trace acquisition, consensus proof or token semantic verification.
+ * Caller authenticates complete non-reverted logs and isolated balances
+ * for the same exact simulation; nonstandard/rebasing tokens excluded.
+ * Other event types, allowances, NFT/debt and native effects not modeled.
+ */
+[[nodiscard]] auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
+    std::span<const AssetBalanceChange> balances)
+    -> std::expected<std::vector<AssetEffect>, EffectError>;
 
 enum class SimulationOutcome { Unknown, Succeeded, Reverted };
 

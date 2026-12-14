@@ -914,3 +914,16 @@ calldata and derives the effective gas price at the observed block,
 then delegates to the existing economic review. Explicit approval is
 separate. Simulation output, estimate, effects and provider provenance
 still require independent qualification; no trace engine or dispatch.
+
+### ERC20 transfer-effect reconciliation (ADR-0222)
+
+`execution_review::deriveEffects` converts an authenticated complete
+ordered batch of raw ERC20 Transfer logs and exact isolated before/after
+balances to checked gross AssetEffect values in Terms.assets order.
+It rejects noncanonical logs, unreviewed token movements touching
+protected accounts, balance inconsistencies, overflow and gross budget
+violations. Self-transfers count as both debit and credit. Pass the
+derived result to the existing review Observation or RPC
+SupplementalEvidence. Trace acquisition, token semantic validation,
+provenance and same-execution binding remain caller responsibilities;
+no generic trace or NFT/debt/approval model is implied.
