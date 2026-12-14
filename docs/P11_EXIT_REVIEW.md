@@ -54,3 +54,22 @@ publication. No unexecuted test or unavailable platform declared verified.
 ## Local engineering closure and release handoff (2026-12-14)
 
 Owner requested completion and closure. On the observed f1e23b3c8f06c3a0970989c48df47c3a179aa8bd development revision, the local engineering work recorded above is closed. This is an explicit local-work disposition, not a revision of original acceptance criteria or a production pass. The retained neutral Release inventory and incomplete BOM were rechecked byte-for-byte against the installed prefix; both hashes matched the preceding evidence, and the pinned CycloneDX schema passed. No production code or root build topology changed since the recorded Release qualification. No new executable test result is inferred. The canonical release handoff in ROADMAP.md retains all outstanding independent inputs, additional controlled performance evidence, current applicable profiles and authorization requirements. Reopen local work only for a concrete correction or remaining gate. Local engineering closure: 11/12 (91.7%); original acceptance: 9/12 (75.0%). P08 remains open. No publication, license grant or security approval is inferred.
+
+## Relocated neutral package qualification (2026-12-14)
+
+At 637029e, copied the verified neutral Release prefix to
+build/p11-relocated-prefix-637029e and regenerated manifest paths relative to
+the new prefix. Exact inventory comparison PASS: 105 files, 32 exported
+targets, zero direct external CMake link requirements; original SHA-256
+de14eaee01490b846fb7a67d2967a9d53b8c4da4947c30748025205fa3b79440.
+Fresh independent Clang 23.1.6 Release ENS consumer configured with the copied
+prefix, build 20/20, CTest 4/4 (1.30 s); actual CMake package and link archive
+paths point to the relocated prefix. Raw 38613/38613, bounded 38595/38595
+(18 explicit raw-size exclusions), NFC and NFD each 20034/20034. Installed
+ENS MIT notice is byte-identical to pinned source LICENSE (SHA-256
+3b458813ab3316b16bf004c4201d4a0583cf615514422dabf4d7c025988d613d).
+Session a2d4e145-2a5c-43b8-b024-66e8e3f4ea49 exit 0. Original prefix was
+preserved, so this is observed relocation of the selected component, not
+proof of every optional profile or complete source-prefix independence.
+No publication or SDK distribution license grant. P11 independent acceptance
+remains open.

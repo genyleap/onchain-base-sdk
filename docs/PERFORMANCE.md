@@ -127,3 +127,40 @@ time claim or side-channel qualification. No independent provider source/
 binary provenance, cold behavior, varied inputs, network, storage,
 concurrency, allocation, peak memory or security acceptance inferred.
 Production source and APIs unchanged. No hosted CI.
+
+## Installed native ENSIP-15 first-call and concurrent baseline (2026-12-14)
+
+At 637029e, added a standalone C++26 Release benchmark using only
+OnchainBaseSdk::BasenamesEnsip15 and the standard threading facilities.
+The actual package was copied to build/p11-relocated-prefix-637029e and its
+105-file inventory matched the original retained digest. Fresh Clang 23.1.6
+consumer build 16/16, resolved package and archive paths in relocated prefix.
+Five fixed public ASCII/Unicode/emoji fixtures; every operation validates exact
+normalized bytes. Two discarded warm-up batches and 15 measured batches,
+10,000 operations per single-worker batch or 20,000 per two-worker batch.
+Two-worker case includes jthread creation and join, sharing a const normalizer.
+First-call measurement is a single observation per process, not a controlled
+cold-cache distribution. Timings are batch-average ns/operation, not individual
+latency percentiles.
+
+| Metric | Run 1 | Run 2 |
+|---|---:|---:|
+| First call (ns) | 36473.0 | 32370.0 |
+| One worker min/median/max (ns/op) | 1882.5/1960.1/10025.6 | 1879.6/1957.4/3876.0 |
+| Two workers min/median/max (ns/op) | 1929.8/1992.3/2996.4 | 1982.1/2424.7/4263.7 |
+
+Both CTests 1/1 PASS (1.28 and 1.25 s); 1,020,002 exact-result checks
+including warmups and first calls. Session a2d4e145-2a5c-43b8-b024-66e8e3f4ea49
+exit 0. Single exposed CPU, uncontrolled background load/frequency, no
+parallel scaling, race-freedom, throughput SLA or optimization claim.
+Network/storage/resource and controlled cold/concurrency measurements remain
+open. No production source change or new library.
+
+Reproduce with a compatible already-qualified neutral install:
+```sh
+cmake -S tests/benchmark/installed-ensip15 -B build/installed-ensip15-benchmark -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 \
+  -DCMAKE_PREFIX_PATH=/absolute/path/to/qualified/prefix
+cmake --build build/installed-ensip15-benchmark --parallel 1
+ctest --test-dir build/installed-ensip15-benchmark -V --no-tests=error
+```

@@ -1486,3 +1486,16 @@ At 5f70d1a, added native ENSIP-15 property fuzzing (test-only C++26): Clang 23 i
 ## Local engineering closure and release handoff (2026-12-14)
 
 Owner requested completion and closure. On the observed f1e23b3c8f06c3a0970989c48df47c3a179aa8bd development revision, the local engineering work recorded above is closed. This is an explicit local-work disposition, not a revision of original acceptance criteria or a production pass. The retained neutral Release inventory and incomplete BOM were rechecked byte-for-byte against the installed prefix; both hashes matched the preceding evidence, and the pinned CycloneDX schema passed. No production code or root build topology changed since the recorded Release qualification. No new executable test result is inferred. The canonical release handoff in ROADMAP.md retains all outstanding independent inputs, additional controlled performance evidence, current applicable profiles and authorization requirements. Reopen local work only for a concrete correction or remaining gate. Local engineering closure: 11/12 (91.7%); original acceptance: 9/12 (75.0%). P08 remains open. No publication, license grant or security approval is inferred.
+
+## 2026-12-14 — Installed ENS performance and relocated package evidence
+
+At 637029e, standalone C++26 installed ENS benchmark build 16/16, two CTests
+1/1 each, 1,020,002 exact normalization checks across five fixtures, first-call
+and one/two-worker measurements recorded in PERFORMANCE.md. Copied neutral
+prefix inventory exact match (105 files, 32 exports); independent relocated ENS
+consumer build 20/20 and CTest 4/4, pinned corpus and notice byte-match PASS.
+Session a2d4e145-2a5c-43b8-b024-66e8e3f4ea49 exit 0. No production code,
+new library, hosted CI or publication. Roadmap displays local development
+disposition 11/12 (91.7%) separately from original acceptance 9/12 (75.0%).
+P08 service access, P10 independent security/provenance and remaining measured
+workloads, P11 target matrix and license/publication gates remain open.
