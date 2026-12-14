@@ -1,12 +1,14 @@
 # onchain-base-sdk — engineering entry point
 
 Approved product name: onchain-base-sdk.
-Engineering authority: https://github.com/thecompez/ai-for-modern-cpp/tree/efea260e0e1412bf476f5b90ec66551ec159e6af
+Engineering authority: https://github.com/thecompez/ai-for-modern-cpp/tree/398d3177aafac7f08b4c85abbade1c545010a88b
+Consumer policy lock: [policy.lock.json](policy.lock.json). The lock is a routing floor, not a restriction on applicable canonical rules.
+Execution Level: HIGH for the approved P00–P11 mission (owner directive 2026-12-14). Apply PRF-001–010 before discovery, preserve the level across mission follow-ups, and honor explicit switches without changing scope or permissions. Read upstream EXECUTION_PROFILES, FOUNDATIONS, VERIFICATION_AND_DELIVERY, AGENT_GOVERNANCE and the complete applicable routed policies/guides.
 Read the pinned upstream AGENTS.md and complete applicable canonical policies and routed guides before each implementation increment. Resolve the exact revision from a local checkout or GitHub; do not silently follow mutable main. Stop affected work if required guidance is unavailable.
 
 Read docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/EXECUTION_PROTOCOL.md, docs/EXECUTION_STATE.md and docs/VERIFICATION.md. The roadmap is canonical. Apply INI, ARC, MOD, SAFE, SEC, VER, EXE, RDM and CHG policies. Preserve project-owned C++ modules, explicit dependency direction, English technical documentation, and verified evidence.
 
-Standalone execute/resume reconciles and continues the approved mission. status is read-only. The owner authorizes staging, committing and pushing each verified coherent engineering stage to genyleap/onchain-base-sdk on main. Do not force-push or publish releases, deploy, or perform real-money transactions without separate authorization. Apply SYN-013 and docs/agent/NAMESPACE_USAGE.md to every C++ increment. Do not assume a signer or key store. No automatic production mutations. The owner-approved development/security gate split is recorded in docs/EXECUTION_PROTOCOL.md and docs/ROADMAP.md; all unresolved security and release gates remain mandatory.
+Standalone execute/resume reconciles and continues the approved mission within PRF-003–006/010; at HIGH, chain dependency-ready coherent packages until completion or a genuine blocker. Status is read-only. Apply PRF-007–009: V4 is a ceiling, not a default; bound optional discovery to eight batches, 20 distinct files and 128 KiB per coherent HIGH package, stop earlier when sufficient, and allow at most two causally justified corrective retries after the initial failure. Preserve accepted phases and evidence; reopen only when concretely invalidated. The owner authorizes staging, committing and pushing each verified coherent engineering stage to genyleap/onchain-base-sdk on main. Do not force-push or publish releases, deploy, or perform real-money transactions without separate authorization. Apply SYN-013 and docs/agent/NAMESPACE_USAGE.md to every C++ increment. Do not assume a signer or key store. No automatic production mutations. The owner-approved development/security gate split is recorded in docs/EXECUTION_PROTOCOL.md and docs/ROADMAP.md; all unresolved security and release gates remain mandatory.
 
 ## Batched delivery
 
