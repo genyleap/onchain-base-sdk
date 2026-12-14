@@ -206,3 +206,48 @@ patch identity, independently approved signature keys, full transitive
 licenses/advisories and current applicable target qualification remain
 open. No new SDK dependency. Original acceptance remains 9/12 (75%);
 local engineering disposition remains 11/12 (91.7%).
+
+## Full-profile provider archive and notice input evidence (2026-12-14)
+
+At 8a94b13399a1ec25bd74741bfa982933b15e0df0, a fresh Linux x86-64 Clang
+23 Release configuration enabled Journal, RPC, HTTPS, WSS, Keccak and
+Secp256k1 with the existing explicit provider prefixes. Configure and
+generate passed. The generated CMake exports (not installed-file evidence)
+declare 59 SDK targets and seven direct external link requirements:
+Boost::headers, Boost::json, OpenSSL::Crypto, OpenSSL::SSL, Threads::Threads,
+ethash::keccak and libsecp256k1::secp256k1. Build, actual graph, CTest and
+installation results are recorded separately when observed.
+
+The local candidate ethash 1.1.0 and libsecp256k1 0.8.0 checkouts remain
+clean and match the exact commit and tag object recorded in dependencies.json.
+Both selected installed static archives are byte-identical to the existing
+local Release build archives. Both build caches identify the respective
+pinned source checkout, Clang 23 C compiler and static configuration;
+the secp cache enables recovery. This correlates the existing archive
+copies, not independently authenticated source-to-binary provenance or
+a new controlled reproducible build.
+
+| Observed input | Bytes | SHA-256 |
+|---|---:|---|
+| ethash installed libkeccak.a | 9734 | 2e4361c1fff03b0ffd45803182909d7e8975f136526949d1479bbec2a631ff47 |
+| libsecp256k1 installed libsecp256k1.a | 1322018 | 47ace7c3bd335968510c3ccd2cccb6075a22ce3fa04dda0051b95a7175f5b75b |
+| System libboost_json.so.1.83.0 | 342480 | d2aaf110eb207783f13da19719cb985e9f67c7714031ede6c68a6e7825cf6a5e |
+| Explicit OpenSSL libcrypto.so.3 | 7522376 | a50f2e35e3c90792d25dba5190696202d0a6314135baa0716f06d803c0b12549 |
+| Explicit OpenSSL libssl.so.3 | 1356728 | a0933aa51f69f18de9be57e8655dfabd605e2ec67c7bf623f0627df82e816389 |
+| Pinned ethash LICENSE | 11358 | cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 |
+| Pinned libsecp256k1 COPYING | 1057 | a735999c7e5649df6fcda6fb06ab97435851c392b1b93494ae8725f37441632f |
+| SDK ENSIP-15 reference notice | 1077 | 3b458813ab3316b16bf004c4201d4a0583cf615514422dabf4d7c025988d613d |
+| Host libboost1.83-dev and libboost-json1.83-dev copyright (identical) | 2175464 each | 87ff229c71d391f951383b2246ba630c849e2024ea42a2ac9113dc9646f1e667 |
+| Host libc6 copyright | 26462 | d3c95b56fa33e28b57860580f0baf4e4f4de2a268a2b80f1d031a5191bade265 |
+| Host libstdc++6 and libgcc-s1 copyright (identical) | 69004 each | 20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79 |
+
+The OpenSSL 3.5.9 prefix has no share directory; no matching local
+source license bundle has been established for this particular build.
+Do not substitute the host OpenSSL 3.0 distribution notice. Exact
+source and binary correspondence, package patch/advisory disposition,
+applicable file-specific license/notice scope and the independently
+approved release candidate remain mandatory. The system and Boost
+copyright inputs are not a legal conclusion about linked bytes.
+No third-party binaries or notices added to the repository, no license
+grant for the SDK, no package installation or publication. This
+observation supplements ADR-0187/0189 and the previous runtime evidence.

@@ -909,3 +909,42 @@ independent provenance; release patch candidate 3.5.10, applicable
 transitive security/license and package revision evidence, independent
 review and other gates remain open. Local disposition 11/12 (91.7%),
 original acceptance 9/12 (75%).
+
+## 2026-12-14 — Current full Linux Release profile (active qualification)
+
+Base source 8a94b13399a1ec25bd74741bfa982933b15e0df0; no production/build
+topology change in this increment. Fresh build/p11-current-linux-full,
+Clang 23.1.6, Ninja, Release, all six optional provider/native switches ON,
+sanitizers and offline ENS corpus option OFF; explicit /usr Boost 1.83.0,
+/opt/openssl-3.5.9 and existing pinned ethash/secp Release prefixes.
+Configure/generate PASS; generated exports 59 targets / 7 direct links,
+328 CTests discovered (not yet executed at this checkpoint). Owner session
+9164a7ed-995f-4f1f-bb77-c9d8a53008dc runs full build --parallel 1 and
+CTest --output-on-failure --no-tests=error --timeout 120. Last observed
+step 349/633. Provider local build/install archive byte comparisons 2/2
+PASS; license input and exact file hashes in DEPENDENCIES.md. Observations
+file build/p11-full-observed-links-8a94b13.json covers the generated link set.
+After confirmed successful exit, run actual Release architecture graph
+and negative graph with every applicable optional profile (all except
+ensip15_corpus), install to a fresh build/p11-current-linux-full-prefix,
+generate/recheck inventory and explicitly incomplete CycloneDX 1.6 BOM,
+validate pinned official schema, and qualify independent installed
+consumers. If interrupted, resume only this configured tree; inspect
+current session and disk first. No phase acceptance or release inferred
+from configure, generated exports or unfinished build. Overall 9/12 (75%);
+local disposition 11/12 (91.7%).
+
+## 2026-12-14 — Full current Linux Release package preflight
+
+At 8a94b13, fresh Clang 23.1.6 Release all-six-enabled configuration
+PASS, actual 59 production export archives present, installed in
+build/p11-current-linux-full-prefix while test targets were still building.
+Inventory generation/recheck 214 files, 11,259,340 bytes, 59 exports and
+seven external CMake links PASS; incomplete CycloneDX 1.6 generation,
+recheck and pinned official schema PASS. Exact hashes and paths in
+P11_EXIT_REVIEW.md; local provider archive matches 2/2 and notice evidence
+in DEPENDENCIES.md. The full build/test session
+9164a7ed-995f-4f1f-bb77-c9d8a53008dc last observed 538/633, 328 tests
+discovered but not yet executed; actual graph and installed consumers
+pending. No phase acceptance change, new SDK library, hosted CI or
+publication. Original acceptance 9/12 (75%), local disposition 11/12 (91.7%).

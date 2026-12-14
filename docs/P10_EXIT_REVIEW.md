@@ -123,3 +123,18 @@ independent provenance; release patch candidate 3.5.10, applicable
 transitive security/license and package revision evidence, independent
 review and other gates remain open. Local disposition 11/12 (91.7%),
 original acceptance 9/12 (75%).
+
+## 2026-12-14 — Full current Linux Release package preflight
+
+At 8a94b13, fresh Clang 23.1.6 Release all-six-enabled configuration
+PASS, actual 59 production export archives present, installed in
+build/p11-current-linux-full-prefix while test targets were still building.
+Inventory generation/recheck 214 files, 11,259,340 bytes, 59 exports and
+seven external CMake links PASS; incomplete CycloneDX 1.6 generation,
+recheck and pinned official schema PASS. Exact hashes and paths in
+P11_EXIT_REVIEW.md; local provider archive matches 2/2 and notice evidence
+in DEPENDENCIES.md. The full build/test session
+9164a7ed-995f-4f1f-bb77-c9d8a53008dc last observed 538/633, 328 tests
+discovered but not yet executed; actual graph and installed consumers
+pending. No phase acceptance change, new SDK library, hosted CI or
+publication. Original acceptance 9/12 (75%), local disposition 11/12 (91.7%).

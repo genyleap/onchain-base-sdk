@@ -73,3 +73,30 @@ preserved, so this is observed relocation of the selected component, not
 proof of every optional profile or complete source-prefix independence.
 No publication or SDK distribution license grant. P11 independent acceptance
 remains open.
+
+## Full current Linux Release installation preflight (2026-12-14)
+
+Base source 8a94b13399a1ec25bd74741bfa982933b15e0df0. Fresh all-six-enabled
+Linux x86-64 Clang 23.1.6 Release configuration, separate from the neutral
+build/install evidence. All 59 expected exported Release archives existed
+before installation; installation ran while the owning build session was
+compiling the test executables, after production archives were linked.
+No CTest or actual graph success inferred from that installation.
+
+Install prefix build/p11-current-linux-full-prefix, matching
+build/p11-current-linux-full/install_manifest.txt. Exact inventory generation
+and check PASS: 214 regular files, 11,259,340 bytes, 59 exported SDK targets
+and seven direct external CMake link requirements. Inventory SHA-256
+60ee9ceda5e98439e1e013b575747645106f0a2a375c2f4b29efe523592c0903.
+Observed label file build/p11-full-observed-links-8a94b13.json matches the
+actual link set; selected Boost 1.83.0, OpenSSL 3.5.9, ethash 1.1.0,
+libsecp256k1 0.8.0; Threads unresolved. No new or bundled provider.
+Incomplete CycloneDX 1.6 generation and check PASS; pinned official
+schema PASS. BOM SHA-256
+87d9d07b1fe3dd0b23ea05ae41247b2a7dd79c5a6f105e4aa268c9e1fb8b9421.
+Both files retained locally as build/p11-full-inventory-8a94b13.json and
+build/p11-full-bom-8a94b13.json. Independent provider archive and notice
+input hashes are in DEPENDENCIES.md. The BOM retains incomplete composition
+and unverified provenance; it does not certify a release, complete license
+scope or transitive dependency graph. Full build/test/actual graph and
+independent installed consumer qualification are separate gates.
