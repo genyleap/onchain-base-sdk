@@ -20,6 +20,10 @@ module onchain.base.earn;
 
 import onchain.core;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
+import onchain.evm.contract.erc20;
+import onchain.base.finality;
 
 namespace onchain::base::earn {
 
@@ -814,6 +818,147 @@ auto decodeVault(std::uint16_t status, std::string_view body, const VaultPolicy&
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
     return detailsOf(*node, policy);
+}
+
+auto prepareVaultRead(const VaultPolicy& policy, const base::finality::BlockPosition& block)
+    -> std::expected<VaultReadPlan, VaultReadFailure>
+{
+    namespace abi = encoding::abi;
+    namespace contract = evm::contract;
+    namespace erc20 = contract::erc20;
+    if (!validVaultPolicy(policy) || policy.provider != Provider::Morpho ||
+        policy.shareDecimals > 77) {
+        return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
+    }
+    if (block.chainId != *core::UInt256::fromQuantity("0x2105") ||
+        block.hash == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{VaultReadFailure{VaultReadError::InvalidBlock}};
+    }
+    const contract::Target vault{block.chainId, policy.vault};
+    const contract::Target asset{block.chainId, policy.asset};
+    const auto wholeShare =
+        core::UInt256::fromDecimal("1" + std::string(policy.shareDecimals, '0'));
+    if (!wholeShare) {
+        return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
+    }
+    const std::array<abi::Value, 1> argument{*wholeShare};
+    const auto encoded = abi::encode(argument);
+    if (!encoded) {
+        return std::unexpected{VaultReadFailure{encoded.error()}};
+    }
+    constexpr std::array<std::uint8_t, 4> assetSelector{0x38, 0xd5, 0x2e, 0x0f};
+    constexpr std::array<std::uint8_t, 4> totalAssetsSelector{0x01, 0xe1, 0xd1, 0x14};
+    constexpr std::array<std::uint8_t, 4> convertSelector{0x07, 0xa2, 0xd1, 0x3a};
+    const auto assetCall = contract::bindCall(vault, assetSelector, {});
+    const auto totalAssets = contract::bindCall(vault, totalAssetsSelector, {});
+    const auto convert = contract::bindCall(vault, convertSelector, *encoded);
+    for (const auto* call : {&assetCall, &totalAssets, &convert}) {
+        if (!*call) {
+            return std::unexpected{VaultReadFailure{call->error()}};
+        }
+    }
+    const auto assetDecimals = erc20::decimals(asset);
+    const auto shareDecimals = erc20::decimals(vault);
+    const auto supply = erc20::totalSupply(vault);
+    for (const auto* call : {&assetDecimals, &shareDecimals, &supply}) {
+        if (!*call) {
+            return std::unexpected{VaultReadFailure{call->error()}};
+        }
+    }
+    return VaultReadPlan{
+        {{VaultReadMethod::Asset, *assetCall, block},
+         {VaultReadMethod::AssetDecimals, *assetDecimals, block},
+         {VaultReadMethod::ShareDecimals, *shareDecimals, block},
+         {VaultReadMethod::TotalAssets, *totalAssets, block},
+         {VaultReadMethod::TotalSupply, *supply, block},
+         {VaultReadMethod::ConvertWholeShare, *convert, block}}};
+}
+
+auto confirmVaultRead(
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const VaultReadReply> replies)
+    -> std::expected<VaultChainObservation, VaultReadFailure>
+{
+    namespace abi = encoding::abi;
+    namespace erc20 = evm::contract::erc20;
+    const auto plan = prepareVaultRead(policy, block);
+    if (!plan) {
+        return std::unexpected{plan.error()};
+    }
+    if (replies.size() != plan->size()) {
+        return std::unexpected{VaultReadFailure{VaultReadError::ObservationMismatch}};
+    }
+    for (std::size_t i{}; i < plan->size(); ++i) {
+        const auto& expected = (*plan)[i];
+        const auto& observed = replies[i].read;
+        if (observed.method != expected.method || observed.block != expected.block ||
+            observed.call.target.chainId != expected.call.target.chainId ||
+            observed.call.target.address != expected.call.target.address ||
+            observed.call.calldata != expected.call.calldata) {
+            return std::unexpected{VaultReadFailure{VaultReadError::ObservationMismatch}};
+        }
+    }
+    constexpr std::array schema{abi::Type::Address};
+    const auto asset = abi::decode(schema, replies[0].data);
+    if (!asset) {
+        return std::unexpected{VaultReadFailure{asset.error()}};
+    }
+    if (std::get<core::Address>(asset->front()) != policy.asset) {
+        return std::unexpected{VaultReadFailure{VaultReadError::AssetMismatch}};
+    }
+    const auto assetDecimals = erc20::decodeDecimals(replies[1].data);
+    const auto shareDecimals = erc20::decodeDecimals(replies[2].data);
+    if (!assetDecimals || !shareDecimals) {
+        return std::unexpected{
+            VaultReadFailure{!assetDecimals ? assetDecimals.error() : shareDecimals.error()}};
+    }
+    if (*assetDecimals != policy.assetDecimals || *shareDecimals != policy.shareDecimals) {
+        return std::unexpected{VaultReadFailure{VaultReadError::DecimalsMismatch}};
+    }
+    const auto assets = erc20::decodeAmount(replies[3].data);
+    const auto supply = erc20::decodeAmount(replies[4].data);
+    const auto conversion = erc20::decodeAmount(replies[5].data);
+    for (const auto* amount : {&assets, &supply, &conversion}) {
+        if (!*amount) {
+            return std::unexpected{VaultReadFailure{amount->error()}};
+        }
+    }
+    return VaultChainObservation{
+        block,
+        policy.vault,
+        policy.asset,
+        *assetDecimals,
+        *shareDecimals,
+        *assets,
+        *supply,
+        *conversion};
+}
+
+auto compareVaultRead(
+    std::uint16_t status,
+    std::string_view body,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const VaultReadReply> replies) -> std::expected<VaultComparison, VaultReadFailure>
+{
+    const auto observed = confirmVaultRead(policy, block, replies);
+    if (!observed) {
+        return std::unexpected{observed.error()};
+    }
+    auto reported = decodeVault(status, body, policy);
+    if (!reported) {
+        return std::unexpected{VaultReadFailure{reported.error()}};
+    }
+    const auto compare = [](const std::optional<core::UInt256>& value, const core::UInt256& chain) {
+        return !value            ? ValueComparison::Unavailable
+               : *value == chain ? ValueComparison::Equal
+                                 : ValueComparison::Different;
+    };
+    const auto assets = compare(reported->totalAssets, observed->totalAssets);
+    const auto supply = compare(reported->totalSupply, observed->totalSupply);
+    const auto price = compare(reported->sharePrice, observed->assetsPerWholeShare);
+    return VaultComparison{std::move(*reported), *observed, assets, supply, price};
 }
 
 auto decodeVaultObservation(std::uint16_t status, std::string_view body, const VaultPolicy& policy)

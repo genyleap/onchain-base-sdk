@@ -607,7 +607,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_earn
         PUBLIC FILE_SET CXX_MODULES FILES src/base/earn.cppm
         PRIVATE src/base/earn.cpp)
-    target_link_libraries(onchain_earn PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Json)
+    target_link_libraries(onchain_earn PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Json OnchainBaseSdk::Abi OnchainBaseSdk::Contract OnchainBaseSdk::Erc20 OnchainBaseSdk::BaseFinality)
     target_compile_options(onchain_earn PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_read_http STATIC)
@@ -1595,7 +1595,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_earn_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS catalog malformed consistency limits details metrics positions earnings redemption incentives request-plan catalog-observation unsigned-batch service-errors position-observation)
+        foreach(case IN ITEMS catalog malformed consistency limits details metrics positions earnings redemption incentives request-plan catalog-observation unsigned-batch service-errors position-observation vault-read)
             add_test(NAME base.earn.${case} COMMAND onchain_earn_tests ${case})
         endforeach()
 

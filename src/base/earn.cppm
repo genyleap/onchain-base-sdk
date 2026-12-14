@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -14,6 +15,10 @@ export module onchain.base.earn;
 
 import onchain.core;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
+import onchain.evm.contract.erc20;
+import onchain.base.finality;
 
 export namespace onchain::base::earn {
 
@@ -168,6 +173,110 @@ struct VaultDetails final {
     std::uint16_t status,
     std::string_view body,
     const VaultPolicy& policy) -> std::expected<VaultDetails, Failure>;
+
+/** @brief Ordered, read-only ERC-4626 observation profile for Morpho vaults. */
+enum class VaultReadMethod {
+    Asset,
+    AssetDecimals,
+    ShareDecimals,
+    TotalAssets,
+    TotalSupply,
+    ConvertWholeShare
+};
+
+enum class VaultReadError {
+    InvalidPolicy,
+    InvalidBlock,
+    ObservationMismatch,
+    AssetMismatch,
+    DecimalsMismatch
+};
+
+using VaultReadFailure = std::variant<
+    VaultReadError,
+    Failure,
+    evm::contract::erc20::Failure,
+    encoding::abi::Error,
+    evm::contract::Error>;
+
+/** @brief Exact call and block for one successful read; not an authorization. */
+struct VaultRead final {
+    VaultReadMethod method;
+    evm::contract::Call call;
+    base::finality::BlockPosition block;
+};
+
+using VaultReadPlan = std::array<VaultRead, 6>;
+
+/** @brief Borrow successful provider data and its complete original read context. */
+struct VaultReadReply final {
+    const VaultRead& read;
+    std::span<const std::uint8_t> data;
+};
+
+/** @brief Reported values at one caller-authenticated block; all amounts in atomic units. */
+struct VaultChainObservation final {
+    base::finality::BlockPosition block;
+    core::Address vault;
+    core::Address asset;
+    std::uint8_t assetDecimals;
+    std::uint8_t shareDecimals;
+    core::UInt256 totalAssets;
+    core::UInt256 totalSupply;
+    core::UInt256 assetsPerWholeShare;
+};
+
+/**
+ * @brief Prepare six explicit Base mainnet ERC-4626/ERC-20 reads for one Morpho vault.
+ * @note Require independently selected identity, nonzero block hash and share
+ * precision representable as 10^decimals in uint256 (0..77). No Upshift assumption,
+ * implicit RPC, contract discovery or transaction construction. Caller authenticates
+ * deployment, provider and block. Borrow policy synchronously; plan owns calldata.
+ */
+[[nodiscard]] auto prepareVaultRead(
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block) -> std::expected<VaultReadPlan, VaultReadFailure>;
+
+/**
+ * @brief Match all six exact ordered calls and block identities, then decode strict ABI.
+ * @note Caller authenticates successful provider replies, canonical block and code.
+ * Reject asset or precision mismatches; no inference from missing or malformed data.
+ * Conversion is convertToAssets(one whole share), not a redemption quote.
+ */
+[[nodiscard]] auto confirmVaultRead(
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const VaultReadReply> replies)
+    -> std::expected<VaultChainObservation, VaultReadFailure>;
+
+enum class ValueComparison {
+    Unavailable,
+    Equal,
+    Different
+};
+
+/** @brief Side-by-side API and contract values, not proof of simultaneous observations. */
+struct VaultComparison final {
+    VaultDetails reported;
+    VaultChainObservation chain;
+    ValueComparison totalAssets;
+    ValueComparison totalSupply;
+    ValueComparison sharePrice;
+};
+
+/**
+ * @brief Decode associated Get Vault response and independently correlate six chain reads.
+ * @note Missing API amounts remain unavailable; exact atomic equality/difference
+ * is reported without tolerance or rounding. API response lacks a common block
+ * anchor: disagreement may be due to timing or semantics, not necessarily error.
+ * No financial advice, approval, fee/slippage inference or execution authority.
+ */
+[[nodiscard]] auto compareVaultRead(
+    std::uint16_t status,
+    std::string_view body,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const VaultReadReply> replies) -> std::expected<VaultComparison, VaultReadFailure>;
 
 /** @brief Exact signed atomic amount, with independent optional USD valuation. */
 struct Amount final {

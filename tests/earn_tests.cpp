@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <span>
@@ -9,6 +10,9 @@
 import onchain.core;
 import onchain.base.earn;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
+import onchain.base.finality;
 
 namespace {
 
@@ -112,6 +116,149 @@ int details()
                    invalid.error() == earn::Failure{earn::Error::InvalidSchema}
                ? 0
                : 14;
+}
+
+int vaultRead()
+{
+    namespace core = onchain::core;
+    namespace abi = onchain::encoding::abi;
+    namespace finality = onchain::base::finality;
+    const auto expected = policy();
+    const auto chain = core::UInt256::fromQuantity("0x2105").value();
+    core::Hash256::Bytes hashBytes{};
+    hashBytes.back() = 1;
+    const finality::BlockPosition block{chain, 42, core::Hash256{hashBytes}};
+    auto plan = earn::prepareVaultRead(expected, block);
+    if (!plan) {
+        return 60;
+    }
+    constexpr std::array<std::array<std::uint8_t, 4>, 6> selectors{
+        {{0x38, 0xd5, 0x2e, 0x0f},
+         {0x31, 0x3c, 0xe5, 0x67},
+         {0x31, 0x3c, 0xe5, 0x67},
+         {0x01, 0xe1, 0xd1, 0x14},
+         {0x18, 0x16, 0x0d, 0xdd},
+         {0x07, 0xa2, 0xd1, 0x3a}}};
+    for (std::size_t i{}; i < plan->size(); ++i) {
+        const auto& read = (*plan)[i];
+        if (read.block != block || read.call.target.chainId != chain ||
+            read.call.target.address != (i == 1 ? expected.asset : expected.vault) ||
+            read.call.calldata.size() != (i == 5 ? 36 : 4) ||
+            !std::ranges::equal(std::span{read.call.calldata}.first(4), selectors[i])) {
+            return 61;
+        }
+    }
+    const auto number = [](std::string_view value) {
+        return core::UInt256::fromDecimal(value).value();
+    };
+    const auto encode = [](const abi::Value& value) {
+        return abi::encode(std::span{&value, 1}).value();
+    };
+    if (!std::ranges::equal(
+            std::span{(*plan)[5].call.calldata}.subspan(4),
+            number("1000000000000000000").bytes())) {
+        return 62;
+    }
+    std::array data{
+        encode(expected.asset),
+        encode(number("6")),
+        encode(number("18")),
+        encode(number("1000061")),
+        encode(number("1000000000000000000")),
+        encode(number("1000060"))};
+    std::array replies{
+        earn::VaultReadReply{(*plan)[0], data[0]},
+        earn::VaultReadReply{(*plan)[1], data[1]},
+        earn::VaultReadReply{(*plan)[2], data[2]},
+        earn::VaultReadReply{(*plan)[3], data[3]},
+        earn::VaultReadReply{(*plan)[4], data[4]},
+        earn::VaultReadReply{(*plan)[5], data[5]}};
+    const auto result = earn::confirmVaultRead(expected, block, replies);
+    if (!result || result->block != block || result->asset != expected.asset ||
+        result->vault != expected.vault || result->assetDecimals != 6 ||
+        result->shareDecimals != 18 || result->totalAssets != number("1000061") ||
+        result->totalSupply != number("1000000000000000000") ||
+        result->assetsPerWholeShare != number("1000060")) {
+        return 63;
+    }
+    const auto full = detail(append(
+        row,
+        R"("sharePrice":"1000060","totalAssets":"1000061","totalSupply":"1000000000000000000")"));
+    const auto equal = earn::compareVaultRead(200, full, expected, block, replies);
+    const auto mixed = earn::compareVaultRead(
+        200,
+        detail(append(row, R"("sharePrice":"1000061","totalSupply":"0")")),
+        expected,
+        block,
+        replies);
+    using C = earn::ValueComparison;
+    if (!equal || equal->totalAssets != C::Equal || equal->totalSupply != C::Equal ||
+        equal->sharePrice != C::Equal || !mixed || mixed->totalAssets != C::Unavailable ||
+        mixed->totalSupply != C::Different || mixed->sharePrice != C::Different ||
+        earn::compareVaultRead(404, "{}", expected, block, replies)) {
+        return 64;
+    }
+    const auto rejects = [](const auto& value, earn::VaultReadFailure error) {
+        return !value && value.error() == error;
+    };
+    using E = earn::VaultReadError;
+    auto wrong = expected;
+    wrong.shareDecimals = 78;
+    if (!rejects(earn::prepareVaultRead(wrong, block), E::InvalidPolicy)) {
+        return 65;
+    }
+    wrong = expected;
+    wrong.provider = earn::Provider::Upshift;
+    if (!rejects(earn::prepareVaultRead(wrong, block), E::InvalidPolicy) ||
+        !rejects(
+            earn::prepareVaultRead(expected, {chain, 42, core::Hash256{core::Hash256::Bytes{}}}),
+            E::InvalidBlock) ||
+        !rejects(
+            earn::prepareVaultRead(expected, {number("84532"), 42, block.hash}), E::InvalidBlock) ||
+        !rejects(
+            earn::confirmVaultRead(expected, block, std::span{replies}.first(5)),
+            E::ObservationMismatch)) {
+        return 66;
+    }
+    const auto replace = [&](std::size_t index, const earn::VaultReadReply& reply) {
+        return std::array{
+            index == 0 ? reply : replies[0],
+            index == 1 ? reply : replies[1],
+            index == 2 ? reply : replies[2],
+            index == 3 ? reply : replies[3],
+            index == 4 ? reply : replies[4],
+            index == 5 ? reply : replies[5]};
+    };
+    auto altered = *plan;
+    altered[5].call.calldata.back() ^= 1;
+    if (!rejects(
+            earn::confirmVaultRead(expected, block, replace(5, {altered[5], data[5]})),
+            E::ObservationMismatch)) {
+        return 67;
+    }
+    altered = *plan;
+    altered[3].block.number += 1;
+    if (!rejects(
+            earn::confirmVaultRead(expected, block, replace(3, {altered[3], data[3]})),
+            E::ObservationMismatch)) {
+        return 68;
+    }
+    const auto wrongAsset = encode(expected.vault);
+    const auto wrongDecimals = encode(number("7"));
+    if (!rejects(
+            earn::confirmVaultRead(expected, block, replace(0, {(*plan)[0], wrongAsset})),
+            E::AssetMismatch)) {
+        return 69;
+    }
+    if (!rejects(
+            earn::confirmVaultRead(expected, block, replace(1, {(*plan)[1], wrongDecimals})),
+            E::DecimalsMismatch)) {
+        return 70;
+    }
+    return earn::confirmVaultRead(
+               expected, block, replace(4, {(*plan)[4], std::span{data[4]}.first(31)}))
+               ? 71
+               : 0;
 }
 
 int metrics()
@@ -835,6 +982,9 @@ int serviceErrors()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "vault-read") {
+        return vaultRead();
+    }
     if (scenario == "position-observation") {
         return positionObservation();
     }
