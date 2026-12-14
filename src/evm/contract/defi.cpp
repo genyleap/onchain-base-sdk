@@ -5,6 +5,8 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
+#include <string>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -2017,8 +2019,31 @@ auto checkSignatureTransfer(const SignatureTransferTerms& terms,
     return {};
 }
 
+constexpr std::string_view transferWitnessType{
+    "TransferIntent(address recipient,uint256 amount)"};
+constexpr std::string_view transferWitnessStub{
+    "TransferIntent witness)TokenPermissions(address token,uint256 amount)"
+    "TransferIntent(address recipient,uint256 amount)"};
+constexpr std::string_view transferWitnessFullType{
+    "PermitWitnessTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline,"
+    "TransferIntent witness)TokenPermissions(address token,uint256 amount)"
+    "TransferIntent(address recipient,uint256 amount)"};
+
+auto deriveTransferWitness(const SignatureTransferTerms& terms, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, PermitFailure>
+{
+    const auto type = hashText(provider, transferWitnessType);
+    if (!type) {
+        return std::unexpected{type.error()};
+    }
+    const std::array values{abi::Value{type->bytes()}, abi::Value{terms.recipient},
+        abi::Value{terms.amount}};
+    return hashValues(provider, values);
+}
+
 auto deriveSignatureTransfer(std::span<const SignatureTransferTerms> entries,
-    const crypto::KeccakProvider& provider) -> std::expected<PermitHashes, PermitFailure>
+    const crypto::KeccakProvider& provider, std::optional<core::Hash256> witness = {})
+    -> std::expected<PermitHashes, PermitFailure>
 {
     const auto& terms = entries.front();
     const bool batch = entries.size() > 1;
@@ -2047,7 +2072,7 @@ auto deriveSignatureTransfer(std::span<const SignatureTransferTerms> entries,
     if (!details) {
         return std::unexpected{details.error()};
     }
-    const auto type = hashText(provider, batch
+    const auto type = hashText(provider, witness ? transferWitnessFullType : batch
         ? "PermitBatchTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline)"
           "TokenPermissions(address token,uint256 amount)"
         : "PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
@@ -2055,8 +2080,11 @@ auto deriveSignatureTransfer(std::span<const SignatureTransferTerms> entries,
     if (!type) {
         return std::unexpected{type.error()};
     }
-    const std::array values{abi::Value{type->bytes()}, abi::Value{details->bytes()},
+    std::vector values{abi::Value{type->bytes()}, abi::Value{details->bytes()},
         abi::Value{terms.spender.address}, abi::Value{terms.nonce}, abi::Value{number(terms.deadline)}};
+    if (witness) {
+        values.emplace_back(witness->bytes());
+    }
     const auto structure = hashValues(provider, values);
     if (!structure) {
         return std::unexpected{structure.error()};
@@ -2079,8 +2107,10 @@ auto deriveSignatureTransfer(std::span<const SignatureTransferTerms> entries,
 }
 
 SignatureTransferReview::SignatureTransferReview(SignatureTransferTerms terms,
-    SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt) noexcept
-    : m_terms{terms}, m_observed{observed}, m_hashes{hashes}, m_reviewedAt{reviewedAt}
+    SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt,
+    std::optional<core::Hash256> witness) noexcept
+    : m_witness{witness}, m_terms{terms}, m_observed{observed}, m_hashes{hashes},
+      m_reviewedAt{reviewedAt}
 {
 }
 
@@ -2102,6 +2132,35 @@ auto SignatureTransferReview::capture(const SignatureTransferTerms& terms,
         return std::unexpected{PermitFailure{PermitError::DomainMismatch}};
     }
     return SignatureTransferReview{intent, observation, *hashes, now};
+}
+
+auto SignatureTransferReview::captureWitness(const SignatureTransferTerms& terms,
+    const SignatureTransferObservation& observed, std::uint64_t now,
+    const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferReview, PermitFailure>
+{
+    const auto intent = terms;
+    const auto observation = observed;
+    const auto checked = checkSignatureTransfer(intent, observation, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto witness = deriveTransferWitness(intent, keccak);
+    if (!witness) {
+        return std::unexpected{witness.error()};
+    }
+    const auto hashes = deriveSignatureTransfer(std::span{&intent, std::size_t{1}}, keccak, *witness);
+    if (!hashes) {
+        return std::unexpected{hashes.error()};
+    }
+    if (hashes->domainSeparator != observation.domainSeparator) {
+        return std::unexpected{PermitFailure{PermitError::DomainMismatch}};
+    }
+    return SignatureTransferReview{intent, observation, *hashes, now, *witness};
+}
+
+auto SignatureTransferReview::witness() const noexcept -> std::optional<core::Hash256>
+{
+    return m_witness;
 }
 
 auto SignatureTransferReview::terms() const noexcept -> SignatureTransferTerms { return m_terms; }
@@ -2141,7 +2200,20 @@ auto SignatureTransferReview::prepare(const SignatureTransferObservation& curren
         abi::Value{m_terms.nonce}, abi::Value{number(m_terms.deadline)},
         abi::Value{m_terms.recipient}, abi::Value{m_terms.amount}, abi::Value{m_terms.owner},
         abi::Value{std::move(wire)}};
-    auto call = flat(m_terms.permit2, {0x30, 0xf2, 0x8b, 0x7a}, values);
+    auto call = [&]() -> PreparedCall {
+        if (!m_witness) {
+            return flat(m_terms.permit2, {0x30, 0xf2, 0x8b, 0x7a}, values);
+        }
+        // String and dynamic bytes have identical canonical ABI layout.
+        // The only accepted string is the fixed ASCII EIP-712 type stub.
+        const std::array witnessValues{abi::Value{m_terms.token}, abi::Value{m_terms.amount},
+            abi::Value{m_terms.nonce}, abi::Value{number(m_terms.deadline)},
+            abi::Value{m_terms.recipient}, abi::Value{m_terms.amount}, abi::Value{m_terms.owner},
+            abi::Value{m_witness->bytes()},
+            abi::Value{abi::Bytes{transferWitnessStub.begin(), transferWitnessStub.end()}},
+            values.back()};
+        return flat(m_terms.permit2, {0x13, 0x7c, 0x29, 0xfe}, witnessValues);
+    }();
     if (!call) {
         return std::unexpected{PermitFailure{call.error()}};
     }

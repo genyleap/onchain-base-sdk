@@ -828,3 +828,16 @@ observation, explicit approval and canonical EOA recovery; it returns
 passive calldata with required sender. The actual owner must authorize
 the exact transaction. No automatic dispatch or delegated/witness
 profile. A single unordered nonce is consumed for the entire batch.
+
+### Permit2 direct-owner transfer witness (ADR-0216)
+
+`SignatureTransferReview::captureWitness` selects the fixed
+`TransferIntent(address recipient,uint256 amount)` EIP-712 schema.
+The immutable review exposes the optional witness hash and complete
+permit digest. Preparation uses the reference single-token
+`permitWitnessTransferFrom` ABI with the fixed type stub and exact
+captured transfer details. The ordinary capture path remains
+non-witness. The witness is signed but Permit2 does not itself compare
+it to transferDetails; the actual owner must authorize the transaction.
+No third-party spender, batch witness, generic witness schema or
+automatic dispatch is exposed by this profile.

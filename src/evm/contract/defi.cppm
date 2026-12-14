@@ -3,6 +3,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <variant>
 #include <vector>
@@ -639,6 +640,18 @@ public:
         const crypto::KeccakProvider& keccak)
         -> std::expected<SignatureTransferReview, PermitFailure>;
 
+    /** @brief Fixed TransferIntent(address recipient,uint256 amount) witness.
+     * @note Direct-owner only. Permit2 authenticates the witness hash but does
+     * not compare its fields to transferDetails; actual sender must authorize
+     * the transaction. The SDK derives both from the same immutable terms.
+     */
+    [[nodiscard]] static auto captureWitness(const SignatureTransferTerms& terms,
+        const SignatureTransferObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak)
+        -> std::expected<SignatureTransferReview, PermitFailure>;
+
+    [[nodiscard]] auto witness() const noexcept -> std::optional<core::Hash256>;
+
     SignatureTransferReview(const SignatureTransferReview&) = default;
     auto operator=(const SignatureTransferReview&) -> SignatureTransferReview& = delete;
 
@@ -653,8 +666,10 @@ public:
 
 private:
     SignatureTransferReview(SignatureTransferTerms terms, SignatureTransferObservation observed,
-        PermitHashes hashes, std::uint64_t reviewedAt) noexcept;
+        PermitHashes hashes, std::uint64_t reviewedAt,
+        std::optional<core::Hash256> witness = {}) noexcept;
 
+    std::optional<core::Hash256> m_witness;
     SignatureTransferTerms m_terms;
     SignatureTransferObservation m_observed;
     PermitHashes m_hashes;

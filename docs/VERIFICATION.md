@@ -2198,3 +2198,27 @@ No changed-surface sanitizer rerun in this increment; previous 13/13
 is historical evidence. No new dependency, hosted CI, live financial
 dispatch, real signature recovery, isolated execution, deployed
 qualification or full policy audit. E05 remains open.
+
+
+## 2026-12-14 — E05 fixed direct-owner transfer witness (ADR-0216)
+
+Base 930cd93eb099ac87b4e606a51c4919bd2e03890e. Single-token fixed
+TransferIntent witness, shared SignatureTransfer hashing, immutable
+review and reference permitWitnessTransferFrom ABI. Independent host
+Keccak oracle verified selector 137c29fe, witness, full type hash,
+structure and digest 0dfa75233417611b1101f89650d15fa4b5c28f490e318203ba340e6e1bafaaab.
+Fixtures check canonical type order, exact witness preimages, ABI string
+and signature offsets, direct-owner restriction, consumed nonce,
+expiry, rejected decision, wrong signer and ordinary non-witness regression.
+- Release targeted build 15/15, CTest 15/15 (0.04s), session
+  c7cbbc3a-bc0d-4439-833b-eb98950670e5 exit 0.
+- Installed ordinary consumer build 12/12, CTest 15/15 (0.12s),
+  session d3a08925-fd77-4428-995f-199beec0f050 exit 0.
+- ASan/UBSan targeted build 15/15, CTest 15/15 (0.24s), session
+  dda264a0-80b1-4ba4-bb16-4f5877bc6ad9 exit 0; leaks disabled.
+  Includes previous batch transfer increment.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new external dependency, hosted CI, real-provider recovery, contract
+execution, delegated or batch witness profile, deployment qualification,
+leak-enabled run or complete policy audit. Witness hash verification
+by Permit2 does not enforce a match to transferDetails. E05 open.

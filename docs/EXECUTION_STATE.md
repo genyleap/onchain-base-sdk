@@ -1438,3 +1438,20 @@ recipient-binding semantics, broader hooks, real providers, isolated
 execution, deployment/funding-domain qualification and block-bound
 economic approval. E01–E04 gates unchanged. Disk ~1.7 GiB free;
 policy lock unchanged, complete routed policy reread not established.
+
+
+## 2026-12-14 — E05 fixed direct-owner transfer witness
+
+Execution Level: HIGH. Base 930cd93eb099ac87b4e606a51c4919bd2e03890e.
+ADR-0216 adds fixed single-token TransferIntent witness and immutable
+captureWitness, shared digest derivation and typed passive call plan.
+Permit2 does not interpret witness fields; direct-owner sender policy
+remains mandatory. Release 15/15, installed 15/15, ASan/UBSan 15/15
+(leaks disabled), lexical and observed architecture PASS. Independent
+hash oracle; fixture recovery only. All owned sessions exited 0.
+No new dependency, hosted CI or financial dispatch. Baseline 12/12,
+extensions 0/5 accepted. E05 remaining: batch witness, qualified
+recipient-binding delegated contract profile, broader hook profiles,
+actual providers, isolated execution and deployment/funding-domain
+qualification, block-bound economic approval. E01–E04 gates unchanged.
+Disk ~1.6 GiB free, policy lock unchanged; no full authority audit claimed.
