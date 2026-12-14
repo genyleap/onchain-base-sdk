@@ -595,7 +595,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_stocks
         PUBLIC FILE_SET CXX_MODULES FILES src/base/stocks.cppm
         PRIVATE src/base/stocks.cpp)
-    target_link_libraries(onchain_stocks PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Json)
+    target_link_libraries(onchain_stocks PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Json OnchainBaseSdk::Abi OnchainBaseSdk::Contract OnchainBaseSdk::Erc20 OnchainBaseSdk::BaseFinality)
     target_compile_options(onchain_stocks PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_earn STATIC)
@@ -1602,7 +1602,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_stocks_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS catalog numeric malformed limits protocol nav-feed supply metadata prospectuses actions action-details request-plan asset-references catalog-sequence action-sequence atomic-supply)
+        foreach(case IN ITEMS catalog numeric malformed limits protocol nav-feed supply metadata prospectuses actions action-details request-plan asset-references catalog-sequence action-sequence atomic-supply supply-read)
             add_test(NAME base.stocks.${case} COMMAND onchain_stocks_tests ${case})
         endforeach()
 

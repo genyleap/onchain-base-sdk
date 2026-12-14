@@ -4,10 +4,13 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
+#include <span>
 
 import onchain.core;
 import onchain.base.stocks;
 import onchain.encoding.json;
+import onchain.base.finality;
 
 namespace {
 
@@ -149,6 +152,85 @@ int navFeed()
                    !zero && zero.error() == stocks::Failure{stocks::Error::InvalidPolicy}
                ? 0
                : 17;
+}
+
+int supplyRead()
+{
+    using stocks::SupplyReadError;
+    const stocks::SupplyReadPolicy policy{tokenPolicy(), 6};
+    core::Hash256::Bytes hash{};
+    hash.back() = 1;
+    const onchain::base::finality::BlockPosition block{
+        policy.token.chainId, 123, core::Hash256{hash}};
+    const auto plan = stocks::prepareSupplyRead(policy, block);
+    if (!plan || (*plan)[0].method != stocks::SupplyReadMethod::Decimals ||
+        (*plan)[1].method != stocks::SupplyReadMethod::TotalSupply ||
+        (*plan)[0].call.calldata != std::vector<std::uint8_t>{0x31, 0x3c, 0xe5, 0x67} ||
+        (*plan)[1].call.calldata != std::vector<std::uint8_t>{0x18, 0x16, 0x0d, 0xdd}) {
+        return 85;
+    }
+    core::UInt256::Bytes precision{};
+    precision.back() = 6;
+    const auto amount = core::UInt256::fromDecimal("9007199254740993123456").value().bytes();
+    const std::array replies{
+        stocks::SupplyReadReply{(*plan)[0], precision},
+        stocks::SupplyReadReply{(*plan)[1], amount}};
+    const auto equal =
+        stocks::compareSupplyRead(200, "9007199254740993.123456", policy, block, replies);
+    const auto different =
+        stocks::compareSupplyRead(200, "9007199254740993.123455", policy, block, replies);
+    const auto fractional = stocks::compareSupplyRead(200, "0.0000001", policy, block, replies);
+    if (!equal || !equal->equal || equal->chain.block != block ||
+        equal->chain.token.contract != policy.token.contract ||
+        equal->chain.totalSupply != core::UInt256{amount} ||
+        equal->reportedAtomic != core::UInt256{amount} || !different || different->equal ||
+        fractional ||
+        fractional.error() !=
+            stocks::SupplyReadFailure{stocks::SupplyConversionError::FractionalAtomicUnit}) {
+        return 86;
+    }
+    const auto rejects = [&](const auto& records, SupplyReadError error) {
+        const auto result = stocks::confirmSupplyRead(policy, block, records);
+        return !result && result.error() == stocks::SupplyReadFailure{error};
+    };
+    const std::array reversed{replies[1], replies[0]};
+    if (!rejects(reversed, SupplyReadError::ObservationMismatch) ||
+        !rejects(std::span{replies}.first(1), SupplyReadError::ObservationMismatch)) {
+        return 87;
+    }
+    auto other = (*plan)[1];
+    other.block.number += 1;
+    const std::array wrongBlock{replies[0], stocks::SupplyReadReply{other, amount}};
+    if (!rejects(wrongBlock, SupplyReadError::ObservationMismatch)) {
+        return 88;
+    }
+    other = (*plan)[1];
+    other.call.calldata.back() ^= 1;
+    const std::array wrongCall{replies[0], stocks::SupplyReadReply{other, amount}};
+    if (!rejects(wrongCall, SupplyReadError::ObservationMismatch)) {
+        return 89;
+    }
+    precision.back() = 18;
+    if (!rejects(replies, SupplyReadError::DecimalsMismatch)) {
+        return 90;
+    }
+    precision.back() = 6;
+    precision.front() = 1;
+    if (stocks::confirmSupplyRead(policy, block, replies)) {
+        return 91;
+    }
+    precision.front() = 0;
+    const std::array shortWord{
+        replies[0], stocks::SupplyReadReply{(*plan)[1], std::span{amount}.first(31)}};
+    if (stocks::confirmSupplyRead(policy, block, shortWord)) {
+        return 92;
+    }
+    auto invalid = block;
+    invalid.hash = core::Hash256{core::Hash256::Bytes{}};
+    const auto rejected = stocks::prepareSupplyRead(policy, invalid);
+    return !rejected && rejected.error() == stocks::SupplyReadFailure{SupplyReadError::InvalidBlock}
+               ? 0
+               : 93;
 }
 
 int atomicSupply()
@@ -909,6 +991,9 @@ int run(std::string_view scenario)
     }
     if (scenario == "nav-feed") {
         return navFeed();
+    }
+    if (scenario == "supply-read") {
+        return supplyRead();
     }
     if (scenario == "atomic-supply") {
         return atomicSupply();

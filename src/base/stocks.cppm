@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -14,6 +15,10 @@ export module onchain.base.stocks;
 
 import onchain.core;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
+import onchain.evm.contract.erc20;
+import onchain.base.finality;
 
 export namespace onchain::base::stocks {
 
@@ -144,6 +149,91 @@ enum class SupplyConversionError {
  */
 [[nodiscard]] auto toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
     -> std::expected<core::UInt256, SupplyConversionError>;
+
+/** @brief Independent token and precision policy. */
+struct SupplyReadPolicy final {
+    TokenPolicy token;
+    std::uint8_t decimals;
+};
+
+/** @brief Ordered ERC-20 supply observation methods. */
+enum class SupplyReadMethod {
+    Decimals,
+    TotalSupply
+};
+
+/** @brief Exact read correlation failures. */
+enum class SupplyReadError {
+    InvalidPolicy,
+    InvalidBlock,
+    ObservationMismatch,
+    DecimalsMismatch
+};
+
+using SupplyReadFailure = std::variant<
+    SupplyReadError,
+    Failure,
+    SupplyConversionError,
+    evm::contract::erc20::Failure,
+    encoding::abi::Error>;
+
+/** @brief Passive call with its caller-selected block identity. */
+struct SupplyRead final {
+    SupplyReadMethod method;
+    evm::contract::Call call;
+    base::finality::BlockPosition block;
+};
+
+using SupplyReadPlan = std::array<SupplyRead, 2>;
+
+/** @brief Borrow associated successful response bytes and original read context. */
+struct SupplyReadReply final {
+    const SupplyRead& read;
+    std::span<const std::uint8_t> data;
+};
+
+/** @brief Exact atomic supply at a caller-authenticated block. */
+struct SupplyChainObservation final {
+    TokenPolicy token;
+    base::finality::BlockPosition block;
+    std::uint8_t decimals;
+    core::UInt256 totalSupply;
+};
+
+/** @brief Side-by-side supply observations, not proof of simultaneous state. */
+struct SupplyComparison final {
+    TotalSupply reported;
+    core::UInt256 reportedAtomic;
+    SupplyChainObservation chain;
+    bool equal;
+};
+
+/** @brief Prepare decimals() and totalSupply() for one explicit Base token/block.
+ * @note No RPC or deployment discovery. Caller authenticates provider, contract and block.
+ */
+[[nodiscard]] auto prepareSupplyRead(
+    const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block) -> std::expected<SupplyReadPlan, SupplyReadFailure>;
+
+/** @brief Confirm exact ordered reads, strict ABI and independently expected decimals.
+ * @note Caller establishes successful reply association and canonicality.
+ */
+[[nodiscard]] auto confirmSupplyRead(
+    const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies)
+    -> std::expected<SupplyChainObservation, SupplyReadFailure>;
+
+/** @brief Compare associated normalized API supply with the exact chain observation.
+ * @note A response has no common block anchor or identity echo. Differences are
+ * observations, not proof of an API defect. No rounding, authorization or I/O.
+ */
+[[nodiscard]] auto compareSupplyRead(
+    std::uint16_t status,
+    std::string_view body,
+    const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies) -> std::expected<SupplyComparison, SupplyReadFailure>;
 
 /** @brief Independently selected contract and case-insensitive ticker. */
 struct MetadataPolicy final {

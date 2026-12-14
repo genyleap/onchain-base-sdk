@@ -1,6 +1,7 @@
 module;
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -18,6 +19,10 @@ module onchain.base.stocks;
 
 import onchain.core;
 import onchain.encoding.json;
+import onchain.encoding.abi;
+import onchain.evm.contract;
+import onchain.evm.contract.erc20;
+import onchain.base.finality;
 
 namespace onchain::base::stocks {
 
@@ -865,6 +870,93 @@ auto toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
         return std::unexpected{SupplyConversionError::Overflow};
     }
     return *value;
+}
+
+auto prepareSupplyRead(const SupplyReadPolicy& policy, const base::finality::BlockPosition& block)
+    -> std::expected<SupplyReadPlan, SupplyReadFailure>
+{
+    namespace contract = evm::contract;
+    namespace erc20 = contract::erc20;
+    if (!validTokenPolicy(policy.token)) {
+        return std::unexpected{SupplyReadFailure{SupplyReadError::InvalidPolicy}};
+    }
+    if (block.chainId != policy.token.chainId ||
+        block.hash == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{SupplyReadFailure{SupplyReadError::InvalidBlock}};
+    }
+    const contract::Target target{policy.token.chainId, policy.token.contract};
+    auto decimals = erc20::decimals(target);
+    if (!decimals) {
+        return std::unexpected{SupplyReadFailure{decimals.error()}};
+    }
+    auto supply = erc20::totalSupply(target);
+    if (!supply) {
+        return std::unexpected{SupplyReadFailure{supply.error()}};
+    }
+    return SupplyReadPlan{
+        {{SupplyReadMethod::Decimals, std::move(*decimals), block},
+         {SupplyReadMethod::TotalSupply, std::move(*supply), block}}};
+}
+
+auto confirmSupplyRead(
+    const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies)
+    -> std::expected<SupplyChainObservation, SupplyReadFailure>
+{
+    namespace erc20 = evm::contract::erc20;
+    const auto plan = prepareSupplyRead(policy, block);
+    if (!plan) {
+        return std::unexpected{plan.error()};
+    }
+    if (replies.size() != plan->size()) {
+        return std::unexpected{SupplyReadFailure{SupplyReadError::ObservationMismatch}};
+    }
+    for (std::size_t i{}; i < plan->size(); ++i) {
+        const auto& expected = (*plan)[i];
+        const auto& observed = replies[i].read;
+        if (observed.method != expected.method || observed.block != expected.block ||
+            observed.call.target.chainId != expected.call.target.chainId ||
+            observed.call.target.address != expected.call.target.address ||
+            observed.call.calldata != expected.call.calldata) {
+            return std::unexpected{SupplyReadFailure{SupplyReadError::ObservationMismatch}};
+        }
+    }
+    const auto decimals = erc20::decodeDecimals(replies[0].data);
+    if (!decimals) {
+        return std::unexpected{SupplyReadFailure{decimals.error()}};
+    }
+    if (*decimals != policy.decimals) {
+        return std::unexpected{SupplyReadFailure{SupplyReadError::DecimalsMismatch}};
+    }
+    const auto supply = erc20::decodeAmount(replies[1].data);
+    if (!supply) {
+        return std::unexpected{SupplyReadFailure{supply.error()}};
+    }
+    return SupplyChainObservation{policy.token, block, *decimals, *supply};
+}
+
+auto compareSupplyRead(
+    std::uint16_t status,
+    std::string_view body,
+    const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies) -> std::expected<SupplyComparison, SupplyReadFailure>
+{
+    const auto observed = confirmSupplyRead(policy, block, replies);
+    if (!observed) {
+        return std::unexpected{observed.error()};
+    }
+    auto reported = decodeTotalSupply(status, body, policy.token);
+    if (!reported) {
+        return std::unexpected{SupplyReadFailure{reported.error()}};
+    }
+    const auto atomic = toAtomicSupply(*reported, observed->decimals);
+    if (!atomic) {
+        return std::unexpected{SupplyReadFailure{atomic.error()}};
+    }
+    return SupplyComparison{
+        std::move(*reported), *atomic, *observed, *atomic == observed->totalSupply};
 }
 
 auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>
