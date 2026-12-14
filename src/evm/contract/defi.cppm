@@ -661,6 +661,40 @@ private:
     std::uint64_t m_reviewedAt;
 };
 
+/** @brief Ordered direct-owner batch transfer with a single unordered nonce.
+ * @note 2–16 distinct tokens; all entries share owner, spender, target, nonce
+ * and deadline. Each requested amount equals its signed cap. Recipients are
+ * reviewed transaction fields, not fields of the standard signed message.
+ */
+class SignatureTransferBatchReview final {
+public:
+    [[nodiscard]] static auto capture(std::span<const SignatureTransferTerms> terms,
+        const SignatureTransferObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak)
+        -> std::expected<SignatureTransferBatchReview, PermitFailure>;
+
+    SignatureTransferBatchReview(const SignatureTransferBatchReview&) = default;
+    auto operator=(const SignatureTransferBatchReview&) -> SignatureTransferBatchReview& = delete;
+
+    [[nodiscard]] auto terms() const -> std::vector<SignatureTransferTerms>;
+    [[nodiscard]] auto observation() const noexcept -> SignatureTransferObservation;
+    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+
+    [[nodiscard]] auto prepare(const SignatureTransferObservation& current,
+        std::uint64_t now, PermitDecision decision, const crypto::Signature& signature,
+        const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
+        -> std::expected<SignatureTransferCall, PermitFailure>;
+
+private:
+    SignatureTransferBatchReview(std::vector<SignatureTransferTerms> terms,
+        SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt) noexcept;
+
+    std::vector<SignatureTransferTerms> m_terms;
+    SignatureTransferObservation m_observed;
+    PermitHashes m_hashes;
+    std::uint64_t m_reviewedAt;
+};
+
 /** @brief Atomic same-spender lockdown of 2–16 distinct token allowances.
  * @note The actual owner must send the transaction. Nonces remain unchanged.
  */

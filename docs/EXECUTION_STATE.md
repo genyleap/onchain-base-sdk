@@ -1422,3 +1422,19 @@ transfer with qualified recipient-binding semantics, actual crypto provider,
 isolated reference execution, deployment/funding-domain qualification and
 block-bound economic approval. E01–E04 gates unchanged. Disk ~1.7 GiB
 free; policy lock unchanged, complete routed policy reread not established.
+
+
+## 2026-12-14 — E05 direct-owner batch SignatureTransfer
+
+Execution Level: HIGH. Base 7c5ffce2e69e7ab4e6e40a715dba773b55a39997.
+ADR-0215 adds ordered 2–16-token batch transfer with one unordered
+nonce, explicit amounts and recipients, same-block review and required
+owner sender. Release 14/14, installed 14/14, lexical and observed
+architecture PASS; sanitizer not rerun for this increment. Independent
+hash oracle, fixture recovery only. All owned sessions exited 0. No new
+dependency, hosted CI or financial dispatch. Baseline 12/12, extensions
+0/5 accepted. Remaining E05: witness/delegated profiles with qualified
+recipient-binding semantics, broader hooks, real providers, isolated
+execution, deployment/funding-domain qualification and block-bound
+economic approval. E01–E04 gates unchanged. Disk ~1.7 GiB free;
+policy lock unchanged, complete routed policy reread not established.

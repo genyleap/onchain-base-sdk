@@ -2177,3 +2177,24 @@ contract execution, real signature recovery, delegated/batch/witness
 transfer, deployed qualification, leak-enabled test or non-Linux
 qualification. Complete routed policy reread not established.
 E05 remains open.
+
+
+## 2026-12-14 — E05 direct-owner batch SignatureTransfer (ADR-0215)
+
+Base 7c5ffce2e69e7ab4e6e40a715dba773b55a39997. Ordered 2–16-token
+batch transfer review reuses the single-token unordered nonce checks
+and EIP-712 domain and envelope logic. Independent host Keccak oracle
+verified selector edd9444b, permissions array hash, structure and digest
+d3f800bfac2a236b6c7dd7838ba6956354abb127f492967c646d0546cf3ec652.
+Manual fixture checks both ordered ABI arrays, exact amounts, required
+sender, duplicate rejection, shared nonce/deadline, immutable review,
+explicit approval, used nonce and wrong signer. Recovery fixture only.
+- Release targeted build 15/15, CTest 14/14 (0.08s), session
+  27207092-0114-4016-9ec6-1e1024174be7 exit 0.
+- Installed ordinary consumer build 12/12, CTest 14/14 (0.41s),
+  session e80f709e-0d21-42f2-a7b6-37c38232fc74 exit 0.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No changed-surface sanitizer rerun in this increment; previous 13/13
+is historical evidence. No new dependency, hosted CI, live financial
+dispatch, real signature recovery, isolated execution, deployed
+qualification or full policy audit. E05 remains open.

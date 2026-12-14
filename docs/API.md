@@ -816,3 +816,15 @@ a passive call plus required sender. Standard SignatureTransfer does not
 sign the recipient; the owner must separately authorize the exact
 transaction. Third-party spenders, batch/witness profiles and automatic
 dispatch are outside this initial profile. No new runtime dependency.
+
+### Permit2 direct-owner batch SignatureTransfer (ADR-0215)
+
+`SignatureTransferBatchReview` accepts 2–16 distinct ordered tokens,
+one shared owner/direct-owner spender, nonce and deadline, and an
+authenticated bitmap observation. Each amount and recipient is
+reviewed independently. The batch signature binds ordered token
+permissions, not recipients. Preparation requires unchanged fresh
+observation, explicit approval and canonical EOA recovery; it returns
+passive calldata with required sender. The actual owner must authorize
+the exact transaction. No automatic dispatch or delegated/witness
+profile. A single unordered nonce is consumed for the entire batch.
