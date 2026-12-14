@@ -63,13 +63,27 @@ auto servicePolicy() -> earn::VaultPolicy
         "01a23de5-1ff9-7bbd-af0d-f534e0ea628b", earn::Provider::Morpho, vault, asset, vault, 6, 18};
 }
 
-auto fetchVault(Clock::time_point deadline) -> std::optional<http::Response>
+/** @brief Fixed separate-share Upshift policy from the published Get Vault example. */
+auto queuePolicy() -> earn::VaultPolicy
+{
+    return {
+        "8d068ba8-072e-421c-b553-6cf989cefeec",
+        earn::Provider::Upshift,
+        core::Address::fromHex("0x2c4198361f5af870ec2be0fffe243610cde7f84b").value(),
+        core::Address::fromHex("0xcb585250f852c6c6bf90434ab21a00f02833a4af").value(),
+        core::Address::fromHex("0xf7cf01e5d58b3f1ba228920978c47b5b79b67bf4").value(),
+        6,
+        6};
+}
+
+auto fetchVault(const earn::VaultPolicy& expected, Clock::time_point deadline)
+    -> std::optional<http::Response>
 {
     auto backend = transport::HttpsHttpTransport::createResolved({.hostname = "api.base.org"});
     if (!backend) {
         return std::nullopt;
     }
-    const auto plan = earn::ReadRequest::vault(servicePolicy());
+    const auto plan = earn::ReadRequest::vault(expected);
     if (!plan) {
         return std::nullopt;
     }
@@ -178,18 +192,34 @@ auto query(
     return std::nullopt;
 }
 
-int live(bool comparison)
+auto label(earn::ValueComparison state) -> std::string_view
+{
+    switch (state) {
+    case earn::ValueComparison::Equal:
+        return "equal";
+    case earn::ValueComparison::Different:
+        return "different";
+    case earn::ValueComparison::Unavailable:
+        return "unavailable";
+    }
+    return "invalid";
+}
+
+int live(bool comparison, bool queue = false)
 {
     const auto deadline = Clock::now() + std::chrono::seconds{45};
-    const auto expected = comparison ? servicePolicy() : policy();
-    const auto reported = comparison ? fetchVault(deadline) : std::nullopt;
+    const auto expected = queue ? queuePolicy() : comparison ? servicePolicy() : policy();
+    const auto reported = comparison ? fetchVault(expected, deadline) : std::nullopt;
     if (comparison && !reported) {
         std::println(stderr, "Get Vault response unavailable");
         return 9;
     }
     if (reported) {
         const auto detail = earn::decodeVault(reported->status(), reported->body(), expected);
-        if (!detail || !detail->totalAssets || !detail->totalSupply || !detail->sharePrice) {
+        if (!detail ||
+            (queue ? !detail->vault.depositsPaused || !detail->vault.withdrawalsPaused ||
+                         !detail->vault.redemptionLagSeconds
+                   : !detail->totalAssets || !detail->totalSupply || !detail->sharePrice)) {
             std::println(stderr, "Reported vault identity or quantity fields invalid");
             return 10;
         }
@@ -216,15 +246,22 @@ int live(bool comparison)
         std::println(stderr, "Finalized header invalid");
         return 4;
     }
-    auto session = reported ? read::VaultReadSession::createComparison(
-                                  client,
-                                  reported->status(),
-                                  reported->body(),
-                                  expected,
-                                  header->position,
-                                  {.deadline = deadline})
-                            : read::VaultReadSession::create(
-                                  client, expected, header->position, {.deadline = deadline});
+    auto session = queue ? read::VaultReadSession::createQueueComparison(
+                               client,
+                               reported->status(),
+                               reported->body(),
+                               expected,
+                               header->position,
+                               {.deadline = deadline})
+                   : reported ? read::VaultReadSession::createComparison(
+                                    client,
+                                    reported->status(),
+                                    reported->body(),
+                                    expected,
+                                    header->position,
+                                    {.deadline = deadline})
+                              : read::VaultReadSession::create(
+                                    client, expected, header->position, {.deadline = deadline});
     if (!session) {
         std::println(stderr, "Vault plan rejected");
         return 5;
@@ -244,6 +281,37 @@ int live(bool comparison)
                 return 6;
             }
             if (*result) {
+                if (queue) {
+                    const auto* compared = std::get_if<earn::QueueComparison>(&**result);
+                    if (!compared || compared->chain.block != header->position ||
+                        compared->chain.vault != expected.vault ||
+                        compared->chain.asset != expected.asset ||
+                        compared->chain.share != expected.share ||
+                        compared->chain.assetDecimals != expected.assetDecimals ||
+                        compared->chain.shareDecimals != expected.shareDecimals ||
+                        compared->depositsPaused == earn::ValueComparison::Unavailable ||
+                        compared->withdrawalsPaused == earn::ValueComparison::Unavailable ||
+                        compared->lagSeconds == earn::ValueComparison::Unavailable ||
+                        (*session)->phase() != read::Phase::Complete || (*session)->advance()) {
+                        return 13;
+                    }
+                    const auto& value = compared->chain;
+                    std::println(
+                        "Upshift chain=8453 finalizedBlock={} hash={}",
+                        value.block.number,
+                        value.block.hash.toHex());
+                    std::println(
+                        "depositsPaused={} withdrawalsPaused={} lagSeconds={}",
+                        value.depositsPaused,
+                        value.withdrawalsPaused,
+                        value.lagSeconds.toDecimal());
+                    std::println(
+                        "API/chain comparison: deposits={} withdrawals={} lag={} (no common API block anchor)",
+                        label(compared->depositsPaused),
+                        label(compared->withdrawalsPaused),
+                        label(compared->lagSeconds));
+                    return 0;
+                }
                 const auto* compared = std::get_if<earn::VaultComparison>(&**result);
                 if (comparison && !compared) {
                     return 11;
@@ -272,17 +340,6 @@ int live(bool comparison)
                     value->totalSupply.toDecimal(),
                     value->assetsPerWholeShare.toDecimal());
                 if (compared) {
-                    const auto label = [](earn::ValueComparison state) -> std::string_view {
-                        switch (state) {
-                        case earn::ValueComparison::Equal:
-                            return "equal";
-                        case earn::ValueComparison::Different:
-                            return "different";
-                        case earn::ValueComparison::Unavailable:
-                            return "unavailable";
-                        }
-                        return "invalid";
-                    };
                     if (compared->totalAssets == earn::ValueComparison::Unavailable ||
                         compared->totalSupply == earn::ValueComparison::Unavailable ||
                         compared->sharePrice == earn::ValueComparison::Unavailable) {
@@ -312,5 +369,8 @@ int main(int argc, char** argv)
         return 99;
     }
     const std::string_view mode{argv[1]};
+    if (mode == "--queue-comparison") {
+        return live(true, true);
+    }
     return mode == "--live" || mode == "--comparison" ? live(mode == "--comparison") : 99;
 }

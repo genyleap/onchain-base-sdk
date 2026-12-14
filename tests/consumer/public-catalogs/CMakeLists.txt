@@ -30,6 +30,8 @@ if(ONCHAIN_RUN_LIVE_EARN_VAULT)
     target_compile_options(public_earn_vault_smoke PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
     add_test(NAME public-catalog.earn-vault-onchain COMMAND public_earn_vault_smoke --live)
     add_test(NAME public-catalog.earn-vault-comparison COMMAND public_earn_vault_smoke --comparison)
+    add_test(NAME public-catalog.earn-queue-comparison COMMAND public_earn_vault_smoke --queue-comparison)
     set_tests_properties(public-catalog.earn-vault-onchain public-catalog.earn-vault-comparison
+        public-catalog.earn-queue-comparison
         PROPERTIES TIMEOUT 60 LABELS "live;read-only")
 endif()
