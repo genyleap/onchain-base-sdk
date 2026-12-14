@@ -189,7 +189,8 @@ enum class VaultReadError {
     InvalidBlock,
     ObservationMismatch,
     AssetMismatch,
-    DecimalsMismatch
+    DecimalsMismatch,
+    ShareMismatch
 };
 
 using VaultReadFailure = std::variant<
@@ -277,6 +278,77 @@ struct VaultComparison final {
     const VaultPolicy& policy,
     const base::finality::BlockPosition& block,
     std::span<const VaultReadReply> replies) -> std::expected<VaultComparison, VaultReadFailure>;
+
+/** @brief Separate-share Upshift EVM-2 queue configuration reads. */
+enum class QueueReadMethod {
+    Asset,
+    Share,
+    AssetDecimals,
+    ShareDecimals,
+    DepositsPaused,
+    WithdrawalsPaused,
+    LagDuration
+};
+
+struct QueueRead final {
+    QueueReadMethod method;
+    evm::contract::Call call;
+    base::finality::BlockPosition block;
+};
+
+using QueueReadPlan = std::array<QueueRead, 7>;
+
+struct QueueReadReply final {
+    const QueueRead& read;
+    std::span<const std::uint8_t> data;
+};
+
+/** @brief Independently associated configuration at a caller-authenticated block. */
+struct QueueChainObservation final {
+    base::finality::BlockPosition block;
+    core::Address vault;
+    core::Address asset;
+    core::Address share;
+    std::uint8_t assetDecimals;
+    std::uint8_t shareDecimals;
+    bool depositsPaused;
+    bool withdrawalsPaused;
+    core::UInt256 lagSeconds;
+};
+
+struct QueueComparison final {
+    VaultDetails reported;
+    QueueChainObservation chain;
+    ValueComparison depositsPaused;
+    ValueComparison withdrawalsPaused;
+    ValueComparison lagSeconds;
+};
+
+/** @brief Prepare seven reads for a separate-share Upshift EVM-2 vault on Base.
+ * @note No I/O or contract discovery. Caller authenticates deployment and block.
+ */
+[[nodiscard]] auto prepareQueueRead(
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block) -> std::expected<QueueReadPlan, VaultReadFailure>;
+
+/** @brief Correlate ordered successful reads, strict ABI and independent identity.
+ * @note No proof of user eligibility, liquidity, queue maturity or claimability.
+ */
+[[nodiscard]] auto confirmQueueRead(
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const QueueReadReply> replies)
+    -> std::expected<QueueChainObservation, VaultReadFailure>;
+
+/** @brief Compare associated API pause flags and lag without assuming simultaneity.
+ * @note Missing values remain unavailable. No fee, execution or authorization claim.
+ */
+[[nodiscard]] auto compareQueueRead(
+    std::uint16_t status,
+    std::string_view body,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const QueueReadReply> replies) -> std::expected<QueueComparison, VaultReadFailure>;
 
 /** @brief Exact signed atomic amount, with independent optional USD valuation. */
 struct Amount final {

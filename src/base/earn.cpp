@@ -343,6 +343,23 @@ bool validVaultPolicy(const VaultPolicy& vault)
             (vault.provider == Provider::Morpho && vault.vault == vault.share));
 }
 
+template <typename Read>
+bool sameRead(const Read& observed, const Read& expected)
+{
+    return observed.method == expected.method && observed.block == expected.block &&
+           observed.call.target.chainId == expected.call.target.chainId &&
+           observed.call.target.address == expected.call.target.address &&
+           observed.call.calldata == expected.call.calldata;
+}
+
+template <typename T>
+auto compareValue(const std::optional<T>& value, const T& chain) -> ValueComparison
+{
+    return !value            ? ValueComparison::Unavailable
+           : *value == chain ? ValueComparison::Equal
+                             : ValueComparison::Different;
+}
+
 bool validPolicy(const core::Address& wallet, const VaultPolicy& vault)
 {
     return wallet != core::Address{core::Address::Bytes{}} && validVaultPolicy(vault);
@@ -893,10 +910,7 @@ auto confirmVaultRead(
     for (std::size_t i{}; i < plan->size(); ++i) {
         const auto& expected = (*plan)[i];
         const auto& observed = replies[i].read;
-        if (observed.method != expected.method || observed.block != expected.block ||
-            observed.call.target.chainId != expected.call.target.chainId ||
-            observed.call.target.address != expected.call.target.address ||
-            observed.call.calldata != expected.call.calldata) {
+        if (!sameRead(observed, expected)) {
             return std::unexpected{VaultReadFailure{VaultReadError::ObservationMismatch}};
         }
     }
@@ -951,15 +965,134 @@ auto compareVaultRead(
     if (!reported) {
         return std::unexpected{VaultReadFailure{reported.error()}};
     }
-    const auto compare = [](const std::optional<core::UInt256>& value, const core::UInt256& chain) {
-        return !value            ? ValueComparison::Unavailable
-               : *value == chain ? ValueComparison::Equal
-                                 : ValueComparison::Different;
-    };
-    const auto assets = compare(reported->totalAssets, observed->totalAssets);
-    const auto supply = compare(reported->totalSupply, observed->totalSupply);
-    const auto price = compare(reported->sharePrice, observed->assetsPerWholeShare);
+    const auto assets = compareValue(reported->totalAssets, observed->totalAssets);
+    const auto supply = compareValue(reported->totalSupply, observed->totalSupply);
+    const auto price = compareValue(reported->sharePrice, observed->assetsPerWholeShare);
     return VaultComparison{std::move(*reported), *observed, assets, supply, price};
+}
+
+auto prepareQueueRead(const VaultPolicy& policy, const base::finality::BlockPosition& block)
+    -> std::expected<QueueReadPlan, VaultReadFailure>
+{
+    namespace contract = evm::contract;
+    namespace erc20 = contract::erc20;
+    if (!validVaultPolicy(policy) || policy.provider != Provider::Upshift ||
+        policy.vault == policy.share || policy.vault == policy.asset) {
+        return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
+    }
+    if (block.chainId != *core::UInt256::fromQuantity("0x2105") ||
+        block.hash == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{VaultReadFailure{VaultReadError::InvalidBlock}};
+    }
+    const contract::Target vault{block.chainId, policy.vault};
+    const auto asset = contract::bindCall(vault, {0x38, 0xd5, 0x2e, 0x0f}, {});
+    const auto share = contract::bindCall(vault, {0xf5, 0xae, 0x49, 0x7a}, {});
+    const auto deposits = contract::bindCall(vault, {0x60, 0xda, 0x3e, 0x83}, {});
+    const auto withdrawals = contract::bindCall(vault, {0xe9, 0xf2, 0x83, 0x8e}, {});
+    const auto lag = contract::bindCall(vault, {0x24, 0xe8, 0x6d, 0x67}, {});
+    for (const auto* call : {&asset, &share, &deposits, &withdrawals, &lag}) {
+        if (!*call) {
+            return std::unexpected{VaultReadFailure{call->error()}};
+        }
+    }
+    const auto assetDecimals = erc20::decimals({block.chainId, policy.asset});
+    const auto shareDecimals = erc20::decimals({block.chainId, policy.share});
+    if (!assetDecimals || !shareDecimals) {
+        return std::unexpected{
+            VaultReadFailure{!assetDecimals ? assetDecimals.error() : shareDecimals.error()}};
+    }
+    return QueueReadPlan{
+        {{QueueReadMethod::Asset, *asset, block},
+         {QueueReadMethod::Share, *share, block},
+         {QueueReadMethod::AssetDecimals, *assetDecimals, block},
+         {QueueReadMethod::ShareDecimals, *shareDecimals, block},
+         {QueueReadMethod::DepositsPaused, *deposits, block},
+         {QueueReadMethod::WithdrawalsPaused, *withdrawals, block},
+         {QueueReadMethod::LagDuration, *lag, block}}};
+}
+
+auto confirmQueueRead(
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const QueueReadReply> replies)
+    -> std::expected<QueueChainObservation, VaultReadFailure>
+{
+    namespace abi = encoding::abi;
+    namespace erc20 = evm::contract::erc20;
+    const auto plan = prepareQueueRead(policy, block);
+    if (!plan) {
+        return std::unexpected{plan.error()};
+    }
+    if (replies.size() != plan->size()) {
+        return std::unexpected{VaultReadFailure{VaultReadError::ObservationMismatch}};
+    }
+    for (std::size_t i{}; i < plan->size(); ++i) {
+        if (!sameRead(replies[i].read, (*plan)[i])) {
+            return std::unexpected{VaultReadFailure{VaultReadError::ObservationMismatch}};
+        }
+    }
+    constexpr std::array addressSchema{abi::Type::Address};
+    constexpr std::array boolSchema{abi::Type::Bool};
+    const auto asset = abi::decode(addressSchema, replies[0].data);
+    const auto share = abi::decode(addressSchema, replies[1].data);
+    const auto deposits = abi::decode(boolSchema, replies[4].data);
+    const auto withdrawals = abi::decode(boolSchema, replies[5].data);
+    for (const auto* value : {&asset, &share, &deposits, &withdrawals}) {
+        if (!*value) {
+            return std::unexpected{VaultReadFailure{value->error()}};
+        }
+    }
+    if (std::get<core::Address>(asset->front()) != policy.asset) {
+        return std::unexpected{VaultReadFailure{VaultReadError::AssetMismatch}};
+    }
+    if (std::get<core::Address>(share->front()) != policy.share) {
+        return std::unexpected{VaultReadFailure{VaultReadError::ShareMismatch}};
+    }
+    const auto assetDecimals = erc20::decodeDecimals(replies[2].data);
+    const auto shareDecimals = erc20::decodeDecimals(replies[3].data);
+    const auto lag = erc20::decodeAmount(replies[6].data);
+    if (!assetDecimals || !shareDecimals) {
+        return std::unexpected{
+            VaultReadFailure{!assetDecimals ? assetDecimals.error() : shareDecimals.error()}};
+    }
+    if (*assetDecimals != policy.assetDecimals || *shareDecimals != policy.shareDecimals) {
+        return std::unexpected{VaultReadFailure{VaultReadError::DecimalsMismatch}};
+    }
+    if (!lag) {
+        return std::unexpected{VaultReadFailure{lag.error()}};
+    }
+    return QueueChainObservation{
+        block,
+        policy.vault,
+        policy.asset,
+        policy.share,
+        *assetDecimals,
+        *shareDecimals,
+        std::get<bool>(deposits->front()),
+        std::get<bool>(withdrawals->front()),
+        *lag};
+}
+
+auto compareQueueRead(
+    std::uint16_t status,
+    std::string_view body,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    std::span<const QueueReadReply> replies) -> std::expected<QueueComparison, VaultReadFailure>
+{
+    const auto observed = confirmQueueRead(policy, block, replies);
+    if (!observed) {
+        return std::unexpected{observed.error()};
+    }
+    auto reported = decodeVault(status, body, policy);
+    if (!reported) {
+        return std::unexpected{VaultReadFailure{reported.error()}};
+    }
+    const auto deposits = compareValue(reported->vault.depositsPaused, observed->depositsPaused);
+    const auto withdrawals =
+        compareValue(reported->vault.withdrawalsPaused, observed->withdrawalsPaused);
+    const auto lag = compareValue(reported->vault.redemptionLagSeconds, observed->lagSeconds);
+    return QueueComparison{std::move(*reported), *observed, deposits, withdrawals, lag};
 }
 
 auto decodeVaultObservation(std::uint16_t status, std::string_view body, const VaultPolicy& policy)

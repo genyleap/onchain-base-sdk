@@ -118,6 +118,148 @@ int details()
                : 14;
 }
 
+int queueRead()
+{
+    namespace core = onchain::core;
+    namespace abi = onchain::encoding::abi;
+    namespace finality = onchain::base::finality;
+    using E = earn::VaultReadError;
+    using C = earn::ValueComparison;
+    auto selected = policy();
+    selected.provider = earn::Provider::Upshift;
+    selected.vault = core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const auto chain = core::UInt256::fromDecimal("8453").value();
+    core::Hash256::Bytes hash{};
+    hash.back() = 1;
+    const finality::BlockPosition block{chain, 42, core::Hash256{hash}};
+    const auto plan = earn::prepareQueueRead(selected, block);
+    if (!plan) {
+        return 101;
+    }
+    constexpr std::array<std::array<std::uint8_t, 4>, 7> selectors{
+        {{0x38, 0xd5, 0x2e, 0x0f},
+         {0xf5, 0xae, 0x49, 0x7a},
+         {0x31, 0x3c, 0xe5, 0x67},
+         {0x31, 0x3c, 0xe5, 0x67},
+         {0x60, 0xda, 0x3e, 0x83},
+         {0xe9, 0xf2, 0x83, 0x8e},
+         {0x24, 0xe8, 0x6d, 0x67}}};
+    constexpr std::array methods{
+        earn::QueueReadMethod::Asset,
+        earn::QueueReadMethod::Share,
+        earn::QueueReadMethod::AssetDecimals,
+        earn::QueueReadMethod::ShareDecimals,
+        earn::QueueReadMethod::DepositsPaused,
+        earn::QueueReadMethod::WithdrawalsPaused,
+        earn::QueueReadMethod::LagDuration};
+    for (std::size_t i{}; i < plan->size(); ++i) {
+        const auto& item = (*plan)[i];
+        if (item.method != methods[i] || item.block != block || item.call.target.chainId != chain ||
+            item.call.target.address != (i == 2   ? selected.asset
+                                         : i == 3 ? selected.share
+                                                  : selected.vault) ||
+            !std::ranges::equal(item.call.calldata, selectors[i])) {
+            return 102;
+        }
+    }
+    const auto number = [](std::string_view value) {
+        return core::UInt256::fromDecimal(value).value();
+    };
+    const auto encode = [](const abi::Value& value) {
+        return abi::encode(std::span{&value, 1}).value();
+    };
+    const std::array data{
+        encode(selected.asset),
+        encode(selected.share),
+        encode(number("6")),
+        encode(number("18")),
+        encode(false),
+        encode(true),
+        encode(number("259200"))};
+    const std::array replies{
+        earn::QueueReadReply{(*plan)[0], data[0]},
+        earn::QueueReadReply{(*plan)[1], data[1]},
+        earn::QueueReadReply{(*plan)[2], data[2]},
+        earn::QueueReadReply{(*plan)[3], data[3]},
+        earn::QueueReadReply{(*plan)[4], data[4]},
+        earn::QueueReadReply{(*plan)[5], data[5]},
+        earn::QueueReadReply{(*plan)[6], data[6]}};
+    const auto observed = earn::confirmQueueRead(selected, block, replies);
+    if (!observed || observed->block != block || observed->vault != selected.vault ||
+        observed->asset != selected.asset || observed->share != selected.share ||
+        observed->assetDecimals != 6 || observed->shareDecimals != 18 || observed->depositsPaused ||
+        !observed->withdrawalsPaused || observed->lagSeconds != number("259200")) {
+        return 103;
+    }
+    auto queued = change("morpho", "upshift");
+    queued.replace(queued.find("synchronous"), 11, "queued");
+    const auto oldVault = std::string{"\"vaultAddress\":\""} + selected.share.toHex() + "\"";
+    const auto newVault = std::string{"\"vaultAddress\":\""} + selected.vault.toHex() + "\"";
+    const auto location = queued.find(oldVault);
+    if (location == std::string::npos) {
+        return 104;
+    }
+    queued.replace(location, oldVault.size(), newVault);
+    const auto equal = earn::compareQueueRead(
+        200,
+        detail(append(
+            queued,
+            R"("depositsPaused":false,"withdrawalsPaused":true,"redemptionLagSeconds":"259200")")),
+        selected,
+        block,
+        replies);
+    const auto mixed = earn::compareQueueRead(
+        200,
+        detail(append(queued, R"("depositsPaused":true,"redemptionLagSeconds":"0")")),
+        selected,
+        block,
+        replies);
+    if (!equal || equal->depositsPaused != C::Equal || equal->withdrawalsPaused != C::Equal ||
+        equal->lagSeconds != C::Equal || !mixed || mixed->depositsPaused != C::Different ||
+        mixed->withdrawalsPaused != C::Unavailable || mixed->lagSeconds != C::Different) {
+        return 105;
+    }
+    const auto rejects = [](const auto& value, earn::VaultReadFailure error) {
+        return !value && value.error() == error;
+    };
+    auto wrong = selected;
+    wrong.share = selected.vault;
+    if (!rejects(earn::prepareQueueRead(wrong, block), E::InvalidPolicy) ||
+        !rejects(earn::prepareQueueRead(policy(), block), E::InvalidPolicy) ||
+        !rejects(
+            earn::prepareQueueRead(selected, {number("84532"), 42, block.hash}), E::InvalidBlock) ||
+        !rejects(
+            earn::confirmQueueRead(selected, block, std::span{replies}.first(6)),
+            E::ObservationMismatch)) {
+        return 106;
+    }
+    auto changed = (*plan)[6];
+    changed.block.number += 1;
+    const auto replace = [&](std::size_t index, const earn::QueueReadReply& replacement) {
+        return std::array{
+            index == 0 ? replacement : replies[0],
+            index == 1 ? replacement : replies[1],
+            index == 2 ? replacement : replies[2],
+            index == 3 ? replacement : replies[3],
+            index == 4 ? replacement : replies[4],
+            index == 5 ? replacement : replies[5],
+            index == 6 ? replacement : replies[6]};
+    };
+    const auto changedBlock = replace(6, {changed, data[6]});
+    const auto wrongShare = replace(1, {(*plan)[1], data[0]});
+    const auto wrongDecimals = replace(2, {(*plan)[2], data[3]});
+    const auto nonBool = replace(4, {(*plan)[4], data[2]});
+    const auto shortLag = replace(6, {(*plan)[6], std::span{data[6]}.first(31)});
+    if (!rejects(earn::confirmQueueRead(selected, block, changedBlock), E::ObservationMismatch) ||
+        !rejects(earn::confirmQueueRead(selected, block, wrongShare), E::ShareMismatch) ||
+        !rejects(earn::confirmQueueRead(selected, block, wrongDecimals), E::DecimalsMismatch) ||
+        earn::confirmQueueRead(selected, block, nonBool) ||
+        earn::confirmQueueRead(selected, block, shortLag)) {
+        return 107;
+    }
+    return 0;
+}
+
 int vaultRead()
 {
     namespace core = onchain::core;
@@ -1040,6 +1182,9 @@ int serviceErrors()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "queue-read") {
+        return queueRead();
+    }
     if (scenario == "vault-read") {
         return vaultRead();
     }
