@@ -731,4 +731,153 @@ auto PrimaryNameSession::phase() const noexcept -> PrimaryReadPhase
     return m_phase;
 }
 
+RegistrarPrimaryNameSession::RegistrarPrimaryNameSession(
+    client::Client& client,
+    evm::contract::Target registrar,
+    evm::contract::Target registry,
+    core::Address account,
+    Block block,
+    transport::Options options,
+    PrimaryNameProfile profile,
+    const crypto::KeccakProvider& provider,
+    std::unique_ptr<RegistrarNameSession> read) noexcept
+    : m_client{client}, m_registrar{registrar}, m_registry{registry}, m_account{account},
+      m_block{block}, m_options{options}, m_profile{profile}, m_provider{provider},
+      m_reverseRead(std::move(read))
+{
+}
+
+auto RegistrarPrimaryNameSession::create(
+    client::Client& client,
+    evm::contract::Target registrar,
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    transport::Options options,
+    PrimaryNameProfile profile,
+    const crypto::KeccakProvider& provider)
+    -> std::expected<std::unique_ptr<RegistrarPrimaryNameSession>, PrimaryReadFailure>
+{
+    if (const auto* ascii = std::get_if<AsciiNameProfile>(&profile);
+        profile.valueless_by_exception() || (ascii && *ascii != AsciiNameProfile::Alphanumeric &&
+                                             *ascii != AsciiNameProfile::Extended)) {
+        return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidProfile}};
+    }
+    if (account == core::Address{core::Address::Bytes{}}) {
+        return std::unexpected{
+            PrimaryReadFailure{ConfirmationFailure{ConfirmationError::ZeroAccount}}};
+    }
+    if (block.hash == core::Hash256{core::Hash256::Bytes{}}) {
+        return std::unexpected{
+            PrimaryReadFailure{ConfirmationFailure{ConfirmationError::InvalidBlock}}};
+    }
+    if (registry.chainId != registrar.chainId) {
+        return std::unexpected{
+            PrimaryReadFailure{ConfirmationFailure{ConfirmationError::ObservationMismatch}}};
+    }
+    if (registry.address == core::Address{core::Address::Bytes{}}) {
+        return std::unexpected{PrimaryReadFailure{
+            ConfirmationFailure{resolver::Failure{resolver::Error::ZeroDestination}}}};
+    }
+    auto read = RegistrarNameSession::create(client, registrar, account, block, options);
+    if (!read) {
+        return std::unexpected{PrimaryReadFailure{std::move(read.error())}};
+    }
+    return std::unique_ptr<RegistrarPrimaryNameSession>{new RegistrarPrimaryNameSession{
+        client, registrar, registry, account, block, options, profile, provider, std::move(*read)}};
+}
+
+auto RegistrarPrimaryNameSession::advance()
+    -> std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure>
+{
+    if (m_phase == PrimaryReadPhase::Complete || m_phase == PrimaryReadPhase::Failed) {
+        return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidState}};
+    }
+    const auto previous = std::exchange(m_phase, PrimaryReadPhase::Failed);
+    const auto reject = [](ConfirmationError error) {
+        return std::unexpected{PrimaryReadFailure{ConfirmationFailure{error}}};
+    };
+    const auto prepare = [&](evm::contract::Target destination,
+                             const core::Hash256& node,
+                             Method method,
+                             PrimaryReadPhase nextPhase)
+        -> std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure> {
+        auto next = ReadSession::create(m_client, destination, node, method, m_block, m_options);
+        if (!next) {
+            return std::unexpected{PrimaryReadFailure{std::move(next.error())}};
+        }
+        m_forwardRead = std::move(*next);
+        m_phase = nextPhase;
+        return std::nullopt;
+    };
+    if (previous == PrimaryReadPhase::ReverseName) {
+        auto step = m_reverseRead->advance();
+        if (!step) {
+            return std::unexpected{PrimaryReadFailure{std::move(step.error())}};
+        }
+        if (!*step) {
+            m_phase = previous;
+            return std::nullopt;
+        }
+        m_reverse.emplace(std::move(**step));
+        m_reverseRead.reset();
+        if (!m_reverse->name || m_reverse->name->empty()) {
+            return reject(ConfirmationError::MissingName);
+        }
+        const auto node = hashForwardName(*m_reverse->name, m_profile, m_provider);
+        if (!node) {
+            return std::unexpected{PrimaryReadFailure{ConfirmationFailure{node.error()}}};
+        }
+        return prepare(
+            m_registry, *node, Method::RegistryResolver, PrimaryReadPhase::ForwardRegistry);
+    }
+    auto step = m_forwardRead->advance();
+    if (!step) {
+        return std::unexpected{PrimaryReadFailure{std::move(step.error())}};
+    }
+    if (!*step) {
+        m_phase = previous;
+        return std::nullopt;
+    }
+    m_forwardRead.reset();
+    if (previous == PrimaryReadPhase::ForwardRegistry) {
+        m_forwardRegistry.emplace(std::move(**step));
+        const auto* record = std::get_if<RegistryRecord>(&m_forwardRegistry->record);
+        if (!record) {
+            return reject(ConfirmationError::ObservationMismatch);
+        }
+        if (!record->address) {
+            return reject(ConfirmationError::MissingRegistryRecord);
+        }
+        return prepare(
+            {m_registry.chainId, *record->address},
+            m_forwardRegistry->node,
+            Method::ForwardAddress,
+            PrimaryReadPhase::ForwardAddress);
+    }
+    if (previous != PrimaryReadPhase::ForwardAddress || !m_reverse || !m_forwardRegistry) {
+        return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidState}};
+    }
+    auto confirmed = confirmRegistrarPrimaryName(
+        m_registrar,
+        m_registry,
+        m_account,
+        m_block,
+        *m_reverse,
+        *m_forwardRegistry,
+        **step,
+        m_profile,
+        m_provider);
+    if (!confirmed) {
+        return std::unexpected{PrimaryReadFailure{std::move(confirmed.error())}};
+    }
+    m_phase = PrimaryReadPhase::Complete;
+    return std::move(*confirmed);
+}
+
+auto RegistrarPrimaryNameSession::phase() const noexcept -> PrimaryReadPhase
+{
+    return m_phase;
+}
+
 }

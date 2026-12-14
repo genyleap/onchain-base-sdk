@@ -962,6 +962,229 @@ int registrarConfirmation()
     return 0;
 }
 
+int registrarPrimarySession()
+{
+    namespace names = onchain::identity::basenames;
+    using Phase = rpc::PrimaryReadPhase;
+    const auto account =
+        onchain::core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
+    const auto registrar = onchain::evm::contract::Target{
+        target().chainId,
+        onchain::core::Address::fromHex("0x0000000000000000000000000000000000000055").value()};
+    const auto resolverAddress =
+        onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value();
+    FixtureHash provider;
+    FixtureNormalizer normalizer;
+    const std::array<rpc::PrimaryNameProfile, 3> profiles{
+        rpc::AsciiNameProfile::Alphanumeric,
+        rpc::AsciiNameProfile::Extended,
+        std::cref(normalizer)};
+    const std::array<std::string_view, 3> candidates{
+        "fixture.basetest.eth", "_fixture-name.basetest.eth", "\xc3\xa9.basetest.eth"};
+    const auto word = [](std::size_t value) {
+        constexpr std::string_view digits{"0123456789abcdef"};
+        std::string result(64, '0');
+        result[62] = digits[(value >> 4u) & 15u];
+        result[63] = digits[value & 15u];
+        return result;
+    };
+    const auto nameData = [&](std::string_view name) {
+        constexpr std::string_view digits{"0123456789abcdef"};
+        auto result = "0x" + word(32) + word(name.size());
+        for (const auto character : name) {
+            const auto byte = static_cast<unsigned char>(character);
+            result.push_back(digits[byte >> 4u]);
+            result.push_back(digits[byte & 15u]);
+        }
+        result.append((32 - name.size() % 32) % 32 * 2, '0');
+        return result;
+    };
+    const auto confirmationFailure = [](const auto& result, rpc::ConfirmationFailure expected) {
+        const auto* error =
+            result ? nullptr : std::get_if<rpc::ConfirmationFailure>(&result.error());
+        return error && *error == expected;
+    };
+    const auto localFailure = [](const auto& result, rpc::PrimaryReadError expected) {
+        const auto* error = result ? nullptr : std::get_if<rpc::PrimaryReadError>(&result.error());
+        return error && *error == expected;
+    };
+    for (std::size_t mode{}; mode < 10; ++mode) {
+        ScriptedTransport io;
+        client::Client endpoint{io};
+        std::stop_source stop;
+        const auto profileIndex = mode < 3 ? mode : 0;
+        auto made = rpc::RegistrarPrimaryNameSession::create(
+            endpoint,
+            registrar,
+            target(),
+            account,
+            block(),
+            controls(stop.get_token()),
+            profiles[profileIndex],
+            provider);
+        if (!made || !io.requests.empty() || (*made)->phase() != Phase::ReverseName) {
+            return 110;
+        }
+        auto& session = **made;
+        const auto pendingStep = [&] {
+            const auto step = session.advance();
+            return step && !*step;
+        };
+        const auto candidate = mode == 3   ? std::string_view{}
+                               : mode == 4 ? std::string_view{"INVALID"}
+                                           : candidates[profileIndex];
+        const std::array records{
+            nameData(candidate),
+            "0x" + std::string(62, '0') + (mode == 5 ? "00" : "66"),
+            "0x" + word(32) + word(20) + std::string(38, '0') + (mode == 6 ? "45" : "44") +
+                std::string(24, '0')};
+        const std::array phases{Phase::ReverseName, Phase::ForwardRegistry, Phase::ForwardAddress};
+        std::uint64_t id{1};
+        for (std::size_t stage{}; stage < phases.size(); ++stage) {
+            if (session.phase() != phases[stage] || !pendingStep() || !pendingStep() ||
+                io.requests.size() != id || !io.finish(response(id++, R"("0x14a34")")) ||
+                !pendingStep() || !io.finish(response(id++, "\"" + records[stage] + "\"")) ||
+                !pendingStep() ||
+                !io.finish(response(id++, header(mode == 7 && stage == 2 ? hash(9) : hash(2))))) {
+                return 111;
+            }
+            if (mode == 8 && stage == 1) {
+                stop.request_stop();
+            }
+            provider.fail = mode == 9 && stage == 0;
+            const auto step = session.advance();
+            provider.fail = false;
+            if (mode == 3 && stage == 0) {
+                if (!confirmationFailure(step, rpc::ConfirmationError::MissingName)) {
+                    return 112;
+                }
+            } else if (mode == 4 && stage == 0) {
+                if (!confirmationFailure(step, onchain::crypto::Error::InvalidInput)) {
+                    return 113;
+                }
+            } else if (mode == 5 && stage == 1) {
+                if (!confirmationFailure(step, rpc::ConfirmationError::MissingRegistryRecord)) {
+                    return 114;
+                }
+            } else if (mode == 6 && stage == 2) {
+                if (!confirmationFailure(step, rpc::ConfirmationError::AddressMismatch)) {
+                    return 115;
+                }
+            } else if ((mode == 7 && stage == 2) || (mode == 8 && stage == 1)) {
+                const auto* failure = step ? nullptr : std::get_if<rpc::ReadFailure>(&step.error());
+                const auto* local = failure ? std::get_if<rpc::Error>(failure) : nullptr;
+                const auto* cancelled = failure ? std::get_if<client::Failure>(failure) : nullptr;
+                const auto* cause =
+                    cancelled ? std::get_if<transport::Error>(&cancelled->cause) : nullptr;
+                if ((mode == 7 && (!local || *local != rpc::Error::NoncanonicalBlock)) ||
+                    (mode == 8 && (!cause || *cause != transport::Error::Cancelled))) {
+                    return 116;
+                }
+            } else if (mode == 9 && stage == 0) {
+                if (!confirmationFailure(step, onchain::crypto::Error::ProviderFailure)) {
+                    return 117;
+                }
+            } else if (stage == 2) {
+                if (!step || !*step || (**step).primary.name != candidate ||
+                    (**step).primary.account != account ||
+                    (**step).primary.block.hash != block().hash ||
+                    (**step).primary.block.number != block().number ||
+                    (**step).registrar.address != registrar.address ||
+                    (**step).primary.registry.address != target().address ||
+                    session.phase() != Phase::Complete) {
+                    return 118;
+                }
+            } else {
+                if (!step || *step || session.phase() != phases[stage + 1]) {
+                    return 119;
+                }
+                continue;
+            }
+            const auto count = io.requests.size();
+            if (!localFailure(session.advance(), rpc::PrimaryReadError::InvalidState) ||
+                io.requests.size() != count || io.pending ||
+                (mode >= 3 && session.phase() != Phase::Failed)) {
+                return 120;
+            }
+            break;
+        }
+        if (mode < 3) {
+            const auto node =
+                (mode == 0   ? names::nameHash(candidate, provider)
+                 : mode == 1 ? names::nameHashExtendedAscii(candidate, provider)
+                             : names::nameHashNormalizedUtf8(candidate, normalizer, provider))
+                    .value();
+            const std::array data{
+                "0x4ec3bd23" + std::string(24, '0') + account.toHex().substr(2),
+                "0x0178b8bf" + node.toHex().substr(2),
+                "0xf1cb7e06" + node.toHex().substr(2) + std::string(56, '0') + "80014a34"};
+            const std::array destinations{
+                registrar.address.toHex(), target().address.toHex(), resolverAddress.toHex()};
+            if (io.requests.size() != 9) {
+                return 121;
+            }
+            for (std::size_t i{}; i < data.size(); ++i) {
+                const auto call = codec::encodeRequest(
+                    {3 * i + 2},
+                    "eth_call",
+                    R"([{"to":")" + destinations[i] + R"(","data":")" + data[i] +
+                        R"("},{"blockHash":")" + block().hash.toHex() +
+                        R"(","requireCanonical":true}])");
+                const auto chain = codec::encodeRequest({3 * i + 1}, "eth_chainId", "[]");
+                const auto recheck =
+                    codec::encodeRequest({3 * i + 3}, "eth_getBlockByNumber", R"(["0xa",false])");
+                if (!call || !chain || !recheck || io.requests[3 * i] != *chain ||
+                    io.requests[3 * i + 1] != *call || io.requests[3 * i + 2] != *recheck) {
+                    return 122;
+                }
+            }
+        }
+    }
+    ScriptedTransport io;
+    client::Client endpoint{io};
+    const auto invalid = rpc::RegistrarPrimaryNameSession::create(
+        endpoint,
+        registrar,
+        target(),
+        account,
+        block(),
+        controls(),
+        static_cast<rpc::AsciiNameProfile>(99),
+        provider);
+    const auto wrongChain = rpc::RegistrarPrimaryNameSession::create(
+        endpoint,
+        registrar,
+        {quantity("0x2105"), target().address},
+        account,
+        block(),
+        controls(),
+        profiles[0],
+        provider);
+    const auto zeroRegistry = rpc::RegistrarPrimaryNameSession::create(
+        endpoint,
+        registrar,
+        {target().chainId, onchain::core::Address{onchain::core::Address::Bytes{}}},
+        account,
+        block(),
+        controls(),
+        profiles[0],
+        provider);
+    if (!localFailure(invalid, rpc::PrimaryReadError::InvalidProfile) ||
+        !confirmationFailure(wrongChain, rpc::ConfirmationError::ObservationMismatch) ||
+        !confirmationFailure(zeroRegistry, resolver::Failure{resolver::Error::ZeroDestination}) ||
+        !io.requests.empty()) {
+        return 123;
+    }
+    auto abandoned = rpc::RegistrarPrimaryNameSession::create(
+        endpoint, registrar, target(), account, block(), controls(), profiles[0], provider);
+    if (!abandoned || !(*abandoned)->advance() || io.requests.size() != 1) {
+        return 124;
+    }
+    abandoned->reset();
+    return io.finish(response(1, R"("0x14a34")")) && !io.pending && io.requests.size() == 1 ? 0
+                                                                                            : 125;
+}
+
 int cancellation()
 {
     ScriptedTransport io;
@@ -1020,6 +1243,9 @@ int main(int argc, char** argv)
     }
     if (test == "registrar-read") {
         return registrarRead();
+    }
+    if (test == "registrar-primary-session") {
+        return registrarPrimarySession();
     }
     if (test == "registrar-confirmation") {
         return registrarConfirmation();

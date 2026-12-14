@@ -373,4 +373,64 @@ private:
     PrimaryReadPhase m_phase{PrimaryReadPhase::ReverseRegistry};
 };
 
+/**
+ * @brief Acquire and confirm an explicitly selected standalone reverse registrar name.
+ * @note Three sequential child reads, at most nine RPC requests, with one
+ * block, deadline and cancellation token. No implicit discovery or fallback.
+ * Same exclusive client, provider lifetime, serialized advancement and drain
+ * contract as PrimaryNameSession. Only a native forward record is accepted.
+ * The caller authenticates deployments and provider; this is not identity proof.
+ * Allocation and provider exceptions may propagate and terminate the session.
+ */
+class RegistrarPrimaryNameSession final {
+public:
+    /** @brief Validate both destinations and prepare the reverse read without I/O. */
+    [[nodiscard]] static auto create(
+        onchain::rpc::client::Client& client,
+        evm::contract::Target registrar,
+        evm::contract::Target registry,
+        const core::Address& account,
+        Block block,
+        transport::Options options,
+        PrimaryNameProfile profile,
+        const crypto::KeccakProvider& provider)
+        -> std::expected<std::unique_ptr<RegistrarPrimaryNameSession>, PrimaryReadFailure>;
+
+    RegistrarPrimaryNameSession(const RegistrarPrimaryNameSession&) = delete;
+    auto operator=(const RegistrarPrimaryNameSession&) -> RegistrarPrimaryNameSession& = delete;
+
+    /** @brief Dispatch or consume one child step; empty optional means pending. */
+    [[nodiscard]] auto advance()
+        -> std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure>;
+
+    /** @brief ReverseName, ForwardRegistry, ForwardAddress or a terminal phase. */
+    [[nodiscard]] auto phase() const noexcept -> PrimaryReadPhase;
+
+private:
+    RegistrarPrimaryNameSession(
+        onchain::rpc::client::Client& client,
+        evm::contract::Target registrar,
+        evm::contract::Target registry,
+        core::Address account,
+        Block block,
+        transport::Options options,
+        PrimaryNameProfile profile,
+        const crypto::KeccakProvider& provider,
+        std::unique_ptr<RegistrarNameSession> read) noexcept;
+
+    onchain::rpc::client::Client& m_client;
+    evm::contract::Target m_registrar;
+    evm::contract::Target m_registry;
+    core::Address m_account;
+    Block m_block;
+    transport::Options m_options;
+    PrimaryNameProfile m_profile;
+    const crypto::KeccakProvider& m_provider;
+    std::unique_ptr<RegistrarNameSession> m_reverseRead;
+    std::unique_ptr<ReadSession> m_forwardRead;
+    std::optional<RegistrarNameObservation> m_reverse;
+    std::optional<Observation> m_forwardRegistry;
+    PrimaryReadPhase m_phase{PrimaryReadPhase::ReverseName};
+};
+
 }

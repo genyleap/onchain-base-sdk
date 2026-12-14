@@ -10,6 +10,6 @@ add_executable(basenames_resolver_rpc_consumer ../../basenames_resolver_rpc_test
 target_link_libraries(basenames_resolver_rpc_consumer PRIVATE OnchainBaseSdk::BasenamesResolverRpc)
 set_target_properties(basenames_resolver_rpc_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
-foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation primary-session registrar-read registrar-confirmation)
+foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation primary-session registrar-read registrar-confirmation registrar-primary-session)
     add_test(NAME installed.identity.basenames.resolver.rpc.${case} COMMAND basenames_resolver_rpc_consumer ${case})
 endforeach()

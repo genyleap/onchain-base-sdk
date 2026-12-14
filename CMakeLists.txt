@@ -1677,7 +1677,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_basenames_resolver_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation primary-session registrar-read registrar-confirmation)
+        foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation primary-session registrar-read registrar-confirmation registrar-primary-session)
             add_test(NAME identity.basenames.resolver.rpc.${case} COMMAND onchain_basenames_resolver_rpc_tests ${case})
         endforeach()
 
