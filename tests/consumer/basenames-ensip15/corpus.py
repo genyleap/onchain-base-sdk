@@ -1,0 +1,96 @@
+"""Exercise the pinned corpus through the bounded native candidate adapter.
+
+Inventory mode only inspects the data/profile projection; never reports conformance.
+Do not run the native corpus against the synthetic ABI fixture.
+"""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+CORPUS_SHA256 = "7b20fb69f190c07f8b59ff30aea4efcdc0fa592667ff1f7a2a1f7122743d089d"
+SPEC_HASH = "4febc8f5d285cbf80d2320fb0c1777ac25e378eb72910c34ec963d0a4e319c84"
+MAX_NAME = 255
+MAX_LABEL = 63
+
+
+def has_control(text):
+    return any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in text)
+
+
+def prepare(path):
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != CORPUS_SHA256:
+        raise ValueError("Corpus does not match the pinned candidate fixture")
+    entries = json.loads(raw)
+    meta = entries[0]
+    if (meta.get("name") != "version" or meta.get("version") != "1.11.1"
+            or meta.get("spec_hash") != SPEC_HASH
+            or not meta.get("unicode", "").startswith("17.0.0")):
+        raise ValueError("Unexpected corpus metadata")
+    cases = []
+    counts = {"reference_valid": 0, "reference_invalid": 0, "profile_control": 0,
+              "profile_output_size": 0, "excluded_raw_size": 0,
+              "excluded_unencodable": 0}
+    for index, entry in enumerate(entries[1:], 1):
+        name = entry["name"]
+        if not isinstance(name, str) or not isinstance(entry.get("error", False), bool):
+            raise ValueError(f"Unexpected corpus entry {index}")
+        try:
+            encoded = name.encode("utf-8")
+        except UnicodeEncodeError:
+            counts["excluded_unencodable"] += 1
+            continue
+        if len(encoded) > MAX_NAME:
+            counts["excluded_raw_size"] += 1
+            continue
+        if entry.get("error", False):
+            counts["reference_invalid"] += 1
+            expected = "invalid"
+        else:
+            norm = entry.get("norm", name)
+            if not isinstance(norm, str):
+                raise ValueError(f"Unexpected normalized value at entry {index}")
+            normalized = norm.encode("utf-8")
+            if has_control(name):
+                counts["profile_control"] += 1
+                expected = "invalid"
+            elif (len(normalized) > MAX_NAME
+                  or any(len(label.encode("utf-8")) > MAX_LABEL for label in norm.split("."))):
+                counts["profile_output_size"] += 1
+                expected = "size"
+            else:
+                if (name and not norm) or has_control(norm) or (norm and "" in norm.split(".")):
+                    raise ValueError(f"Unexpected reference output at entry {index}")
+                counts["reference_valid"] += 1
+                expected = "ok:" + normalized.hex()
+        cases.append((index, encoded.hex(), expected))
+    if sum(counts.values()) != len(entries) - 1:
+        raise ValueError("Corpus coverage accounting mismatch")
+    return cases, counts
+
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit("usage: corpus.py CORPUS NATIVE_EXECUTABLE | --inventory")
+    cases, counts = prepare(sys.argv[1])
+    print(f"Corpus inventory: {len(cases)} bounded cases; {counts}", flush=True)
+    if sys.argv[2] == "--inventory":
+        print("Inventory only; no provider execution or conformance claim.")
+        return
+    data = "".join(value + "\n" for _, value, _ in cases)
+    result = subprocess.run([sys.argv[2]], input=data, capture_output=True,
+                            text=True, check=True, timeout=150)
+    replies = result.stdout.splitlines()
+    if len(replies) != len(cases):
+        raise RuntimeError("Native adapter returned wrong result count")
+    for (index, _, expected), actual in zip(cases, replies, strict=True):
+        if actual != expected:
+            # Do not log untrusted Unicode or provider output.
+            raise RuntimeError(f"Native adapter mismatch at corpus entry {index}")
+    print(f"PASS {len(cases)}/{len(cases)} bounded corpus cases; exclusions remain explicit.")
+
+
+if __name__ == "__main__":
+    main()
