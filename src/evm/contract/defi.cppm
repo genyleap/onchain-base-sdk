@@ -688,6 +688,16 @@ public:
         const crypto::KeccakProvider& keccak)
         -> std::expected<SignatureTransferBatchReview, PermitFailure>;
 
+    /** @brief Fixed ordered BatchTransferIntent witness over all recipients and amounts.
+     * @note Direct-owner only; Permit2 does not interpret witness fields.
+     */
+    [[nodiscard]] static auto captureWitness(std::span<const SignatureTransferTerms> terms,
+        const SignatureTransferObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak)
+        -> std::expected<SignatureTransferBatchReview, PermitFailure>;
+
+    [[nodiscard]] auto witness() const noexcept -> std::optional<core::Hash256>;
+
     SignatureTransferBatchReview(const SignatureTransferBatchReview&) = default;
     auto operator=(const SignatureTransferBatchReview&) -> SignatureTransferBatchReview& = delete;
 
@@ -702,8 +712,10 @@ public:
 
 private:
     SignatureTransferBatchReview(std::vector<SignatureTransferTerms> terms,
-        SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt) noexcept;
+        SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt,
+        std::optional<core::Hash256> witness = {}) noexcept;
 
+    std::optional<core::Hash256> m_witness;
     std::vector<SignatureTransferTerms> m_terms;
     SignatureTransferObservation m_observed;
     PermitHashes m_hashes;

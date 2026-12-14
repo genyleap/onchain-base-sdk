@@ -841,3 +841,15 @@ non-witness. The witness is signed but Permit2 does not itself compare
 it to transferDetails; the actual owner must authorize the transaction.
 No third-party spender, batch witness, generic witness schema or
 automatic dispatch is exposed by this profile.
+
+### Permit2 ordered batch transfer witness (ADR-0217)
+
+`SignatureTransferBatchReview::captureWitness` selects a fixed
+BatchTransferIntent containing an ordered array of recipient/amount
+TransferIntent structs. The immutable review exposes the optional
+witness hash and signs the ordered permissions and witness together.
+It prepares the batch permitWitnessTransferFrom overload using the
+same captured terms. All existing direct-owner, nonce, deadline,
+amount and approval checks remain. Permit2 does not itself enforce
+the equality of witness fields and transferDetails; the actual owner
+must authorize the transaction. Delegated execution is not qualified.

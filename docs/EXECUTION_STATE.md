@@ -1455,3 +1455,19 @@ recipient-binding delegated contract profile, broader hook profiles,
 actual providers, isolated execution and deployment/funding-domain
 qualification, block-bound economic approval. E01–E04 gates unchanged.
 Disk ~1.6 GiB free, policy lock unchanged; no full authority audit claimed.
+
+
+## 2026-12-14 — E05 ordered direct-owner batch witness
+
+Execution Level: HIGH. Base 92c3f888fcad895bd1e880a56e09cfa44c287cbc.
+ADR-0217 implements fixed ordered BatchTransferIntent witness, bounded
+2–16-token review and passive batch witness call. Direct-owner required;
+no delegated recipient-binding contract is qualified. Release 16/16,
+installed 16/16, lexical and observed architecture PASS; sanitizer not
+rerun for this increment. Independent hash oracle; fixture recovery only.
+All owned sessions exited 0. No new dependency, hosted CI or financial
+dispatch. Baseline 12/12, extensions 0/5 accepted. Remaining E05:
+qualified delegated transfer, broader hooks, actual crypto providers,
+block-bound economic approval and isolated deployment/funding-domain
+qualification. E01–E04 gates unchanged. Disk ~1.7 GiB free. Policy
+lock unchanged; complete authority audit not established.

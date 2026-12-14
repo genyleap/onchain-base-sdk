@@ -1270,6 +1270,57 @@ public:
         if (bytesMatch(expected)) {
             return hash("0x0dfa75233417611b1101f89650d15fa4b5c28f490e318203ba340e6e1bafaaab");
         }
+        const auto batchWitnessType = hash("0xb982160f4da26ea0e2030f156731ff6890dbbb7ec6a2354886007e5a5b0e7161");
+        const auto secondWitness = hash("0x3761b51a480ef3c54441d87ec659dc9bf8af628152e7e73e4d971084c156acac");
+        const auto witnessArray = hash("0xa92fd249cde31006e37b73d365b45396cb360e28324861f406d2cfab72d0cd58");
+        const auto batchWitness = hash("0xf21b1246dc558c20cabbfe5b00273ee6b6777fd1cdbf9bec87e244ae5fd3b5a7");
+        const auto batchWitnessPermitType = hash("0xfce10fd1806c7cd82fa1e6b370dba3d86697e3a447d2850c3e73cd45c2d8463f");
+        const auto batchWitnessStructure = hash("0x6737d4edbf25281e7d37e9e50fce1514244fe7799a41779f71d100916369f17d");
+        if (textMatches("BatchTransferIntent(TransferIntent[] transfers)"
+            "TransferIntent(address recipient,uint256 amount)")) {
+            return batchWitnessType;
+        }
+        if (textMatches("PermitBatchWitnessTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline,"
+            "BatchTransferIntent witness)BatchTransferIntent(TransferIntent[] transfers)"
+            "TokenPermissions(address token,uint256 amount)"
+            "TransferIntent(address recipient,uint256 amount)")) {
+            return batchWitnessPermitType;
+        }
+        expected.assign(96, 0);
+        std::ranges::copy(witnessType.bytes(), expected.begin());
+        addressWord(expected, 32, 7);
+        word(expected, 64, 200);
+        if (bytesMatch(expected)) {
+            return secondWitness;
+        }
+        expected.clear();
+        append(expected, witness.bytes());
+        append(expected, secondWitness.bytes());
+        if (bytesMatch(expected)) {
+            return witnessArray;
+        }
+        expected.clear();
+        append(expected, batchWitnessType.bytes());
+        append(expected, witnessArray.bytes());
+        if (bytesMatch(expected)) {
+            return batchWitness;
+        }
+        expected.assign(192, 0);
+        std::ranges::copy(batchWitnessPermitType.bytes(), expected.begin());
+        std::ranges::copy(transferBatchDetails.bytes(), expected.begin() + 32);
+        addressWord(expected, 64, 4);
+        word(expected, 96, 511);
+        word(expected, 128, 1100);
+        std::ranges::copy(batchWitness.bytes(), expected.begin() + 160);
+        if (bytesMatch(expected)) {
+            return batchWitnessStructure;
+        }
+        expected.assign({0x19, 0x01});
+        append(expected, domain.bytes());
+        append(expected, batchWitnessStructure.bytes());
+        if (bytesMatch(expected)) {
+            return hash("0xc065cc733f1631c3104f615311b7b7ff45d28d1199ae8251faf3fada56ccd090");
+        }
         // Deliberately fake recovery boundary; not real curve or provider qualification.
         if (bytesMatch(std::vector<std::uint8_t>(64, 5))) {
             core::Hash256::Bytes result{};
@@ -1296,7 +1347,9 @@ public:
             digest != core::Hash256::fromHex(
                 "0xd3f800bfac2a236b6c7dd7838ba6956354abb127f492967c646d0546cf3ec652").value() &&
             digest != core::Hash256::fromHex(
-                "0x0dfa75233417611b1101f89650d15fa4b5c28f490e318203ba340e6e1bafaaab").value()) {
+                "0x0dfa75233417611b1101f89650d15fa4b5c28f490e318203ba340e6e1bafaaab").value() &&
+            digest != core::Hash256::fromHex(
+                "0xc065cc733f1631c3104f615311b7b7ff45d28d1199ae8251faf3fada56ccd090").value()) {
             return std::unexpected{onchain::crypto::Error::InvalidSignature};
         }
         onchain::crypto::PublicKey::Bytes key{};
@@ -1905,6 +1958,95 @@ auto signatureTransferWitness() -> int
         ? 0 : 126;
 }
 
+auto signatureTransferBatchWitness() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    const auto nonce = number("511");
+    const auto domain = core::Hash256::fromHex(
+        "0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366").value();
+    const auto block = core::Hash256::fromHex(
+        "0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const Target spender{target().chainId, address(4)};
+    const std::array terms{v4::SignatureTransferTerms{target(), spender,
+        address(4), address(1), address(6), number("100"), nonce, 1100},
+        v4::SignatureTransferTerms{target(), spender,
+        address(4), address(2), address(7), number("200"), nonce, 1100}};
+    const v4::SignatureTransferObservation observed{target(), address(4), nonce,
+        block, 99, 1000, domain, number("1")};
+    PermitHashFixture keccak;
+    PermitRecoveryFixture recovery;
+    const auto review = v4::SignatureTransferBatchReview::captureWitness(terms, observed, 1000, keccak);
+    const auto witness = core::Hash256::fromHex(
+        "0xf21b1246dc558c20cabbfe5b00273ee6b6777fd1cdbf9bec87e244ae5fd3b5a7").value();
+    if (!review || review->witness() != witness || keccak.calls != 17 ||
+        review->hashes().digest != core::Hash256::fromHex(
+            "0xc065cc733f1631c3104f615311b7b7ff45d28d1199ae8251faf3fada56ccd090").value()) {
+        return 127;
+    }
+    auto invalid = terms;
+    invalid[1].token = invalid[0].token;
+    auto used = observed;
+    used.bitmap = v4::splitTransferNonce(nonce).mask;
+    if (v4::SignatureTransferBatchReview::captureWitness(invalid, observed, 1000, keccak) ||
+        v4::SignatureTransferBatchReview::captureWitness(terms, used, 1000, keccak) ||
+        v4::SignatureTransferBatchReview::captureWitness(std::span{terms}.first(1), observed, 1000, keccak)) {
+        return 128;
+    }
+    onchain::crypto::Signature::Bytes compact{};
+    compact[31] = 1;
+    compact[63] = 2;
+    const auto signature = onchain::crypto::Signature::fromCompact(compact, 1).value();
+    if (review->prepare(used, 1001, v4::PermitDecision::Approve, signature, keccak, recovery) ||
+        review->prepare(observed, 1001, v4::PermitDecision::Reject, signature, keccak, recovery) ||
+        review->prepare(observed, 1100, v4::PermitDecision::Approve, signature, keccak, recovery) ||
+        recovery.calls != 0) {
+        return 129;
+    }
+    keccak.wrongSigner = true;
+    if (review->prepare(observed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery)) {
+        return 130;
+    }
+    keccak.wrongSigner = false;
+    const auto call = review->prepare(observed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery);
+    std::vector<std::uint8_t> expected(964);
+    selector(expected, {0xfe, 0x8e, 0xc1, 0xa7});
+    word(expected, 4, 192);
+    word(expected, 36, 448);
+    addressWord(expected, 68, 4);
+    std::ranges::copy(witness.bytes(), expected.begin() + 100);
+    word(expected, 132, 608);
+    word(expected, 164, 832);
+    word(expected, 196, 96);
+    word(expected, 228, 511);
+    word(expected, 260, 1100);
+    word(expected, 292, 2);
+    addressWord(expected, 324, 1);
+    word(expected, 356, 100);
+    addressWord(expected, 388, 2);
+    word(expected, 420, 200);
+    word(expected, 452, 2);
+    addressWord(expected, 484, 6);
+    word(expected, 516, 100);
+    addressWord(expected, 548, 7);
+    word(expected, 580, 200);
+    constexpr std::string_view stub{
+        "BatchTransferIntent witness)BatchTransferIntent(TransferIntent[] transfers)"
+        "TokenPermissions(address token,uint256 amount)"
+        "TransferIntent(address recipient,uint256 amount)"};
+    word(expected, 612, stub.size());
+    std::ranges::copy(stub, expected.begin() + 644);
+    word(expected, 836, 65);
+    std::ranges::copy(compact, expected.begin() + 868);
+    expected[932] = 28;
+    if (!call || call->requiredSender != address(4) || call->call.calldata != expected ||
+        recovery.calls != 2) {
+        return 131;
+    }
+    const auto standard = v4::SignatureTransferBatchReview::capture(terms, observed, 1000, keccak);
+    return standard && !standard->witness() && standard->hashes().digest != review->hashes().digest
+        ? 0 : 132;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -1957,6 +2099,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "signature-transfer-witness") {
         return signatureTransferWitness();
+    }
+    if (mode == "signature-transfer-batch-witness") {
+        return signatureTransferBatchWitness();
     }
     return 17;
 }

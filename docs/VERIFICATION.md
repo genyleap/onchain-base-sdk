@@ -2222,3 +2222,25 @@ No new external dependency, hosted CI, real-provider recovery, contract
 execution, delegated or batch witness profile, deployment qualification,
 leak-enabled run or complete policy audit. Witness hash verification
 by Permit2 does not enforce a match to transferDetails. E05 open.
+
+
+## 2026-12-14 — E05 ordered direct-owner batch witness (ADR-0217)
+
+Base 92c3f888fcad895bd1e880a56e09cfa44c287cbc. Fixed BatchTransferIntent
+witness, ordered recipient/amount struct hashes and shared nonce/domain
+review. Independent host Keccak oracle verified selector fe8ec1a7,
+witness f21b1246dc558c20cabbfe5b00273ee6b6777fd1cdbf9bec87e244ae5fd3b5a7
+and digest c065cc733f1631c3104f615311b7b7ff45d28d1199ae8251faf3fada56ccd090.
+Fixtures verify ordered preimages, canonical type dependencies, both ABI
+arrays, witness/string/signature offsets, owner sender, rejection,
+used nonce, expiry, wrong signer and non-witness regression.
+- Release targeted build 15/15, CTest 16/16 (0.06s), session
+  d9540f09-d9c9-4d85-ae90-631bf21285d0 exit 0.
+- Installed ordinary consumer build 12/12, CTest 16/16 (0.04s),
+  session 96aa0b54-0b73-4c55-a994-a1e3a2bcde41 exit 0.
+- Lexical and observed full-profile architecture and diff checks PASS.
+Transient remote rate limit resolved; no new dependency, hosted CI,
+actual financial dispatch, real ECDSA recovery or deployed execution.
+Sanitizer not rerun for this increment. Full policy audit not established.
+Permit2 does not enforce witness contents against transferDetails.
+E05 remains open.

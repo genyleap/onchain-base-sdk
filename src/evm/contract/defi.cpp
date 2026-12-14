@@ -2041,6 +2041,43 @@ auto deriveTransferWitness(const SignatureTransferTerms& terms, const crypto::Ke
     return hashValues(provider, values);
 }
 
+constexpr std::string_view batchTransferWitnessType{
+    "BatchTransferIntent(TransferIntent[] transfers)"
+    "TransferIntent(address recipient,uint256 amount)"};
+constexpr std::string_view batchTransferWitnessStub{
+    "BatchTransferIntent witness)BatchTransferIntent(TransferIntent[] transfers)"
+    "TokenPermissions(address token,uint256 amount)"
+    "TransferIntent(address recipient,uint256 amount)"};
+constexpr std::string_view batchTransferWitnessFullType{
+    "PermitBatchWitnessTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline,"
+    "BatchTransferIntent witness)BatchTransferIntent(TransferIntent[] transfers)"
+    "TokenPermissions(address token,uint256 amount)"
+    "TransferIntent(address recipient,uint256 amount)"};
+
+auto deriveBatchTransferWitness(std::span<const SignatureTransferTerms> entries,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, PermitFailure>
+{
+    const auto type = hashText(provider, batchTransferWitnessType);
+    if (!type) {
+        return std::unexpected{type.error()};
+    }
+    std::vector<abi::Value> hashes;
+    hashes.reserve(entries.size());
+    for (const auto& entry : entries) {
+        const auto hash = deriveTransferWitness(entry, provider);
+        if (!hash) {
+            return std::unexpected{hash.error()};
+        }
+        hashes.emplace_back(hash->bytes());
+    }
+    const auto arrayHash = hashValues(provider, hashes);
+    if (!arrayHash) {
+        return std::unexpected{arrayHash.error()};
+    }
+    const std::array values{abi::Value{type->bytes()}, abi::Value{arrayHash->bytes()}};
+    return hashValues(provider, values);
+}
+
 auto deriveSignatureTransfer(std::span<const SignatureTransferTerms> entries,
     const crypto::KeccakProvider& provider, std::optional<core::Hash256> witness = {})
     -> std::expected<PermitHashes, PermitFailure>
@@ -2072,7 +2109,7 @@ auto deriveSignatureTransfer(std::span<const SignatureTransferTerms> entries,
     if (!details) {
         return std::unexpected{details.error()};
     }
-    const auto type = hashText(provider, witness ? transferWitnessFullType : batch
+    const auto type = hashText(provider, witness ? (batch ? batchTransferWitnessFullType : transferWitnessFullType) : batch
         ? "PermitBatchTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline)"
           "TokenPermissions(address token,uint256 amount)"
         : "PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
@@ -2252,8 +2289,9 @@ auto checkTransferBatch(std::span<const SignatureTransferTerms> terms,
 
 SignatureTransferBatchReview::SignatureTransferBatchReview(
     std::vector<SignatureTransferTerms> terms, SignatureTransferObservation observed,
-    PermitHashes hashes, std::uint64_t reviewedAt) noexcept
-    : m_terms{std::move(terms)}, m_observed{observed}, m_hashes{hashes}, m_reviewedAt{reviewedAt}
+    PermitHashes hashes, std::uint64_t reviewedAt, std::optional<core::Hash256> witness) noexcept
+    : m_witness{witness}, m_terms{std::move(terms)}, m_observed{observed},
+      m_hashes{hashes}, m_reviewedAt{reviewedAt}
 {
 }
 
@@ -2278,6 +2316,38 @@ auto SignatureTransferBatchReview::capture(std::span<const SignatureTransferTerm
         return std::unexpected{PermitFailure{PermitError::DomainMismatch}};
     }
     return SignatureTransferBatchReview{std::move(intent), observation, *hashes, now};
+}
+
+auto SignatureTransferBatchReview::captureWitness(std::span<const SignatureTransferTerms> terms,
+    const SignatureTransferObservation& observed, std::uint64_t now,
+    const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferBatchReview, PermitFailure>
+{
+    if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens) {
+        return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
+    }
+    std::vector<SignatureTransferTerms> intent{terms.begin(), terms.end()};
+    const auto observation = observed;
+    const auto checked = checkTransferBatch(intent, observation, now);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto witness = deriveBatchTransferWitness(intent, keccak);
+    if (!witness) {
+        return std::unexpected{witness.error()};
+    }
+    const auto hashes = deriveSignatureTransfer(intent, keccak, *witness);
+    if (!hashes) {
+        return std::unexpected{hashes.error()};
+    }
+    if (hashes->domainSeparator != observation.domainSeparator) {
+        return std::unexpected{PermitFailure{PermitError::DomainMismatch}};
+    }
+    return SignatureTransferBatchReview{std::move(intent), observation, *hashes, now, *witness};
+}
+
+auto SignatureTransferBatchReview::witness() const noexcept -> std::optional<core::Hash256>
+{
+    return m_witness;
 }
 
 auto SignatureTransferBatchReview::terms() const -> std::vector<SignatureTransferTerms>
@@ -2322,8 +2392,12 @@ auto SignatureTransferBatchReview::prepare(const SignatureTransferObservation& c
     const auto addressType = scalar(abi::ScalarKind::Address);
     const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
     const auto pair = tuple({addressType, uint});
-    const auto schema = tuple({tuple({array(pair), uint, uint}), array(pair),
-        addressType, scalar(abi::ScalarKind::DynamicBytes)});
+    const auto permitType = tuple({array(pair), uint, uint});
+    const auto signatureType = scalar(abi::ScalarKind::DynamicBytes);
+    const auto schema = m_witness
+        ? tuple({permitType, array(pair), addressType, scalar(abi::ScalarKind::FixedBytes, 32),
+            scalar(abi::ScalarKind::String), signatureType})
+        : tuple({permitType, array(pair), addressType, signatureType});
     aggregate::Node::Children permissions, transfers;
     permissions.reserve(m_terms.size());
     transfers.reserve(m_terms.size());
@@ -2333,11 +2407,20 @@ auto SignatureTransferBatchReview::prepare(const SignatureTransferObservation& c
         transfers.push_back({aggregate::Node::Children{{abi::ScalarValue{entry.recipient}},
             {abi::ScalarValue{entry.amount}}}});
     }
-    const aggregate::Node value{aggregate::Node::Children{
+    aggregate::Node::Children fields{
         {aggregate::Node::Children{{std::move(permissions)}, {abi::ScalarValue{first.nonce}},
             {abi::ScalarValue{number(first.deadline)}}}},
-        {std::move(transfers)}, {abi::ScalarValue{first.owner}}, {abi::ScalarValue{std::move(wire)}}}};
-    auto call = bind(first.permit2, {0xed, 0xd9, 0x44, 0x4b}, aggregate::encode(schema, value));
+        {std::move(transfers)}, {abi::ScalarValue{first.owner}}};
+    if (m_witness) {
+        const auto hash = m_witness->bytes();
+        fields.push_back({abi::ScalarValue{abi::Bytes{hash.begin(), hash.end()}}});
+        fields.push_back({abi::ScalarValue{std::string{batchTransferWitnessStub}}});
+    }
+    fields.push_back({abi::ScalarValue{std::move(wire)}});
+    const aggregate::Node value{std::move(fields)};
+    const auto selector = m_witness ? Selector{0xfe, 0x8e, 0xc1, 0xa7}
+        : Selector{0xed, 0xd9, 0x44, 0x4b};
+    auto call = bind(first.permit2, selector, aggregate::encode(schema, value));
     if (!call) {
         return std::unexpected{PermitFailure{call.error()}};
     }
