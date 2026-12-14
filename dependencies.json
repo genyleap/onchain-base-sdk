@@ -71,7 +71,15 @@
         "version": "1.92.0",
         "tag": "boost-1.92.0",
         "observedTagObject": "c57359dff379f278d7d5f8fa332d3dea684ba5fa",
-        "status": "observed only; full dependency tree, provenance, build and compatibility not qualified"
+        "status": "historical observation only; full dependency tree, provenance, build and compatibility not qualified"
+      },
+      "latestObservedCandidate": {
+        "version": "1.93.0",
+        "tag": "boost-1.93.0",
+        "observed": "2026-12-14",
+        "boostTagRef": "7b29ce9925907d4aa7c464f17207b49dd1c02d76",
+        "jsonTagRef": "053d6ae58d5d593fa4fb9ab3194bb08b88d6a09a",
+        "status": "observed only; not selected, provisioned or qualified"
       }
     }
   ]
