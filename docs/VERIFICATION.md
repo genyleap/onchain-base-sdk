@@ -2373,3 +2373,30 @@ No new dependency, hosted CI, signing, financial dispatch, new sanitizer
 run or full policy audit. Same-block evidence is caller-attested;
 L1/operator budgets are not runtime caps; no complete NFT/debt/approval
 or native refund effect model. E05 remains open.
+
+
+## 2026-12-14 — E05 correlated execution review RPC evidence (ADR-0221)
+
+Base f417cc8dbcf1492a43b77071c0ba57d34c52b20d. Optional
+BaseExecutionReviewRpc composes existing simulation and oracle RPC
+sessions with a canonical hash-pinned balance/nonce and block-header
+read, exact preimage/fee-call correlation and effective price
+calculation. Offline scripted transport exercises actual client/session
+code, exact account requests, noncanonical header, uint64 nonce
+overflow, same-capture supplemental evidence, payable value binding,
+oracle-call mismatch, base fee headroom and approval. No live network
+or independent trace/effect evidence.
+- Release configure/generate and target build 26/26, CTest
+  base.execution_review.rpc 1/1 (0.03s), session
+  26bba3d7-87dd-461c-bc1a-2feab1b68651 exit 0.
+- Lexical and observed full-profile architecture and diff checks PASS.
+- Installed RPC consumer initial configure failed because the
+  existing explicit Boost.JSON prefix was not supplied (session
+  da5a5543-4267-47e0-aa8d-601dfaa77d4c exit 1). Retried with
+  OnchainBaseSdk_BOOST_JSON_PREFIX=/usr.
+  Corrected installed consumer configure/generate and build 53/53,
+  CTest installed.base.execution_review.rpc 1/1 (0.14s), session
+  172ceccf-6bc2-4db4-bee1-0c0f5dbe2551 exit 0.
+No new dependency, hosted CI, transaction signing or dispatch,
+live endpoint qualification, independently verified gas/effects,
+new sanitizer run or complete routed policy audit. E05 remains open.

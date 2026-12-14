@@ -47,6 +47,7 @@
     "onchain.base.gas_price_oracle": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract"],
     "onchain.base.fees": ["onchain.core"],
     "onchain.base.execution_review": ["onchain.core", "onchain.base.fees", "onchain.evm.contract", "onchain.evm.transaction"],
+    "onchain.base.execution_review.rpc": ["onchain.core", "onchain.base.execution_review", "onchain.base.gas_price_oracle", "onchain.base.gas_price_oracle.rpc", "onchain.evm.transaction.signing", "onchain.evm.transaction.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "onchain.core": [],
     "onchain.encoding.rlp": [],
     "onchain.encoding.abi": [
@@ -229,6 +230,8 @@
     "onchain_base_fees": ["onchain_core"],
     "onchain_base_fees_tests": ["onchain_base_fees", "onchain_core"],
     "onchain_base_execution_review": ["onchain_core", "onchain_base_fees", "onchain_contract", "onchain_transaction", "onchain_abi", "onchain_rlp"],
+    "onchain_base_execution_review_rpc": ["onchain_base_execution_review", "onchain_base_fees", "onchain_base_oracle", "onchain_base_oracle_rpc", "onchain_transaction_rpc", "onchain_transaction_signing", "onchain_transaction", "onchain_contract", "onchain_core", "onchain_crypto", "onchain_abi", "onchain_rlp", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
+    "onchain_base_execution_review_rpc_tests": ["onchain_base_execution_review_rpc", "onchain_base_execution_review", "onchain_base_fees", "onchain_base_oracle", "onchain_base_oracle_rpc", "onchain_transaction_rpc", "onchain_transaction_signing", "onchain_transaction", "onchain_contract", "onchain_core", "onchain_crypto", "onchain_abi", "onchain_rlp", "onchain_rpc_client", "onchain_rpc_codec", "onchain_json", "onchain_transport"],
     "onchain_base_execution_review_tests": ["onchain_base_execution_review", "onchain_defi", "onchain_core", "onchain_base_fees", "onchain_contract", "onchain_transaction", "onchain_abi", "onchain_rlp", "onchain_crypto", "onchain_abi_aggregate"],
     "onchain_core": [],
     "onchain_core_tests": [
@@ -567,6 +570,8 @@
     "onchain_base_fees": "onchain.base.fees",
     "onchain_base_fees_tests": "@base_fees_consumer",
     "onchain_base_execution_review": "onchain.base.execution_review",
+    "onchain_base_execution_review_rpc": "onchain.base.execution_review.rpc",
+    "onchain_base_execution_review_rpc_tests": "@base_execution_review_rpc_consumer",
     "onchain_base_execution_review_tests": "@base_execution_review_consumer",
     "onchain_core": "onchain.core",
     "onchain_core_tests": "@consumer",
@@ -673,6 +678,7 @@
     "@base_bridge_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.contract", "onchain.base.bridge"],
     "@base_oracle_consumer": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract", "onchain.base.gas_price_oracle"],
     "@base_fees_consumer": ["onchain.core", "onchain.base.fees"],
+    "@base_execution_review_rpc_consumer": ["onchain.core", "onchain.crypto", "onchain.base.execution_review", "onchain.base.execution_review.rpc", "onchain.base.gas_price_oracle", "onchain.base.gas_price_oracle.rpc", "onchain.evm.transaction", "onchain.evm.transaction.signing", "onchain.evm.transaction.rpc", "onchain.evm.contract", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "@base_execution_review_consumer": ["onchain.core", "onchain.base.execution_review", "onchain.base.fees", "onchain.evm.contract", "onchain.evm.transaction", "onchain.evm.contract.defi"],
     "@consumer": [
       "onchain.core"
@@ -861,6 +867,7 @@
     "onchain_user_operation": ["src/evm/user_operation.cpp"],
     "onchain_base_fees": ["src/base/fees.cpp"],
     "onchain_base_execution_review": ["src/base/execution_review.cpp"],
+    "onchain_base_execution_review_rpc": ["src/base/execution_review_rpc.cpp"],
     "onchain_core": [
       "src/core/core.cpp"
     ],
@@ -992,6 +999,8 @@
       "onchain_basenames_resolver_rpc_tests",
       "onchain_base_oracle_rpc",
       "onchain_base_oracle_rpc_tests",
+      "onchain_base_execution_review_rpc",
+      "onchain_base_execution_review_rpc_tests",
       "onchain_rpc_codec",
       "onchain_rpc_codec_tests",
       "onchain_rpc_client",

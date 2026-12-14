@@ -324,3 +324,11 @@ preimage identity, ERC20 gross effects and native fee/value budgets,
 and emits passive unsigned approval output. Defi remains independent
 of Base-specific fee policy. No duplicate encoding, fee arithmetic,
 simulation engine, signer or transport. See ADR-0220.
+
+
+BaseExecutionReviewRpc is an optional RPC-layer adapter over the
+existing economic review, TransactionRpc and BaseOracleRpc owners.
+It adds a serialized read-only account observation session and
+correlates the exact prepared transaction, block, fee call identities
+and caller-authenticated supplemental evidence. No new transport,
+fee arithmetic implementation, signer or submission path. ADR-0221.

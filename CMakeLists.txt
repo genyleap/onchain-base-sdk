@@ -942,6 +942,21 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         OnchainBaseSdk::Core OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec
         OnchainBaseSdk::Transport PRIVATE OnchainBaseSdk::Transaction OnchainBaseSdk::Rlp)
     target_compile_options(onchain_transaction_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
+    add_library(onchain_base_execution_review_rpc STATIC)
+    add_library(OnchainBaseSdk::BaseExecutionReviewRpc ALIAS onchain_base_execution_review_rpc)
+    target_compile_features(onchain_base_execution_review_rpc PUBLIC cxx_std_26)
+    set_target_properties(onchain_base_execution_review_rpc PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME BaseExecutionReviewRpc)
+    target_sources(onchain_base_execution_review_rpc
+        PUBLIC FILE_SET CXX_MODULES FILES src/base/execution_review_rpc.cppm
+        PRIVATE src/base/execution_review_rpc.cpp)
+    target_link_libraries(onchain_base_execution_review_rpc PUBLIC OnchainBaseSdk::BaseExecutionReview
+        OnchainBaseSdk::BaseOracle OnchainBaseSdk::BaseOracleRpc OnchainBaseSdk::TransactionRpc
+        OnchainBaseSdk::TransactionSigning OnchainBaseSdk::Core OnchainBaseSdk::RpcClient
+        OnchainBaseSdk::RpcCodec OnchainBaseSdk::Transport)
+    target_compile_options(onchain_base_execution_review_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 endif()
 
 option(ONCHAIN_ENABLE_EXPERIMENTAL_HTTPS "Build experimental polled HTTPS adapter" OFF)
@@ -1055,7 +1070,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_denim onchain_base_finality_rpc onchain_base_receipt_rpc onchain_bundler onchain_siwe_account_rpc onchain_verify_rpc onchain_earn_rpc onchain_stocks_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_execution_review_rpc onchain_base_denim onchain_base_finality_rpc onchain_base_receipt_rpc onchain_bundler onchain_siwe_account_rpc onchain_verify_rpc onchain_earn_rpc onchain_stocks_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -1254,6 +1269,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_basenames_resolver_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_base_oracle_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_base_oracle_rpc INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_base_execution_review_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_base_execution_review_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_events_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_events_rpc INTERFACE -fsanitize=address,undefined)
     endif()
@@ -2023,6 +2040,15 @@ if(BUILD_TESTING)
         foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation primary-session registrar-read registrar-confirmation registrar-primary-session native-primary-session native-registrar-primary-session)
             add_test(NAME identity.basenames.resolver.rpc.${case} COMMAND onchain_basenames_resolver_rpc_tests ${case})
         endforeach()
+
+        add_executable(onchain_base_execution_review_rpc_tests tests/base_execution_review_rpc_tests.cpp)
+        target_link_libraries(onchain_base_execution_review_rpc_tests PRIVATE OnchainBaseSdk::BaseExecutionReviewRpc)
+        set_target_properties(onchain_base_execution_review_rpc_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_base_execution_review_rpc_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_base_execution_review_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        add_test(NAME base.execution_review.rpc COMMAND onchain_base_execution_review_rpc_tests)
 
         add_executable(onchain_base_oracle_rpc_tests tests/base_oracle_rpc_tests.cpp)
         target_link_libraries(onchain_base_oracle_rpc_tests PRIVATE OnchainBaseSdk::BaseOracleRpc)

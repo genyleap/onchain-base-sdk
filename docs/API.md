@@ -899,3 +899,18 @@ the exact call and the underlying evidence independently. L1/operator
 budgets are not execution-time caps. Native refunds, NFT/debt/approval
 effects and arbitrary state changes are not modeled; no trace engine,
 RPC, signing or dispatch is introduced.
+
+### Base execution review RPC evidence (ADR-0221)
+
+With the existing RPC profile, link `OnchainBaseSdk::BaseExecutionReviewRpc`
+and import `onchain.base.execution_review.rpc`. AccountReadSession
+reads chain, block-hash-pinned balance/nonce and canonical header
+(timestamp/base fee). Combine its result with the existing
+TransactionRpc SimulationResult and BaseOracleRpc L1Fee(preimage)
+and OperatorFee(gas) results using `rpc::capture`. Supply explicit
+SupplementalEvidence (same immutable simulation capture, estimated gas
+and gross ERC20 effects). Capture correlates all identities and oracle
+calldata and derives the effective gas price at the observed block,
+then delegates to the existing economic review. Explicit approval is
+separate. Simulation output, estimate, effects and provider provenance
+still require independent qualification; no trace engine or dispatch.

@@ -1543,3 +1543,18 @@ simulation/effects, broader hook and delegated transfer profiles,
 other obligations, isolated reference execution and deployment/
 funding-domain qualification. E01–E04 gates unchanged. Policy lock
 unchanged; complete authority reread not established.
+
+## 2026-12-14 — E05 correlated execution review RPC evidence
+
+Execution Level: HIGH. Base f417cc8dbcf1492a43b77071c0ba57d34c52b20d.
+ADR-0221 adds optional BaseExecutionReviewRpc, canonical block-pinned
+account balance/nonce/header reads and exact simulation/oracle evidence
+correlation. Release 1/1, installed 1/1, lexical and observed architecture
+PASS. Initial installed configuration corrected with existing Boost.JSON
+prefix. All owned sessions exited. No new dependency, hosted CI, live
+financial dispatch or new sanitizer run. Gas estimates and gross token
+effects remain caller-authenticated. No live endpoint or complete policy
+audit established. Baseline 12/12, extensions 0/5 accepted. E05 remaining:
+independent gas/effect and contract qualification, other obligations,
+delegated transfers, broader hooks and isolated reference execution.
+E01–E04 gates unchanged. Disk ~1.5 GiB free.
