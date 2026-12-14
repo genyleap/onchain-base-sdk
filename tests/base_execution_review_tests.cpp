@@ -282,6 +282,180 @@ auto checkObligations(const review::Terms& terms, const review::Observation& obs
     return captured->approve(economicChange, evidence, 1001, review::Decision::Approve) ? 49 : 0;
 }
 
+auto checkProtocolObligations(const review::Terms& seed, const review::Observation& observation) -> int
+{
+    using review::LendingRiskState;
+    using review::LendingTransition;
+    using review::NftState;
+    using review::NftTransition;
+    using review::Obligation;
+    using review::ObligationError;
+    using review::PositionLiquidityTransition;
+    const auto owner = seed.sender;
+    const auto pool = seed.call.target;
+    const auto token = seed.assets.front().token;
+    const auto borrow = defi::aave_v3::borrowVariable(pool, token, number("100"), owner);
+    if (!borrow) {
+        return 50;
+    }
+    auto terms = seed;
+    terms.call = *borrow;
+    terms.assets = {{token, owner, {}, number("100")}};
+    auto observed = observation;
+    observed.preimage = prepare(terms).value();
+    observed.effects = {{token, owner, {}, number("100")}};
+    const LendingTransition lending{pool.address, owner, address(7), number("100000000"),
+        {number("1000"), number("100"), number("8000000000000000000")},
+        {number("1000"), number("200"), number("4000000000000000000")},
+        number("200"), number("1000"), number("1500000000000000000")};
+    std::vector<Obligation> intent{lending};
+    const review::ObligationEvidence evidence{observed.chainId, observed.blockHash,
+        observed.blockNumber, owner, observed.preimage, intent};
+    const auto captured = review::ObligationReview::capture(terms, observed, intent, evidence, 1000);
+    if (!captured || !captured->approve(observed, evidence, 1001, review::Decision::Approve)) {
+        return 51;
+    }
+    const auto rejected = [&](const std::vector<Obligation>& invalid, ObligationError reason) {
+        auto matching = evidence;
+        matching.transitions = invalid;
+        const auto result = review::ObligationReview::capture(terms, observed, invalid, matching, 1000);
+        return !result && result.error() == review::ObligationFailure{reason};
+    };
+    auto changed = lending;
+    changed.after.debtBase = number("201");
+    if (!rejected({changed}, ObligationError::RiskLimitExceeded)) {
+        return 52;
+    }
+    changed = lending;
+    changed.after.collateralBase = number("999");
+    if (!rejected({changed}, ObligationError::RiskLimitExceeded)) {
+        return 53;
+    }
+    changed = lending;
+    changed.after.healthFactorWad = number("1499999999999999999");
+    if (!rejected({changed}, ObligationError::RiskLimitExceeded)) {
+        return 54;
+    }
+    changed = lending;
+    changed.minimumHealthFactorWad = number("999999999999999999");
+    if (!rejected({changed}, ObligationError::InvalidIntent)) {
+        return 55;
+    }
+    changed = lending;
+    changed.baseCurrencyUnit = {};
+    if (!rejected({changed}, ObligationError::InvalidIntent)) {
+        return 56;
+    }
+    changed = lending;
+    changed.after.debtBase = {};
+    if (!rejected({changed}, ObligationError::InvalidIntent)) {
+        return 57;
+    }
+    core::UInt256::Bytes maximum{};
+    maximum.fill(0xff);
+    changed.after.healthFactorWad = core::UInt256{maximum};
+    const std::array repaid{Obligation{changed}};
+    const auto repay = defi::aave_v3::repayVariable(pool, token, number("100"), owner);
+    if (!repay) {
+        return 58;
+    }
+    auto repayTerms = terms;
+    repayTerms.call = *repay;
+    repayTerms.assets = {{token, owner, number("100"), {}}};
+    auto repayObserved = observed;
+    repayObserved.preimage = prepare(repayTerms).value();
+    repayObserved.effects = {{token, owner, number("100"), {}}};
+    const review::ObligationEvidence repayEvidence{repayObserved.chainId,
+        repayObserved.blockHash, repayObserved.blockNumber, owner, repayObserved.preimage, repaid};
+    const auto repayment = review::ObligationReview::capture(
+        repayTerms, repayObserved, repaid, repayEvidence, 1000);
+    if (!repayment ||
+        !repayment->approve(repayObserved, repayEvidence, 1001, review::Decision::Approve)) {
+        return 59;
+    }
+    changed = lending;
+    changed.priceOracle = address(8);
+    if (!rejected({lending, changed}, ObligationError::DuplicateIdentity)) {
+        return 60;
+    }
+    auto altered = evidence;
+    const std::array oracleChanged{Obligation{changed}};
+    altered.transitions = oracleChanged;
+    if (captured->approve(observed, altered, 1001, review::Decision::Approve)) {
+        return 61;
+    }
+    namespace v4 = defi::uniswap_v4;
+    const v4::PoolKey key{address(1), address(2), 3000, 60, address(0)};
+    const auto id = number("7");
+    const auto increase = v4::increaseLiquidity(pool, key, id, number("10"),
+        number("100"), number("200"), {1000, 1100});
+    if (!increase) {
+        return 62;
+    }
+    auto liquidityTerms = seed;
+    liquidityTerms.call = *increase;
+    liquidityTerms.assets = {{key.currency0, owner, number("100"), {}},
+        {key.currency1, owner, number("200"), {}}};
+    auto liquidityObserved = observation;
+    liquidityObserved.preimage = prepare(liquidityTerms).value();
+    liquidityObserved.effects = {{key.currency0, owner, number("90"), {}},
+        {key.currency1, owner, number("190"), {}}};
+    const NftTransition nft{pool.address, id, NftState{owner, {}}, NftState{owner, {}}};
+    const PositionLiquidityTransition position{pool.address, id, number("50"), number("60")};
+    const std::vector<Obligation> positionIntent{position, nft};
+    const review::ObligationEvidence positionEvidence{liquidityObserved.chainId,
+        liquidityObserved.blockHash, liquidityObserved.blockNumber, owner,
+        liquidityObserved.preimage, positionIntent};
+    const auto reviewed = review::ObligationReview::capture(
+        liquidityTerms, liquidityObserved, positionIntent, positionEvidence, 1000);
+    if (!reviewed ||
+        !reviewed->approve(liquidityObserved, positionEvidence, 1001, review::Decision::Approve)) {
+        return 63;
+    }
+    const auto positionRejected = [&](const std::vector<Obligation>& invalid, ObligationError reason) {
+        auto matching = positionEvidence;
+        matching.transitions = invalid;
+        const auto result = review::ObligationReview::capture(
+            liquidityTerms, liquidityObserved, invalid, matching, 1000);
+        return !result && result.error() == review::ObligationFailure{reason};
+    };
+    if (!positionRejected({position}, ObligationError::PositionMismatch)) {
+        return 64;
+    }
+    auto transferred = nft;
+    transferred.after->owner = address(8);
+    if (!positionRejected({position, transferred}, ObligationError::PositionMismatch)) {
+        return 65;
+    }
+    auto approvedNft = nft;
+    approvedNft.after->approved = address(8);
+    if (!positionRejected({position, approvedNft}, ObligationError::PositionMismatch)) {
+        return 66;
+    }
+    auto invalidLiquidity = position;
+    invalidLiquidity.before.reset();
+    if (!positionRejected({invalidLiquidity, nft}, ObligationError::PositionMismatch)) {
+        return 67;
+    }
+    invalidLiquidity = position;
+    core::UInt256::Bytes tooWide{};
+    tooWide[15] = 1;
+    invalidLiquidity.after = core::UInt256{tooWide};
+    if (!positionRejected({invalidLiquidity, nft}, ObligationError::InvalidIntent)) {
+        return 68;
+    }
+    if (!positionRejected({position, nft, position}, ObligationError::DuplicateIdentity)) {
+        return 69;
+    }
+    invalidLiquidity = position;
+    invalidLiquidity.after = number("61");
+    const std::array changedPosition{Obligation{invalidLiquidity}, Obligation{nft}};
+    auto positionChanged = positionEvidence;
+    positionChanged.transitions = changedPosition;
+    return reviewed->approve(liquidityObserved, positionChanged, 1001,
+        review::Decision::Approve) ? 70 : 0;
+}
+
 auto run() -> int
 {
     const contract::Target router{number("8453"), address(9)};
@@ -309,6 +483,9 @@ auto run() -> int
         return result;
     }
     if (const auto result = checkObligations(terms, observed); result != 0) {
+        return result;
+    }
+    if (const auto result = checkProtocolObligations(terms, observed); result != 0) {
         return result;
     }
     const auto captured = review::Review::capture(terms, observed, 1000);

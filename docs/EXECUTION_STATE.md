@@ -1586,3 +1586,17 @@ financial dispatch, new sanitizer run or full policy audit. Baseline
 position obligations, independently authenticated state/trace/gas
 observations, delegated transfers, broader hook profiles and isolated
 reference/deployment qualification. E01–E04 gates unchanged.
+
+## 2026-12-14 — E05 lending and position obligations
+
+Execution Level: HIGH. Base 4d4fc128e589a34261bdbdcded1f4ee9b35494ea.
+ADR-0224 extends ObligationReview with exact Aave risk bounds and
+NFT-correlated V3/V4 uint128 position liquidity transitions. Release
+2/2, installed 2/2, lexical and observed architecture PASS. Synthetic
+borrow/repay and V4 increase integration. All owned sessions exited.
+No new dependency, hosted CI, financial dispatch, sanitizer rerun or
+full policy audit. Caller-authenticated evidence only. Baseline 12/12,
+extensions 0/5 accepted. Remaining E05: Permit2 persistent-state
+obligations, independent state/trace/gas and oracle qualification,
+delegated transfers, broader hooks and isolated reference/deployment
+execution. E01–E04 gates unchanged. Disk ~1.5 GiB free.

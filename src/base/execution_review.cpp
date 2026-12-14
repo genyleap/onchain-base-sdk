@@ -310,6 +310,15 @@ auto sameObligationIdentity(const Obligation& a, const Obligation& b) noexcept -
         const auto* other = std::get_if<NftTransition>(&b);
         return other && nft->collection == other->collection && nft->tokenId == other->tokenId;
     }
+    if (const auto* lending = std::get_if<LendingTransition>(&a)) {
+        const auto* other = std::get_if<LendingTransition>(&b);
+        return other && lending->pool == other->pool && lending->owner == other->owner;
+    }
+    if (const auto* position = std::get_if<PositionLiquidityTransition>(&a)) {
+        const auto* other = std::get_if<PositionLiquidityTransition>(&b);
+        return other && position->collection == other->collection &&
+            position->tokenId == other->tokenId;
+    }
     const auto* operation = std::get_if<OperatorTransition>(&a);
     const auto* other = std::get_if<OperatorTransition>(&b);
     return operation && other && operation->collection == other->collection &&
@@ -320,6 +329,24 @@ auto validNftState(const std::optional<NftState>& state) noexcept -> bool
 {
     return !state || (state->owner != zeroAddress &&
         (!state->approved || (*state->approved != zeroAddress && *state->approved != state->owner)));
+}
+
+auto validLendingState(const LendingRiskState& state) noexcept -> bool
+{
+    core::UInt256::Bytes maximum{};
+    maximum.fill(0xff);
+    return (state.debtBase == core::UInt256{}) ==
+        (state.healthFactorWad == core::UInt256{maximum});
+}
+
+auto fitsLiquidity(const std::optional<core::UInt256>& value) noexcept -> bool
+{
+    if (!value) {
+        return true;
+    }
+    const auto bytes = value->bytes();
+    return std::ranges::all_of(std::span{bytes}.first<16>(),
+        [](std::uint8_t byte) { return byte == 0; });
 }
 
 auto checkObligation(const Obligation& obligation, const core::Address& sender)
@@ -350,6 +377,28 @@ auto checkObligation(const Obligation& obligation, const core::Address& sender)
         }
         return {};
     }
+    if (const auto* lending = std::get_if<LendingTransition>(&obligation)) {
+        constexpr std::uint64_t oneWad{1'000'000'000'000'000'000ULL};
+        if (lending->pool == zeroAddress || lending->owner != sender ||
+            lending->priceOracle == zeroAddress || lending->baseCurrencyUnit == core::UInt256{} ||
+            !atMost(number(oneWad), lending->minimumHealthFactorWad) ||
+            !validLendingState(lending->before) || !validLendingState(lending->after)) {
+            return std::unexpected{ObligationError::InvalidIntent};
+        }
+        if (!atMost(lending->after.debtBase, lending->maximumDebtBase) ||
+            !atMost(lending->minimumCollateralBase, lending->after.collateralBase) ||
+            !atMost(lending->minimumHealthFactorWad, lending->after.healthFactorWad)) {
+            return std::unexpected{ObligationError::RiskLimitExceeded};
+        }
+        return {};
+    }
+    if (const auto* position = std::get_if<PositionLiquidityTransition>(&obligation)) {
+        if (position->collection == zeroAddress || (!position->before && !position->after) ||
+            !fitsLiquidity(position->before) || !fitsLiquidity(position->after)) {
+            return std::unexpected{ObligationError::InvalidIntent};
+        }
+        return {};
+    }
     const auto* operation = std::get_if<OperatorTransition>(&obligation);
     if (!operation || operation->collection == zeroAddress || operation->owner != sender ||
         operation->operatorAddress == zeroAddress || operation->operatorAddress == sender) {
@@ -359,6 +408,22 @@ auto checkObligation(const Obligation& obligation, const core::Address& sender)
         return std::unexpected{ObligationError::ForbiddenAuthority};
     }
     return {};
+}
+
+auto checkPositionOwner(const PositionLiquidityTransition& position,
+    std::span<const Obligation> intent, const core::Address& sender) -> bool
+{
+    for (const auto& entry : intent) {
+        const auto* nft = std::get_if<NftTransition>(&entry);
+        if (!nft || nft->collection != position.collection || nft->tokenId != position.tokenId) {
+            continue;
+        }
+        return nft->before.has_value() == position.before.has_value() &&
+            nft->after.has_value() == position.after.has_value() &&
+            (!nft->before || nft->before->owner == sender) &&
+            (!nft->after || (nft->after->owner == sender && !nft->after->approved));
+    }
+    return false;
 }
 
 auto checkObligations(const Observation& observed, std::span<const Obligation> intent,
@@ -382,6 +447,10 @@ auto checkObligations(const Observation& observed, std::span<const Obligation> i
         const auto checked = checkObligation(intent[i], observed.sender);
         if (!checked) {
             return std::unexpected{checked.error()};
+        }
+        if (const auto* position = std::get_if<PositionLiquidityTransition>(&intent[i]);
+            position && !checkPositionOwner(*position, intent, observed.sender)) {
+            return std::unexpected{ObligationError::PositionMismatch};
         }
     }
     return {};

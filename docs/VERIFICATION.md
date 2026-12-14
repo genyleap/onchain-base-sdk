@@ -2446,3 +2446,36 @@ or complete routed authority audit. Exact observed final-state changes
 are not proof of complete traces, transient authority use or deployed
 contract semantics. Lending/position-liquidity/Permit2 persistent-state
 profiles and independent execution qualification remain open.
+
+## 2026-12-14 — E05 lending and position obligations (ADR-0224)
+
+Base 4d4fc128e589a34261bdbdcded1f4ee9b35494ea. Extend the existing
+ObligationReview variant with exact Aave account debt/collateral/health
+factor transitions and qualified NFT-correlated uint128 liquidity
+transitions. Synthetic borrow, repayment and V4 increase calldata
+integration; negative cases cover debt/collateral/health bounds,
+invalid base unit, debt-free sentinel, duplicate pool identity,
+changed oracle evidence, missing NFT evidence, transferred owner,
+final NFT approval, inconsistent existence, uint128 overflow and
+changed liquidity. No independent valuation or actual execution.
+- Release incremental build 15/15, CTest base.execution_review and
+  base.execution_review.rpc 2/2 (0.08s), session
+  45687834-9183-4348-9f33-916456aac2a5 exit 0.
+- Lexical and observed full-profile architecture and diff checks PASS.
+- Reinstalled full SDK; ordinary installed economic review and RPC
+  installed economic review each passed 1/1 (0.01s total per suite),
+  combined session 7c074f4e-e6d7-4d64-941b-9cb1f777c278 exit 0.
+  Existing consumer trees rebuilt against the extended variant.
+  Commands: cmake --build build/p11-current-linux-full --target
+  onchain_base_execution_review_tests onchain_base_execution_review_rpc_tests --parallel 1;
+  ctest --test-dir build/p11-current-linux-full -R '^base[.]execution_review([.]rpc)?$'
+  --output-on-failure --no-tests=error; cmake --install
+  build/p11-current-linux-full --prefix build/p11-current-linux-full-prefix;
+  rebuild onchain_base_execution_review_consumer and
+  base_execution_review_rpc_consumer in the existing consumer trees;
+  run installed.base.execution_review and installed.base.execution_review.rpc.
+No new dependency, hosted CI, financial dispatch, new sanitizer run,
+complete routed authority audit, independent oracle/trace verification,
+or deployed execution. V4 position increase fixture only; no separate
+V3 position mutation integration, mint/burn execution or full release
+gate. Public Obligation variant changed; consumers must rebuild.

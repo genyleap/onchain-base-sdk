@@ -942,3 +942,17 @@ mint/transfer must end with no token-specific approval. Caller attests
 complete isolated state evidence. The existing ERC20 asset-review
 requirements remain; no general debt/position-liquidity/Permit2
 obligation model, trace verification, signer or submission path.
+
+### Lending risk and position liquidity obligations (ADR-0224)
+
+`LendingTransition` captures exact Aave V3 account collateral, debt
+and health factor before/after, with explicit oracle/base-unit identity
+and final maximum debt, minimum collateral and health-factor limits.
+The floor is at least one WAD. The debt-free sentinel is validated.
+`PositionLiquidityTransition` captures optional uint128 liquidity
+before/after for a qualified V3/V4 NFT position. A matching
+`NftTransition` must identify the same token, existence and sender
+ownership, without final token-specific approval. Both alternatives
+use the existing immutable ObligationReview; callers must rebuild
+against the extended variant. No independent oracle, lending
+valuation, position identity or trace proof is provided.

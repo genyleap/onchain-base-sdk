@@ -227,8 +227,53 @@ struct OperatorTransition final {
     [[nodiscard]] auto operator==(const OperatorTransition&) const noexcept -> bool = default;
 };
 
-/** @brief Closed set of supported persistent authority/ownership changes. */
-using Obligation = std::variant<AllowanceTransition, NftTransition, OperatorTransition>;
+/** @brief Aave V3 account risk projection in one authenticated oracle base
+ * unit and WAD-scaled health factor. No independent price calculation.
+ */
+struct LendingRiskState final {
+    core::UInt256 collateralBase;
+    core::UInt256 debtBase;
+    core::UInt256 healthFactorWad;
+
+    [[nodiscard]] auto operator==(const LendingRiskState&) const noexcept -> bool = default;
+};
+
+/** @brief Exact Aave V3 account risk transition and explicit final bounds.
+ * @note The caller authenticates the pool, price oracle, base currency unit
+ * and same-execution account data. The health floor must be at least one WAD.
+ * A debt-free state uses the reference maximum uint256 health sentinel.
+ */
+struct LendingTransition final {
+    core::Address pool;
+    core::Address owner;
+    core::Address priceOracle;
+    core::UInt256 baseCurrencyUnit;
+    LendingRiskState before;
+    LendingRiskState after;
+    core::UInt256 maximumDebtBase;
+    core::UInt256 minimumCollateralBase;
+    core::UInt256 minimumHealthFactorWad;
+
+    [[nodiscard]] auto operator==(const LendingTransition&) const noexcept -> bool = default;
+};
+
+/** @brief Exact uint128 liquidity of a qualified V3/V4 position NFT.
+ * @note Absent liquidity means a nonexistent token, not zero liquidity.
+ * Requires a matching NFT transition with the sender as every existing
+ * owner, matching existence and no final token approval.
+ */
+struct PositionLiquidityTransition final {
+    core::Address collection;
+    core::UInt256 tokenId;
+    std::optional<core::UInt256> before;
+    std::optional<core::UInt256> after;
+
+    [[nodiscard]] auto operator==(const PositionLiquidityTransition&) const noexcept -> bool = default;
+};
+
+/** @brief Closed set of supported persistent authority, ownership and risk changes. */
+using Obligation = std::variant<AllowanceTransition, NftTransition, OperatorTransition,
+    LendingTransition, PositionLiquidityTransition>;
 
 /** @brief Local resource bound on ordered persistent-state transitions. */
 inline constexpr std::size_t maximumObligations{32};
@@ -251,7 +296,9 @@ enum class ObligationError {
     InvalidIntent,
     EvidenceMismatch,
     DuplicateIdentity,
-    ForbiddenAuthority
+    ForbiddenAuthority,
+    RiskLimitExceeded,
+    PositionMismatch
 };
 
 /** @brief Preserve economic and persistent-state validation failures. */
