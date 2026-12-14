@@ -17,6 +17,7 @@ module onchain.identity.verify.rpc;
 
 import onchain.core;
 import onchain.identity.verify;
+import onchain.evm.contract;
 import onchain.base.finality;
 import onchain.evm.events;
 import onchain.evm.events.rpc;
@@ -59,6 +60,16 @@ auto timestamp(const codec::Success& reply) -> std::expected<std::uint64_t, Erro
     return seconds;
 }
 
+bool consistent(const events::BlockHeader& older, const events::BlockHeader& newer) noexcept
+{
+    if (older.position.number == newer.position.number) {
+        return older == newer;
+    }
+    return older.position.number < newer.position.number &&
+           (newer.position.number - older.position.number != 1 ||
+            newer.parentHash == older.position.hash);
+}
+
 auto callParams(const RegistryRead& read) -> std::string
 {
     constexpr std::string_view digits{"0123456789abcdef"};
@@ -79,7 +90,7 @@ RegistryReadSession::RegistryReadSession(
     std::string body,
     RegistryPolicy policy,
     base::finality::Heads heads,
-    RegistryRead read,
+    std::optional<RegistryRead> read,
     transport::Options options) noexcept
     : m_client{client}, m_status{status}, m_body(std::move(body)), m_policy{policy}, m_heads{heads},
       m_read(std::move(read)), m_options(options)
@@ -101,6 +112,45 @@ auto RegistryReadSession::create(
     }
     return std::unique_ptr<RegistryReadSession>{new RegistryReadSession{
         client, status, std::string{body}, policy, heads, std::move(*read), options}};
+}
+
+auto RegistryReadSession::createCurrent(
+    client::Client& client,
+    std::uint16_t status,
+    std::string_view body,
+    const CurrentRegistryPolicy& policy,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>
+{
+    constexpr core::Address zero{core::Address::Bytes{}};
+    if (policy.registry.chainId != *core::UInt256::fromQuantity("0x14a34") ||
+        policy.registry.address == zero || policy.consumer == zero || policy.wallet == zero ||
+        policy.maximumBlockAgeSeconds == 0 || policy.maximumBlockAgeSeconds > 3600) {
+        return std::unexpected{RegistryFailure{RegistryError::InvalidPolicy}};
+    }
+    const auto checked = inspectOnchainResponse(status, body, policy.response);
+    if (!checked) {
+        return std::unexpected{RegistryFailure{checked.error()}};
+    }
+    // The placeholder is internal only; no read can use it until actual headers arrive.
+    const base::finality::BlockPosition unobserved{
+        policy.registry.chainId, 0, core::Hash256{core::Hash256::Bytes{}}};
+    const RegistryPolicy context{
+        policy.response,
+        policy.registry,
+        policy.consumer,
+        policy.wallet,
+        unobserved,
+        0,
+        policy.maximumBlockAgeSeconds};
+    return std::unique_ptr<RegistryReadSession>{new RegistryReadSession{
+        client,
+        status,
+        std::string{body},
+        context,
+        {unobserved, unobserved, unobserved},
+        std::nullopt,
+        options}};
 }
 
 auto RegistryReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
@@ -136,7 +186,7 @@ auto RegistryReadSession::advance(std::uint64_t nowUnixSeconds) -> Result
         m_phase = Phase::Failed;
         return std::unexpected{Failure{RegistryFailure{checked.error()}}};
     }
-    if (nowUnixSeconds - m_policy.blockUnixSeconds > m_policy.maximumBlockAgeSeconds) {
+    if (m_read && nowUnixSeconds - m_policy.blockUnixSeconds > m_policy.maximumBlockAgeSeconds) {
         m_phase = Phase::Failed;
         return std::unexpected{Failure{RegistryFailure{RegistryError::InvalidBlockTime}}};
     }
@@ -176,6 +226,10 @@ auto RegistryReadSession::advance(std::uint64_t nowUnixSeconds) -> Result
         if (*chain != m_policy.registry.chainId) {
             return std::unexpected{Failure{Error::ChainMismatch}};
         }
+        if (!m_read) {
+            return dispatch(
+                "eth_getBlockByNumber", R"(["finalized",false])", Phase::FinalizedPending);
+        }
         return dispatch("eth_getBlockByNumber", R"(["latest",false])", Phase::HeadPending);
     }
     if (previous == Phase::CallPending) {
@@ -189,7 +243,7 @@ auto RegistryReadSession::advance(std::uint64_t nowUnixSeconds) -> Result
         }
         const auto bytes = word->bytes();
         const auto confirmed =
-            confirmRegistryRead(m_status, m_body, m_policy, m_heads, {m_read, bytes});
+            confirmRegistryRead(m_status, m_body, m_policy, m_heads, {*m_read, bytes});
         if (!confirmed) {
             return std::unexpected{Failure{confirmed.error()}};
         }
@@ -200,23 +254,44 @@ auto RegistryReadSession::advance(std::uint64_t nowUnixSeconds) -> Result
     if (!header) {
         return std::unexpected{Failure{header.error()}};
     }
+    if (previous == Phase::FinalizedPending) {
+        m_finalized = *header;
+        return dispatch("eth_getBlockByNumber", R"(["safe",false])", Phase::SafePending);
+    }
+    if (previous == Phase::SafePending) {
+        m_safe = *header;
+        return dispatch("eth_getBlockByNumber", R"(["latest",false])", Phase::HeadPending);
+    }
     const auto time = timestamp(reply);
     if (!time) {
         return std::unexpected{Failure{time.error()}};
+    }
+    if (previous == Phase::HeadPending && !m_read) {
+        if (!consistent(*m_finalized, *m_safe) || !consistent(*m_safe, *header)) {
+            return std::unexpected{Failure{Error::InconsistentAncestry}};
+        }
+        m_heads = {header->position, m_safe->position, m_finalized->position};
+        m_policy.block = header->position;
+        m_policy.blockUnixSeconds = *time;
+        auto read = prepareRegistryRead(m_status, m_body, m_policy, m_heads);
+        if (!read) {
+            return std::unexpected{Failure{read.error()}};
+        }
+        m_read.emplace(std::move(*read));
     }
     if (header->position != m_policy.block || *time != m_policy.blockUnixSeconds) {
         return std::unexpected{Failure{Error::ChangedHead}};
     }
     if (previous == Phase::HeadPending) {
         m_header = *header;
-        return dispatch("eth_call", callParams(m_read), Phase::CallPending);
+        return dispatch("eth_call", callParams(*m_read), Phase::CallPending);
     }
     if (previous != Phase::RecheckPending || *header != *m_header) {
         return std::unexpected{Failure{Error::ChangedHead}};
     }
     const auto bytes = m_word->bytes();
     const auto confirmed =
-        confirmRegistryRead(m_status, m_body, m_policy, m_heads, {m_read, bytes});
+        confirmRegistryRead(m_status, m_body, m_policy, m_heads, {*m_read, bytes});
     if (!confirmed) {
         return std::unexpected{Failure{confirmed.error()}};
     }

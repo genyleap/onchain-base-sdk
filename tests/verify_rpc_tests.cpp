@@ -211,6 +211,139 @@ int reads()
                : 5;
 }
 
+auto currentPolicy() -> rpc::CurrentRegistryPolicy
+{
+    const auto selected = policy();
+    return {
+        selected.response,
+        selected.registry,
+        selected.consumer,
+        selected.wallet,
+        selected.maximumBlockAgeSeconds};
+}
+
+int currentReads()
+{
+    const auto call = expectedCallParams();
+    const std::array<std::string_view, 6> methods{
+        "eth_chainId",
+        "eth_getBlockByNumber",
+        "eth_getBlockByNumber",
+        "eth_getBlockByNumber",
+        "eth_call",
+        "eth_getBlockByNumber"};
+    const std::array<std::string_view, 6> params{
+        "[]",
+        R"(["finalized",false])",
+        R"(["safe",false])",
+        R"(["latest",false])",
+        call,
+        R"(["latest",false])"};
+    const std::array phases{
+        rpc::Phase::ChainPending,
+        rpc::Phase::FinalizedPending,
+        rpc::Phase::SafePending,
+        rpc::Phase::HeadPending,
+        rpc::Phase::CallPending,
+        rpc::Phase::RecheckPending};
+    for (int mode{}; mode < 9; ++mode) {
+        ScriptedTransport io;
+        client::Client endpoint{io};
+        auto original = body();
+        auto created = rpc::RegistryReadSession::createCurrent(
+            endpoint, 200, original, currentPolicy(), controls());
+        if (!created || !io.requests.empty()) {
+            return 30;
+        }
+        original.clear();
+        auto& session = **created;
+        const auto previous = replies();
+        std::array values{
+            previous[0],
+            header("0xa", 10, 9),
+            header("0xb", 11, 10),
+            previous[1],
+            previous[2],
+            previous[3]};
+        std::size_t last{5};
+        switch (mode) {
+        case 1:
+            values[2] = header("0xb", 11, 99);
+            last = 3;
+            break;
+        case 2:
+            values[1] = header("0xd", 13, 12);
+            last = 3;
+            break;
+        case 3:
+            values[3] = header("0xc", 12, 11, "0x3c8");
+            last = 3;
+            break;
+        case 4:
+            values[3] = header("0xc", 12, 11, "0x3e9");
+            last = 3;
+            break;
+        case 5:
+            values[5] = header("0xc", 99, 11, "0x3de");
+            break;
+        case 6:
+            values[4] = "\"" + hash(0).toHex() + "\"";
+            last = 4;
+            break;
+        case 7:
+            last = 3;
+            break;
+        case 8:
+            values[2] = "null";
+            last = 2;
+            break;
+        default:
+            break;
+        }
+        auto result = session.advance(1000);
+        for (std::size_t i{}; i <= last; ++i) {
+            const auto request = codec::encodeRequest({i + 1}, methods[i], params[i]);
+            if (!request || !pending(result) || session.phase() != phases[i] ||
+                !pending(session.advance(1000)) || io.requests.size() != i + 1 ||
+                io.requests.back() != *request || !io.finish(response(i + 1, values[i]))) {
+                return 31;
+            }
+            result = session.advance(mode == 7 && i == last ? 1600 : 1000);
+        }
+        if (mode == 0) {
+            if (!result || !*result || (**result).block != heads().unsafe ||
+                (**result).identityHash != hash(5) || session.phase() != rpc::Phase::Complete) {
+                return 32;
+            }
+        } else {
+            if (result || session.phase() != rpc::Phase::Failed ||
+                ((mode == 1 || mode == 2) && !fails(result, rpc::Error::InconsistentAncestry)) ||
+                ((mode == 3 || mode == 4) &&
+                 !fails(
+                     result, verify::RegistryFailure{verify::RegistryError::InvalidBlockTime})) ||
+                (mode == 5 && !fails(result, rpc::Error::ChangedHead)) ||
+                (mode == 6 &&
+                 !fails(result, verify::RegistryFailure{verify::RegistryError::Rejected}))) {
+                return 33;
+            }
+        }
+        if (io.pending || io.requests.size() != last + 1 ||
+            !fails(session.advance(1600), rpc::Error::InvalidState)) {
+            return 34;
+        }
+    }
+    ScriptedTransport io;
+    client::Client endpoint{io};
+    auto invalid = currentPolicy();
+    invalid.maximumBlockAgeSeconds = 0;
+    if (rpc::RegistryReadSession::createCurrent(endpoint, 200, body(), invalid, controls()) ||
+        rpc::RegistryReadSession::createCurrent(endpoint, 200, "{}", currentPolicy(), controls()) ||
+        !io.requests.empty()) {
+        return 35;
+    }
+    return 0;
+}
+
 int failures()
 {
     for (int mode{}; mode < 10; ++mode) {
@@ -364,6 +497,9 @@ int main(int argc, char** argv)
     }
     if (scenario == "failures") {
         return failures();
+    }
+    if (scenario == "current") {
+        return currentReads();
     }
     return scenario == "lifecycle" ? lifecycle() : 98;
 }

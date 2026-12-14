@@ -12,6 +12,7 @@ export module onchain.identity.verify.rpc;
 
 import onchain.core;
 import onchain.identity.verify;
+import onchain.evm.contract;
 import onchain.base.finality;
 import onchain.evm.events;
 import onchain.evm.events.rpc;
@@ -28,7 +29,8 @@ enum class Error {
     InvalidTimestamp,
     ChangedHead,
     InvalidResult,
-    ClockRollback
+    ClockRollback,
+    InconsistentAncestry
 };
 
 using Failure = std::variant<
@@ -45,12 +47,24 @@ enum class Phase {
     CallPending,
     RecheckPending,
     Complete,
-    Failed
+    Failed,
+    FinalizedPending,
+    SafePending
+};
+
+/** @brief Independently selected registry context, before acquiring provider heads. */
+struct CurrentRegistryPolicy final {
+    OnchainInspectionPolicy response;
+    evm::contract::Target registry;
+    core::Address consumer;
+    core::Address wallet;
+    std::uint64_t maximumBlockAgeSeconds;
 };
 
 /**
  * @brief Acquire a correlated registry observation at a caller-selected current head.
- * @note Four read-only requests, exact chain, latest header before and after
+ * @note Four read-only requests with create, six with createCurrent.
+ * Exact chain, latest header before and after
  * EIP-1898 eth_call, unchanged block timestamp and fresh caller time at completion.
  * Caller authenticates registry deployment, response association, clock, coherent
  * safe/finalized ancestry and RPC provider. No independent consensus proof.
@@ -67,6 +81,22 @@ public:
         std::string_view body,
         const RegistryPolicy& policy,
         const base::finality::Heads& heads,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>;
+
+    /**
+     * @brief Acquire finalized, safe and latest heads before the registry call.
+     * @note Validate independent context and response envelope before I/O;
+     * verify the complete ABI profile, block freshness and coherent head
+     * identities/adjacent parent links before sending the attestation.
+     * Non-adjacent ancestry and provider authenticity remain caller-owned.
+     * A changed latest header at the final recheck fails closed.
+     */
+    [[nodiscard]] static auto createCurrent(
+        onchain::rpc::client::Client& client,
+        std::uint16_t status,
+        std::string_view body,
+        const CurrentRegistryPolicy& policy,
         transport::Options options)
         -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>;
 
@@ -92,7 +122,7 @@ private:
         std::string body,
         RegistryPolicy policy,
         base::finality::Heads heads,
-        RegistryRead read,
+        std::optional<RegistryRead> read,
         transport::Options options) noexcept;
 
     [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
@@ -103,10 +133,12 @@ private:
     std::string m_body;
     RegistryPolicy m_policy;
     base::finality::Heads m_heads;
-    RegistryRead m_read;
+    std::optional<RegistryRead> m_read;
     transport::Options m_options;
     Phase m_phase{Phase::Ready};
     std::shared_ptr<Pending> m_pending{};
+    std::optional<evm::events::BlockHeader> m_finalized{};
+    std::optional<evm::events::BlockHeader> m_safe{};
     std::optional<evm::events::BlockHeader> m_header{};
     std::optional<core::Hash256> m_word{};
 };

@@ -1,0 +1,12 @@
+# ADR-0166: Current-head Verify registry acquisition
+
+- Date: 2026-12-14
+- Base: 828e5db
+- Engineering authority: efea260e0e1412bf476f5b90ec66551ec159e6af
+- Status: Implemented; four targeted server RPC scenarios and architecture checks passed. Independent registry execution remains open.
+
+Add CurrentRegistryPolicy and RegistryReadSession::createCurrent to the optional VerifyRpc component. The independently selected registry, wallet, consumer, response clock and bounds no longer require a caller-supplied block or head set. Preflight checks the bounded response envelope and independent context. Acquire chain, finalized, safe and latest headers sequentially; check ordering, equal-height identities, adjacent parent links and exact current-head freshness using existing Verify/finality validation before any attestation calldata is sent. Execute the candidate registry view at the exact canonical block hash and recheck the complete latest header and timestamp. At most six read-only requests, one absolute deadline and cancellation token, no retries or partial result. Canonical signature structure is checked before eth_call; an invalid signature may still cause the four initial chain/header reads. The caller owns the authoritative clock, authenticates provider and deployment, and establishes consumer policy and response association. Non-adjacent ancestry and safe/finalized observations are not independently proven or rechecked by this session.
+
+Preserve create with its existing four-request protocol. Both factories share the same call preparation, reply correlation and terminal state machine. The private experimental session layout changes; rebuild SDK and importers rather than assuming binary compatibility across revisions. No new module or external dependency; the explicit import of Contract reflects the new policy's target member. No signing, claims, credentials, automatic transaction dispatch or production mutation.
+
+Targeted scripted coverage includes exact six-read protocol, owned body, invalid independent policy/envelope, inconsistent head order and adjacent ancestry, stale/future timestamp, changed latest block, false reply, expiration before dispatch and malformed header. Existing four-request cases remain registered. Independent deployed ABI and service signature, actual EVM interoperability, non-Linux, sanitizer and release qualification remain separate gates. No hosted CI.

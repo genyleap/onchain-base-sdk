@@ -32,7 +32,7 @@
     "onchain.base.receipt.rpc": ["onchain.core", "onchain.rpc.codec"],
     "onchain.base.attribution.transaction": ["onchain.core", "onchain.base.attribution", "onchain.evm.transaction"],
     "onchain.base.attribution": ["onchain.core"],
-    "onchain.identity.verify.rpc": ["onchain.core","onchain.identity.verify","onchain.base.finality","onchain.evm.events","onchain.evm.events.rpc","onchain.rpc.client","onchain.rpc.codec","onchain.transport"],
+    "onchain.identity.verify.rpc": ["onchain.core","onchain.identity.verify","onchain.base.finality","onchain.evm.contract","onchain.evm.events","onchain.evm.events.rpc","onchain.rpc.client","onchain.rpc.codec","onchain.transport"],
     "onchain.identity.siwe.account.rpc": ["onchain.core", "onchain.identity.siwe.account", "onchain.base.finality", "onchain.evm.events", "onchain.evm.events.rpc", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "onchain.base.finality.rpc": ["onchain.core", "onchain.evm.events", "onchain.evm.events.rpc", "onchain.base.finality", "onchain.rpc.client", "onchain.rpc.codec", "onchain.transport"],
     "onchain.base.finality": ["onchain.core", "onchain.evm.events"],

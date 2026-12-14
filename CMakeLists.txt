@@ -723,7 +723,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_verify_rpc
         PUBLIC FILE_SET CXX_MODULES FILES src/identity/verify_rpc.cppm
         PRIVATE src/identity/verify_rpc.cpp)
-    target_link_libraries(onchain_verify_rpc PUBLIC OnchainBaseSdk::Verify
+    target_link_libraries(onchain_verify_rpc PUBLIC OnchainBaseSdk::Verify OnchainBaseSdk::Contract
         OnchainBaseSdk::Core OnchainBaseSdk::BaseFinality OnchainBaseSdk::Events
         OnchainBaseSdk::EventsRpc OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec
         OnchainBaseSdk::Transport)
@@ -1672,7 +1672,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_verify_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reads failures lifecycle)
+        foreach(case IN ITEMS reads failures lifecycle current)
             add_test(NAME identity.verify.rpc.${case} COMMAND onchain_verify_rpc_tests ${case})
         endforeach()
 
