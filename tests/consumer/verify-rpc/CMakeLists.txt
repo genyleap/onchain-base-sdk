@@ -36,3 +36,5 @@ if(ONCHAIN_RUN_LIVE_VERIFY_DEPLOYMENT)
     add_test(NAME installed.identity.verify.deployment.live COMMAND verify_deployment_live --live)
     set_tests_properties(installed.identity.verify.deployment.live PROPERTIES TIMEOUT 60 LABELS "live;read-only")
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../live-trust.cmake")

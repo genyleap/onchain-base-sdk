@@ -23,3 +23,5 @@ if(ONCHAIN_RUN_LIVE_STOCKS_SUPPLY)
     add_test(NAME installed.base.stocks.rpc.live COMMAND stocks_supply_live --live)
     set_tests_properties(installed.base.stocks.rpc.live PROPERTIES TIMEOUT 60 LABELS "live;read-only")
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../live-trust.cmake")

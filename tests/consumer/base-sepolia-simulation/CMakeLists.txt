@@ -23,3 +23,5 @@ if(ONCHAIN_RUN_LIVE_SEPOLIA_SIMULATION)
     add_test(NAME sepolia.simulation.live COMMAND base_sepolia_simulation --live)
     set_tests_properties(sepolia.simulation.live PROPERTIES TIMEOUT 65 LABELS "live;read-only")
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../live-trust.cmake")

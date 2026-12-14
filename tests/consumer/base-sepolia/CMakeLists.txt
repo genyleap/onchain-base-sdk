@@ -17,3 +17,5 @@ if(ONCHAIN_RUN_LIVE_SEPOLIA)
     add_test(NAME sepolia.live COMMAND base_sepolia_smoke --live)
     set_tests_properties(sepolia.live PROPERTIES TIMEOUT 45 LABELS "live;read-only")
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../live-trust.cmake")

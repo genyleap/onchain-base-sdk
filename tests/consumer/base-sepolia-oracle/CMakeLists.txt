@@ -18,3 +18,5 @@ if(ONCHAIN_RUN_LIVE_SEPOLIA)
     add_test(NAME installed.sepolia.oracle.live COMMAND base_sepolia_oracle_smoke --live)
     set_tests_properties(installed.sepolia.oracle.live PROPERTIES TIMEOUT 100 LABELS "live;read-only")
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../live-trust.cmake")

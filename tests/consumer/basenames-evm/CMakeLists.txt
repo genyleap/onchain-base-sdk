@@ -31,3 +31,5 @@ if(ONCHAIN_RUN_LIVE_BASENAMES)
     add_test(NAME installed.identity.basenames.live COMMAND basenames_live --live)
     set_tests_properties(installed.identity.basenames.live PROPERTIES TIMEOUT 75 LABELS "live;read-only")
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../live-trust.cmake")

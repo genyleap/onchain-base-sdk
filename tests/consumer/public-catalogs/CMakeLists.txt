@@ -35,3 +35,5 @@ if(ONCHAIN_RUN_LIVE_EARN_VAULT)
         public-catalog.earn-queue-comparison
         PROPERTIES TIMEOUT 60 LABELS "live;read-only")
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../live-trust.cmake")

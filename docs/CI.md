@@ -25,6 +25,17 @@ Do not run scripts/ci/setup-linux.sh or modify server system dependencies
 without separate authorization. No publishing, deployment, financial action,
 or credential handling is authorized by this policy.
 
+For opt-in public live consumer tests using a separately installed OpenSSL,
+set `-DONCHAIN_LIVE_CA_FILE=/path/to/approved-ca-bundle.pem` when configuring
+the standalone consumer. The shared live-trust.cmake helper applies
+`SSL_CERT_FILE` only to tests labeled live, preserving offline fixtures and
+the caller's environment. The file must exist; the setting is optional and
+does not replace peer or hostname verification. It overrides OpenSSL's
+default trust-file lookup, not the default trust-directory lookup and not
+an exclusive or pinned trust policy. Select the bundle independently.
+For production integration, the existing endpoint/origin caFile field
+supports explicit trust configuration without depending on CTest.
+
 ## Local validation
 
 ```sh
