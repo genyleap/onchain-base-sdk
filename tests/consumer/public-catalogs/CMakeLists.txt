@@ -13,7 +13,8 @@ enable_testing()
 if(ONCHAIN_RUN_LIVE_CATALOGS)
     foreach(service IN ITEMS earn stocks earn-detail stocks-protocol stocks-prospectuses stocks-actions
             stocks-nav stocks-supply stocks-metadata stocks-icon stocks-prospectus
-            stocks-page stocks-action-detail stocks-sequence stocks-action-sequence)
+            stocks-page stocks-action-detail stocks-sequence stocks-action-sequence
+            stocks-session stocks-action-session)
         add_test(NAME public-catalog.${service} COMMAND public_catalog_smoke ${service})
         set_tests_properties(public-catalog.${service} PROPERTIES TIMEOUT 45 LABELS "live;read-only")
     endforeach()

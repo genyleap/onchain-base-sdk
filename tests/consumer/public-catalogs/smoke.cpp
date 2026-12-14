@@ -438,6 +438,70 @@ int stocksSequence(bool actions)
         stocks::decodeCatalogSequence);
 }
 
+/** @brief Exercise the installed origin-bound session with a two-page acquisition budget. */
+int stocksSession(bool actions)
+{
+    auto client = transport::HttpsHttpTransport::createResolved({.hostname = "api.coinbase.com"});
+    if (!client) {
+        std::println(stderr, "Session adapter unavailable");
+        return 32;
+    }
+    const auto deadline = Clock::now() + std::chrono::seconds{30};
+    const transport::Options options{.deadline = deadline};
+    auto session = actions ? bound::actionSequence(**client, 1, std::nullopt, 2, options)
+                           : bound::catalogSequence(**client, 1, true, 2, options);
+    if (!session) {
+        std::println(stderr, "Session construction rejected category={}", session.error().index());
+        return 33;
+    }
+    while (Clock::now() < deadline) {
+        (*client)->poll();
+        if ((*session)->phase() == bridge::SequencePhase::Ready && !(*client)->idle()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+            continue;
+        }
+        auto result = (*session)->advance(Clock::now());
+        if (!result) {
+            std::println(stderr, "Session acquisition failed category={}", result.error().index());
+            return 34;
+        }
+        if (*result) {
+            const auto* catalog = std::get_if<stocks::CatalogSequence>(&**result);
+            const auto* history = std::get_if<stocks::CorporateActionSequence>(&**result);
+            const bool isExpected =
+                actions ? history && history->pageCount == 2 && history->actions.size() == 2 &&
+                              history->actions[0].id != history->actions[1].id
+                        : catalog && catalog->pageCount == 2 && catalog->tokens.size() == 2 &&
+                              catalog->tokens[0].contract != catalog->tokens[1].contract;
+            if (!isExpected || (*session)->phase() != bridge::SequencePhase::Complete) {
+                std::println(stderr, "Unexpected session result");
+                return 35;
+            }
+            while (!(*client)->idle() && Clock::now() < deadline) {
+                (*client)->poll();
+                std::this_thread::sleep_for(std::chrono::milliseconds{1});
+            }
+            if (!(*client)->idle()) {
+                (*client)->cancel();
+                return 36;
+            }
+            const auto terminal = (*session)->advance(Clock::now());
+            if (terminal || !std::holds_alternative<bridge::SequenceError>(terminal.error()) ||
+                std::get<bridge::SequenceError>(terminal.error()) !=
+                    bridge::SequenceError::InvalidState) {
+                std::println(stderr, "Completed session accepted another advance");
+                return 37;
+            }
+            std::println("Origin-bound Stocks session: two distinct records, two pages");
+            return 0;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+    (*client)->cancel();
+    std::println(stderr, "Session deadline expired");
+    return 38;
+}
+
 int stocksActionDetail()
 {
     const auto plan = stocks::ReadRequest::actions(1);
@@ -491,6 +555,9 @@ int main(int argc, char** argv)
     }
     if (service == "stocks-sequence" || service == "stocks-action-sequence") {
         return stocksSequence(service == "stocks-action-sequence");
+    }
+    if (service == "stocks-session" || service == "stocks-action-session") {
+        return stocksSession(service == "stocks-action-session");
     }
     if (service == "stocks-action-detail") {
         return stocksActionDetail();
