@@ -87,3 +87,19 @@ cmake -S tests/benchmark/installed-ensip15 -B build/installed-ensip15-benchmark 
 cmake --build build/installed-ensip15-benchmark --parallel 1
 ctest --test-dir build/installed-ensip15-benchmark -V --no-tests=error
 ```
+
+## 2026-12-14 — Native Journal, HTTPS and process-resource measurements
+
+At bbf6336, test-only standalone current-source Release IO benchmark
+(Journal/Keccak/HTTPS, Clang 23.1.6, OpenSSL 3.5.9, XFS): corrected initial
+CMake source-directory path, build 68/68; two CTests 1/1 PASS (7.74 and
+7.56 s), session aedb7340-6bac-4d2c-87da-44c03fc53734 exit 0.
+544 reservations and 544 exact identity loads, 68 exact verified TLS
+loopback exchanges; median reserve 15.245/15.283 ms, load 13.609/14.935 us,
+HTTPS 4 bytes 2.881/3.027 ms and 4096 bytes 2.944/3.747 ms; peak process RSS
+15364/15460 KiB. Full min/median/max, methodology and caveats in PERFORMANCE.md.
+No production code change, new dependency, external endpoint, hosted CI or
+production approval. Supplemental network/storage and process-resource
+baseline now exists; controlled measurements, independent security/provider
+trust, P08 service access and deferred P11 platform/license/release gates
+remain. Local disposition 11/12 (91.7%); original acceptance 9/12 (75%).

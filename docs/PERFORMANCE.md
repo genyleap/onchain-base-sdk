@@ -164,3 +164,68 @@ cmake -S tests/benchmark/installed-ensip15 -B build/installed-ensip15-benchmark 
 cmake --build build/installed-ensip15-benchmark --parallel 1
 ctest --test-dir build/installed-ensip15-benchmark -V --no-tests=error
 ```
+
+## Native Journal and loopback HTTPS I/O baseline (2026-12-14)
+
+At bbf6336, added a standalone test-only C++26 Release benchmark that builds
+the current Journal, Keccak and HTTPS SDK targets from source. Existing
+Clang 23.1.6, -O3 -DNDEBUG, Linux x86-64, XFS on /opt, explicit Boost 1.83.0
+/usr, ethash 1.1.0 local prefix, and OpenSSL 3.5.9 (/opt/openssl-3.5.9).
+The loaded libcrypto runtime reported OpenSSL 3.5.9; the configured SSL and
+Crypto library paths both point into that prefix. No independent binary
+provenance or exact dynamic SSL resolution is inferred. The initial
+configure failed because the standalone project pointed to tests/ rather
+than the repository root; corrected the add_subdirectory path. Fresh
+configure then passed, actual target build 68/68 and both CTests 1/1 PASS,
+session aedb7340-6bac-4d2c-87da-44c03fc53734 exit 0 (124.399 s).
+No production source, dependency, hosted CI or system-policy change.
+
+Journal uses 129-byte synthetic v1 recovery records, distinct nonces, the
+actual selected Keccak implementation, and an exclusive private temporary
+directory under the benchmark build directory. Each reserve must succeed
+through the native synchronization contract; every load must recover the
+exact identity. Record preparation and directory creation/cleanup are
+outside measured batches. Two warmups and 15 recorded batches of 16 reserve
+and 16 load operations each per run; 544 successful reservations and 544
+correlated loads across both runs. The load path is warm immediately after
+reserve; no power-loss guarantee or cold-storage claim. No transaction,
+wallet, signer or persistent application state is involved.
+
+HTTPS uses the existing private TLS fixture on 127.0.0.1 only, fresh connection
+and test certificate per exchange, verified hostname/peer trust, bounded
+deadline/reply size and exact synthetic request/response bytes. Timing includes
+client creation, submit, TLS handshake, polling/yield and completion; fixture
+certificate generation and teardown are excluded. Two discarded warmups and
+15 recorded exchanges per 4-byte or 4096-byte response per run, 68 verified
+exchanges across both runs. No external service or actual RPC operation.
+Process peak RSS from Linux getrusage includes both workloads, linked
+providers and fixture; it is not per-operation allocation measurement.
+
+| Workload | Run 1 min / median / max (ns/op) | Run 2 min / median / max (ns/op) |
+|---|---:|---:|
+| Native reserve | 11165819.9 / 15245097.1 / 32361198.6 | 12776153.5 / 15282634.0 / 28952911.5 |
+| Native load | 11809.2 / 13608.5 / 20162.6 | 12473.1 / 14935.2 / 21343.6 |
+| Loopback HTTPS 4 bytes | 2764998.0 / 2880828.0 / 3218347.0 | 2828195.0 / 3027065.0 / 15386820.0 |
+| Loopback HTTPS 4096 bytes | 2739951.0 / 2944228.0 / 3301215.0 | 2882122.0 / 3746557.0 / 9780402.0 |
+
+CTest wall times 7.74 s and 7.56 s. Peak process RSS 15364 and 15460 KiB.
+Single-runner background load, CPU frequency/affinity and filesystem cache
+not controlled; no fresh CPU-count confirmation because nproc was denied by
+the runner. The journal figures are batch averages; HTTPS min/median/max
+describe individual exchanges, not production latency percentiles. No
+controlled comparison, performance budget, optimization, race-freedom,
+allocation profile, physical durability, cross-platform or security
+qualification claim. Broader cold/concurrent and representative external
+network/storage/resource evidence remains a release gate.
+
+Reproduction on the authorized Linux server with the existing providers:
+
+```sh
+cmake -S tests/benchmark/io -B build/p10-io-benchmark -G Ninja \
+  -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 -DCMAKE_BUILD_TYPE=Release \
+  -DONCHAIN_HTTPS_BOOST_PREFIX=/usr \
+  -DONCHAIN_HTTPS_OPENSSL_PREFIX=/opt/openssl-3.5.9 \
+  -DONCHAIN_KECCAK_PREFIX="$PWD/build/ethash-v1.1.0-prefix"
+cmake --build build/p10-io-benchmark --target io_benchmark --parallel 1
+ctest --test-dir build/p10-io-benchmark -V --no-tests=error
+```
