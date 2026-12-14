@@ -1606,3 +1606,15 @@ P08 authorization and independent release prerequisites; reopen accepted
 development only for a concrete new finding or changed source/requirements.
 Documentation-only governance reconciliation (V0); no new build, dependency,
 release, deployment, financial action or hosted CI.
+
+
+## 2026-12-14 — P08 development acceptance reconciliation (V0)
+
+Owner explicitly approved the P08 development/production gate split at base
+4b701bce99dde61686e1c93e945fd6c1bb9c820e. The existing P08 exit review records
+native SIWE/Basenames/Earn/Stocks/Verify functional evidence and its exact
+limitations. Acceptance is based on that retained evidence, not a new test.
+P00–P11 development acceptance 12/12 (100%); independent production gates
+remain NOT VERIFIED. No SDK source/build/dependency changes; no redundant
+executable verification. See the canonical roadmap and P08 exit review for
+all unresolved production prerequisites.

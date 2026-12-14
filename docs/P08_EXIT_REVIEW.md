@@ -386,3 +386,25 @@ anchors must be supplied or approved with evidence; public RPC observations
 are not source-to-bytecode proofs. P08 remains 0/1; 8/12 overall. No change to
 acceptance criteria. No P09/P10/P11 work in this increment. Pending unrelated
 tests/architecture_negative.py edit remains untouched and unstaged.
+
+
+## 2026-12-14 — Owner-approved development exit; production gates retained
+
+At base 4b701bce99dde61686e1c93e945fd6c1bb9c820e, the owner explicitly approved
+applying the existing development/production split to P08. The preceding
+bounded functional implementation and observed local/installed/public-read
+evidence are accepted for development; the former independent acceptance
+requirement is retained in full as mandatory production qualification, not
+claimed passed. P08 is development accepted (1/1); overall P00–P11 12/12 (100%).
+The previous exit disposition above remains historical evidence.
+
+All limitations in the preceding exit matrix remain: actual authorized Verify
+backend response and consented resource-bearing wallet signature; independent
+current service/schema qualification; deployed address/ABI/source-to-bytecode
+trust; broader live Unicode resolver trust; nonempty Earn wallet/queue state,
+actual queue maturity and economic freshness; Stocks common-block/economic
+qualification; production application store/policy and applicable security and
+platform gates. Early-access Borrow and financial write semantics are not
+claimed qualified. No implicit financial actions are authorized. The mandatory
+release handoff is in [ROADMAP.md](ROADMAP.md#release-handoff-mandatory-all-below-remain-open).
+No new SDK code, test result, deployment, credential access or release approval.

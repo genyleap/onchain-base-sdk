@@ -38,6 +38,16 @@ authorization is inferred. Reopen affected development only for concrete new
 defects or changed source/requirements; no redundant verification to change
 a percentage.
 
+Owner decision (2026-12-14, P08): explicitly accept the bounded identity and
+financial API development package on its recorded functional evidence, and
+retain all independent current service access, schema, deployment provenance,
+economic and applicable production security/platform qualification requirements
+as mandatory P08/P10/P11 production gates. This supersedes the earlier P08
+open development disposition above; it does not waive or verify those gates.
+The canonical development register is now 12/12 (100%). No release approval,
+new executable verification, or authorization to access credentials, sign,
+transact, deploy or publish is inferred. Reopen only for concrete invalidation.
+
 Stage, commit and push each verified coherent stage to origin/main under the owner's explicit 2026-12-11 authorization. Verify the remote head and never force-push. Releases, deployments, system dependency installation and real-money transactions require separate authorization. Do not create parallel work or claim evidence not collected. If session/tool/time limits intervene, persist exact recovery point and continue only in a new authorized turn.
 
 Initial working directory on development host: /opt/genyleap/onchain-base-sdk (environment-local; do not put private endpoint credentials in source).
