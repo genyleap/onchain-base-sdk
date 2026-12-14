@@ -100,15 +100,15 @@ def race(executable, database, *, checked=False):
 def main():
     global MESSAGE, RECORD
     executable, scenario, *profile = sys.argv[1:]
-    checked = profile == ["checked"]
-    if profile and not checked:
-        if profile != ["verify"]:
-            raise ValueError("Unknown fixture profile")
+    checked = profile in (["checked"], ["verify-checked"])
+    if profile in (["verify"], ["verify-checked"]):
         MESSAGE += ("\nResources:\n- urn:verify:provider:x"
                     "\n- urn:verify:provider:x:verified:eq:true"
                     "\n- urn:verify:provider:x:followers:gte:100"
                     "\n- urn:verify:action:fixture_action")
         RECORD = RECORD[:7] + (MESSAGE,) + RECORD[8:]
+    elif profile and not checked:
+        raise ValueError("Unknown fixture profile")
     with tempfile.TemporaryDirectory(prefix="onchain-siwe-") as directory:
         database = pathlib.Path(directory) / "fixture.sqlite"
         initialize(database)

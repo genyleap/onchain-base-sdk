@@ -30,3 +30,10 @@ foreach(case IN ITEMS restart cross-wallet namespace concurrent before-commit af
             "$<TARGET_FILE:verify_token_sqlite_consumer>" "${case}")
     set_tests_properties(installed.identity.verify.token.sqlite.${case} PROPERTIES TIMEOUT 40)
 endforeach()
+
+foreach(case IN ITEMS restart concurrent before-commit after-commit lost-ack binding clock unavailable account-rejection)
+    add_test(NAME installed.identity.verify.challenge.sqlite.checked.${case}
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../siwe-challenge-sqlite/restart.py"
+            "$<TARGET_FILE:verify_challenge_sqlite_consumer>" "${case}" verify-checked)
+    set_tests_properties(installed.identity.verify.challenge.sqlite.checked.${case} PROPERTIES TIMEOUT 40)
+endforeach()

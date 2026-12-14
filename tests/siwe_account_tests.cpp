@@ -70,6 +70,46 @@ private:
     std::string_view m_message;
 };
 
+/** @brief Check atomic boundary request correlation without simulating persistence. */
+class SessionProbe final : public account::SessionStore {
+public:
+    SessionProbe(
+        const siwe::Policy& expected,
+        account::SessionIntent intent,
+        const account::Observation& observation,
+        std::string_view text = fixture)
+        : challengeProbe{expected, text}, m_expected{expected}, m_intent{intent},
+          m_observation{observation}
+    {
+    }
+
+    auto compareAndEstablish(const account::SessionCommitRequest& request) noexcept
+        -> challenge::Outcome override
+    {
+        const auto& record = request.record;
+        matched = record.relyingParty == expectedScope.relyingParty &&
+                  record.intent.id == m_intent.id &&
+                  record.intent.expiresAt == m_intent.expiresAt &&
+                  record.account.account == m_expected.account &&
+                  record.account.block == m_observation.block &&
+                  record.account.blockTime == m_observation.blockTime &&
+                  record.account.checkedAt == m_expected.now &&
+                  record.account.finality == finality::Status::Unsafe;
+        if (!matched) {
+            return challenge::Outcome::MissingOrMismatch;
+        }
+        return challengeProbe.compareAndConsume(request.challengeRequest);
+    }
+
+    StoreProbe challengeProbe;
+    bool matched{};
+
+private:
+    const siwe::Policy& m_expected;
+    account::SessionIntent m_intent;
+    account::Observation m_observation;
+};
+
 int run(std::string_view scenario)
 {
     const auto signature =
@@ -163,6 +203,114 @@ int run(std::string_view scenario)
                    ? 0
                    : 35;
     }
+    if (scenario == "session-establishment") {
+        const account::SessionIntent validIntent{hash(4), current.now + time::minutes{3}};
+        auto intent = validIntent;
+        auto scope = expectedScope;
+        SessionProbe store{current, validIntent, initial};
+        const auto establish = [&] {
+            return account::establishSession(
+                *verified, current, observation, heads, time::seconds{10}, scope, intent, store);
+        };
+        const auto rejected = [&](const auto& result, account::SessionFailure error) {
+            return !result && result.error() == error && store.challengeProbe.calls == 0;
+        };
+        intent.id = hash(0);
+        if (!rejected(establish(), account::SessionError::InvalidSessionId)) {
+            return 40;
+        }
+        intent.id = scope.session;
+        if (!rejected(establish(), account::SessionError::InvalidSessionId)) {
+            return 41;
+        }
+        intent = validIntent;
+        intent.expiresAt = current.now;
+        if (!rejected(establish(), account::SessionError::InvalidExpiration)) {
+            return 42;
+        }
+        intent.expiresAt = current.now + time::minutes{5};
+        if (!rejected(establish(), account::SessionError::InvalidExpiration)) {
+            return 43;
+        }
+        intent = validIntent;
+        observation.code = "0x01";
+        if (!rejected(establish(), account::Failure{Error::NonemptyOrInvalidCode})) {
+            return 44;
+        }
+        observation = initial;
+        scope.session = hash(0);
+        if (!rejected(establish(), challenge::Failure{challenge::Error::InvalidScope})) {
+            return 45;
+        }
+        scope = expectedScope;
+        const auto committed = establish();
+        if (!committed || committed->intent.id != validIntent.id ||
+            committed->intent.expiresAt != validIntent.expiresAt ||
+            committed->relyingParty != scope.relyingParty ||
+            committed->account.block != initial.block || !store.matched ||
+            !store.challengeProbe.matched || store.challengeProbe.calls != 1) {
+            return 46;
+        }
+        const std::array outcomes{
+            challenge::Outcome::AlreadyConsumed,
+            challenge::Outcome::MissingOrMismatch,
+            challenge::Outcome::Expired,
+            challenge::Outcome::Unavailable,
+            challenge::Outcome::Indeterminate,
+            static_cast<challenge::Outcome>(99)};
+        const std::array errors{
+            challenge::Error::AlreadyConsumed,
+            challenge::Error::MissingOrMismatch,
+            challenge::Error::Expired,
+            challenge::Error::Unavailable,
+            challenge::Error::Indeterminate,
+            challenge::Error::Indeterminate};
+        for (std::size_t i{}; i < outcomes.size(); ++i) {
+            store.challengeProbe.outcome = outcomes[i];
+            const auto failed = establish();
+            if (failed ||
+                failed.error() != account::SessionFailure{challenge::Failure{errors[i]}} ||
+                store.challengeProbe.calls != i + 2) {
+                return 47;
+            }
+        }
+        const std::array<std::string_view, 1> resources{"https://example.invalid/terms"};
+        siwe::ExtendedPolicy extended{
+            current, "Accept terms", "2024-02-29T00:00:30Z", "request-1", resources};
+        auto text = changed("\n\n\nURI", "\n\nAccept terms\n\nURI");
+        text += "\nNot Before: 2024-02-29T00:00:30Z\nRequest ID: request-1"
+                "\nResources:\n- https://example.invalid/terms";
+        const Keccak extendedKeccak{};
+        const Recovery extendedRecovery{};
+        const auto signedMessage = verification::VerifiedMessage::verifyExtended(
+            text, extended, *signature, extendedKeccak, extendedRecovery);
+        if (!signedMessage) {
+            return 48;
+        }
+        SessionProbe extendedStore{current, validIntent, initial, text};
+        const auto establishExtended = [&] {
+            return account::establishSessionExtended(
+                *signedMessage,
+                extended,
+                observation,
+                heads,
+                time::seconds{10},
+                scope,
+                validIntent,
+                extendedStore);
+        };
+        extended.requestId = "other";
+        const auto invalid = establishExtended();
+        if (invalid || extendedStore.challengeProbe.calls != 0) {
+            return 49;
+        }
+        extended.requestId = "request-1";
+        return establishExtended() && extendedStore.challengeProbe.calls == 1 &&
+                       extendedStore.challengeProbe.matched && extendedStore.matched
+                   ? 0
+                   : 50;
+    }
+
     if (scenario == "checked-consumption") {
         StoreProbe store{current};
         auto scope = expectedScope;

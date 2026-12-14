@@ -73,6 +73,77 @@ auto open(const char* path, sqlite3_int64 applicationId = 1329743187) -> Databas
     return db;
 }
 
+/** @brief Execute a fixture transaction with an optional additional atomic effect. */
+template <typename Effect>
+auto consumeTransaction(
+    const char* path,
+    std::string_view mode,
+    const challenge::Request& request,
+    Effect effect) noexcept -> Outcome
+{
+    bool commitAttempted{};
+    try {
+        const auto db = open(path);
+        execute(db.get(), "BEGIN IMMEDIATE");
+        const auto selected = prepare(db.get(), R"(
+                SELECT consumed FROM challenge
+                WHERE relying_party=?1 AND nonce=?2 AND session=?3
+                  AND account=?4 AND chain_id=?5 AND domain=?6 AND uri=?7
+                  AND message=?8 AND digest=?9 AND issued_at=?10 AND expires_at=?11
+            )");
+        bind(selected.get(), 1, request.scope.relyingParty.toHex());
+        bind(selected.get(), 2, request.nonce);
+        bind(selected.get(), 3, request.scope.session.toHex());
+        bind(selected.get(), 4, request.account.toHex());
+        bind(selected.get(), 5, request.chainId.toDecimal());
+        bind(selected.get(), 6, request.domain);
+        bind(selected.get(), 7, request.uri);
+        bind(selected.get(), 8, request.message);
+        bind(selected.get(), 9, request.digest.toHex());
+        bind(selected.get(), 10, request.issuedAt);
+        bind(selected.get(), 11, request.expiresAt);
+        const auto step = sqlite3_step(selected.get());
+        if (step == SQLITE_DONE) {
+            return Outcome::MissingOrMismatch;
+        }
+        require(step == SQLITE_ROW && sqlite3_column_type(selected.get(), 0) == SQLITE_INTEGER);
+        const auto consumed = sqlite3_column_int(selected.get(), 0);
+        require((consumed == 0 || consumed == 1) && sqlite3_step(selected.get()) == SQLITE_DONE);
+        // Independently controlled historical fixture clock, read in the
+        // transaction. No system or production clock is modified.
+        const auto now = policy().now + (mode == "expired"           ? time::seconds{240}
+                                         : mode == "clock-rollback"  ? time::seconds{-1}
+                                         : mode == "session-expired" ? time::seconds{180}
+                                                                     : time::seconds{0});
+        if (now < request.checkedAt || now < request.issuedAt || now >= request.expiresAt) {
+            return Outcome::Expired;
+        }
+        if (consumed == 1) {
+            return Outcome::AlreadyConsumed;
+        }
+        const auto update = prepare(
+            db.get(),
+            "UPDATE challenge SET consumed=1 WHERE relying_party=?1 AND nonce=?2 AND consumed=0");
+        bind(update.get(), 1, request.scope.relyingParty.toHex());
+        bind(update.get(), 2, request.nonce);
+        require(sqlite3_step(update.get()) == SQLITE_DONE && sqlite3_changes(db.get()) == 1);
+        if (const auto extra = effect(db.get(), now); extra != Outcome::Consumed) {
+            return extra;
+        }
+        if (mode == "before-commit") {
+            std::_Exit(71);
+        }
+        commitAttempted = true;
+        execute(db.get(), "COMMIT");
+        if (mode == "after-commit") {
+            std::_Exit(72);
+        }
+        return mode == "lost-ack" ? Outcome::Indeterminate : Outcome::Consumed;
+    } catch (...) {
+        return commitAttempted ? Outcome::Indeterminate : Outcome::Unavailable;
+    }
+}
+
 /** @brief Disposable fixture adapter; closing the connection rolls back an unfinished transaction. */
 class Store final : public challenge::Store {
 public:
@@ -82,64 +153,9 @@ public:
 
     auto compareAndConsume(const challenge::Request& request) noexcept -> Outcome override
     {
-        bool commitAttempted{};
-        try {
-            const auto db = open(m_path);
-            execute(db.get(), "BEGIN IMMEDIATE");
-            const auto selected = prepare(db.get(), R"(
-                SELECT consumed FROM challenge
-                WHERE relying_party=?1 AND nonce=?2 AND session=?3
-                  AND account=?4 AND chain_id=?5 AND domain=?6 AND uri=?7
-                  AND message=?8 AND digest=?9 AND issued_at=?10 AND expires_at=?11
-            )");
-            bind(selected.get(), 1, request.scope.relyingParty.toHex());
-            bind(selected.get(), 2, request.nonce);
-            bind(selected.get(), 3, request.scope.session.toHex());
-            bind(selected.get(), 4, request.account.toHex());
-            bind(selected.get(), 5, request.chainId.toDecimal());
-            bind(selected.get(), 6, request.domain);
-            bind(selected.get(), 7, request.uri);
-            bind(selected.get(), 8, request.message);
-            bind(selected.get(), 9, request.digest.toHex());
-            bind(selected.get(), 10, request.issuedAt);
-            bind(selected.get(), 11, request.expiresAt);
-            const auto step = sqlite3_step(selected.get());
-            if (step == SQLITE_DONE) {
-                return Outcome::MissingOrMismatch;
-            }
-            require(step == SQLITE_ROW && sqlite3_column_type(selected.get(), 0) == SQLITE_INTEGER);
-            const auto consumed = sqlite3_column_int(selected.get(), 0);
-            require(
-                (consumed == 0 || consumed == 1) && sqlite3_step(selected.get()) == SQLITE_DONE);
-            // Independently controlled historical fixture clock, read in the
-            // transaction. No system or production clock is modified.
-            const auto now = policy().now + (m_mode == "expired"          ? time::seconds{240}
-                                             : m_mode == "clock-rollback" ? time::seconds{-1}
-                                                                          : time::seconds{0});
-            if (now < request.checkedAt || now < request.issuedAt || now >= request.expiresAt) {
-                return Outcome::Expired;
-            }
-            if (consumed == 1) {
-                return Outcome::AlreadyConsumed;
-            }
-            const auto update = prepare(
-                db.get(),
-                "UPDATE challenge SET consumed=1 WHERE relying_party=?1 AND nonce=?2 AND consumed=0");
-            bind(update.get(), 1, request.scope.relyingParty.toHex());
-            bind(update.get(), 2, request.nonce);
-            require(sqlite3_step(update.get()) == SQLITE_DONE && sqlite3_changes(db.get()) == 1);
-            if (m_mode == "before-commit") {
-                std::_Exit(71);
-            }
-            commitAttempted = true;
-            execute(db.get(), "COMMIT");
-            if (m_mode == "after-commit") {
-                std::_Exit(72);
-            }
-            return m_mode == "lost-ack" ? Outcome::Indeterminate : Outcome::Consumed;
-        } catch (...) {
-            return commitAttempted ? Outcome::Indeterminate : Outcome::Unavailable;
-        }
+        return consumeTransaction(m_path, m_mode, request, [](sqlite3*, time::sys_seconds) {
+            return Outcome::Consumed;
+        });
     }
 
 private:

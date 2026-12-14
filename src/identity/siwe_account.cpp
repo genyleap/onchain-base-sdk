@@ -152,4 +152,106 @@ auto checkAndConsumeExtended(
     return *checked;
 }
 
+namespace {
+
+/** @brief Adapt the existing one-shot challenge boundary to a single atomic commit. */
+class SessionCommitAdapter final : public challenge::Store {
+public:
+    SessionCommitAdapter(SessionStore& store, const EstablishedSession& record) noexcept
+        : m_store{store}, m_record{record}
+    {
+    }
+
+    auto compareAndConsume(const challenge::Request& request) noexcept
+        -> challenge::Outcome override
+    {
+        return m_store.compareAndEstablish({request, m_record});
+    }
+
+private:
+    SessionStore& m_store;
+    const EstablishedSession& m_record;
+};
+
+template <typename Check, typename Consume>
+auto establishImpl(
+    const verification::VerifiedMessage& verified,
+    const siwe::Policy& current,
+    const challenge::Scope& scope,
+    const SessionIntent& intent,
+    SessionStore& store,
+    Check checkEvidence,
+    Consume consume) -> std::expected<EstablishedSession, SessionFailure>
+{
+    constexpr core::Hash256 zero{core::Hash256::Bytes{}};
+    if (intent.id == zero || intent.id == scope.session) {
+        return std::unexpected{SessionFailure{SessionError::InvalidSessionId}};
+    }
+    const auto checked = checkEvidence();
+    if (!checked) {
+        return std::unexpected{SessionFailure{checked.error()}};
+    }
+    const auto message = verified.message();
+    if (intent.expiresAt <= current.now || intent.expiresAt > message.expiresAt) {
+        return std::unexpected{SessionFailure{SessionError::InvalidExpiration}};
+    }
+    const EstablishedSession record{scope.relyingParty, intent, *checked};
+    SessionCommitAdapter adapter{store, record};
+    const auto consumed = consume(adapter);
+    if (!consumed) {
+        return std::unexpected{SessionFailure{consumed.error()}};
+    }
+    return record;
+}
+
+}
+
+auto establishSession(
+    const verification::VerifiedMessage& verified,
+    const siwe::Policy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const challenge::Scope& scope,
+    const SessionIntent& intent,
+    SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>
+{
+    return establishImpl(
+        verified,
+        current,
+        scope,
+        intent,
+        store,
+        [&] {
+            return check(verified, current, observation, heads, maximumAge);
+        },
+        [&](challenge::Store& adapter) {
+            return challenge::consume(verified, current, scope, adapter);
+        });
+}
+
+auto establishSessionExtended(
+    const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const challenge::Scope& scope,
+    const SessionIntent& intent,
+    SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>
+{
+    return establishImpl(
+        verified,
+        current.identity,
+        scope,
+        intent,
+        store,
+        [&] {
+            return checkExtended(verified, current, observation, heads, maximumAge);
+        },
+        [&](challenge::Store& adapter) {
+            return challenge::consumeExtended(verified, current, scope, adapter);
+        });
+}
+
 }

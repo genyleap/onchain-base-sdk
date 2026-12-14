@@ -124,4 +124,84 @@ using CheckedConsumptionFailure = std::variant<Failure, challenge::Failure>;
     const challenge::Scope& scope,
     challenge::Store& store) -> std::expected<Result, CheckedConsumptionFailure>;
 
+/** @brief Independently allocated application record ID and explicit expiration.
+ * @note The ID is a record identifier, never a bearer credential. It must be
+ * nonzero and distinct from the authenticated pre-login challenge session ID.
+ * The expiration must be after check time and no later than signed expiration.
+ */
+struct SessionIntent final {
+    core::Hash256 id;
+    std::chrono::sys_seconds expiresAt;
+};
+
+/** @brief Passive owning record of one confirmed atomic commit.
+ * @note Evidence is historical and does not authorize subsequent requests.
+ */
+struct EstablishedSession final {
+    core::Hash256 relyingParty;
+    SessionIntent intent;
+    Result account;
+};
+
+/** @brief Synchronous borrowed commit request; no reference may be retained. */
+struct SessionCommitRequest final {
+    const challenge::Request& challengeRequest;
+    const EstablishedSession& record;
+};
+
+/**
+ * @brief Application-owned atomic challenge consumption and session record store.
+ * @note In ONE durable transaction, enforce the complete challenge::Store
+ * contract and uniqueness of (relying party, new session ID), check the
+ * authoritative clock before both expirations, and create exactly the supplied
+ * session record while consuming the challenge. A session ID collision is
+ * MissingOrMismatch. Consumed means both effects committed; never report it
+ * for either effect alone. All other outcomes follow challenge::Store.
+ * The application owns session authentication, revocation and policy; this
+ * interface does not mint credentials, authorize requests or extend validity.
+ */
+class SessionStore {
+public:
+    virtual ~SessionStore() = default;
+
+    [[nodiscard]] virtual auto compareAndEstablish(const SessionCommitRequest& request) noexcept
+        -> challenge::Outcome = 0;
+};
+
+enum class SessionError {
+    InvalidSessionId,
+    InvalidExpiration
+};
+
+using SessionFailure = std::variant<SessionError, Failure, challenge::Failure>;
+
+/**
+ * @brief Revalidate SIWE and account evidence, then atomically consume and
+ * establish an application session record through the explicit store.
+ * @note No store call on invalid inputs. No retry, separate persistence
+ * operation, credential issuance or RPC. Success is a confirmed commit
+ * receipt only. Caller authenticates the independent scope, clock, evidence,
+ * store and fresh session ID and maintains immutable borrowed inputs.
+ */
+[[nodiscard]] auto establishSession(
+    const verification::VerifiedMessage& verified,
+    const siwe::Policy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const challenge::Scope& scope,
+    const SessionIntent& intent,
+    SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>;
+
+/** @brief Same atomic commit with exact extended SIWE policy revalidation. */
+[[nodiscard]] auto establishSessionExtended(
+    const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current,
+    const Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const challenge::Scope& scope,
+    const SessionIntent& intent,
+    SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>;
+
 }

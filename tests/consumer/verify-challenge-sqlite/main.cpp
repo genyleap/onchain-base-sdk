@@ -12,12 +12,15 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 import onchain.core;
 import onchain.crypto;
 import onchain.identity.siwe;
 import onchain.identity.siwe.challenge;
+import onchain.identity.siwe.account;
+import onchain.base.finality;
 import onchain.identity.verify;
 
 namespace {
@@ -31,6 +34,10 @@ namespace siwe = onchain::identity::siwe;
 namespace challenge = siwe::challenge;
 
 namespace verify = onchain::identity::verify;
+
+namespace account = siwe::account;
+
+namespace finality = onchain::base::finality;
 
 namespace time = std::chrono;
 
@@ -49,6 +56,10 @@ constexpr std::array traits{
 
 int run(const char* path, std::string_view mode)
 {
+    const bool checked = mode.starts_with("checked-");
+    if (checked) {
+        mode.remove_prefix(std::string_view{"checked-"}.size());
+    }
     if (mode == "race" && std::getchar() != 'g') {
         return 90;
     }
@@ -73,28 +84,66 @@ int run(const char* path, std::string_view mode)
         scope.relyingParty = hash(3);
     }
     Store store{path, mode};
-    const auto result = verify::PreparedRequest::prepare(*verified, current, scope, store);
-    if (result) {
-        return result->body().empty() ? 97 : 0;
+    const auto exitFailure = [](const verify::ConsumptionFailure& failure) {
+        const auto* error = std::get_if<challenge::Error>(&failure);
+        if (!error) {
+            return 93;
+        }
+        switch (*error) {
+        case challenge::Error::AlreadyConsumed:
+            return 10;
+        case challenge::Error::MissingOrMismatch:
+            return 11;
+        case challenge::Error::Expired:
+            return 12;
+        case challenge::Error::Unavailable:
+            return 13;
+        case challenge::Error::Indeterminate:
+            return 14;
+        case challenge::Error::InvalidScope:
+            return 94;
+        }
+        return 95;
+    };
+    if (!checked) {
+        const auto result = verify::PreparedRequest::prepare(*verified, current, scope, store);
+        return result ? (result->body().empty() ? 97 : 0) : exitFailure(result.error());
     }
-    if (!std::holds_alternative<challenge::Error>(result.error())) {
-        return 93;
+    const finality::Heads heads{
+        {current.identity.chainId, 42, hash(1)},
+        {current.identity.chainId, 40, hash(2)},
+        {current.identity.chainId, 38, hash(3)}};
+    account::Observation observation{
+        current.identity.account, heads.unsafe, current.identity.now - time::seconds{10}, "0x"};
+    if (mode == "nonempty-code") {
+        observation.code = "0x01";
+    } else if (mode == "stale-account") {
+        observation.blockTime -= time::seconds{1};
+    } else if (mode == "wrong-head") {
+        observation.block = heads.safe;
     }
-    switch (std::get<challenge::Error>(result.error())) {
-    case challenge::Error::AlreadyConsumed:
-        return 10;
-    case challenge::Error::MissingOrMismatch:
-        return 11;
-    case challenge::Error::Expired:
-        return 12;
-    case challenge::Error::Unavailable:
-        return 13;
-    case challenge::Error::Indeterminate:
-        return 14;
-    case challenge::Error::InvalidScope:
-        return 94;
+    const auto prepared = verify::prepareCheckedRequest(
+        *verified, current, observation, heads, time::seconds{10}, scope, store);
+    if (prepared) {
+        return !prepared->request.body().empty() &&
+                       prepared->account.account == current.identity.account &&
+                       prepared->account.block == heads.unsafe &&
+                       prepared->account.blockTime == observation.blockTime &&
+                       prepared->account.checkedAt == current.identity.now &&
+                       prepared->account.finality == finality::Status::Unsafe
+                   ? 0
+                   : 98;
     }
-    return 95;
+    if (const auto* failure = std::get_if<verify::ConsumptionFailure>(&prepared.error())) {
+        return exitFailure(*failure);
+    }
+    const auto& failure = std::get<account::Failure>(prepared.error());
+    const auto* error = std::get_if<account::Error>(&failure);
+    return error && ((mode == "nonempty-code" && *error == account::Error::NonemptyOrInvalidCode) ||
+                     (mode == "stale-account" && *error == account::Error::StaleObservation) ||
+                     (mode == "wrong-head" && *error == account::Error::NotCurrentHead))
+               ? 15
+               : 97;
 }
 
 }
