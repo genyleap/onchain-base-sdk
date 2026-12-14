@@ -1806,3 +1806,41 @@ oversized proof, invalid submitter and route. No proof membership inferred.
   formatting or other platform verification. No hosted CI or financial action.
   Engineering authority lock unchanged; no adoption of newer upstream
   checkout or new complete policy audit claimed. E03 acceptance remains open.
+
+
+## 2026-12-14 — E04 Denim canonical sub-second observations (ADR-0204)
+
+Base d8ea75fb961f2e059613db8f09df38aa18331a52. Official Denim migration
+and 200ms block specifications observed 2026-12-14, references in ADR-0204.
+E04 retains its functional goal and phase ID; retired Flashblocks streams
+are superseded. Add optional BaseDenim using existing RPC/event owners.
+Tests cover strict optional uint64 timestampMs, canonical quantities,
+seconds/lattice consistency, missing/invalid metadata, exact adjacency,
+fork/gap/duplicate/rewind composition and standard RPC wire plans.
+
+- Clang full-profile Release affected build 17/17 and targeted CTest 3/3
+  (0.15 s), session e22a390a-07ed-4876-9361-0e4622f8ddef exit 0.
+- Installed full prefix, RPC consumer build 22/22 and CTest 3/3 (0.03 s),
+  session 25b11731-ddb6-46dd-ac27-2a3a6de59d6a exit 0.
+- Clang RPC Debug ASan/UBSan affected build completed 37/37 and targeted
+  CTest 3/3 (0.10 s), session db6c4cdc-f621-4655-9738-4bda9d9d879f
+  exit 0; detect_leaks=0, halt_on_error=1. First attempt to start this
+  session was rejected by the two-session capacity limit; started after
+  the installed consumer completed.
+- Lexical and observed full-profile architecture checks PASS; diff check
+  PASS. No new external dependency, hosted CI, transaction or deployment.
+- Read-only direct public RPC probe https://sepolia.base.org: eth_chainId
+  returned 0x14a34; eth_getHeaderByNumber rejected with -32611 request
+  filter; eth_getBlockByNumber latest and eth_getBlockByHash parent
+  returned adjacent heights 0x4468264 and 0x4468263. Child hash
+  0x6057fbcda380c87ae78742a9d8ae792bb38d6372c08e1ed9ef379e2e283dfb43,
+  parent hash 0x11f5270e4fc17301b8fbc10783d2f61d4118c6c6735810a455e299517fc41e71.
+  Both whole seconds 0x6b20216d; timestampMs child 0x1a275829420,
+  parent 0x1a275829358, difference 200ms. Raw provider observations via
+  curl, not an SDK network execution or independent consensus proof.
+
+No sustained live subscription, transaction/log millisecond projection,
+independent finality proof, automated formatting, leak-enabled run,
+non-Linux test, full rebuild or production qualification. E03 unchanged
+this increment; E04 acceptance remains open. Policy lock unchanged,
+no new full authority audit claimed. Disk 98% used, approximately 2 GiB free.

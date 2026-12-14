@@ -1203,3 +1203,22 @@ trie/state proof verification, cross-chain lifecycle/recovery, isolated
 execution and deployment qualification. E01/E02 independent gates remain;
 E04/E05 independently eligible. Disk 98% used (2.1 GiB free); reuse existing
 trees. Policy lock unchanged, no newer authority adoption or full audit.
+
+
+## 2026-12-14 — E04 Denim migration and canonical observations
+
+Execution Level: HIGH. Base d8ea75fb961f2e059613db8f09df38aa18331a52.
+Official Denim activation retired Flashblocks; E04 functional goal retained
+under canonical 200ms data. ADR-0204 adds optional BaseDenim header
+timestamp and adjacency contracts and standard RPC plans. Release 3/3,
+installed RPC consumer 3/3, ASan/UBSan 3/3 (leaks disabled), actual/lexical
+architecture PASS. Direct read-only Sepolia probe observed 200ms adjacent
+blocks; filtered header method rejected, standard block reads succeeded.
+Not SDK end-to-end live evidence. All owned build sessions exit 0.
+Original baseline 12/12; extension 0/5 accepted, E01–E04 in progress.
+E03 independent proof/state verification and lifecycle correlation deferred
+this increment; no change to its earlier acceptance. Next E04: mined
+transaction/log timestamp projection and sustained canonical stream/recovery
+integration. E05 independently eligible. No new dependency or hosted CI.
+Disk 98% used, approximately 2 GiB free. No active test session from this
+increment. Policy lock unchanged.

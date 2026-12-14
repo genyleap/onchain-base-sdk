@@ -835,6 +835,19 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
         OnchainBaseSdk::Transport)
     target_compile_options(onchain_siwe_account_rpc PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+    add_library(onchain_base_denim STATIC)
+    add_library(OnchainBaseSdk::BaseDenim ALIAS onchain_base_denim)
+    target_compile_features(onchain_base_denim PUBLIC cxx_std_26)
+    set_target_properties(onchain_base_denim PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME BaseDenim)
+    target_sources(onchain_base_denim
+        PUBLIC FILE_SET CXX_MODULES FILES src/base/denim.cppm
+        PRIVATE src/base/denim.cpp)
+    target_link_libraries(onchain_base_denim PUBLIC OnchainBaseSdk::Core
+        OnchainBaseSdk::Events OnchainBaseSdk::EventsRpc OnchainBaseSdk::RpcCodec)
+    target_compile_options(onchain_base_denim PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
     add_library(onchain_base_finality_rpc STATIC)
     add_library(OnchainBaseSdk::BaseFinalityRpc ALIAS onchain_base_finality_rpc)
     target_compile_features(onchain_base_finality_rpc PUBLIC cxx_std_26)
@@ -1016,7 +1029,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc onchain_bundler onchain_siwe_account_rpc onchain_verify_rpc onchain_earn_rpc onchain_stocks_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_denim onchain_base_finality_rpc onchain_base_receipt_rpc onchain_bundler onchain_siwe_account_rpc onchain_verify_rpc onchain_earn_rpc onchain_stocks_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -1203,6 +1216,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_verify_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_siwe_account_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_siwe_account_rpc INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_base_denim PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_base_denim INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_base_finality_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_base_finality_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_basenames_resolver_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1915,6 +1930,17 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS reads failures lifecycle)
             add_test(NAME identity.siwe.account.rpc.${case} COMMAND onchain_siwe_account_rpc_tests ${case})
+        endforeach()
+
+        add_executable(onchain_base_denim_tests tests/base_denim_tests.cpp)
+        target_link_libraries(onchain_base_denim_tests PRIVATE OnchainBaseSdk::BaseDenim)
+        set_target_properties(onchain_base_denim_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_base_denim_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_base_denim_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS timestamps continuity requests)
+            add_test(NAME base.denim.${case} COMMAND onchain_base_denim_tests ${case})
         endforeach()
 
         add_executable(onchain_base_finality_rpc_tests tests/base_finality_rpc_tests.cpp)

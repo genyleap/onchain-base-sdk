@@ -281,3 +281,11 @@ implementation dependency for Portal2 v1.8 nested proof/finalization calls.
 Version-zero output-root and withdrawal commitments correlate to explicit
 caller observations. Trie verification and deployment/canonicality authority
 remain external; proof nodes are bounded opaque inputs, not trusted facts.
+
+
+E04 BaseDenim imports Core, Events, EventsRpc and RpcCodec under the
+existing RPC profile. It projects optional millisecond timestamps and
+validates adjacent 200ms canonical block observations; existing cursor,
+subscription and finality owners retain their responsibilities. The
+retired Flashblocks wire protocol is superseded rather than duplicated.
+See ADR-0204.

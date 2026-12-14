@@ -579,3 +579,22 @@ readiness at a current block, and explicitly authorizes execution.
 No trie proof generation/verification, automatic finalization, dispatch,
 timing estimate or target-execution guarantee. A successful readiness read
 is only a portal observation at the selected block.
+
+
+### Denim sub-second canonical block observations (E04)
+
+Request `BaseDenim` under the existing optional RPC profile, import
+`onchain.base.denim`, link `OnchainBaseSdk::BaseDenim`.
+`subscribeHeads()`, `latestBlock()` and `blockByHash(hash)` return
+passive standard RPC plans. `decodeHeader(chain, result)` accepts Base
+mainnet/Sepolia mined headers, preserves exact whole-second timestamps
+and optional `timestampMs` as uint64, and rejects contradictory or
+malformed millisecond values. No milliseconds inferred from height or
+whole seconds. `validateAdjacent(parent, child)` checks exact next
+height, parent hash and 200ms progression for two post-Denim observations
+with millisecond metadata. Use existing BlockCursor for duplicate,
+gap, fork and rewind handling and existing finality modules for
+provider-attested head classification. No implicit dispatch, stream
+reconnection, consensus proof or finality inference. Flashblocks-specific
+RPC streams are retired by Base; E04 tracks their replacement instead.
+See ADR-0204.
