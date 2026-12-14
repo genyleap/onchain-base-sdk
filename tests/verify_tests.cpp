@@ -537,6 +537,173 @@ int backend(bool testToken = false)
                : 41;
 }
 
+int onchainPreparation()
+{
+    namespace account = siwe::account;
+    namespace finality = onchain::base::finality;
+    namespace json = onchain::encoding::json;
+    const auto signature =
+        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
+    const auto consumer =
+        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const verify::OnchainRequestPolicy expected{policy(), consumer};
+    auto original =
+        changed("\n\n\nURI", "\n\nClaim eligibility for a Base Verify onchain benefit.\n\nURI");
+    original += "\nResources:\n- eip155:84532:";
+    original += consumer.toHex();
+    const auto message = verify::validateOnchainRequest(original, expected);
+    if (!message || message->text != original || message->account != expected.identity.account) {
+        return 120;
+    }
+    auto current = expected;
+    current.consumer = core::Address{core::Address::Bytes{}};
+    if (verify::validateOnchainRequest(original, current)) {
+        return 121;
+    }
+    current = expected;
+    current.identity.chainId = core::UInt256::fromDecimal("8453").value();
+    if (verify::validateOnchainRequest(original, current)) {
+        return 122;
+    }
+    current = expected;
+    current.consumer = core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
+    if (verify::validateOnchainRequest(original, current)) {
+        return 123;
+    }
+    for (const auto& text : std::array{
+             std::string{fixture},
+             original + "\n- eip155:84532:" + consumer.toHex(),
+             original + "\n",
+             original + "\nResources:\n- eip155:84532:" + consumer.toHex(),
+             std::string(siwe::maximumMessageSize + 1, 'x')}) {
+        if (verify::validateOnchainRequest(text, expected)) {
+            return 124;
+        }
+    }
+    const auto alter = [&](std::string_view before, std::string_view after) {
+        auto text = original;
+        text.replace(text.find(before), before.size(), after);
+        return text;
+    };
+    const auto badStatement = alter("Claim eligibility", "Claim reward");
+    const auto badChain = alter("Chain ID: 84532", "Chain ID: 8453");
+    const auto noExpiration = alter("\nExpiration Time: 2024-02-29T00:05:00Z", "");
+    const auto extraResource = alter("\nResources:", "\nResources:\n- https://example.invalid");
+    for (const auto& text : {badStatement, badChain, noExpiration, extraResource}) {
+        if (verify::validateOnchainRequest(text, expected)) {
+            return 125;
+        }
+    }
+    const auto one =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
+            .value();
+    const auto two =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
+            .value();
+    const auto three =
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000003")
+            .value();
+    auto scope = challenge::Scope{one, two};
+    const finality::Heads heads{
+        {message->chainId, 42, one}, {message->chainId, 40, two}, {message->chainId, 38, three}};
+    const account::Observation initial{
+        message->account, heads.unsafe, expected.identity.now - time::seconds{10}, "0x"};
+    auto observation = initial;
+    Store store{
+        scope,
+        message->account,
+        message->chainId,
+        original,
+        core::Hash256::fromHex(fixtureDigest).value(),
+        message->issuedAt,
+        message->expiresAt,
+        expected.identity.now};
+    current = expected;
+    const auto prepare = [&](std::string_view text, bool failRecovery = false) {
+        Keccak keccak;
+        Recovery recovery;
+        recovery.fail = failRecovery;
+        const auto result = verify::prepareOnchainRequest(
+            text,
+            current,
+            signature,
+            keccak,
+            recovery,
+            observation,
+            heads,
+            time::seconds{10},
+            scope,
+            store);
+        if (result) {
+            auto preimage = std::string{"\x19"
+                                        "Ethereum Signed Message:\n"};
+            preimage += std::to_string(text.size());
+            preimage += text;
+            const auto bytes = std::as_bytes(std::span{preimage});
+            if (keccak.inputs.size() != 3 || recovery.calls != 1 ||
+                !std::ranges::equal(keccak.inputs[1], bytes)) {
+                return decltype(result){std::unexpected{verify::OnchainPreparationFailure{
+                    verify::SignatureFailure{crypto::Error::ProviderFailure}}}};
+            }
+        }
+        return result;
+    };
+    if (prepare(badStatement) || prepare(original, true) || store.calls != 0) {
+        return 126;
+    }
+    current.identity.now = message->expiresAt;
+    if (prepare(original) || store.calls != 0) {
+        return 127;
+    }
+    current = expected;
+    observation.code = "0x01";
+    const auto code = prepare(original);
+    if (code ||
+        code.error() != verify::OnchainPreparationFailure{account::Failure{
+                            account::Error::NonemptyOrInvalidCode}} ||
+        store.calls != 0) {
+        return 128;
+    }
+    observation = initial;
+    scope.session = core::Hash256{core::Hash256::Bytes{}};
+    const auto invalidScope = prepare(original);
+    if (invalidScope ||
+        invalidScope.error() != verify::OnchainPreparationFailure{challenge::Error::InvalidScope} ||
+        store.calls != 0) {
+        return 129;
+    }
+    scope.session = two;
+    store.outcome = challenge::Outcome::Indeterminate;
+    const auto uncertain = prepare(original);
+    if (uncertain ||
+        uncertain.error() != verify::OnchainPreparationFailure{challenge::Error::Indeterminate} ||
+        store.calls != 1 || !store.matched || store.consumed) {
+        return 130;
+    }
+    store.outcome = challenge::Outcome::Consumed;
+    const auto prepared = prepare(original);
+    if (!prepared || prepared->consumer != consumer ||
+        prepared->account.account != message->account || prepared->account.block != heads.unsafe ||
+        prepared->account.checkedAt != expected.identity.now || !store.consumed ||
+        store.calls != 2) {
+        return 131;
+    }
+    const auto parsed = json::parse(prepared->body);
+    const auto* wireMessage = parsed ? json::field(*parsed, "message") : nullptr;
+    const auto* wireSignature = parsed ? json::field(*parsed, "signature") : nullptr;
+    if (!wireMessage || wireMessage->text != original || !wireSignature ||
+        wireSignature->text != "0x" + std::string{fixtureCompact} + "1c") {
+        return 132;
+    }
+    const auto replay = prepare(original);
+    return !replay &&
+                   replay.error() ==
+                       verify::OnchainPreparationFailure{challenge::Error::AlreadyConsumed} &&
+                   store.calls == 3
+               ? 0
+               : 133;
+}
+
 int checkedBackend()
 {
     namespace account = siwe::account;
@@ -850,6 +1017,9 @@ int onchainInspection()
 
 int run(std::string_view scenario)
 {
+    if (scenario == "onchain-preparation") {
+        return signature_fixture::onchainPreparation();
+    }
     if (scenario == "onchain-inspection") {
         return onchainInspection();
     }

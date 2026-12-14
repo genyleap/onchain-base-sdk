@@ -221,4 +221,4 @@ Earn owns passive unsigned envelope inspection, separate from transport and tran
 
 The existing HTTPS owner also accepts a single bounded HTTP/1.1 chunked response coding; dechunked body and initial field observations remain separate from trailers and wire serialization. See ADR-0138.
 
-The Verify owner separates passive Onchain response inspection from the existing social verification token lifecycle; no onchain authorization, signing, credential dispatch or execution boundary is added. See ADR-0140.
+The Verify owner separates passive Onchain response inspection from the existing social verification token lifecycle (ADR-0140). ADR-0163 adds restricted Base Sepolia EOA request validation and passive JSON preparation using explicit consumer identity, exact signed-resource validation, account evidence and atomic challenge consumption. No onchain authorization, signing, credential dispatch or execution boundary is added.

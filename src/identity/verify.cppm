@@ -127,6 +127,55 @@ enum class SignatureError {
 
 using SignatureFailure = std::variant<RequestFailure, crypto::Error, SignatureError>;
 
+/** @brief Independent testnet consumer and relying-party expectations. */
+struct OnchainRequestPolicy final {
+    siwe::Policy identity;
+    core::Address consumer;
+};
+
+/**
+ * @brief Validate a restricted Base Verify Onchain SIWE request.
+ * @note Base Sepolia only, required service statement and exactly one
+ * eip155:84532 resource matching the consumer address. This local profile
+ * requires explicit signed expiration and canonical lowercase resource
+ * address spelling; no optional fields or additional resources.
+ * Returns exact original bytes; no signature verification or authorization.
+ */
+[[nodiscard]] auto validateOnchainRequest(
+    std::string_view input,
+    const OnchainRequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>;
+
+using OnchainPreparationFailure =
+    std::variant<SignatureFailure, siwe::account::Failure, siwe::challenge::Error>;
+
+/** @brief Owned passive POST body and independently matched testnet context. */
+struct PreparedOnchainRequest final {
+    std::string body;
+    core::Address consumer;
+    siwe::account::Result account;
+};
+
+/**
+ * @brief Validate exact request, recover EOA, inspect current account evidence,
+ * prepare JSON and consume the issued challenge once.
+ * @note Caller authenticates providers, clock, scope, contract selection,
+ * account evidence and durable store. No dispatch, signing, smart-wallet
+ * verification, service signer trust, attestation validation or authorization.
+ * No body returned on any failure or uncertain commit; no automatic retry.
+ */
+[[nodiscard]] auto prepareOnchainRequest(
+    std::string_view input,
+    const OnchainRequestPolicy& policy,
+    const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery,
+    const siwe::account::Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store)
+    -> std::expected<PreparedOnchainRequest, OnchainPreparationFailure>;
+
 /**
  * @brief Owning EOA recovery result for an exact Verify message and policy.
  * @note Not a proof of account type, nonce consumption or service authorization.

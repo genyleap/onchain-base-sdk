@@ -284,6 +284,52 @@ auto validateRequest(std::string_view input, const RequestPolicy& policy)
     return std::move(*message);
 }
 
+namespace {
+
+auto verifyOriginal(
+    const siwe::Message& message,
+    const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<core::Hash256, SignatureFailure>
+{
+    auto canonical = message.account.toHex();
+    const auto lowercase = std::string_view{canonical}.substr(2);
+    const auto checksum = keccak.digest(std::as_bytes(std::span{lowercase}));
+    if (!checksum) {
+        return std::unexpected{SignatureFailure{checksum.error()}};
+    }
+    const auto bytes = checksum->bytes();
+    for (std::size_t i{}; i < lowercase.size(); ++i) {
+        const auto nibble = i % 2 == 0 ? bytes[i / 2] >> 4 : bytes[i / 2] & 15;
+        auto& digit = canonical[i + 2];
+        if (digit >= 'a' && digit <= 'f' && nibble >= 8) {
+            digit = static_cast<char>(digit - 'a' + 'A');
+        }
+    }
+    const auto start = message.text.find('\n') + 1;
+    if (std::string_view{message.text}.substr(start, canonical.size()) != canonical) {
+        return std::unexpected{SignatureFailure{SignatureError::ChecksumMismatch}};
+    }
+    auto preimage = std::string{"\x19"
+                                "Ethereum Signed Message:\n"};
+    preimage += std::to_string(message.text.size());
+    preimage += message.text;
+    const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
+    if (!digest) {
+        return std::unexpected{SignatureFailure{digest.error()}};
+    }
+    const auto recovered = crypto::recoverAddress(recovery, keccak, *digest, signature);
+    if (!recovered) {
+        return std::unexpected{SignatureFailure{recovered.error()}};
+    }
+    if (*recovered != message.account) {
+        return std::unexpected{SignatureFailure{SignatureError::AccountMismatch}};
+    }
+    return *digest;
+}
+
+}
+
 VerifiedRequest::VerifiedRequest(
     siwe::Message message,
     crypto::Signature signature,
@@ -306,38 +352,9 @@ auto VerifiedRequest::verify(
     if (!message) {
         return std::unexpected{SignatureFailure{message.error()}};
     }
-    auto canonical = message->account.toHex();
-    const auto lowercase = std::string_view{canonical}.substr(2);
-    const auto checksum = keccak.digest(std::as_bytes(std::span{lowercase}));
-    if (!checksum) {
-        return std::unexpected{SignatureFailure{checksum.error()}};
-    }
-    const auto bytes = checksum->bytes();
-    for (std::size_t i{}; i < lowercase.size(); ++i) {
-        const auto nibble = i % 2 == 0 ? bytes[i / 2] >> 4 : bytes[i / 2] & 15;
-        auto& digit = canonical[i + 2];
-        if (digit >= 'a' && digit <= 'f' && nibble >= 8) {
-            digit = static_cast<char>(digit - 'a' + 'A');
-        }
-    }
-    const auto start = message->text.find('\n') + 1;
-    if (std::string_view{message->text}.substr(start, canonical.size()) != canonical) {
-        return std::unexpected{SignatureFailure{SignatureError::ChecksumMismatch}};
-    }
-    auto preimage = std::string{"\x19"
-                                "Ethereum Signed Message:\n"};
-    preimage += std::to_string(message->text.size());
-    preimage += message->text;
-    const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
+    const auto digest = verifyOriginal(*message, signature, keccak, recovery);
     if (!digest) {
-        return std::unexpected{SignatureFailure{digest.error()}};
-    }
-    const auto recovered = crypto::recoverAddress(recovery, keccak, *digest, signature);
-    if (!recovered) {
-        return std::unexpected{SignatureFailure{recovered.error()}};
-    }
-    if (*recovered != message->account) {
-        return std::unexpected{SignatureFailure{SignatureError::AccountMismatch}};
+        return std::unexpected{digest.error()};
     }
     return VerifiedRequest{
         std::move(*message), signature, *digest, policy.provider, std::string{policy.action}};
@@ -368,6 +385,51 @@ auto VerifiedRequest::action() const -> std::string
     return m_action;
 }
 
+namespace {
+
+auto consumeOriginal(
+    const siwe::Message& message,
+    const siwe::Policy& identity,
+    const core::Hash256& digest,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<void, siwe::challenge::Error>
+{
+    namespace challenge = siwe::challenge;
+    constexpr core::Hash256 zero{core::Hash256::Bytes{}};
+    if (scope.relyingParty == zero || scope.session == zero) {
+        return std::unexpected{challenge::Error::InvalidScope};
+    }
+    const challenge::Request request{
+        scope,
+        message.account,
+        message.chainId,
+        identity.domain,
+        identity.uri,
+        identity.nonce,
+        message.text,
+        digest,
+        message.issuedAt,
+        message.expiresAt,
+        identity.now};
+    switch (store.compareAndConsume(request)) {
+    case challenge::Outcome::Consumed:
+        return {};
+    case challenge::Outcome::AlreadyConsumed:
+        return std::unexpected{challenge::Error::AlreadyConsumed};
+    case challenge::Outcome::MissingOrMismatch:
+        return std::unexpected{challenge::Error::MissingOrMismatch};
+    case challenge::Outcome::Expired:
+        return std::unexpected{challenge::Error::Expired};
+    case challenge::Outcome::Unavailable:
+        return std::unexpected{challenge::Error::Unavailable};
+    case challenge::Outcome::Indeterminate:
+        return std::unexpected{challenge::Error::Indeterminate};
+    }
+    return std::unexpected{challenge::Error::Indeterminate};
+}
+
+}
+
 auto consumeRequest(
     const VerifiedRequest& verified,
     const RequestPolicy& current,
@@ -385,33 +447,79 @@ auto consumeRequest(
     if (!checked) {
         return std::unexpected{ConsumptionFailure{checked.error()}};
     }
-    const challenge::Request request{
-        scope,
-        checked->account,
-        checked->chainId,
-        current.identity.domain,
-        current.identity.uri,
-        current.identity.nonce,
-        checked->text,
-        verified.digest(),
-        checked->issuedAt,
-        checked->expiresAt,
-        current.identity.now};
-    switch (store.compareAndConsume(request)) {
-    case challenge::Outcome::Consumed:
-        return {};
-    case challenge::Outcome::AlreadyConsumed:
-        return std::unexpected{ConsumptionFailure{challenge::Error::AlreadyConsumed}};
-    case challenge::Outcome::MissingOrMismatch:
-        return std::unexpected{ConsumptionFailure{challenge::Error::MissingOrMismatch}};
-    case challenge::Outcome::Expired:
-        return std::unexpected{ConsumptionFailure{challenge::Error::Expired}};
-    case challenge::Outcome::Unavailable:
-        return std::unexpected{ConsumptionFailure{challenge::Error::Unavailable}};
-    case challenge::Outcome::Indeterminate:
-        return std::unexpected{ConsumptionFailure{challenge::Error::Indeterminate}};
+    const auto consumed =
+        consumeOriginal(*checked, current.identity, verified.digest(), scope, store);
+    if (!consumed) {
+        return std::unexpected{ConsumptionFailure{consumed.error()}};
     }
-    return std::unexpected{ConsumptionFailure{challenge::Error::Indeterminate}};
+    return {};
+}
+
+auto validateOnchainRequest(std::string_view input, const OnchainRequestPolicy& policy)
+    -> std::expected<siwe::Message, RequestFailure>
+{
+    if (input.size() > siwe::maximumMessageSize) {
+        return std::unexpected{RequestFailure{RequestError::SizeLimit}};
+    }
+    constexpr core::Address zero{core::Address::Bytes{}};
+    if (policy.identity.chainId != *core::UInt256::fromDecimal("84532") ||
+        policy.identity.account == zero || policy.consumer == zero) {
+        return std::unexpected{RequestFailure{RequestError::InvalidPolicy}};
+    }
+    auto suffix = std::string{"\nResources:\n- eip155:84532:"};
+    suffix += policy.consumer.toHex();
+    if (!input.ends_with(suffix)) {
+        return std::unexpected{RequestFailure{RequestError::ResourceMismatch}};
+    }
+    constexpr std::string_view statement{"Claim eligibility for a Base Verify onchain benefit."};
+    const siwe::ExtendedPolicy prefixPolicy{
+        policy.identity, statement, std::nullopt, std::nullopt, {}};
+    auto message =
+        siwe::validateExtended(input.substr(0, input.size() - suffix.size()), prefixPolicy);
+    if (!message) {
+        return std::unexpected{RequestFailure{message.error()}};
+    }
+    message->text = input;
+    return std::move(*message);
+}
+
+auto prepareOnchainRequest(
+    std::string_view input,
+    const OnchainRequestPolicy& policy,
+    const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery,
+    const siwe::account::Observation& observation,
+    const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge,
+    const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store)
+    -> std::expected<PreparedOnchainRequest, OnchainPreparationFailure>
+{
+    const auto message = validateOnchainRequest(input, policy);
+    if (!message) {
+        return std::unexpected{OnchainPreparationFailure{SignatureFailure{message.error()}}};
+    }
+    const auto digest = verifyOriginal(*message, signature, keccak, recovery);
+    if (!digest) {
+        return std::unexpected{OnchainPreparationFailure{digest.error()}};
+    }
+    const auto account = siwe::account::inspectCurrentObservation(
+        *message, policy.identity.now, observation, heads, maximumAge);
+    if (!account) {
+        return std::unexpected{OnchainPreparationFailure{account.error()}};
+    }
+    auto body = std::string{R"({"signature":)"};
+    appendJsonString(body, signatureHex(signature));
+    body += R"(,"message":)";
+    appendJsonString(body, message->text);
+    body += '}';
+    PreparedOnchainRequest prepared{std::move(body), policy.consumer, *account};
+    const auto consumed = consumeOriginal(*message, policy.identity, *digest, scope, store);
+    if (!consumed) {
+        return std::unexpected{OnchainPreparationFailure{consumed.error()}};
+    }
+    return prepared;
 }
 
 auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)
