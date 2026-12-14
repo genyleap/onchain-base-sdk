@@ -112,3 +112,31 @@ Use docs/CI.md native-platform commands on authorized desktops, then qualify
 mobile/WASM separately without lowering C++26 or STL/module requirements.
 P09 remains 0/1 and overall 8/12; no gate waiver. P08 remains separately
 blocked on owner-arranged Verify access. No P10/P11 acceptance claim.
+
+## 2026-12-14 — Owner-approved P09 development acceptance
+
+The owner explicitly deferred unavailable target execution environments and
+authorized closing P09 if its functional logic is verified. Reconciled clean
+main at d9f1adfe5f948a78f287cdebda43a783ac081a42. The framework-neutral
+CallbackSigner and AsyncSession contracts, canonical signature validation,
+single-use correlation, cancellation and reconciliation behavior have actual
+prior installed normal/instrumented crypto-consumer evidence; the current
+Linux x86-64 default Release SDK and independent installed consumer passed
+119/119 and 58/58 respectively, with actual and negative architecture checks.
+The native desktop preflight has actual Linux compile/run and three rejection
+observations. This is sufficient for development acceptance on the tested
+configuration under the owner's revised gate timing. P09: 1/1; overall 9/12
+(75.0%, unweighted development package coverage).
+
+No additional executable tests are claimed in this documentation-only
+acceptance change. Current Windows/macOS x86-64 and ARM64, Linux ARM64,
+Android/iOS/WASM and their applicable native journal/provider/runtime profiles
+remain NOT VERIFIED; they are retained as mandatory independent P10/P11
+qualification work. Historical platform evidence is not current evidence.
+No portability guarantee, new dependency, release, production approval or
+security waiver. P08 independent service/deployment evidence remains open;
+P10 supplemental work is eligible, formal P10 acceptance still requires
+P08 and the independent security/platform gates. Next eligible work: reconcile
+the numerical safety audit and existing P10 threat model, then address
+independent provenance, leak diagnostics and measured performance evidence
+without hosted CI or unauthorized system changes.

@@ -8,6 +8,15 @@ Owner directive (2026-12-13): prioritize completing functional acceptance packag
 
 Owner-approved gate split (2026-12-11): development acceptance requires the complete functional exit package and observed verification for the tested toolchain; security, independent dependency provenance, LeakSanitizer, platform qualification and external audit remain separate mandatory production/release gates. P01's functional package may satisfy P02's development dependency while its cryptographic providers remain experimental, opt-in and not production-approved. Carry every unresolved gate into P10/P11 without deleting, downgrading or claiming a pass. A hosted workflow definition or queued run is not evidence. Track its actual commit, job results and limitations before accepting qualification. No release or production use until the relevant gates pass and the owner authorizes publication.
 
+Owner decision (2026-12-14, P09): accept the framework-neutral wallet/platform
+development package on the observed Linux x86-64 functional evidence and
+reviewed platform boundaries. Defer execution on other target environments to
+the independent platform qualification gate in P10/P11. This changes the
+timing of P09 development acceptance, not the target-platform scope, API
+contracts, security or release requirements. No unexecuted target is verified
+or supported for release by this decision. Preserve the existing native-platform
+qualification driver and the exact outstanding platform matrix.
+
 Stage, commit and push each verified coherent stage to origin/main under the owner's explicit 2026-12-11 authorization. Verify the remote head and never force-push. Releases, deployments, system dependency installation and real-money transactions require separate authorization. Do not create parallel work or claim evidence not collected. If session/tool/time limits intervene, persist exact recovery point and continue only in a new authorized turn.
 
 Initial working directory on development host: /opt/genyleap/onchain-base-sdk (environment-local; do not put private endpoint credentials in source).
