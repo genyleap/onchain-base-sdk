@@ -39,6 +39,7 @@ onchain_fuzz(fuzz_rlp rlp.cpp 25000 OnchainBaseSdk::Rlp)
 onchain_fuzz(fuzz_abi abi.cpp 25000 OnchainBaseSdk::AbiAggregate OnchainBaseSdk::Abi OnchainBaseSdk::Core)
 onchain_fuzz(fuzz_core core.cpp 25000 OnchainBaseSdk::Crypto OnchainBaseSdk::Core)
 onchain_fuzz(fuzz_events events.cpp 25000 OnchainBaseSdk::Events OnchainBaseSdk::Core)
+onchain_fuzz(fuzz_ensip15 ensip15.cpp 25000 OnchainBaseSdk::BasenamesEnsip15 OnchainBaseSdk::Basenames)
 if(ONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1 AND ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     onchain_fuzz(fuzz_crypto crypto.cpp 5000 OnchainBaseSdk::Secp256k1Recovery OnchainBaseSdk::Keccak
         OnchainBaseSdk::Crypto OnchainBaseSdk::Core)

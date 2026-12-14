@@ -90,4 +90,13 @@ seeds("reference", [
     b'{"token":"synthetic-token","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"}',
     b'{"identityHash":"0x' + b'1' * 64 + b'","expiration":1723497600,"signature":"0x' + b'0' * 130 + b'"}',
 ])
+# Public Unicode normalization and SDK name/label boundaries.
+seeds("ensip15", [
+    b"", b"base.eth", b"BASE.ETH", b"e\xcc\x81.base.eth",
+    "é.base.eth".encode(), "猫.base.eth".encode(), "😀.base.eth".encode(),
+    "👩‍💻.eth".encode(), "가.eth".encode(), "가.eth".encode(),
+    b"\xc0\x80", b"\xed\xa0\x80", b"\xf4\x90\x80\x80",
+    b"a..eth", b".eth", b"eth.", b"a" * 63, b"a" * 64,
+    b".".join([b"a" * 63] * 4), b"a" * 256,
+])
 print(f"Seed corpora ready under {root}")

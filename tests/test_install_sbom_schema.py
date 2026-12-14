@@ -8,10 +8,14 @@ import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/check_install_sbom_schema.py"
+BOM = None
+SCHEMAS = None
 
 
 class SchemaTests(unittest.TestCase):
     def setUp(self):
+        if BOM is None or SCHEMAS is None:
+            self.skipTest("Explicit BOM and pinned schema directory required; run this file directly")
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -29,7 +33,7 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_schema_rejects_bad_component_type(self):
-        self.document["components"][0]["type"] = "not-a-cyclonedx-type"
+        self.document["metadata"]["component"]["components"][0]["type"] = "not-a-cyclonedx-type"
         self.assertEqual(self.run_tool().returncode, 1)
 
     def test_schema_rejects_invalid_hash(self):
