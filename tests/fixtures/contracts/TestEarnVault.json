@@ -1,0 +1,139 @@
+{
+  "compiler": "0.8.30+commit.73712a01.Emscripten.clang",
+  "sourceSha256": "8d84dc4892e881f2e693f4de0a964f506ddee7d07108b4b5028a8288a05fd6a8",
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "metadata": {
+      "bytecodeHash": "none"
+    },
+    "evmVersion": "cancun",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "evm.deployedBytecode.object",
+          "abi"
+        ]
+      }
+    }
+  },
+  "contracts": {
+    "TestEarnAsset": {
+      "abi": [
+        {
+          "inputs": [],
+          "name": "decimals",
+          "outputs": [
+            {
+              "internalType": "uint8",
+              "name": "",
+              "type": "uint8"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        }
+      ],
+      "runtime": "0x6080604052348015600e575f5ffd5b50600436106026575f3560e01c8063313ce56714602a575b5f5ffd5b604080516006815290519081900360200190f3fea164736f6c634300081e000a",
+      "runtimeSha256": "4f74a458b292e0a3a474f5721a244df532e25ab07fa428a2a6e25734b4c6107e"
+    },
+    "TestEarnVault": {
+      "abi": [
+        {
+          "inputs": [],
+          "name": "asset",
+          "outputs": [
+            {
+              "internalType": "address",
+              "name": "",
+              "type": "address"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "address",
+              "name": "owner",
+              "type": "address"
+            }
+          ],
+          "name": "balanceOf",
+          "outputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "shares",
+              "type": "uint256"
+            }
+          ],
+          "name": "convertToAssets",
+          "outputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "decimals",
+          "outputs": [
+            {
+              "internalType": "uint8",
+              "name": "",
+              "type": "uint8"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "totalAssets",
+          "outputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "totalSupply",
+          "outputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "stateMutability": "pure",
+          "type": "function"
+        }
+      ],
+      "runtime": "0x608060405234801561000f575f5ffd5b5060043610610060575f3560e01c806301e1d1141461006457806307a2d13a1461007c57806318160ddd1461008f578063313ce5671461009d57806338d52e0f146100ac57806370a08231146100bc575b5f5ffd5b620f427d5b6040519081526020015b60405180910390f35b61006961008a366004610174565b6100cf565b670de0b6b3a7640000610069565b60405160128152602001610073565b6040516110018152602001610073565b6100696100ca36600461018b565b610142565b5f670de0b6b3a764000082111561011c5760405162461bcd60e51b815260206004820152600d60248201526c666978747572652072616e676560981b604482015260640160405180910390fd5b670de0b6b3a764000061013283620f427d6101b8565b61013c91906101db565b92915050565b5f6001600160a01b03821660331461015a575f610164565b6706f05b59d3b200005b67ffffffffffffffff1692915050565b5f60208284031215610184575f5ffd5b5035919050565b5f6020828403121561019b575f5ffd5b81356001600160a01b03811681146101b1575f5ffd5b9392505050565b808202811582820484141761013c57634e487b7160e01b5f52601160045260245ffd5b5f826101f557634e487b7160e01b5f52601260045260245ffd5b50049056fea164736f6c634300081e000a",
+      "runtimeSha256": "a36457817a56978770718694bc05c697cd9c6ac693525be0dd1da4ee65dd31c1"
+    }
+  }
+}

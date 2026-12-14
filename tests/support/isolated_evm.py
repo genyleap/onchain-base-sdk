@@ -30,7 +30,9 @@ def block(name, number):
 
 def with_node(prefix, execute, accounts=2, *, chain_id=31337, historical_x402=False,
               historical_siwe=False):
-    require(chain_id in (31337, 84532), "Unsupported isolated test chain")
+    require(chain_id in (31337, 84532, 8453), "Unsupported isolated test chain")
+    require(chain_id != 8453 or accounts == 0,
+            "Isolated Base mainnet identity requires zero unlocked accounts")
     require(not historical_x402 or chain_id == 84532, "Historical fixture requires isolated Base identity")
     require(not historical_siwe or (chain_id == 84532 and accounts == 0 and not historical_x402),
             "Historical SIWE fixture requires isolated Base identity without accounts")
