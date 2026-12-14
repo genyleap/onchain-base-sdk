@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <expected>
@@ -5,6 +7,7 @@
 #include <optional>
 #include <print>
 #include <string_view>
+#include <utility>
 #include <thread>
 #include <variant>
 
@@ -18,6 +21,7 @@ import onchain.rpc.client;
 import onchain.rpc.codec;
 import onchain.transport;
 import onchain.transport.https;
+import onchain.transport.http;
 
 namespace {
 
@@ -35,6 +39,8 @@ namespace codec = onchain::rpc::codec;
 
 namespace transport = onchain::transport;
 
+namespace http = transport::http;
+
 using transport::Clock;
 
 /** @brief Independently published Morpho V2 example on Base, not a Base Earn catalog ID.
@@ -46,6 +52,93 @@ auto policy() -> earn::VaultPolicy
     const auto asset = core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value();
     return {
         "11111111-2222-4333-8444-555555555555", earn::Provider::Morpho, vault, asset, vault, 6, 18};
+}
+
+/** @brief Fixed policy from the separately published Get Vault example. */
+auto servicePolicy() -> earn::VaultPolicy
+{
+    const auto vault = core::Address::fromHex("0x0c7bca9e3dd98396ffff130e5e03097e3701e815").value();
+    const auto asset = core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value();
+    return {
+        "01a23de5-1ff9-7bbd-af0d-f534e0ea628b", earn::Provider::Morpho, vault, asset, vault, 6, 18};
+}
+
+auto fetchVault(Clock::time_point deadline) -> std::optional<http::Response>
+{
+    auto backend = transport::HttpsHttpTransport::createResolved({.hostname = "api.base.org"});
+    if (!backend) {
+        return std::nullopt;
+    }
+    const auto plan = earn::ReadRequest::vault(servicePolicy());
+    if (!plan) {
+        return std::nullopt;
+    }
+    constexpr std::array fields{http::FieldView{"Accept", "application/json"}};
+    auto request = http::Request::create(
+        http::Method::Get,
+        plan->target(),
+        fields,
+        {},
+        {.deadline = deadline, .replyLimit = earn::maximumCatalogSize},
+        Clock::now());
+    if (!request) {
+        return std::nullopt;
+    }
+
+    struct Pending final {
+        std::optional<http::Result> reply;
+        unsigned calls{};
+    };
+
+    auto observed = std::make_shared<Pending>();
+    if (!(*backend)->submit(std::move(*request), [observed](http::Result result) noexcept {
+            ++observed->calls;
+            observed->reply.emplace(std::move(result));
+        })) {
+        return std::nullopt;
+    }
+    while (Clock::now() < deadline && (!observed->reply || !(*backend)->idle())) {
+        (*backend)->poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+    if (!observed->reply || observed->calls != 1 || !(*backend)->idle()) {
+        (*backend)->cancel();
+        return std::nullopt;
+    }
+    if (!*observed->reply) {
+        std::println(
+            stderr,
+            "Vault HTTP transport error={}",
+            static_cast<int>(observed->reply->error().code));
+        return std::nullopt;
+    }
+    auto& reply = **observed->reply;
+    if (reply.status() != 200) {
+        std::println(stderr, "Vault HTTP status={}", reply.status());
+        return std::nullopt;
+    }
+    const auto equalAscii = [](std::string_view a, std::string_view b) {
+        const auto lower = [](char c) {
+            return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        };
+        return std::ranges::equal(a, b, [&](char x, char y) {
+            return lower(x) == lower(y);
+        });
+    };
+    unsigned media{};
+    for (const auto& field : reply.fields()) {
+        if (equalAscii(field.name, "content-type")) {
+            ++media;
+            if (!equalAscii(field.value, "application/json") &&
+                !equalAscii(field.value, "application/json; charset=utf-8")) {
+                return std::nullopt;
+            }
+        }
+    }
+    if (media != 1) {
+        return std::nullopt;
+    }
+    return std::move(reply);
 }
 
 auto query(
@@ -85,15 +178,29 @@ auto query(
     return std::nullopt;
 }
 
-int live()
+int live(bool comparison)
 {
+    const auto deadline = Clock::now() + std::chrono::seconds{45};
+    const auto expected = comparison ? servicePolicy() : policy();
+    const auto reported = comparison ? fetchVault(deadline) : std::nullopt;
+    if (comparison && !reported) {
+        std::println(stderr, "Get Vault response unavailable");
+        return 9;
+    }
+    if (reported) {
+        const auto detail = earn::decodeVault(reported->status(), reported->body(), expected);
+        if (!detail || !detail->totalAssets || !detail->totalSupply || !detail->sharePrice) {
+            std::println(stderr, "Reported vault identity or quantity fields invalid");
+            return 10;
+        }
+        std::println("Get Vault response identity and quantities validated");
+    }
     auto backend = transport::HttpsTransport::createResolved({.hostname = "mainnet.base.org"});
     if (!backend) {
         std::println(stderr, "TLS factory failure");
         return 1;
     }
     rpc::Client client{**backend};
-    const auto deadline = Clock::now() + std::chrono::seconds{45};
     const auto chain = core::UInt256::fromQuantity("0x2105").value();
     const auto identity = query(client, **backend, "eth_chainId", "[]", deadline);
     if (!identity || identity->json != R"("0x2105")") {
@@ -109,9 +216,15 @@ int live()
         std::println(stderr, "Finalized header invalid");
         return 4;
     }
-    const auto expected = policy();
-    auto session =
-        read::VaultReadSession::create(client, expected, header->position, {.deadline = deadline});
+    auto session = reported ? read::VaultReadSession::createComparison(
+                                  client,
+                                  reported->status(),
+                                  reported->body(),
+                                  expected,
+                                  header->position,
+                                  {.deadline = deadline})
+                            : read::VaultReadSession::create(
+                                  client, expected, header->position, {.deadline = deadline});
     if (!session) {
         std::println(stderr, "Vault plan rejected");
         return 5;
@@ -131,7 +244,12 @@ int live()
                 return 6;
             }
             if (*result) {
-                const auto* value = std::get_if<earn::VaultChainObservation>(&**result);
+                const auto* compared = std::get_if<earn::VaultComparison>(&**result);
+                if (comparison && !compared) {
+                    return 11;
+                }
+                const auto* value = compared ? &compared->chain
+                                             : std::get_if<earn::VaultChainObservation>(&**result);
                 if (!value || value->block != header->position || value->vault != expected.vault ||
                     value->asset != expected.asset ||
                     value->assetDecimals != expected.assetDecimals ||
@@ -153,6 +271,29 @@ int live()
                     value->totalAssets.toDecimal(),
                     value->totalSupply.toDecimal(),
                     value->assetsPerWholeShare.toDecimal());
+                if (compared) {
+                    const auto label = [](earn::ValueComparison state) -> std::string_view {
+                        switch (state) {
+                        case earn::ValueComparison::Equal:
+                            return "equal";
+                        case earn::ValueComparison::Different:
+                            return "different";
+                        case earn::ValueComparison::Unavailable:
+                            return "unavailable";
+                        }
+                        return "invalid";
+                    };
+                    if (compared->totalAssets == earn::ValueComparison::Unavailable ||
+                        compared->totalSupply == earn::ValueComparison::Unavailable ||
+                        compared->sharePrice == earn::ValueComparison::Unavailable) {
+                        return 12;
+                    }
+                    std::println(
+                        "API/chain comparison: assets={} supply={} price={} (no common API block anchor)",
+                        label(compared->totalAssets),
+                        label(compared->totalSupply),
+                        label(compared->sharePrice));
+                }
                 return 0;
             }
         }
@@ -167,5 +308,9 @@ int live()
 
 int main(int argc, char** argv)
 {
-    return argc == 2 && std::string_view{argv[1]} == "--live" ? live() : 99;
+    if (argc != 2) {
+        return 99;
+    }
+    const std::string_view mode{argv[1]};
+    return mode == "--live" || mode == "--comparison" ? live(mode == "--comparison") : 99;
 }

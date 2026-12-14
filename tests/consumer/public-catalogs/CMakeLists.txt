@@ -29,5 +29,7 @@ if(ONCHAIN_RUN_LIVE_EARN_VAULT)
     set_target_properties(public_earn_vault_smoke PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
     target_compile_options(public_earn_vault_smoke PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
     add_test(NAME public-catalog.earn-vault-onchain COMMAND public_earn_vault_smoke --live)
-    set_tests_properties(public-catalog.earn-vault-onchain PROPERTIES TIMEOUT 60 LABELS "live;read-only")
+    add_test(NAME public-catalog.earn-vault-comparison COMMAND public_earn_vault_smoke --comparison)
+    set_tests_properties(public-catalog.earn-vault-onchain public-catalog.earn-vault-comparison
+        PROPERTIES TIMEOUT 60 LABELS "live;read-only")
 endif()
