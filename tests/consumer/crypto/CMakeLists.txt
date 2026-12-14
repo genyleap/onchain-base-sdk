@@ -10,6 +10,13 @@ set_target_properties(onchain_crypto_consumer PROPERTIES
 enable_testing()
 add_test(NAME installed.crypto COMMAND onchain_crypto_consumer)
 
+add_executable(onchain_defi_crypto_consumer ../../defi_crypto_tests.cpp)
+target_link_libraries(onchain_defi_crypto_consumer PRIVATE
+    OnchainBaseSdk::Defi OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)
+set_target_properties(onchain_defi_crypto_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+target_compile_options(onchain_defi_crypto_consumer PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME installed.defi.crypto.permit2 COMMAND onchain_defi_crypto_consumer)
+
 add_executable(onchain_x402_verification_crypto_consumer ../../authorization_verification_crypto_tests.cpp)
 target_link_libraries(onchain_x402_verification_crypto_consumer PRIVATE
     OnchainBaseSdk::X402Verification OnchainBaseSdk::Keccak OnchainBaseSdk::Secp256k1Recovery)

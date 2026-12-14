@@ -1471,3 +1471,22 @@ qualified delegated transfer, broader hooks, actual crypto providers,
 block-bound economic approval and isolated deployment/funding-domain
 qualification. E01–E04 gates unchanged. Disk ~1.7 GiB free. Policy
 lock unchanged; complete authority audit not established.
+
+
+## 2026-12-14 — E05 real-provider Permit2 integration
+
+Execution Level: HIGH. Base 76ce1e9c232005a3728edf4c9a50ec948beb231d.
+Add opt-in real-provider tests and installed consumer for all six
+Permit2 profiles. Independent public synthetic signature vectors,
+actual Keccak and ECDSA recovery, negative approval/signature/witness/
+nonce checks. Release 1/1 and installed 1/1 CTest each exercise six
+positive profiles plus negative checks. Architecture PASS including
+defi_crypto. Initial installed configure failures corrected by
+explicit existing provider prefixes. All owned sessions exited.
+No production code change or new dependency; no financial dispatch,
+hosted CI, new sanitizer run or full provider-security audit.
+Baseline 12/12, extensions 0/5 accepted. Remaining E05: qualified
+delegated transfer and broader hooks, isolated reference execution,
+block-bound economic approval, deployment/funding-domain and
+production security qualification. E01–E04 gates unchanged.
+Policy lock unchanged; complete authority reread not established.

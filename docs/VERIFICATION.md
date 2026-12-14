@@ -2244,3 +2244,49 @@ actual financial dispatch, real ECDSA recovery or deployed execution.
 Sanitizer not rerun for this increment. Full policy audit not established.
 Permit2 does not enforce witness contents against transferDetails.
 E05 remains open.
+
+
+## 2026-12-14 — E05 real-provider Permit2 integration
+
+Base 76ce1e9c232005a3728edf4c9a50ec948beb231d. V3 affected-surface
+verification for the new opt-in test target and installed consumer.
+All six Permit2 review profiles exercised with existing experimental
+EthashKeccak (ethash 1.1.0) and Secp256k1Recovery (libsecp256k1 0.8.0).
+Independent offline host Keccak oracle and public synthetic secp256k1
+generator-point ECDSA vectors; no actual wallet, key custody, network
+or live transaction. The six exact expected digests and low-S
+signatures are in tests/defi_crypto_tests.cpp. Positive recovery to
+the fixture owner, correct target/selector and required sender, wrong
+parity, rejected approval, changed witness recipient, reversed batch
+and consumed nonce exercised.
+- Release configure/generate and target build 12/12, CTest
+  defi.crypto.permit2 1/1 (0.02s), containing six positive profiles
+  and negative checks; session 22d23ee2-318f-4cfa-8175-905204794e51 exit 0.
+  Commands: cmake -S . -B build/p11-current-linux-full;
+  cmake --build build/p11-current-linux-full --target onchain_defi_crypto_tests --parallel 1;
+  ctest --test-dir build/p11-current-linux-full -R '^defi[.]crypto[.]' --output-on-failure --no-tests=error.
+- Installed crypto consumer configure initially failed twice because
+  the explicit provider prefix contract was not supplied. Corrected
+  by setting OnchainBaseSdk_KECCAK_PREFIX and
+  OnchainBaseSdk_SECP256K1_PREFIX to the existing pinned prefixes.
+  Configure/generate succeeded, build 27/27, CTest
+  installed.defi.crypto.permit2 1/1 (0.01s), session
+  cf758810-6032-4bec-a5fc-478269e8a594 exit 0.
+  Commands: cmake --install build/p11-current-linux-full --prefix
+  build/p11-current-linux-full-prefix; configure tests/consumer/crypto
+  in build/p11-full-consumer-defi-crypto with Ninja, Clang 23.1.6,
+  Release, installed SDK and explicit pinned provider prefixes;
+  cmake --build build/p11-full-consumer-defi-crypto --target
+  onchain_defi_crypto_consumer --parallel 1;
+  ctest --test-dir build/p11-full-consumer-defi-crypto
+  -R '^installed[.]defi[.]crypto[.]' --output-on-failure --no-tests=error.
+- Lexical and observed architecture checks PASS, including defi_crypto
+  optional profile and the previously enabled full-profile checks.
+No production implementation changes or new external dependency.
+Real provider integration is verified for these synthetic vectors,
+not independent cryptographic implementation review, deployed
+contract execution or production security qualification. No new
+sanitizer/complete default or cross-platform run, hosted CI,
+financial dispatch or full policy audit. The pinned policy revision
+was inspected; complete routed policy reread not established.
+E05 remains open.

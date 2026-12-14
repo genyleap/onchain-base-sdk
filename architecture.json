@@ -404,6 +404,7 @@
     ],
     "onchain_defi": ["onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate", "onchain_crypto"],
     "onchain_defi_tests": ["onchain_defi", "onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate", "onchain_crypto"],
+    "onchain_defi_crypto_tests": ["onchain_defi", "onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate", "onchain_crypto", "onchain_keccak", "onchain_secp256k1"],
     "onchain_simple_account": ["onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_simple_account_tests": ["onchain_simple_account", "onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_erc20": [
@@ -606,6 +607,7 @@
     "onchain_contract": "onchain.evm.contract",
     "onchain_defi": "onchain.evm.contract.defi",
     "onchain_defi_tests": "@defi_consumer",
+    "onchain_defi_crypto_tests": "@defi_crypto_consumer",
     "onchain_simple_account": "onchain.evm.contract.simple_account",
     "onchain_simple_account_tests": "@simple_account_consumer",
     "onchain_erc20": "onchain.evm.contract.erc20",
@@ -771,6 +773,7 @@
     "@base_bridge_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.base.bridge"],
     "@user_operation_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.evm.account.operation"],
     "@defi_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.contract", "onchain.evm.contract.defi"],
+    "@defi_crypto_consumer": ["onchain.core", "onchain.crypto", "onchain.crypto.keccak", "onchain.crypto.secp256k1", "onchain.evm.contract", "onchain.evm.contract.defi"],
     "@simple_account_consumer": ["onchain.core", "onchain.evm.contract", "onchain.evm.contract.simple_account"],
     "@erc20_consumer": [
       "onchain.core",
@@ -929,6 +932,7 @@
     "ensip15_corpus": ["onchain_basenames_ensip15_corpus_cli"],
     "x402_crypto": ["onchain_x402_verification_crypto_tests"],
     "siwe_crypto": ["onchain_siwe_verification_crypto_tests"],
+    "defi_crypto": ["onchain_defi_crypto_tests"],
     "x402_payload_crypto": ["onchain_x402_payload_crypto_tests"],
     "x402_settlement_https_crypto": ["onchain_x402_settlement_https_crypto_tests"],
     "secp256k1": [
