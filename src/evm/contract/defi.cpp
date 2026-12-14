@@ -720,7 +720,7 @@ namespace {
 
 auto validPool(const PoolKey& pool) noexcept -> bool
 {
-    return validPair(pool.currency0, pool.currency1) &&
+    return pool.currency1 != zeroAddress && pool.currency0 != pool.currency1 &&
         std::ranges::lexicographical_compare(pool.currency0.bytes(), pool.currency1.bytes()) &&
         pool.fee < 1000000 && pool.tickSpacing > 0 && pool.tickSpacing <= 32767 &&
         pool.hooks == zeroAddress;
@@ -763,8 +763,11 @@ auto actionPlan(std::span<const std::uint8_t> actions,
 
 auto settleSwap(Target router, const core::Address& input, const core::Address& output,
     const core::UInt256& amount, const core::UInt256& limit, Deadline deadline,
-    bool exactOutput, std::uint8_t action, const abi::Bytes& swap) -> PreparedCall
+    bool exactOutput, std::uint8_t action, const abi::Bytes& swap, bool nativeFunding = false) -> PreparedCall
 {
+    if ((input == zeroAddress) != nativeFunding) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
     const std::array debt{abi::Value{input}, abi::Value{exactOutput ? limit : amount}};
     const std::array credit{abi::Value{output}, abi::Value{exactOutput ? amount : limit}};
     const auto settle = abi::encode(debt);
@@ -786,17 +789,29 @@ auto settleSwap(Target router, const core::Address& input, const core::Address& 
     }
     const auto bytes = scalar(abi::ScalarKind::DynamicBytes);
     const auto executeSchema = tuple({bytes, array(bytes), scalar(abi::ScalarKind::Unsigned, 256)});
+    abi::Bytes commands{0x10};
+    aggregate::Node::Children inputs{{abi::ScalarValue{std::move(*payload)}}};
+    if (nativeFunding) {
+        // Fixed recipient alias MSG_SENDER (address(1)); never caller-supplied.
+        const auto caller = core::Address::fromHex("0x0000000000000000000000000000000000000001").value();
+        const std::array refund{abi::Value{zeroAddress}, abi::Value{caller}, abi::Value{core::UInt256{}}};
+        auto encoded = abi::encode(refund);
+        if (!encoded) {
+            return std::unexpected{Failure{encoded.error()}};
+        }
+        commands.push_back(0x04);
+        inputs.push_back({abi::ScalarValue{std::move(*encoded)}});
+    }
     const aggregate::Node execute{aggregate::Node::Children{
-        {abi::ScalarValue{abi::Bytes{0x10}}},
-        {aggregate::Node::Children{{abi::ScalarValue{std::move(*payload)}}}},
+        {abi::ScalarValue{std::move(commands)}}, {std::move(inputs)},
         {abi::ScalarValue{number(deadline.expiresSeconds)}}}};
     return bind(router, {0x35, 0x93, 0x56, 0x4c}, aggregate::encode(executeSchema, execute));
 }
 
 auto swapPlan(Target router, const PoolKey& pool, bool zeroForOne,
     const core::UInt256& amount, const core::UInt256& limit,
-    const core::UInt256& minimumHopPriceX36, Deadline deadline, bool exactOutput)
-    -> PreparedCall
+    const core::UInt256& minimumHopPriceX36, Deadline deadline, bool exactOutput,
+    bool nativeFunding = false) -> PreparedCall
 {
     if (!validIdentity(router, router.address) || !validPool(pool)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -822,13 +837,25 @@ auto swapPlan(Target router, const PoolKey& pool, bool zeroForOne,
     const auto input = zeroForOne ? pool.currency0 : pool.currency1;
     const auto output = zeroForOne ? pool.currency1 : pool.currency0;
     return settleSwap(router, input, output, amount, limit, deadline, exactOutput,
-        static_cast<std::uint8_t>(exactOutput ? 0x08 : 0x06), *swap);
+        static_cast<std::uint8_t>(exactOutput ? 0x08 : 0x06), *swap, nativeFunding);
 }
 
 auto positionPlan(Target manager, std::span<const std::uint8_t> actions,
-    std::span<const abi::Bytes> params, Deadline deadline) -> PreparedCall
+    std::span<const abi::Bytes> params, Deadline deadline, bool nativeFunding = false) -> PreparedCall
 {
-    auto payload = actionPlan(actions, params);
+    abi::Bytes selectedActions{actions.begin(), actions.end()};
+    std::vector<abi::Bytes> selectedParams{params.begin(), params.end()};
+    if (nativeFunding) {
+        const auto caller = core::Address::fromHex("0x0000000000000000000000000000000000000001").value();
+        const std::array values{abi::Value{zeroAddress}, abi::Value{caller}};
+        auto encoded = abi::encode(values);
+        if (!encoded) {
+            return std::unexpected{Failure{encoded.error()}};
+        }
+        selectedActions.push_back(0x14);
+        selectedParams.push_back(std::move(*encoded));
+    }
+    auto payload = actionPlan(selectedActions, selectedParams);
     if (!payload) {
         return std::unexpected{Failure{payload.error()}};
     }
@@ -882,7 +909,7 @@ struct RoutePath final {
 auto routePath(std::span<const PoolKey> pools, const core::Address& input,
     uniswap_v3::Direction direction) -> std::expected<RoutePath, Error>
 {
-    if (pools.empty() || pools.size() > maximumHops || input == zeroAddress ||
+    if (pools.empty() || pools.size() > maximumHops ||
         (direction != uniswap_v3::Direction::ExactInput &&
             direction != uniswap_v3::Direction::ExactOutput)) {
         return std::unexpected{Error::InvalidPath};
@@ -925,9 +952,11 @@ auto pathSchema() -> aggregate::Schema
 
 }
 
-auto swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
+namespace {
+
+auto swapPathPlan(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
     uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline) -> PreparedCall
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline, bool nativeFunding) -> PreparedCall
 {
     if (!validIdentity(router, router.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -964,7 +993,54 @@ auto swapPath(Target router, std::span<const PoolKey> pools, const core::Address
         return std::unexpected{Failure{swap.error()}};
     }
     return settleSwap(router, currencyIn, route->output, amount, limit, deadline,
-        exactOutput, static_cast<std::uint8_t>(exactOutput ? 0x09 : 0x07), *swap);
+        exactOutput, static_cast<std::uint8_t>(exactOutput ? 0x09 : 0x07), *swap, nativeFunding);
+}
+
+auto nativeResult(PreparedCall call, uniswap_v3::Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit)
+    -> std::expected<NativeCall, Failure>
+{
+    if (!call) {
+        return std::unexpected{call.error()};
+    }
+    return NativeCall{std::move(*call),
+        direction == uniswap_v3::Direction::ExactOutput ? limit : amount};
+}
+
+}
+
+auto swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
+    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline) -> PreparedCall
+{
+    return swapPathPlan(router, pools, currencyIn, direction, amount, limit,
+        minimumHopPricesX36, deadline, false);
+}
+
+auto swapNativeInput(Target router, const PoolKey& pool, uniswap_v3::Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit,
+    const core::UInt256& minimumHopPriceX36, Deadline deadline, NativeRefund refund)
+    -> std::expected<NativeCall, Failure>
+{
+    if (refund != NativeRefund::EntireContractBalanceToCaller || pool.currency0 != zeroAddress ||
+        (direction != uniswap_v3::Direction::ExactInput &&
+            direction != uniswap_v3::Direction::ExactOutput)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    return nativeResult(swapPlan(router, pool, true, amount, limit, minimumHopPriceX36,
+        deadline, direction == uniswap_v3::Direction::ExactOutput, true), direction, amount, limit);
+}
+
+auto swapNativeInputPath(Target router, std::span<const PoolKey> pools,
+    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline, NativeRefund refund)
+    -> std::expected<NativeCall, Failure>
+{
+    if (refund != NativeRefund::EntireContractBalanceToCaller) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    return nativeResult(swapPathPlan(router, pools, zeroAddress, direction, amount, limit,
+        minimumHopPricesX36, deadline, true), direction, amount, limit);
 }
 
 auto quotePath(Target quoter, std::span<const PoolKey> pools, const core::Address& currencyIn,
@@ -1055,12 +1131,15 @@ auto decodePositionLiquidity(std::span<const std::uint8_t> result)
     return std::get<core::UInt256>(values->front());
 }
 
-auto mint(Target manager, const PoolKey& pool, std::int32_t tickLower,
+namespace {
+
+auto mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower,
     std::int32_t tickUpper, const core::UInt256& liquidity,
     const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline) -> PreparedCall
+    const core::Address& owner, Deadline deadline, bool nativeFunding) -> PreparedCall
 {
     if (!validIdentity(manager, owner) || !explicitRecipient(owner) || !validPool(pool) ||
+        (pool.currency0 == zeroAddress) != nativeFunding ||
         tickLower < -887272 || tickUpper > 887272 || tickLower >= tickUpper ||
         tickLower % pool.tickSpacing != 0 || tickUpper % pool.tickSpacing != 0) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1090,14 +1169,15 @@ auto mint(Target manager, const PoolKey& pool, std::int32_t tickLower,
     }
     constexpr std::array<std::uint8_t, 2> actions{0x02, 0x0d};
     const std::array params{*mint, *settle};
-    return positionPlan(manager, actions, params, deadline);
+    return positionPlan(manager, actions, params, deadline, nativeFunding);
 }
 
-auto increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+auto increasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& maximum0,
-    const core::UInt256& maximum1, Deadline deadline) -> PreparedCall
+    const core::UInt256& maximum1, Deadline deadline, bool nativeFunding) -> PreparedCall
 {
-    if (!validIdentity(manager, manager.address) || !validPool(pool) || !finiteAmount(tokenId)) {
+    if (!validIdentity(manager, manager.address) || !validPool(pool) ||
+        (pool.currency0 == zeroAddress) != nativeFunding || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     if (!boundedDelta(liquidity) || !boundedDelta(maximum0) || !boundedDelta(maximum1)) {
@@ -1126,7 +1206,59 @@ auto increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256&
     }
     constexpr std::array<std::uint8_t, 3> actions{0x00, 0x12, 0x12};
     const std::array params{*increase, *close0, *close1};
-    return positionPlan(manager, actions, params, deadline);
+    return positionPlan(manager, actions, params, deadline, nativeFunding);
+}
+
+auto fundedPosition(PreparedCall call, const core::UInt256& value)
+    -> std::expected<NativeCall, Failure>
+{
+    if (!call) {
+        return std::unexpected{call.error()};
+    }
+    return NativeCall{std::move(*call), value};
+}
+
+}
+
+auto mint(Target manager, const PoolKey& pool, std::int32_t tickLower,
+    std::int32_t tickUpper, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1,
+    const core::Address& owner, Deadline deadline) -> PreparedCall
+{
+    return mintPlan(manager, pool, tickLower, tickUpper, liquidity, maximum0, maximum1,
+        owner, deadline, false);
+}
+
+auto increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::UInt256& liquidity, const core::UInt256& maximum0,
+    const core::UInt256& maximum1, Deadline deadline) -> PreparedCall
+{
+    return increasePlan(manager, pool, tokenId, liquidity, maximum0, maximum1, deadline, false);
+}
+
+auto mintNative(Target manager, const PoolKey& pool, std::int32_t tickLower,
+    std::int32_t tickUpper, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1,
+    const core::Address& owner, Deadline deadline, NativeRefund refund)
+    -> std::expected<NativeCall, Failure>
+{
+    if (refund != NativeRefund::EntireContractBalanceToCaller) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    return fundedPosition(mintPlan(manager, pool, tickLower, tickUpper, liquidity,
+        maximum0, maximum1, owner, deadline, true), maximum0);
+}
+
+auto increaseNativeLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::UInt256& liquidity, const core::UInt256& maximum0,
+    const core::UInt256& maximum1, Deadline deadline, NativeRefund refund)
+    -> std::expected<NativeCall, Failure>
+{
+    if (refund != NativeRefund::EntireContractBalanceToCaller) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    return fundedPosition(increasePlan(manager, pool, tokenId, liquidity,
+        maximum0, maximum1, deadline, true), maximum0);
 }
 
 auto collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,

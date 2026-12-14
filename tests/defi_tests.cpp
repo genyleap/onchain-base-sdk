@@ -914,6 +914,153 @@ auto router02() -> int
     return v3::decodePosition(expected, 60) ? 63 : 0;
 }
 
+auto v4Native() -> int
+{
+    namespace v4 = defi::uniswap_v4;
+    using defi::uniswap_v3::Direction;
+    constexpr auto refund = v4::NativeRefund::EntireContractBalanceToCaller;
+    constexpr auto invalidRefund = static_cast<v4::NativeRefund>(0);
+    const v4::PoolKey pool{address(0), address(2), 3000, 60, address(0)};
+    std::vector<std::uint8_t> key(160);
+    addressWord(key, 32, 2);
+    word(key, 64, 3000);
+    word(key, 96, 60);
+    const PoolHashFixture provider;
+    if (!v4::poolId(pool, provider) || provider.input != key) {
+        return 64;
+    }
+    const auto execute = [](std::span<const std::uint8_t> payload, bool funded) {
+        std::vector<std::uint8_t> expected(100);
+        selector(expected, {0x35, 0x93, 0x56, 0x4c});
+        word(expected, 4, 96);
+        word(expected, 36, 160);
+        word(expected, 68, 1200);
+        const std::vector<std::uint8_t> commands = funded
+            ? std::vector<std::uint8_t>{0x10, 0x04} : std::vector<std::uint8_t>{0x10};
+        append(expected, dynamicBytes(commands));
+        std::vector<std::vector<std::uint8_t>> inputs{{payload.begin(), payload.end()}};
+        if (funded) {
+            std::vector<std::uint8_t> sweep(96);
+            word(sweep, 32, 1);
+            inputs.push_back(sweep);
+        }
+        append(expected, bytesArray(inputs));
+        return expected;
+    };
+    std::vector<std::uint8_t> swap(384);
+    word(swap, 0, 32);
+    std::ranges::copy(key, swap.begin() + 32);
+    word(swap, 192, 1);
+    word(swap, 224, 100);
+    word(swap, 256, 90);
+    word(swap, 288, 7);
+    word(swap, 320, 320);
+    std::vector<std::uint8_t> debt(64), credit(64);
+    word(debt, 32, 100);
+    addressWord(credit, 0, 2);
+    word(credit, 32, 90);
+    const std::array<std::uint8_t, 3> inActions{0x06, 0x0c, 0x0f};
+    const std::array inParams{swap, debt, credit};
+    const auto funded = v4::swapNativeInput(target(), pool, Direction::ExactInput,
+        number("100"), number("90"), number("7"), {1000, 1200}, refund);
+    if (!funded || funded->value != number("100") ||
+        funded->call.calldata != execute(actionsFixture(inActions, inParams), true) ||
+        v4::swapExactInput(target(), pool, true, number("100"), number("90"), {}, {1000, 1200}) ||
+        v4::swapNativeInput(target(), pool, Direction::ExactInput,
+            number("100"), number("90"), {}, {1000, 1200}, invalidRefund)) {
+        return 65;
+    }
+    const std::array<std::uint8_t, 3> outActions{0x08, 0x0c, 0x0f};
+    word(swap, 224, 90);
+    word(swap, 256, 100);
+    const std::array outParams{swap, debt, credit};
+    const auto exact = v4::swapNativeInput(target(), pool, Direction::ExactOutput,
+        number("90"), number("100"), number("7"), {1000, 1200}, refund);
+    if (!exact || exact->value != number("100") ||
+        exact->call.calldata != execute(actionsFixture(outActions, outParams), true)) {
+        return 66;
+    }
+    word(swap, 192, 0);
+    addressWord(debt, 0, 2);
+    addressWord(credit, 0, 0);
+    const std::array nativeOutParams{swap, debt, credit};
+    const auto nativeOut = v4::swapExactOutput(target(), pool, false,
+        number("90"), number("100"), number("7"), {1000, 1200});
+    if (!nativeOut || nativeOut->calldata != execute(actionsFixture(outActions, nativeOutParams), false)) {
+        return 67;
+    }
+    const std::array pools{pool, v4::PoolKey{address(2), address(3), 500, 10, address(0)}};
+    const auto path = v4::swapNativeInputPath(target(), pools, Direction::ExactInput,
+        number("100"), number("90"), {}, {1000, 1200}, refund);
+    if (!path || path->value != number("100") ||
+        v4::swapPath(target(), pools, address(0), Direction::ExactInput,
+            number("100"), number("90"), {}, {1000, 1200}) ||
+        !v4::quotePath(target(), pools, address(0), Direction::ExactInput, number("100"))) {
+        return 68;
+    }
+    const auto position = [](std::span<const std::uint8_t> payload) {
+        std::vector<std::uint8_t> expected(68);
+        selector(expected, {0xdd, 0x46, 0x50, 0x8f});
+        word(expected, 4, 64);
+        word(expected, 36, 1200);
+        append(expected, dynamicBytes(payload));
+        return expected;
+    };
+    std::vector<std::uint8_t> mint(416);
+    std::ranges::copy(key, mint.begin());
+    std::ranges::fill(std::span{mint}.subspan(160, 32), 0xff);
+    mint[191] = 0x88;
+    word(mint, 192, 120);
+    word(mint, 224, 10);
+    word(mint, 256, 100);
+    word(mint, 288, 200);
+    addressWord(mint, 320, 4);
+    word(mint, 352, 384);
+    std::vector<std::uint8_t> pair(64), sweep(64);
+    addressWord(pair, 32, 2);
+    word(sweep, 32, 1);
+    const std::array<std::uint8_t, 3> mintActions{0x02, 0x0d, 0x14};
+    const std::array mintParams{mint, pair, sweep};
+    const auto created = v4::mintNative(target(), pool, -120, 120, number("10"),
+        number("100"), number("200"), address(4), {1000, 1200}, refund);
+    if (!created || created->value != number("100") ||
+        created->call.calldata != position(actionsFixture(mintActions, mintParams)) ||
+        v4::mint(target(), pool, -120, 120, number("10"), number("100"), number("200"),
+            address(4), {1000, 1200})) {
+        return 69;
+    }
+    std::vector<std::uint8_t> modify(192);
+    word(modify, 0, 7);
+    word(modify, 32, 10);
+    word(modify, 64, 100);
+    word(modify, 96, 200);
+    word(modify, 128, 160);
+    std::vector<std::uint8_t> close0(32), close1(32);
+    addressWord(close1, 0, 2);
+    const std::array<std::uint8_t, 4> increaseActions{0x00, 0x12, 0x12, 0x14};
+    const std::array increaseParams{modify, close0, close1, sweep};
+    const auto increased = v4::increaseNativeLiquidity(target(), pool, number("7"), number("10"),
+        number("100"), number("200"), {1000, 1200}, refund);
+    if (!increased || increased->value != number("100") ||
+        increased->call.calldata != position(actionsFixture(increaseActions, increaseParams)) ||
+        v4::increaseLiquidity(target(), pool, number("7"), number("10"), number("100"),
+            number("200"), {1000, 1200})) {
+        return 70;
+    }
+    pair.resize(96);
+    addressWord(pair, 64, 4);
+    const std::array<std::uint8_t, 2> decreaseActions{0x01, 0x11};
+    const std::array decreaseParams{modify, pair};
+    const auto decreased = v4::decreaseLiquidity(target(), pool, number("7"), number("10"),
+        number("100"), number("200"), address(4), {1000, 1200});
+    if (!decreased || decreased->calldata != position(actionsFixture(decreaseActions, decreaseParams)) ||
+        !v4::collectFees(target(), pool, number("7"), address(4), {1000, 1200})) {
+        return 71;
+    }
+    const v4::PoolKey invalidPool{address(2), address(0), 3000, 60, address(0)};
+    return v4::poolId(invalidPool, provider) ? 72 : 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -945,6 +1092,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "router02") {
         return router02();
+    }
+    if (mode == "v4-native") {
+        return v4Native();
     }
     return 17;
 }

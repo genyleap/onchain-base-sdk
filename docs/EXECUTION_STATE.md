@@ -1337,3 +1337,21 @@ broader liquidity/deployment-specific profiles, block-bound economics
 and authorization, isolated execution and deployment qualification.
 E01–E04 gates unchanged. Disk 98% used, approximately 1.7 GiB free.
 Policy lock unchanged.
+
+
+## 2026-12-14 — E05 native currency funding
+
+Execution Level: HIGH. Base 8e38b1982553c9c3f0ebe8aeb73748d7a1dc2187.
+ADR-0210 adds hookless native currency pool identity, zero-value native
+output/intermediate routes, payable single/multi-pool swap and native
+position mint/increase, quotes and position observations. NativeCall
+owns exact wei; nondefault explicit whole-balance refund to caller
+requires independently authenticated and authorized funding domain.
+Release 9/9, installed 9/9, ASan/UBSan 9/9 (leaks disabled), lexical
+and observed architecture PASS. All owned test sessions exited 0.
+No new dependency, hosted CI or financial dispatch. Baseline 12/12,
+extensions 0/5 accepted. Remaining E05: hook/dynamic-fee profiles,
+signed Permit2 lifecycle, block-bound economics and authorization,
+isolated execution and deployment/funding-domain qualification.
+E01–E04 remaining gates unchanged. Disk 98% used, ~1.7 GiB free.
+Policy lock unchanged; no new complete authority audit claimed.

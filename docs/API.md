@@ -723,3 +723,23 @@ position fields, preserving exact quantities and signed ticks with
 caller-authenticated spacing. The approved operator is not the NFT owner;
 independently authenticate ownership, block, token and deployment.
 No automatic approval or transaction dispatch. See ADR-0209.
+
+
+### V4 native currency funding (ADR-0210)
+
+A hookless static-fee `PoolKey` may now use zero currency0 for native
+ETH. The other currency must be nonzero and sorted. Existing zero-value
+swap APIs accept native output/intermediate currencies, not native input.
+Quotes, pool IDs and position reads, decreases and fee collection accept
+native pools. `swapNativeInput`, `swapNativeInputPath`, `mintNative`
+and `increaseNativeLiquidity` return an owning `NativeCall` with
+exact transaction value in wei and passive calldata. The separate
+funded APIs require `NativeRefund::EntireContractBalanceToCaller`
+explicitly. The refund is the reference contract's entire remaining
+native balance to the actual caller, NOT a bounded per-transaction
+refund. Independently authenticate an isolated, authorized funding
+domain and bind exact value/caller/deployment/economic limits at
+approval and execution. Do not use on an unqualified shared balance
+domain. No arbitrary recipient or automatic dispatch. Native funded
+position calls retain positive two-sided spending caps. Hook/dynamic
+fee behavior and signed Permit2 remain outside this profile.

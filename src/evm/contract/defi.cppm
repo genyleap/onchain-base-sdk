@@ -193,7 +193,7 @@ struct PositionRange final {
 
 namespace uniswap_v4 {
 
-/** @brief Static-fee, hookless ERC20 pool profile. Native and hook pools rejected. */
+/** @brief Static-fee, hookless pool. Zero currency0 denotes native ETH; currency1 is ERC20. */
 struct PoolKey final {
     core::Address currency0;
     core::Address currency1;
@@ -221,7 +221,8 @@ using PoolFailure = std::variant<Error, encoding::abi::Error, crypto::Error>;
     const core::UInt256& amountOut, const core::UInt256& maximumIn,
     const core::UInt256& minimumHopPriceX36, Deadline deadline) -> PreparedCall;
 
-/** @brief Forward-ordered pool route; 2–4 hops, distinct currencies, hookless ERC20.
+/** @brief Forward-ordered pool route; 2–4 hops, distinct currencies, hookless.
+ * @note Zero-value swap APIs reject native input; native output/intermediate is allowed.
  * @note Exact output uses the same hop order, with previous rather than next
  * currency encoded in each PathKey. Prices are in forward hop order.
  */
@@ -231,6 +232,29 @@ inline constexpr std::size_t maximumHops{4};
     const core::Address& currencyIn, uniswap_v3::Direction direction,
     const core::UInt256& amount, const core::UInt256& limit,
     std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline) -> PreparedCall;
+
+/** @brief Explicit native funding policy for a caller-authenticated funding domain.
+ * @note The pinned router/manager sweep returns its ENTIRE native balance, not just
+ * excess msg.value. Use only if the caller independently establishes and
+ * authorizes that balance domain; never assume shared-router funds are yours.
+ */
+enum class NativeRefund { EntireContractBalanceToCaller = 1 };
+
+/** @brief Passive payable plan. Value is exact wei; no signing or dispatch. */
+struct NativeCall final {
+    contract::Call call;
+    core::UInt256 value;
+};
+
+[[nodiscard]] auto swapNativeInput(Target router, const PoolKey& pool,
+    uniswap_v3::Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, const core::UInt256& minimumHopPriceX36,
+    Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>;
+
+[[nodiscard]] auto swapNativeInputPath(Target router, std::span<const PoolKey> pools,
+    uniswap_v3::Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, std::span<const core::UInt256> minimumHopPricesX36,
+    Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>;
 
 /** @brief Reference V4Quoter simulation; one to four pools.
  * @note Quotes do not prove full delivery or execution readiness.
@@ -270,7 +294,8 @@ struct PositionInfo final {
     -> std::expected<core::UInt256, Failure>;
 
 /** @brief Mint exact liquidity with explicit spending caps and owner.
- * @note Pool is already initialized. Hookless ERC20 only; no arbitrary actions.
+ * @note Pool is already initialized. Native-funded mint/increase are not
+ * supported by these zero-value APIs; no arbitrary actions.
  */
 [[nodiscard]] auto mint(Target manager, const PoolKey& pool,
     std::int32_t tickLower, std::int32_t tickUpper, const core::UInt256& liquidity,
@@ -283,6 +308,21 @@ struct PositionInfo final {
     const core::UInt256& tokenId, const core::UInt256& liquidity,
     const core::UInt256& maximum0, const core::UInt256& maximum1,
     Deadline deadline) -> PreparedCall;
+
+/** @brief Payable native/ ERC20 position mint or increase; native cap is msg.value.
+ * @note Same explicit whole-balance refund policy as native swaps. Caller
+ * independently authenticates isolated funding domain, pool and owner.
+ */
+[[nodiscard]] auto mintNative(Target manager, const PoolKey& pool,
+    std::int32_t tickLower, std::int32_t tickUpper, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1,
+    const core::Address& owner, Deadline deadline, NativeRefund refund)
+    -> std::expected<NativeCall, Failure>;
+
+[[nodiscard]] auto increaseNativeLiquidity(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1,
+    Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>;
 
 /** @brief Collect accrued fees via zero-liquidity decrease and TAKE_PAIR.
  * @note No arbitrary recipient sentinel, no guarantee of a nonzero payout.

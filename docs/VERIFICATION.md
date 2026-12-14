@@ -2053,3 +2053,27 @@ malformed result, signed int24 ticks, uint96 nonce and range validation.
 No new dependency, hosted CI, live trade, independently authenticated
 deployment, isolated reference execution, leak-enabled test, automated
 formatting or non-Linux verification. E05 acceptance remains open.
+
+
+## 2026-12-14 — E05 V4 native currency funding (ADR-0210)
+
+Base 8e38b1982553c9c3f0ebe8aeb73748d7a1dc2187. Extend reference hookless
+V4 pool identity and native currency routes, quotes and position plans.
+Separate payable NativeCall owns exact wei; explicit nondefault whole-
+balance refund policy. Independent byte fixtures cover single exact-input/
+output with ETH funding, zero-value native output, router and position
+manager sweep to fixed caller alias, native mint/increase/decrease and
+rejection. Multi-hop native input/quote construction exercised. Native
+pool hash fixture checks canonical provider input, not real provider
+integration. The reference sweep is an entire-balance operation; no
+claim of isolated per-transaction refund or safe shared funding domain.
+- Release targeted build 15/15, CTest 9/9 (0.03s), session
+  346362d4-6d74-4ff2-bdc5-08b613e53877 exit 0.
+- Installed ordinary consumer build 12/12, CTest 9/9 (0.03s), session
+  abab307f-41db-400c-9bb9-f051f3eee9ae exit 0.
+- ASan/UBSan targeted build 15/15, CTest 9/9 (0.16s), session
+  ef1bbb5f-7d93-4ec9-8ae0-7fb40d5c91a2 exit 0; leaks disabled.
+- Lexical and observed full-profile architecture and diff checks PASS.
+No new dependency, hosted CI, live financial execution, isolated
+contract execution, funding-domain/deployment qualification, full
+policy audit, leak-enabled run or non-Linux qualification. E05 open.
