@@ -1602,7 +1602,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_stocks_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS catalog numeric malformed limits protocol nav-feed supply metadata prospectuses actions action-details request-plan asset-references catalog-sequence action-sequence)
+        foreach(case IN ITEMS catalog numeric malformed limits protocol nav-feed supply metadata prospectuses actions action-details request-plan asset-references catalog-sequence action-sequence atomic-supply)
             add_test(NAME base.stocks.${case} COMMAND onchain_stocks_tests ${case})
         endforeach()
 

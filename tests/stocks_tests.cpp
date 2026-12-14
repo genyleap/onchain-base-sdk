@@ -151,6 +151,62 @@ int navFeed()
                : 17;
 }
 
+int atomicSupply()
+{
+    struct Case final {
+        std::string_view number;
+        std::uint8_t decimals;
+        std::string_view atomic;
+    };
+
+    constexpr std::array cases{
+        Case{"9007199254740993.123456", 6, "9007199254740993123456"},
+        Case{"1.234e-5", 8, "1234"},
+        Case{"1E+6", 6, "1000000000000"},
+        Case{"1000e-3", 0, "1"},
+        Case{"0.000", 255, "0"},
+        Case{"0e99999999999999999", 0, "0"},
+        Case{"1e-255", 255, "1"},
+        Case{
+            "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+            0,
+            "115792089237316195423570985008687907853269984665640564039457584007913129639935"}};
+    const auto token = tokenPolicy();
+    for (const auto& item : cases) {
+        const auto result =
+            stocks::toAtomicSupply({token, std::string{item.number}}, item.decimals);
+        if (!result || result->toDecimal() != item.atomic) {
+            return 81;
+        }
+    }
+    using stocks::SupplyConversionError;
+    const auto rejected =
+        [&](std::string_view number, std::uint8_t decimals, SupplyConversionError error) {
+            const auto result = stocks::toAtomicSupply({token, std::string{number}}, decimals);
+            return !result && result.error() == error;
+        };
+    for (const auto number : {"-0", "+1", "01", "1.", ".1", "1e", "1e+", "1e--2", "1 2", ""}) {
+        if (!rejected(number, 6, SupplyConversionError::InvalidNumber)) {
+            return 82;
+        }
+    }
+    if (!rejected("1.0000001", 6, SupplyConversionError::FractionalAtomicUnit) ||
+        !rejected("1e-999999999", 255, SupplyConversionError::FractionalAtomicUnit) ||
+        !rejected("1e999999999", 0, SupplyConversionError::Overflow) ||
+        !rejected("1", 255, SupplyConversionError::Overflow) ||
+        !rejected(
+            "115792089237316195423570985008687907853269984665640564039457584007913129639936",
+            0,
+            SupplyConversionError::Overflow) ||
+        !rejected(std::string(513, '0'), 0, SupplyConversionError::SizeLimit)) {
+        return 83;
+    }
+    auto invalid = token;
+    invalid.chainId = core::UInt256{};
+    const auto bad = stocks::toAtomicSupply({invalid, "1"}, 6);
+    return !bad && bad.error() == SupplyConversionError::InvalidPolicy ? 0 : 84;
+}
+
 int supply()
 {
     const auto expected = tokenPolicy();
@@ -853,6 +909,9 @@ int run(std::string_view scenario)
     }
     if (scenario == "nav-feed") {
         return navFeed();
+    }
+    if (scenario == "atomic-supply") {
+        return atomicSupply();
     }
     if (scenario == "supply") {
         return supply();

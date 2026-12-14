@@ -124,6 +124,27 @@ struct TotalSupply final {
     std::string_view body,
     const TokenPolicy& policy) -> std::expected<TotalSupply, Failure>;
 
+/** @brief Exact normalized-to-atomic conversion failures. */
+enum class SupplyConversionError {
+    InvalidPolicy,
+    InvalidNumber,
+    SizeLimit,
+    FractionalAtomicUnit,
+    Overflow
+};
+
+/**
+ * @brief Convert a reported normalized supply to exact uint256 atomic units.
+ * @param supply Caller-associated observation; its policy and number are revalidated.
+ * @param decimals Independently established token precision, not inferred from supply.
+ * @note Accepts nonnegative JSON number lexemes, including exponents, up to
+ * 512 bytes. Rejects fractional atomic units and overflow without rounding.
+ * No validation of contract provenance, response freshness or chain state.
+ * The input remains unchanged. Allocation exceptions may propagate.
+ */
+[[nodiscard]] auto toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
+    -> std::expected<core::UInt256, SupplyConversionError>;
+
 /** @brief Independently selected contract and case-insensitive ticker. */
 struct MetadataPolicy final {
     TokenPolicy token;

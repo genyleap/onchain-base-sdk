@@ -779,6 +779,94 @@ auto decodeTotalSupply(std::uint16_t status, std::string_view body, const TokenP
     return TotalSupply{policy, root->text};
 }
 
+auto toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
+    -> std::expected<core::UInt256, SupplyConversionError>
+{
+    if (!validTokenPolicy(supply.token)) {
+        return std::unexpected{SupplyConversionError::InvalidPolicy};
+    }
+    const std::string_view number{supply.normalized};
+    if (number.size() > 512) {
+        return std::unexpected{SupplyConversionError::SizeLimit};
+    }
+    const auto digit = [](char c) {
+        return c >= '0' && c <= '9';
+    };
+    if (number.empty() || !digit(number.front())) {
+        return std::unexpected{SupplyConversionError::InvalidNumber};
+    }
+    std::size_t cursor{};
+    std::string digits;
+    while (cursor < number.size() && digit(number[cursor])) {
+        digits += number[cursor++];
+    }
+    if (digits.size() > 1 && digits.front() == '0') {
+        return std::unexpected{SupplyConversionError::InvalidNumber};
+    }
+    int fraction{};
+    if (cursor < number.size() && number[cursor] == '.') {
+        ++cursor;
+        while (cursor < number.size() && digit(number[cursor])) {
+            digits += number[cursor++];
+            ++fraction;
+        }
+        if (fraction == 0) {
+            return std::unexpected{SupplyConversionError::InvalidNumber};
+        }
+    }
+    int exponent{};
+    if (cursor < number.size() && (number[cursor] == 'e' || number[cursor] == 'E')) {
+        ++cursor;
+        bool negative{};
+        if (cursor < number.size() && (number[cursor] == '+' || number[cursor] == '-')) {
+            negative = number[cursor++] == '-';
+        }
+        const auto start = cursor;
+        while (cursor < number.size() && digit(number[cursor])) {
+            // Beyond 1024, the result is necessarily overflow or sub-atomic
+            // for any nonzero mantissa under the stated input/precision bounds.
+            exponent = std::min(1024, exponent * 10 + number[cursor++] - '0');
+        }
+        if (cursor == start) {
+            return std::unexpected{SupplyConversionError::InvalidNumber};
+        }
+        if (negative) {
+            exponent = -exponent;
+        }
+    }
+    if (cursor != number.size()) {
+        return std::unexpected{SupplyConversionError::InvalidNumber};
+    }
+    const auto first = digits.find_first_not_of('0');
+    if (first == std::string::npos) {
+        return core::UInt256{};
+    }
+    digits.erase(0, first);
+    const int shift = exponent + static_cast<int>(decimals) - fraction;
+    if (shift < 0) {
+        const auto remove = static_cast<std::size_t>(-shift);
+        if (remove >= digits.size() ||
+            !std::ranges::all_of(
+                std::string_view{digits}.substr(digits.size() - remove), [](char c) {
+                    return c == '0';
+                })) {
+            return std::unexpected{SupplyConversionError::FractionalAtomicUnit};
+        }
+        digits.resize(digits.size() - remove);
+    } else {
+        const auto append = static_cast<std::size_t>(shift);
+        if (digits.size() > 78 || append > 78 - digits.size()) {
+            return std::unexpected{SupplyConversionError::Overflow};
+        }
+        digits.append(append, '0');
+    }
+    const auto value = core::UInt256::fromDecimal(digits);
+    if (!value) {
+        return std::unexpected{SupplyConversionError::Overflow};
+    }
+    return *value;
+}
+
 auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>
 {
     if (status != 200) {
