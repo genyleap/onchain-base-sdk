@@ -1717,3 +1717,36 @@ mismatch, context duplicate keys, required stub postOp gas and invalid data.
   Server had 2.2 GiB free (98% used); reuse existing build trees.
   No new external dependency, hosted CI, transaction or deployment.
   Original 12/12 baseline unchanged; extension acceptance 0/5.
+
+
+## 2026-12-14 — E01/E02 reference account and approved submission profile (ADR-0201)
+
+Base 8aab2d2978cfe08b43b1f1793bff796fa670641d. New default SimpleAccount
+component and extended Bundler profile. Pinned reference v0.8/v0.9 ABI
+source revisions and independently computed Keccak selectors documented
+in ADR-0201. Tests compare independent ABI layout, exact size boundary,
+factory address decode, strict by-hash fields/signature and inclusion
+tuple, immutable capture, explicit approval/same-block simulation binding,
+single signer/verifier invocation, failure propagation and matching
+submission hash. Approval tests use scripted providers, not actual
+account signature verification. No financial dispatch or deployment.
+
+- Initial compile session 9e13e2f9-753a-429d-80fa-d67dbf1d1a8a failed
+  on missing explicit variant include; corrected causally, session
+  045c97cc-4638-4ba6-8ade-d844e7f24c95 exit 0, 8/8 pre-approval tests.
+- Final Clang 23.1.6 full-profile Release affected build 19/19,
+  targeted account.simple/account.bundler CTest 9/9 (0.04 s), session
+  466f82c0-e034-4b4a-b2a1-60aa95783568 exit 0.
+- Installed full prefix; affected independent RPC consumer build 12/12,
+  CTest 7/7; ordinary consumer build 12/12, CTest 2/2; session
+  22125a8b-5f78-4b27-8d55-e2852aa5fcd5 exit 0.
+- Clang RPC Debug ASan/UBSan targeted build 37/37,
+  ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1,
+  targeted CTest 9/9 (0.13 s), session
+  4d0b0079-7043-49a9-806d-e74ca2d46a9b exit 0.
+- Lexical and full-profile observed architecture checks PASS; diff check
+  PASS. No full rebuild, new dependency, hosted CI, actual signer/account
+  verifier, isolated deployed reference lifecycle, live service, independent
+  fee policy, durable journal, leak-enabled/format/non-Linux qualification
+  or production acceptance claimed. Disk 2.1 GiB free (98% used).
+  Original development acceptance remains 12/12, extension 0/5.

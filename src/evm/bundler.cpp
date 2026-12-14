@@ -5,16 +5,19 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 module onchain.evm.account.bundler;
 
 import onchain.core;
+import onchain.crypto;
 import onchain.rpc.codec;
 import onchain.encoding.json;
 import onchain.evm.account.operation;
@@ -520,6 +523,300 @@ auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& res
     }
     return SponsorData{*paymaster, std::move(*data), *verification, *post,
         request.stage == SponsorStage::Final || (final && final->text == "true")};
+}
+
+auto lookupRequest(const Domain& domain, const core::Hash256& hash,
+    const operation::PackedOperation& input, std::span<const std::uint8_t> signature)
+    -> std::expected<LookupPlan, Error>
+{
+    if (hash == zeroHash) {
+        return std::unexpected{Error::InvalidIdentity};
+    }
+    if (signature.empty()) {
+        return std::unexpected{Error::InvalidOperation};
+    }
+    auto body = wireOperation(domain, input, signature);
+    if (!body) {
+        return std::unexpected{body.error()};
+    }
+    return LookupPlan{{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"},
+        domain, hash, std::move(*body)};
+}
+
+auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)
+    -> std::expected<std::optional<LookupObservation>, Failure>
+{
+    if (!validVersion(plan.domain.version) || plan.domain.chainId == core::UInt256{} ||
+        plan.domain.entryPoint == zeroAddress || plan.userOpHash == zeroHash ||
+        plan.request.method != "eth_getUserOperationByHash" ||
+        plan.request.params != "[\"" + plan.userOpHash.toHex() + "\"]") {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const auto expected = json::parse(plan.expectedOperationJson);
+    if (!expected || expected->kind != json::Kind::Object ||
+        !json::field(*expected, "signature")) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    const auto root = json::parse(result.json);
+    if (!root) {
+        return std::unexpected{Failure{root.error()}};
+    }
+    if (root->kind == json::Kind::Null) {
+        return std::nullopt;
+    }
+    if (root->kind != json::Kind::Object) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto entry = addressField(*root, "entryPoint");
+    if (!entry || *entry != plan.domain.entryPoint) {
+        return std::unexpected{Failure{Error::IdentityMismatch}};
+    }
+    const auto* observed = json::field(*root, "userOperation");
+    if (!observed || observed->kind != json::Kind::Object ||
+        observed->children.size() != expected->children.size()) {
+        return std::unexpected{Failure{Error::IdentityMismatch}};
+    }
+    // All snapshot fields are generated hex strings. Compare their decoded
+    // nibbles without accepting alternative lengths or quantity spellings.
+    for (const auto& field : expected->children) {
+        const auto* actual = json::field(*observed, field.key);
+        if (field.kind != json::Kind::String || !actual || actual->kind != json::Kind::String ||
+            !field.text.starts_with("0x") || !actual->text.starts_with("0x") ||
+            !std::ranges::equal(std::string_view{field.text}.substr(2),
+                std::string_view{actual->text}.substr(2), [](char lhs, char rhs) {
+                    const auto a = hexNibble(lhs);
+                    const auto b = hexNibble(rhs);
+                    return a && b && *a == *b;
+                })) {
+            return std::unexpected{Failure{Error::IdentityMismatch}};
+        }
+    }
+    const auto* transaction = json::field(*root, "transactionHash");
+    const auto* block = json::field(*root, "blockHash");
+    const auto* height = json::field(*root, "blockNumber");
+    if (!transaction || !block || !height) {
+        return std::unexpected{Failure{Error::IncompleteInclusion}};
+    }
+    const bool transactionNull = transaction->kind == json::Kind::Null;
+    const bool blockNull = block->kind == json::Kind::Null;
+    const bool heightNull = height->kind == json::Kind::Null;
+    if (transactionNull && blockNull && heightNull) {
+        return LookupObservation{plan.userOpHash, plan.domain, std::nullopt};
+    }
+    if (transactionNull || blockNull || heightNull) {
+        return std::unexpected{Failure{Error::IncompleteInclusion}};
+    }
+    const auto tx = hashField(*root, "transactionHash");
+    const auto blockId = hashField(*root, "blockHash");
+    const auto number = quantityField(*root, "blockNumber");
+    if (!tx || !blockId || !number) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return LookupObservation{plan.userOpHash, plan.domain, Inclusion{*tx, *blockId, *number}};
+}
+
+PreparedOperation::PreparedOperation(std::shared_ptr<const State> state) noexcept
+    : m_state{std::move(state)}
+{
+}
+
+auto PreparedOperation::capture(const Domain& domain, const operation::PackedOperation& input,
+    const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider)
+    -> std::expected<PreparedOperation, PreparationFailure>
+{
+    auto json = wireOperation(domain, input, std::nullopt);
+    if (!json) {
+        return std::unexpected{PreparationFailure{json.error()}};
+    }
+    if (domain.version == Version::V07 && delegate) {
+        return std::unexpected{PreparationFailure{Error::InvalidOperation}};
+    }
+    const auto hash = [&] {
+        switch (domain.version) {
+        case Version::V07:
+            return operation::hashV07(input, domain.entryPoint, domain.chainId, provider);
+        case Version::V08:
+            return operation::hashV08(input, domain.entryPoint, domain.chainId, delegate, provider);
+        case Version::V09:
+            return operation::hashV09(input, domain.entryPoint, domain.chainId, delegate, provider);
+        }
+        return std::expected<core::Hash256, operation::Failure>{
+            std::unexpected{operation::Failure{operation::Error::InvalidIdentity}}};
+    }();
+    if (!hash) {
+        return std::unexpected{std::visit([](auto error) -> PreparationFailure {
+            return error;
+        }, hash.error())};
+    }
+    if (*hash == zeroHash) {
+        return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
+    }
+    return PreparedOperation{std::make_shared<const State>(
+        State{domain, *hash, delegate, std::move(*json)})};
+}
+
+auto PreparedOperation::domain() const noexcept -> Domain
+{
+    return m_state->domain;
+}
+
+auto PreparedOperation::digest() const noexcept -> core::Hash256
+{
+    return m_state->digest;
+}
+
+auto PreparedOperation::delegate() const noexcept -> std::optional<core::Address>
+{
+    return m_state->delegate;
+}
+
+auto PreparedOperation::unsignedJson() const -> std::string
+{
+    return m_state->json;
+}
+
+bool PreparedOperation::sameCapture(const PreparedOperation& other) const noexcept
+{
+    return m_state == other.m_state;
+}
+
+SimulationEvidence::SimulationEvidence(const PreparedOperation& prepared,
+    const BlockObservation& block) noexcept : m_prepared{prepared}, m_block{block}
+{
+}
+
+auto SimulationEvidence::record(const PreparedOperation& prepared, const BlockObservation& block,
+    SimulationOutcome outcome) noexcept -> std::expected<SimulationEvidence, Error>
+{
+    if (block.chainId != prepared.domain().chainId || block.hash == zeroHash) {
+        return std::unexpected{Error::InvalidObservation};
+    }
+    if (outcome != SimulationOutcome::Succeeded) {
+        return std::unexpected{Error::SimulationUnsuccessful};
+    }
+    return SimulationEvidence{prepared, block};
+}
+
+auto SimulationEvidence::prepared() const noexcept -> PreparedOperation
+{
+    return m_prepared;
+}
+
+auto SimulationEvidence::block() const noexcept -> BlockObservation
+{
+    return m_block;
+}
+
+ApprovedOperation::ApprovedOperation(const SimulationEvidence& evidence) noexcept
+    : m_evidence{evidence}
+{
+}
+
+auto ApprovedOperation::approve(const PreparedOperation& reviewed,
+    const SimulationEvidence& evidence, const BlockObservation& current,
+    ApprovalDecision decision) noexcept -> std::expected<ApprovedOperation, Error>
+{
+    if (!reviewed.sameCapture(evidence.prepared())) {
+        return std::unexpected{Error::SnapshotMismatch};
+    }
+    if (decision != ApprovalDecision::Approve) {
+        return std::unexpected{Error::NotApproved};
+    }
+    if (current != evidence.block()) {
+        return std::unexpected{Error::BlockChanged};
+    }
+    return ApprovedOperation{evidence};
+}
+
+auto ApprovedOperation::prepared() const noexcept -> PreparedOperation
+{
+    return m_evidence.prepared();
+}
+
+auto ApprovedOperation::block() const noexcept -> BlockObservation
+{
+    return m_evidence.block();
+}
+
+auto ApprovedOperation::checkCurrent(const BlockObservation& current) const noexcept
+    -> std::expected<void, Error>
+{
+    if (current != block()) {
+        return std::unexpected{Error::BlockChanged};
+    }
+    return {};
+}
+
+SignedOperation::SignedOperation(const ApprovedOperation& approved, std::string signedJson)
+    : m_approved{approved}, m_signedJson{std::move(signedJson)}
+{
+}
+
+auto SignedOperation::request(const ApprovedOperation& approved, const BlockObservation& current,
+    AccountSigner& signer, const AccountVerifier& verifier)
+    -> std::expected<SignedOperation, SigningFailure>
+{
+    const auto check = approved.checkCurrent(current);
+    if (!check) {
+        return std::unexpected{SigningFailure{check.error()}};
+    }
+    const auto signature = signer.sign(approved);
+    if (!signature) {
+        return std::unexpected{SigningFailure{signature.error()}};
+    }
+    if (signature->empty() || signature->size() > maxSignature) {
+        return std::unexpected{SigningFailure{Error::InvalidSignature}};
+    }
+    const auto verified = verifier.verify(approved, *signature);
+    if (!verified) {
+        return std::unexpected{SigningFailure{verified.error()}};
+    }
+    auto json = approved.prepared().unsignedJson();
+    json.pop_back();
+    appendField(json, "signature", hexBytes(*signature));
+    json += '}';
+    return SignedOperation{approved, std::move(json)};
+}
+
+auto SignedOperation::submission(const BlockObservation& current) const
+    -> std::expected<SubmissionRequest, Error>
+{
+    const auto checked = m_approved.checkCurrent(current);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const auto prepared = m_approved.prepared();
+    return SubmissionRequest{"eth_sendUserOperation",
+        "[" + m_signedJson + ",\"" + prepared.domain().entryPoint.toHex() + "\"]",
+        prepared.digest()};
+}
+
+auto SignedOperation::lookup() const -> LookupPlan
+{
+    const auto prepared = m_approved.prepared();
+    const auto hash = prepared.digest();
+    return {{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"},
+        prepared.domain(), hash, m_signedJson};
+}
+
+auto decodeSubmission(const SubmissionRequest& request, const rpc::codec::Success& result)
+    -> std::expected<core::Hash256, Failure>
+{
+    if (request.method != "eth_sendUserOperation" || request.expectedHash == zeroHash) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    const auto root = json::parse(result.json);
+    if (!root) {
+        return std::unexpected{Failure{root.error()}};
+    }
+    if (root->kind != json::Kind::String) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto hash = core::Hash256::fromHex(root->text);
+    if (!hash || *hash != request.expectedHash) {
+        return std::unexpected{Failure{Error::IdentityMismatch}};
+    }
+    return *hash;
 }
 
 }

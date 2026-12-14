@@ -2,6 +2,7 @@ module;
 
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <span>
 #include <optional>
 #include <string>
@@ -12,6 +13,7 @@ module;
 export module onchain.evm.account.bundler;
 
 import onchain.core;
+import onchain.crypto;
 import onchain.rpc.codec;
 import onchain.encoding.json;
 import onchain.evm.account.operation;
@@ -31,7 +33,14 @@ enum class Error {
     InvalidOperation,
     SizeLimit,
     SponsorMismatch,
-    InvalidSponsorData
+    InvalidSponsorData,
+    IncompleteInclusion,
+    InvalidObservation,
+    SimulationUnsuccessful,
+    SnapshotMismatch,
+    NotApproved,
+    BlockChanged,
+    InvalidSignature
 };
 
 /** @brief Bounded JSON or typed projection failure. */
@@ -179,5 +188,201 @@ struct SponsorData final {
  */
 [[nodiscard]] auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& result)
     -> std::expected<SponsorData, Failure>;
+
+/** @brief Caller-trusted local operation snapshot and its read-only lookup plan. */
+struct LookupPlan final {
+    ReadRequest request;
+    Domain domain;
+    core::Hash256 userOpHash;
+    std::string expectedOperationJson;
+};
+
+/**
+ * @brief Prepare a by-hash lookup and own the expected signed wire fields.
+ * @note Caller independently computes and binds the hash to the signed operation.
+ * Requires nonempty signature; no signing, dispatch or hash recomputation.
+ */
+[[nodiscard]] auto lookupRequest(const Domain& domain, const core::Hash256& hash,
+    const operation::PackedOperation& input, std::span<const std::uint8_t> signature)
+    -> std::expected<LookupPlan, Error>;
+
+/** @brief Provider-reported block identity, not independent canonicality evidence. */
+struct Inclusion final {
+    core::Hash256 transactionHash;
+    core::Hash256 blockHash;
+    core::UInt256 blockNumber;
+};
+
+/** @brief Correlated observation; absent inclusion means provider-reported pending. */
+struct LookupObservation final {
+    core::Hash256 userOpHash;
+    Domain domain;
+    std::optional<Inclusion> inclusion;
+};
+
+/**
+ * @brief Compare every returned split operation field with the local snapshot.
+ * @note Strict profile: exact field set, case-insensitive hex digits, no legacy
+ * aliases, extra authorization tuple or modified paymaster/account signature.
+ * All three inclusion fields must be null or all nonnull. A null result means
+ * unobserved, not dropped. Caller correlates transport response and chain.
+ */
+[[nodiscard]] auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)
+    -> std::expected<std::optional<LookupObservation>, Failure>;
+
+/** @brief Explicit caller-observed block; no independent chain proof. */
+struct BlockObservation final {
+    core::UInt256 chainId;
+    core::UInt256 number;
+    core::Hash256 hash;
+    [[nodiscard]] bool operator==(const BlockObservation&) const noexcept = default;
+};
+
+using PreparationFailure = std::variant<Error, operation::Error, crypto::Error>;
+
+/**
+ * @brief Immutable full unsigned wire snapshot and version-bound digest.
+ * @note Even fields excluded from the v0.9 digest remain in the reviewed snapshot.
+ * A change to any field requires a fresh capture, simulation and approval.
+ */
+class PreparedOperation final {
+public:
+    [[nodiscard]] static auto capture(const Domain& domain, const operation::PackedOperation& input,
+        const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider)
+        -> std::expected<PreparedOperation, PreparationFailure>;
+
+    PreparedOperation(const PreparedOperation&) noexcept = default;
+    auto operator=(const PreparedOperation&) -> PreparedOperation& = delete;
+
+    [[nodiscard]] auto domain() const noexcept -> Domain;
+    [[nodiscard]] auto digest() const noexcept -> core::Hash256;
+    [[nodiscard]] auto delegate() const noexcept -> std::optional<core::Address>;
+    [[nodiscard]] auto unsignedJson() const -> std::string;
+    [[nodiscard]] bool sameCapture(const PreparedOperation& other) const noexcept;
+
+private:
+    struct State final {
+        Domain domain;
+        core::Hash256 digest;
+        std::optional<core::Address> delegate;
+        std::string json;
+    };
+
+    explicit PreparedOperation(std::shared_ptr<const State> state) noexcept;
+    std::shared_ptr<const State> m_state;
+};
+
+enum class SimulationOutcome {
+    Unknown,
+    Succeeded,
+    Reverted
+};
+
+enum class ApprovalDecision {
+    Undecided,
+    Approve,
+    Reject
+};
+
+/** @brief Caller-attested successful simulation of this precise capture at one block. */
+class SimulationEvidence final {
+public:
+    [[nodiscard]] static auto record(const PreparedOperation& prepared,
+        const BlockObservation& block, SimulationOutcome outcome) noexcept
+        -> std::expected<SimulationEvidence, Error>;
+
+    [[nodiscard]] auto prepared() const noexcept -> PreparedOperation;
+    [[nodiscard]] auto block() const noexcept -> BlockObservation;
+
+private:
+    SimulationEvidence(const PreparedOperation& prepared, const BlockObservation& block) noexcept;
+    PreparedOperation m_prepared;
+    BlockObservation m_block;
+};
+
+/** @brief Explicit local approval; caller authenticates simulation and decision. */
+class ApprovedOperation final {
+public:
+    [[nodiscard]] static auto approve(const PreparedOperation& reviewed,
+        const SimulationEvidence& evidence, const BlockObservation& current,
+        ApprovalDecision decision) noexcept -> std::expected<ApprovedOperation, Error>;
+
+    [[nodiscard]] auto prepared() const noexcept -> PreparedOperation;
+    [[nodiscard]] auto block() const noexcept -> BlockObservation;
+    [[nodiscard]] auto checkCurrent(const BlockObservation& current) const noexcept
+        -> std::expected<void, Error>;
+
+private:
+    explicit ApprovedOperation(const SimulationEvidence& evidence) noexcept;
+    SimulationEvidence m_evidence;
+};
+
+/** @brief External account-specific signer/verifier failures. */
+enum class SignatureProviderError {
+    Unavailable,
+    Rejected,
+    Failed,
+    UnknownOutcome
+};
+
+/** @brief Account-specific opaque signature provider; no SDK key custody or retries. */
+class AccountSigner {
+public:
+    virtual ~AccountSigner() = default;
+    [[nodiscard]] virtual auto sign(const ApprovedOperation& approved)
+        -> std::expected<std::vector<std::uint8_t>, SignatureProviderError> = 0;
+};
+
+/**
+ * @brief Independent account-specific verification policy, not generic EOA recovery.
+ * @note Verify the signature for the exact approved snapshot and observed block;
+ * provider must authenticate its account implementation and applicable domain.
+ */
+class AccountVerifier {
+public:
+    virtual ~AccountVerifier() = default;
+    [[nodiscard]] virtual auto verify(const ApprovedOperation& approved,
+        std::span<const std::uint8_t> signature) const
+        -> std::expected<void, SignatureProviderError> = 0;
+};
+
+using SigningFailure = std::variant<Error, SignatureProviderError>;
+
+/** @brief Explicit submission plan. Constructing it does not send or retry. */
+struct SubmissionRequest final {
+    std::string_view method;
+    std::string params;
+    core::Hash256 expectedHash;
+};
+
+/** @brief Exact signed operation after caller-selected account verification. */
+class SignedOperation final {
+public:
+    /**
+     * @brief Check approved block, call signer once, verify opaque signature once.
+     * @note Provider exceptions may propagate; never retry uncertain signing outcomes.
+     */
+    [[nodiscard]] static auto request(const ApprovedOperation& approved,
+        const BlockObservation& current, AccountSigner& signer, const AccountVerifier& verifier)
+        -> std::expected<SignedOperation, SigningFailure>;
+
+    /** @brief Produce the send plan only for the still-current approved observation. */
+    [[nodiscard]] auto submission(const BlockObservation& current) const
+        -> std::expected<SubmissionRequest, Error>;
+
+    /** @brief Produce the exact locally signed by-hash recovery/observation plan. */
+    [[nodiscard]] auto lookup() const -> LookupPlan;
+
+private:
+    SignedOperation(const ApprovedOperation& approved, std::string signedJson);
+    ApprovedOperation m_approved;
+    std::string m_signedJson;
+};
+
+/** @brief Accept only the locally computed hash from a correlated send response.
+ * @note A matching returned hash is not admission, inclusion or execution proof.
+ */
+[[nodiscard]] auto decodeSubmission(const SubmissionRequest& request,
+    const rpc::codec::Success& result) -> std::expected<core::Hash256, Failure>;
 
 }

@@ -258,3 +258,12 @@ E01/E02 Bundler now additionally imports the existing UserOperation module
 for shared packed operation fields and checked gas widths. Estimation and
 sponsor wire plans and typed response projection reuse existing JSON/RPC
 boundaries; no signing, transport, service selection or custody is added.
+
+
+E01 default SimpleAccount component imports Core, Abi and Contract; it owns
+the bounded reference execution/factory ABI profile without authorization or
+network access. Bundler additionally imports Crypto to capture the explicit
+version-specific operation digest and own the full reviewed wire snapshot.
+Caller-attested simulation, explicit approval, external signer/verifier and
+passive submission/lookup plans remain separate boundaries. No custody,
+automatic dispatch or finality. See ADR-0201.

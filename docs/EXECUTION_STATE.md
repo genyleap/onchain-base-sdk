@@ -1151,3 +1151,23 @@ approval/signing and submission/reconciliation; sponsor policy and
 final-operation reapproval, independent lifecycle fixture. E03–E05 remain
 eligible independently. Disk 98% used, 2.2 GiB free; avoid new large builds
 and preserve valid evidence. No active build session remains.
+
+
+## 2026-12-14 — E01/E02 reference account and approved submission profile
+
+Execution Level: HIGH. Base 8aab2d2978cfe08b43b1f1793bff796fa670641d.
+SimpleAccount installed component and strict owned Bundler lookup plus
+immutable reviewed operation, caller-attested same-block simulation,
+explicit approval, external account signer/verifier and passive send-plan/
+returned-hash correlation implemented (ADR-0201). Full reviewed wire fields,
+not only digest, bind approval. Release 9/9, installed 7/7 + 2/2,
+ASan/UBSan 9/9 (leaks disabled); observed and lexical architecture PASS.
+Initial missing header repaired; final test sessions exit 0. No live
+transaction, actual account signature verification or production qualification.
+No new SDK dependency or hosted CI. Original baseline 12/12, extension 0/5.
+
+Next: isolated reference account deployment/simulation/execution and actual
+account-specific verifier, durable reconciliation of uncertain submission,
+sponsor service lifecycle and economic policy. E03–E05 remain independently
+eligible. Disk 98% used, 2.1 GiB free; reuse build trees or reclaim verified
+disposable artifacts before large new builds. No active test session remains.

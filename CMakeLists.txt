@@ -387,6 +387,18 @@ target_sources(onchain_user_operation
 target_link_libraries(onchain_user_operation PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::Crypto)
 target_compile_options(onchain_user_operation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+add_library(onchain_simple_account STATIC)
+add_library(OnchainBaseSdk::SimpleAccount ALIAS onchain_simple_account)
+target_compile_features(onchain_simple_account PUBLIC cxx_std_26)
+set_target_properties(onchain_simple_account PROPERTIES
+    CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+    EXPORT_NAME SimpleAccount)
+target_sources(onchain_simple_account
+    PUBLIC FILE_SET CXX_MODULES FILES src/evm/contract/simple_account.cppm
+    PRIVATE src/evm/contract/simple_account.cpp)
+target_link_libraries(onchain_simple_account PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi)
+target_compile_options(onchain_simple_account PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
 add_library(onchain_erc20 STATIC)
 add_library(OnchainBaseSdk::Erc20 ALIAS onchain_erc20)
 target_compile_features(onchain_erc20 PUBLIC cxx_std_26)
@@ -735,7 +747,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_sources(onchain_bundler
         PUBLIC FILE_SET CXX_MODULES FILES src/evm/bundler.cppm
         PRIVATE src/evm/bundler.cpp)
-    target_link_libraries(onchain_bundler PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec OnchainBaseSdk::Json OnchainBaseSdk::UserOperation)
+    target_link_libraries(onchain_bundler PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec OnchainBaseSdk::Json OnchainBaseSdk::UserOperation OnchainBaseSdk::Crypto)
     target_compile_options(onchain_bundler PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
     add_library(onchain_base_receipt_rpc STATIC)
@@ -958,7 +970,7 @@ include(CMakePackageConfigHelpers)
 
 set_target_properties(onchain_core PROPERTIES EXPORT_NAME Core)
 set(packageDirectory "${CMAKE_INSTALL_LIBDIR}/cmake/OnchainBaseSdk")
-install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_user_operation onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
+install(TARGETS onchain_core onchain_base64 onchain_rlp onchain_abi onchain_abi_aggregate onchain_crypto onchain_transport onchain_http onchain_transaction onchain_transaction_signing onchain_events onchain_contract onchain_user_operation onchain_simple_account onchain_erc20 onchain_erc721 onchain_erc1155 onchain_base_fees onchain_base_oracle onchain_base_finality onchain_base_attribution onchain_base_attribution_transaction onchain_basenames onchain_basenames_ensip15 onchain_basenames_resolver onchain_siwe onchain_siwe_verification onchain_siwe_challenge onchain_siwe_account onchain_x402 onchain_x402_authorization onchain_x402_digest onchain_x402_approval onchain_x402_verification EXPORT OnchainBaseSdkTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk"
 )
@@ -1108,6 +1120,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
     target_link_options(onchain_contract INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_user_operation PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_user_operation INTERFACE -fsanitize=address,undefined)
+    target_compile_options(onchain_simple_account PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(onchain_simple_account INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_erc20 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(onchain_erc20 INTERFACE -fsanitize=address,undefined)
     target_compile_options(onchain_erc721 PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1460,6 +1474,17 @@ if(BUILD_TESTING)
         add_test(NAME account.operation.${case} COMMAND onchain_user_operation_tests ${case})
     endforeach()
 
+    add_executable(onchain_simple_account_tests tests/simple_account_tests.cpp)
+    target_link_libraries(onchain_simple_account_tests PRIVATE OnchainBaseSdk::SimpleAccount)
+    set_target_properties(onchain_simple_account_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_simple_account_tests PRIVATE -Wall -Wextra -Wpedantic)
+    if(ONCHAIN_ENABLE_SANITIZERS)
+        target_compile_options(onchain_simple_account_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    foreach(case IN ITEMS vectors limits)
+        add_test(NAME account.simple.${case} COMMAND onchain_simple_account_tests ${case})
+    endforeach()
+
     add_executable(onchain_erc20_tests tests/erc20_tests.cpp)
     target_link_libraries(onchain_erc20_tests PRIVATE OnchainBaseSdk::Erc20)
     set_target_properties(onchain_erc20_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
@@ -1800,7 +1825,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_bundler_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS discovery receipt rejection estimation sponsorship)
+        foreach(case IN ITEMS discovery receipt rejection estimation sponsorship lookup authorization)
             add_test(NAME account.bundler.${case} COMMAND onchain_bundler_tests ${case})
         endforeach()
         add_executable(onchain_base_receipt_rpc_tests tests/base_receipt_rpc_tests.cpp)

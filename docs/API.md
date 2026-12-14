@@ -502,3 +502,35 @@ service/chain, correlate RPC replies, validate the final operation,
 rehash and explicitly approve before signing or submitting. No service
 trust, automatic sponsorship or production admission proof is supplied.
 See ERC-7769 and ERC-7677, observed 2026-12-14.
+
+
+### Reference SimpleAccount and explicit operation approval (E01)
+
+Request `SimpleAccount`, import `onchain.evm.contract.simple_account`,
+link `OnchainBaseSdk::SimpleAccount`. `execute`, `createAccount` and
+`getAddress` prepare passive reference v0.8/v0.9 calls; `decodeAddress`
+requires canonical nonzero address. Explicit chain/target/owner or destination
+and raw native units; caller authenticates deployment and ABI. Execute
+data is bounded so complete calldata fits the 128 KiB operation profile.
+No batch execution, universal ABI, actual creation, signing or dispatch.
+
+Bundler `lookupRequest` owns the exact expected signed split-field JSON
+and locally computed hash. `decodeLookup` compares all fields including
+signature, accepts hex digit case differences, requires all-null or complete
+block/transaction identity and distinguishes unobserved from pending.
+Strict profile rejects normalization through added/missing fields,
+authorization tuples and altered v0.9 paymaster signatures.
+
+`PreparedOperation::capture` binds full unsigned wire JSON, explicit
+domain/delegate and locally computed version-specific hash. Copy handles
+share immutable capture. `SimulationEvidence::record` requires caller
+attestation of success at one block. `ApprovedOperation::approve` binds
+explicit approval to that capture and unchanged block. `SignedOperation::request`
+checks block, invokes caller-selected account signer once and independent
+account-specific verifier once; no automatic EOA assumption. `submission`
+returns a passive send plan for the same current block; `decodeSubmission`
+requires matching hash. `lookup` recovers the exact signed snapshot.
+No key custody, actual simulation, account verifier implementation,
+gas/economic policy, service trust, dispatch, retry, durable journal or
+canonicality proof. Caller must authenticate observations and approval,
+refresh block, and reconcile uncertain outcomes. See ADR-0201.

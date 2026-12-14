@@ -1,4 +1,7 @@
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <span>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -8,6 +11,7 @@
 #include <variant>
 
 import onchain.core;
+import onchain.crypto;
 import onchain.rpc.codec;
 import onchain.evm.account.bundler;
 import onchain.evm.account.operation;
@@ -343,6 +347,221 @@ auto sponsorship() -> int
     return 0;
 }
 
+auto lookup() -> int
+{
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V09};
+    auto op = sample();
+    constexpr std::array<std::uint8_t, 2> signature{0xab, 0xcd};
+    const auto plan = bundler::lookupRequest(domain, hash(1), op, signature);
+    if (!plan || plan->request.method != "eth_getUserOperationByHash" ||
+        plan->request.params != "[\"" + hash(1).toHex() + "\"]" ||
+        !codec::encodeRequest({3}, plan->request.method, plan->request.params) ||
+        bundler::lookupRequest(domain, hash(0), op, signature) ||
+        bundler::lookupRequest(domain, hash(1), op, {})) {
+        return 35;
+    }
+    const auto prefix = R"({"entryPoint":")" + address(2).toHex() +
+        R"(","userOperation":)" + plan->expectedOperationJson;
+    const auto pending = prefix + R"(,"transactionHash":null,"blockHash":null,"blockNumber":null})";
+    const auto included = prefix + R"(,"transactionHash":")" + hash(5).toHex() +
+        R"(","blockHash":")" + hash(6).toHex() + R"(","blockNumber":"0x20"})";
+    const auto absent = bundler::decodeLookup(*plan, {"null"});
+    const auto waiting = bundler::decodeLookup(*plan, {pending});
+    const auto observed = bundler::decodeLookup(*plan, {included});
+    if (!absent || *absent || !waiting || !*waiting || (**waiting).inclusion ||
+        !observed || !*observed || !(**observed).inclusion ||
+        (**observed).userOpHash != hash(1) ||
+        (**observed).inclusion->transactionHash != hash(5) ||
+        (**observed).inclusion->blockHash != hash(6) ||
+        (**observed).inclusion->blockNumber != quantity("0x20")) {
+        return 36;
+    }
+    auto changed = pending;
+    changed.replace(changed.find("0xabcd"), 6, "0xABCD");
+    if (!bundler::decodeLookup(*plan, {changed})) {
+        return 37;
+    }
+    changed.replace(changed.find("0xABCD"), 6, "0xABCE");
+    if (!fails(bundler::decodeLookup(*plan, {changed}), bundler::Error::IdentityMismatch)) {
+        return 38;
+    }
+    changed = pending;
+    changed.replace(changed.find("0x1200ab"), 8, "0x1200ac");
+    if (!fails(bundler::decodeLookup(*plan, {changed}), bundler::Error::IdentityMismatch)) {
+        return 39;
+    }
+    changed = pending;
+    changed.insert(changed.find("\"sender\""), R"("eip7702Auth":{},)");
+    if (!fails(bundler::decodeLookup(*plan, {changed}), bundler::Error::IdentityMismatch) ||
+        !fails(bundler::decodeLookup(*plan, {
+            prefix + R"(,"transactionHash":null,"blockHash":null})"}),
+            bundler::Error::IncompleteInclusion) ||
+        !fails(bundler::decodeLookup(*plan, {
+            prefix + R"(,"transactionHash":null,"blockHash":null,"blockNumber":"0x20"})"}),
+            bundler::Error::IncompleteInclusion)) {
+        return 40;
+    }
+    // The snapshot owns its data; the caller may mutate the original buffers.
+    std::vector<std::uint8_t> mutableCall{0x12, 0x00, 0xab};
+    op.callData = mutableCall;
+    const auto owned = bundler::lookupRequest(domain, hash(1), op, signature);
+    mutableCall[0] = 0xff;
+    if (!owned || !bundler::decodeLookup(*owned, {pending})) {
+        return 41;
+    }
+    return 0;
+}
+
+class TestHash final : public onchain::crypto::KeccakProvider {
+public:
+    auto digest(std::span<const std::byte>) const
+        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    {
+        return hash(0x5a);
+    }
+};
+
+class TestSigner final : public bundler::AccountSigner {
+public:
+    int calls{};
+    std::vector<std::uint8_t> bytes{0xaa, 0xbb};
+    std::optional<bundler::SignatureProviderError> error;
+
+    auto sign(const bundler::ApprovedOperation& approved)
+        -> std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> override
+    {
+        ++calls;
+        if (error) {
+            return std::unexpected{*error};
+        }
+        if (approved.prepared().digest() != hash(0x5a)) {
+            return std::unexpected{bundler::SignatureProviderError::Failed};
+        }
+        return bytes;
+    }
+};
+
+class TestVerifier final : public bundler::AccountVerifier {
+public:
+    mutable int calls{};
+    bool reject{};
+
+    auto verify(const bundler::ApprovedOperation& approved,
+        std::span<const std::uint8_t> signature) const
+        -> std::expected<void, bundler::SignatureProviderError> override
+    {
+        ++calls;
+        constexpr std::array<std::uint8_t, 2> expected{0xaa, 0xbb};
+        if (reject || approved.prepared().digest() != hash(0x5a) ||
+            !std::ranges::equal(signature, expected)) {
+            return std::unexpected{bundler::SignatureProviderError::Rejected};
+        }
+        return {};
+    }
+};
+
+auto authorization() -> int
+{
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V09};
+    auto input = sample();
+    std::vector<std::uint8_t> call{0x12, 0x00, 0xab};
+    input.callData = call;
+    const TestHash provider;
+    const auto prepared = bundler::PreparedOperation::capture(domain, input, {}, provider);
+    if (!prepared || prepared->digest() != hash(0x5a) ||
+        prepared->unsignedJson().find(R"("callData":"0x1200ab")") == std::string::npos ||
+        prepared->unsignedJson().find("\"signature\"") != std::string::npos) {
+        return 42;
+    }
+    call.front() = 0xff;
+    const auto changed = bundler::PreparedOperation::capture(domain, input, {}, provider);
+    if (!changed || prepared->sameCapture(*changed) ||
+        prepared->digest() != changed->digest() ||
+        prepared->unsignedJson().find("0x1200ab") == std::string::npos) {
+        return 43;
+    }
+    const bundler::BlockObservation block{domain.chainId, quantity("0x20"), hash(6)};
+    const bundler::BlockObservation later{domain.chainId, quantity("0x21"), hash(7)};
+    const auto evidence = bundler::SimulationEvidence::record(*prepared, block,
+        bundler::SimulationOutcome::Succeeded);
+    if (!evidence || bundler::SimulationEvidence::record(*prepared, block,
+            bundler::SimulationOutcome::Reverted) ||
+        bundler::SimulationEvidence::record(*prepared,
+            {quantity("0x1"), block.number, block.hash}, bundler::SimulationOutcome::Succeeded)) {
+        return 44;
+    }
+    if (bundler::ApprovedOperation::approve(*changed, *evidence, block,
+            bundler::ApprovalDecision::Approve) ||
+        bundler::ApprovedOperation::approve(*prepared, *evidence, later,
+            bundler::ApprovalDecision::Approve) ||
+        bundler::ApprovedOperation::approve(*prepared, *evidence, block,
+            bundler::ApprovalDecision::Reject)) {
+        return 45;
+    }
+    const auto copy = *prepared;
+    const auto approved = bundler::ApprovedOperation::approve(copy, *evidence, block,
+        bundler::ApprovalDecision::Approve);
+    if (!approved || !approved->prepared().sameCapture(*prepared)) {
+        return 46;
+    }
+    TestSigner signer;
+    TestVerifier verifier;
+    if (bundler::SignedOperation::request(*approved, later, signer, verifier) ||
+        signer.calls != 0 || verifier.calls != 0) {
+        return 47;
+    }
+    signer.error = bundler::SignatureProviderError::UnknownOutcome;
+    const auto uncertain = bundler::SignedOperation::request(*approved, block, signer, verifier);
+    if (uncertain || uncertain.error() != bundler::SigningFailure{
+            bundler::SignatureProviderError::UnknownOutcome} ||
+        signer.calls != 1 || verifier.calls != 0) {
+        return 48;
+    }
+    signer.error.reset();
+    signer.bytes.clear();
+    if (bundler::SignedOperation::request(*approved, block, signer, verifier) ||
+        signer.calls != 2 || verifier.calls != 0) {
+        return 49;
+    }
+    signer.bytes = {0xaa, 0xbb};
+    verifier.reject = true;
+    if (bundler::SignedOperation::request(*approved, block, signer, verifier) ||
+        signer.calls != 3 || verifier.calls != 1) {
+        return 50;
+    }
+    verifier.reject = false;
+    const auto signedOp = bundler::SignedOperation::request(*approved, block, signer, verifier);
+    if (!signedOp || signer.calls != 4 || verifier.calls != 2 ||
+        signedOp->submission(later)) {
+        return 51;
+    }
+    const auto submission = signedOp->submission(block);
+    const auto plan = signedOp->lookup();
+    if (!submission || submission->method != "eth_sendUserOperation" ||
+        submission->expectedHash != hash(0x5a) ||
+        !codec::encodeRequest({4}, submission->method, submission->params) ||
+        plan.expectedOperationJson.find(R"("signature":"0xaabb")") == std::string::npos ||
+        plan.expectedOperationJson.find("0x1200ab") == std::string::npos ||
+        submission->params != "[" + plan.expectedOperationJson + ",\"" + address(2).toHex() + "\"]") {
+        return 52;
+    }
+    const auto accepted = bundler::decodeSubmission(*submission, {"\"" + hash(0x5a).toHex() + "\""});
+    if (!accepted || *accepted != hash(0x5a) ||
+        !fails(bundler::decodeSubmission(*submission, {"\"" + hash(1).toHex() + "\""}),
+            bundler::Error::IdentityMismatch) ||
+        bundler::decodeSubmission(*submission, {"null"})) {
+        return 53;
+    }
+    const auto pending = R"({"entryPoint":")" + address(2).toHex() +
+        R"(","userOperation":)" + plan.expectedOperationJson +
+        R"(,"transactionHash":null,"blockHash":null,"blockNumber":null})";
+    const auto observed = bundler::decodeLookup(plan, {pending});
+    if (!observed || !*observed || (**observed).inclusion) {
+        return 54;
+    }
+    return 0;
+}
+
 }
 
 auto main(int argc, char** argv) -> int
@@ -365,6 +584,12 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "sponsorship") {
         return sponsorship();
+    }
+    if (mode == "lookup") {
+        return lookup();
+    }
+    if (mode == "authorization") {
+        return authorization();
     }
     return 17;
 }
