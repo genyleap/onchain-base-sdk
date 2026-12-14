@@ -1623,3 +1623,17 @@ remaining gates, not generic new feature expansion. No full E05
 acceptance: Aave positive lending lifecycle, hook/native/delegated
 qualification, independent obligation/trace and deployment provenance
 remain. Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.
+
+## 2026-12-14 — E05 independent Aave reference lending lifecycle
+
+Execution Level: HIGH. Base d812b808113f44e2a0008be1007c05b3a8fc9170.
+Pinned published Aave V3 core 1.19.3 artifact integrity and isolated
+reference constructors/proxies/reserve initialization; actual SDK
+supply/borrow/repay/withdraw with exact account, aToken, variable
+debt and asset balances PASS (71e49687-aada-4957-896b-fa1bc3269837
+exit 0). No production API change, new runtime dependency, public
+writes, hosted CI or new sanitizer/policy audit. Historical reference
+only, not current deployed mutation qualification. Remaining E05
+gates: native funding, hooks, delegated transfer, complete independent
+economic obligations/gas/trace and deployment provenance. Baseline
+12/12, extensions 0/5 accepted. E01–E04 unchanged.

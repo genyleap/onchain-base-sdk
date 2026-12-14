@@ -71,14 +71,37 @@ through the SDK's deriveEffects (V2 100 debit / 98 credit; V3 and V4
 deployment runtime hashes and Aave provider/proxy/oracle identities
 are recorded in VERIFICATION.md.
 
+### Aave reference lending lifecycle
+
+The separately published @aave/core-v3 1.19.3 archive (registry gitHead
+724a9ef43adf139437ba87dcbab63462394d4601) is read as bounded data, not
+installed. SHA-512 integrity is pinned in the test runner. Only contract
+JSON artifacts are loaded; library references are linked to independently
+deployed library addresses. In the existing network-disabled EVM the
+actual constructors and public administrative configuration initialize
+PoolAddressesProvider, ACLManager, Pool/Configurator proxies, Oracle,
+reserve aTokens/debt tokens and two synthetic ERC20 reserves. No storage
+injection is used. The independent fixture deliberately sets zero
+interest and fixed base prices; SDK calldata, decoded risk fields, actual
+balances and debt-token supply/repay changes match exact reference
+expectations. This qualifies the historical reference lending profile,
+not the current Base proxy implementation or production economics.
+
+Run separately without repeating the Uniswap/Permit2 suite:
+
+```sh
+python3 tests/consumer/aave_reference_lifecycle.py --isolated \
+  build/p11-full-consumer-ordinary/onchain_defi_reference_probe
+```
+
 Not established: independent consensus/state proof or second provider,
-source-to-runtime-bytecode reproducibility, isolated positive Aave
-supply/withdraw/borrow/repay lifecycle, deployed hook behavior and
+source-to-runtime-bytecode reproducibility, deployed hook behavior and
 native funding-domain qualification, qualified delegated Permit2
 execution, complete independent economic obligation/trace/fee
 qualification, independent security review and full platform/release
-gates. A public read-only Aave result does not qualify its mutation
-lifecycle. No generic arbitrary hook or delegated profile is implied.
+gates. The independently deployed historical Aave reference is not a
+qualification of the current deployed Base proxy's mutation lifecycle.
+No generic arbitrary hook or delegated profile is implied.
 
 Base official mainnet and Sepolia HTTPS endpoints returned HTTP 403
 during public preflight; two additional public providers also returned

@@ -2558,3 +2558,37 @@ positive mutation lifecycle, deployed hooks/native funding, delegated
 profile and complete independent obligation/trace/gas qualification
 remain unresolved. No new sanitizer or full policy audit. E05 remains
 open under the unchanged acceptance contract.
+
+## 2026-12-14 — E05 independent Aave V3 reference lending lifecycle
+
+Candidate d812b808113f44e2a0008be1007c05b3a8fc9170. Test-only
+aave_reference_lifecycle.py reads the official @aave/core-v3 1.19.3
+artifact tarball over HTTPS, verifies pinned SHA-512, loads bounded
+JSON artifacts without installing the package or extracting files,
+links libraries and deploys the actual reference implementation and
+proxy/configuration contracts inside the existing network-disabled,
+digest-pinned EVM. Published package gitHead
+724a9ef43adf139437ba87dcbab63462394d4601. Explicit synthetic
+two-reserve configuration via reference admin functions, fixed equal
+oracle base prices 1e8, 18-decimal tokens, 7500 bps LTV, 8000 bps
+liquidation threshold, zero interest. No storage injection, no public
+RPC mutation, keys or user funds. SDK installed C++26 adapter build
+4/4 PASS (efc0d93e-5491-4fb6-99e3-690fec863fcc exit 0).
+- Independent run 71e49687-aada-4957-896b-fa1bc3269837 exit 0,
+  56.002 s. Exact independent calldata and decoded account projection
+  compared against actual EVM results. Lender supplies 1000 units
+  (gas 208461), borrower supplies 1000 collateral (gas 225561);
+  borrower borrows 100 debt units (gas 251482), repays exactly 100
+  (gas 149677), withdraws 1000 collateral (gas 158194).
+  Debt-free health max uint256 sentinel; supplied collateral
+  100000000000 base units, available borrow 75000000000; borrowed
+  debt 10000000000, available borrow 65000000000, health factor
+  8000000000000000000. After repay debt and variable-debt-token
+  balance zero; final borrower account zero collateral/debt and
+  full collateral balance restored. Exact aToken balances checked.
+  Isolated container stopped. All owned sessions exited.
+No production code change, new SDK dependency, hosted CI, new
+sanitizer run, current deployed Aave mutation or independent
+source-to-runtime rebuild proof. Zero-rate synthetic lifecycle is
+not a production interest/valuation model. Remaining acceptance
+gates retained in E05_EXIT_REVIEW.md and ROADMAP.md.

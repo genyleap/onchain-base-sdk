@@ -161,6 +161,23 @@ auto run(int argc, char** argv) -> int
     if (mode == "aave" && argc == 4) {
         return emit(aave::getUserAccountData(target(argv[2]), address(argv[3])));
     }
+    if ((mode == "aave-supply" || mode == "aave-withdraw" ||
+            mode == "aave-borrow" || mode == "aave-repay") && argc == 6) {
+        const auto pool = target(argv[2], true);
+        const auto asset = address(argv[3]);
+        const auto owner = address(argv[4]);
+        const auto units = number(argv[5]);
+        if (mode == "aave-supply") {
+            return emit(aave::supply(pool, asset, units, owner));
+        }
+        if (mode == "aave-withdraw") {
+            return emit(aave::withdraw(pool, asset, units, owner));
+        }
+        if (mode == "aave-borrow") {
+            return emit(aave::borrowVariable(pool, asset, units, owner));
+        }
+        return emit(aave::repayVariable(pool, asset, units, owner));
+    }
     if (mode == "domain") {
         return emit(v4::permitDomain(target(argv[2])));
     }

@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Opt-in isolated Aave V3 reference-artifact lending lifecycle.
+
+No package installation or executable dependency is introduced. The publisher's
+versioned tarball is read as data, checked against a pinned digest, and only
+contract JSON artifacts are loaded. Every transaction runs on the existing
+network-disabled synthetic Base Sepolia EVM.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import sys
+import tarfile
+import urllib.request
+
+from defi_reference_probe import addr, data, decoded, hexdata, raw, sdk, word, words, ZERO
+from isolated_evm import require, rpc, with_node
+
+PACKAGE = "https://registry.npmjs.org/@aave/core-v3/-/core-v3-1.19.3.tgz"
+INTEGRITY = "Xr7+VcoU5b4mPwM4IUCnskw3lciwrnL4Xloyad8GOddYeixnri2lZYobNmErm1LwE50vqjI0O+9QGNKY2TDkeQ=="
+MAX_PACKAGE = 20 * 1024 * 1024
+MAX_ARTIFACT = 4 * 1024 * 1024
+UNIT = 10**18
+BASE = 10**8
+WAD = 10**18
+RAY = 10**27
+MAX_UINT = (1 << 256) - 1
+
+
+def artifacts():
+    with urllib.request.urlopen(PACKAGE, timeout=30) as response:
+        require(response.geturl() == PACKAGE, "Unexpected artifact redirect")
+        content = response.read(MAX_PACKAGE + 1)
+    require(len(content) <= MAX_PACKAGE, "Oversized package")
+    require(base64.b64encode(hashlib.sha512(content).digest()).decode() == INTEGRITY,
+            "Aave package integrity mismatch")
+    result = {}
+    with tarfile.open(fileobj=io.BytesIO(content), mode="r:gz") as archive:
+        for entry in archive:
+            if not (entry.isfile() and entry.name.startswith("package/artifacts/contracts/")
+                    and entry.name.endswith(".json") and not entry.name.endswith(".dbg.json")):
+                continue
+            require(entry.size <= MAX_ARTIFACT, "Oversized artifact")
+            artifact = json.load(archive.extractfile(entry))
+            if artifact.get("_format") == "hh-sol-artifact-1":
+                key = (artifact["sourceName"], artifact["contractName"])
+                require(key not in result, "Duplicate artifact identity")
+                result[key] = artifact
+    print("Aave reference package SHA-512 verified", flush=True)
+    return result
+
+
+def dynamic(value):
+    return word(len(value)) + value + bytes((-len(value)) % 32)
+
+
+def tuple_wire(*fields):
+    # Fields are either one static ABI word or an explicit dynamic encoding.
+    size = 32 * len(fields)
+    head, tail = [], bytearray()
+    for field in fields:
+        if isinstance(field, tuple):
+            (payload,) = field
+            head.append(word(size + len(tail)))
+            tail.extend(payload)
+        else:
+            require(len(field) == 32, "Expected one static word")
+            head.append(field)
+    return b"".join(head) + tail
+
+
+def string(value):
+    return (dynamic(value.encode("ascii")),)
+
+
+def address_array(*values):
+    return (word(len(values)) + b"".join(addr(v) for v in values),)
+
+
+def lifecycle(executable, compiled):
+    def execute(name):
+        def check_chain():
+            require(rpc(name, "eth_chainId", []) == "0x14a34", "Wrong isolated chain")
+
+        check_chain()
+        owner, lender = rpc(name, "eth_accounts", [])
+
+        def transact(to, wire, label, sender=owner):
+            check_chain()
+            tx = {"from": sender, "data": wire, "gas": "0x1000000"}
+            if to is not None:
+                tx["to"] = to
+            try:
+                rpc(name, "eth_call", [tx, "latest"])
+                txid = rpc(name, "eth_sendTransaction", [tx])
+            except Exception as error:
+                raise RuntimeError(f"{label} preflight/submission failed: "
+                                   f"{getattr(error, 'stderr', '')}") from error
+            rpc(name, "evm_mine", [])
+            receipt = rpc(name, "eth_getTransactionReceipt", [txid])
+            require(receipt["status"] == "0x1", f"{label} reverted")
+            print(label, "gas", int(receipt["gasUsed"], 16), flush=True)
+            return receipt
+
+        def call(to, signature, arguments=b""):
+            return rpc(name, "eth_call", [{"to": to, "data": data(signature, arguments)},
+                                          "latest"])
+
+        def send(to, signature, arguments=b"", *, sender=owner):
+            return transact(to, data(signature, arguments), signature, sender)
+
+        def read_address(to, signature, arguments=b""):
+            result = raw(call(to, signature, arguments))
+            require(len(result) == 32 and result[:12] == bytes(12), "Address shape")
+            value = hexdata(result[12:])
+            require(value != ZERO, "Zero contract address")
+            return value
+
+        def artifact(contract):
+            matches = [value for key, value in compiled.items() if key[1] == contract
+                       and value.get("bytecode") not in ("", "0x")]
+            require(len(matches) == 1, f"Ambiguous deployable artifact: {contract}")
+            return matches[0]
+
+        libraries = {}
+
+        def deploy(artifact, arguments=b""):
+            wire = artifact["bytecode"][2:]
+            for path, contracts in artifact["linkReferences"].items():
+                for lib, locations in contracts.items():
+                    identity = (path, lib)
+                    if identity not in libraries:
+                        libraries[identity] = deploy(compiled[identity])
+                    address = libraries[identity][2:]
+                    for location in locations:
+                        require(location["length"] == 20, "Invalid library width")
+                        start = location["start"] * 2
+                        require(wire[start:start+40].startswith("__$"), "Invalid link placeholder")
+                        wire = wire[:start] + address + wire[start+40:]
+            payload = bytes.fromhex(wire) + arguments
+            receipt = transact(None, hexdata(payload), "deploy " + artifact["contractName"])
+            result = receipt["contractAddress"]
+            require(result and rpc(name, "eth_getCode", [result, "latest"]) != "0x",
+                    "Missing deployed contract")
+            return result
+
+        def build(contract, arguments=b""):
+            return deploy(artifact(contract), arguments)
+
+        provider = build("PoolAddressesProvider", tuple_wire(string("Isolated SDK"), addr(owner)))
+        send(provider, "setACLAdmin(address)", addr(owner))
+        acl = build("ACLManager", addr(provider))
+        send(provider, "setACLManager(address)", addr(acl))
+        send(acl, "addPoolAdmin(address)", addr(owner))
+        pool_impl = build("Pool", addr(provider))
+        send(provider, "setPoolImpl(address)", addr(pool_impl))
+        pool = read_address(provider, "getPool()")
+        configurator_impl = build("PoolConfigurator")
+        send(provider, "setPoolConfiguratorImpl(address)", addr(configurator_impl))
+        config = read_address(provider, "getPoolConfigurator()")
+        data_provider = build("AaveProtocolDataProvider", addr(provider))
+        send(provider, "setPoolDataProvider(address)", addr(data_provider))
+
+        collateral = build("MintableERC20", tuple_wire(string("Collateral"), string("COL"), word(18)))
+        debt = build("MintableERC20", tuple_wire(string("Debt Asset"), string("DEBT"), word(18)))
+        aggregator = build("MockAggregator", word(BASE))
+        oracle = build("AaveOracle", tuple_wire(addr(provider), address_array(collateral, debt),
+                       address_array(aggregator, aggregator), addr(ZERO), addr(ZERO), word(BASE)))
+        send(provider, "setPriceOracle(address)", addr(oracle))
+        require(read_address(provider, "getPriceOracle()") == oracle, "Oracle identity mismatch")
+        for token in (collateral, debt):
+            require(words(call(oracle, "getAssetPrice(address)", addr(token))) == [BASE],
+                    "Independent oracle price mismatch")
+
+        a_token = build("AToken", addr(pool))
+        stable = build("StableDebtToken", addr(pool))
+        variable = build("VariableDebtToken", addr(pool))
+        # Zero rates isolate principal accounting; this is not production economics.
+        strategy = build("DefaultReserveInterestRateStrategy",
+                         addr(provider) + word(RAY * 8 // 10) + word(0) * 7 + word(RAY * 2 // 10))
+
+        def init_reserve(asset, ticker):
+            entry = tuple_wire(addr(a_token), addr(stable), addr(variable), word(18),
+                               addr(strategy), addr(asset), addr(owner), addr(ZERO),
+                               string("a" + ticker), string("a" + ticker),
+                               string("v" + ticker), string("v" + ticker),
+                               string("s" + ticker), string("s" + ticker), (dynamic(b""),))
+            arguments = word(32) + word(1) + word(32) + entry
+            send(config, "initReserves((address,address,address,uint8,address,address,address,"
+                 "address,string,string,string,string,string,string,bytes)[])", arguments)
+            send(config, "configureReserveAsCollateral(address,uint256,uint256,uint256)",
+                 addr(asset) + word(7500) + word(8000) + word(10500))
+            send(config, "setReserveBorrowing(address,bool)", addr(asset) + word(1))
+            result = raw(call(data_provider, "getReserveTokensAddresses(address)", addr(asset)))
+            require(len(result) == 96, "Reserve token identities")
+            return tuple(hexdata(result[i+12:i+32]) for i in (0, 32, 64))
+
+        collateral_a, _, _ = init_reserve(collateral, "COL")
+        debt_a, _, debt_v = init_reserve(debt, "DEBT")
+        require(all(token != ZERO for token in (collateral_a, debt_a, debt_v)),
+                "Missing reserve token")
+        for token, account in ((collateral, owner), (debt, lender)):
+            send(token, "mint(address,uint256)", addr(account) + word(1000*UNIT))
+            send(token, "approve(address,uint256)", addr(pool) + word(1000*UNIT), sender=account)
+
+        def balance(token, account):
+            result = words(call(token, "balanceOf(address)", addr(account)))
+            require(len(result) == 1, "Balance shape")
+            return result[0]
+
+        def account(account_id):
+            prepared = sdk(executable, "aave", pool, account_id)
+            require(prepared == data("getUserAccountData(address)", addr(account_id)),
+                    "Account data ABI")
+            result = rpc(name, "eth_call", [{"to": pool, "data": prepared}, "latest"])
+            values = words(result)
+            require(len(values) == 6, "Account data shape")
+            decoded(executable, "aave", result, values)
+            return values
+
+        def operation(mode, token, user, amount, signature, arguments):
+            prepared = sdk(executable, mode, pool, token, user, amount)
+            require(prepared == data(signature, arguments), f"{mode} ABI mismatch")
+            transact(pool, prepared, mode, sender=user)
+
+        supply_sig = "supply(address,uint256,address,uint16)"
+        require(account(owner) == [0, 0, 0, 0, 0, MAX_UINT], "Initial borrower account")
+        operation("aave-supply", debt, lender, 1000*UNIT, supply_sig,
+                  addr(debt)+word(1000*UNIT)+addr(lender)+word(0))
+        require(balance(debt_a, lender) == 1000*UNIT, "Lender aToken mismatch")
+        operation("aave-supply", collateral, owner, 1000*UNIT, supply_sig,
+                  addr(collateral)+word(1000*UNIT)+addr(owner)+word(0))
+        require(balance(collateral, owner) == 0 and balance(collateral_a, owner) == 1000*UNIT,
+                "Supply effects")
+        supplied = account(owner)
+        require(supplied == [1000*BASE, 0, 750*BASE, 8000, 7500, MAX_UINT], "Collateral projection")
+        operation("aave-borrow", debt, owner, 100*UNIT, "borrow(address,uint256,uint256,uint16,address)",
+                  addr(debt)+word(100*UNIT)+word(2)+word(0)+addr(owner))
+        borrowed = account(owner)
+        require(borrowed == [1000*BASE, 100*BASE, 650*BASE, 8000, 7500, 8*WAD],
+                "Debt/health projection")
+        require(balance(debt, owner) == 100*UNIT and balance(debt_v, owner) == 100*UNIT,
+                "Borrow effects")
+
+        send(debt, "approve(address,uint256)", addr(pool)+word(100*UNIT))
+        operation("aave-repay", debt, owner, 100*UNIT, "repay(address,uint256,uint256,address)",
+                  addr(debt)+word(100*UNIT)+word(2)+addr(owner))
+        require(account(owner) == supplied and balance(debt_v, owner) == 0
+                and balance(debt, owner) == 0, "Repayment effects")
+        operation("aave-withdraw", collateral, owner, 1000*UNIT, "withdraw(address,uint256,address)",
+                  addr(collateral)+word(1000*UNIT)+addr(owner))
+        require(account(owner) == [0, 0, 0, 0, 0, MAX_UINT]
+                and balance(collateral_a, owner) == 0
+                and balance(collateral, owner) == 1000*UNIT, "Withdrawal effects")
+        print("Isolated Aave V3 reference lending lifecycle PASS", flush=True)
+
+    with_node("onchain-aave-reference-", execute, accounts=2, chain_id=84532)
+
+
+if __name__ == "__main__":
+    require(len(sys.argv) == 3 and sys.argv[1] == "--isolated",
+            "Explicit opt-in required: --isolated executable")
+    lifecycle(sys.argv[2], artifacts())
