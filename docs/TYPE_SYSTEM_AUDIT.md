@@ -147,3 +147,88 @@ This audit is supplemental engineering evidence for **P10**, not a
 P10/P11 acceptance, security qualification or roadmap phase completion.
 The canonical `docs/ROADMAP.md` acceptance register remains unchanged:
 P00–P07 development verified, P08/P09/P10/P11 open (**8/12**).
+
+## Final repository-wide numerical screening — 2026-12-14
+
+Baseline `cf210622f71e864600893f83fa047609106d5507`; policy remains pinned
+at `007277a85ad3322ea905bb654d9bca715a982981`. The scope is project-owned
+production C++ under `src/`: 61 implementation units and 60 module interface
+units (121 total); 243 tracked C++ files including test/benchmark code.
+Generated ENS tables, external providers, non-C++ development tooling,
+test fixtures and compiler internals are not a line-by-line audit scope.
+The source-wide lexical screen for casts, arithmetic, shifts, parsers and
+limits returned 787 matching implementation lines (including syntax matches,
+not 787 defects). Interface declarations were inventoried and representative
+numeric contracts examined. A focused manual review followed the relevant
+numeric expressions and contracts across all nine subsystem groups. This is
+a repository-wide **risk-based source screening**, not an exhaustive
+per-expression proof or a claim of full manual conformity to every authority
+rule. No unsupported facility is made mandatory.
+
+| Subsystem | Implementation / interface units | Numerical decision and evidence |
+| --- | ---: | --- |
+| Core | 1 / 1 | Preserve exact 256-bit values, 20/32-byte address/hash values, bounded 78-digit decimal conversion. Byte decimal intermediate <=2559; add <=511; checked carry/borrow rejects overflow/underflow. |
+| Encoding | 5 / 5 | Preserve explicit wire bytes and size_t for local extents; RLP/ABI/Base64 ceilings and guarded offsets/products, canonical padding/length checks. JSON numeric lexemes remain exact; provider double callback is not financial arithmetic. |
+| Crypto | 3 / 3 | Preserve fixed-width scalar/key/digest boundaries and provider-required representations; size-bounded Keccak input. Provider internals and independent security qualification excluded. |
+| Base | 14 / 14 | Fee accumulator proof retained; signed basis-point sum widened before arithmetic; bounded four-digit dates and exact stock decimal exponent; checked CBOR writer budget added; block height ordering before differences; bounded service page/session counts. |
+| EVM | 12 / 11 | Exact UInt256 values, ABI words, uint64 heights/nonces and fixed wire formats; ordered height subtraction and retained-history limits; POSIX count checked before size conversion and Windows DWORD counts bounded by record/path limits. |
+| Identity | 11 / 11 | UTF-8/code point reconstruction uses validated lead and continuation ranges; Hangul arithmetic bounded by Unicode ranges; fixed-width signature/parity fields, four-digit SIWE time and ordered lifetime checks; Verify expiration uses explicit 40-bit contract and timestamp ordering. |
+| Payment | 9 / 9 | Exact amount and timeout bounds; version narrowing guarded by uint32 maximum; authorization/observation differences follow ordering checks; no binary floating-point amounts. |
+| RPC | 2 / 2 | Exact uint64 request IDs never wrap to another valid ID; from_chars validates complete conversion; notification byte budget subtracts before addition. |
+| Transport | 4 / 4 | Bounded payload, header and route budgets; monotonic deadline comparisons, no duration subtraction; HTTP status originates in provider's three-digit wire parser, native byte/UTF-8 ranges checked. |
+
+Only production floating-point occurrence in the source screen is the existing
+JSON provider callback. Benchmark code uses double for approximate ns/op
+timing, which is intentionally not a monetary or wire domain. No replacement
+of exact values by floating point, blanket fast-width migration, speculative
+SIMD rewrite, new dependency or ABI type change is justified.
+
+### ERC-8021 CBOR size accounting — V2
+
+`src/base/attribution.cpp`: the prior writer checked text size before
+including its header, then rejected an oversized result after insertion.
+The checked private header writer now budgets the encoded header and
+following payload before any append, bounds the 16-bit representable
+length, and propagates the existing SizeLimit error for text, map and array
+headers. Subtractions are ordered so their operands are representable.
+The maximum CBOR payload remains 65,535 bytes, accepted wire encoding
+and the public module interface remain unchanged. This is a resource-bound
+correction, not a claim of an externally exploitable defect. No benchmark
+or ABI binary comparison was performed; no performance improvement claimed.
+
+`tests/base_attribution_tests.cpp`: added canonical text-header transition
+round trips at 23/24 and 255/256 bytes and aggregate exact-budget/one-byte-over
+checks in the existing structured_limits test. Existing pinned reference
+vectors and single-field maximum remain unchanged.
+
+| Configuration | Incremental configure / affected build | Direct ERC-8021 CTest |
+| --- | --- | --- |
+| Clang 23.1.6 neutral Debug | PASS (exit 0; session 93ced016-3dec-467a-a319-edca34ba797c) | 7/7 PASS (0.08 s) |
+| GCC 16.2 neutral Debug | PASS (exit 0; session ac957ac1-90c3-4e5e-90a8-0f6e5a142658) | 7/7 PASS (0.09 s) |
+| Clang 23.1.6 ASan/UBSan | PASS (exit 0; session f1679831-a42e-4a22-92b3-bd754689270c) | 7/7 PASS (0.25 s) |
+
+Commands: `cmake --build <tree> --target onchain_base_attribution_tests --parallel 1`
+for `build/neutral`, `build/p09-gcc16-neutral` and `build/neutral-sanitizer`;
+each existing tree automatically reconfigured successfully. Run
+`ctest --test-dir <tree> -R '^base[.]attribution[.](vectors|boundaries|invalid|structured|reference_vectors|structured_invalid|structured_limits)$' --output-on-failure --no-tests=error`.
+Sanitizer environment: `ASAN_OPTIONS=detect_leaks=0:halt_on_error=1`,
+`UBSAN_OPTIONS=halt_on_error=1`. Existing missing-field-initializer warnings
+in the untouched referenceVectors fixture were observed on both compilers;
+no warning was introduced in changed production code. The formatter command
+was denied by server allowlisting; manual changed-diff review and git diff
+check used, automated formatter acceptance not verified. The pinned authority's
+`ctest --test-dir build/data-modeling-check -R '^knowledge_contract$' --output-on-failure --no-tests=error`
+passed 1/1 (exit 0).
+
+### Disposition
+
+The repository-wide static screening, justified local fixes and relevant
+native numerical boundary tests are recorded and complete for this bounded
+review scope. Remaining evidence is explicitly separate: exhaustive
+per-expression/formal verification, all-platform execution, complete
+independent ABI comparison, full regression at the exact final revision,
+LeakSanitizer, dependency internals/provenance, independent security audit
+and full policy conformity are **NOT VERIFIED**. Those are not waived or
+counted as passed; optional floating-point and SIMD runtime performance
+remain unqualified and are not required by the SDK. P10/P11 acceptance
+and the existing 8/12 development-package count do not change.

@@ -289,6 +289,24 @@ int structuredInvalid()
 int structuredLimits()
 {
     attr::StructuredAttribution value;
+    // Each canonical CBOR text-head width transition retains exact framing.
+    struct Boundary final {
+        std::size_t textSize;
+        std::size_t headSize;
+    };
+    constexpr std::array boundaries{
+        Boundary{23, 1}, Boundary{24, 2}, Boundary{255, 2}, Boundary{256, 3}};
+    for (const auto& boundary : boundaries) {
+        value.application = std::string(boundary.textSize, 'x');
+        const auto bytes = attr::encodeStructured(value);
+        if (!bytes || bytes->size() != 3 + boundary.headSize + boundary.textSize + 19) {
+            return 26;
+        }
+        const auto round = attr::decodeStructured(*bytes);
+        if (!round || !*round || (**round).attribution != value) {
+            return 27;
+        }
+    }
     // Map, key and 3-byte text head consume six bytes.
     value.application = std::string(attr::maximumCborSize - 6, 'x');
     const auto encoded = attr::encodeStructured(value);
@@ -302,6 +320,21 @@ int structuredLimits()
     value.application->push_back('x');
     if (!fails(attr::encodeStructured(value), Error::SizeLimit)) {
         return 23;
+    }
+    // Account for the additional map key and container head at the same limit.
+    value.application = std::string(attr::maximumCborSize - 11, 'x');
+    value.services = {"x"};
+    const auto aggregate = attr::encodeStructured(value);
+    if (!aggregate || aggregate->size() != attr::maximumCborSize + 19) {
+        return 28;
+    }
+    const auto aggregateRound = attr::decodeStructured(*aggregate);
+    if (!aggregateRound || !*aggregateRound || (**aggregateRound).attribution != value) {
+        return 29;
+    }
+    value.application->push_back('x');
+    if (!fails(attr::encodeStructured(value), Error::SizeLimit)) {
+        return 30;
     }
     value.application.reset();
     value.services.assign(4096, "x");

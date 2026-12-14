@@ -1387,3 +1387,7 @@ At 7952e49, replaced the synthetic UTF-8 echo normalizer in the real Ethash Kecc
 ## 2026-12-14 — Reproducible numerical capability fixture
 
 See [Type-system audit](TYPE_SYSTEM_AUDIT.md#follow-up-runtime-checks-2026-12-14) for exact fresh CMake configure commands, compiler/library environments, session IDs and results. Both configure processes exited 0. Three applicable runtime probe families passed (Clang legacy saturation; GCC global checked arithmetic and renamed saturation). Corrected standard SIMD probe remains unavailable in both environments. No SDK production behavior, dependency, ABI or release qualification change; P10 supplemental evidence only.
+
+## 2026-12-14 — Numerical screening disposition and CBOR size accounting
+
+At cf21062, screened the 121 project-owned production C++ units across all nine subsystem groups; see [final numerical screening](TYPE_SYSTEM_AUDIT.md#final-repository-wide-numerical-screening--2026-12-14). Corrected private ERC-8021 CBOR header/payload size accounting before append, preserving wire data and public interface. V2, Clang 23.1.6 Debug 7/7, GCC 16.2 Debug 7/7, Clang ASan/UBSan 7/7 (leak detection disabled); exact commands and process IDs in the audit. Existing fixture warnings unchanged; automated formatter denied by server. No full regression, independent ABI comparison, exhaustive proof, non-Linux, leak or external security qualification. No new dependency or hosted CI. Numerical source-screening scope complete; P10 remains open.

@@ -484,8 +484,15 @@ auto parseStructured(std::span<const std::uint8_t> payload)
     return result;
 }
 
-void writeHead(Bytes& out, unsigned major, std::size_t size)
+[[nodiscard]] auto writeHead(
+    Bytes& out, unsigned major, std::size_t size, std::size_t payloadSize = 0) -> bool
 {
+    const std::size_t headSize = size < 24 ? 1 : size <= 255 ? 2 : 3;
+    // Budget the entire append before writing either the header or payload.
+    if (size > maximumCborSize || out.size() > maximumCborSize - headSize ||
+        payloadSize > maximumCborSize - headSize - out.size()) {
+        return false;
+    }
     const auto prefix = static_cast<std::uint8_t>(major << 5u);
     if (size < 24) {
         out.push_back(static_cast<std::uint8_t>(prefix | size));
@@ -497,22 +504,22 @@ void writeHead(Bytes& out, unsigned major, std::size_t size)
         out.push_back(static_cast<std::uint8_t>(size >> 8u));
         out.push_back(static_cast<std::uint8_t>(size));
     }
+    return true;
 }
 
 bool writeText(Bytes& out, std::string_view value)
 {
-    if (value.size() > maximumCborSize || out.size() > maximumCborSize - value.size()) {
+    if (!writeHead(out, 3, value.size(), value.size())) {
         return false;
     }
-    writeHead(out, 3, value.size());
     out.insert(out.end(), value.begin(), value.end());
-    return out.size() <= maximumCborSize;
+    return true;
 }
 
 bool writeRegistry(Bytes& out, const Registry& registry)
 {
-    writeHead(out, 5, 2);
-    return writeText(out, "a") && writeText(out, registry.address.toHex()) &&
+    return writeHead(out, 5, 2) && writeText(out, "a") &&
+           writeText(out, registry.address.toHex()) &&
            writeText(out, "c") && writeText(out, registry.chainId.toQuantity());
 }
 
@@ -530,7 +537,9 @@ auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes
         static_cast<std::size_t>(registries) +
         static_cast<std::size_t>(value.metadata.has_value());
     Bytes out;
-    writeHead(out, 5, count);
+    if (!writeHead(out, 5, count)) {
+        return std::unexpected{Error::SizeLimit};
+    }
     const auto code = [&](std::string_view key, const std::optional<std::string>& v) {
         return !v || (writeText(out, key) && writeText(out, *v));
     };
@@ -560,8 +569,11 @@ auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes
         if (!writeText(out, "r")) {
             return std::unexpected{Error::SizeLimit};
         }
-        writeHead(out, 5, static_cast<std::size_t>(value.applicationRegistry.has_value()) +
-                           static_cast<std::size_t>(value.walletRegistry.has_value()));
+        const auto registryCount = static_cast<std::size_t>(value.applicationRegistry.has_value()) +
+                                   static_cast<std::size_t>(value.walletRegistry.has_value());
+        if (!writeHead(out, 5, registryCount)) {
+            return std::unexpected{Error::SizeLimit};
+        }
         if ((value.applicationRegistry &&
              (!writeText(out, "a") || !writeRegistry(out, *value.applicationRegistry))) ||
             (value.walletRegistry &&
@@ -573,7 +585,9 @@ auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes
         if (!writeText(out, "s")) {
             return std::unexpected{Error::SizeLimit};
         }
-        writeHead(out, 4, value.services.size());
+        if (!writeHead(out, 4, value.services.size())) {
+            return std::unexpected{Error::SizeLimit};
+        }
         for (const auto& service : value.services) {
             if (!writeText(out, service)) {
                 return std::unexpected{Error::SizeLimit};
