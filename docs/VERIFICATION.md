@@ -2670,3 +2670,40 @@ Source-to-runtime and second-provider proofs not claimed.
   no three/four-hop execution, arbitrary deployed hook semantics,
   shared funding domain, delegated transfer or complete independent
   obligation/trace/fee/deployment qualification. E05 remains open.
+
+## 2026-12-14 — E05 independent V4 three- and four-hop lifecycles
+
+Candidate base 92846e88b5fe4bdb8b80ef440fa5bce860f7df8f. V2 test-only
+installed C++26 adapter and existing opt-in independent orchestrator;
+no production API, CMake topology or dependency change. Existing build
+configuration reused. Pinned observed V4 runtime identities match at
+finalized block 0x4332738, hash
+0x2f0b59dd00bd48d1e64c1daf813cd9203bf641842c27aa5f0175b7b5a4b4c941.
+
+- Build: `cmake --build build/p11-full-consumer-ordinary --target onchain_defi_reference_probe --parallel 1` PASS 4/4.
+- Run: `python3 tests/consumer/v4_path_reference_lifecycle.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe` PASS 14/14 scenarios, including six regression scenarios, eight new. Combined session 4b5c4233-0cdd-4701-9063-47ccb1fc9ac2 exit 0, 193.175s.
+
+| Hops | Profile | Exact input debit/credit (gas) | Exact output debit/credit (gas) | Native refund from cap 20 |
+|---:|---|---|---|---:|
+| 3 | Mixed dynamic/static | 10/4 (286951) | 11/5 (203314) | — |
+| 3 | Native hookless | 10/4 (190774) | 11/5 (174975) | 9 |
+| 4 | Mixed dynamic/static | 10/2 (342399) | 13/5 (236558) | — |
+| 4 | Native hookless | 10/2 (223956) | 13/5 (208916) | 7 |
+
+Exact token fixture units; native debit and refund in wei. Each hop
+count runs in a fresh network-disabled EVM. Every mixed route has
+one dynamic callback, cached 300 ppm and actual 500 ppm fees,
+unchanged intermediate owner balances, exact in/out and limits.
+Rejected review, changed cached fee and changed last-hop block number
+cannot prepare. Native paths have no callback, zero router native
+balance before/after, gas-adjusted debit equal to manager balance
+increase and unchanged unrelated/intermediate ERC20 balances.
+`python3 scripts/check-architecture.py architecture.json` and
+`git diff --check` PASS. No fresh full SDK build, new sanitizer,
+independent security/policy audit or pinned knowledge-contract run.
+Restricted runner denied clang-format-18 before execution; manual diff
+review only. No new SDK runtime dependency, hosted CI, public write,
+user funds or production change. Shared funding domain, arbitrary
+deployed hooks, delegated transfer, source-to-runtime deployment
+provenance and full independent obligation/trace/fee qualification
+remain open. E05 is not fully accepted.

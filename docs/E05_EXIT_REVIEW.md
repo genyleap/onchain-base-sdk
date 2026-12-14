@@ -157,11 +157,30 @@ python3 tests/consumer/v4_path_reference_lifecycle.py --isolated \
 The dynamic fee cap remains a bound on the observed cached fee, not an
 execution-time cap. The fixture uses a fixed override for reproducible
 qualification, not arbitrary deployed hook semantics. This execution
-covers two hops, not three/four-hop runtime qualification.
+covered two hops at that revision.
+
+### V4 three- and four-hop execution
+
+The installed C++26 reference adapter now accepts two to four hops and
+checks every observed pool preimage, slot, block and fee. Each hop count
+runs in a fresh network-disabled EVM using the same pinned runtime
+identities. Mixed dynamic/hookless and native hookless paths execute
+both exact-input and exact-output against the reference contracts.
+All intermediate owner ERC20 balances remain unchanged; swap events
+establish actual fees and the dynamic hook executes exactly once per
+reviewed mixed path. A rejected decision, changed fee or last-hop
+block observation cannot prepare the mixed path. For native paths,
+gas-adjusted owner debit equals the manager's native balance increase,
+router balance is zero before/after, and unused value is returned.
+All 14 scenarios (six previous plus eight new) PASS, session
+4b5c4233-0cdd-4701-9063-47ccb1fc9ac2 exit 0. The command above now
+covers all three hop counts. Exact effects and gas are in VERIFICATION.md.
+No shared funding-domain authorization or execution-time dynamic fee
+cap is implied.
 
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
-three/four-hop runtime execution or shared funding-domain qualification,
+shared funding-domain qualification,
 qualified delegated Permit2
 execution, complete independent economic obligation/trace/fee
 qualification, independent security review and full platform/release

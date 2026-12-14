@@ -1667,3 +1667,20 @@ Remaining E05: qualified delegated transfer, three/four-hop runtime and
 shared funding-domain/deployed hook qualification, independent economic
 obligation/trace and deployment provenance; current deployed Aave
 mutation not qualified. Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-14 — E05 independent three- and four-hop qualification
+
+Execution Level: HIGH. Base 92846e88b5fe4bdb8b80ef440fa5bce860f7df8f.
+Installed C++26 reference adapter extended to bounded two-to-four-hop
+routes; three/four-hop mixed dynamic and native exact-input/output
+reference executions PASS, eight new and six regression scenarios.
+Session 4b5c4233-0cdd-4701-9063-47ccb1fc9ac2 exit 0; lexical graph
+and diff checks PASS. No production API/code change, new runtime
+dependency, public writes, hosted CI or new sanitizer/full policy audit.
+Formatter invocation denied by restricted runner. Shared funding-domain,
+deployed hooks, delegated transfer, independent economic obligation/
+trace/fee and source-to-runtime evidence remain; current deployed Aave
+mutation not qualified. Next: independent economic obligation and gas
+reconciliation using already authorized network-disabled reference
+fixtures; preserve all production and security gates.
+Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.

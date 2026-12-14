@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 import onchain.core;
@@ -238,7 +239,8 @@ auto hookReview(int argc, char** argv, std::string_view mode) -> int
 
 auto pathReview(int argc, char** argv, std::string_view mode) -> int
 {
-    if (argc != 19) {
+    // Two original hops, followed by zero to two (currency, slot, key, ID) groups.
+    if (argc < 19 || argc > 27 || (argc - 19) % 4 != 0) {
         return 2;
     }
     const auto router = target(argv[2], true);
@@ -258,59 +260,92 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
         return 2;
     }
     const defi::Deadline deadline{*now, *now + 60};
-    const std::array prices{number("1"), number("1")};
-    if (mode.starts_with("native-path-")) {
-        const std::array pools{v4::PoolKey{zero, currency1, 500, 10, zero},
-            v4::PoolKey{currency1, currency2, 500, 10, zero}};
+    const auto hopCount = static_cast<std::size_t>(2 + (argc - 19) / 4);
+    const auto native = mode.starts_with("native-path-");
+    const auto hook = address(argv[8]);
+    std::vector<v4::PoolKey> pools{
+        {currency0, currency1, native ? 500u : v4::dynamicFeeFlag, 10, native ? zero : hook},
+        {currency1, currency2, 500, 10, zero}};
+    pools.reserve(hopCount);
+    auto previous = currency2;
+    for (int i = 19; i < argc; i += 4) {
+        const auto next = address(argv[i]);
+        pools.push_back({previous, next, 500, 10, zero});
+        previous = next;
+    }
+    const std::vector prices(hopCount, number("1"));
+    if (native) {
+        if (currency0 != zero) {
+            return 3;
+        }
         const auto prepared = v4::swapNativeInputPath(router, pools, direction, amount,
             limit, prices, deadline, v4::NativeRefund::EntireContractBalanceToCaller);
-        if (!prepared || currency0 != zero) {
+        if (!prepared) {
             return 3;
         }
         std::println("{}", prepared->value.toDecimal());
         return emit(prepared->call);
     }
-    const auto hook = address(argv[8]);
     const auto code = core::Hash256::fromHex(argv[9]).value();
     const auto block = core::Hash256::fromHex(argv[10]).value();
-    const auto key0 = bytes(argv[15]);
-    const auto key1 = bytes(argv[17]);
-    const auto slotWire0 = bytes(argv[13]);
-    const auto slotWire1 = bytes(argv[14]);
-    if (!key0 || !key1 || key0->size() != 160 || key1->size() != 160 ||
-        !slotWire0 || !slotWire1) {
-        return 2;
-    }
-    const auto slot0 = v4::decodeSlot0(*slotWire0);
-    const auto slot1 = v4::decodeSlot0(*slotWire1);
-    if (!slot0 || !slot1) {
-        return 3;
-    }
-    const auto id0 = core::Hash256::fromHex(argv[16]).value();
-    const auto id1 = core::Hash256::fromHex(argv[18]).value();
+    const auto emptyHash = core::Hash256{core::Hash256::Bytes{}};
     class RouteHash final : public onchain::crypto::KeccakProvider {
     public:
-        RouteHash(PoolFixtureHash first, PoolFixtureHash second)
-            : m_first{first}, m_second{second} {}
+        explicit RouteHash(std::vector<PoolFixtureHash> fixtures)
+            : m_fixtures{std::move(fixtures)}
+        {
+        }
         auto digest(std::span<const std::byte> key) const
             -> std::expected<core::Hash256, onchain::crypto::Error> override
         {
-            const auto first = m_first.digest(key);
-            return first ? first : m_second.digest(key);
+            for (const auto& fixture : m_fixtures) {
+                if (const auto result = fixture.digest(key); result) {
+                    return result;
+                }
+            }
+            return std::unexpected{onchain::crypto::Error::InvalidInput};
         }
     private:
-        PoolFixtureHash m_first;
-        PoolFixtureHash m_second;
+        std::vector<PoolFixtureHash> m_fixtures;
     };
-    const RouteHash provider{PoolFixtureHash{*key0, id0}, PoolFixtureHash{*key1, id1}};
-    const v4::PoolKey pool0{currency0, currency1, v4::dynamicFeeFlag, 10, hook};
-    const v4::PoolKey pool1{currency1, currency2, 500, 10, zero};
-    const auto emptyHash = core::Hash256{core::Hash256::Bytes{}};
-    const std::array observed{v4::HookObservation{router, manager, id0, code, block,
-        *height, *now, *slot0}, v4::HookObservation{router, manager, id1, emptyHash,
-        block, *height, *now, *slot1}};
+    std::vector<PoolFixtureHash> fixtures;
+    std::vector<v4::HookObservation> observed;
+    std::vector<v4::HookPathHop> hops;
+    fixtures.reserve(hopCount);
+    observed.reserve(hopCount);
+    hops.reserve(hopCount);
+    const auto addHop = [&](std::size_t index, int slotArg, int keyArg, int idArg) -> bool {
+        const auto key = bytes(argv[keyArg]);
+        const auto wire = bytes(argv[slotArg]);
+        const auto id = core::Hash256::fromHex(argv[idArg]);
+        if (!key || key->size() != 160 || !wire || !id) {
+            return false;
+        }
+        const auto slot = v4::decodeSlot0(*wire);
+        if (!slot) {
+            return false;
+        }
+        const auto hookCode = index == 0 ? code : emptyHash;
+        fixtures.emplace_back(*key, *id);
+        observed.push_back({router, manager, *id, hookCode, block, *height, *now, *slot});
+        hops.push_back({pools[index], hookCode, prices[index], 500});
+        return true;
+    };
+    if (!addHop(0, 13, 15, 16) || !addHop(1, 14, 17, 18)) {
+        return 3;
+    }
+    for (int i = 19; i < argc; i += 4) {
+        const auto index = static_cast<std::size_t>(2 + (i - 19) / 4);
+        if (!addHop(index, i + 1, i + 2, i + 3)) {
+            return 3;
+        }
+    }
+    const RouteHash provider{std::move(fixtures)};
     if (mode.starts_with("dynamic-single-")) {
-        const v4::HookSwapTerms terms{router, manager, pool0, owner, code, true, direction,
+        if (hopCount != 2) {
+            return 2;
+        }
+        const v4::HookSwapTerms terms{router, manager, pools.front(), owner, code, true, direction,
             amount, limit, prices.front(), 500, deadline.expiresSeconds};
         const auto reviewed = v4::HookSwapReview::capture(terms, observed.front(), *now, provider);
         if (!reviewed || reviewed->prepare(observed.front(), *now, v4::HookDecision::Reject)) {
@@ -323,14 +358,18 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
         return 2;
     }
     const v4::HookPathTerms terms{router, manager, owner, currency0, direction,
-        amount, limit, deadline.expiresSeconds,
-        {{pool0, code, prices[0], 500}, {pool1, emptyHash, prices[1], 500}}};
+        amount, limit, deadline.expiresSeconds, std::move(hops)};
     const auto reviewed = v4::HookPathReview::capture(terms, observed, *now, provider);
     if (!reviewed || reviewed->prepare(observed, *now, v4::HookDecision::Reject)) {
         return 6;
     }
     auto changed = observed;
     changed.front().slot.lpFee = 501;
+    if (reviewed->prepare(changed, *now, v4::HookDecision::Approve)) {
+        return 7;
+    }
+    changed = observed;
+    changed.back().blockNumber ^= 1;
     if (reviewed->prepare(changed, *now, v4::HookDecision::Approve)) {
         return 7;
     }
