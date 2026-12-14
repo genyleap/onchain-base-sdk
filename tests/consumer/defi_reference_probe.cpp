@@ -1,0 +1,370 @@
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <print>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+import onchain.core;
+import onchain.base.execution_review;
+import onchain.evm.contract;
+import onchain.evm.contract.defi;
+
+namespace {
+
+namespace core = onchain::core;
+namespace contract = onchain::evm::contract;
+namespace defi = contract::defi;
+namespace v2 = defi::uniswap_v2;
+namespace v3 = defi::uniswap_v3;
+namespace v4 = defi::uniswap_v4;
+namespace aave = defi::aave_v3;
+namespace review = onchain::base::execution_review;
+
+auto address(std::string_view value) -> core::Address
+{
+    return core::Address::fromHex(value).value();
+}
+
+auto number(std::string_view value) -> core::UInt256
+{
+    return core::UInt256::fromDecimal(value).value();
+}
+
+auto target(std::string_view value, bool isolated = false) -> contract::Target
+{
+    return {number(isolated ? "84532" : "8453"), address(value)};
+}
+
+auto bytes(std::string_view value) -> std::optional<std::vector<std::uint8_t>>
+{
+    if (!value.starts_with("0x") || value.size() > 8194 || value.size() % 2 != 0) {
+        return std::nullopt;
+    }
+    std::vector<std::uint8_t> result;
+    result.reserve((value.size() - 2) / 2);
+    for (std::size_t i = 2; i < value.size(); i += 2) {
+        unsigned int byte{};
+        const auto parsed = std::from_chars(value.data() + i, value.data() + i + 2, byte, 16);
+        if (parsed.ec != std::errc{} || parsed.ptr != value.data() + i + 2 || byte > 255) {
+            return std::nullopt;
+        }
+        result.push_back(static_cast<std::uint8_t>(byte));
+    }
+    return result;
+}
+
+auto emit(const defi::PreparedCall& call) -> int
+{
+    if (!call) {
+        return 1;
+    }
+    constexpr std::string_view digits{"0123456789abcdef"};
+    std::string wire{"0x"};
+    wire.reserve(2 + call->calldata.size() * 2);
+    for (const auto byte : call->calldata) {
+        wire.push_back(digits[byte >> 4u]);
+        wire.push_back(digits[byte & 0x0fu]);
+    }
+    std::println("{}", wire);
+    return 0;
+}
+
+auto effects(int argc, char** argv) -> int
+{
+    constexpr int fixed{11};
+    constexpr int fields{6};
+    if (argc < fixed || (argc - fixed) % fields != 0 || (argc - fixed) / fields > 16) {
+        return 2;
+    }
+    const auto token0 = address(argv[2]);
+    const auto token1 = address(argv[3]);
+    const auto owner = address(argv[4]);
+    const auto input = number(argv[5]);
+    const auto minimum = number(argv[6]);
+    const auto before0 = number(argv[7]);
+    const auto after0 = number(argv[8]);
+    const auto before1 = number(argv[9]);
+    const auto after1 = number(argv[10]);
+    const review::Terms terms{{{number("84532"), owner}, {}}, owner, {}, 0, 0,
+        {}, {}, {}, {}, {}, 0, {{token0, owner, input, {}}, {token1, owner, {}, minimum}}};
+    const std::array balances{review::AssetBalanceChange{token0, owner, before0, after0},
+        review::AssetBalanceChange{token1, owner, before1, after1}};
+    struct OwnedLog final {
+        std::uint64_t index;
+        core::Address token;
+        std::array<core::Hash256, 3> topics;
+        std::vector<std::uint8_t> data;
+    };
+    std::vector<OwnedLog> owned;
+    owned.reserve(static_cast<std::size_t>((argc - fixed) / fields));
+    for (int i = fixed; i < argc; i += fields) {
+        std::uint64_t index{};
+        const std::string_view text{argv[i]};
+        const auto parsed = std::from_chars(text.data(), text.data() + text.size(), index);
+        const auto data = bytes(argv[i+5]);
+        if (parsed.ec != std::errc{} || parsed.ptr != text.data()+text.size() || !data) {
+            return 2;
+        }
+        owned.push_back({index, address(argv[i+1]),
+            {core::Hash256::fromHex(argv[i+2]).value(), core::Hash256::fromHex(argv[i+3]).value(),
+                core::Hash256::fromHex(argv[i+4]).value()}, *data});
+    }
+    std::vector<review::TransferLog> logs;
+    logs.reserve(owned.size());
+    for (const auto& log : owned) {
+        logs.push_back({log.index, log.token, log.topics, log.data});
+    }
+    const auto result = review::deriveEffects(terms, logs, balances);
+    if (!result || result->size() != 2) {
+        return 3;
+    }
+    std::println("{} {} {} {}", (*result)[0].grossDebit.toDecimal(),
+        (*result)[0].grossCredit.toDecimal(), (*result)[1].grossDebit.toDecimal(),
+        (*result)[1].grossCredit.toDecimal());
+    return 0;
+}
+
+auto run(int argc, char** argv) -> int
+{
+    if (argc < 3) {
+        return 2;
+    }
+    const std::string_view mode{argv[1]};
+    if (mode == "effects") {
+        return effects(argc, argv);
+    }
+    const auto weth = address("0x4200000000000000000000000000000000000006");
+    const auto usdc = address("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913");
+    const auto zero = address("0x0000000000000000000000000000000000000000");
+    const std::array path{weth, usdc};
+    const std::array<std::uint32_t, 1> fees{500};
+    const std::array pool{v4::PoolKey{weth, usdc, 500, 10, zero}};
+    const auto amount = number("1000000000000000");
+    if (mode == "v2") {
+        return emit(v2::getAmountsOut(target(argv[2]), amount, path));
+    }
+    if (mode == "v3") {
+        return emit(v3::quote(target(argv[2]), path, fees, v3::Direction::ExactInput, amount));
+    }
+    if (mode == "v4") {
+        return emit(v4::quotePath(target(argv[2]), pool, weth, v3::Direction::ExactInput, amount));
+    }
+    if (mode == "slot" && argc == 4) {
+        return emit(v4::getSlot0(target(argv[2]), core::Hash256::fromHex(argv[3]).value()));
+    }
+    if (mode == "aave" && argc == 4) {
+        return emit(aave::getUserAccountData(target(argv[2]), address(argv[3])));
+    }
+    if (mode == "domain") {
+        return emit(v4::permitDomain(target(argv[2])));
+    }
+    if (mode == "allowance" && argc == 6) {
+        return emit(v4::allowance(target(argv[2]), address(argv[3]), address(argv[4]), address(argv[5])));
+    }
+    if (mode == "bitmap" && argc == 5) {
+        return emit(v4::transferNonceBitmap(target(argv[2]), address(argv[3]), number(argv[4])));
+    }
+    if (mode == "approve" && argc == 7) {
+        std::uint64_t now{};
+        const std::string_view stamp{argv[6]};
+        const auto parsed = std::from_chars(stamp.data(), stamp.data() + stamp.size(), now);
+        if (parsed.ec != std::errc{} || parsed.ptr != stamp.data() + stamp.size() ||
+            now >= (std::uint64_t{1} << 48u) - 600) {
+            return 2;
+        }
+        return emit(v4::approve(target(argv[2], true), target(argv[3], true),
+            address(argv[4]), number(argv[5]), {now, now + 600}));
+    }
+    if (mode == "revoke" && argc == 5) {
+        return emit(v4::revokeAllowance(target(argv[2], true), target(argv[3], true), address(argv[4])));
+    }
+    if (mode == "invalidate" && argc == 5) {
+        return emit(v4::invalidatePermitNonce(target(argv[2], true), target(argv[3], true),
+            address(argv[4]), 0, 7));
+    }
+    if (mode == "invalidate-bit" && argc == 4) {
+        return emit(v4::invalidateTransferNonce(target(argv[2], true), number(argv[3])));
+    }
+    if ((mode == "v3-mint" || mode == "v3-increase" || mode == "v3-decrease" ||
+            mode == "v3-collect" || mode == "v3-swap" || mode == "v2-add" ||
+            mode == "v2-swap" || mode == "v2-remove") && argc == 7) {
+        const auto localTarget = target(argv[2], true);
+        const auto token0 = address(argv[3]);
+        const auto token1 = address(argv[4]);
+        const auto owner = address(argv[5]);
+        const std::array tokens{token0, token1};
+        std::uint64_t now{};
+        const std::string_view stamp{argv[6]};
+        const auto parsed = std::from_chars(stamp.data(), stamp.data() + stamp.size(), now);
+        if (parsed.ec != std::errc{} || parsed.ptr != stamp.data() + stamp.size() ||
+            now >= (std::uint64_t{1} << 48u) - 600) {
+            return 2;
+        }
+        const defi::Deadline deadline{now, now + 600};
+        const auto id = number("1");
+        if (mode == "v3-mint") {
+            const v3::PositionRange range{token0, token1, 500, -10, 10, 10};
+            return emit(v3::mint(localTarget, range, {number("100"), number("1")},
+                {number("100"), number("1")}, owner, deadline));
+        }
+        if (mode == "v3-increase") {
+            return emit(v3::increaseLiquidity(localTarget, id, {number("10"), number("1")},
+                {number("10"), number("1")}, deadline));
+        }
+        if (mode == "v3-decrease") {
+            return emit(v3::decreaseLiquidity(localTarget, id, number("10000"),
+                number("1"), number("1"), deadline));
+        }
+        if (mode == "v3-collect") {
+            return emit(v3::collect(localTarget, id, owner, number("100"), number("100")));
+        }
+        if (mode == "v3-swap") {
+            return emit(v3::swapRouter02(localTarget, tokens, fees, v3::Direction::ExactInput,
+                number("10"), number("1"), owner, deadline));
+        }
+        if (mode == "v2-add") {
+            return emit(v2::addLiquidity(localTarget, token0, token1,
+                {number("10000"), number("9000")}, {number("10000"), number("9000")}, owner, deadline));
+        }
+        if (mode == "v2-swap") {
+            return emit(v2::swapExactTokensForTokens(localTarget, number("100"), number("1"),
+                tokens, owner, deadline));
+        }
+        return emit(v2::removeLiquidity(localTarget, token0, token1, number("1000"),
+            number("1"), number("1"), owner, deadline));
+    }
+    if (mode == "v3-position" && argc == 4) {
+        return emit(v3::positions(target(argv[2], true), number(argv[3])));
+    }
+    if (mode == "decode-position") {
+        const auto wire = bytes(argv[2]);
+        if (wire) {
+            const auto value = v3::decodePosition(*wire, 10);
+            if (value) {
+                std::println("{} {} {} {} {} {}", value->token0.toHex(), value->token1.toHex(),
+                    value->fee, value->tickLower, value->tickUpper, value->liquidity.toDecimal());
+                return 0;
+            }
+        }
+        return 4;
+    }
+    if ((mode == "v4-mint" || mode == "v4-increase" || mode == "v4-decrease" ||
+            mode == "v4-collect" || mode == "v4-swap") && argc == 7) {
+        const v4::PoolKey localPool{address(argv[3]), address(argv[4]), 500, 10, zero};
+        const auto localTarget = target(argv[2], true);
+        const auto owner = address(argv[5]);
+        std::uint64_t now{};
+        const std::string_view stamp{argv[6]};
+        const auto parsed = std::from_chars(stamp.data(), stamp.data() + stamp.size(), now);
+        if (parsed.ec != std::errc{} || parsed.ptr != stamp.data() + stamp.size() ||
+            now >= (std::uint64_t{1} << 48u) - 600) {
+            return 2;
+        }
+        const defi::Deadline deadline{now, now + 600};
+        const auto id = number("1");
+        if (mode == "v4-mint") {
+            return emit(v4::mint(localTarget, localPool, -10, 10, number("100000"),
+                number("100"), number("100"), owner, deadline));
+        }
+        if (mode == "v4-increase") {
+            return emit(v4::increaseLiquidity(localTarget, localPool, id, number("10000"),
+                number("20"), number("20"), deadline));
+        }
+        if (mode == "v4-decrease") {
+            return emit(v4::decreaseLiquidity(localTarget, localPool, id, number("10000"),
+                number("1"), number("1"), owner, deadline));
+        }
+        if (mode == "v4-collect") {
+            return emit(v4::collectFees(localTarget, localPool, id, owner, deadline));
+        }
+        return emit(v4::swapExactInput(localTarget, localPool, true, number("10"),
+            number("1"), number("1"), deadline));
+    }
+    if (mode == "v4-liquidity" && argc == 4) {
+        return emit(v4::getPositionLiquidity(target(argv[2], true), number(argv[3])));
+    }
+    if (mode == "decode-liquidity") {
+        const auto wire = bytes(argv[2]);
+        if (wire) {
+            const auto value = v4::decodePositionLiquidity(*wire);
+            if (value) {
+                std::println("{}", value->toDecimal());
+                return 0;
+            }
+        }
+        return 4;
+    }
+    const auto wire = bytes(argv[2]);
+    if (!wire) {
+        return 3;
+    }
+    if (mode == "decode-v2") {
+        const auto result = v2::decodeAmountsOut(*wire, amount, path.size());
+        if (result) {
+            std::println("{} {}", result->front().toDecimal(), result->back().toDecimal());
+            return 0;
+        }
+    } else if (mode == "decode-v3") {
+        const auto result = v3::decodeQuote(*wire, 1);
+        if (result) {
+            std::println("{} {} {} {}", result->amount.toDecimal(),
+                result->sqrtPricesX96.front().toDecimal(), result->initializedTicksCrossed.front(),
+                result->gasEstimate.toDecimal());
+            return 0;
+        }
+    } else if (mode == "decode-v4") {
+        const auto result = v4::decodeQuote(*wire);
+        if (result) {
+            std::println("{} {}", result->amount.toDecimal(), result->gasEstimate.toDecimal());
+            return 0;
+        }
+    } else if (mode == "decode-slot") {
+        const auto result = v4::decodeSlot0(*wire);
+        if (result) {
+            std::println("{} {} {} {}", result->sqrtPriceX96.toDecimal(), result->tick,
+                result->protocolFee, result->lpFee);
+            return 0;
+        }
+    } else if (mode == "decode-aave") {
+        const auto result = aave::decodeAccountData(*wire);
+        if (result) {
+            std::println("{} {} {} {} {} {}", result->totalCollateralBase.toDecimal(),
+                result->totalDebtBase.toDecimal(), result->availableBorrowsBase.toDecimal(),
+                result->liquidationThresholdBps.toDecimal(), result->loanToValueBps.toDecimal(),
+                result->healthFactorWad.toDecimal());
+            return 0;
+        }
+    } else if (mode == "decode-domain") {
+        const auto result = v4::decodePermitDomain(*wire);
+        if (result) {
+            std::println("{}", result->toHex());
+            return 0;
+        }
+    } else if (mode == "decode-allowance") {
+        const auto result = v4::decodeAllowance(*wire);
+        if (result) {
+            std::println("{} {} {}", result->amount.toDecimal(), result->expiration, result->nonce);
+            return 0;
+        }
+    } else if (mode == "decode-bitmap") {
+        const auto result = v4::decodeTransferNonceBitmap(*wire);
+        if (result) {
+            std::println("{}", result->toDecimal());
+            return 0;
+        }
+    }
+    return 4;
+}
+
+}
+
+auto main(int argc, char** argv) -> int
+{
+    return run(argc, argv);
+}

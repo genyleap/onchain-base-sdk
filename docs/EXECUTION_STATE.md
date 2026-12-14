@@ -1608,3 +1608,18 @@ bitmap transitions. Release 2/2 and installed 2/2 PASS; lexical and
 observed architecture PASS. All owned sessions exited. No new
 dependency, hosted CI or dispatch. Independent deployment and state
 qualification remain open. Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-14 — E05 independent reference qualification
+
+Execution Level: HIGH. Base 8af4b242a9cc5c8cf2b9cb52cf61395294d3f82f.
+Installed C++26 probe, independent ABI and block-pinned public read
+evidence across V2/V3/V4/Aave/Permit2. Network-disabled actual-runtime
+V2/V3/V4 ERC20 swaps/liquidity and Permit2 allowance/nonce lifecycle
+PASS; actual swap Transfer logs reconcile with SDK and balances.
+Final integrated session 1f5744ae-33a0-4c38-b4da-ca5891c60a86 exit 0.
+No production API changes, new dependencies, public writes, hosted CI
+or new sanitizer/full policy audit. E05_EXIT_REVIEW.md records exact
+remaining gates, not generic new feature expansion. No full E05
+acceptance: Aave positive lending lifecycle, hook/native/delegated
+qualification, independent obligation/trace and deployment provenance
+remain. Baseline 12/12, extensions 0/5 accepted. E01–E04 unchanged.

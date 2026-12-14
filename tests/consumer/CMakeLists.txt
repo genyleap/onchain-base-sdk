@@ -107,6 +107,15 @@ target_link_libraries(onchain_base_execution_review_consumer PRIVATE OnchainBase
 set_target_properties(onchain_base_execution_review_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 add_test(NAME installed.base.execution_review COMMAND onchain_base_execution_review_consumer)
 
+# Test-only protocol probe; no network or EVM dependency in the installed SDK.
+option(ONCHAIN_BUILD_DEFI_REFERENCE_PROBE "Build external read-only/reference EVM test adapter" OFF)
+if(ONCHAIN_BUILD_DEFI_REFERENCE_PROBE)
+    add_executable(onchain_defi_reference_probe defi_reference_probe.cpp)
+    target_link_libraries(onchain_defi_reference_probe PRIVATE OnchainBaseSdk::Defi OnchainBaseSdk::BaseExecutionReview)
+    set_target_properties(onchain_defi_reference_probe PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+    target_compile_options(onchain_defi_reference_probe PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 add_executable(onchain_defi_consumer ../defi_tests.cpp)
 target_link_libraries(onchain_defi_consumer PRIVATE OnchainBaseSdk::Defi)
 set_target_properties(onchain_defi_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)

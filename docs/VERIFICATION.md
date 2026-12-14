@@ -2499,3 +2499,62 @@ correlation and complete state provenance remain caller responsibilities.
 No new dependency, hosted CI, signing or dispatch, sanitizer rerun,
 independent deployment/state qualification or complete policy audit.
 Public Obligation variant changed; consumers must rebuild.
+
+## 2026-12-14 — E05 independent reference runtime and ABI evidence
+
+Candidate base 8af4b242a9cc5c8cf2b9cb52cf61395294d3f82f.
+Installed ordinary C++26 reference probe and independent standard-library
+test orchestrator; no SDK runtime changes or dependencies. See
+E05_EXIT_REVIEW.md for official reference URLs, opt-in reproduction,
+isolation policy and remaining acceptance gaps.
+- Public preflight: official mainnet.base.org and sepolia.base.org
+  returned HTTP 403; base.drpc.org and base.llamarpc.com also returned
+  403. base-rpc.publicnode.com returned chain 0x2105. No bypass.
+- Final integrated build 14/14 and reference probe session
+  1f5744ae-33a0-4c38-b4da-ca5891c60a86 exit 0, 53.833 seconds.
+  Provider-reported finalized height 70451617, hash
+  0xbf5583beb65a1698a6d96b203daaf45c899163084e84a69242d62f1734c01bc0,
+  EIP-1898 hash-pinned calls and final height/hash recheck PASS.
+  Independent ABI calldata and SDK result comparisons: V2 quote
+  input 1000000000000000, output 1433120; V3 output 1435182,
+  sqrtPriceX96 3002214611535527234075367, ticks crossed 1, gas 73009;
+  V4 output 1430883, gas 42553, slot0 sqrtPriceX96
+  3000675969915689530098933, tick -203636, protocol fee 512125,
+  LP fee 500. Aave synthetic account zero balances/debt and uint256
+  maximum health sentinel; provider pool/oracle identity and proxy
+  implementation 0xf248dd0adb01e78043e8a423b8504c8129f11918 matched.
+  Permit2 domain 0x3b6f35e4fce979ef8eac3bcdc8c3fc38fe7911bb0c69c8fe72bf1fd1a17e6f07;
+  allowance and nonce bitmap zero. Historical observations only.
+- Observed Keccak runtime hashes (provider-attested, not source proof):
+  V2 router ec2a9bc649a4a1f23eee18c570628b28c03c665cdd7ebbdb3c46a6c4007959c1,
+  factory bab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0;
+  V3 factory 95707a4ac71f20181a63ef7d180e3c625be5d20fc8f6f980befa966bad568132,
+  quoter ceb5b8bc35e09fc64b1c48c6b920e0d2e37d5710e4f3ef214e1a81f75acee51e,
+  router 38bd640f47df62b2fd5a6755a63f4976ad847dc9b946ae0d145d21d16bb124e4,
+  positions 9177a11768996e8f951e0f0013d7165134178b15b21fb9916108f995e6c564bf;
+  V4 quoter 0db83a28f61d9261b79cefd2217ab6fa26fe355a066ff609c9f606edc4bcf4f5,
+  manager 83b2af6e9f3158defc2811cbcb0db71ecf8b2ba2abea39c39e370ac5c6f43eb6,
+  positions 243f9e091ddf11c7c04e28059fdbbf1bab82b72d414fafb8e096c097aaeb622a,
+  router 816c75fe7f6ccf8fe8b14825091e8dff301fe7ffd4b962f89b2981a747facc08,
+  state bbd5859677ef5491143133e8ed2b8faa0272f6fc2cbae94c53e79cc8c0538545;
+  Aave pool ffcb26fbebbe09d9b0d8baef76a1fa218989be6c279b7acf9865d8fb6e0718ce,
+  provider efb34c67e8737046b820be55b2ee18d57d78eca48058175a3dde822d69b4fa69,
+  oracle abc7de2bbd6b21a5eead4ca887393fa1b311a46e89ed48d0ed4e3f12246b622b,
+  implementation a4d2855cd851dc69a5bef2dfc99504ab6b101f29c5353a4b043eece444780771;
+  Permit2 a67739abc3ede9dbdc0491636c67d6a14ac07fab9030c3f509b1eb7b11dff8ed.
+- Isolated runtime-copy chain 84532 with synthetic accounts and tokens:
+  Permit2 approve 100 units, nonce 0→7, revoke amount to zero preserving
+  nonce, set unordered bit 255 in word 1; four state mutations PASS.
+  V4 mint/increase/decrease liquidity 100000→110000→100000, owner,
+  exact-input swap 10→8 and collect PASS. V3 liquidity
+  200060→220066→210066, owner, Router02 swap 10→8 and collect PASS.
+  V2 LP 9000→8000, swap 100→98 PASS. Actual receipt Transfer logs
+  independently reconcile through SDK deriveEffects: V2 100/0/0/98,
+  V3 and V4 10/0/0/8. Test container stopped after execution.
+No public writes, signing, user assets or hosted CI. Runtime-copy
+fixtures use synthetic fresh/seeded storage, not an authenticated fork;
+no second-provider or reproducible source-to-bytecode proof. Aave
+positive mutation lifecycle, deployed hooks/native funding, delegated
+profile and complete independent obligation/trace/gas qualification
+remain unresolved. No new sanitizer or full policy audit. E05 remains
+open under the unchanged acceptance contract.
