@@ -62,7 +62,7 @@ auto callParams(const evm::contract::Call& call, const base::finality::BlockPosi
 VaultReadSession::VaultReadSession(
     client::Client& client,
     const VaultPolicy& policy,
-    VaultReadPlan plan,
+    Plan plan,
     transport::Options options)
     : m_client{client}, m_id{policy.id}, m_policy{policy}, m_plan(std::move(plan)),
       m_options(options)
@@ -153,6 +153,43 @@ auto VaultReadSession::createPositionComparison(
     return session;
 }
 
+auto VaultReadSession::createQueue(
+    client::Client& client,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+{
+    auto plan = prepareQueueRead(policy, block);
+    if (!plan) {
+        return std::unexpected{plan.error()};
+    }
+    return std::unique_ptr<VaultReadSession>{
+        new VaultReadSession{client, policy, std::move(*plan), options}};
+}
+
+auto VaultReadSession::createQueueComparison(
+    client::Client& client,
+    std::uint16_t status,
+    std::string_view body,
+    const VaultPolicy& policy,
+    const base::finality::BlockPosition& block,
+    transport::Options options)
+    -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+{
+    auto session = createQueue(client, policy, block, options);
+    if (!session) {
+        return std::unexpected{session.error()};
+    }
+    const auto decoded = decodeVault(status, body, policy);
+    if (!decoded) {
+        return std::unexpected{VaultReadFailure{decoded.error()}};
+    }
+    (*session)->m_body.emplace(body);
+    (*session)->m_status = status;
+    return session;
+}
+
 auto VaultReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
     -> Result
 {
@@ -171,43 +208,93 @@ auto VaultReadSession::dispatch(std::string_view method, std::string_view params
     return std::nullopt;
 }
 
+auto VaultReadSession::selectedBlock() const noexcept -> const base::finality::BlockPosition&
+{
+    return std::visit(
+        [](const auto& plan) -> const base::finality::BlockPosition& {
+            return plan.front().block;
+        },
+        m_plan);
+}
+
+auto VaultReadSession::readCount() const noexcept -> std::size_t
+{
+    return std::visit(
+        [](const auto& plan) {
+            return plan.size();
+        },
+        m_plan);
+}
+
 auto VaultReadSession::readHeader(Phase next) -> Result
 {
-    const auto height = core::UInt256::fromDecimal(std::to_string(m_plan.front().block.number));
+    const auto height = core::UInt256::fromDecimal(std::to_string(selectedBlock().number));
     return dispatch("eth_getBlockByNumber", "[\"" + height->toQuantity() + "\",false]", next);
 }
 
 auto VaultReadSession::readCall() -> Result
 {
-    return dispatch(
-        "eth_call", callParams(m_plan[m_index].call, m_plan[m_index].block), Phase::CallPending);
+    const auto params = std::visit(
+        [this](const auto& plan) {
+            return callParams(plan[m_index].call, plan[m_index].block);
+        },
+        m_plan);
+    return dispatch("eth_call", params, Phase::CallPending);
 }
 
 auto VaultReadSession::readPosition() -> Result
 {
-    return dispatch(
-        "eth_call", callParams(*m_positionCall, m_plan.front().block), Phase::CallPending);
+    return dispatch("eth_call", callParams(*m_positionCall, selectedBlock()), Phase::CallPending);
+}
+
+auto VaultReadSession::finishQueue(const QueueReadPlan& plan) -> Result
+{
+    const std::array replies{
+        QueueReadReply{plan[0], m_words[0]},
+        QueueReadReply{plan[1], m_words[1]},
+        QueueReadReply{plan[2], m_words[2]},
+        QueueReadReply{plan[3], m_words[3]},
+        QueueReadReply{plan[4], m_words[4]},
+        QueueReadReply{plan[5], m_words[5]},
+        QueueReadReply{plan[6], m_words[6]}};
+    if (m_body) {
+        auto compared = compareQueueRead(m_status, *m_body, m_policy, selectedBlock(), replies);
+        if (!compared) {
+            return std::unexpected{Failure{compared.error()}};
+        }
+        m_phase = Phase::Complete;
+        return Observation{std::move(*compared)};
+    }
+    const auto observed = confirmQueueRead(m_policy, selectedBlock(), replies);
+    if (!observed) {
+        return std::unexpected{Failure{observed.error()}};
+    }
+    m_phase = Phase::Complete;
+    return Observation{*observed};
 }
 
 auto VaultReadSession::finish() -> Result
 {
+    if (const auto* queue = std::get_if<QueueReadPlan>(&m_plan)) {
+        return finishQueue(*queue);
+    }
+    const auto& plan = std::get<VaultReadPlan>(m_plan);
     const std::array replies{
-        VaultReadReply{m_plan[0], m_words[0]},
-        VaultReadReply{m_plan[1], m_words[1]},
-        VaultReadReply{m_plan[2], m_words[2]},
-        VaultReadReply{m_plan[3], m_words[3]},
-        VaultReadReply{m_plan[4], m_words[4]},
-        VaultReadReply{m_plan[5], m_words[5]}};
+        VaultReadReply{plan[0], m_words[0]},
+        VaultReadReply{plan[1], m_words[1]},
+        VaultReadReply{plan[2], m_words[2]},
+        VaultReadReply{plan[3], m_words[3]},
+        VaultReadReply{plan[4], m_words[4]},
+        VaultReadReply{plan[5], m_words[5]}};
     if (m_body) {
-        auto comparison =
-            compareVaultRead(m_status, *m_body, m_policy, m_plan.front().block, replies);
+        auto comparison = compareVaultRead(m_status, *m_body, m_policy, selectedBlock(), replies);
         if (!comparison) {
             return std::unexpected{Failure{comparison.error()}};
         }
         m_phase = Phase::Complete;
         return Observation{std::move(*comparison)};
     }
-    const auto observed = confirmVaultRead(m_policy, m_plan.front().block, replies);
+    const auto observed = confirmVaultRead(m_policy, selectedBlock(), replies);
     if (!observed) {
         return std::unexpected{Failure{observed.error()}};
     }
@@ -262,7 +349,7 @@ auto VaultReadSession::advance() -> Result
         return std::unexpected{Failure{std::move(*remote)}};
     }
     const auto& reply = std::get<codec::Success>(*result);
-    const auto& block = m_plan.front().block;
+    const auto& block = selectedBlock();
     switch (previous) {
     case Phase::ChainPending: {
         const auto text = stringResult(reply.json);
@@ -303,9 +390,9 @@ auto VaultReadSession::advance() -> Result
         if (!word) {
             return std::unexpected{Failure{Error::InvalidWord}};
         }
-        if (m_index < m_words.size()) {
+        if (m_index < readCount()) {
             m_words[m_index] = word->bytes();
-            if (++m_index < m_words.size()) {
+            if (++m_index < readCount()) {
                 return readCall();
             }
             return m_wallet ? readPosition() : readHeader(Phase::RecheckPending);

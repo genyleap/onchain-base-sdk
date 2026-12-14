@@ -56,8 +56,13 @@ struct PositionComparison final {
     ValueComparison grossAssets;
 };
 
-using Observation = std::
-    variant<VaultChainObservation, VaultComparison, PositionChainObservation, PositionComparison>;
+using Observation = std::variant<
+    VaultChainObservation,
+    VaultComparison,
+    PositionChainObservation,
+    PositionComparison,
+    QueueChainObservation,
+    QueueComparison>;
 
 enum class Phase {
     Ready,
@@ -78,7 +83,9 @@ enum class Phase {
  * Own policy and optional API response. Borrow client exclusively; serialize
  * advances/callbacks and drain accepted I/O even after failure or destruction.
  * Position mode adds balanceOf(wallet) and convertToAssets(balance), for at most
- * eleven reads. The wallet is an independently selected public address, not a
+ * eleven reads. Queue mode instead uses seven Upshift EVM-2 configuration
+ * calls (ten requests total) and never reads a wallet position.
+ * The wallet is an independently selected public address, not a
  * signer or authenticated account. Gross conversion is not net redemption.
  * One absolute deadline and cancellation, no retries, writes or wallet actions.
  */
@@ -121,6 +128,24 @@ public:
         transport::Options options)
         -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
 
+    /** @brief Acquire seven queue configuration values at a selected block. */
+    [[nodiscard]] static auto createQueue(
+        onchain::rpc::client::Client& client,
+        const VaultPolicy& policy,
+        const base::finality::BlockPosition& block,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+
+    /** @brief Validate and own the associated Get Vault response before I/O. */
+    [[nodiscard]] static auto createQueueComparison(
+        onchain::rpc::client::Client& client,
+        std::uint16_t status,
+        std::string_view body,
+        const VaultPolicy& policy,
+        const base::finality::BlockPosition& block,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+
     VaultReadSession(const VaultReadSession&) = delete;
     auto operator=(const VaultReadSession&) -> VaultReadSession& = delete;
 
@@ -134,14 +159,19 @@ private:
 
     using Result = std::expected<std::optional<Observation>, Failure>;
 
+    using Plan = std::variant<VaultReadPlan, QueueReadPlan>;
+
     VaultReadSession(
         onchain::rpc::client::Client& client,
         const VaultPolicy& policy,
-        VaultReadPlan plan,
+        Plan plan,
         transport::Options options);
 
     [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
         -> Result;
+    [[nodiscard]] auto selectedBlock() const noexcept -> const base::finality::BlockPosition&;
+    [[nodiscard]] auto readCount() const noexcept -> std::size_t;
+    [[nodiscard]] auto finishQueue(const QueueReadPlan& plan) -> Result;
     [[nodiscard]] auto readHeader(Phase next) -> Result;
     [[nodiscard]] auto readCall() -> Result;
     [[nodiscard]] auto finish() -> Result;
@@ -150,14 +180,14 @@ private:
     onchain::rpc::client::Client& m_client;
     std::string m_id;
     VaultPolicy m_policy;
-    VaultReadPlan m_plan;
+    Plan m_plan;
     transport::Options m_options;
     std::optional<std::string> m_body{};
     std::uint16_t m_status{};
     Phase m_phase{Phase::Ready};
     std::shared_ptr<Pending> m_pending{};
     std::optional<evm::events::BlockHeader> m_header{};
-    std::array<core::Hash256::Bytes, 6> m_words{};
+    std::array<core::Hash256::Bytes, 7> m_words{};
     std::size_t m_index{};
     std::optional<core::Address> m_wallet{};
     std::optional<PositionObservation> m_reportedPosition{};

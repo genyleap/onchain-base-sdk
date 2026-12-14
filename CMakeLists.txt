@@ -1718,7 +1718,7 @@ if(BUILD_TESTING)
         if(ONCHAIN_ENABLE_SANITIZERS)
             target_compile_options(onchain_earn_rpc_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         endif()
-        foreach(case IN ITEMS reads comparison failures lifecycle position)
+        foreach(case IN ITEMS reads comparison failures lifecycle position queue)
             add_test(NAME base.earn.rpc.${case} COMMAND onchain_earn_rpc_tests ${case})
         endforeach()
 
