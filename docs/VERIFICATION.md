@@ -1909,3 +1909,37 @@ SDK source and public API unchanged. No new dependency.
   or external acceptance claim. E04 bounded live HTTPS interoperability
   and deterministic WSS recovery verified; remaining sustained live
   subscription/independent acceptance gates are retained.
+
+
+## 2026-12-14 — E05 reference DeFi V2 exchange and V3 lending (ADR-0205)
+
+Base 777b4f7402b0bd79d6aa65133828a67b67f034c8. Default Defi component
+reuses Core, Contract, Abi and private AbiAggregate. Reference Uniswap V2
+quote, exact-input ERC20 swap, add/remove liquidity; Aave V3 supply,
+withdraw, variable-rate borrow/repay and account-data projection.
+Nine selectors independently computed via existing host libnettle
+Keccak permutation with Ethereum padding and empty digest self-check.
+Manual byte fixtures cover selectors, static and dynamic layout, ordered
+path, exact amounts, minima, deadline, uint16 referral width, variable
+rate mode and basis-point/WAD decoding. Negative tests cover invalid
+identity/path, expired deadline, zero and maximum amount, invalid minima,
+malformed quote and inconsistent lending thresholds.
+
+- Clang full-profile Release affected build 14/14, CTest 4/4 (0.04 s),
+  session af967f9d-34a3-4185-8416-2ce635b1f32e exit 0.
+- Installed full prefix, ordinary consumer build 11/11, CTest 4/4
+  (0.02 s), session 0721f2d4-03df-4e99-9474-624b56af79c2 exit 0.
+- Clang RPC Debug ASan/UBSan affected build 14/14, CTest 4/4 (0.11 s),
+  session fe8849e0-1f4b-451e-bfc1-142dc1822948 exit 0,
+  detect_leaks=0:halt_on_error=1 and UBSAN halt_on_error=1.
+  Initial sanitizer launch rejected by two-session capacity limit;
+  subsequent run completed after installed consumer.
+- Lexical and observed full-profile architecture and diff checks PASS.
+  No new external dependency or hosted CI. No live trade, deployment,
+  isolated reference execution, economic approval, leak-enabled run,
+  automatic format verification, non-Linux qualification or full rebuild.
+  Engineering policy lock unchanged; upstream checkout has advanced,
+  no newer authority adoption or full policy audit claimed.
+  Owner explicitly expanded E05 to mandatory Uniswap V3/V4; scope and
+  initial pinned references recorded in ADR-0205. Neither V3 nor V4
+  implementation or acceptance is claimed in this increment. E05 open.

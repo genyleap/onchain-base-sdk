@@ -107,6 +107,7 @@
       "onchain.core",
       "onchain.encoding.abi"
     ],
+    "onchain.evm.contract.defi": ["onchain.core", "onchain.encoding.abi", "onchain.encoding.abi.aggregate", "onchain.evm.contract"],
     "onchain.evm.contract.simple_account": ["onchain.core", "onchain.encoding.abi", "onchain.evm.contract"],
     "onchain.evm.contract.erc20": [
       "onchain.core",
@@ -401,6 +402,8 @@
       "onchain_core",
       "onchain_abi"
     ],
+    "onchain_defi": ["onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate"],
+    "onchain_defi_tests": ["onchain_defi", "onchain_contract", "onchain_core", "onchain_abi", "onchain_abi_aggregate"],
     "onchain_simple_account": ["onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_simple_account_tests": ["onchain_simple_account", "onchain_contract", "onchain_core", "onchain_abi"],
     "onchain_erc20": [
@@ -601,6 +604,8 @@
     "onchain_journal_tests": "@journal_consumer",
     "onchain_journal_rpc_tests": "@journal_rpc_consumer",
     "onchain_contract": "onchain.evm.contract",
+    "onchain_defi": "onchain.evm.contract.defi",
+    "onchain_defi_tests": "@defi_consumer",
     "onchain_simple_account": "onchain.evm.contract.simple_account",
     "onchain_simple_account_tests": "@simple_account_consumer",
     "onchain_erc20": "onchain.evm.contract.erc20",
@@ -765,6 +770,7 @@
     "@user_operation_consumer": ["onchain.core", "onchain.crypto", "onchain.evm.account.operation"],
     "@base_bridge_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.base.bridge"],
     "@user_operation_keccak_consumer": ["onchain.core", "onchain.crypto.keccak", "onchain.evm.account.operation"],
+    "@defi_consumer": ["onchain.core", "onchain.evm.contract", "onchain.evm.contract.defi"],
     "@simple_account_consumer": ["onchain.core", "onchain.evm.contract", "onchain.evm.contract.simple_account"],
     "@erc20_consumer": [
       "onchain.core",
@@ -898,6 +904,7 @@
     "onchain_contract": [
       "src/evm/contract/contract.cpp"
     ],
+    "onchain_defi": ["src/evm/contract/defi.cpp"],
     "onchain_simple_account": ["src/evm/contract/simple_account.cpp"],
     "onchain_erc20": [
       "src/evm/contract/erc20.cpp"

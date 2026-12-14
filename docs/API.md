@@ -620,3 +620,26 @@ the transaction/log projections do not authenticate chain membership.
 Historical headers without millisecond metadata remain supported for
 projection, not for TimedCursor. No finality promotion, implicit network
 read, or automatic recovery.
+
+
+### Reference DeFi interfaces (E05)
+
+Request `Defi`, import `onchain.evm.contract.defi`, link
+`OnchainBaseSdk::Defi`. The `uniswap_v2` profile prepares
+`getAmountsOut`, `swapExactTokensForTokens`, `addLiquidity` and
+`removeLiquidity` calls. Paths have 2–5 distinct nonzero tokens.
+Positive exact input and minima, bounded desired/minimum liquidity
+quantities, explicit recipient and strictly future caller-observed
+deadline are required for mutations. `decodeAmountsOut` requires
+canonical array layout, expected input and exact path length.
+The `aave_v3` profile prepares supply, withdraw, variable-rate borrow
+and repay, and account-data reads. `decodeAccountData` retains exact
+base-unit, basis-point and WAD quantities. Zero and max-uint256
+amounts are rejected in this local call profile. All call plans require
+zero native value; callers independently verify ABI, deployment, quote,
+allowances, balances, economic limits and authorization. No automatic
+approval, signing, dispatch or financial decision.
+
+Uniswap V3 and V4 are mandatory remaining E05 deliverables, not currently
+implemented by this component. See ADR-0205 for the explicit scope and
+pinned reference inputs.

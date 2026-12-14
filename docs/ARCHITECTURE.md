@@ -298,3 +298,12 @@ the underlying cursor. Mined transaction and log projections correlate
 against explicit header identity; existing event RPC decoding remains
 the owner of log ordering and removal validation. No duplicate
 transport or durable storage implementation.
+
+
+E05 Defi imports Core, Abi and Contract with a private AbiAggregate
+implementation dependency. Initial reference Uniswap V2 and Aave V3
+profiles own typed passive call encoding and strict numeric projections.
+No duplicate ABI encoder, new dependency, transport or authorization.
+The owner-approved scope also requires separate Uniswap V3/V4 profiles
+with their own wire semantics, bounds and deployment verification;
+ADR-0205 records this acceptance expansion.

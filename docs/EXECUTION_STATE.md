@@ -1254,3 +1254,18 @@ unchanged. No active test session remains. Baseline 12/12, extension
 subscription and independent acceptance remain explicit. Next eligible
 implementation E05 financial protocol interfaces; E01/E02/E03 remaining
 gates unchanged. No hosted CI, new dependency, or financial operation.
+
+
+## 2026-12-14 — E05 initial reference DeFi and mandatory V3/V4 scope
+
+Execution Level: HIGH. Base 777b4f7402b0bd79d6aa65133828a67b67f034c8.
+ADR-0205 implements default Defi component with Uniswap V2 exchange,
+quote and liquidity, and Aave V3 variable-rate lending and account data.
+Release 4/4, installed 4/4, ASan/UBSan 4/4 (leaks disabled), architecture
+and diff checks PASS. No new dependency, hosted CI or financial action.
+Owner requires Uniswap V3 and V4; both are mandatory acceptance gates.
+Pinned initial reference ABI inputs recorded; implementation remains
+next eligible work, with economic review/approval, block correlation
+and isolated reference integration. E01–E04 remaining gates unchanged.
+Original 12/12, extension 0/5. All owned build sessions exited 0.
+Disk approximately 1.7 GiB free, 98% used. Policy lock unchanged.

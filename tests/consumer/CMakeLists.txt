@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainBaseSdkConsumer LANGUAGES CXX)
 
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS SimpleAccount Erc20 Erc721 Erc1155 BaseFees BaseBridge BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction X402)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Defi SimpleAccount Erc20 Erc721 Erc1155 BaseFees BaseBridge BaseOracle BaseFinality BaseAttribution BaseAttributionTransaction X402)
 if(TARGET Qt6::Core OR TARGET OnchainBaseSdk::Secp256k1Recovery OR TARGET libsecp256k1::secp256k1 OR
    TARGET OnchainBaseSdk::Keccak OR TARGET ethash::keccak OR
    TARGET OnchainBaseSdk::Json OR TARGET OnchainBaseSdk::X402Json OR TARGET OnchainBaseSdk::X402Http OR
@@ -100,6 +100,13 @@ target_link_libraries(onchain_base_fees_consumer PRIVATE OnchainBaseSdk::BaseFee
 set_target_properties(onchain_base_fees_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 foreach(case IN ITEMS composition boundaries operator)
     add_test(NAME installed.base.fees.${case} COMMAND onchain_base_fees_consumer ${case})
+endforeach()
+
+add_executable(onchain_defi_consumer ../defi_tests.cpp)
+target_link_libraries(onchain_defi_consumer PRIVATE OnchainBaseSdk::Defi)
+set_target_properties(onchain_defi_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+foreach(case IN ITEMS exchange liquidity lending rejection)
+    add_test(NAME installed.defi.${case} COMMAND onchain_defi_consumer ${case})
 endforeach()
 
 add_executable(onchain_simple_account_consumer ../simple_account_tests.cpp)
