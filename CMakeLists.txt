@@ -360,7 +360,7 @@ set_target_properties(onchain_base_bridge PROPERTIES
 target_sources(onchain_base_bridge
     PUBLIC FILE_SET CXX_MODULES FILES src/base/bridge.cppm
     PRIVATE src/base/bridge.cpp)
-target_link_libraries(onchain_base_bridge PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::Crypto)
+target_link_libraries(onchain_base_bridge PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::Crypto PRIVATE OnchainBaseSdk::AbiAggregate)
 target_compile_options(onchain_base_bridge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
 add_library(onchain_base_oracle STATIC)
@@ -1277,7 +1277,7 @@ if(BUILD_TESTING)
     if(ONCHAIN_ENABLE_SANITIZERS)
         target_compile_options(onchain_base_bridge_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
-    foreach(case IN ITEMS transfers rejection withdrawal)
+    foreach(case IN ITEMS transfers rejection withdrawal portal)
         add_test(NAME base.bridge.${case} COMMAND onchain_base_bridge_tests ${case})
     endforeach()
 

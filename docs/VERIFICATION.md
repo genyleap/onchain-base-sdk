@@ -1777,3 +1777,32 @@ after standard empty digest check; no added SDK dependency.
   qualification, proof/finalize lifecycle, leak-enabled run, automatic
   formatting or non-Linux qualification. No hosted CI. Disk 98% used.
   Original baseline 12/12; extension 0/5 accepted.
+
+
+## 2026-12-14 — E03 Portal2 v1.8 proof/finalization contract (ADR-0203)
+
+Base 3145a007b560b495e3d74a04883ebc64444121db. Additive BaseBridge API,
+existing private AbiAggregate dependency, explicit matched PortalRoute,
+version-zero root commitment, expected hash checks, bounded proof nodes
+and reference prove/finalize/check calldata. Independent selector and
+root digest fixtures generated with host libnettle permutation and Ethereum
+padding after empty digest self-check; no new external SDK dependency.
+Manual ABI byte vectors include nested dynamic offsets and two proof nodes.
+Negative tests cover hash mismatch, unsupported output version, missing/
+oversized proof, invalid submitter and route. No proof membership inferred.
+
+- Full-profile Clang Release affected build and base.bridge CTest 5/5
+  (0.02 s), session 228f96a6-6de2-49c8-bf9d-d056eb5cdd17 exit 0.
+- Installed full prefix, ordinary consumer build 12/12 and CTest 4/4,
+  Keccak consumer build 14/14 and CTest 1/1, session
+  f2eca35f-0ef2-42a8-95e7-d2353efef406 exit 0.
+- Clang RPC Debug ASan/UBSan affected build 20/20 and CTest 4/4
+  (0.05 s), ASAN_OPTIONS=detect_leaks=0:halt_on_error=1,
+  UBSAN_OPTIONS=halt_on_error=1; session
+  d55f6beb-f62c-4e83-baa8-b0ec7f915cc8 exit 0.
+- Lexical and observed full-profile architecture checks PASS; diff
+  check PASS. No full rebuild, live or isolated withdrawal execution,
+  trie verification, deployment qualification, leak-enabled test, automated
+  formatting or other platform verification. No hosted CI or financial action.
+  Engineering authority lock unchanged; no adoption of newer upstream
+  checkout or new complete policy audit claimed. E03 acceptance remains open.

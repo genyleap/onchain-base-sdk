@@ -559,3 +559,23 @@ portal; `decodeFlag` requires canonical bool. A true finalization flag
 does not imply target execution success. Proof/finalize call lifecycle,
 deployment qualification and independent cross-chain evidence remain
 open. See ADR-0202.
+
+
+### Portal2 v1.8 withdrawal proof and finalization (E03)
+
+`PortalRoute` requires explicit matched Base message-passer and Ethereum
+portal identities. `hashOutputRootV0` computes the four-word version-zero
+output root commitment. `proveWithdrawalV180` constructs the reference
+Portal2 v1.8 prove call, checks the withdrawal and root hashes against
+caller-supplied expected hashes, and bounds the opaque proof to 256 nonempty
+nodes and 128 KiB total node bytes. The existing aggregate ABI encoder
+owns nested tuple and bytes-array encoding. `finalizeWithdrawalV180`
+prepares the external-proof finalization with the explicit proof submitter;
+`checkWithdrawalV180` prepares its read-only readiness check.
+The mutating call plans require zero native transaction value.
+The caller independently authenticates deployments, dispute-game selection,
+expected hashes, actual trie proof and canonical chain evidence, checks
+readiness at a current block, and explicitly authorizes execution.
+No trie proof generation/verification, automatic finalization, dispatch,
+timing estimate or target-execution guarantee. A successful readiness read
+is only a portal observation at the selected block.

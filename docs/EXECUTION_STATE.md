@@ -1187,3 +1187,19 @@ Next E03: version-specific portal proof/finalization call preparation
 and correlated status, isolated lifecycle and deployment evidence.
 E01/E02 independent lifecycle gates remain; E04/E05 independently eligible.
 Disk remains constrained. No active test session remains.
+
+
+## 2026-12-14 — E03 Portal2 proof and finalization contract
+
+Execution Level: HIGH. Base 3145a007b560b495e3d74a04883ebc64444121db.
+ADR-0203 extends BaseBridge with explicit Portal2 v1.8 prove, external-proof
+finalize and readiness plans, version-zero output-root commitment and expected
+hash matching, bounded opaque proof nodes and existing aggregate ABI encoder.
+Release 5/5, installed 4/4 + 1/1, ASan/UBSan 4/4 (leaks disabled), lexical
+and actual architecture PASS. All three sessions exit 0. No new library
+dependency or live transaction. No active test session remains.
+Original baseline 12/12, extension 0/5 accepted. E03 remaining: independent
+trie/state proof verification, cross-chain lifecycle/recovery, isolated
+execution and deployment qualification. E01/E02 independent gates remain;
+E04/E05 independently eligible. Disk 98% used (2.1 GiB free); reuse existing
+trees. Policy lock unchanged, no newer authority adoption or full audit.

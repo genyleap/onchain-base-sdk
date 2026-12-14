@@ -274,3 +274,10 @@ calls preserve native value and explicit chain pair; withdrawal hash
 and read flags are separate protocol observations. No provider selection,
 token approval, proof construction, transaction dispatch or finality
 inference. See ADR-0202.
+
+
+E03 BaseBridge reuses the existing AbiAggregate encoder as a private
+implementation dependency for Portal2 v1.8 nested proof/finalization calls.
+Version-zero output-root and withdrawal commitments correlate to explicit
+caller observations. Trie verification and deployment/canonicality authority
+remain external; proof nodes are bounded opaque inputs, not trusted facts.

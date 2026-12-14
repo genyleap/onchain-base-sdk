@@ -5,6 +5,7 @@ module;
 #include <expected>
 #include <span>
 #include <variant>
+#include <vector>
 
 export module onchain.base.bridge;
 
@@ -19,7 +20,10 @@ enum class Error {
     UnsupportedRoute,
     InvalidIdentity,
     InvalidAmount,
-    SizeLimit
+    SizeLimit,
+    HashMismatch,
+    UnsupportedOutputVersion,
+    EmptyProof
 };
 
 using Failure = std::variant<Error, evm::contract::Error, encoding::abi::Error, crypto::Error>;
@@ -87,5 +91,54 @@ struct Withdrawal final {
 
 [[nodiscard]] auto decodeFlag(std::span<const std::uint8_t> result)
     -> std::expected<bool, encoding::abi::Error>;
+
+/** @brief Explicit L2 message passer and L1 Portal2 v1.8 reference deployments.
+ * @note Caller authenticates the exact ABI, proxy implementation and chain pair.
+ */
+struct PortalRoute final {
+    evm::contract::Target passer;
+    evm::contract::Target portal;
+};
+
+/** @brief OP output-root proof version zero; no proof of canonical state implied. */
+struct OutputRootProof final {
+    core::Hash256 version;
+    core::Hash256 stateRoot;
+    core::Hash256 messagePasserStorageRoot;
+    core::Hash256 latestBlockHash;
+};
+
+/** @brief Protocol root commitment, restricted to output-root version zero. */
+[[nodiscard]] auto hashOutputRootV0(const OutputRootProof& proof,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+
+inline constexpr std::size_t maximumProofNodes{256};
+inline constexpr std::size_t maximumProofBytes{128 * 1024};
+
+/** @brief Passive Portal2 proveWithdrawalTransaction call, reference op-contracts v1.8.
+ * @note Match withdrawal and output-root hashes against independently supplied observations.
+ * Proof nodes are opaque caller-supplied trie evidence, bounded but not verified here.
+ * Caller must verify game identity, proof validity, canonicality and authorization.
+ * No signing, dispatch or proof construction. Transaction value must be zero.
+ */
+[[nodiscard]] auto proveWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
+    const core::Hash256& expectedWithdrawalHash, const core::UInt256& disputeGameIndex,
+    const OutputRootProof& outputRoot, const core::Hash256& expectedOutputRoot,
+    std::span<const std::vector<std::uint8_t>> proofNodes,
+    const crypto::KeccakProvider& provider) -> std::expected<evm::contract::Call, Failure>;
+
+/** @brief Passive Portal2 external-proof finalization call with explicit proof submitter.
+ * @note No claim of readiness or successful recipient execution. Value must be zero.
+ */
+[[nodiscard]] auto finalizeWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
+    const core::Hash256& expectedWithdrawalHash, const core::Address& proofSubmitter,
+    const crypto::KeccakProvider& provider) -> std::expected<evm::contract::Call, Failure>;
+
+/** @brief Read-only checkWithdrawal(hash, proofSubmitter) plan for Portal2 v1.8.
+ * @note A correlated successful eth_call with empty return data indicates only
+ * the selected portal's check at the observed block, not future readiness.
+ */
+[[nodiscard]] auto checkWithdrawalV180(const PortalRoute& route, const core::Hash256& hash,
+    const core::Address& proofSubmitter) -> std::expected<evm::contract::Call, Failure>;
 
 }

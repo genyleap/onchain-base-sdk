@@ -63,7 +63,7 @@ add_test(NAME installed.signing_digest COMMAND onchain_signing_consumer)
 add_executable(onchain_base_bridge_consumer ../base_bridge_tests.cpp)
 target_link_libraries(onchain_base_bridge_consumer PRIVATE OnchainBaseSdk::BaseBridge)
 set_target_properties(onchain_base_bridge_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
-foreach(case IN ITEMS transfers rejection withdrawal)
+foreach(case IN ITEMS transfers rejection withdrawal portal)
     add_test(NAME installed.base.bridge.${case} COMMAND onchain_base_bridge_consumer ${case})
 endforeach()
 
