@@ -100,3 +100,83 @@ input hashes are in DEPENDENCIES.md. The BOM retains incomplete composition
 and unverified provenance; it does not certify a release, complete license
 scope or transitive dependency graph. Full build/test/actual graph and
 independent installed consumer qualification are separate gates.
+
+## Full current Linux Release SDK and architecture gate (2026-12-14)
+
+Full source base 8a94b13 (subsequent 9b703b2 documentation only).
+Fresh CMake 4.5.1 / Ninja / Clang 23.1.6 Release, all six optional
+switches enabled, explicit Boost 1.83.0 and OpenSSL 3.5.9 and existing
+ethash 1.1.0/secp256k1 0.8.0 static prefixes. ASan/UBSan and offline
+ENS corpus option disabled. Actual full build 633/633 PASS, CTest
+328/328 PASS (13.60 s), session 9164a7ed-995f-4f1f-bb77-c9d8a53008dc
+exit 0 (902.843 s). Existing missing-services-initializer warning in
+base_attribution_tests.cpp; no production or test C++ source change.
+Actual Release codemodel and P1689 compiler graph, lexical and
+negative architecture checks PASS with every enabled profile
+(x402_crypto, siwe_crypto, x402_payload_crypto,
+x402_settlement_https_crypto, secp256k1, keccak, rpc, https, rpc_https,
+wss, rpc_wss, journal, journal_rpc). Post-build installed inventory
+recheck PASS; all 59 installed archives matched build outputs before
+final test completion. No new dependencies, system provisioning,
+hosted CI, publication or live financial action.
+
+Corrected three existing RPC/HTTPS/WSS negative configuration scripts:
+select actual configuration, retain legacy Debug default, accept other
+enabled profiles to isolate the omitted one, resolve prefix paths and
+require actual package discovery for the missing-prefix negative.
+Separate actual Release runs 4 RPC + 3 HTTPS + 3 WSS rejection scenarios
+PASS, session ede435dc-af3c-4491-97d9-4c9d2720e5cc exit 0 (36.771 s).
+No disabled profile inferred as tested; no production build changes.
+
+Reproduce the full build with the previously approved local prefixes:
+
+```sh
+cmake -E make_directory build/p11-current-linux-full/.cmake/api/v1/query
+cmake -E touch build/p11-current-linux-full/.cmake/api/v1/query/codemodel-v2
+cmake -S . -B build/p11-current-linux-full -G Ninja \
+  -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 -DCMAKE_BUILD_TYPE=Release \
+  -DONCHAIN_ENABLE_JOURNAL=ON -DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON \
+  -DONCHAIN_ENABLE_EXPERIMENTAL_HTTPS=ON -DONCHAIN_ENABLE_EXPERIMENTAL_WSS=ON \
+  -DONCHAIN_ENABLE_EXPERIMENTAL_KECCAK=ON -DONCHAIN_ENABLE_EXPERIMENTAL_SECP256K1=ON \
+  -DONCHAIN_BOOST_JSON_PREFIX=/usr -DONCHAIN_HTTPS_BOOST_PREFIX=/usr \
+  -DONCHAIN_HTTPS_OPENSSL_PREFIX=/opt/openssl-3.5.9 \
+  -DONCHAIN_KECCAK_PREFIX="$PWD/build/ethash-v1.1.0-prefix" \
+  -DONCHAIN_SECP_PREFIX="$PWD/build/secp256k1-v0.8.0-prefix"
+cmake --build build/p11-current-linux-full --parallel 1
+ctest --test-dir build/p11-current-linux-full --output-on-failure --no-tests=error --timeout 120
+```
+
+Actual and negative graph commands use `--config Release` and one
+`--profile` per enabled profile named above. Each of the RPC/HTTPS/WSS
+negative scripts takes the build, installed prefix, compiler, all other
+enabled profile names (omit the one being rejected), and `--config Release`.
+The full package is a first-party development qualification on the
+observed Linux configuration. Independent provider patch/security,
+LeakSanitizer, complete transitive evidence, P08, other target platforms
+and license/publication gates remain open; no release acceptance.
+
+## Full-profile installed consumer qualification (2026-12-14)
+
+Four fresh standalone Release consumers against
+build/p11-current-linux-full-prefix, matching Clang 23.1.6 and explicit
+provider paths as applicable. All four CMake caches resolved this full
+prefix; consumer module BMIs rebuilt from installed interfaces.
+Session a98df83c-13c7-4467-a371-6e12087024de exit 0 (146.518 s).
+
+| Consumer | Build | CTest |
+|---|---:|---:|
+| Ordinary core (only onchain_consumer target; optional-provider isolation at configure) | 25/25 | 1/1 (0.01 s) |
+| HTTPS/WSS runtime version/factory | 16/16 | 1/1 (0.04 s) |
+| Journal/RPC restart | 35/35 | 1/1 (0.05 s) |
+| x402 settlement/HTTPS/Keccak/secp256k1 | 64/64 | 3/3 (0.76 s) |
+
+Six selected installed tests passed, 334/334 combined with current full
+SDK tests (328). These are selected representative installed consumers,
+not every optional standalone fixture. The neutral ordinary consumer
+58/58 evidence remains separate. No live service or financial mutation.
+Full Linux x86-64 local Release build, test, actual/negative graph,
+install, inventory/BOM and selected independent consumers now verified.
+Independent security/provenance, leak-enabled diagnostics, remaining
+platforms, P08 service access, full licensing and release approval remain
+open. Disk free fell below 1 GiB; retain the verified outputs and do not
+launch another full build without an explicit resource reconciliation.

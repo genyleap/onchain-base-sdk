@@ -1,14 +1,22 @@
 """Exercise optional RpcCodec selection and disabled-profile checks."""
+import argparse
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-enabled_build, prefix, compiler = sys.argv[1:]
-enabled_build = str(Path(enabled_build).resolve())
-prefix = str(Path(prefix).resolve())
-scratch = Path(enabled_build) / "negative-rpc-configurations"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("build", type=Path)
+parser.add_argument("prefix", type=Path)
+parser.add_argument("compiler")
+parser.add_argument("other_profiles", nargs="*")
+parser.add_argument("--config", choices=["Debug", "Release", "RelWithDebInfo", "MinSizeRel"],
+                    default="Debug")
+args = parser.parse_args()
+other_profiles = [item for profile in args.other_profiles for item in ("--profile", profile)]
+enabled_build, prefix, compiler = str(args.build.resolve()), str(args.prefix.resolve()), args.compiler
+scratch = Path(enabled_build) / "negative-rpc-configurations" / args.config
 
 
 def reject(command, expected, required=()):
@@ -22,9 +30,9 @@ def reject(command, expected, required=()):
 
 rpc_targets = json.loads((root / "architecture.json").read_text())["optional_profiles"]["rpc"]
 reject([sys.executable, str(root / "scripts/check-build-architecture.py"),
-        str(root / "architecture.json"), enabled_build, "--config", "Debug"],
+        str(root / "architecture.json"), enabled_build, "--config", args.config, *other_profiles],
        tuple(f"NOT VERIFIED: Disabled profile target present: {target}" for target in rpc_targets))
-common = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug", f"-DCMAKE_CXX_COMPILER={compiler}"]
+common = ["-G", "Ninja", f"-DCMAKE_BUILD_TYPE={args.config}", f"-DCMAKE_CXX_COMPILER={compiler}"]
 reject(["cmake", "-S", str(root), "-B", str(scratch / "build-missing-prefix"), *common,
         "-DONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON", "-DONCHAIN_BOOST_JSON_PREFIX="],
        "requires an explicit installed Boost prefix")

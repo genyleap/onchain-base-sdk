@@ -948,3 +948,22 @@ in DEPENDENCIES.md. The full build/test session
 discovered but not yet executed; actual graph and installed consumers
 pending. No phase acceptance change, new SDK library, hosted CI or
 publication. Original acceptance 9/12 (75%), local disposition 11/12 (91.7%).
+
+## 2026-12-14 — Current full Release SDK and selected installed consumers
+
+Completed the full-profile session 9164a7ed-995f-4f1f-bb77-c9d8a53008dc:
+build 633/633, SDK CTest 328/328 (13.60 s), exit 0. Actual and negative
+Release architecture PASS; post-build 214-file inventory unchanged.
+Corrected RPC/HTTPS/WSS negative configuration scripts to use actual
+Release and isolate omitted profile, with package discovery assertions;
+10/10 expected rejections PASS in session ede435dc-af3c-4491-97d9-4c9d2720e5cc.
+Four selected independent installed consumers (ordinary core,
+HTTPS/WSS version/factories, Journal/RPC restart, x402 HTTPS/crypto)
+6/6 PASS, session a98df83c-13c7-4467-a371-6e12087024de exit 0; combined
+334/334 SDK and selected installed tests. Exact commands, profiles,
+inventory and limitations in P11_EXIT_REVIEW.md. No production source
+change, new dependency, hosted CI or publication. Local full Linux
+Release qualification is no longer a pending build. Original acceptance
+9/12 (75%), local disposition 11/12 (91.7%); independent gates unchanged.
+Next: resource reconciliation and owner/independently authorized inputs
+for outstanding P08 and security, license and target qualification gates.
