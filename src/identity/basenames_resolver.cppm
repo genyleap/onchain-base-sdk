@@ -21,7 +21,8 @@ enum class Error {
     UnsupportedChain,
     ZeroDestination,
     InvalidAddressRecord,
-    SizeLimit
+    SizeLimit,
+    ZeroAccount
 };
 
 /** @brief Typed local, ABI or call assembly failure. */
@@ -53,6 +54,14 @@ inline constexpr std::size_t maximumNameRecordSize{255};
  * @note Same chain and destination checks as getResolver; no identity claim.
  */
 [[nodiscard]] auto getName(evm::contract::Target resolver, const core::Hash256& node)
+    -> PreparedCall;
+
+/** @brief Prepare ENSIP-19 standalone registrar nameForAddr(address).
+ * @note Explicitly selected Base or Base Sepolia registrar; not the native
+ * Basenames registry-based ReverseRegistrar. Reject zero account/destination.
+ * No implicit discovery, fallback, I/O or identity proof. Output owns calldata.
+ */
+[[nodiscard]] auto getRegistrarName(evm::contract::Target registrar, const core::Address& account)
     -> PreparedCall;
 
 /** @brief Decode one strict ABI address; zero means no configured resolver.

@@ -33,6 +33,8 @@ constexpr Selector addressSelector{0xf1, 0xcb, 0x7e, 0x06};
 
 constexpr Selector nameSelector{0x69, 0x1f, 0x34, 0x31};
 
+constexpr Selector registrarNameSelector{0x4e, 0xc3, 0xbd, 0x23};
+
 auto prepare(contract::Target target, const Selector& selector, const core::Hash256& node)
     -> PreparedCall
 {
@@ -71,6 +73,29 @@ auto getAddress(contract::Target resolver, const core::Hash256& node) -> Prepare
 auto getName(contract::Target resolver, const core::Hash256& node) -> PreparedCall
 {
     return prepare(resolver, nameSelector, node);
+}
+
+auto getRegistrarName(contract::Target registrar, const core::Address& account) -> PreparedCall
+{
+    if (!basenames::coinType(registrar.chainId)) {
+        return std::unexpected{Failure{Error::UnsupportedChain}};
+    }
+    if (registrar.address == core::Address{core::Address::Bytes{}}) {
+        return std::unexpected{Failure{Error::ZeroDestination}};
+    }
+    if (account == core::Address{core::Address::Bytes{}}) {
+        return std::unexpected{Failure{Error::ZeroAccount}};
+    }
+    const std::array<abi::Value, 1> values{account};
+    const auto parameters = abi::encode(values);
+    if (!parameters) {
+        return std::unexpected{Failure{parameters.error()}};
+    }
+    auto call = contract::bindCall(registrar, registrarNameSelector, *parameters);
+    if (!call) {
+        return std::unexpected{Failure{call.error()}};
+    }
+    return std::move(*call);
 }
 
 auto decodeResolver(std::span<const std::uint8_t> bytes)

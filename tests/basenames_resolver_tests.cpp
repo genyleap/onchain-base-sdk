@@ -69,6 +69,39 @@ int calls()
     return 0;
 }
 
+int registrar()
+{
+    const auto account =
+        core::Address::fromHex("0x1234567890abcdef1234567890abcdef12345678").value();
+    const auto destination =
+        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const core::Address zero{core::Address::Bytes{}};
+    for (const auto chain : {"8453", "84532"}) {
+        const auto chainId = core::UInt256::fromDecimal(chain).value();
+        const contract::Target target{chainId, destination};
+        const auto call = resolver::getRegistrarName(target, account);
+        if (!call || call->target.chainId != chainId || call->target.address != destination ||
+            hex(call->calldata) !=
+                "0x4ec3bd23" + std::string(24, '0') + account.toHex().substr(2)) {
+            return 25;
+        }
+        const auto missingAccount = resolver::getRegistrarName(target, zero);
+        const auto missingTarget = resolver::getRegistrarName({chainId, zero}, account);
+        if (missingAccount ||
+            missingAccount.error() != resolver::Failure{resolver::Error::ZeroAccount} ||
+            missingTarget ||
+            missingTarget.error() != resolver::Failure{resolver::Error::ZeroDestination}) {
+            return 26;
+        }
+    }
+    const auto unsupported =
+        resolver::getRegistrarName({core::UInt256::fromDecimal("1").value(), destination}, account);
+    return !unsupported &&
+                   unsupported.error() == resolver::Failure{resolver::Error::UnsupportedChain}
+               ? 0
+               : 27;
+}
+
 int invalid()
 {
     const core::Hash256 node{core::Hash256::Bytes{}};
@@ -189,6 +222,9 @@ int main(int argc, char** argv)
     const std::string_view scenario{argv[1]};
     if (scenario == "calls") {
         return calls();
+    }
+    if (scenario == "registrar") {
+        return registrar();
     }
     if (scenario == "invalid") {
         return invalid();

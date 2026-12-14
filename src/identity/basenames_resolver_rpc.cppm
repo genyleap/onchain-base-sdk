@@ -199,6 +199,8 @@ public:
     [[nodiscard]] Phase phase() const noexcept;
 
 private:
+    friend class RegistrarNameSession;
+
     struct Pending final {
         std::optional<onchain::rpc::client::Result> result;
     };
@@ -225,6 +227,45 @@ private:
     Record m_record{RegistryRecord{}};
 };
 
+/** @brief Owning standalone reverse registrar observation, not a primary name. */
+struct RegistrarNameObservation final {
+    evm::contract::Call call;
+    core::Address account;
+    Block block;
+    std::optional<std::string> name;
+};
+
+/**
+ * @brief Read one explicit ENSIP-19 registrar's nameForAddr record.
+ * @note Same chain, canonical block, lifetime, cancellation and drain contract
+ * as ReadSession. At most three RPC requests; no discovery or fallback.
+ * The caller authenticates deployment and provider. Empty name means absent.
+ */
+class RegistrarNameSession final {
+public:
+    [[nodiscard]] static auto create(
+        onchain::rpc::client::Client& client,
+        evm::contract::Target registrar,
+        const core::Address& account,
+        Block block,
+        transport::Options options)
+        -> std::expected<std::unique_ptr<RegistrarNameSession>, ReadFailure>;
+
+    RegistrarNameSession(const RegistrarNameSession&) = delete;
+    auto operator=(const RegistrarNameSession&) -> RegistrarNameSession& = delete;
+
+    [[nodiscard]] auto advance()
+        -> std::expected<std::optional<RegistrarNameObservation>, ReadFailure>;
+
+    [[nodiscard]] auto phase() const noexcept -> Phase;
+
+private:
+    RegistrarNameSession(core::Address account, std::unique_ptr<ReadSession> read) noexcept;
+
+    core::Address m_account;
+    std::unique_ptr<ReadSession> m_read;
+};
+
 /** @brief Explicit ASCII policy selection for the composed read. */
 enum class AsciiNameProfile {
     Alphanumeric,
@@ -234,6 +275,29 @@ enum class AsciiNameProfile {
 /** @brief Select a local ASCII policy or borrow a qualified ENS normalizer. */
 using PrimaryNameProfile =
     std::variant<AsciiNameProfile, std::reference_wrapper<const basenames::NameNormalizer>>;
+
+/** @brief Confirm an explicit standalone registrar name against native forward records.
+ * @note Require same chain, block, account and exact prepared calldata in all
+ * three observations. Reuse the selected canonical-name profile. Caller
+ * authenticates both deployments and observation provenance; no fallback,
+ * authorization or session issuance. Output retains registrar provenance.
+ */
+struct RegistrarPrimaryName final {
+    evm::contract::Target registrar;
+    PrimaryName primary;
+};
+
+[[nodiscard]] auto confirmRegistrarPrimaryName(
+    evm::contract::Target registrar,
+    evm::contract::Target registry,
+    const core::Address& account,
+    Block block,
+    const RegistrarNameObservation& reverse,
+    const Observation& forwardRegistry,
+    const Observation& forwardAddress,
+    const PrimaryNameProfile& profile,
+    const crypto::KeccakProvider& provider)
+    -> std::expected<RegistrarPrimaryName, ConfirmationFailure>;
 
 /** @brief Local composed-session lifecycle or profile failure. */
 enum class PrimaryReadError {
