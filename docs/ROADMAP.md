@@ -60,6 +60,8 @@ Text fallback: P00 → P01 → P02 → P03. P04/P05/P09 follow P03; P06 follows 
 
 ## Independent gates
 
+- Numerical safety (P10 supplemental evidence): [TYPE_SYSTEM_AUDIT.md](TYPE_SYSTEM_AUDIT.md) records a bounded, policy-pinned audit, a compile-time fee arithmetic bound and native compiler feature probes. This does not close P10 or qualify a release.
+
 - Security qualification and external audit: NOT VERIFIED.
 - Linux, macOS and Windows x64/ARM64: prior hosted baseline and native journal development qualification PASS at 02640c5 (runs 48876965749 and 48876965575); current P04 commits await hosted requalification because recent jobs expose no step/log records. Android, iOS, WASM and broader optional-provider/platform release qualification: NOT VERIFIED.
 - Base Mainnet and Sepolia integration: NOT VERIFIED.

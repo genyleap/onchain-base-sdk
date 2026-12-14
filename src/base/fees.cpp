@@ -4,6 +4,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 
 module onchain.base.fees;
 
@@ -20,8 +21,12 @@ auto multiply(const core::UInt256& lhs, const core::UInt256& rhs) noexcept
     const auto right = rhs.bytes();
     // Little-endian base-256 limbs for the full 512-bit product.
     // Each accumulator has at most 32 products of 255*255 plus carry.
-    std::array<std::uint32_t, 64> limbs{};
     constexpr auto width = core::UInt256::Bytes{}.size();
+    constexpr auto maxByte = std::numeric_limits<std::uint8_t>::max();
+    constexpr auto maxLimb = std::numeric_limits<std::uint32_t>::max();
+    static_assert(width * maxByte * maxByte + (width * maxByte) <= maxLimb);
+    static_assert(std::numeric_limits<std::uint8_t>::digits == 8);
+    std::array<std::uint32_t, width * 2> limbs{};
     for (std::size_t i{}; i < width; ++i) {
         for (std::size_t j{}; j < width; ++j) {
             limbs[i + j] += static_cast<std::uint32_t>(left[width - 1 - i]) *

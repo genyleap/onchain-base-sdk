@@ -1,5 +1,7 @@
 # Verification evidence
 
+The [2026-12-14 numerical-safety audit](TYPE_SYSTEM_AUDIT.md) records exact changed-file compiler, sanitizer, native capability and residual-risk evidence.
+
 ## 2026-12-12: P04 Solidity ABI JSON code generation
 
 The generator fixture is built as a real C++26 module by Clang 23.1.6, not merely inspected as text. `cmake --build build/p03-local-crypto-rpc --parallel 2` exited 0; full combined CTest 73/73. This includes generated-module calldata tests and Python parser/CLI tests (22/22). Generated-module tests cover Ethereum Keccak-256, transfer selector and static words, overloaded selectors, ERC-1155-style nested dynamic arrays, tuple struct layout, dynamic bytes, signed/fixed/function scalar forms, fixed-array cardinality, owning-copy behavior, preflight rejection of excessive dynamic bytes/value nodes, and strict output decoding for bool, signed integers, fixed/function/dynamic bytes, strings, uint256 arrays, tuple/tuple-array and multi-output structs, including empty/truncated/trailing-result rejection.
