@@ -1655,3 +1655,38 @@ typed negative paths. No new SDK dependency or mutation/authorization.
 Baseline 12/12 preserved; extension 0/5 accepted. E01 remains in progress
 and E02 only shares the passive wire primitive; no completed extension
 package inferred from the bounded evidence.
+
+
+## 2026-12-14 — E01 versioned digest and bounded Bundler reads (ADR-0200)
+
+Base 10bd15e6b6c762599aaf60f5939f0e359e4ae326. V3 additive API and optional
+RPC package changes. Pinned v0.8.0/v0.9.0 reference revisions and source blob
+identities in ADR-0200. Shared field/gas validation retains v0.7 digest.
+Nine distinct independent EIP-712 digest vectors computed using existing
+host libnettle permutation and Ethereum padding after empty/abc oracle
+self-check; 16 new comparisons across typed versions including delegated
+marker, sponsor signature exclusion, changed signature length, zero length,
+chain and EntryPoint; four retained v0.7 comparisons. No added SDK dependency.
+Canonical marker mismatch, malformed signature length, provider failures
+and receipt identity mismatch/duplicate/noncanonical quantities tested.
+
+- Clang 23.1.6 full-profile Release affected UserOperation build 14/14;
+  `ctest --test-dir build/p11-current-linux-full -R '^account[.]operation[.]' --output-on-failure --no-tests=error`
+  PASS 4/4 (0.02 s), session e9b61dca-b78e-4223-926e-f5cd79fdc211 exit 0.
+- Full-profile configure and Bundler affected build 13/13;
+  `ctest --test-dir build/p11-current-linux-full -R '^account[.]bundler[.]' --output-on-failure --no-tests=error`
+  PASS 3/3 (0.02 s), session a08fe52d-d830-4674-bade-88a0c3f6ec5d exit 0.
+- Installed full prefix; updated Keccak consumer build 10/10 and CTest
+  1/1; fresh standalone RPC Bundler consumer build 16/16 and CTest 3/3;
+  session 9c7675e8-432a-4607-a1cd-befcd9aee1d5 exit 0.
+- Clang Debug RPC ASan/UBSan targeted configure/build 34/34;
+  `ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/p03-rpc-sanitizer -R '^account[.](operation[.](packing|hash|rejection)|bundler[.])' --output-on-failure --no-tests=error`
+  PASS 6/6 (0.09 s), session 4e982c03-fed4-4631-9211-d0c99685d381 exit 0.
+- Lexical and full-profile actual CMake/compiler import graph PASS, negative
+  architecture fixture PASS, git diff --check PASS. Automated clang-format
+  remains NOT VERIFIED (previous direct tool restriction); manual review.
+  No full rebuild, leak-enabled test, GCC/non-Linux, isolated deployed
+  EntryPoint execution, live Bundler/Paymaster, production qualification
+  or financial mutation claimed. Bundler results are synthetic strict
+  schema fixtures, not live service observations. Baseline remains 12/12;
+  extension 0/5 accepted; E01/E02 incomplete. No hosted CI.

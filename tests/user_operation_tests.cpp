@@ -186,6 +186,58 @@ auto rejection() -> int
             return 11;
         }
     }
+    const auto marker = operation::packDelegatedInitCode({});
+    if (!marker || marker->size() != 20 || marker->front() != 0x77 ||
+        (*marker)[1] != 0x02 ||
+        !std::ranges::all_of(std::span{*marker}.subspan(2),
+            [](auto byte) { return byte == 0; })) {
+        return 14;
+    }
+    op = sample();
+    const auto mismatch = operation::hashV08(op, entry, chain, address(0x55), provider);
+    if (mismatch || mismatch.error() != operation::Failure{operation::Error::DelegationMismatch}) {
+        return 15;
+    }
+    op.initCode = *marker;
+    const auto missing = operation::hashV09(op, entry, chain, {}, provider);
+    const auto zero = operation::hashV09(op, entry, chain, address(0), provider);
+    if (missing || zero ||
+        missing.error() != operation::Failure{operation::Error::DelegationMismatch} ||
+        zero.error() != operation::Failure{operation::Error::DelegationMismatch}) {
+        return 16;
+    }
+    op = sample();
+    constexpr std::array<std::uint8_t, 2> shortMarker{0x77, 0x02};
+    op.initCode = shortMarker;
+    if (operation::hashV08(op, entry, chain, address(0x55), provider)) {
+        return 17;
+    }
+    const auto paymaster = operation::packPaymaster(address(0x44), {}, {}, {});
+    if (!paymaster) {
+        return 18;
+    }
+    auto malformed = *paymaster;
+    malformed.insert(malformed.end(), {0, 1, 0x22, 0xe3, 0x25, 0xa2, 0x97, 0x43, 0x96, 0x56});
+    op = sample();
+    op.paymasterAndData = malformed;
+    const auto invalidSuffix = operation::hashV09(op, entry, chain, {}, provider);
+    if (invalidSuffix ||
+        invalidSuffix.error() != operation::Failure{operation::Error::InvalidPaymasterSignature} ||
+        !provider.inputs.empty()) {
+        return 19;
+    }
+    if (!operation::hashV08(op, entry, chain, {}, provider)) {
+        return 20;
+    }
+    for (std::size_t step = 1; step <= 10; ++step) {
+        RecordingHash failing;
+        failing.failAt = step;
+        const auto result = operation::hashV09(sample(), entry, chain, {}, failing);
+        if (result || result.error() != operation::Failure{crypto::Error::ProviderFailure} ||
+            failing.inputs.size() != step) {
+            return 21;
+        }
+    }
     return 0;
 }
 

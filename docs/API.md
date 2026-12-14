@@ -446,3 +446,34 @@ typed. No wallet signature, account deployment, sponsorship approval,
 simulation, RPC dispatch or v0.8/v0.9/EIP-7702 support. EntryPoint and chain
 identity and execution-time gas/prefund admissibility are independent caller
 and future integration gates. See ADR-0199.
+
+
+### EntryPoint v0.8 and v0.9 digest profiles (E01/E02)
+
+`PackedOperation` aliases the existing `UnsignedV07` field layout.
+`packDelegatedInitCode(data)` creates the canonical 20-byte marker plus
+initialization bytes. `hashV08` and `hashV09` require explicit chain,
+EntryPoint, optional independently authenticated delegate and Keccak
+provider. The delegate must be present exactly when the canonical marker
+is present; short marker encodings are rejected. EIP-712 domain ERC4337/1
+is bound to chain and EntryPoint. v0.8 commits all paymaster bytes; v0.9
+excludes a recognized nonempty signature and its length while committing
+the suffix magic, rejecting lengths extending before the paymaster data.
+Zero-length suffixes remain committed in full. No authorization, signing,
+delegate lookup, deployment proof or sponsorship decision. The existing
+v0.7 digest remains unchanged. See ADR-0200.
+
+### ERC-7769 bundler discovery and receipt projection (E01)
+
+Request `Bundler` in the existing optional RPC/JSON profile, import
+`onchain.evm.account.bundler`, link `OnchainBaseSdk::Bundler`.
+`supportedEntryPointsRequest()` and `receiptRequest(hash)` produce
+passive method/params plans for the caller-owned RPC client.
+`decodeSupportedEntryPoints` accepts up to 32 unique nonzero addresses.
+`decodeReceipt(expected, result)` correlates the operation hash, sender,
+EntryPoint, nonce and optional paymaster, returning exact gas quantities,
+per-operation success and nested bundle transaction/block identity.
+Null means unobserved; failed operation is distinct from successful bundle.
+Caller independently authenticates endpoint and chain and correlates
+the JSON-RPC reply. No logs/revert-data projection, simulation, submission,
+canonical inclusion, finality, fee limit or sponsorship approval.

@@ -1111,3 +1111,26 @@ in ROADMAP.md. No account creation, signing, transaction submission, live
 sponsorship or production qualification inferred; no new library/runtime
 dependency, GitHub Actions or release. No active test session remains from
 this increment.
+
+
+## 2026-12-14 — E01 versioned hashes and read-only Bundler contract
+
+Execution Level: HIGH. Base 10bd15e6b6c762599aaf60f5939f0e359e4ae326.
+ADR-0200 adds explicit v0.8/v0.9 EIP-712 digests, canonical EIP-7702
+marker/delegate binding and v0.9 signature-aware paymaster hashing; original
+v0.7 regression vectors pass. Optional Bundler implements bounded discovery
+and correlated receipt read plans/projection using existing RPC/JSON.
+Targeted Release 4/4 operation and 3/3 Bundler, installed 1/1 + 3/3,
+ASan/UBSan 6/6 (leaks disabled), lexical/actual/negative graph PASS;
+all four build/test sessions exit 0. No new dependencies or hosted CI.
+Full evidence and limitations in VERIFICATION.md and ADR-0200.
+Original P00–P11 acceptance 12/12; added E01–E05 0/5 accepted.
+
+Next: implement version-specific owned UserOperation wire projection,
+canonical RPC gas estimation request/response and by-hash lookup with
+identity correlation, then explicit account/factory call preparation,
+approval/signing, send/receipt reconciliation and isolated reference
+integration. Preserve no-autonomous-authorization boundary. ERC-7677
+stub/final sponsorship response, binding and reapproval remain E02.
+E03–E05 unchanged. No live service, authorization/signature, publication
+or actual chain mutation performed. No active build session remains.

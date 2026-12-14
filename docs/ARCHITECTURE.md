@@ -245,3 +245,10 @@ select a sponsor. It is not the existing EIP-1559 transaction subsystem.
 Future bundler, account policy and paymaster composition must point inward
 and preserve the explicit version and independently authenticated identity.
 See ADR-0199 and the extension register in ROADMAP.md.
+
+
+E01 versioned digest profiles share the existing operation-field validation
+and word encoding; explicit v0.8/v0.9 EIP-712 methods preserve v0.7.
+The optional `onchain.evm.account.bundler` module imports Core, RpcCodec
+and Json; it owns passive read plans and strict correlated receipt projection,
+not endpoint selection, I/O, signing or finality. See ADR-0200.

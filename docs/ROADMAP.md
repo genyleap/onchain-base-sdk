@@ -69,8 +69,8 @@ full phase acceptance. No unlimited claim of all third-party protocol coverage.
 
 | ID | Scope | Depends on | Accepted / total | State / exit contract |
 |---|---|---|---:|---|
-| E01 | Account abstraction (ERC-4337 / ERC-7769) | P03/P04 | 0/1 | In progress: native EntryPoint v0.7 gas, factory, paymaster packing and userOpHash implemented; version-specific hash, account/factory call contracts, bounded bundler request/response, explicit signing/approval, simulation and correlated receipt lifecycle with isolated reference integration remain required |
-| E02 | Sponsored operations (ERC-7677) | E01 | 0/1 | Paymaster wire packing available from E01; implement version-matched stub/final service requests and response correlation, sponsorship policy, rehash and approval, independent fixture and authorized integration |
+| E01 | Account abstraction (ERC-4337 / ERC-7769) | P03/P04 | 0/1 | In progress: native EntryPoint v0.7/v0.8/v0.9 digest profiles, canonical delegation marker and paymaster suffix handling; ERC-7769 discovery and correlated receipt reads implemented. Account/factory calls, full operation wire contracts, explicit signing/approval, simulation/submission, recovery and isolated reference integration remain required |
+| E02 | Sponsored operations (ERC-7677) | E01 | 0/1 | Paymaster wire packing and v0.9 signature-aware hash available from E01; implement version-matched stub/final service requests and response correlation, sponsorship policy, rehash and approval, independent fixture and authorized integration |
 | E03 | Base standard bridge | P03/P04/P05 | 0/1 | Planned: Ethereum/Base ETH and ERC-20 bridge call preparation, exact destination/value, versioned withdrawal/proof/finalization status; isolated integration and independent deployment qualification |
 | E04 | Flashblocks | P02/P05/P06 | 0/1 | Planned: explicit preconfirmation RPC/subscription contracts, bounded ordering/replacement handling and canonical/finality distinction; reference fixtures and authorized read-only interoperability |
 | E05 | Financial protocol interfaces | P04/P08 | 0/1 | Planned: versioned typed exchange/liquidity and lending contracts, exact limits and approval, isolated reference execution; protocol coverage explicitly enumerated rather than claiming every third party |
@@ -78,9 +78,10 @@ full phase acceptance. No unlimited claim of all third-party protocol coverage.
 **Extension acceptance: 0/5** `░░░░░░░░░░`. Baseline: **12/12**
 `██████████`. New work does not erase earlier accepted evidence. Production
 qualification is revision-bound and must include changed surfaces at final release.
-E01 initial implementation: [ADR-0199](adr/0199-entrypoint-v07-user-operation.md).
-Next: current version-specific EntryPoint behavior and ERC-7769 bundler wire
-contracts; E03/E04/E05 may proceed independently when dependency-ready.
+E01 implementation: [ADR-0199](adr/0199-entrypoint-v07-user-operation.md), [ADR-0200](adr/0200-versioned-account-digest-and-bundler-reads.md).
+Next: bounded version-specific UserOperation RPC serialization and estimation,
+account/factory calls, approval and submission correlation; E03/E04/E05 may
+proceed independently when dependency-ready.
 
 ## Independent gates
 

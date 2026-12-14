@@ -5,7 +5,9 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 module onchain.evm.account.operation;
@@ -50,6 +52,190 @@ auto digest(const crypto::KeccakProvider& provider, std::span<const std::uint8_t
         return std::unexpected{Failure{result.error()}};
     }
     return *result;
+}
+
+using Word = core::UInt256::Bytes;
+
+struct CheckedGas final {
+    GasPair gas;
+    GasPair fees;
+};
+
+constexpr std::array<std::uint8_t, addressSize> delegationMarker{0x77, 0x02};
+constexpr std::array<std::uint8_t, 8> signatureMagic{0x22, 0xe3, 0x25, 0xa2, 0x97, 0x43, 0x96, 0x56};
+constexpr std::size_t signatureSuffixSize = signatureMagic.size() + 2;
+
+auto validate(const PackedOperation& operation, const core::Address& entryPoint,
+    const core::UInt256& chainId) -> std::expected<CheckedGas, Failure>
+{
+    if (operation.initCode.size() > maxData || operation.callData.size() > maxData ||
+        operation.paymasterAndData.size() > maxData) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    if (isZero(operation.sender) || isZero(entryPoint) || chainId == core::UInt256{} ||
+        !validPrefix(operation.initCode, addressSize) ||
+        !validPrefix(operation.paymasterAndData, paymasterPrefix)) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const auto gas = packGasPair(operation.verificationGasLimit, operation.callGasLimit);
+    const auto fees = packGasPair(operation.maxPriorityFeePerGas, operation.maxFeePerGas);
+    if (!gas || !fees) {
+        return std::unexpected{Failure{Error::GasWidth}};
+    }
+    if (!operation.maxFeePerGas.checkedSubtract(operation.maxPriorityFeePerGas)) {
+        return std::unexpected{Failure{Error::FeeOrder}};
+    }
+    return CheckedGas{*gas, *fees};
+}
+
+template<std::size_t Count>
+auto encodeWords(const std::array<Word, Count>& words)
+{
+    std::array<std::uint8_t, Count * wordSize> encoded{};
+    auto out = encoded.begin();
+    for (const auto& word : words) {
+        out = std::ranges::copy(word, out).out;
+    }
+    return encoded;
+}
+
+auto hashWords(const PackedOperation& operation, const CheckedGas& checked,
+    std::span<const std::uint8_t> initCode, std::span<const std::uint8_t> paymasterData,
+    bool hasInitOverride, const crypto::KeccakProvider& provider)
+    -> std::expected<std::array<Word, 8>, Failure>
+{
+    const auto init = digest(provider, initCode);
+    if (!init) {
+        return std::unexpected{init.error()};
+    }
+    // The reference treats a zero override hash as absence.
+    const auto initHash = hasInitOverride &&
+            *init == core::Hash256{Word{}}
+        ? digest(provider, operation.initCode)
+        : init;
+    if (!initHash) {
+        return std::unexpected{initHash.error()};
+    }
+    const auto call = digest(provider, operation.callData);
+    if (!call) {
+        return std::unexpected{call.error()};
+    }
+    const auto paymaster = digest(provider, paymasterData);
+    if (!paymaster) {
+        return std::unexpected{paymaster.error()};
+    }
+    return std::array{addressWord(operation.sender), operation.nonce.bytes(), initHash->bytes(),
+        call->bytes(), checked.gas, operation.preVerificationGas.bytes(), checked.fees,
+        paymaster->bytes()};
+}
+
+auto digestText(const crypto::KeccakProvider& provider, std::string_view text)
+    -> std::expected<core::Hash256, Failure>
+{
+    const auto result = provider.digest(std::as_bytes(std::span{text.data(), text.size()}));
+    if (!result) {
+        return std::unexpected{Failure{result.error()}};
+    }
+    return *result;
+}
+
+auto signatureLength(std::span<const std::uint8_t> data) -> std::expected<std::size_t, Failure>
+{
+    constexpr auto minimum = paymasterPrefix + signatureSuffixSize;
+    if (data.size() < minimum ||
+        !std::ranges::equal(data.last<signatureMagic.size()>(), signatureMagic)) {
+        return std::size_t{0};
+    }
+    const auto length = data.subspan(data.size() - signatureSuffixSize, 2);
+    const auto size = static_cast<std::size_t>(length.front()) * 256 + length.back();
+    if (size > data.size() - minimum) {
+        return std::unexpected{Failure{Error::InvalidPaymasterSignature}};
+    }
+    return size;
+}
+
+auto typedHash(const PackedOperation& operation, const core::Address& entryPoint,
+    const core::UInt256& chainId, const std::optional<core::Address>& delegate,
+    bool excludePaymasterSignature, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, Failure>
+{
+    const auto checked = validate(operation, entryPoint, chainId);
+    if (!checked) {
+        return std::unexpected{checked.error()};
+    }
+    const bool hasMarker = !operation.initCode.empty() &&
+        std::ranges::equal(operation.initCode.first<addressSize>(), delegationMarker);
+    if (hasMarker != delegate.has_value() || (delegate && isZero(*delegate))) {
+        return std::unexpected{Failure{Error::DelegationMismatch}};
+    }
+    const auto sigLength = excludePaymasterSignature
+        ? signatureLength(operation.paymasterAndData)
+        : std::expected<std::size_t, Failure>{std::size_t{0}};
+    if (!sigLength) {
+        return std::unexpected{sigLength.error()};
+    }
+
+    auto initCode = operation.initCode;
+    std::vector<std::uint8_t> delegated;
+    if (delegate) {
+        delegated.assign(initCode.begin(), initCode.end());
+        std::ranges::copy(delegate->bytes(), delegated.begin());
+        initCode = delegated;
+    }
+
+    auto paymasterData = operation.paymasterAndData;
+    std::vector<std::uint8_t> signedPaymaster;
+    if (*sigLength != 0) {
+        const auto prefix = paymasterData.first(
+            paymasterData.size() - *sigLength - signatureSuffixSize);
+        signedPaymaster.reserve(prefix.size() + signatureMagic.size());
+        signedPaymaster.insert(signedPaymaster.end(), prefix.begin(), prefix.end());
+        signedPaymaster.insert(signedPaymaster.end(), signatureMagic.begin(), signatureMagic.end());
+        paymasterData = signedPaymaster;
+    }
+
+    const auto fields = hashWords(operation, *checked, initCode, paymasterData,
+        hasMarker, provider);
+    if (!fields) {
+        return std::unexpected{fields.error()};
+    }
+    const auto typeHash = digestText(provider,
+        "PackedUserOperation(address sender,uint256 nonce,bytes initCode,bytes callData,"
+        "bytes32 accountGasLimits,uint256 preVerificationGas,bytes32 gasFees,bytes paymasterAndData)");
+    if (!typeHash) {
+        return std::unexpected{typeHash.error()};
+    }
+    std::array<Word, 9> structWords{};
+    structWords.front() = typeHash->bytes();
+    std::ranges::copy(*fields, structWords.begin() + 1);
+    const auto structHash = digest(provider, encodeWords(structWords));
+    if (!structHash) {
+        return std::unexpected{structHash.error()};
+    }
+
+    const auto domainType = digestText(provider,
+        "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+    if (!domainType) {
+        return std::unexpected{domainType.error()};
+    }
+    const auto name = digestText(provider, "ERC4337");
+    if (!name) {
+        return std::unexpected{name.error()};
+    }
+    const auto version = digestText(provider, "1");
+    if (!version) {
+        return std::unexpected{version.error()};
+    }
+    const std::array domainWords{domainType->bytes(), name->bytes(), version->bytes(),
+        chainId.bytes(), addressWord(entryPoint)};
+    const auto domain = digest(provider, encodeWords(domainWords));
+    if (!domain) {
+        return std::unexpected{domain.error()};
+    }
+    std::array<std::uint8_t, 2 + 2 * wordSize> bound{0x19, 0x01};
+    std::ranges::copy(domain->bytes(), bound.begin() + 2);
+    std::ranges::copy(structHash->bytes(), bound.begin() + 2 + wordSize);
+    return digest(provider, bound);
 }
 
 }
@@ -118,54 +304,47 @@ auto hashV07(
     const core::UInt256& chainId,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
 {
-    if (operation.initCode.size() > maxData || operation.callData.size() > maxData ||
-        operation.paymasterAndData.size() > maxData) {
-        return std::unexpected{Failure{Error::SizeLimit}};
+    const auto checked = validate(operation, entryPoint, chainId);
+    if (!checked) {
+        return std::unexpected{checked.error()};
     }
-    if (isZero(operation.sender) || isZero(entryPoint) || chainId == core::UInt256{} ||
-        !validPrefix(operation.initCode, addressSize) ||
-        !validPrefix(operation.paymasterAndData, paymasterPrefix)) {
-        return std::unexpected{Failure{Error::InvalidIdentity}};
+    const auto words = hashWords(operation, *checked, operation.initCode,
+        operation.paymasterAndData, false, provider);
+    if (!words) {
+        return std::unexpected{words.error()};
     }
-    const auto gas = packGasPair(operation.verificationGasLimit, operation.callGasLimit);
-    const auto fees = packGasPair(operation.maxPriorityFeePerGas, operation.maxFeePerGas);
-    if (!gas || !fees) {
-        return std::unexpected{Failure{Error::GasWidth}};
-    }
-    if (!operation.maxFeePerGas.checkedSubtract(operation.maxPriorityFeePerGas)) {
-        return std::unexpected{Failure{Error::FeeOrder}};
-    }
-    const auto init = digest(provider, operation.initCode);
-    if (!init) {
-        return std::unexpected{init.error()};
-    }
-    const auto call = digest(provider, operation.callData);
-    if (!call) {
-        return std::unexpected{call.error()};
-    }
-    const auto paymaster = digest(provider, operation.paymasterAndData);
-    if (!paymaster) {
-        return std::unexpected{paymaster.error()};
-    }
-    const std::array words{
-        addressWord(operation.sender), operation.nonce.bytes(), init->bytes(), call->bytes(),
-        *gas, operation.preVerificationGas.bytes(), *fees, paymaster->bytes()};
-    std::array<std::uint8_t, 8 * wordSize> encoded{};
-    auto out = encoded.begin();
-    for (const auto& word : words) {
-        out = std::ranges::copy(word, out).out;
-    }
-    const auto inner = digest(provider, encoded);
+    const auto inner = digest(provider, encodeWords(*words));
     if (!inner) {
         return std::unexpected{inner.error()};
     }
     const std::array domain{inner->bytes(), addressWord(entryPoint), chainId.bytes()};
-    std::array<std::uint8_t, 3 * wordSize> bound{};
-    auto next = bound.begin();
-    for (const auto& word : domain) {
-        next = std::ranges::copy(word, next).out;
-    }
-    return digest(provider, bound);
+    return digest(provider, encodeWords(domain));
+}
+
+auto packDelegatedInitCode(std::span<const std::uint8_t> data)
+    -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    return packFactory(core::Address{delegationMarker}, data);
+}
+
+auto hashV08(
+    const PackedOperation& operation,
+    const core::Address& entryPoint,
+    const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+{
+    return typedHash(operation, entryPoint, chainId, delegate, false, provider);
+}
+
+auto hashV09(
+    const PackedOperation& operation,
+    const core::Address& entryPoint,
+    const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+{
+    return typedHash(operation, entryPoint, chainId, delegate, true, provider);
 }
 
 }

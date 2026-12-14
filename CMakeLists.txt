@@ -726,6 +726,18 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
     target_link_libraries(onchain_rpc_client PUBLIC OnchainBaseSdk::RpcCodec OnchainBaseSdk::Transport)
     target_compile_options(onchain_rpc_client PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
+    add_library(onchain_bundler STATIC)
+    add_library(OnchainBaseSdk::Bundler ALIAS onchain_bundler)
+    target_compile_features(onchain_bundler PUBLIC cxx_std_26)
+    set_target_properties(onchain_bundler PROPERTIES
+        CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON
+        EXPORT_NAME Bundler)
+    target_sources(onchain_bundler
+        PUBLIC FILE_SET CXX_MODULES FILES src/evm/bundler.cppm
+        PRIVATE src/evm/bundler.cpp)
+    target_link_libraries(onchain_bundler PUBLIC OnchainBaseSdk::Core OnchainBaseSdk::RpcCodec OnchainBaseSdk::Json)
+    target_compile_options(onchain_bundler PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+
     add_library(onchain_base_receipt_rpc STATIC)
     add_library(OnchainBaseSdk::BaseReceiptRpc ALIAS onchain_base_receipt_rpc)
     target_compile_features(onchain_base_receipt_rpc PUBLIC cxx_std_26)
@@ -980,7 +992,7 @@ if(ONCHAIN_ENABLE_EXPERIMENTAL_KECCAK)
     )
 endif()
 if(ONCHAIN_ENABLE_EXPERIMENTAL_RPC)
-    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc onchain_siwe_account_rpc onchain_verify_rpc onchain_earn_rpc onchain_stocks_rpc EXPORT OnchainBaseSdkRpcTargets
+    install(TARGETS onchain_json onchain_stocks onchain_earn onchain_read_http onchain_verify onchain_x402_json onchain_x402_payload onchain_x402_settlement onchain_x402_http onchain_rpc_codec onchain_rpc_client onchain_transaction_rpc onchain_events_rpc onchain_basenames_resolver_rpc onchain_base_oracle_rpc onchain_base_finality_rpc onchain_base_receipt_rpc onchain_bundler onchain_siwe_account_rpc onchain_verify_rpc onchain_earn_rpc onchain_stocks_rpc EXPORT OnchainBaseSdkRpcTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/onchain-base-sdk")
     install(EXPORT OnchainBaseSdkRpcTargets
@@ -1151,6 +1163,8 @@ if(ONCHAIN_ENABLE_SANITIZERS)
         target_link_options(onchain_rpc_client INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_transaction_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_transaction_rpc INTERFACE -fsanitize=address,undefined)
+        target_compile_options(onchain_bundler PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(onchain_bundler INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_base_receipt_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(onchain_base_receipt_rpc INTERFACE -fsanitize=address,undefined)
         target_compile_options(onchain_stocks_rpc PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -1778,6 +1792,16 @@ if(BUILD_TESTING)
         endif()
         foreach(case IN ITEMS deferred failures controls lifecycle)
             add_test(NAME rpc.client.${case} COMMAND onchain_rpc_client_tests ${case})
+        endforeach()
+        add_executable(onchain_bundler_tests tests/bundler_tests.cpp)
+        target_link_libraries(onchain_bundler_tests PRIVATE OnchainBaseSdk::Bundler)
+        set_target_properties(onchain_bundler_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
+        target_compile_options(onchain_bundler_tests PRIVATE -Wall -Wextra -Wpedantic)
+        if(ONCHAIN_ENABLE_SANITIZERS)
+            target_compile_options(onchain_bundler_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        endif()
+        foreach(case IN ITEMS discovery receipt rejection)
+            add_test(NAME account.bundler.${case} COMMAND onchain_bundler_tests ${case})
         endforeach()
         add_executable(onchain_base_receipt_rpc_tests tests/base_receipt_rpc_tests.cpp)
         target_link_libraries(onchain_base_receipt_rpc_tests PRIVATE OnchainBaseSdk::BaseReceiptRpc)

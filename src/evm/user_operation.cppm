@@ -3,6 +3,7 @@ module;
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <variant>
 #include <vector>
@@ -14,12 +15,14 @@ import onchain.crypto;
 
 export namespace onchain::evm::account::operation {
 
-/** @brief Explicit EntryPoint v0.7 packing failures, before any signing or I/O. */
+/** @brief Packed EntryPoint operation failures, before any signing or I/O. */
 enum class Error {
     InvalidIdentity,
     GasWidth,
     FeeOrder,
-    SizeLimit
+    SizeLimit,
+    DelegationMismatch,
+    InvalidPaymasterSignature
 };
 
 /** @brief Exact 128-bit pair in big-endian high/low order. */
@@ -54,6 +57,9 @@ struct UnsignedV07 final {
     std::span<const std::uint8_t> paymasterAndData;
 };
 
+/** @brief Shared packed fields for v0.7, v0.8 and v0.9; preserves the original ABI. */
+using PackedOperation = UnsignedV07;
+
 /** @brief Distinguish local field rejection from caller-selected hash-provider failure. */
 using Failure = std::variant<Error, crypto::Error>;
 
@@ -68,6 +74,41 @@ using Failure = std::variant<Error, crypto::Error>;
     const UnsignedV07& operation,
     const core::Address& entryPoint,
     const core::UInt256& chainId,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+
+/**
+ * @brief Build canonical 20-byte EIP-7702 marker followed by optional initialization data.
+ * @note Does not create, sign, or verify an EIP-7702 authorization.
+ */
+[[nodiscard]] auto packDelegatedInitCode(std::span<const std::uint8_t> data)
+    -> std::expected<std::vector<std::uint8_t>, Error>;
+
+/**
+ * @brief Compute EntryPoint v0.8 EIP-712 userOpHash.
+ * @param delegate Independently authenticated current or authorized delegate address
+ * when the canonical EIP-7702 initCode marker is present; otherwise absent.
+ * @note Nonempty initCode must have at least 20 bytes. No chain/delegate lookup,
+ * authorization or signing is performed. All paymaster bytes are committed.
+ */
+[[nodiscard]] auto hashV08(
+    const PackedOperation& operation,
+    const core::Address& entryPoint,
+    const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+
+/**
+ * @brief Compute EntryPoint v0.9 EIP-712 userOpHash.
+ * @note The same delegation contract as v0.8 applies. A recognized nonempty
+ * paymaster signature suffix commits its magic but not signature bytes or length.
+ * Reject malformed suffix lengths before calling the provider. No sponsor
+ * signature verification, sponsorship approval or dispatch.
+ */
+[[nodiscard]] auto hashV09(
+    const PackedOperation& operation,
+    const core::Address& entryPoint,
+    const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
 
 }
