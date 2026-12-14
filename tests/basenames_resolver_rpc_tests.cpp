@@ -16,6 +16,7 @@
 import onchain.core;
 import onchain.crypto;
 import onchain.identity.basenames;
+import onchain.identity.basenames.ensip15;
 import onchain.evm.contract;
 import onchain.identity.basenames.resolver;
 import onchain.identity.basenames.resolver.rpc;
@@ -566,7 +567,7 @@ int confirmation(bool extended = false, bool utf8 = false)
                : 39;
 }
 
-int primarySession()
+int primarySession(bool native = false)
 {
     namespace names = onchain::identity::basenames;
     using Error = rpc::PrimaryReadError;
@@ -583,11 +584,15 @@ int primarySession()
     const auto account =
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
     FixtureHash provider;
-    FixtureNormalizer normalizer;
+    FixtureNormalizer fixture;
+    const names::ensip15::NativeEnsNormalizer nativeNormalizer;
+    const names::NameNormalizer& normalizer =
+        native ? static_cast<const names::NameNormalizer&>(nativeNormalizer)
+               : static_cast<const names::NameNormalizer&>(fixture);
     const std::array<rpc::PrimaryNameProfile, 3> profiles{
         rpc::AsciiNameProfile::Alphanumeric,
         rpc::AsciiNameProfile::Extended,
-        std::reference_wrapper<const names::NameNormalizer>{normalizer}};
+        std::cref(normalizer)};
     const std::array<std::string_view, 3> candidates{
         "fixture.basetest.eth", "_fixture-name.basetest.eth", "\xc3\xa9.basetest.eth"};
     const auto word = [](std::size_t value) {
@@ -612,7 +617,7 @@ int primarySession()
         ScriptedTransport io;
         client::Client endpoint{io};
         std::stop_source stop;
-        const auto profileIndex = mode < 3 ? mode : 0;
+        const auto profileIndex = mode < 3 ? mode : (native && mode == 4 ? 2u : 0u);
         auto session = rpc::PrimaryNameSession::create(
             endpoint,
             target(),
@@ -628,7 +633,9 @@ int primarySession()
             const auto result = (*session)->advance();
             return result && !*result;
         };
-        const auto candidate = mode == 4 ? std::string_view{"INVALID"} : candidates[profileIndex];
+        const auto candidate = mode == 4 ? (native ? std::string_view{"e\xcc\x81.basetest.eth"}
+                                                   : std::string_view{"INVALID"})
+                                         : candidates[profileIndex];
         const std::array<std::string, 4> records{
             "0x" + std::string(62, '0') + (mode == 3 ? "00" : "55"),
             nameData(candidate),
@@ -962,7 +969,7 @@ int registrarConfirmation()
     return 0;
 }
 
-int registrarPrimarySession()
+int registrarPrimarySession(bool native = false)
 {
     namespace names = onchain::identity::basenames;
     using Phase = rpc::PrimaryReadPhase;
@@ -974,7 +981,11 @@ int registrarPrimarySession()
     const auto resolverAddress =
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value();
     FixtureHash provider;
-    FixtureNormalizer normalizer;
+    FixtureNormalizer fixture;
+    const names::ensip15::NativeEnsNormalizer nativeNormalizer;
+    const names::NameNormalizer& normalizer =
+        native ? static_cast<const names::NameNormalizer&>(nativeNormalizer)
+               : static_cast<const names::NameNormalizer&>(fixture);
     const std::array<rpc::PrimaryNameProfile, 3> profiles{
         rpc::AsciiNameProfile::Alphanumeric,
         rpc::AsciiNameProfile::Extended,
@@ -1012,7 +1023,7 @@ int registrarPrimarySession()
         ScriptedTransport io;
         client::Client endpoint{io};
         std::stop_source stop;
-        const auto profileIndex = mode < 3 ? mode : 0;
+        const auto profileIndex = mode < 3 ? mode : (native && mode == 4 ? 2u : 0u);
         auto made = rpc::RegistrarPrimaryNameSession::create(
             endpoint,
             registrar,
@@ -1031,7 +1042,8 @@ int registrarPrimarySession()
             return step && !*step;
         };
         const auto candidate = mode == 3   ? std::string_view{}
-                               : mode == 4 ? std::string_view{"INVALID"}
+                               : mode == 4 ? (native ? std::string_view{"e\xcc\x81.basetest.eth"}
+                                                     : std::string_view{"INVALID"})
                                            : candidates[profileIndex];
         const std::array records{
             nameData(candidate),
@@ -1240,6 +1252,12 @@ int main(int argc, char** argv)
     }
     if (test == "primary-session") {
         return primarySession();
+    }
+    if (test == "native-primary-session") {
+        return primarySession(true);
+    }
+    if (test == "native-registrar-primary-session") {
+        return registrarPrimarySession(true);
     }
     if (test == "registrar-read") {
         return registrarRead();

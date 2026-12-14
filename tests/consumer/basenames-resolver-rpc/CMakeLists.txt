@@ -1,15 +1,15 @@
 cmake_minimum_required(VERSION 4.5)
 project(OnchainBasenamesResolverRpcConsumer LANGUAGES CXX)
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS BasenamesResolverRpc)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS BasenamesResolverRpc BasenamesEnsip15)
 if(TARGET Qt6::Core OR TARGET OpenSSL::SSL OR TARGET OnchainBaseSdk::Https OR
    TARGET OnchainBaseSdk::Wss OR TARGET OnchainBaseSdk::Keccak OR
    TARGET OnchainBaseSdk::Secp256k1Recovery)
     message(FATAL_ERROR "Basenames Resolver RPC unexpectedly loaded a concrete provider.")
 endif()
 add_executable(basenames_resolver_rpc_consumer ../../basenames_resolver_rpc_tests.cpp)
-target_link_libraries(basenames_resolver_rpc_consumer PRIVATE OnchainBaseSdk::BasenamesResolverRpc)
+target_link_libraries(basenames_resolver_rpc_consumer PRIVATE OnchainBaseSdk::BasenamesResolverRpc OnchainBaseSdk::BasenamesEnsip15)
 set_target_properties(basenames_resolver_rpc_consumer PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
 enable_testing()
-foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation primary-session registrar-read registrar-confirmation registrar-primary-session)
+foreach(case IN ITEMS reads failures cancellation confirmation extended-confirmation utf8-confirmation primary-session registrar-read registrar-confirmation registrar-primary-session native-primary-session native-registrar-primary-session)
     add_test(NAME installed.identity.basenames.resolver.rpc.${case} COMMAND basenames_resolver_rpc_consumer ${case})
 endforeach()
