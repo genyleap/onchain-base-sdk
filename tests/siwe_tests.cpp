@@ -161,6 +161,73 @@ int run(std::string_view scenario)
             !rejects(changed("00:05:00Z", "00:05:01Z"), Error::OutsideWindow, expected)) {
             return 5;
         }
+        const auto fractional = [](std::string_view issued, std::string_view expires) {
+            auto input = changed("00:00:00Z", issued);
+            input.replace(input.find("00:05:00Z"), std::string_view{"00:05:00Z"}.size(), expires);
+            return input;
+        };
+        const auto input = fractional("00:00:00.123Z", "00:05:00.123Z");
+        const auto accepted = siwe::validate(input, expected);
+        const auto start = expected.now - time::minutes{1};
+        if (!accepted || accepted->text != input ||
+            accepted->issuedAt != start + time::seconds{1} ||
+            accepted->expiresAt != start + time::minutes{5} ||
+            !rejects(
+                fractional("00:00:00.123Z", "00:05:00.124Z"), Error::OutsideWindow, expected) ||
+            !rejects(
+                fractional("00:00:00.001Z", "00:00:01.999Z"), Error::OutsideWindow, expected) ||
+            !rejects(fractional("00:00:00.999Z", "00:00:00.001Z"), Error::InvalidTime, expected)) {
+            return 21;
+        }
+        for (const auto invalid :
+             {"00:00:00.Z",
+              "00:00:00.1Z",
+              "00:00:00.0000Z",
+              "00:00:00.0a0Z",
+              "00:00:00.000z",
+              "00:00:00+00:00"}) {
+            if (!rejects(fractional(invalid, "00:05:00.123Z"), Error::InvalidTime, expected)) {
+                return 22;
+            }
+        }
+        auto edge = expected;
+        edge.now = start;
+        if (!rejects(input, Error::OutsideWindow, edge) ||
+            !siwe::validate(fractional("00:00:00.000Z", "00:05:00.000Z"), edge)) {
+            return 23;
+        }
+        edge.now = start + time::seconds{1};
+        if (!siwe::validate(input, edge)) {
+            return 24;
+        }
+        edge.now = start + time::minutes{5};
+        if (!rejects(input, Error::OutsideWindow, edge)) {
+            return 25;
+        }
+        for (auto extreme : {time::sys_seconds::min(), time::sys_seconds::max()}) {
+            edge.now = extreme;
+            if (!rejects(input, Error::OutsideWindow, edge)) {
+                return 26;
+            }
+        }
+        siwe::ExtendedPolicy extended{expected, {}, "2024-02-29T00:00:59.999Z"};
+        const auto withNotBefore = input + "\nNot Before: " + std::string{*extended.notBefore};
+        const auto extendedAccepted = siwe::validateExtended(withNotBefore, extended);
+        if (!extendedAccepted || extendedAccepted->text != withNotBefore) {
+            return 27;
+        }
+        extended.identity.now -= time::seconds{1};
+        if (const auto rejected = siwe::validateExtended(withNotBefore, extended);
+            rejected || rejected.error() != Error::OutsideWindow) {
+            return 28;
+        }
+        extended.identity = expected;
+        extended.notBefore = "2024-02-29T00:00:00.122Z";
+        if (const auto rejected = siwe::validateExtended(
+                input + "\nNot Before: " + std::string{*extended.notBefore}, extended);
+            rejected || rejected.error() != Error::OutsideWindow) {
+            return 29;
+        }
         expected.now -= time::minutes{1};
         if (!siwe::validate(fixture, expected)) {
             return 6;

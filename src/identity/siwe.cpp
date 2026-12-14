@@ -5,6 +5,7 @@ module;
 #include <charconv>
 #include <chrono>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -75,10 +76,17 @@ bool validNonce(std::string_view value)
     return value.size() >= 8 && value.size() <= 128 && std::ranges::all_of(value, alphanumeric);
 }
 
-auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_seconds>
+auto timestamp(std::string_view value)
+    -> std::optional<std::chrono::sys_time<std::chrono::milliseconds>>
 {
-    if (value.size() != 20 || value[4] != '-' || value[7] != '-' || value[10] != 'T' ||
-        value[13] != ':' || value[16] != ':' || value[19] != 'Z') {
+    // The admitted calendar ends in 9999. Require representations capable of
+    // holding the entire positive Unix-epoch interval and its projection.
+    static_assert(std::numeric_limits<std::chrono::milliseconds::rep>::digits >= 48);
+    static_assert(std::numeric_limits<std::chrono::seconds::rep>::digits >= 38);
+
+    if ((value.size() != 20 && value.size() != 24) || value[4] != '-' || value[7] != '-' ||
+        value[10] != 'T' || value[13] != ':' || value[16] != ':' || value.back() != 'Z' ||
+        (value.size() == 24 && value[19] != '.')) {
         return std::nullopt;
     }
     const auto number = [](std::string_view part) -> std::optional<int> {
@@ -98,8 +106,9 @@ auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_seconds
     const auto hour = number(value.substr(11, 2));
     const auto minute = number(value.substr(14, 2));
     const auto second = number(value.substr(17, 2));
-    if (!year || !month || !day || !hour || !minute || !second || *year < 1970 || *hour > 23 ||
-        *minute > 59 || *second > 59) {
+    const auto fraction = value.size() == 24 ? number(value.substr(20, 3)) : std::optional{0};
+    if (!year || !month || !day || !hour || !minute || !second || !fraction || *year < 1970 ||
+        *hour > 23 || *minute > 59 || *second > 59) {
         return std::nullopt;
     }
     namespace time = std::chrono;
@@ -110,13 +119,15 @@ auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_seconds
     if (!date.ok()) {
         return std::nullopt;
     }
-    return time::sys_days{date} + time::hours{*hour} + time::minutes{*minute} +
-           time::seconds{*second};
+    return time::time_point_cast<time::milliseconds>(time::sys_days{date}) + time::hours{*hour} +
+           time::minutes{*minute} + time::seconds{*second} + time::milliseconds{*fraction};
 }
 
-}
-
-auto validate(std::string_view input, const Policy& policy) -> std::expected<Message, Error>
+auto validateMessage(
+    std::string_view input,
+    const Policy& policy,
+    std::optional<std::chrono::sys_time<std::chrono::milliseconds>> notBefore = std::nullopt)
+    -> std::expected<Message, Error>
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{Error::SizeLimit};
@@ -184,11 +195,25 @@ auto validate(std::string_view input, const Policy& policy) -> std::expected<Mes
     if (!issued || !expires || *expires <= *issued) {
         return std::unexpected{Error::InvalidTime};
     }
-    if (*issued > policy.now || policy.now >= *expires ||
-        *expires - *issued > policy.maximumLifetime) {
+    namespace time = std::chrono;
+    // Parse and compare the bounded wire times exactly before projecting to the
+    // existing whole-second clock/store contract. Never widen the validity window.
+    const auto effectiveIssued = time::ceil<time::seconds>(*issued);
+    const auto effectiveExpires = time::floor<time::seconds>(*expires);
+    if (effectiveIssued >= effectiveExpires || policy.now < effectiveIssued ||
+        policy.now >= effectiveExpires || *expires - *issued > policy.maximumLifetime ||
+        (notBefore && (*notBefore < *issued || *notBefore >= *expires ||
+                       policy.now < time::ceil<time::seconds>(*notBefore)))) {
         return std::unexpected{Error::OutsideWindow};
     }
-    return Message{*account, *chain, *issued, *expires, std::string{input}};
+    return Message{*account, *chain, effectiveIssued, effectiveExpires, std::string{input}};
+}
+
+}
+
+auto validate(std::string_view input, const Policy& policy) -> std::expected<Message, Error>
+{
+    return validateMessage(input, policy);
 }
 
 auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
@@ -211,7 +236,7 @@ auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
         policy.resources.size() > 16) {
         return std::unexpected{Error::InvalidPolicy};
     }
-    std::optional<std::chrono::sys_seconds> notBefore;
+    std::optional<std::chrono::sys_time<std::chrono::milliseconds>> notBefore;
     if (policy.notBefore) {
         notBefore = timestamp(*policy.notBefore);
         if (!notBefore) {
@@ -271,13 +296,9 @@ auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
         base += tail.substr(statement.size());
         prefix = base;
     }
-    auto result = validate(prefix, policy.identity);
+    auto result = validateMessage(prefix, policy.identity, notBefore);
     if (!result) {
         return std::unexpected{result.error()};
-    }
-    if (notBefore && (*notBefore < result->issuedAt || *notBefore >= result->expiresAt ||
-                      policy.identity.now < *notBefore)) {
-        return std::unexpected{Error::OutsideWindow};
     }
     result->text = input;
     return result;

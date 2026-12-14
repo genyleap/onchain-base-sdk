@@ -91,6 +91,22 @@ int resourceChecks()
         siwe::validate(input, expected.identity)) {
         return 11;
     }
+    auto millisecondInput = input;
+    millisecondInput.replace(millisecondInput.find("00:00:00Z"), 9, "00:00:00.456Z");
+    millisecondInput.replace(millisecondInput.find("00:05:00Z"), 9, "00:05:00.456Z");
+    const auto millisecondResult = verify::validateRequest(millisecondInput, expected);
+    if (!millisecondResult || millisecondResult->text != millisecondInput ||
+        millisecondResult->issuedAt != result->issuedAt + std::chrono::seconds{1} ||
+        millisecondResult->expiresAt != result->expiresAt) {
+        return 29;
+    }
+    auto expired = expected;
+    expired.identity.now = result->expiresAt;
+    const auto rejectedFraction = verify::validateRequest(millisecondInput, expired);
+    if (rejectedFraction ||
+        rejectedFraction.error() != verify::RequestFailure{siwe::Error::OutsideWindow}) {
+        return 30;
+    }
     const auto reordered = std::string{prefix} + "\nResources:\n- urn:verify:action:fixture_action"
                                                  "\n- urn:verify:provider:x:followers:gte:100"
                                                  "\n- urn:verify:provider:x:verified:eq:true"

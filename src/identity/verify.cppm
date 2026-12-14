@@ -199,8 +199,9 @@ using RequestFailure = std::variant<RequestError, siwe::Error>;
  * @note Requires a single final Resources section, one provider and action,
  * and exactly the expected bounded traits. Resource order is immaterial;
  * duplicates and unknown entries fail. The optional caller-owned statement
- * must match exactly; fractional timestamps are unsupported. String traits
- * use the restricted URI text profile. Original full bytes are owned
+ * must match exactly; SIWE accepts UTC seconds or exactly three fractional
+ * digits and projects to a conservative whole-second validity interval.
+ * String traits use the restricted URI text profile. Original full bytes are owned
  * by the returned passive message, which is NOT signature verification.
  * Caller must verify the complete original signature and consume replay
  * state before backend dispatch. No credentials, I/O or authorization.

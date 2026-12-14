@@ -32,7 +32,11 @@ struct Policy final {
     std::chrono::seconds maximumLifetime{};
 };
 
-/** @brief Owning passive projection, not authenticated identity or session. */
+/** @brief Owning passive projection, not authenticated identity or session.
+ * @note For millisecond wire timestamps, issuedAt is rounded up and expiresAt
+ * rounded down to whole seconds. This conservative interval never extends the
+ * original validity period. Original signed timestamps remain in text.
+ */
 struct Message final {
     core::Address account;
     core::UInt256 chainId;
@@ -59,9 +63,11 @@ enum class Error {
 
 /** @brief Validate a complete restricted ERC-4361 version-1 message.
  * @note Base 8453/84532, HTTPS explicit or implicit, exact independently
- * expected account/domain/URI/nonce, canonical UTC seconds,
- * required expiration and bounded lifetime. No statement, request ID, resources,
- * not-before, ports, queries, fragments or other extensions in this slice.
+ * expected account/domain/URI/nonce, UTC timestamps with seconds or exactly
+ * three fractional digits, required expiration and exact bounded lifetime.
+ * The whole-second effective interval must be nonempty and contain now.
+ * No statement, request ID, resources, not-before, ports, queries, fragments
+ * or other extensions in this slice.
  * Original signed bytes are preserved, never normalized. Address syntax
  * is checked by Core; checksum and signature verification remain separate.
  * Does not authenticate, consume a nonce, create a session or perform I/O.
@@ -73,8 +79,8 @@ enum class Error {
 /** @brief Exact independently expected optional fields, in addition to Policy.
  * @note Borrow all fields during each synchronous call. Empty statement and
  * resources mean absent; requestId/notBefore distinguish absence explicitly.
- * Not-before uses the existing canonical UTC seconds grammar. Resource URIs
- * use a bounded HTTPS DNS/simple-path profile and exact ordered matching.
+ * Not-before uses the same UTC timestamp grammar and exact wire ordering.
+ * Resource URIs use a bounded HTTPS DNS/simple-path profile and exact ordered matching.
  * This is not unrestricted ERC-4361 URI or date-time grammar.
  */
 struct ExtendedPolicy final {
