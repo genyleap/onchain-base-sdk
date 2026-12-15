@@ -2970,3 +2970,32 @@ recorded runtime table, no automatic repinning. Single finalized anchor
   constructor attestation or independent consensus proof. No production
   change, SDK dependency, hosted CI, fresh full SDK build, sanitizer,
   formatter or pinned knowledge contract run. E05 remains open.
+
+## 2026-12-15 — E05 historical Base fee composition
+
+Candidate base 335eb64. Test-only installed C++26 adapter uses existing
+BaseFees operatorFee and compose. Fixed read-only PublicNode historical
+block 0x4354a3c, hash
+0x80409ae406f67e1693fd0bc848d6424169a1dc0fac604e1faf4692c14b012dc3.
+The bounded first eight indices contain two deposits, two type-2 and
+four legacy transactions; only the two type-2 receipts are qualified.
+
+- Build: `cmake --build build/p11-full-consumer-ordinary --target onchain_defi_reference_probe --parallel 1` PASS 4/4. Session cb65f70e-5fe3-4fd6-b779-1d9d6f6ed98a initially exited 1 after both sampled receipts matched because the expected count was three rather than the actual bounded count of two.
+- Corrected fixed sample count, then `python3 tests/consumer/base_fee_reference.py --read-only build/p11-full-consumer-ordinary/onchain_defi_reference_probe` exit 0; synthetic 6/6, historical 2/2. Canonical anchor recheck PASS.
+
+| Index | Gas used | Effective price wei | L2 wei | L1 receipt wei | Operator wei | Total wei |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 | 2189205 | 25000000 | 54730125000000 | 12081878100 | 0 | 54742206878100 |
+| 3 | 102882 | 7000000 | 720174000000 | 1394088034 | 0 | 721568088034 |
+
+Receipt hashes: 0x3aa04b86bd13a516059925b85e4140da2cdfa4079dba503d4bd5732a7af66e99
+and 0x7aaa55b166f1eadce09cfebb68b546b31bc641601cde560e7d8d14257c0791bb.
+L1Block scalar=0 and constant=0; getOperatorFee returns zero.
+Independent integer composition and EIP-1559 effective-price check
+match SDK. Nonzero synthetic Isthmus/Jovian cases distinguish formulas;
+negative cases reject mismatched oracle fee, scalar width, multiplication
+and sum overflow. Live zero does not establish active formula. L1 fee
+is receipt-attested, not independently recomputed or a charge proof.
+No new dependency, production code, public writes or hosted CI.
+Lexical architecture and diff checks PASS. No full regression,
+formatter, sanitizer or pinned knowledge contract run. E05 remains open.

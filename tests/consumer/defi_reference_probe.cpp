@@ -169,6 +169,45 @@ auto integer64(std::string_view text) -> std::optional<std::uint64_t>
     return value;
 }
 
+// Read-only historical fee inputs; the caller independently correlates the
+// receipt and oracle, and explicitly selects the applicable formula.
+auto feeReview(int argc, char** argv) -> int
+{
+    if (argc != 9) {
+        return 2;
+    }
+    namespace fees = onchain::base::fees;
+    const std::string_view profile{argv[2]};
+    if (profile != "jovian" && profile != "isthmus") {
+        return 2;
+    }
+    const auto gas = integer64(argv[3]);
+    const auto scalar = integer64(argv[6]);
+    const auto constant = integer64(argv[7]);
+    const auto price = core::UInt256::fromDecimal(argv[4]);
+    const auto l1 = core::UInt256::fromDecimal(argv[5]);
+    const auto observedOperator = core::UInt256::fromDecimal(argv[8]);
+    if (!gas || !scalar || !constant || !price || !l1 || !observedOperator ||
+        *scalar > std::numeric_limits<std::uint32_t>::max()) {
+        return 2;
+    }
+    const auto formula = profile == "jovian" ? fees::OperatorFormula::Jovian
+                                            : fees::OperatorFormula::Isthmus;
+    const auto computed = fees::operatorFee(formula,
+        {*gas, static_cast<std::uint32_t>(*scalar), *constant});
+    if (!computed || *computed != *observedOperator) {
+        return 3;
+    }
+    const auto result = fees::compose({number(argv[3]), *price, *l1, *computed});
+    if (!result) {
+        return 4;
+    }
+    std::println("{} {} {} {}", result->l2ExecutionFee.toDecimal(),
+        result->l1DataFee.toDecimal(), result->operatorFee.toDecimal(),
+        result->totalFee.toDecimal());
+    return 0;
+}
+
 // Retrospective simulation evidence from a network-disabled reference execution.
 auto lendingReview(int argc, char** argv) -> int
 {
@@ -678,6 +717,9 @@ auto run(int argc, char** argv) -> int
     }
     if (mode == "effects") {
         return effects(argc, argv);
+    }
+    if (mode == "fee-review") {
+        return feeReview(argc, argv);
     }
     if (mode == "lending-review") {
         return lendingReview(argc, argv);

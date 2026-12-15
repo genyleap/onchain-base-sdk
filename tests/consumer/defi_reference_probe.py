@@ -45,7 +45,8 @@ MAX_REPLY = 1024 * 1024
 
 def public(method, params):
     require(method in {"eth_chainId", "eth_getBlockByNumber", "eth_getCode", "eth_call",
-                       "eth_getStorageAt"}, "Non-read-only public method")
+                       "eth_getStorageAt", "eth_getTransactionByBlockHashAndIndex",
+                       "eth_getTransactionReceipt"}, "Non-read-only public method")
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
                           "params": params}, separators=(",", ":")).encode()
     request = urllib.request.Request(ENDPOINT, data=payload,

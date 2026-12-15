@@ -1807,3 +1807,19 @@ are distinct from provider runtime reconciliation. Next: independent
 Base execution-fee evidence; current Aave execution and other trust,
 funding, trace, security and platform gates remain open.
 Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 historical Base execution-fee reconciliation
+
+Execution Level: HIGH. Base 335eb64. Installed C++26 fee adapter and
+explicit read-only reference runner reconcile two historical Base
+type-2 receipts, L2 effective price, L1 receipt fee, same-block
+operator state/oracle and checked total. Build PASS 4/4; synthetic
+cases PASS 6/6. First run expected three type-2 receipts but only two
+occur in the first eight indices of the fixed block; corrected the
+bounded expected count, final run exit 0, 2/2. Operator parameters
+are zero; L1 is receipt-attested, not independently recomputed.
+No production code, SDK dependency, hosted CI or public mutation.
+Next: independent L1 charge evidence and nonzero live operator profile
+if available; remaining source, funding, trace, deployed Aave/hook,
+security and platform gates remain open. Baseline 12/12, extensions
+0/5 accepted.

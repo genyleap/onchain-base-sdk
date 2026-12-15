@@ -303,6 +303,23 @@ and Aave linkage cases PASS 23/23. This completes the selected provider
 runtime record comparison, not independent local source recompilation,
 constructor semantics or the full E05 acceptance gate.
 
+### Historical Base fee reconciliation
+
+The opt-in base_fee_reference.py runner uses the existing installed
+C++26 consumer and two historical type-2 receipts from the first eight
+indices of fixed finalized Base block 0x4354a3c. It verifies transaction,
+receipt and block identity, canonical quantities, the EIP-1559
+effective gas price and same-block L1Block operator parameters and
+GasPriceOracle operator fee. Independent integer arithmetic agrees
+with SDK operatorFee and compose for both receipts. The selected
+Jovian formula is explicit, not inferred by the SDK. Both observed
+operator parameters are zero, so live evidence cannot distinguish
+the formulas; nonzero synthetic inputs distinguish them and negative
+cases reject mismatches and overflow. Synthetic 6/6 and historical
+2/2 PASS. L1 fee is the explicit receipt observation, not an
+independent FastLZ recomputation or proof of actual charged fees.
+No public writes. See VERIFICATION.md.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,
