@@ -5,6 +5,7 @@ module;
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -17,6 +18,7 @@ import onchain.encoding.abi;
 import onchain.encoding.abi.aggregate;
 import onchain.encoding.rlp;
 import onchain.evm.contract;
+import onchain.evm.events;
 
 namespace onchain::base::bridge {
 
@@ -268,6 +270,126 @@ auto aggregateCall(contract::Target target, const Selector& selector,
     return std::move(*call);
 }
 
+}
+
+auto decodeMessagePassed(const PortalRoute& route,
+    const evm::events::LogPosition& position, const core::Address& emitter,
+    bool removed, std::span<const core::Hash256> topics,
+    std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
+    -> std::expected<ObservedWithdrawal, Failure>
+{
+    if (!portalRouteValid(route)) {
+        return std::unexpected{Failure{Error::UnsupportedRoute}};
+    }
+    if (removed || emitter != route.passer.address ||
+        position.block.chainId != route.passer.chainId ||
+        position.block.hash == zeroHash || position.transactionHash == zeroHash ||
+        topics.size() != 4) {
+        return std::unexpected{Failure{Error::InvalidObservation}};
+    }
+    // Four ABI head words plus a dynamic length word and bounded data.
+    if (data.size() > maximumWithdrawalData + 5 * 32) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    constexpr std::string_view signature{
+        "MessagePassed(uint256,address,address,uint256,uint256,bytes,bytes32)"};
+    const auto eventHash = provider.digest(std::as_bytes(std::span{signature.data(), signature.size()}));
+    if (!eventHash) {
+        return std::unexpected{Failure{eventHash.error()}};
+    }
+    if (topics.front() != *eventHash) {
+        return std::unexpected{Failure{Error::InvalidObservation}};
+    }
+    const auto topicAddress = [](const core::Hash256& topic) -> std::expected<core::Address, Failure> {
+        const auto word = topic.bytes();
+        if (!std::ranges::all_of(std::span{word}.first<12>(),
+                [](std::uint8_t byte) { return byte == 0; })) {
+            return std::unexpected{Failure{Error::InvalidObservation}};
+        }
+        core::Address::Bytes address{};
+        std::ranges::copy(std::span{word}.last<20>(), address.begin());
+        return core::Address{address};
+    };
+    const auto sender = topicAddress(topics[2]);
+    const auto target = topicAddress(topics[3]);
+    if (!sender || !target) {
+        return std::unexpected{Failure{Error::InvalidObservation}};
+    }
+    constexpr std::array types{abi::Type::UInt256, abi::Type::UInt256,
+        abi::Type::DynamicBytes, abi::Type::Bytes32};
+    auto decoded = abi::decode(types, data);
+    if (!decoded) {
+        return std::unexpected{Failure{decoded.error()}};
+    }
+    auto payload = std::get<abi::Bytes>(std::move((*decoded)[2]));
+    if (payload.size() > maximumWithdrawalData) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    const core::Hash256 expected{std::get<abi::Word>((*decoded)[3])};
+    const Withdrawal fields{core::UInt256{topics[1].bytes()}, *sender, *target,
+        std::get<core::UInt256>((*decoded)[0]), std::get<core::UInt256>((*decoded)[1]), payload};
+    const auto computed = hashWithdrawal(fields, provider);
+    if (!computed) {
+        return std::unexpected{computed.error()};
+    }
+    if (expected == zeroHash || *computed != expected) {
+        return std::unexpected{Failure{Error::HashMismatch}};
+    }
+    return ObservedWithdrawal{route.passer, position, expected, fields.nonce,
+        fields.sender, fields.target, fields.value, fields.gasLimit, std::move(payload)};
+}
+
+auto reconcileWithdrawal(const PortalRoute& route,
+    const ObservedWithdrawal& withdrawal, const FlagObservation& sent,
+    const FlagObservation& finalized, const core::Address& expectedProofSubmitter,
+    const std::optional<ReadinessObservation>& readiness,
+    const crypto::KeccakProvider& provider) -> std::expected<WithdrawalStatus, Failure>
+{
+    if (!portalRouteValid(route)) {
+        return std::unexpected{Failure{Error::UnsupportedRoute}};
+    }
+    const auto matches = [](const contract::Target& actual, const contract::Target& expected) {
+        return actual.chainId == expected.chainId && actual.address == expected.address;
+    };
+    const auto validBlock = [](const evm::events::BlockPosition& block,
+        const contract::Target& target) {
+        return block.chainId == target.chainId && block.hash != zeroHash;
+    };
+    if (!matches(withdrawal.passer, route.passer) ||
+        !validBlock(withdrawal.position.block, route.passer) ||
+        withdrawal.position.transactionHash == zeroHash || withdrawal.hash == zeroHash ||
+        !matches(sent.contract, route.passer) || !validBlock(sent.block, route.passer) ||
+        !matches(finalized.contract, route.portal) || !validBlock(finalized.block, route.portal) ||
+        sent.withdrawalHash != withdrawal.hash || finalized.withdrawalHash != withdrawal.hash ||
+        sent.block.number < withdrawal.position.block.number ||
+        (sent.block.number == withdrawal.position.block.number &&
+            sent.block.hash != withdrawal.position.block.hash)) {
+        return std::unexpected{Failure{Error::ObservationMismatch}};
+    }
+    const Withdrawal fields{withdrawal.nonce, withdrawal.sender, withdrawal.target,
+        withdrawal.value, withdrawal.gasLimit, withdrawal.data};
+    const auto computed = hashWithdrawal(fields, provider);
+    if (!computed) {
+        return std::unexpected{computed.error()};
+    }
+    if (*computed != withdrawal.hash) {
+        return std::unexpected{Failure{Error::HashMismatch}};
+    }
+    // A retained canonical source log and an absent sent flag contradict
+    // one another; do not translate that contradiction to permission to retry.
+    if (!sent.value) {
+        return std::unexpected{Failure{Error::ObservationMismatch}};
+    }
+    if (readiness && (!matches(readiness->portal, route.portal) ||
+            readiness->block != finalized.block || readiness->withdrawalHash != withdrawal.hash ||
+            expectedProofSubmitter == zeroAddress || readiness->proofSubmitter != expectedProofSubmitter ||
+            finalized.value)) {
+        return std::unexpected{Failure{Error::ObservationMismatch}};
+    }
+    if (finalized.value) {
+        return WithdrawalStatus::FinalizedFlag;
+    }
+    return readiness ? WithdrawalStatus::ReadyAtObservation : WithdrawalStatus::Sent;
 }
 
 auto hashOutputRootV0(const OutputRootProof& proof, const crypto::KeccakProvider& provider)

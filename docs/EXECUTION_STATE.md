@@ -2054,3 +2054,23 @@ assurance requirements remain mandatory. E04 1/1 development accepted;
 extensions 1/5, baseline 12/12. No new dependency, Python or hosted CI.
 Next: E03 remaining lifecycle/proof interoperability, then E05;
 E01 deferred and E02 dependency unresolved. P10/P11 gates unchanged.
+
+2026-12-15 — E03 native withdrawal event and recovery correlation.
+Base 09ea9dc. BaseBridge owns decoded MessagePassed event fields, verifies
+canonical ABI/topic/emitter/chain/log identity and recomputes the hash;
+reuses existing Events block/log types. Passive restart reconciliation
+checks retained source, sent/finalized flags and optional same-L1-block
+readiness/submitter, rejecting contradictions, mismatched observations and
+modified payload. No automatic retry/dispatch, proof construction or claim
+of target execution. Canonical ancestry, deployment and response correlation
+remain caller-attested. Foundry offline topic oracle matched; real Keccak
+with synthetic event/observation fixtures. Root Bridge CTest 5/5 PASS;
+install and installed Bridge Keccak consumer 1/1 PASS. Session
+6f0036ae-8aca-4986-98d4-f26a40e5eeee exit 0 (24.464s), Clang 23.1.6
+Linux Release. Public read-only finalized-block log probes returned no
+matching withdrawal events in sampled Sepolia/mainnet ranges; no real
+membership proof or isolated portal execution claimed. No new external
+dependency, script or hosted CI. E03 remains open for independent proof
+interoperability, full isolated lifecycle and deployment qualification.
+E04 accepted unchanged; baseline 12/12, extensions 1/5. E01 deferred,
+E02 blocked, E05 independent. Pinned engineering authority retained.

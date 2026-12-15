@@ -283,7 +283,7 @@ caller observations. BaseBridge privately reuses Rlp for bounded, read-only
 account and storage trie membership verification against independently
 authenticated output roots and message passer code hashes. Deployment,
 proxy implementation, dispute-game and canonicality authority remain external.
-The existing passive Portal2 call preparation does not imply proof verification.
+The existing passive Portal2 call preparation does not imply proof verification. BaseBridge also reuses Events log/block identities to decode owned MessagePassed observations, recompute withdrawal hashes and correlate restart status reads on the two chains. Readiness and finalized flags are observational, not dispatch authorization or successful recipient execution.
 
 
 E04 BaseDenim imports Core, Events, EventsRpc and RpcCodec under the

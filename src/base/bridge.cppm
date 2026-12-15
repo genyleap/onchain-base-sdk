@@ -3,6 +3,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <variant>
 #include <vector>
@@ -13,6 +14,7 @@ import onchain.core;
 import onchain.crypto;
 import onchain.encoding.abi;
 import onchain.evm.contract;
+import onchain.evm.events;
 
 export namespace onchain::base::bridge {
 
@@ -25,7 +27,9 @@ enum class Error {
     UnsupportedOutputVersion,
     EmptyProof,
     InvalidProof,
-    ProofMismatch
+    ProofMismatch,
+    InvalidObservation,
+    ObservationMismatch
 };
 
 using Failure = std::variant<Error, evm::contract::Error, encoding::abi::Error, crypto::Error>;
@@ -101,6 +105,70 @@ struct PortalRoute final {
     evm::contract::Target passer;
     evm::contract::Target portal;
 };
+
+/** @brief Owning, hash-correlated withdrawal event observation.
+ * @note The source log and route must be authenticated by the caller.
+ * Does not establish canonical inclusion, finality or execution.
+ */
+struct ObservedWithdrawal final {
+    evm::contract::Target passer;
+    evm::events::LogPosition position;
+    core::Hash256 hash;
+    core::UInt256 nonce;
+    core::Address sender;
+    core::Address target;
+    core::UInt256 value;
+    core::UInt256 gasLimit;
+    std::vector<std::uint8_t> data;
+};
+
+/** @brief Decode a nonremoved MessagePassed log and recompute its withdrawal hash.
+ * @note Caller authenticates log inclusion, deployment and block. Strict ABI,
+ * exact emitter/chain/topic matching and bounded payload; no network activity.
+ */
+[[nodiscard]] auto decodeMessagePassed(const PortalRoute& route,
+    const evm::events::LogPosition& position, const core::Address& emitter,
+    bool removed, std::span<const core::Hash256> topics,
+    std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
+    -> std::expected<ObservedWithdrawal, Failure>;
+
+/** @brief Correlated flag result for one explicit block and withdrawal identity.
+ * @note Construct only from the corresponding successful read; failure is not false.
+ */
+struct FlagObservation final {
+    evm::contract::Target contract;
+    evm::events::BlockPosition block;
+    core::Hash256 withdrawalHash;
+    bool value;
+};
+
+/** @brief Successful, caller-correlated Portal2 readiness check at an explicit L1 block.
+ * @note Absence means readiness unknown. Never infer not-ready from an arbitrary revert.
+ */
+struct ReadinessObservation final {
+    evm::contract::Target portal;
+    evm::events::BlockPosition block;
+    core::Hash256 withdrawalHash;
+    core::Address proofSubmitter;
+};
+
+enum class WithdrawalStatus {
+    Sent,
+    ReadyAtObservation,
+    FinalizedFlag
+};
+
+/** @brief Reconcile restart observations with a retained source event.
+ * @note Require independently authenticated canonical ancestry between source log
+ * and L2 observation; compare heights and same-height hashes locally. L1 reads
+ * must share an exact block when readiness is provided. A finalized flag does
+ * not imply successful target execution. No dispatch, retry or authorization.
+ */
+[[nodiscard]] auto reconcileWithdrawal(const PortalRoute& route,
+    const ObservedWithdrawal& withdrawal, const FlagObservation& sent,
+    const FlagObservation& finalized, const core::Address& expectedProofSubmitter,
+    const std::optional<ReadinessObservation>& readiness,
+    const crypto::KeccakProvider& provider) -> std::expected<WithdrawalStatus, Failure>;
 
 /** @brief OP output-root proof version zero; no proof of canonical state implied. */
 struct OutputRootProof final {

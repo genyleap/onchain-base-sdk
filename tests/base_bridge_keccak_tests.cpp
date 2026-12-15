@@ -8,6 +8,7 @@
 import onchain.core;
 import onchain.crypto.keccak;
 import onchain.base.bridge;
+import onchain.evm.events;
 
 namespace {
 
@@ -186,6 +187,83 @@ auto main() -> int
         bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment,
             codeHash, linkedAccountProof, incompleteProof, provider)) {
         return 8;
+    }
+
+    // Reference topic independently derived by Foundry cast keccak.
+    const auto topic = core::Hash256::fromHex(
+        "0x02a52367d10742d8032712c1bb8e0144ff1ec5ffda1ed7d70bb05a2744955054").value();
+    const auto addressWord = [](const core::Address& value) {
+        core::Hash256::Bytes bytes{};
+        std::ranges::copy(value.bytes(), bytes.begin() + 12);
+        return core::Hash256{bytes};
+    };
+    const std::array topics{topic, core::Hash256{fields.nonce.bytes()},
+        addressWord(fields.sender), addressWord(fields.target)};
+    std::vector<std::uint8_t> eventData(192);
+    eventData[31] = 9;
+    eventData[61] = 1;
+    eventData[62] = 0x86;
+    eventData[63] = 0xa0;
+    eventData[95] = 128;
+    std::ranges::copy(actual->bytes(), eventData.begin() + 96);
+    eventData[159] = 3;
+    std::ranges::copy(data, eventData.begin() + 160);
+    const onchain::evm::events::LogPosition position{
+        {route.passer.chainId, 10, marker(10)}, marker(11), 0};
+    const auto observed = bridge::decodeMessagePassed(route, position, route.passer.address,
+        false, topics, eventData, provider);
+    if (!observed || observed->hash != *actual || observed->position != position ||
+        observed->nonce != fields.nonce || observed->sender != fields.sender ||
+        observed->target != fields.target || observed->value != fields.value ||
+        observed->gasLimit != fields.gasLimit || !std::ranges::equal(observed->data, data)) {
+        return 9;
+    }
+    auto badTopics = topics;
+    badTopics[2] = marker(2); // Nonzero high address padding.
+    auto badData = eventData;
+    badData[96] ^= 1U;
+    if (bridge::decodeMessagePassed(route, position, route.passer.address,
+            true, topics, eventData, provider) ||
+        bridge::decodeMessagePassed(route, position, address(9),
+            false, topics, eventData, provider) ||
+        bridge::decodeMessagePassed(route, position, route.passer.address,
+            false, badTopics, eventData, provider) ||
+        bridge::decodeMessagePassed(route, position, route.passer.address,
+            false, topics, badData, provider)) {
+        return 10;
+    }
+    const bridge::FlagObservation sent{route.passer, position.block, *actual, true};
+    bridge::FlagObservation finalized{route.portal,
+        {route.portal.chainId, 12, marker(12)}, *actual, false};
+    const auto submitter = address(8);
+    const bridge::ReadinessObservation ready{route.portal, finalized.block, *actual, submitter};
+    if (bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, {}, provider)
+            != bridge::WithdrawalStatus::Sent ||
+        bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, ready, provider)
+            != bridge::WithdrawalStatus::ReadyAtObservation) {
+        return 11;
+    }
+    finalized.value = true;
+    if (bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, {}, provider)
+            != bridge::WithdrawalStatus::FinalizedFlag ||
+        bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, ready, provider)) {
+        return 12;
+    }
+    finalized.value = false;
+    auto wrongBlock = sent;
+    wrongBlock.block.hash = marker(9);
+    auto falseSent = sent;
+    falseSent.value = false;
+    auto wrongReadiness = ready;
+    wrongReadiness.block.hash = marker(8);
+    auto changedEvent = *observed;
+    changedEvent.data.front() ^= 1U;
+    if (bridge::reconcileWithdrawal(route, *observed, wrongBlock, finalized, submitter, {}, provider) ||
+        bridge::reconcileWithdrawal(route, *observed, falseSent, finalized, submitter, {}, provider) ||
+        bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, wrongReadiness, provider) ||
+        bridge::reconcileWithdrawal(route, *observed, sent, finalized, address(9), ready, provider) ||
+        bridge::reconcileWithdrawal(route, changedEvent, sent, finalized, submitter, {}, provider)) {
+        return 13;
     }
     return 0;
 }
