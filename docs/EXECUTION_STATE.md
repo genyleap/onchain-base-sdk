@@ -1853,3 +1853,16 @@ required for test-only Python change. Next: remaining isolated nested
 call/economic trace qualification and independent trust gates; full
 opcode/state diff and independent execution engine not established.
 Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 static V4 nested call-trace reconciliation
+
+Execution Level: HIGH. Base 6acc2d0. Test-only V2-scope change.
+Recovered session 310d3238-f5ae-4d3d-abc9-e31447060543 exit 0,
+53.197s, after transient remote-tool rate limit. Five isolated static
+hook swap/liquidity operations PASS, 71 call frames total; eleven
+synthetic comparator cases PASS. Existing economic and obligation
+checks preserved. No duplicate run, production change, new dependency,
+public trace/write or hosted CI. Same-engine bounded trace only.
+Next: remaining independent economic trace and deployment/source,
+trust, security and platform gates; full E05 not accepted.
+Baseline 12/12, extensions 0/5 accepted.

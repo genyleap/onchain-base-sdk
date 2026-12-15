@@ -343,6 +343,21 @@ network-disabled reference EVM, not an independent execution engine.
 No public tracing service, arbitrary trace analyzer, full opcode/state
 diff proof or deployed execution qualification is implied.
 
+### Isolated static V4 nested call-trace reconciliation
+
+The existing static hook lifecycle checks five reviewed swap/liquidity
+operations with local callTracer observations. The bounded fixture
+profile validates root identity and receipt gas, allowed destinations,
+CALL/STATICCALL types, parent identities, zero native value, successful
+frames and exactly one manager-originated leaf callback with expected
+selector and return data. All five operations PASS (71 total frames)
+and eleven synthetic cases PASS, session
+310d3238-f5ae-4d3d-abc9-e31447060543 exit 0. Existing swap balance and
+callback counters, plus liquidity NFT, gross effects and local fee
+checks remain in force. This is same-engine trace evidence restricted
+to synthetic static ERC20 hooks, not complete calldata semantics,
+independent opcode/state proof or arbitrary deployed hook qualification.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,

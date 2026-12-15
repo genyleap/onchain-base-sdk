@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Opt-in V4 static-fee swap/liquidity hook reference execution, isolated only."""
+import copy
 import hashlib
 import json
 import sys
@@ -13,6 +14,85 @@ from v4_native_reference_lifecycle import runtimes
 
 SWAP_HOOK = "0x0000000000000000000000000000000000000080"
 LIQUIDITY_HOOK = "0x0000000000000000000000000000000000000a00"
+
+
+def check_hook_trace(trace, transaction, receipt, allowed, hook, callback):
+    """Strict, bounded trace profile for the existing synthetic static hook."""
+    require(trace["type"] == "CALL" and
+            trace["from"].lower() == transaction["from"].lower() and
+            trace["to"].lower() == transaction["to"].lower() and
+            trace["input"] == transaction["input"] and
+            int(trace["gasUsed"], 16) == int(receipt["gasUsed"], 16) and
+            int(transaction["value"], 16) == 0 and receipt["status"] == "0x1",
+            "Hook trace root identity mismatch")
+    stack = [(trace, None, 0)]
+    frames = callbacks = 0
+    while stack:
+        frame, parent, depth = stack.pop()
+        frames += 1
+        require(frames <= 128 and depth <= 16, "Hook trace outside fixture bounds")
+        destination = frame["to"].lower()
+        kind = frame["type"]
+        require(destination in allowed and kind in ("CALL", "STATICCALL") and
+                not frame.get("error") and not frame.get("revertReason") and
+                int(frame.get("value", "0x0"), 16) == 0 and
+                0 <= int(frame["gasUsed"], 16) <= int(frame["gas"], 16),
+                "Unexpected hook trace frame")
+        if parent is not None:
+            require(frame["from"].lower() == parent["to"].lower(),
+                    "Hook trace parent identity mismatch")
+        children = frame.get("calls", [])
+        require(isinstance(children, list) and len(children) <= 128,
+                "Hook trace child shape")
+        if destination == hook:
+            require(parent is not None and parent["to"].lower() == V4_MANAGER and
+                    kind == "CALL" and frame["input"][:10] == callback and not children,
+                    "Unexpected synthetic hook callback")
+            output = raw(frame.get("output", "0x"))
+            expected = raw(callback) + bytes(28)
+            if callback == data("beforeSwap(address,(address,address,uint24,int24,address),(bool,int256,uint160),bytes)"):
+                expected += bytes(64)
+            require(output == expected, "Hook callback return mismatch")
+            callbacks += 1
+        stack.extend((child, frame, depth + 1) for child in reversed(children))
+    require(callbacks == 1, "Expected exactly one synthetic hook callback")
+    return frames
+
+
+def trace_self_test():
+    owner = "0x" + "11" * 20
+    callback = data("beforeAddLiquidity(address,(address,address,uint24,int24,address),(int24,int24,int256,bytes32),bytes)")
+    tx = {"from": owner, "to": V4_MANAGER, "input": "0x12345678", "value": "0x0"}
+    receipt = {"gasUsed": "0x100", "status": "0x1"}
+    child = {"from": V4_MANAGER, "to": LIQUIDITY_HOOK, "input": callback,
+             "type": "CALL", "gas": "0x80", "gasUsed": "0x40", "value": "0x0",
+             "output": hexdata(raw(callback) + bytes(28))}
+    trace = {**tx, "type": "CALL", "gas": "0x200", "gasUsed": "0x100", "calls": [child]}
+    allowed = {V4_MANAGER, LIQUIDITY_HOOK}
+    require(check_hook_trace(trace, tx, receipt, allowed, LIQUIDITY_HOOK, callback) == 2,
+            "Synthetic trace mismatch")
+    for field, value in (
+        ("to", owner), ("from", owner), ("type", "DELEGATECALL"),
+        ("value", "0x1"), ("gasUsed", "0x81"), ("error", "reverted"),
+        ("input", "0x"), ("output", "0x"),
+    ):
+        changed = copy.deepcopy(trace)
+        changed["calls"][0][field] = value
+        try:
+            check_hook_trace(changed, tx, receipt, allowed, LIQUIDITY_HOOK, callback)
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError(f"Unexpected trace acceptance: {field}")
+    for children in ([], [child, child]):
+        try:
+            check_hook_trace({**trace, "calls": children}, tx, receipt, allowed,
+                             LIQUIDITY_HOOK, callback)
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError("Unexpected callback count accepted")
+    print("Static hook trace synthetic cases PASS 11/11", flush=True)
 
 
 def dynamic(payload):
@@ -134,8 +214,31 @@ def lifecycle(executable, observed):
                        address, pool_id, hook_hash, before["hash"],
                        int(before["number"], 16), int(before["timestamp"], 16),
                        slot, hexdata(key), position, units, token_id)
+            def verify_trace(receipt):
+                actual = rpc(name, "eth_getTransactionByHash", [receipt["transactionHash"]])
+                require(actual["hash"] == receipt["transactionHash"] and
+                        actual["blockHash"] == receipt["blockHash"] and
+                        actual["from"].lower() == owner.lower() and
+                        actual["to"].lower() == destination.lower() and actual["input"] == wire,
+                        "Trace transaction correlation mismatch")
+                signature = (
+                    "beforeSwap(address,(address,address,uint24,int24,address),(bool,int256,uint160),bytes)"
+                    if mode == "hook-swap" else
+                    ("beforeAddLiquidity" if mode in ("hook-mint", "hook-increase") else
+                     "beforeRemoveLiquidity") +
+                    "(address,(address,address,uint24,int24,address),(int24,int24,int256,bytes32),bytes)"
+                )
+                trace = rpc(name, "debug_traceTransaction",
+                            [receipt["transactionHash"], {"tracer": "callTracer"}])
+                allowed = {destination.lower(), V4_MANAGER, PERMIT2, address,
+                           token0.lower(), token1.lower()}
+                frames = check_hook_trace(trace, actual, receipt, allowed, address, data(signature))
+                print(mode, "bounded nested trace PASS", frames, "frames", flush=True)
+
             if mode == "hook-swap":
-                return send(destination, wire, mode)
+                receipt = send(destination, wire, mode)
+                verify_trace(receipt)
+                return receipt
 
             mint = mode == "hook-mint"
             expected_liquidity = {"hook-mint": 100000, "hook-increase": 110000,
@@ -179,6 +282,7 @@ def lifecycle(executable, observed):
                     price == min(max_fee, int(mined["baseFeePerGas"], 16) + priority) and
                     native_before - int(rpc(name, "eth_getBalance", [owner, "latest"]), 16) ==
                     gas * price, "Native fee mismatch")
+            verify_trace(receipt)
             new_state = nft_state()
             new_liquidity = liquidity(token_id)
             require(new_state == (owner.lower(), ZERO) and
@@ -254,4 +358,5 @@ def lifecycle(executable, observed):
 if __name__ == "__main__":
     require(len(sys.argv) == 3 and sys.argv[1] == "--isolated",
             "Explicit opt-in required: --isolated executable")
+    trace_self_test()
     lifecycle(sys.argv[2], runtimes())

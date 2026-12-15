@@ -3059,3 +3059,32 @@ No public trace or write, new dependency or hosted CI. Same reference
 EVM provides trace and state; no independent engine, full opcode/state
 diff, full regression, formatter, sanitizer or final release gate.
 Lexical architecture and diff checks PASS. E05 remains open.
+
+## 2026-12-15 — E05 isolated static V4 nested call traces
+
+Candidate base 6acc2d0. V2-scope test-only Python change; existing
+installed C++26 adapter reused, no production configure/build required.
+Command: `python3 tests/consumer/v4_hook_reference_lifecycle.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe`.
+Session 310d3238-f5ae-4d3d-abc9-e31447060543 exit 0, 53.197s, terminal
+status recovered after remote-tool rate limit; no repeated run.
+Read-only pinned runtime anchor 0x43559ed,
+0xb1a06d71f4737e54f4d405fda0c2b2dceacce496b7ad836985d0efe1d5c5d3c1.
+
+| Operation | Trace frames | Gas used |
+|---|---:|---:|
+| Swap | 15 | 174094 |
+| Mint | 19 | 427961 |
+| Increase | 19 | 181964 |
+| Decrease | 11 | 164042 |
+| Collect | 7 | 89005 |
+
+Five local executions PASS; 71 frames. Eleven distinct synthetic cases
+(one positive, ten negative) PASS. Root identity, receipt gas, bounded
+frame count/depth, parent identity, allowed destinations, call type,
+zero value, success, exactly one manager-originated leaf callback and
+expected selector/return data checked. Existing economic/obligation
+checks remain. Same EVM supplies state and traces; no independent
+engine, full nested calldata semantics, opcode/state diff, deployed
+hook qualification or full release gate. No new production code,
+dependency, public trace/write, hosted CI, fresh full regression,
+formatter, sanitizer or pinned knowledge contract run. E05 remains open.
