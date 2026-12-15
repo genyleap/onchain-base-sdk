@@ -1838,3 +1838,18 @@ no general FastLZ equivalence or independent consensus/charge proof.
 Next: remaining independent trace, deployment/source and trust gates;
 nonzero operator evidence if an authorized bounded sample exists.
 Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 isolated authority call-trace reconciliation
+
+Execution Level: HIGH. Base 113d8c4. Test-only V2-scope increment.
+Existing network-disabled authority runner verifies exact callTracer
+root identity, zero value, gas, output, success and no nested calls
+for nine direct ERC20/ERC721/Permit2 operations. Existing obligation,
+state, event and economic checks remain. Ten distinct synthetic trace
+cases PASS; combined isolated sessions 3/3 and 6/6 PASS, process
+adb28074-bf64-48b0-a42c-cbaf7acfa58e exit 0. No public trace, production
+change, new dependency, hosted CI or public mutation. No new build
+required for test-only Python change. Next: remaining isolated nested
+call/economic trace qualification and independent trust gates; full
+opcode/state diff and independent execution engine not established.
+Baseline 12/12, extensions 0/5 accepted.

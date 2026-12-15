@@ -326,6 +326,23 @@ recomputation for the two selected samples, not a general compression
 equivalence proof, independent L1 origin proof or proof of actual
 charged fees. No public writes. See VERIFICATION.md.
 
+### Isolated authority call-trace reconciliation
+
+The existing authority lifecycle now compares the local callTracer
+root against the correlated type-2 transaction and receipt for six
+ERC20/Permit2 and three ERC721 authority operations. The restricted
+direct-call profile requires exact sender, destination, calldata,
+zero value, matching gasUsed, expected return data, successful
+execution and no nested calls. The existing state, event, balance,
+fee and SDK obligation checks remain in force. Ten synthetic trace
+cases (one positive, nine negative) and nine isolated executions
+PASS in session adb28074-bf64-48b0-a42c-cbaf7acfa58e, exit 0.
+The synthetic blanket grant remains a rejected SDK review, not
+permission to grant authority. Trace observations come from the same
+network-disabled reference EVM, not an independent execution engine.
+No public tracing service, arbitrary trace analyzer, full opcode/state
+diff proof or deployed execution qualification is implied.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,

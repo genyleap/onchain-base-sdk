@@ -3028,3 +3028,34 @@ level-2 implementation, independent L1 origin/consensus or fee charge
 proof; zero operator state does not establish active formula. No public
 writes, SDK dependency, hosted CI, full regression, formatter, sanitizer
 or pinned knowledge contract run. Lexical architecture and diff PASS.
+
+## 2026-12-15 — E05 isolated authority call-trace reconciliation
+
+Candidate base 113d8c4. V2-scope test-only Python change; reused the
+installed C++26 adapter, no production build or configure required.
+Pinned authority 398d3177aafac7f08b4c85abbade1c545010a88b; routed
+AGENTS, execution profiles, foundations, verification/delivery,
+agent governance, testing/verification, execution discipline and
+roadmap/status guidance consulted. No full policy audit claimed.
+
+Commands (combined session adb28074-bf64-48b0-a42c-cbaf7acfa58e,
+exit 0, 40.554s):
+
+- `python3 tests/consumer/authority_reference_lifecycle.py --operator-only build/p11-full-consumer-ordinary/onchain_defi_reference_probe`: 3/3 PASS.
+- `python3 tests/consumer/authority_reference_lifecycle.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe`: 6/6 PASS.
+- Ten distinct synthetic trace comparator cases (one positive and nine
+  negative) PASS in each invocation, not double counted.
+
+Trace gasUsed values for NFT grant/revoke/inactive revoke: 46149,
+24237, 26237. ERC20 approve/revoke: 46306, 24394. Permit2 approve,
+sequential nonce, revoke, unordered nonce: 47566, 30516, 30396, 45577.
+Trace root matches correlated receipt/transaction; exact return data,
+zero value, success and absence of nested calls checked. Existing
+state/event/balance/fee/SDK obligations PASS. Blanket grant remains
+negative SDK review. Read-only runtime identity anchor for isolated
+Permit2 reference: 0x435527c,
+0x2168c7a0a02d9b0c927ab6c2975d9341701b7d055fc6e86aafa202c234fcbe2d.
+No public trace or write, new dependency or hosted CI. Same reference
+EVM provides trace and state; no independent engine, full opcode/state
+diff, full regression, formatter, sanitizer or final release gate.
+Lexical architecture and diff checks PASS. E05 remains open.

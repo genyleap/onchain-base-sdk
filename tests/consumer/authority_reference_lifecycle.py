@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Opt-in finite authority review on a network-disabled synthetic EVM."""
+import copy
 import hashlib
 import json
 import sys
@@ -7,6 +8,45 @@ import sys
 from defi_reference_probe import ROOT, PERMIT2, addr, data, hexdata, keccak256, raw, sdk, word, words
 from isolated_evm import require, rpc, with_node
 from v4_native_reference_lifecycle import runtimes
+
+
+def check_authority_trace(trace, transaction, receipt, expected_output):
+    # Restricted direct-owner fixture profile, not a generic trace analyzer.
+    require(isinstance(trace, dict) and trace.get("type") == "CALL",
+            "Unexpected trace root")
+    require(trace["from"].lower() == transaction["from"].lower() and
+            trace["to"].lower() == transaction["to"].lower() and
+            trace["input"] == transaction["input"],
+            "Trace call identity mismatch")
+    require(int(trace["value"], 16) == int(transaction["value"], 16) == 0 and
+            int(trace["gasUsed"], 16) == int(receipt["gasUsed"], 16),
+            "Trace value or gas mismatch")
+    require(receipt["status"] == "0x1" and not trace.get("error") and
+            not trace.get("revertReason") and trace.get("output", "0x") == expected_output,
+            "Trace outcome mismatch")
+    require(trace.get("calls", []) == [], "Unexpected nested authority call")
+
+
+def trace_self_test():
+    tx = {"from": "0x" + "11" * 20, "to": "0x" + "22" * 20,
+          "input": "0x01020304", "value": "0x0"}
+    receipt = {"gasUsed": "0x6000", "status": "0x1"}
+    trace = {**tx, "type": "CALL", "gasUsed": "0x6000", "output": "0x"}
+    check_authority_trace(trace, tx, receipt, "0x")
+    for field, value in (
+        ("type", "DELEGATECALL"), ("from", tx["to"]), ("to", tx["from"]),
+        ("input", "0x"), ("value", "0x1"), ("gasUsed", "0x6001"),
+        ("error", "execution reverted"), ("output", "0x01"),
+        ("calls", [copy.deepcopy(trace)]),
+    ):
+        changed = {**trace, field: value}
+        try:
+            check_authority_trace(changed, tx, receipt, "0x")
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError(f"Unexpected trace acceptance: {field}")
+    print("Authority trace synthetic cases PASS 10/10", flush=True)
 
 
 def lifecycle(executable, code=None):
@@ -112,6 +152,12 @@ def lifecycle(executable, code=None):
             require(0 < gas <= gas_limit and
                     price == min(max_fee, int(mined["baseFeePerGas"], 16) + priority) and
                     native_before - native_balance() == gas * price, "Native fee mismatch")
+            # Trace only the transaction just created inside the existing
+            # network-disabled fixture; never query a public tracing service.
+            trace = rpc(name, "debug_traceTransaction",
+                        [receipt["transactionHash"], {"tracer": "callTracer"}])
+            check_authority_trace(trace, actual, receipt,
+                                  hexdata(word(1)) if kind == "erc20" else "0x")
             after = state()
             desired = expected(mined) if callable(expected) else expected
             require(after[kind] == desired and
@@ -136,7 +182,7 @@ def lifecycle(executable, code=None):
                                else f"{gas * price} {gas_limit * max_fee}")
             require(result == expected_result, "SDK authority/fee result mismatch")
             require(header()["hash"] == mined["hash"], "Post-execution anchor changed")
-            print(label, "gas", gas, "obligation PASS", result, flush=True)
+            print(label, "gas", gas, "trace/obligation PASS", result, flush=True)
 
         require(all(value == (0, 0, 0) for value in state().values()), "Nonempty authority")
         if operator_only:
@@ -181,4 +227,5 @@ def lifecycle(executable, code=None):
 if __name__ == "__main__":
     require(len(sys.argv) == 3 and sys.argv[1] in ("--isolated", "--operator-only"),
             "Explicit opt-in required: --isolated or --operator-only executable")
+    trace_self_test()
     lifecycle(sys.argv[2], runtimes()[PERMIT2] if sys.argv[1] == "--isolated" else None)
