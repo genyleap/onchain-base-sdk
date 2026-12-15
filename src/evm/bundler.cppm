@@ -2,6 +2,7 @@ module;
 
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <memory>
 #include <span>
 #include <optional>
@@ -369,6 +370,57 @@ public:
     [[nodiscard]] virtual auto verify(const ApprovedOperation& approved,
         std::span<const std::uint8_t> signature) const
         -> std::expected<void, SignatureProviderError> = 0;
+};
+
+/**
+ * @brief Independently authenticated direct-owner account observation.
+ * @note Caller must establish the deployed account's raw-digest ECDSA policy,
+ * owner and EntryPoint at this exact block. No code or storage proof is implied.
+ */
+struct DirectOwnerObservation final {
+    /** @brief Chain, EntryPoint and supported raw-digest version. */
+    Domain domain;
+    /** @brief Block at which account implementation and owner were authenticated. */
+    BlockObservation block;
+    /** @brief Deployed smart account address. */
+    core::Address account;
+    /** @brief Independently authenticated ECDSA owner address. */
+    core::Address owner;
+};
+
+/**
+ * @brief Verify the explicit deployed, direct-owner raw-digest ECDSA profile.
+ * @note Restricted to v0.8/v0.9, no factory initialization, delegation,
+ * aggregation, contract-owner signature or personal-message prefix.
+ * Providers are borrowed and must outlive this verifier; concurrency and
+ * provider exceptions follow their contracts. No I/O, signing or state proof.
+ */
+class DirectOwnerVerifier final : public AccountVerifier {
+public:
+    /**
+     * @brief Retain the caller-authenticated observation and provider references.
+     * @param observation Owner and deployed account policy at the approved block.
+     * @param recovery Trusted secp256k1 recovery provider.
+     * @param keccak Trusted Ethereum Keccak provider.
+     */
+    DirectOwnerVerifier(DirectOwnerObservation observation,
+        std::reference_wrapper<const crypto::RecoveryProvider> recovery,
+        std::reference_wrapper<const crypto::KeccakProvider> keccak) noexcept;
+
+    /**
+     * @brief Match account, domain and block, then verify a canonical 65-byte signature.
+     * @note Accept only r||s||v with v=27/28 and canonical low-S scalars.
+     * Return Rejected for mismatched identity or signature, Unavailable or Failed
+     * for provider failure. May allocate when inspecting the owned operation snapshot.
+     */
+    [[nodiscard]] auto verify(const ApprovedOperation& approved,
+        std::span<const std::uint8_t> signature) const
+        -> std::expected<void, SignatureProviderError> override;
+
+private:
+    DirectOwnerObservation m_observation;
+    std::reference_wrapper<const crypto::RecoveryProvider> m_recovery;
+    std::reference_wrapper<const crypto::KeccakProvider> m_keccak;
 };
 
 using SigningFailure = std::variant<Error, SignatureProviderError>;

@@ -1937,3 +1937,14 @@ open. E01 acceptance still requires actual reference simulation/execution,
 account-specific verification, durable recovery and isolated lifecycle.
 Next: implement account-specific verifier in the existing native modules.
 Baseline 12/12; extensions 0/5.
+
+2026-12-15 — E01 DirectOwnerVerifier native product increment.
+Base 2a15731. Restricted deployed v0.8/v0.9 raw-digest owner ECDSA
+profile with same-block owner/domain binding, canonical signature and
+provider error handling. V3 gate: root build, CTest 7/7, install,
+consumer reconfigure/build and installed CTest 7/7 PASS; session
+cc5444e6-738a-4864-9904-614568d92156 exit 0 (32.132s), recovered after
+rate limit. Provider doubles only; deployed policy and real signature
+integration remain unqualified. No new tooling/dependency/hosted CI.
+Next: durable recovery and actual reference lifecycle. Baseline 12/12,
+extensions 0/5. Existing Doxygen/release gates remain open.

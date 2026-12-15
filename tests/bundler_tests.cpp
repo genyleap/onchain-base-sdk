@@ -4,6 +4,7 @@
 #include <span>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -507,6 +508,28 @@ public:
     }
 };
 
+class TestOwnerRecovery final : public onchain::crypto::RecoveryProvider {
+public:
+    mutable int calls{};
+    std::optional<onchain::crypto::Error> error;
+
+    auto recover(const core::Hash256& digest, const onchain::crypto::Signature& signature) const
+        -> std::expected<onchain::crypto::PublicKey, onchain::crypto::Error> override
+    {
+        ++calls;
+        if (error) {
+            return std::unexpected{*error};
+        }
+        if (digest != hash(0x5a) || signature.parity() != 0) {
+            return std::unexpected{onchain::crypto::Error::InvalidSignature};
+        }
+        onchain::crypto::PublicKey::Bytes key{};
+        key.front() = 4;
+        key.back() = 1;
+        return onchain::crypto::PublicKey::fromUncompressed(key);
+    }
+};
+
 auto authorization() -> int
 {
     const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V09};
@@ -605,6 +628,71 @@ auto authorization() -> int
     const auto observed = bundler::decodeLookup(plan, {pending});
     if (!observed || !*observed || (**observed).inclusion) {
         return 54;
+    }
+
+    TestOwnerRecovery recovery;
+    const bundler::DirectOwnerObservation owner{domain, block, address(3), address(0x5a)};
+    const bundler::DirectOwnerVerifier direct{owner, std::cref(recovery), std::cref(provider)};
+    std::array<std::uint8_t, 65> signature{};
+    signature[31] = 1;
+    signature[63] = 1;
+    signature[64] = 27;
+    if (!direct.verify(*approved, signature) || recovery.calls != 1) {
+        return 60;
+    }
+    auto wrongOwner = owner;
+    wrongOwner.owner = address(8);
+    const bundler::DirectOwnerVerifier other{wrongOwner, std::cref(recovery), std::cref(provider)};
+    const auto mismatch = other.verify(*approved, signature);
+    if (mismatch || mismatch.error() != bundler::SignatureProviderError::Rejected) {
+        return 61;
+    }
+    for (auto changedOwner : {bundler::DirectOwnerObservation{domain, later, owner.account, owner.owner},
+            bundler::DirectOwnerObservation{domain, block, address(8), owner.owner},
+            bundler::DirectOwnerObservation{{domain.chainId, address(8), domain.version},
+                block, owner.account, owner.owner},
+            bundler::DirectOwnerObservation{{domain.chainId, domain.entryPoint, bundler::Version::V07},
+                block, owner.account, owner.owner}}) {
+        const bundler::DirectOwnerVerifier invalid{changedOwner, std::cref(recovery), std::cref(provider)};
+        if (invalid.verify(*approved, signature)) {
+            return 62;
+        }
+    }
+    signature.back() = 0;
+    if (direct.verify(*approved, signature) || direct.verify(*approved, std::span{signature}.first<64>()) ||
+        recovery.calls != 2) {
+        return 63;
+    }
+    signature.back() = 27;
+    signature[63] = 0;
+    if (direct.verify(*approved, signature) || recovery.calls != 2) {
+        return 64;
+    }
+    signature[63] = 1;
+    recovery.error = onchain::crypto::Error::ProviderUnavailable;
+    const auto unavailable = direct.verify(*approved, signature);
+    if (unavailable || unavailable.error() != bundler::SignatureProviderError::Unavailable) {
+        return 65;
+    }
+    recovery.error.reset();
+    const auto factory = operation::packFactory(address(8), {});
+    if (!factory) {
+        return 66;
+    }
+    input.initCode = *factory;
+    const auto initializing = bundler::PreparedOperation::capture(domain, input, {}, provider);
+    if (!initializing) {
+        return 67;
+    }
+    const auto initializingEvidence = bundler::SimulationEvidence::record(*initializing, block,
+        bundler::SimulationOutcome::Succeeded);
+    if (!initializingEvidence) {
+        return 68;
+    }
+    const auto initializingApproval = bundler::ApprovedOperation::approve(*initializing,
+        *initializingEvidence, block, bundler::ApprovalDecision::Approve);
+    if (!initializingApproval || direct.verify(*initializingApproval, signature) || recovery.calls != 3) {
+        return 69;
     }
     return 0;
 }

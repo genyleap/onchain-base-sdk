@@ -5,6 +5,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -783,6 +784,64 @@ auto ApprovedOperation::checkCurrent(const BlockObservation& current) const noex
 {
     if (current != block()) {
         return std::unexpected{Error::BlockChanged};
+    }
+    return {};
+}
+
+DirectOwnerVerifier::DirectOwnerVerifier(DirectOwnerObservation observation,
+    std::reference_wrapper<const crypto::RecoveryProvider> recovery,
+    std::reference_wrapper<const crypto::KeccakProvider> keccak) noexcept
+    : m_observation{observation}, m_recovery{recovery}, m_keccak{keccak}
+{
+}
+
+auto DirectOwnerVerifier::verify(const ApprovedOperation& approved,
+    std::span<const std::uint8_t> signature) const
+    -> std::expected<void, SignatureProviderError>
+{
+    const auto prepared = approved.prepared();
+    const auto domain = prepared.domain();
+    const auto& observed = m_observation;
+    if ((domain.version != Version::V08 && domain.version != Version::V09) ||
+        domain.version != observed.domain.version || domain.chainId != observed.domain.chainId ||
+        domain.entryPoint != observed.domain.entryPoint || approved.block() != observed.block ||
+        observed.account == zeroAddress || observed.owner == zeroAddress || prepared.delegate()) {
+        return std::unexpected{SignatureProviderError::Rejected};
+    }
+    const auto snapshot = json::parse(prepared.unsignedJson());
+    if (!snapshot || snapshot->kind != json::Kind::Object) {
+        return std::unexpected{SignatureProviderError::Failed};
+    }
+    const auto sender = addressField(*snapshot, "sender");
+    if (!sender || *sender != observed.account || json::field(*snapshot, "factory") ||
+        json::field(*snapshot, "factoryData")) {
+        return std::unexpected{SignatureProviderError::Rejected};
+    }
+    if (signature.size() != 65 || (signature.back() != 27 && signature.back() != 28)) {
+        return std::unexpected{SignatureProviderError::Rejected};
+    }
+    const auto canonical = crypto::Signature::fromCompact(signature.first<64>(),
+        static_cast<std::uint8_t>(signature.back() - 27));
+    if (!canonical) {
+        return std::unexpected{SignatureProviderError::Rejected};
+    }
+    const auto recovered = crypto::recoverAddress(m_recovery.get(), m_keccak.get(),
+        prepared.digest(), *canonical);
+    if (!recovered) {
+        switch (recovered.error()) {
+        case crypto::Error::ProviderUnavailable:
+            return std::unexpected{SignatureProviderError::Unavailable};
+        case crypto::Error::InvalidSignature:
+        case crypto::Error::InvalidScalar:
+        case crypto::Error::HighS:
+        case crypto::Error::InvalidParity:
+            return std::unexpected{SignatureProviderError::Rejected};
+        default:
+            return std::unexpected{SignatureProviderError::Failed};
+        }
+    }
+    if (*recovered != observed.owner) {
+        return std::unexpected{SignatureProviderError::Rejected};
     }
     return {};
 }
