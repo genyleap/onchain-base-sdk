@@ -352,6 +352,41 @@ auto encodeHandleOpsCalldata(std::span<const std::uint8_t> operationTuple,
     return calldata;
 }
 
+auto encodeSimulateHandleOpCalldata(std::span<const std::uint8_t> operationTuple,
+    const core::Address& target, std::span<const std::uint8_t> targetCallData,
+    const std::array<std::uint8_t, 4>& selector)
+    -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    constexpr std::size_t wordSize = 32;
+    if (operationTuple.empty() || operationTuple.size() % wordSize != 0 ||
+        targetCallData.size() > rpc::codec::maximumMessageSize) {
+        return std::unexpected{Error::InvalidOperation};
+    }
+    std::vector<std::uint8_t> arguments(3 * wordSize);
+    const auto operationOffset = abiSizeWord(3 * wordSize);
+    const auto targetDataOffset = abiSizeWord(3 * wordSize + operationTuple.size());
+    std::ranges::copy(operationOffset, arguments.begin());
+    std::array<std::uint8_t, wordSize> targetWord{};
+    std::ranges::copy(target.bytes(), targetWord.begin() + 12);
+    std::ranges::copy(targetWord, arguments.begin() + wordSize);
+    std::ranges::copy(targetDataOffset, arguments.begin() + 2 * wordSize);
+    arguments.insert(arguments.end(), operationTuple.begin(), operationTuple.end());
+    const auto targetLength = abiSizeWord(targetCallData.size());
+    arguments.insert(arguments.end(), targetLength.begin(), targetLength.end());
+    arguments.insert(arguments.end(), targetCallData.begin(), targetCallData.end());
+    const auto padding = (wordSize - (targetCallData.size() % wordSize)) % wordSize;
+    arguments.insert(arguments.end(), padding, 0);
+
+    std::vector<std::uint8_t> calldata;
+    calldata.reserve(selector.size() + arguments.size());
+    calldata.insert(calldata.end(), selector.begin(), selector.end());
+    calldata.insert(calldata.end(), arguments.begin(), arguments.end());
+    if (calldata.size() > rpc::codec::maximumMessageSize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    return calldata;
+}
+
 auto optionalGas(const json::Node& root, std::string_view key)
     -> std::expected<std::optional<core::UInt256>, Error>
 {
@@ -826,6 +861,143 @@ auto decodeEntryPointSimulation(const SimulationPlan& plan, const rpc::codec::Re
         static_cast<std::size_t>(reasonLength)};
     return operationIndex == 1 && reason == "AA20 account not deployed"
         ? SimulationOutcome::Succeeded : SimulationOutcome::Reverted;
+}
+
+auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
+    const BlockObservation& block, const core::Address& simulationCaller,
+    const core::UInt256& gasLimit, const core::Address& target,
+    std::span<const std::uint8_t> targetCallData,
+    const EntryPointSimulationArtifact& artifact, const crypto::KeccakProvider& keccak)
+    -> std::expected<ExecutionSimulationPlan, PreparationFailure>
+{
+    if (!validVersion(signedOperation.domain.version) ||
+        signedOperation.domain.version != artifact.version ||
+        signedOperation.domain.chainId == core::UInt256{} ||
+        signedOperation.domain.entryPoint == zeroAddress ||
+        signedOperation.userOpHash == zeroHash ||
+        signedOperation.request.method != "eth_getUserOperationByHash" ||
+        signedOperation.request.params != "[\"" + signedOperation.userOpHash.toHex() + "\"]" ||
+        signedOperation.encodedOperation.empty() ||
+        block.chainId != signedOperation.domain.chainId || block.hash == zeroHash ||
+        simulationCaller == zeroAddress || gasLimit == core::UInt256{} ||
+        artifact.expectedRuntimeCodeHash == zeroHash || artifact.runtimeCode.empty() ||
+        artifact.runtimeCode.size() > 24'576 ||
+        (target == zeroAddress && !targetCallData.empty())) {
+        return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
+    }
+    const auto codeHash = keccak.digest(std::as_bytes(std::span{artifact.runtimeCode}));
+    if (!codeHash) {
+        return std::unexpected{PreparationFailure{crypto::Error{codeHash.error()}}};
+    }
+    if (*codeHash != artifact.expectedRuntimeCodeHash) {
+        return std::unexpected{PreparationFailure{Error::IdentityMismatch}};
+    }
+
+    constexpr std::string_view signature{
+        "simulateHandleOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),address,bytes)"};
+    const auto selectorHash = keccak.digest(std::as_bytes(std::span{signature.data(), signature.size()}));
+    if (!selectorHash) {
+        return std::unexpected{PreparationFailure{crypto::Error{selectorHash.error()}}};
+    }
+    const auto selectorBytes = selectorHash->bytes();
+    std::array<std::uint8_t, 4> selector{};
+    std::ranges::copy(std::span<const std::uint8_t, 32>{selectorBytes}.first<4>(),
+        selector.begin());
+    const auto calldata = encodeSimulateHandleOpCalldata(signedOperation.encodedOperation,
+        target, targetCallData, selector);
+    if (!calldata) {
+        return std::unexpected{PreparationFailure{calldata.error()}};
+    }
+    const auto params = "[{\"from\":\"" + simulationCaller.toHex() +
+        "\",\"to\":\"" + signedOperation.domain.entryPoint.toHex() +
+        "\",\"gas\":\"" + gasLimit.toQuantity() +
+        "\",\"data\":\"" + hexBytes(*calldata) +
+        "\"},{\"blockHash\":\"" + block.hash.toHex() +
+        "\",\"requireCanonical\":true},{\"" +
+        signedOperation.domain.entryPoint.toHex() + "\":{\"code\":\"" +
+        hexBytes(artifact.runtimeCode) + "\"}}]";
+    if (params.size() > rpc::codec::maximumMessageSize) {
+        return std::unexpected{PreparationFailure{Error::SizeLimit}};
+    }
+    return ExecutionSimulationPlan{{"eth_call", params}, signedOperation.domain,
+        signedOperation.userOpHash, block, target, *codeHash};
+}
+
+auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<ExecutionSimulationResult, Failure>
+{
+    if (!validVersion(plan.domain.version) || plan.domain.chainId == core::UInt256{} ||
+        plan.domain.entryPoint == zeroAddress || plan.userOpHash == zeroHash ||
+        plan.block.chainId != plan.domain.chainId || plan.block.hash == zeroHash ||
+        plan.simulationCodeHash == zeroHash || plan.request.method != "eth_call") {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const auto* success = std::get_if<rpc::codec::Success>(&reply);
+    if (!success) {
+        return std::unexpected{Failure{Error::SimulationUnsuccessful}};
+    }
+    const auto resultNode = json::parse(success->json);
+    if (!resultNode) {
+        return std::unexpected{Failure{resultNode.error()}};
+    }
+    if (resultNode->kind != json::Kind::String) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto bytes = parseData(resultNode->text);
+    if (!bytes) {
+        return std::unexpected{Failure{bytes.error()}};
+    }
+    constexpr std::size_t wordSize = 32;
+    constexpr std::size_t tupleOffset = wordSize;
+    constexpr std::size_t tupleHeadSize = 6 * wordSize;
+    constexpr std::size_t resultOffsetWord = tupleOffset + 5 * wordSize;
+    constexpr std::size_t resultLengthWord = tupleOffset + tupleHeadSize;
+    constexpr std::size_t resultBytesOffset = resultLengthWord + wordSize;
+    if (bytes->size() < resultBytesOffset ||
+        !std::ranges::equal(std::span{*bytes}.first<wordSize>(), abiSizeWord(wordSize)) ||
+        !std::ranges::equal(std::span{*bytes}.subspan(resultOffsetWord, wordSize),
+            abiSizeWord(tupleHeadSize))) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto readUInt = [&bytes](std::size_t offset) {
+        core::UInt256::Bytes word{};
+        std::ranges::copy(std::span{*bytes}.subspan(offset, word.size()), word.begin());
+        return core::UInt256{word};
+    };
+    const auto boolWord = std::span{*bytes}.subspan(tupleOffset + 4 * wordSize, wordSize);
+    if (!std::ranges::all_of(boolWord.first<31>(), [](std::uint8_t byte) { return byte == 0; }) ||
+        boolWord.back() > 1 ||
+        !std::ranges::all_of(std::span{*bytes}.subspan(resultLengthWord, 24),
+            [](std::uint8_t byte) { return byte == 0; })) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    std::uint64_t resultLength{};
+    for (const auto byte : std::span{*bytes}.subspan(resultLengthWord + 24, 8)) {
+        resultLength = (resultLength << 8U) | byte;
+    }
+    if (resultLength > maxData) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    const auto paddedLength = ((resultLength + wordSize - 1) / wordSize) * wordSize;
+    if (bytes->size() != resultBytesOffset + paddedLength ||
+        !std::ranges::all_of(std::span{*bytes}.subspan(resultBytesOffset + resultLength),
+            [](std::uint8_t byte) { return byte == 0; })) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const bool targetSuccess = boolWord.back() == 1;
+    std::vector<std::uint8_t> targetResult;
+    targetResult.reserve(static_cast<std::size_t>(resultLength));
+    for (const auto byte : std::span{*bytes}.subspan(resultBytesOffset,
+            static_cast<std::size_t>(resultLength))) {
+        targetResult.push_back(byte);
+    }
+    if (plan.target == zeroAddress && (targetSuccess || !targetResult.empty())) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    return ExecutionSimulationResult{
+        readUInt(tupleOffset), readUInt(tupleOffset + wordSize),
+        readUInt(tupleOffset + 2 * wordSize), readUInt(tupleOffset + 3 * wordSize),
+        targetSuccess, std::move(targetResult), plan.target != zeroAddress};
 }
 
 auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)

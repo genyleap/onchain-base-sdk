@@ -500,6 +500,11 @@ public:
             std::ranges::copy(selector, output.begin());
             return core::Hash256{output};
         }
+        if (input == "simulateHandleOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),address,bytes)") {
+            constexpr std::array<std::uint8_t, 4> selector{0x97, 0xb2, 0xdc, 0xb9};
+            std::ranges::copy(selector, output.begin());
+            return core::Hash256{output};
+        }
         return hash(0x5a);
     }
 };
@@ -585,6 +590,118 @@ auto entryPointSimulation() -> int
     if (!fails(bundler::SimulationEvidence::record(*prepared, mismatched, sentinel),
             bundler::Error::IdentityMismatch)) {
         return 95;
+    }
+    return 0;
+}
+
+auto entryPointExecutionSimulation() -> int
+{
+    const SelectorHash provider;
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V09};
+    const auto input = sample();
+    constexpr std::array<std::uint8_t, 2> signature{0xab, 0xcd};
+    const auto prepared = bundler::PreparedOperation::capture(domain, input, {}, provider);
+    if (!prepared) {
+        return 96;
+    }
+    const auto lookup = bundler::lookupRequest(domain, prepared->digest(), input, signature);
+    if (!lookup) {
+        return 97;
+    }
+    const bundler::BlockObservation block{domain.chainId, quantity("0x100"), hash(0x11)};
+    const bundler::EntryPointSimulationArtifact artifact{
+        bundler::Version::V09, hash(0x5a), {0x60, 0x00}};
+    constexpr std::array<std::uint8_t, 2> targetCallData{0xaa, 0xbb};
+    const auto plan = bundler::entryPointExecutionSimulationRequest(*lookup, block,
+        address(8), quantity("0x1c9c380"), address(10), targetCallData, artifact, provider);
+    const auto preparationFails = [](const auto& result, bundler::Error expected) {
+        return !result && std::holds_alternative<bundler::Error>(result.error()) &&
+            std::get<bundler::Error>(result.error()) == expected;
+    };
+    if (!plan || plan->request.method != "eth_call" ||
+        plan->request.params.find("\"data\":\"0x97b2dcb9") == std::string::npos ||
+        plan->request.params.find("\"code\":\"0x6000\"") == std::string::npos ||
+        plan->simulationCodeHash != hash(0x5a)) {
+        return 98;
+    }
+    std::vector<std::uint8_t> resultBytes;
+    const auto appendWord = [&resultBytes](std::uint64_t value) {
+        std::array<std::uint8_t, 32> word{};
+        for (std::size_t index{}; index < sizeof(value); ++index) {
+            word[31 - index] = static_cast<std::uint8_t>(value);
+            value >>= 8U;
+        }
+        resultBytes.insert(resultBytes.end(), word.begin(), word.end());
+    };
+    appendWord(32); // Single dynamic tuple return offset.
+    appendWord(0x123); // preOpGas
+    appendWord(0x456); // paid
+    appendWord(0); // accountValidationData
+    appendWord(0); // paymasterValidationData
+    appendWord(1); // targetSuccess
+    appendWord(192); // targetResult offset in tuple.
+    appendWord(targetCallData.size());
+    resultBytes.insert(resultBytes.end(), targetCallData.begin(), targetCallData.end());
+    resultBytes.insert(resultBytes.end(), 30, 0);
+    constexpr char digits[]{"0123456789abcdef"};
+    std::string hex{"0x"};
+    for (const auto byte : resultBytes) {
+        hex.push_back(digits[byte >> 4U]);
+        hex.push_back(digits[byte & 0x0fU]);
+    }
+    const auto decoded = bundler::decodeEntryPointExecutionSimulation(
+        *plan, {codec::Success{"\"" + hex + "\""}});
+    if (!decoded || decoded->preOpGas != quantity("0x123") ||
+        decoded->paid != quantity("0x456") || decoded->accountValidationData != quantity("0x0") ||
+        decoded->paymasterValidationData != quantity("0x0") || !decoded->targetSuccess ||
+        !decoded->targetRequested ||
+        decoded->targetResult != std::vector<std::uint8_t>{0xaa, 0xbb}) {
+        return 99;
+    }
+    auto wrongHash = artifact;
+    wrongHash.expectedRuntimeCodeHash = hash(0x6a);
+    if (!preparationFails(bundler::entryPointExecutionSimulationRequest(*lookup, block,
+            address(8), quantity("0x1c9c380"), address(10), targetCallData,
+            wrongHash, provider), bundler::Error::IdentityMismatch)) {
+        return 100;
+    }
+    auto wrongVersion = artifact;
+    wrongVersion.version = bundler::Version::V08;
+    if (!preparationFails(bundler::entryPointExecutionSimulationRequest(*lookup, block,
+            address(8), quantity("0x1c9c380"), address(10), targetCallData,
+            wrongVersion, provider), bundler::Error::InvalidIdentity) ||
+        !preparationFails(bundler::entryPointExecutionSimulationRequest(*lookup, block,
+            address(8), quantity("0x1c9c380"), address(0), targetCallData,
+            artifact, provider), bundler::Error::InvalidIdentity) ||
+        !fails(bundler::decodeEntryPointExecutionSimulation(*plan,
+            {codec::RemoteError{-32000, "execution reverted", std::nullopt}}),
+            bundler::Error::SimulationUnsuccessful)) {
+        return 101;
+    }
+    auto noTargetPlan = bundler::entryPointExecutionSimulationRequest(*lookup, block,
+        address(8), quantity("0x1c9c380"), address(0), {}, artifact, provider);
+    if (!noTargetPlan) {
+        return 102;
+    }
+    resultBytes.clear();
+    appendWord(32);
+    appendWord(0x123);
+    appendWord(0x456);
+    appendWord(0);
+    appendWord(0);
+    appendWord(0);
+    appendWord(192);
+    appendWord(0);
+    hex = "0x";
+    for (const auto byte : resultBytes) {
+        hex.push_back(digits[byte >> 4U]);
+        hex.push_back(digits[byte & 0x0fU]);
+    }
+    const auto noTarget = bundler::decodeEntryPointExecutionSimulation(
+        *noTargetPlan, {codec::Success{"\"" + hex + "\""}});
+    if (!noTarget || noTarget->targetRequested || noTarget->targetSuccess ||
+        !noTarget->targetResult.empty()) {
+        return 103;
     }
     return 0;
 }
@@ -1071,6 +1188,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "simulation") {
         return entryPointSimulation();
+    }
+    if (mode == "execution-simulation") {
+        return entryPointExecutionSimulation();
     }
     if (mode == "authorization") {
         return authorization();

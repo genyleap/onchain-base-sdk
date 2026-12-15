@@ -2246,3 +2246,23 @@ execution, enforce bundler trace/opcode rules or establish a state proof.
 E01 remains 0/1: deployed account artifact/policy qualification, target-call
 execution simulation and isolated full lifecycle remain open. No new dependency,
 hosted CI or network write.
+
+2026-12-15 — E01 EntryPointSimulations execution probe.
+Added EntryPointSimulationArtifact, entryPointExecutionSimulationRequest and
+strict ExecutionResult decoding. The request accepts only a release-matched
+v0.7/v0.8/v0.9 runtime artifact whose exact Keccak digest matches the caller's
+trusted hash, and constructs simulateHandleOp with the signed PackedUserOperation,
+optional target calldata, EIP-1898 block identity and third-parameter state
+override that injects EntryPointSimulations code at the EntryPoint address.
+The decoder validates the single-tuple return offset, six-word struct head,
+canonical dynamic bytes offset/length/padding, bool encoding and EVM code-size
+bounds; it exposes preOpGas, paid, account/paymaster validationData and target
+result. Target success is not UserOperation execution success; the helper
+ignores signature errors and does not enforce bundler trace/opcode/storage
+rules. State override requires provider support; artifact is caller-supplied
+and authenticated, not bundled. Foundry cast independently confirmed the
+simulateHandleOp selector 0x97b2dcb9 and ABI tuple return layout. Root and
+installed account.bundler 9/9 PASS; Clang 23.1.6 Linux Release; no new
+runtime dependency or hosted CI. E01 remains 0/1 pending live release artifact
+qualification, account/paymaster validation interpretation, trace-backed
+UserOperation execution result and isolated lifecycle.

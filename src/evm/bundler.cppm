@@ -335,6 +335,58 @@ struct SimulationPlan final {
 [[nodiscard]] auto decodeEntryPointSimulation(const SimulationPlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<SimulationOutcome, Failure>;
 
+/** @brief Caller-supplied EntryPointSimulations runtime artifact for one EntryPoint release. */
+struct EntryPointSimulationArtifact final {
+    Version version;
+    core::Hash256 expectedRuntimeCodeHash;
+    std::vector<std::uint8_t> runtimeCode;
+};
+
+/** @brief Full execution simulation request using an eth_call state override. */
+struct ExecutionSimulationPlan final {
+    ReadRequest request;
+    Domain domain;
+    core::Hash256 userOpHash;
+    BlockObservation block;
+    core::Address target;
+    core::Hash256 simulationCodeHash;
+};
+
+/** @brief Data returned by EntryPointSimulations.ExecutionResult. */
+struct ExecutionSimulationResult final {
+    core::UInt256 preOpGas;
+    core::UInt256 paid;
+    core::UInt256 accountValidationData;
+    core::UInt256 paymasterValidationData;
+    bool targetSuccess;
+    std::vector<std::uint8_t> targetResult;
+    bool targetRequested;
+};
+
+/*!
+ * @brief Build simulateHandleOp with a caller-verified release-matched runtime artifact.
+ * @details Injects EntryPointSimulations runtime code at the EntryPoint address
+ *          through the third eth_call state-override parameter. The signed user
+ *          operation is executed in eth_call; state changes are discarded.
+ * @note The caller supplies and authenticates the exact artifact hash/version.
+ *       The RPC endpoint must support state overrides. The helper ignores
+ *       signature errors and does not enforce bundler opcode/storage trace rules.
+ */
+[[nodiscard]] auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
+    const BlockObservation& block, const core::Address& simulationCaller,
+    const core::UInt256& gasLimit, const core::Address& target,
+    std::span<const std::uint8_t> targetCallData,
+    const EntryPointSimulationArtifact& artifact, const crypto::KeccakProvider& keccak)
+    -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
+
+/**
+ * @brief Decode EntryPointSimulations.ExecutionResult from a correlated eth_call reply.
+ * @note targetSuccess/targetResult describe only the optional post-operation target call;
+ *       they are not a standalone UserOperation execution-success proof.
+ */
+[[nodiscard]] auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<ExecutionSimulationResult, Failure>;
+
 /**
  * @brief Immutable full unsigned wire snapshot and version-bound digest.
  * @note Even fields excluded from the v0.9 digest remain in the reviewed snapshot.

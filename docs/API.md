@@ -552,7 +552,22 @@ block before `ApprovedOperation::approve`. The caller supplies the signed
 simulation snapshot and authenticates/correlates the RPC response. The sentinel
 fails during the EntryPoint verification loop, before the execution loop; this
 does not execute the target call or establish bundler trace/opcode compliance,
-state-proof validity, canonical finality or production admission. See ADR-0201.
+state-proof validity, canonical finality or production admission.
+
+For target execution probing, `EntryPointSimulationArtifact` accepts a
+release-matched `EntryPointSimulations` runtime bytecode and its trusted Keccak
+hash. `entryPointExecutionSimulationRequest` verifies the version/hash and
+uses the third `eth_call` state-override parameter to inject that runtime at the
+EntryPoint address, then invokes `simulateHandleOp` with the signed packed
+operation and optional target call. `decodeEntryPointExecutionSimulation`
+strictly decodes `preOpGas`, `paid`, account/paymaster validation data and the
+optional target result. This requires an RPC endpoint supporting state
+overrides. The helper ignores signature errors; validation-data fields remain
+raw and must be interpreted by the caller. `targetSuccess` describes only the
+optional post-operation target call, not the UserOperation's own execution
+success. State changes are discarded by `eth_call`; no trace/opcode rules or
+production admission are established. The runtime artifact is caller-supplied,
+not downloaded or implicitly trusted. See ADR-0201.
 
 
 ### Base standard bridge primitives (E03)
