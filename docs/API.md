@@ -496,12 +496,16 @@ with a bounded JSON context (16 KiB, depth 28, 4000 nodes), explicit sponsor
 and chain. A final request requires existing matching sponsor data.
 `decodeSponsor` matches the expected address, owns the returned bytes,
 requires stub postOp gas, permits omitted final gas limits, rejects
-legacy packed results and malformed quantities. isFinal is advisory,
-not permission to sign. The application must independently authenticate
-service/chain, correlate RPC replies, validate the final operation,
-rehash and explicitly approve before signing or submitting. No service
-trust, automatic sponsorship or production admission proof is supplied.
-See ERC-7769 and ERC-7677, observed 2026-12-14.
+legacy packed results and malformed quantities. `applySponsorResponse`
+reconstructs the exact retained request and context, validates the response,
+and returns owning `paymasterAndData` bytes. The caller must retain that
+vector while binding its span to the operation. Capture the final operation,
+review the local budget, simulate and explicitly approve before signing.
+`reviewFinalSponsor` rejects changes outside the sponsor data and rechecks
+the exact economic ceilings. isFinal is advisory, not permission to sign.
+The application must independently authenticate service/chain and correlate
+RPC replies. No service trust, automatic sponsorship or production admission
+proof is supplied. See ERC-7769 and ERC-7677, observed 2026-12-14.
 
 
 ### Reference SimpleAccount and explicit operation approval (E01)

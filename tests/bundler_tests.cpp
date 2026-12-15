@@ -325,13 +325,20 @@ auto sponsorship() -> int
     if (!fails(bundler::decodeSponsor(*stub, {wrong}), bundler::Error::SponsorMismatch)) {
         return 31;
     }
-    const auto packed = operation::packPaymaster(address(4), quantity("0x4"),
-        quantity("0x5"), result->data);
-    if (!packed) {
+    const auto appliedStub = bundler::applySponsorResponse(domain, op, *stub,
+        {prefix + R"(,"paymasterPostOpGasLimit":"0x5","isFinal":true})"},
+        R"({"policyId":"example"})");
+    const auto expectedStub = operation::packPaymaster(address(4), {}, quantity("0x5"),
+        result->data);
+    if (!appliedStub || !expectedStub ||
+        *appliedStub != *expectedStub ||
+        !fails(bundler::applySponsorResponse(domain, op, *stub,
+            {prefix + R"(,"paymasterPostOpGasLimit":"0x5"})"}, "{}"),
+            bundler::Error::SnapshotMismatch)) {
         return 32;
     }
     auto sponsored = op;
-    sponsored.paymasterAndData = *packed;
+    sponsored.paymasterAndData = *appliedStub;
     const auto final = bundler::sponsorRequest(domain, sponsored, bundler::SponsorStage::Final,
         address(4));
     if (!final || final->method != "pm_getPaymasterData" ||
@@ -341,9 +348,16 @@ auto sponsorship() -> int
         return 33;
     }
     const auto observed = bundler::decodeSponsor(*final, {prefix + "}"});
+    const auto appliedFinal = bundler::applySponsorResponse(domain, sponsored, *final,
+        {prefix + "}"});
     if (!observed || !observed->isFinal || observed->postOpGasLimit ||
-        observed->verificationGasLimit ||
-        bundler::decodeSponsor(*final, {prefix + R"(,"isFinal":false})"})) {
+        observed->verificationGasLimit || !appliedFinal ||
+        appliedFinal->size() != sponsored.paymasterAndData.size() ||
+        !std::ranges::equal(*appliedFinal, sponsored.paymasterAndData) ||
+        bundler::decodeSponsor(*final, {prefix + R"(,"isFinal":false})"}) ||
+        !fails(bundler::applySponsorResponse(domain, sponsored, *final,
+            {prefix + "}"}, R"({"policyId":"wrong"})"),
+            bundler::Error::SnapshotMismatch)) {
         return 34;
     }
     return 0;
@@ -472,16 +486,25 @@ public:
 auto sponsorBudget() -> int
 {
     const TestHash provider;
-    auto input = sample();
-    const auto sponsor = operation::packPaymaster(address(4), quantity("0x4"),
-        quantity("0x5"), {});
-    if (!sponsor) {
-        return 74;
-    }
-    input.paymasterAndData = *sponsor;
     for (const auto version : {bundler::Version::V07, bundler::Version::V08,
              bundler::Version::V09}) {
         const bundler::Domain domain{quantity("0x2105"), address(2), version};
+        auto input = sample();
+        constexpr std::string_view context{R"({"policyId":"example"})"};
+        const auto stubRequest = bundler::sponsorRequest(domain, input,
+            bundler::SponsorStage::Stub, address(4), context);
+        const auto stubPrefix = R"({"paymaster":")" + address(4).toHex() +
+            R"(","paymasterData":"0x","paymasterVerificationGasLimit":"0x4","paymasterPostOpGasLimit":"0x5"})";
+        const codec::Success stubResult{stubPrefix};
+        if (!stubRequest) {
+            return 74;
+        }
+        const auto stubData = bundler::applySponsorResponse(
+            domain, input, *stubRequest, stubResult, context);
+        if (!stubData) {
+            return 75;
+        }
+        input.paymasterAndData = *stubData;
         const auto prepared = bundler::PreparedOperation::capture(domain, input, {}, provider);
         if (!prepared) {
             return 75;
@@ -495,22 +518,23 @@ auto sponsorBudget() -> int
             return 76;
         }
         // Final sponsor data may change, but no other reviewed field may.
-        constexpr std::string_view context{R"({"policyId":"example"})"};
         const auto request = bundler::sponsorRequest(domain, input,
             bundler::SponsorStage::Final, address(4), context);
-        constexpr std::array<std::uint8_t, 2> finalData{0x00, 0xab};
-        const auto finalPacked = operation::packPaymaster(address(4), quantity("0x4"),
-            quantity("0x5"), finalData);
-        if (!request || !finalPacked) {
-            return 86;
-        }
-        auto candidateInput = input;
-        candidateInput.paymasterAndData = *finalPacked;
-        const auto candidate = bundler::PreparedOperation::capture(domain, candidateInput,
-            {}, provider);
         const auto prefix = R"({"paymaster":")" + address(4).toHex() +
             R"(","paymasterData":"0x00ab")";
         const codec::Success finalResult{prefix + "}"};
+        if (!request) {
+            return 86;
+        }
+        const auto applied = bundler::applySponsorResponse(
+            domain, input, *request, finalResult, context);
+        if (!applied) {
+            return 86;
+        }
+        auto candidateInput = input;
+        candidateInput.paymasterAndData = *applied;
+        const auto candidate = bundler::PreparedOperation::capture(domain, candidateInput,
+            {}, provider);
         if (!candidate) {
             return 87;
         }

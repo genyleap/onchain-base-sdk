@@ -526,6 +526,50 @@ auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& res
         request.stage == SponsorStage::Final || (final && final->text == "true")};
 }
 
+auto applySponsorResponse(const Domain& domain, const operation::PackedOperation& input,
+    const SponsorRequest& request, const rpc::codec::Success& result,
+    std::string_view expectedContext) -> std::expected<std::vector<std::uint8_t>, Failure>
+{
+    const auto expected = sponsorRequest(domain, input, request.stage,
+        request.expectedPaymaster, expectedContext);
+    if (!expected) {
+        return std::unexpected{expected.error()};
+    }
+    if (request.method != expected->method || request.params != expected->params ||
+        request.expectedPaymaster != expected->expectedPaymaster) {
+        return std::unexpected{Failure{Error::SnapshotMismatch}};
+    }
+    const auto sponsor = decodeSponsor(request, result);
+    if (!sponsor) {
+        return std::unexpected{sponsor.error()};
+    }
+
+    auto verificationGas = sponsor->verificationGasLimit.value_or(core::UInt256{});
+    auto postOpGas = sponsor->postOpGasLimit.value_or(core::UInt256{});
+    if (!input.paymasterAndData.empty()) {
+        if (input.paymasterAndData.size() < paymasterPrefix ||
+            prefixAddress(input.paymasterAndData) != request.expectedPaymaster) {
+            return std::unexpected{Failure{Error::SponsorMismatch}};
+        }
+        const auto existingVerification =
+            gasQuantity(input.paymasterAndData.subspan<addressSize, gasSize>());
+        const auto existingPostOp =
+            gasQuantity(input.paymasterAndData.subspan<addressSize + gasSize, gasSize>());
+        if (!sponsor->verificationGasLimit) {
+            verificationGas = existingVerification;
+        }
+        if (!sponsor->postOpGasLimit) {
+            postOpGas = existingPostOp;
+        }
+    }
+    const auto packed = operation::packPaymaster(request.expectedPaymaster,
+        verificationGas, postOpGas, sponsor->data);
+    if (!packed) {
+        return std::unexpected{Failure{Error::InvalidSponsorData}};
+    }
+    return *packed;
+}
+
 auto lookupRequest(const Domain& domain, const core::Hash256& hash,
     const operation::PackedOperation& input, std::span<const std::uint8_t> signature)
     -> std::expected<LookupPlan, Error>

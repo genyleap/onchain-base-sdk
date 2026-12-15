@@ -193,6 +193,26 @@ struct SponsorData final {
 [[nodiscard]] auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& result)
     -> std::expected<SponsorData, Failure>;
 
+/*!
+ * @brief Apply one correlated ERC-7677 stub or final response to a packed operation.
+ * @param domain Explicit EntryPoint domain used to construct the service request.
+ * @param input Exact unsigned operation originally sent to the service.
+ * @param request Retained request returned by sponsorRequest.
+ * @param result Successful, caller-correlated service response.
+ * @param expectedContext Exact bounded JSON context supplied to sponsorRequest.
+ * @return Owning encoded paymasterAndData bytes for the caller to retain.
+ * @note Reconstructs and compares the complete request before decoding the
+ *       response. Stub requires postOp gas; omitted final gas preserves the
+ *       previously reviewed values. Bind the returned bytes to a PackedOperation
+ *       only while this owning vector remains alive; then capture, budget-review,
+ *       simulate and approve before signing. No I/O, service authentication,
+ *       signing, authorization or dispatch.
+ */
+[[nodiscard]] auto applySponsorResponse(const Domain& domain,
+    const operation::PackedOperation& input, const SponsorRequest& request,
+    const rpc::codec::Success& result, std::string_view expectedContext = "{}")
+    -> std::expected<std::vector<std::uint8_t>, Failure>;
+
 /** @brief Caller-trusted local operation snapshot and its read-only lookup plan. */
 struct LookupPlan final {
     ReadRequest request;

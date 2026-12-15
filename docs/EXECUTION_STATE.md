@@ -2177,3 +2177,20 @@ No new dependencies or hosted CI. E02 remains 0/1 technical acceptance:
 service policy, authenticated/service-correlated lifecycle fixture,
 authorized integration and full E01 dependency/production qualification
 remain outstanding. No publication or release qualification claimed.
+
+2026-12-15 — E02 owning stub/final response application and three-version lifecycle.
+Base fcec717. Added applySponsorResponse: rebuilds the exact ERC-7677
+request from retained domain, operation, stage, expected sponsor and exact
+bounded context; rejects altered request parameters; decodes the correlated
+response and returns owning paymasterAndData bytes. The caller retains the
+vector while binding a span and captures the immutable operation. Omitted
+final gas fields preserve the previous reviewed values. No dangling span is
+returned. Extended the existing sponsorship fixture to run Stub→apply→capture→
+budget review→Final request→apply→capture→final snapshot review for EntryPoint
+v0.7/v0.8/v0.9. Root account.bundler 7/7 PASS; installed consumer rebuilt
+against installed modules and installed.account.bundler 7/7 PASS; git diff
+--check PASS. Server session 710916a8-67e9-4a83-8eb6-8aca8f4271c2 exit 0
+(9.765s), Clang 23.1.6 Linux Release. No new dependencies or hosted CI.
+E02 remains 0/1 technical acceptance: authenticated remote service policy,
+authorized service integration and E01 production qualification remain open.
+Overall extension acceptance remains 1/5; no release authorization.
