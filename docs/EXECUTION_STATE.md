@@ -1866,3 +1866,16 @@ public trace/write or hosted CI. Same-engine bounded trace only.
 Next: remaining independent economic trace and deployment/source,
 trust, security and platform gates; full E05 not accepted.
 Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 historical Aave nested call traces
+
+Execution Level: HIGH. Base ec81a36. V2-scope test-only increment.
+Four historical reference borrower operations reconcile bounded local
+call traces (66 frames), exact proxy implementation identity, fixture
+call destinations and execution context; ten synthetic cases PASS.
+Session 122dd3f3-6657-445f-946a-ed120382cde5 exit 0, 86.170s.
+Existing risk, asset, debt and fee checks PASS. No production change,
+new dependency, public mutation/trace, hosted CI or new SDK build.
+Remaining: V3 reference position obligations, independent source and
+state evidence, current deployed Aave/hook qualification and remaining
+trust, security and platform gates. Baseline 12/12, extensions 0/5.

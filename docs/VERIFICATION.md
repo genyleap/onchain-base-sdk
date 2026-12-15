@@ -3088,3 +3088,31 @@ engine, full nested calldata semantics, opcode/state diff, deployed
 hook qualification or full release gate. No new production code,
 dependency, public trace/write, hosted CI, fresh full regression,
 formatter, sanitizer or pinned knowledge contract run. E05 remains open.
+
+## 2026-12-15 — E05 isolated historical Aave nested call traces
+
+Candidate base ec81a36. V2-scope test-only Python change; reused
+installed C++26 consumer. Pinned historical package core-v3 1.19.3
+SHA-512 verification PASS. Command:
+`python3 tests/consumer/aave_reference_lifecycle.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe`.
+Session 122dd3f3-6657-445f-946a-ed120382cde5 exit 0, 86.170s.
+
+| Operation | Trace frames | Gas used | Local execution fee wei |
+|---|---:|---:|---:|
+| Supply | 11 | 225561 | 227650499887209 |
+| Borrow | 22 | 251482 | 253524797339352 |
+| Repay | 19 | 149673 | 150606486702993 |
+| Withdraw | 14 | 158194 | 159058532582910 |
+
+Four operations PASS, 66 total frames. Ten distinct synthetic cases
+(one positive, nine negative) PASS. Bounded trace root and receipt gas,
+exact initial proxy implementation call, fixture destinations, caller
+context across CALL/STATICCALL/DELEGATECALL, zero native value and
+success checked. Existing retrospective SDK obligation, account risk,
+gross Transfer effects, balance and local fee checks PASS. Same-engine
+historical reference only; no independent execution engine, opcode/state
+diff, complete nested calldata semantics or current deployed Aave
+mutation qualification. No production change, new dependency, fresh
+SDK build, public tracing or writing, hosted CI, full regression,
+formatter, sanitizer or pinned knowledge contract run. Lexical
+architecture and diff checks PASS. E05 remains open.

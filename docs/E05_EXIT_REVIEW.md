@@ -358,6 +358,21 @@ checks remain in force. This is same-engine trace evidence restricted
 to synthetic static ERC20 hooks, not complete calldata semantics,
 independent opcode/state proof or arbitrary deployed hook qualification.
 
+### Isolated historical Aave nested call-trace reconciliation
+
+The existing historical reference lending lifecycle now checks four
+borrower operations against bounded local callTracer trees. Root
+identity and receipt gas, exact initial proxy implementation call,
+fixture deployment destinations, call type and execution-context
+continuity, zero native value and successful frames are checked.
+Supply, borrow, repay and withdraw PASS with 11, 22, 19 and 14
+frames respectively (66 total); ten synthetic comparator cases PASS.
+Session 122dd3f3-6657-445f-946a-ed120382cde5 exit 0. Existing risk,
+gross effects, balances and exact local fee checks remain intact.
+Same-engine historical fixture evidence only; no arbitrary delegated
+execution, full nested calldata semantics, opcode/state-diff proof,
+or current deployed Base Aave mutation qualification.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,

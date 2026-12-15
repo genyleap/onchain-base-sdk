@@ -9,6 +9,7 @@ network-disabled synthetic Base Sepolia EVM.
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import io
 import json
@@ -80,6 +81,77 @@ def address_array(*values):
     return (word(len(values)) + b"".join(addr(v) for v in values),)
 
 
+def check_lending_trace(trace, transaction, receipt, allowed, implementation):
+    """Bounded call-tree check for the deployed historical synthetic fixture."""
+    require(trace["type"] == "CALL" and
+            trace["from"].lower() == transaction["from"].lower() and
+            trace["to"].lower() == transaction["to"].lower() and
+            trace["input"] == transaction["input"] and
+            int(trace["gasUsed"], 16) == int(receipt["gasUsed"], 16) and
+            int(transaction["value"], 16) == 0 and receipt["status"] == "0x1",
+            "Lending trace root mismatch")
+    children = trace.get("calls", [])
+    require(isinstance(children, list) and len(children) == 1 and
+            children[0]["type"] == "DELEGATECALL" and
+            children[0]["to"].lower() == implementation and
+            children[0]["input"] == transaction["input"],
+            "Unexpected pool proxy implementation call")
+    stack = [(trace, None, 0)]
+    count = 0
+    while stack:
+        frame, context, depth = stack.pop()
+        count += 1
+        require(count <= 256 and depth <= 32, "Lending trace outside fixture bounds")
+        target = frame["to"].lower()
+        kind = frame["type"]
+        require(target in allowed and kind in ("CALL", "STATICCALL", "DELEGATECALL") and
+                not frame.get("error") and not frame.get("revertReason") and
+                int(frame.get("value", "0x0"), 16) == 0 and
+                0 <= int(frame["gasUsed"], 16) <= int(frame["gas"], 16),
+                "Unexpected lending trace frame")
+        if context is not None:
+            require(frame["from"].lower() == context, "Lending trace caller mismatch")
+        execution_context = context if kind == "DELEGATECALL" else target
+        nested = frame.get("calls", [])
+        require(isinstance(nested, list) and len(nested) <= 256, "Lending trace child shape")
+        stack.extend((child, execution_context, depth + 1) for child in reversed(nested))
+    return count
+
+
+def trace_self_test():
+    owner, proxy, implementation, token = ("0x" + x * 20 for x in ("11", "22", "33", "44"))
+    tx = {"from": owner, "to": proxy, "input": "0x12345678", "value": "0x0"}
+    receipt = {"gasUsed": "0x100", "status": "0x1"}
+    leaf = {"from": proxy, "to": token, "type": "CALL", "input": "0x",
+            "gas": "0x80", "gasUsed": "0x10", "value": "0x0"}
+    delegate = {"from": proxy, "to": implementation, "type": "DELEGATECALL",
+                "input": tx["input"], "gas": "0x100", "gasUsed": "0x80", "calls": [leaf]}
+    trace = {**tx, "type": "CALL", "gas": "0x200", "gasUsed": "0x100", "calls": [delegate]}
+    allowed = {proxy, implementation, token}
+    require(check_lending_trace(trace, tx, receipt, allowed, implementation) == 3,
+            "Synthetic lending trace mismatch")
+    for field, value in (("to", owner), ("from", implementation), ("type", "CREATE"),
+                         ("gasUsed", "0x81"), ("error", "reverted"), ("value", "0x1")):
+        changed = copy.deepcopy(trace)
+        changed["calls"][0]["calls"][0][field] = value
+        try:
+            check_lending_trace(changed, tx, receipt, allowed, implementation)
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError(f"Unexpected trace acceptance: {field}")
+    for field, value in (("to", token), ("input", "0x"), ("type", "CALL")):
+        changed = copy.deepcopy(trace)
+        changed["calls"][0][field] = value
+        try:
+            check_lending_trace(changed, tx, receipt, allowed, implementation)
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError(f"Unexpected proxy trace acceptance: {field}")
+    print("Lending trace synthetic cases PASS 10/10", flush=True)
+
+
 def lifecycle(executable, compiled):
     def execute(name):
         def check_chain():
@@ -126,6 +198,7 @@ def lifecycle(executable, compiled):
             return matches[0]
 
         libraries = {}
+        fixture_contracts = set()
 
         def deploy(artifact, arguments=b""):
             wire = artifact["bytecode"][2:]
@@ -145,6 +218,7 @@ def lifecycle(executable, compiled):
             result = receipt["contractAddress"]
             require(result and rpc(name, "eth_getCode", [result, "latest"]) != "0x",
                     "Missing deployed contract")
+            fixture_contracts.add(result.lower())
             return result
 
         def build(contract, arguments=b""):
@@ -198,8 +272,12 @@ def lifecycle(executable, compiled):
             require(len(result) == 96, "Reserve token identities")
             return tuple(hexdata(result[i+12:i+32]) for i in (0, 32, 64))
 
-        collateral_a, _, _ = init_reserve(collateral, "COL")
-        debt_a, _, debt_v = init_reserve(debt, "DEBT")
+        collateral_tokens = init_reserve(collateral, "COL")
+        debt_tokens = init_reserve(debt, "DEBT")
+        collateral_a, _, _ = collateral_tokens
+        debt_a, _, debt_v = debt_tokens
+        fixture_contracts.update(address.lower() for address in
+                                 (pool, config, *collateral_tokens, *debt_tokens))
         require(all(token != ZERO for token in (collateral_a, debt_a, debt_v)),
                 "Missing reserve token")
         for token, account in ((collateral, owner), (debt, lender)):
@@ -256,6 +334,10 @@ def lifecycle(executable, compiled):
                     0 < gas <= gas_limit, "Independent type-2 fee mismatch")
             native_after = int(rpc(name, "eth_getBalance", [user, "latest"]), 16)
             require(native_before - native_after == gas * price, "Native gas debit mismatch")
+            trace = rpc(name, "debug_traceTransaction",
+                        [receipt["transactionHash"], {"tracer": "callTracer"}])
+            frames = check_lending_trace(trace, actual, receipt, fixture_contracts, pool_impl.lower())
+            print(mode, "bounded nested trace PASS", frames, "frames", flush=True)
             risk_after = account(user)
             transfer = hexdata(keccak256(b"Transfer(address,address,uint256)"))
             user_word = hexdata(addr(user))
@@ -338,4 +420,5 @@ def lifecycle(executable, compiled):
 if __name__ == "__main__":
     require(len(sys.argv) == 3 and sys.argv[1] == "--isolated",
             "Explicit opt-in required: --isolated executable")
+    trace_self_test()
     lifecycle(sys.argv[2], artifacts())
