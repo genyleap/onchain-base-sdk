@@ -570,7 +570,18 @@ raw and must be interpreted by the caller. `targetSuccess` describes only the
 optional post-operation target call, not the UserOperation's own execution
 success. State changes are discarded by `eth_call`; no trace/opcode rules or
 production admission are established. The runtime artifact is caller-supplied,
-not downloaded or implicitly trusted. See ADR-0201.
+not downloaded or implicitly trusted.
+
+`decodeEntryPointExecutionTrace` projects a single matching UserOperationEvent
+from a correlated Geth-compatible callTracer response with logs. It requires
+the expected root caller and EntryPoint, checks the event emitter, hash, sender,
+paymaster and nonce, and decodes canonical success and gas fields. It considers
+only the root and successful direct EntryPoint self-calls; reverted or unrelated
+subtrees are not execution evidence. Duplicate matching events are rejected.
+`LookupPlan` retains the local receipt identity. The trace request is passive;
+caller authentication and RPC correlation remain mandatory. This is a bounded
+provider-reported observation, not an execution proof or production admission.
+See ADR-0201.
 
 
 ### Base standard bridge primitives (E03)

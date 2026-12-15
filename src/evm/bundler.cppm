@@ -78,6 +78,8 @@ struct ReceiptIdentity final {
     core::Address sender;
     core::UInt256 nonce;
     std::optional<core::Address> paymaster;
+
+    [[nodiscard]] bool operator==(const ReceiptIdentity&) const noexcept = default;
 };
 
 /** @brief Provider-reported inclusion and per-operation gas evidence. */
@@ -220,6 +222,8 @@ struct LookupPlan final {
     Domain domain;
     core::Hash256 userOpHash;
     std::string expectedOperationJson;
+    /** @brief Full local identity captured with the signed wire fields. */
+    ReceiptIdentity identity;
     /** @brief ABI-encoded signed PackedUserOperation tuple, owned by this plan. */
     std::vector<std::uint8_t> encodedOperation;
 };
@@ -345,11 +349,16 @@ struct EntryPointSimulationArtifact final {
 /** @brief Full execution simulation request using an eth_call state override. */
 struct ExecutionSimulationPlan final {
     ReadRequest request;
+    /** @brief Geth-compatible debug_traceCall using callTracer with logs and stateOverrides. */
+    ReadRequest traceRequest;
     Domain domain;
     core::Hash256 userOpHash;
+    ReceiptIdentity identity;
     BlockObservation block;
+    core::Address simulationCaller;
     core::Address target;
     core::Hash256 simulationCodeHash;
+    core::Hash256 userOperationEventTopic;
 };
 
 /** @brief Decoded ERC-4337 uint256 validationData word. */
@@ -406,6 +415,22 @@ struct ExecutionSimulationResult final {
  */
 [[nodiscard]] auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<ExecutionSimulationResult, Failure>;
+
+/** @brief EntryPoint UserOperationEvent execution result recovered from callTracer logs. */
+struct ExecutionTraceResult final {
+    ReceiptIdentity identity;
+    bool success;
+    core::UInt256 actualGasCost;
+    core::UInt256 actualGasUsed;
+};
+
+/**
+ * @brief Decode exactly one matching UserOperationEvent from a Geth callTracer response.
+ * @note Requires callTracer with withLog=true and stateOverrides support. This is
+ *       endpoint-reported trace evidence, not a cryptographic state proof.
+ */
+[[nodiscard]] auto decodeEntryPointExecutionTrace(const ExecutionSimulationPlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<ExecutionTraceResult, Failure>;
 
 /**
  * @brief Immutable full unsigned wire snapshot and version-bound digest.

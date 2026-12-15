@@ -505,6 +505,10 @@ public:
             std::ranges::copy(selector, output.begin());
             return core::Hash256{output};
         }
+        if (input == "UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)") {
+            return core::Hash256::fromHex(
+                "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f").value();
+        }
         return hash(0x5a);
     }
 };
@@ -619,6 +623,10 @@ auto entryPointExecutionSimulation() -> int
             std::get<bundler::Error>(result.error()) == expected;
     };
     if (!plan || plan->request.method != "eth_call" ||
+        plan->traceRequest.method != "debug_traceCall" ||
+        plan->traceRequest.params.find("\"tracer\":\"callTracer\"") == std::string::npos ||
+        plan->traceRequest.params.find("\"withLog\":true") == std::string::npos ||
+        plan->traceRequest.params.find("\"stateOverrides\"") == std::string::npos ||
         plan->request.params.find("\"data\":\"0x97b2dcb9") == std::string::npos ||
         plan->request.params.find("\"code\":\"0x6000\"") == std::string::npos ||
         plan->simulationCodeHash != hash(0x5a)) {
@@ -730,6 +738,70 @@ auto entryPointExecutionSimulation() -> int
     if (!noTarget || noTarget->targetRequested || noTarget->targetSuccess ||
         !noTarget->targetResult.empty()) {
         return 103;
+    }
+    const auto topicAddress = [](const core::Address& value) {
+        return "0x" + std::string(24, '0') + value.toHex().substr(2);
+    };
+    const auto hexWord = [](const core::UInt256& value) {
+        constexpr char hexDigits[]{"0123456789abcdef"};
+        const auto bytes = value.bytes();
+        std::string result;
+        result.reserve(bytes.size() * 2);
+        for (const auto byte : bytes) {
+            result.push_back(hexDigits[byte >> 4U]);
+            result.push_back(hexDigits[byte & 0x0fU]);
+        }
+        return result;
+    };
+    const auto paymaster = plan->identity.paymaster.value_or(address(0));
+    const auto makeTrace = [&](bool success, bool duplicate) {
+        const auto nonceWord = hexWord(plan->identity.nonce);
+        const auto successWord = std::string(63, '0') + (success ? "1" : "0");
+        const auto data = nonceWord + successWord +
+            hexWord(quantity("0x123")) + hexWord(quantity("0x456"));
+        const auto log = "{\"address\":\"" + domain.entryPoint.toHex() +
+            "\",\"topics\":[\"" + plan->userOperationEventTopic.toHex() +
+            "\",\"" + plan->identity.userOpHash.toHex() +
+            "\",\"" + topicAddress(plan->identity.sender) +
+            "\",\"" + topicAddress(paymaster) +
+            "\"],\"data\":\"0x" + data + "\"}";
+        return "{\"type\":\"CALL\",\"from\":\"" +
+            plan->simulationCaller.toHex() + "\",\"to\":\"" +
+            domain.entryPoint.toHex() + "\",\"logs\":[" + log +
+            (duplicate ? "," + log : "") + "]}";
+    };
+    const auto trace = bundler::decodeEntryPointExecutionTrace(*plan,
+        {codec::Success{makeTrace(true, false)}});
+    const auto revertedTrace = bundler::decodeEntryPointExecutionTrace(*plan,
+        {codec::Success{makeTrace(false, false)}});
+    if (!trace || !trace->success || trace->identity != plan->identity ||
+        trace->actualGasCost != quantity("0x123") ||
+        trace->actualGasUsed != quantity("0x456") ||
+        !revertedTrace || revertedTrace->success ||
+        !fails(bundler::decodeEntryPointExecutionTrace(*plan,
+            {codec::Success{makeTrace(true, true)}}), bundler::Error::InvalidResult)) {
+        return 106;
+    }
+    auto nested = makeTrace(true, false);
+    const auto logsOffset = nested.find("\"logs\":");
+    if (logsOffset == std::string::npos) {
+        return 107;
+    }
+    const auto logs = nested.substr(logsOffset, nested.size() - logsOffset - 1);
+    nested.resize(logsOffset);
+    nested += "\"calls\":[{\"type\":\"CALL\",\"from\":\"" +
+        domain.entryPoint.toHex() + "\",\"to\":\"" + domain.entryPoint.toHex() +
+        "\"," + logs + "}]}";
+    const auto nestedResult = bundler::decodeEntryPointExecutionTrace(
+        *plan, {codec::Success{nested}});
+    if (!nestedResult || !nestedResult->success) {
+        return 108;
+    }
+    const auto child = nested.find("\"calls\":[{");
+    nested.insert(child + std::string_view{"\"calls\":[{"}.size(),
+        "\"error\":\"execution reverted\",");
+    if (bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{nested}})) {
+        return 109;
     }
     return 0;
 }

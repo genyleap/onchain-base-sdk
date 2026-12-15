@@ -2276,3 +2276,17 @@ validation data. Tests cover zero/unbounded, signature-failed, aggregated owner,
 validAfter/validUntil inclusive boundaries and decoded execution results.
 Targeted account.bundler.execution-simulation CTest PASS, Clang 23.1.6 Release;
 no new dependencies. Full root and installed Bundler suites are rerun below.
+
+2026-12-15 — E01 execution-event trace projection.
+Completed pending LookupPlan receipt-identity retention and execution trace
+projection. Root caller/EntryPoint/type and matching event emitter, hash,
+sender, paymaster, nonce and canonical success/gas fields are checked.
+The decoder accepts only root logs or successful direct EntryPoint self-call
+logs, consistent with the reference innerHandleOp execution path; reverted
+or unrelated subtrees are excluded. Duplicate matching events fail closed.
+Synthetic fixtures cover success, failure, duplicate event, direct self-call
+and reverted self-call. Root and installed account.bundler CTest 9/9 each
+PASS (session b6ba2cac-9a3b-428b-bcf7-5115275f86f7, exit 0, 69.775 s).
+No live trace request or on-chain execution was performed; provider/artifact
+qualification, aggregator-signature integration and isolated lifecycle remain
+open. No new dependencies or hosted CI. Technical acceptance unchanged.
