@@ -2999,3 +2999,32 @@ is receipt-attested, not independently recomputed or a charge proof.
 No new dependency, production code, public writes or hosted CI.
 Lexical architecture and diff checks PASS. No full regression,
 formatter, sanitizer or pinned knowledge contract run. E05 remains open.
+
+## 2026-12-15 — E05 independent historical Fjord L1 fee arithmetic
+
+Candidate base 8268ca2. Reference test only; no production SDK changes.
+Formula: https://specs.optimism.io/protocol/fjord/exec-engine.html;
+level-1 size model based on the specified FastLZ reference revision
+344eb4025f9ae866ebf7a2ec48850f7113a97a42. No external library added.
+Fixed finalized block 0x4354a3c, hash
+0x80409ae406f67e1693fd0bc848d6424169a1dc0fac604e1faf4692c14b012dc3.
+L1Block getters basefee=98987562, blobBaseFee=5124678,
+baseFeeScalar=2269, blobBaseFeeScalar=1055762; all receipt parameters
+match. Published type-2 RLP reconstruction hashes match observed
+transaction IDs. FastLZ lengths and independent Fjord fee arithmetic:
+
+| Index | Wire bytes | Compressed bytes | Recomputed L1 wei | Receipt difference |
+|---:|---:|---:|---:|---:|
+| 2 | 3033 | 1655 | 12081878100 | 0 |
+| 3 | 405 | 236 | 1394088034 | 0 |
+
+`python3 tests/consumer/base_fee_reference.py --read-only build/p11-full-consumer-ordinary/onchain_defi_reference_probe` exit 0.
+19/19 additional reference cases (seven RLP, four literal length,
+three formula, three invalid arithmetic, two out-of-scope inputs),
+6/6 existing SDK synthetic cases and 2/2 historical samples PASS.
+SDK composition agrees with independently recomputed L1, L2 and
+same-block zero operator fee. No general compression equivalence,
+level-2 implementation, independent L1 origin/consensus or fee charge
+proof; zero operator state does not establish active formula. No public
+writes, SDK dependency, hosted CI, full regression, formatter, sanitizer
+or pinned knowledge contract run. Lexical architecture and diff PASS.

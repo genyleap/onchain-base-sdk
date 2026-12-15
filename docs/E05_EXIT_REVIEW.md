@@ -316,9 +316,15 @@ Jovian formula is explicit, not inferred by the SDK. Both observed
 operator parameters are zero, so live evidence cannot distinguish
 the formulas; nonzero synthetic inputs distinguish them and negative
 cases reject mismatches and overflow. Synthetic 6/6 and historical
-2/2 PASS. L1 fee is the explicit receipt observation, not an
-independent FastLZ recomputation or proof of actual charged fees.
-No public writes. See VERIFICATION.md.
+2/2 PASS. The subsequent test-only L1 reference reconstructs the published
+type-2 bytes and verifies their transaction hashes; a bounded FastLZ
+level-1 size counter and Fjord regression formula use independently
+read L1Block base/blob fees and scalars. Both receipts match exactly:
+3033/1655 and 405/236 wire/compressed byte sizes, respectively.
+Nineteen additional boundary cases PASS. This is independent
+recomputation for the two selected samples, not a general compression
+equivalence proof, independent L1 origin proof or proof of actual
+charged fees. No public writes. See VERIFICATION.md.
 
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,

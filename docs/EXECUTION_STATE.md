@@ -1823,3 +1823,18 @@ Next: independent L1 charge evidence and nonzero live operator profile
 if available; remaining source, funding, trace, deployed Aave/hook,
 security and platform gates remain open. Baseline 12/12, extensions
 0/5 accepted.
+
+## 2026-12-15 — E05 independent historical Fjord L1 fee arithmetic
+
+Execution Level: HIGH. Base 8268ca2. Existing read-only fee runner
+reconstructs historical type-2 bytes, checks transaction hash, computes
+bounded level-1 FastLZ length and exact Fjord fee using same-block
+L1Block parameters independently correlated with receipt fields.
+Both historical receipts match L1 fee exactly; SDK total matches.
+Reference boundary cases 19/19 and existing SDK cases 6/6 PASS.
+No production code, dependency, new build, public mutation or hosted CI.
+Nonzero live operator parameters remain unavailable in selected block;
+no general FastLZ equivalence or independent consensus/charge proof.
+Next: remaining independent trace, deployment/source and trust gates;
+nonzero operator evidence if an authorized bounded sample exists.
+Baseline 12/12, extensions 0/5 accepted.
