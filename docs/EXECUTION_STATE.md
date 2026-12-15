@@ -1966,3 +1966,22 @@ identity; no automatic SignedOperation reservation, full signed snapshot
 recovery, actual reference execution or non-Linux qualification. Doxygen
 still unqualified. Next: bind identity to signed operation and integrate
 reference lifecycle. Baseline 12/12, extensions 0/5; no criteria waived.
+
+2026-12-15 — E01 signed-operation receipt identity integration.
+Base 3bfa5ee. PreparedOperation captures immutable ReceiptIdentity;
+SignedOperation exposes it without parsing JSON or I/O. Existing Journal
+and Bundler remain independently optional. Existing native journal-rpc
+integration test links Bundler, exercises sponsored high-nonce synthetic
+signed operation, reserve/reopen, correlated receipt and absence, sponsor
+mismatch and duplicate rejection. V3 gate: root configure/build affected
+onchain_bundler_tests/onchain_journal_rpc_tests, CTest 8/8 PASS; install,
+clean tests/consumer/journal-rpc configure with existing Boost prefix,
+journal_rpc_consumer build and installed.journal.restart 1/1 PASS.
+Session a081ab3d-8d3d-4454-969b-44b183c630ba exit 0 (72.477s).
+Clang 23.1.6 Linux Release; no production dependency, new tool/script,
+public dispatch or hosted CI. Caller maps receipt identity and reserves
+journal; no automatic reservation enforcement or signed wire retention.
+Provider doubles, not deployed account qualification; actual reference
+simulation/execution and full signed snapshot recovery remain open.
+Next: reference simulation/execution and deployed profile authentication.
+Baseline 12/12, extensions 0/5; existing documentation/platform gates open.

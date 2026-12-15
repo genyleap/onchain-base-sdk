@@ -692,8 +692,13 @@ auto PreparedOperation::capture(const Domain& domain, const operation::PackedOpe
     if (*hash == zeroHash) {
         return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
     }
+    // wireOperation already validates the nonempty paymaster prefix and address.
+    const auto paymaster = input.paymasterAndData.empty() ? std::nullopt :
+        std::optional{prefixAddress(input.paymasterAndData)};
+    const ReceiptIdentity identity{domain.chainId, *hash, domain.entryPoint,
+        input.sender, input.nonce, paymaster};
     return PreparedOperation{std::make_shared<const State>(
-        State{domain, *hash, delegate, std::move(*json)})};
+        State{domain, identity, delegate, std::move(*json)})};
 }
 
 auto PreparedOperation::domain() const noexcept -> Domain
@@ -703,7 +708,12 @@ auto PreparedOperation::domain() const noexcept -> Domain
 
 auto PreparedOperation::digest() const noexcept -> core::Hash256
 {
-    return m_state->digest;
+    return m_state->identity.userOpHash;
+}
+
+auto PreparedOperation::receiptIdentity() const noexcept -> ReceiptIdentity
+{
+    return m_state->identity;
 }
 
 auto PreparedOperation::delegate() const noexcept -> std::optional<core::Address>
@@ -896,6 +906,11 @@ auto SignedOperation::lookup() const -> LookupPlan
     const auto hash = prepared.digest();
     return {{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"},
         prepared.domain(), hash, m_signedJson};
+}
+
+auto SignedOperation::receiptIdentity() const noexcept -> ReceiptIdentity
+{
+    return m_approved.prepared().receiptIdentity();
 }
 
 auto decodeSubmission(const SubmissionRequest& request, const rpc::codec::Success& result)

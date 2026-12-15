@@ -6,6 +6,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <system_error>
 
 #include <sys/wait.h>
@@ -30,6 +31,8 @@ import onchain.evm.transaction;
 import onchain.evm.transaction.signing;
 import onchain.evm.transaction.rpc;
 import onchain.evm.transaction.journal;
+import onchain.evm.account.bundler;
+import onchain.evm.account.operation;
 import onchain.rpc.client;
 import onchain.rpc.codec;
 import onchain.transport;
@@ -40,6 +43,8 @@ namespace crypto = onchain::crypto;
 namespace tx = onchain::evm::transaction;
 namespace signing = tx::signing;
 namespace simulation = tx::rpc;
+namespace bundler = onchain::evm::account::bundler;
+namespace operation = onchain::evm::account::operation;
 namespace fs = std::filesystem;
 using tx::journal::FileJournal;
 namespace client = onchain::rpc::client;
@@ -56,7 +61,7 @@ public:
         -> std::expected<Hash256, onchain::crypto::Error> override
     {
         Hash256::Bytes hash{};
-        if (bytes.size() == 97) {
+        if (bytes.size() == 97 || bytes.size() == 161) {
             for (std::size_t i{}; i < bytes.size(); ++i) {
                 hash[i % hash.size()] ^= std::to_integer<std::uint8_t>(bytes[i]);
             }
@@ -92,6 +97,30 @@ public:
         crypto::PublicKey::Bytes bytes{};
         bytes.front() = 0x04;
         return crypto::PublicKey::fromUncompressed(bytes);
+    }
+};
+
+class OperationHash final : public crypto::KeccakProvider {
+public:
+    [[nodiscard]] auto digest(std::span<const std::byte>) const
+        -> std::expected<Hash256, crypto::Error> override
+    {
+        Hash256::Bytes bytes{};
+        bytes.fill(0x5a);
+        return Hash256{bytes};
+    }
+};
+
+class OperationSigner final : public bundler::AccountSigner {
+public:
+    [[nodiscard]] auto sign(const bundler::ApprovedOperation&)
+        -> std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> override
+    {
+        std::vector<std::uint8_t> signature(65);
+        signature[31] = 1;
+        signature[63] = 1;
+        signature.back() = 27;
+        return signature;
     }
 };
 
@@ -288,6 +317,97 @@ int main()
         std::get<signing::JournalError>(result.error()) != signing::JournalError::AlreadyReserved ||
         !backend.requests.empty() || signer.calls != 1) {
         return 15;
+    }
+
+    // Passive user-operation recovery using the same native journal.
+    // All providers and operation fields here are synthetic, with no dispatch.
+    const OperationHash operationHash;
+    OperationSigner operationSigner;
+    Address::Bytes accountBytes{};
+    accountBytes.fill(0x33);
+    const Address account{accountBytes};
+    Address::Bytes entryBytes{};
+    entryBytes.fill(0x22);
+    const Address entry{entryBytes};
+    Address::Bytes ownerBytes{};
+    ownerBytes.fill(0x5a);
+    const Address owner{ownerBytes};
+    Address::Bytes sponsorBytes{};
+    sponsorBytes.fill(0x44);
+    const Address sponsor{sponsorBytes};
+    const auto nonce = UInt256::fromQuantity("0x10000000000000007").value();
+    const auto sponsorData = operation::packPaymaster(sponsor, UInt256{}, UInt256{}, {});
+    if (!sponsorData) {
+        return 30;
+    }
+    const bundler::Domain domain{*chain, entry, bundler::Version::V09};
+    const bundler::BlockObservation operationBlock{*chain,
+        UInt256::fromQuantity("0x2a").value(), *blockHash};
+    const operation::PackedOperation input{account, nonce, {}, {}, {}, {}, {}, {}, {}, *sponsorData};
+    const auto captured = bundler::PreparedOperation::capture(domain, input, {}, operationHash);
+    if (!captured) {
+        return 31;
+    }
+    const auto simulated = bundler::SimulationEvidence::record(*captured, operationBlock,
+        bundler::SimulationOutcome::Succeeded);
+    if (!simulated) {
+        return 32;
+    }
+    const auto authorized = bundler::ApprovedOperation::approve(*captured, *simulated,
+        operationBlock, bundler::ApprovalDecision::Approve);
+    if (!authorized) {
+        return 33;
+    }
+    const bundler::DirectOwnerVerifier verifier{
+        {domain, operationBlock, account, owner}, std::cref(recovery), std::cref(operationHash)};
+    const auto signedOperation = bundler::SignedOperation::request(*authorized, operationBlock,
+        operationSigner, verifier);
+    if (!signedOperation) {
+        return 34;
+    }
+    const auto identity = signedOperation->receiptIdentity();
+    if (identity.chainId != *chain || identity.entryPoint != entry || identity.sender != account ||
+        identity.nonce != nonce || identity.paymaster != sponsor ||
+        identity.userOpHash != signedOperation->lookup().userOpHash) {
+        return 35;
+    }
+    const tx::journal::UserOperationRecord operationRecord{
+        {identity.chainId, identity.entryPoint, identity.sender, identity.nonce},
+        identity.userOpHash, identity.paymaster};
+    if (!(*reopened)->reserve(operationRecord)) {
+        return 36;
+    }
+    const auto recoveredJournal = FileJournal::open(temporary.path.string(), hash);
+    if (!recoveredJournal) {
+        return 37;
+    }
+    const auto recoveredOperation = (*recoveredJournal)->load(operationRecord.key);
+    if (!recoveredOperation || !*recoveredOperation || **recoveredOperation != operationRecord) {
+        return 38;
+    }
+    const auto& saved = **recoveredOperation;
+    const bundler::ReceiptIdentity expected{saved.key.chainId, saved.userOpHash,
+        saved.key.entryPoint, saved.key.sender, saved.key.nonce, saved.paymaster};
+    const auto receiptPlan = bundler::receiptRequest(expected.userOpHash);
+    const auto absent = bundler::decodeReceipt(expected, {"null"});
+    const auto receiptJson = R"({"userOpHash":")" + identity.userOpHash.toHex() +
+        R"(","entryPoint":")" + entry.toHex() + R"(","sender":")" + account.toHex() +
+        R"(","nonce":")" + nonce.toQuantity() + R"(","paymaster":")" + sponsor.toHex() +
+        R"(","actualGasCost":"0x100","actualGasUsed":"0x80","success":true,"receipt":{"transactionHash":")" +
+        blockHash->toHex() + R"(","blockHash":")" + blockHash->toHex() +
+        R"(","blockNumber":"0x2a","status":"0x1"}})";
+    const auto included = bundler::decodeReceipt(expected, {receiptJson});
+    auto conflictingIdentity = expected;
+    conflictingIdentity.paymaster.reset();
+    const auto conflicting = bundler::decodeReceipt(conflictingIdentity, {receiptJson});
+    const auto duplicateReservation = (*recoveredJournal)->reserve(operationRecord);
+    if (!included || !*included || !(**included).succeeded ||
+        conflicting || conflicting.error() != bundler::Failure{bundler::Error::IdentityMismatch} ||
+        !receiptPlan || receiptPlan->method != "eth_getUserOperationReceipt" ||
+        receiptPlan->params != "[\"" + identity.userOpHash.toHex() + "\"]" ||
+        !absent || *absent || duplicateReservation ||
+        duplicateReservation.error() != signing::JournalError::AlreadyReserved) {
+        return 39;
     }
     return 0;
 }

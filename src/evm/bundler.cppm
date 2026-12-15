@@ -282,6 +282,10 @@ public:
 
     [[nodiscard]] auto domain() const noexcept -> Domain;
     [[nodiscard]] auto digest() const noexcept -> core::Hash256;
+    /** @brief Locally computed receipt identity, captured with the unsigned wire fields.
+     * @note Passive identity only; does not imply signing or submission.
+     */
+    [[nodiscard]] auto receiptIdentity() const noexcept -> ReceiptIdentity;
     [[nodiscard]] auto delegate() const noexcept -> std::optional<core::Address>;
     [[nodiscard]] auto unsignedJson() const -> std::string;
     [[nodiscard]] bool sameCapture(const PreparedOperation& other) const noexcept;
@@ -289,7 +293,7 @@ public:
 private:
     struct State final {
         Domain domain;
-        core::Hash256 digest;
+        ReceiptIdentity identity;
         std::optional<core::Address> delegate;
         std::string json;
     };
@@ -449,6 +453,15 @@ public:
 
     /** @brief Produce the exact locally signed by-hash recovery/observation plan. */
     [[nodiscard]] auto lookup() const -> LookupPlan;
+
+    /**
+     * @brief Return the immutable signed operation's passive receipt identity.
+     * @return Owning chain, digest, EntryPoint, account, full nonce and sponsor values.
+     * @note Use to reserve a durable journal record before external dispatch and
+     * to correlate receipts after restart. This accessor performs no I/O,
+     * grants no authorization and does not itself reserve or submit anything.
+     */
+    [[nodiscard]] auto receiptIdentity() const noexcept -> ReceiptIdentity;
 
 private:
     SignedOperation(const ApprovedOperation& approved, std::string signedJson);
