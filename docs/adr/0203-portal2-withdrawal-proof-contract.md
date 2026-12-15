@@ -34,3 +34,26 @@ mismatch and route rejection. See VERIFICATION.md for executed evidence.
 
 Revisit for independently authenticated current portal versions, trie
 proof verification and cross-chain lifecycle/recovery integration.
+
+2026-12-15 — Selected deployed interface qualification (Ethereum block
+26634063, 0xa9356d72a61f60275bee667ebb55c7e70e823494be49e303773b8eb0fb8d238c).
+Base portal proxy 0x49048044D57e1C92A77f79988d21Fa8fAF74E97e reports
+contract semver 6.0.1. EIP-1967 implementation slot identifies
+0x03863Ab7F64B733cFF85C8fF44a86601C568Ca70. Sourcify v2 contract record
+chain 1, matchId 54957399, verified 2026-10-06T06:24:52Z,
+Solidity 0.8.15+commit.e14f2714, runtimeMatch match; four immutable
+transformations. Its recorded onchain runtime exactly equals the
+19,458 bytes returned by block-pinned Ethereum eth_getCode. ABI check
+confirms the selected proof, external-proof finalization, readiness
+and finalized-flag signatures, tuple members, state mutability and
+outputs. Existing pinned Foundry independently derived all four
+selectors (4870496f, 43ca1c50, 71c1566e, a14238e7), matching the SDK.
+Reference suffix V180 denotes the op-contracts/v1.8.0 release profile,
+not the current portal's contract semver. No new wrapper or duplicate
+encoder is required for this selected ABI. The observed version and
+runtime identity do not establish equal execution semantics, a valid
+L1 game, or qualification of all deployed bridge contracts. Historical
+real proof/recovery evidence at 1ffb091 remains applicable. Full isolated
+reference execution and remaining deployment behavior qualification
+are deferred, not passed. No network mutation or production dispatch.
+Source: https://sourcify.dev/server/v2/contract/1/0x03863Ab7F64B733cFF85C8fF44a86601C568Ca70?fields=abi,compilation,runtimeBytecode

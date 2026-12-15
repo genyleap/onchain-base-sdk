@@ -2103,3 +2103,21 @@ E03 remains open; E04 accepted unchanged, baseline 12/12, extensions 1/5.
 Upstream engineering authority 6ef9d986 reviewed for changed documentation
 and layout guidance; repository-wide migration not performed. Existing
 pinned authority retained for this test-only increment.
+
+2026-12-15 — E03 selected current Portal ABI/deployment identity qualification.
+Base 1ffb091. Observed at Ethereum block 26634063: EIP-1967 implementation
+slot and version 6.0.1; Sourcify matchId 54957399; exact 19,458-byte RPC
+runtime match, four immutable transformations. All four selected ABI
+signatures, nested tuple shapes, return types, mutability and independently
+derived Foundry selectors match existing SDK reference encoders. See
+ADR-0203. V180 refers to op-contracts release, not contract semver.
+No production source changes or redundant tests; preserved real EIP-1186
+and recovery evidence, no public mutation. No cached OP Stack isolated
+reference environment or verified complete lifecycle fixture present.
+Following repeated owner direction to close E03 and prior separation of
+development from execution qualification, close active development only.
+Keep E03 technical acceptance 0/1, isolated reference execution, L1 game
+commitment and remaining deployment behavior gates explicit. Do not
+claim whole bridge qualification or waive criteria. Advance E05; E04
+accepted, E01 deferred, E02 dependency unresolved; baseline 12/12,
+extension acceptance 1/5. No new dependency or hosted CI.
