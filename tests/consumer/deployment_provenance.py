@@ -11,7 +11,9 @@ import urllib.parse
 import urllib.request
 
 from defi_reference_probe import (
-    AAVE, AAVE_PROVIDER, AAVE_ORACLE, CHAIN, addr, data, public, raw, require, keccak256,
+    AAVE, AAVE_PROVIDER, AAVE_ORACLE, CHAIN, V2, V2_FACTORY, V3, V3_FACTORY,
+    V3_ROUTER, V3_POSITIONS, V4, V4_MANAGER, WETH, ZERO,
+    addr, data, public, raw, require, keccak256,
 )
 from v4_native_reference_lifecycle import RUNTIMES
 
@@ -137,15 +139,54 @@ def aave_links(anchor, read=public):
     print("Pinned Aave identity links PASS 5/5", flush=True)
 
 
-def main(aave=False):
+# Identities retained from the initial recorded reference observations.
+ADDITIONAL_UNISWAP_RUNTIMES = {
+    V2: "ec2a9bc649a4a1f23eee18c570628b28c03c665cdd7ebbdb3c46a6c4007959c1",
+    V2_FACTORY: "bab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
+    V3: "ceb5b8bc35e09fc64b1c48c6b920e0d2e37d5710e4f3ef214e1a81f75acee51e",
+    V3_FACTORY: "95707a4ac71f20181a63ef7d180e3c625be5d20fc8f6f980befa966bad568132",
+    V3_ROUTER: "38bd640f47df62b2fd5a6755a63f4976ad847dc9b946ae0d145d21d16bb124e4",
+    V3_POSITIONS: "9177a11768996e8f951e0f0013d7165134178b15b21fb9916108f995e6c564bf",
+    V4: "0db83a28f61d9261b79cefd2217ab6fa26fe355a066ff609c9f606edc4bcf4f5",
+}
+
+
+def uniswap_links(anchor, read=public):
+    links = (
+        (V2, "factory()", V2_FACTORY),
+        (V2, "WETH()", WETH),
+        (V3, "factory()", V3_FACTORY),
+        (V3, "WETH9()", WETH),
+        (V3_ROUTER, "factory()", V3_FACTORY),
+        (V3_ROUTER, "WETH9()", WETH),
+        # This Router02 deployment does not configure a V2 factory.
+        (V3_ROUTER, "factoryV2()", ZERO),
+        (V3_POSITIONS, "factory()", V3_FACTORY),
+        (V3_POSITIONS, "WETH9()", WETH),
+        (V4, "poolManager()", V4_MANAGER),
+    )
+    for target, signature, expected in links:
+        check_address_word(read("eth_call", [{"to": target, "data": data(signature)}, anchor]),
+                           expected, signature)
+    print("Pinned Uniswap identity links PASS 10/10", flush=True)
+
+
+def main(scope):
     require(public("eth_chainId", []) == hex(CHAIN), "Wrong chain")
     block = public("eth_getBlockByNumber", ["finalized", False])
     anchor = {"blockHash": block["hash"], "requireCanonical": True}
     require(len(raw(block["hash"])) == 32, "Invalid block hash")
     print("Finalized anchor", block["number"], block["hash"], flush=True)
-    runtimes = AAVE_RUNTIMES if aave else RUNTIMES
-    if aave:
+    runtimes = {
+        "--read-only": RUNTIMES,
+        "--aave-read-only": AAVE_RUNTIMES,
+        "--uniswap-read-only": ADDITIONAL_UNISWAP_RUNTIMES,
+        "--all-read-only": {**RUNTIMES, **AAVE_RUNTIMES, **ADDITIONAL_UNISWAP_RUNTIMES},
+    }[scope]
+    if scope in ("--aave-read-only", "--all-read-only"):
         aave_links(anchor)
+    if scope in ("--uniswap-read-only", "--all-read-only"):
+        uniswap_links(anchor)
     successes = 0
     for address, digest in runtimes.items():
         try:
@@ -275,6 +316,7 @@ if __name__ == "__main__":
         self_test()
         aave_self_test()
     else:
-        require(sys.argv[1:] in (["--read-only"], ["--aave-read-only"]),
-                "Explicit --read-only, --aave-read-only or --self-test required")
-        raise SystemExit(main(aave=sys.argv[1] == "--aave-read-only"))
+        require(len(sys.argv) == 2 and sys.argv[1] in (
+            "--read-only", "--aave-read-only", "--uniswap-read-only", "--all-read-only"),
+            "Explicit read-only scope or --self-test required")
+        raise SystemExit(main(sys.argv[1]))

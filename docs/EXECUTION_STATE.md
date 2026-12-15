@@ -1793,3 +1793,17 @@ Remaining: local source reproduction with exact historical compilers,
 independent consensus and constructor evidence, deployed Aave execution
 qualification, funding domain and full trace/fee/security/platform gates.
 Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 complete selected Uniswap runtime records
+
+Execution Level: HIGH. Base 5ce434b. Added seven pinned V2/V3/V4
+quoter identities and ten getter links to the existing comparator.
+All sixteen selected runtime records and fifteen identity links
+PASS under one finalized anchor; existing synthetic cases PASS 23/23.
+Session 44ff79f3-0593-4769-b60e-68d3ad043b67 exit 0. No production
+change, SDK dependency, public mutation or hosted CI. Remaining local
+source reproduction and independent consensus/constructor evidence
+are distinct from provider runtime reconciliation. Next: independent
+Base execution-fee evidence; current Aave execution and other trust,
+funding, trace, security and platform gates remain open.
+Baseline 12/12, extensions 0/5 accepted.

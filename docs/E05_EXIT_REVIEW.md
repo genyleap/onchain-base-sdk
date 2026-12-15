@@ -287,6 +287,22 @@ This is read-only, provider-attested identity evidence, not a local
 recompilation, deployment transaction or state proof, nor qualification
 of the deployed pool mutation lifecycle.
 
+### Complete selected Uniswap runtime record cross-check
+
+The explicit --uniswap-read-only scope adds the previously recorded V2
+router/factory, V3 factory/quoter/router/positions and V4 quoter runtime
+identities. All seven records reconcile; SwapRouter02 uses the existing
+bijective immutable range-group rule. Ten same-block getter checks
+correlate configured factories, wrapped native token and V4 pool
+manager; the selected SwapRouter02 factoryV2 getter is zero, not a
+qualification of V2 routing through that deployment. The --all-read-only
+scope checks all sixteen pinned runtime records and fifteen identity
+links under one finalized block anchor. Session
+44ff79f3-0593-4769-b60e-68d3ad043b67 exit 0. Existing synthetic comparator
+and Aave linkage cases PASS 23/23. This completes the selected provider
+runtime record comparison, not independent local source recompilation,
+constructor semantics or the full E05 acceptance gate.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,

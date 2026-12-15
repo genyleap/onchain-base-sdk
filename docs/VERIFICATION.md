@@ -2942,3 +2942,31 @@ constructor attestation or independent consensus proof. No production
 code, new SDK dependencies or hosted CI. Lexical architecture and diff
 checks PASS. No fresh full SDK build, formatter, sanitizer or pinned
 knowledge contract run. E05 remains open.
+
+## 2026-12-15 — E05 complete selected Uniswap runtime records
+
+Candidate base 5ce434b. Seven additional identities from the initial
+recorded runtime table, no automatic repinning. Single finalized anchor
+0x4354a3c, hash
+0x80409ae406f67e1693fd0bc848d6424169a1dc0fac604e1faf4692c14b012dc3.
+
+| Contract | Compiler | Provider status | Comparison |
+|---|---|---|---|
+| UniswapV2Router02 | 0.6.6+commit.6c089d02 | exact_match | IMMUTABLE_RECONCILED |
+| UniswapV2Factory | 0.5.16+commit.9c3226ce | exact_match | BYTE_EXACT |
+| QuoterV2 | 0.7.6+commit.7338295f | match | IMMUTABLE_RECONCILED |
+| UniswapV3Factory | 0.7.6+commit.7338295f | match | IMMUTABLE_RECONCILED |
+| SwapRouter02 | 0.7.6+commit.7338295f | match | IMMUTABLE_RANGE_RECONCILED |
+| NonfungiblePositionManager | 0.7.6+commit.7338295f | match | IMMUTABLE_RECONCILED |
+| V4Quoter | 0.8.26+commit.8a97fa7a | match | IMMUTABLE_RECONCILED |
+
+- `python3 tests/consumer/deployment_provenance.py --self-test` PASS 23/23
+  existing synthetic cases.
+- `python3 tests/consumer/deployment_provenance.py --all-read-only`
+  PASS 16/16 selected runtime records and 15/15 identity links (Aave 5,
+  Uniswap 10), session 44ff79f3-0593-4769-b60e-68d3ad043b67 exit 0,
+  combined elapsed 6.240s. The selected SwapRouter02 factoryV2 is zero.
+  All pinned hashes match. No public writes, local source recompilation,
+  constructor attestation or independent consensus proof. No production
+  change, SDK dependency, hosted CI, fresh full SDK build, sanitizer,
+  formatter or pinned knowledge contract run. E05 remains open.
