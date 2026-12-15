@@ -191,6 +191,87 @@ int verifyPortableFormat(
     if (trailing || trailing.error() != JournalError::InvalidRecord) {
         return 37;
     }
+
+    using onchain::evm::transaction::journal::UserOperationKey;
+    using onchain::evm::transaction::journal::UserOperationRecord;
+    const auto entry = Address::fromHex("0x3333333333333333333333333333333333333333").value();
+    const auto sponsor = Address::fromHex("0x4444444444444444444444444444444444444444").value();
+    const auto nonce = UInt256::fromQuantity("0x10000000000000007").value();
+    const auto digestValue = Hash256::fromHex(
+        "0x5555555555555555555555555555555555555555555555555555555555555555").value();
+    const UserOperationKey key{chain, entry, sender, nonce};
+    const UserOperationRecord operation{key, digestValue, sponsor};
+    const auto unobserved = journal.load(key);
+    if (!unobserved || *unobserved || !journal.reserve(operation)) {
+        return 38;
+    }
+    auto different = operation;
+    different.userOpHash = Hash256{Hash256::Bytes{1}};
+    const auto duplicate = journal.reserve(different);
+    if (duplicate || duplicate.error() != JournalError::AlreadyReserved) {
+        return 39;
+    }
+    auto lowNonce = operation;
+    lowNonce.key.nonce = UInt256::fromQuantity("0x7").value();
+    lowNonce.paymaster.reset();
+    if (!journal.reserve(lowNonce)) {
+        return 40;
+    }
+    auto otherEntry = operation;
+    otherEntry.key.entryPoint = *otherSender;
+    if (!journal.reserve(otherEntry)) {
+        return 41;
+    }
+    auto invalid = operation;
+    invalid.key.chainId = UInt256{};
+    const auto invalidWrite = journal.reserve(invalid);
+    if (invalidWrite || invalidWrite.error() != JournalError::InvalidRecord) {
+        return 42;
+    }
+    const auto utf8 = directory.u8string();
+    const auto reopened = FileJournal::open(
+        {reinterpret_cast<const char*>(utf8.data()), utf8.size()}, checksum);
+    if (!reopened) {
+        return 43;
+    }
+    for (const auto& expectedOperation : {operation, lowNonce, otherEntry}) {
+        const auto recovered = (*reopened)->load(expectedOperation.key);
+        if (!recovered || !*recovered || **recovered != expectedOperation) {
+            return 44;
+        }
+    }
+    // Independent fixed-width path, including the high nonce word.
+    const auto operationPath = directory /
+        ("uo1-0000000000000000000000000000000000000000000000000000000000014a34-"
+         "3333333333333333333333333333333333333333-"
+         "1111111111111111111111111111111111111111-"
+         "0000000000000000000000000000000000000000000000010000000000000007");
+    {
+        std::ifstream input{operationPath, std::ios::binary};
+        std::array<std::uint8_t, 193> stored{};
+        input.read(reinterpret_cast<char*>(stored.data()), static_cast<std::streamsize>(stored.size()));
+        if (!input || input.peek() != std::char_traits<char>::eof() ||
+            stored[0] != 0x4f || stored[2] != 0x55 || stored[4] != 1 ||
+            stored[100] != 1 || stored[108] != 7 || stored[109] != 0x55 ||
+            stored[141] != 0x44) {
+            return 45;
+        }
+    }
+    {
+        std::fstream output{operationPath, std::ios::binary | std::ios::in | std::ios::out};
+        output.seekp(109);
+        output.put(static_cast<char>(0x56));
+        output.close();
+        if (!output) {
+            return 46;
+        }
+    }
+    const auto corrupted = (*reopened)->load(key);
+    const auto stillReserved = (*reopened)->reserve(operation);
+    if (corrupted || corrupted.error() != JournalError::InvalidRecord ||
+        stillReserved || stillReserved.error() != JournalError::AlreadyReserved) {
+        return 47;
+    }
     return 0;
 }
 

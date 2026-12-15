@@ -1948,3 +1948,21 @@ rate limit. Provider doubles only; deployed policy and real signature
 integration remain unqualified. No new tooling/dependency/hosted CI.
 Next: durable recovery and actual reference lifecycle. Baseline 12/12,
 extensions 0/5. Existing Doxygen/release gates remain open.
+
+2026-12-15 — E01 native durable user-operation identity recovery.
+Base 463caed. Existing FileJournal gains UserOperationKey/Record and
+reserve/load overloads with complete uint256 nonce, separate versioned
+193-byte record, checksum, exclusive creation and existing durable
+native backend. No signed wire material retained. Root build target
+onchain_journal_tests and transaction.journal.native 1/1 PASS; install,
+clean existing tests/consumer/journal configure, journal_consumer build
+and installed.journal.native 1/1 PASS. V3 gate, Clang 23.1.6 Linux
+Release; session 3ce17e26-793f-46d2-9d95-f908b05c6aa1 exit 0 (37.214s).
+Existing test checks high nonce, reopen, duplicate, domain and corrupt
+record rejection; existing ordinary record compatibility preserved.
+No new source files, dependencies, tooling, Python or hosted CI.
+Passive receipt identity only, caller supplies independently established
+identity; no automatic SignedOperation reservation, full signed snapshot
+recovery, actual reference execution or non-Linux qualification. Doxygen
+still unqualified. Next: bind identity to signed operation and integrate
+reference lifecycle. Baseline 12/12, extensions 0/5; no criteria waived.
