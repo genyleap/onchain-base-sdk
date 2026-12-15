@@ -792,7 +792,8 @@ auto authorization() -> int
     }
 
     TestOwnerRecovery recovery;
-    const bundler::DirectOwnerObservation owner{domain, block, address(3), address(0x5a)};
+    const bundler::DirectOwnerObservation owner{
+        domain, block, address(3), address(0x5a), hash(0x5a)};
     const bundler::DirectOwnerVerifier direct{owner, std::cref(recovery), std::cref(provider)};
     std::array<std::uint8_t, 65> signature{};
     signature[31] = 1;
@@ -894,6 +895,34 @@ auto authorization() -> int
         bundler::decodeDirectOwnerRead(*reads, {"\"0x1\""}, entryResult, nonceResult) ||
         bundler::decodeDirectOwnerRead(*reads, {"null"}, entryResult, nonceResult)) {
         return 72;
+    }
+    const auto codePlan = bundler::directOwnerCodeReadRequest(*checked, hash(0x5a));
+    if (!codePlan || codePlan->request.method != "eth_getCode" ||
+        codePlan->request.params != "[\"" + address(3).toHex() +
+            "\",{\"blockHash\":\"" + block.hash.toHex() +
+            "\",\"requireCanonical\":true}]") {
+        return 74;
+    }
+    const codec::Success codeResult{"\"0x6001600055\""};
+    const auto codeObservation =
+        bundler::decodeDirectOwnerCodeRead(*codePlan, codeResult, provider);
+    if (!codeObservation || codeObservation->runtimeCodeHash != hash(0x5a)) {
+        return 75;
+    }
+    const auto wrongCodePlan = bundler::directOwnerCodeReadRequest(*checked, hash(0x6a));
+    if (!wrongCodePlan) {
+        return 76;
+    }
+    const auto wrongCode = bundler::decodeDirectOwnerCodeRead(*wrongCodePlan, codeResult, provider);
+    if (wrongCode || !std::holds_alternative<bundler::Error>(wrongCode.error()) ||
+        std::get<bundler::Error>(wrongCode.error()) != bundler::Error::IdentityMismatch ||
+        bundler::decodeDirectOwnerCodeRead(*codePlan, {"\"0x\""}, provider)) {
+        return 77;
+    }
+    auto tamperedCodePlan = *codePlan;
+    tamperedCodePlan.request.params += " ";
+    if (bundler::decodeDirectOwnerCodeRead(tamperedCodePlan, codeResult, provider)) {
+        return 78;
     }
     auto paddedOwner = ownerResult;
     paddedOwner.json[3] = '1';

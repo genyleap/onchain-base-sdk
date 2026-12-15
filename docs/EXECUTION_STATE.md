@@ -2194,3 +2194,20 @@ against installed modules and installed.account.bundler 7/7 PASS; git diff
 E02 remains 0/1 technical acceptance: authenticated remote service policy,
 authorized service integration and E01 production qualification remain open.
 Overall extension acceptance remains 1/5; no release authorization.
+
+2026-12-15 — E01 same-block deployed account runtime identity.
+Base e68176a. Added DirectOwnerCodeReadPlan and block-hash-pinned eth_getCode
+request/decoder. Caller supplies a nonzero trusted runtime artifact hash; decoder
+parses bounded code, enforces nonempty EIP-170 24,576-byte maximum, hashes exact
+runtime bytes with the existing KeccakProvider, and rejects mismatched code,
+request mutation and malformed/empty code. DirectOwnerObservation now carries
+runtimeCodeHash; DirectOwnerVerifier rejects observations lacking code identity.
+This is authenticated endpoint RPC evidence, not a cryptographic state proof;
+caller still authenticates artifact, endpoint and account policy. Existing
+Bundler authorization fixture covers request identity, expected/mismatched
+hash, empty code and tampered request. Root account.bundler 7/7 PASS; installed
+consumer rebuilt against installed modules and installed.account.bundler 7/7
+PASS; git diff --check PASS. Server session c3025239-aa27-43c5-903a-18701abb31b4
+exit 0 (34.243s), Clang 23.1.6 Linux Release. No new dependencies or hosted CI.
+E01 remains 0/1: independently authenticated deployed artifact/policy,
+reference simulation/execution and isolated lifecycle remain open.

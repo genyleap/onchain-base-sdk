@@ -534,10 +534,13 @@ checks block, invokes caller-selected account signer once and independent
 account-specific verifier once; no automatic EOA assumption. `submission`
 returns a passive send plan for the same current block; `decodeSubmission`
 requires matching hash. `lookup` recovers the exact signed snapshot.
-No key custody, actual simulation, account verifier implementation,
-gas/economic policy, service trust, dispatch, retry, durable journal or
-canonicality proof. Caller must authenticate observations and approval,
-refresh block, and reconcile uncertain outcomes. See ADR-0201.
+`directOwnerCodeReadRequest` and `decodeDirectOwnerCodeRead` additionally bind
+`eth_getCode` to the same canonical block hash and compare the runtime Keccak
+digest with a caller-trusted deployment artifact. `DirectOwnerVerifier` rejects
+observations without that code identity and implements the restricted
+raw-digest v0.8/v0.9 ECDSA owner profile. This is endpoint-authenticated RPC
+evidence, not a state proof; caller still authenticates the endpoint, artifact
+and account policy. See ADR-0201.
 
 
 ### Base standard bridge primitives (E03)

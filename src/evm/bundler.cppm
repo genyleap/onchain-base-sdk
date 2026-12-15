@@ -49,6 +49,7 @@ enum class Error {
 
 /** @brief Bounded JSON or typed projection failure. */
 using Failure = std::variant<Error, encoding::json::Error>;
+using CodeFailure = std::variant<Error, encoding::json::Error, crypto::Error>;
 
 /** @brief Passive read-only RPC plan; method points to a static literal. */
 struct ReadRequest final {
@@ -474,6 +475,8 @@ struct DirectOwnerObservation final {
     core::Address account;
     /** @brief Independently authenticated ECDSA owner address. */
     core::Address owner;
+    /** @brief Runtime Keccak code hash observed at the same canonical block. */
+    core::Hash256 runtimeCodeHash{core::Hash256::Bytes{}};
 };
 
 /**
@@ -509,6 +512,31 @@ struct DirectOwnerReadPlan final {
 [[nodiscard]] auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
     const rpc::codec::Success& owner, const rpc::codec::Success& entryPoint,
     const rpc::codec::Success& keyedNonce) -> std::expected<DirectOwnerObservation, Failure>;
+
+/** @brief Expected runtime identity and block-pinned eth_getCode request. */
+struct DirectOwnerCodeReadPlan final {
+    DirectOwnerObservation expected;
+    core::Hash256 expectedRuntimeCodeHash;
+    ReadRequest request;
+};
+
+/**
+ * @brief Prepare a canonical block-hash-bound runtime-code identity read.
+ * @note The expected hash must come from an independently trusted deployment
+ *       artifact. eth_getCode is an RPC observation, not a Merkle proof.
+ */
+[[nodiscard]] auto directOwnerCodeReadRequest(const DirectOwnerObservation& observation,
+    const core::Hash256& expectedRuntimeCodeHash)
+    -> std::expected<DirectOwnerCodeReadPlan, Failure>;
+
+/**
+ * @brief Verify the returned runtime bytes against the trusted Keccak code hash.
+ * @note Rejects empty code and code larger than the EVM 24,576-byte limit.
+ *       Caller authenticates the RPC endpoint and response correlation.
+ */
+[[nodiscard]] auto decodeDirectOwnerCodeRead(const DirectOwnerCodeReadPlan& plan,
+    const rpc::codec::Success& code, const crypto::KeccakProvider& keccak)
+    -> std::expected<DirectOwnerObservation, CodeFailure>;
 
 /**
  * @brief Verify the explicit deployed, direct-owner raw-digest ECDSA profile.

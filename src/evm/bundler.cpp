@@ -1074,6 +1074,61 @@ auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
     return expected;
 }
 
+auto directOwnerCodeReadRequest(const DirectOwnerObservation& observation,
+    const core::Hash256& expectedRuntimeCodeHash)
+    -> std::expected<DirectOwnerCodeReadPlan, Failure>
+{
+    if (observation.domain.chainId == core::UInt256{} ||
+        observation.block.chainId != observation.domain.chainId ||
+        observation.block.hash == zeroHash || observation.domain.entryPoint == zeroAddress ||
+        observation.account == zeroAddress || observation.owner == zeroAddress ||
+        expectedRuntimeCodeHash == zeroHash ||
+        (observation.runtimeCodeHash != zeroHash &&
+            observation.runtimeCodeHash != expectedRuntimeCodeHash)) {
+        return std::unexpected{Failure{Error::InvalidObservation}};
+    }
+    return DirectOwnerCodeReadPlan{observation, expectedRuntimeCodeHash,
+        {"eth_getCode", "[\"" + observation.account.toHex() +
+            "\",{\"blockHash\":\"" + observation.block.hash.toHex() +
+            "\",\"requireCanonical\":true}]"}};
+}
+
+auto decodeDirectOwnerCodeRead(const DirectOwnerCodeReadPlan& plan,
+    const rpc::codec::Success& code, const crypto::KeccakProvider& keccak)
+    -> std::expected<DirectOwnerObservation, CodeFailure>
+{
+    const auto expected = directOwnerCodeReadRequest(plan.expected,
+        plan.expectedRuntimeCodeHash);
+    if (!expected || expected->request.method != plan.request.method ||
+        expected->request.params != plan.request.params) {
+        return std::unexpected{CodeFailure{Error::InvalidObservation}};
+    }
+    const auto decoded = json::parse(code.json);
+    if (!decoded) {
+        return std::unexpected{CodeFailure{decoded.error()}};
+    }
+    if (decoded->kind != json::Kind::String) {
+        return std::unexpected{CodeFailure{Error::InvalidResult}};
+    }
+    const auto bytes = parseData(decoded->text);
+    if (!bytes) {
+        return std::unexpected{CodeFailure{bytes.error()}};
+    }
+    if (bytes->empty() || bytes->size() > 24'576) {
+        return std::unexpected{CodeFailure{Error::InvalidResult}};
+    }
+    const auto digest = keccak.digest(std::as_bytes(std::span{*bytes}));
+    if (!digest) {
+        return std::unexpected{CodeFailure{digest.error()}};
+    }
+    if (*digest != plan.expectedRuntimeCodeHash) {
+        return std::unexpected{CodeFailure{Error::IdentityMismatch}};
+    }
+    auto observation = plan.expected;
+    observation.runtimeCodeHash = *digest;
+    return observation;
+}
+
 DirectOwnerVerifier::DirectOwnerVerifier(DirectOwnerObservation observation,
     std::reference_wrapper<const crypto::RecoveryProvider> recovery,
     std::reference_wrapper<const crypto::KeccakProvider> keccak) noexcept
@@ -1091,7 +1146,8 @@ auto DirectOwnerVerifier::verify(const ApprovedOperation& approved,
     if ((domain.version != Version::V08 && domain.version != Version::V09) ||
         domain.version != observed.domain.version || domain.chainId != observed.domain.chainId ||
         domain.entryPoint != observed.domain.entryPoint || approved.block() != observed.block ||
-        observed.account == zeroAddress || observed.owner == zeroAddress || prepared.delegate()) {
+        observed.account == zeroAddress || observed.owner == zeroAddress ||
+        observed.runtimeCodeHash == zeroHash || prepared.delegate()) {
         return std::unexpected{SignatureProviderError::Rejected};
     }
     const auto snapshot = json::parse(prepared.unsignedJson());
