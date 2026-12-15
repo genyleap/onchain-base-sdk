@@ -44,6 +44,61 @@ auto quantity(std::string_view text) -> core::UInt256
     return core::UInt256::fromQuantity(text).value();
 }
 
+auto appendAbiWord(std::vector<std::uint8_t>& output, std::uint64_t value) -> void
+{
+    std::array<std::uint8_t, 32> word{};
+    for (std::size_t index{}; index < sizeof(value); ++index) {
+        word[31 - index] = static_cast<std::uint8_t>(value);
+        value >>= 8U;
+    }
+    output.insert(output.end(), word.begin(), word.end());
+}
+
+auto appendAbiWord(std::vector<std::uint8_t>& output, const core::UInt256& value) -> void
+{
+    const auto bytes = value.bytes();
+    output.insert(output.end(), bytes.begin(), bytes.end());
+}
+
+auto hexData(std::span<const std::uint8_t> bytes) -> std::string
+{
+    constexpr char digits[]{"0123456789abcdef"};
+    std::string result{"0x"};
+    result.reserve(2 + 2 * bytes.size());
+    for (const auto byte : bytes) {
+        result.push_back(digits[byte >> 4U]);
+        result.push_back(digits[byte & 0x0fU]);
+    }
+    return result;
+}
+
+auto dynamicBytesResult(std::span<const std::uint8_t> data) -> std::string
+{
+    std::vector<std::uint8_t> encoded;
+    appendAbiWord(encoded, std::uint64_t{32});
+    appendAbiWord(encoded, static_cast<std::uint64_t>(data.size()));
+    encoded.insert(encoded.end(), data.begin(), data.end());
+    const auto padding = (32 - (data.size() % 32)) % 32;
+    encoded.insert(encoded.end(), padding, 0);
+    return "\"" + hexData(encoded) + "\"";
+}
+
+auto executionResultJson(
+    const core::UInt256& accountValidation,
+    const core::UInt256& paymasterValidation) -> std::string
+{
+    std::vector<std::uint8_t> encoded;
+    appendAbiWord(encoded, std::uint64_t{32});
+    appendAbiWord(encoded, std::uint64_t{0x123});
+    appendAbiWord(encoded, std::uint64_t{0x456});
+    appendAbiWord(encoded, accountValidation);
+    appendAbiWord(encoded, paymasterValidation);
+    appendAbiWord(encoded, std::uint64_t{0});
+    appendAbiWord(encoded, std::uint64_t{192});
+    appendAbiWord(encoded, std::uint64_t{0});
+    return "\"" + hexData(encoded) + "\"";
+}
+
 auto identity() -> bundler::ReceiptIdentity
 {
     return {quantity("0x2105"), hash(1), address(2), address(3), quantity("0x7"), address(4)};
@@ -485,12 +540,16 @@ public:
 
 class SelectorHash final : public onchain::crypto::KeccakProvider {
 public:
+    mutable std::vector<std::string> inputs;
+
     auto digest(std::span<const std::byte> bytes) const
         -> std::expected<core::Hash256, onchain::crypto::Error> override
     {
         const std::string_view input{reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+        inputs.emplace_back(input);
         core::Hash256::Bytes output{};
-        if (input == "handleOps((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address)") {
+        if (input ==
+            "handleOps((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address)") {
             constexpr std::array<std::uint8_t, 4> selector{0x76, 0x5e, 0x82, 0x7f};
             std::ranges::copy(selector, output.begin());
             return core::Hash256{output};
@@ -500,14 +559,40 @@ public:
             std::ranges::copy(selector, output.begin());
             return core::Hash256{output};
         }
-        if (input == "simulateHandleOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),address,bytes)") {
+        if (input ==
+            "simulateHandleOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),address,bytes)") {
             constexpr std::array<std::uint8_t, 4> selector{0x97, 0xb2, 0xdc, 0xb9};
+            std::ranges::copy(selector, output.begin());
+            return core::Hash256{output};
+        }
+        if (input ==
+            "validateUserOpSignature((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes))") {
+            constexpr std::array<std::uint8_t, 4> selector{0x06, 0x2a, 0x42, 0x2b};
+            std::ranges::copy(selector, output.begin());
+            return core::Hash256{output};
+        }
+        if (input ==
+            "aggregateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[])") {
+            constexpr std::array<std::uint8_t, 4> selector{0xae, 0x57, 0x4a, 0x43};
+            std::ranges::copy(selector, output.begin());
+            return core::Hash256{output};
+        }
+        if (input ==
+            "validateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],bytes)") {
+            constexpr std::array<std::uint8_t, 4> selector{0x2d, 0xd8, 0x11, 0x33};
+            std::ranges::copy(selector, output.begin());
+            return core::Hash256{output};
+        }
+        if (input ==
+            "handleAggregatedOps(((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address,bytes)[],address)") {
+            constexpr std::array<std::uint8_t, 4> selector{0xdb, 0xed, 0x18, 0xe0};
             std::ranges::copy(selector, output.begin());
             return core::Hash256{output};
         }
         if (input == "UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)") {
             return core::Hash256::fromHex(
-                "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f").value();
+                       "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f")
+                .value();
         }
         return hash(0x5a);
     }
@@ -670,6 +755,22 @@ auto entryPointExecutionSimulation() -> int
         decoded->targetResult != std::vector<std::uint8_t>{0xaa, 0xbb}) {
         return 99;
     }
+    auto tamperedExecutionRequest = *plan;
+    tamperedExecutionRequest.request.params += " ";
+    if (!fails(
+            bundler::decodeEntryPointExecutionSimulation(
+                tamperedExecutionRequest, {codec::Success{"\"" + hex + "\""}}),
+            bundler::Error::SnapshotMismatch)) {
+        return 168;
+    }
+    auto tamperedExecutionIdentity = *plan;
+    tamperedExecutionIdentity.block.number = quantity("0x101");
+    if (!fails(
+            bundler::decodeEntryPointExecutionSimulation(
+                tamperedExecutionIdentity, {codec::Success{"\"" + hex + "\""}}),
+            bundler::Error::SnapshotMismatch)) {
+        return 169;
+    }
     core::UInt256::Bytes validationBytes{};
     validationBytes[5] = 0x50;
     validationBytes[10] = 0x01;
@@ -798,10 +899,363 @@ auto entryPointExecutionSimulation() -> int
         return 108;
     }
     const auto child = nested.find("\"calls\":[{");
-    nested.insert(child + std::string_view{"\"calls\":[{"}.size(),
-        "\"error\":\"execution reverted\",");
+    nested.insert(
+        child + std::string_view{"\"calls\":[{"}.size(), "\"error\":\"execution reverted\",");
     if (bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{nested}})) {
         return 109;
+    }
+    return 0;
+}
+
+auto aggregation() -> int
+{
+    const SelectorHash provider;
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V09};
+    const bundler::BlockObservation block{domain.chainId, quantity("0x100"), hash(0x11)};
+    const auto aggregatorAddress = address(4);
+    const auto codePlan =
+        bundler::aggregatorCodeReadRequest(domain, block, aggregatorAddress, hash(0x5a));
+    if (!codePlan || codePlan->request.method != "eth_getCode" ||
+        codePlan->request.params != "[\"" + aggregatorAddress.toHex() + "\",{\"blockHash\":\"" +
+                                        block.hash.toHex() + "\",\"requireCanonical\":true}]") {
+        return 130;
+    }
+    const auto observation =
+        bundler::decodeAggregatorCodeRead(*codePlan, {R"("0x6001600055")"}, provider);
+    if (!observation || observation->aggregator != aggregatorAddress ||
+        observation->runtimeCodeHash != hash(0x5a) || observation->block != block) {
+        return 131;
+    }
+    const auto wrongCodePlan =
+        bundler::aggregatorCodeReadRequest(domain, block, aggregatorAddress, hash(0x6a));
+    if (!wrongCodePlan ||
+        !fails(
+            bundler::decodeAggregatorCodeRead(*wrongCodePlan, {R"("0x6001600055")"}, provider),
+            bundler::Error::IdentityMismatch)) {
+        return 132;
+    }
+    auto tamperedCodePlan = *codePlan;
+    tamperedCodePlan.request.params += " ";
+    if (!fails(
+            bundler::decodeAggregatorCodeRead(tamperedCodePlan, {R"("0x6001600055")"}, provider),
+            bundler::Error::SnapshotMismatch) ||
+        bundler::decodeAggregatorCodeRead(*codePlan, {R"("0x")"}, provider)) {
+        return 133;
+    }
+
+    core::UInt256::Bytes validationBytes{};
+    std::ranges::copy(aggregatorAddress.bytes(), validationBytes.begin() + 12);
+    const core::UInt256 accountValidation{validationBytes};
+    const core::UInt256 paymasterValidation{};
+    const auto resultJson = executionResultJson(accountValidation, paymasterValidation);
+    const bundler::EntryPointSimulationArtifact artifact{
+        bundler::Version::V09, hash(0x5a), {0x60, 0x00}};
+    const auto gasLimit = quantity("0x1c9c380");
+
+    auto firstInput = sample();
+    constexpr std::array<std::uint8_t, 2> firstAccountSignature{0xab, 0xcd};
+    const auto firstLookup =
+        bundler::lookupRequest(domain, hash(1), firstInput, firstAccountSignature);
+    if (!firstLookup) {
+        return 134;
+    }
+    const auto firstSimulation = bundler::entryPointExecutionSimulationRequest(
+        *firstLookup, block, address(8), gasLimit, address(0), {}, artifact, provider);
+    if (!firstSimulation) {
+        return 135;
+    }
+    const auto firstResult = bundler::decodeEntryPointExecutionSimulation(
+        *firstSimulation, {codec::Success{resultJson}});
+    if (!firstResult || firstResult->identity != firstSimulation->identity ||
+        firstResult->block != block || !firstResult->accountValidation.requiresAggregator ||
+        firstResult->accountValidation.aggregator != aggregatorAddress) {
+        return 136;
+    }
+    auto tamperedOriginalSimulation = *firstSimulation;
+    tamperedOriginalSimulation.request.params += " ";
+    const auto tamperedOriginalPlanResult = bundler::aggregatorUserOpSignatureRequest(
+        tamperedOriginalSimulation, *firstResult, *observation, address(8), provider);
+    if (tamperedOriginalPlanResult ||
+        !std::holds_alternative<bundler::Error>(tamperedOriginalPlanResult.error()) ||
+        std::get<bundler::Error>(tamperedOriginalPlanResult.error()) !=
+            bundler::Error::SnapshotMismatch) {
+        return 170;
+    }
+    const auto firstSignaturePlan = bundler::aggregatorUserOpSignatureRequest(
+        *firstSimulation, *firstResult, *observation, address(8), provider);
+    if (!firstSignaturePlan || firstSignaturePlan->request.method != "eth_call" ||
+        firstSignaturePlan->request.params.find("\"to\":\"" + aggregatorAddress.toHex() + "\"") ==
+            std::string::npos ||
+        firstSignaturePlan->request.params.find("\"blockHash\":\"" + block.hash.toHex() + "\"") ==
+            std::string::npos ||
+        firstSignaturePlan->calldata.size() <= 4 + 32) {
+        return 137;
+    }
+    constexpr std::array<std::uint8_t, 2> firstFragment{0x11, 0x22};
+    const auto firstSignature = bundler::decodeAggregatorUserOpSignature(
+        *firstSignaturePlan, {codec::Success{dynamicBytesResult(firstFragment)}});
+    if (!firstSignature || firstSignature->signature != std::vector<std::uint8_t>{0x11, 0x22} ||
+        firstSignature->identity != firstSimulation->identity) {
+        return 138;
+    }
+    if (!fails(
+            bundler::decodeAggregatorUserOpSignature(
+                *firstSignaturePlan, {codec::Success{R"("0x00")"}}),
+            bundler::Error::InvalidResult)) {
+        return 139;
+    }
+    auto tamperedSignaturePlan = *firstSignaturePlan;
+    tamperedSignaturePlan.request.params += " ";
+    if (!fails(
+            bundler::decodeAggregatorUserOpSignature(
+                tamperedSignaturePlan, {codec::Success{dynamicBytesResult(firstFragment)}}),
+            bundler::Error::SnapshotMismatch)) {
+        return 140;
+    }
+    const auto firstReplacementSimulation =
+        bundler::aggregatorReplacementExecutionSimulationRequest(
+            *firstSimulation, *firstSignature, artifact, provider);
+    if (!firstReplacementSimulation ||
+        firstReplacementSimulation->encodedOperation == firstSimulation->encodedOperation ||
+        firstReplacementSimulation->request.params == firstSimulation->request.params) {
+        return 161;
+    }
+    auto tamperedReplacementSimulation = *firstReplacementSimulation;
+    tamperedReplacementSimulation.request.params += " ";
+    if (!fails(
+            bundler::decodeAggregatorReplacementExecutionSimulation(
+                *firstSimulation,
+                *firstResult,
+                *firstSignature,
+                tamperedReplacementSimulation,
+                {codec::Success{resultJson}}),
+            bundler::Error::SnapshotMismatch)) {
+        return 171;
+    }
+    const auto firstValidatedSignature = bundler::decodeAggregatorReplacementExecutionSimulation(
+        *firstSimulation,
+        *firstResult,
+        *firstSignature,
+        *firstReplacementSimulation,
+        {codec::Success{resultJson}});
+    if (!firstValidatedSignature || !firstValidatedSignature->replacementValidated()) {
+        return 162;
+    }
+    auto changedValidation = validationBytes;
+    changedValidation[0] = 1;
+    const auto changedResultJson =
+        executionResultJson(core::UInt256{changedValidation}, paymasterValidation);
+    if (!fails(
+            bundler::decodeAggregatorReplacementExecutionSimulation(
+                *firstSimulation,
+                *firstResult,
+                *firstSignature,
+                *firstReplacementSimulation,
+                {codec::Success{changedResultJson}}),
+            bundler::Error::IdentityMismatch)) {
+        return 163;
+    }
+
+    auto secondInput = sample();
+    secondInput.sender = address(6);
+    secondInput.nonce = quantity("0x8");
+    constexpr std::array<std::uint8_t, 2> secondAccountSignature{0x99, 0x88};
+    const auto secondLookup =
+        bundler::lookupRequest(domain, hash(7), secondInput, secondAccountSignature);
+    if (!secondLookup) {
+        return 141;
+    }
+    const auto secondSimulation = bundler::entryPointExecutionSimulationRequest(
+        *secondLookup, block, address(8), gasLimit, address(0), {}, artifact, provider);
+    if (!secondSimulation) {
+        return 142;
+    }
+    const auto secondResult = bundler::decodeEntryPointExecutionSimulation(
+        *secondSimulation, {codec::Success{resultJson}});
+    if (!secondResult) {
+        return 143;
+    }
+    const auto secondSignaturePlan = bundler::aggregatorUserOpSignatureRequest(
+        *secondSimulation, *secondResult, *observation, address(8), provider);
+    if (!secondSignaturePlan) {
+        return 144;
+    }
+    constexpr std::array<std::uint8_t, 2> secondFragment{0x33, 0x44};
+    const auto secondSignature = bundler::decodeAggregatorUserOpSignature(
+        *secondSignaturePlan, {codec::Success{dynamicBytesResult(secondFragment)}});
+    if (!secondSignature) {
+        return 145;
+    }
+    const auto secondReplacementSimulation =
+        bundler::aggregatorReplacementExecutionSimulationRequest(
+            *secondSimulation, *secondSignature, artifact, provider);
+    if (!secondReplacementSimulation) {
+        return 164;
+    }
+    const auto secondValidatedSignature = bundler::decodeAggregatorReplacementExecutionSimulation(
+        *secondSimulation,
+        *secondResult,
+        *secondSignature,
+        *secondReplacementSimulation,
+        {codec::Success{resultJson}});
+    if (!secondValidatedSignature || !secondValidatedSignature->replacementValidated()) {
+        return 165;
+    }
+
+    const std::array<bundler::AggregatorUserOpSignature, 2> operations{
+        *firstValidatedSignature, *secondValidatedSignature};
+    const auto groupPlan = bundler::aggregatorAggregateSignaturesRequest(
+        operations, *observation, address(8), provider);
+    if (!groupPlan || groupPlan->request.method != "eth_call" ||
+        groupPlan->calldata.size() <= 4 + 32 ||
+        !std::ranges::all_of(
+            std::span{groupPlan->calldata}.subspan(4, 31),
+            [](std::uint8_t byte) {
+                return byte == 0;
+            }) ||
+        groupPlan->calldata[35] != 32) {
+        return 146;
+    }
+    const auto hasSignature = [&provider](std::string_view signature) {
+        return std::ranges::find(provider.inputs, signature) != provider.inputs.end();
+    };
+    if (!hasSignature(
+            "validateUserOpSignature((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes))") ||
+        !hasSignature(
+            "aggregateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[])")) {
+        return 147;
+    }
+    constexpr std::array<std::uint8_t, 4> aggregateSignature{0xa1, 0xb2, 0xc3, 0xd4};
+    const auto group = bundler::decodeAggregatorAggregateSignatures(
+        *groupPlan, {codec::Success{dynamicBytesResult(aggregateSignature)}});
+    if (!group || group->signature != std::vector<std::uint8_t>{0xa1, 0xb2, 0xc3, 0xd4} ||
+        group->operations.size() != 2) {
+        return 148;
+    }
+    if (!fails(
+            bundler::decodeAggregatorAggregateSignatures(*groupPlan, {codec::Success{R"("0x")"}}),
+            bundler::Error::InvalidResult)) {
+        return 149;
+    }
+    const auto preparationFails = [](const auto& result, bundler::Error expected) {
+        return !result && std::holds_alternative<bundler::Error>(result.error()) &&
+               std::get<bundler::Error>(result.error()) == expected;
+    };
+    const std::array<bundler::AggregatorUserOpSignature, 1> unvalidatedOperations{*firstSignature};
+    if (!preparationFails(
+            bundler::aggregatorAggregateSignaturesRequest(
+                unvalidatedOperations, *observation, address(8), provider),
+            bundler::Error::InvalidSignature)) {
+        return 166;
+    }
+    auto mutatedValidatedSignature = *firstValidatedSignature;
+    mutatedValidatedSignature.signature.front() ^= 0xff;
+    const std::array<bundler::AggregatorUserOpSignature, 1> mutatedOperations{
+        mutatedValidatedSignature};
+    if (mutatedValidatedSignature.replacementValidated() ||
+        !preparationFails(
+            bundler::aggregatorAggregateSignaturesRequest(
+                mutatedOperations, *observation, address(8), provider),
+            bundler::Error::InvalidSignature)) {
+        return 167;
+    }
+    const std::array<bundler::AggregatorUserOpSignature, 2> duplicateOperations{
+        *firstValidatedSignature, *firstValidatedSignature};
+    if (!preparationFails(
+            bundler::aggregatorAggregateSignaturesRequest(
+                duplicateOperations, *observation, address(8), provider),
+            bundler::Error::IdentityMismatch)) {
+        return 150;
+    }
+    const std::vector<bundler::AggregatorUserOpSignature> oversizedGroup(
+        33, *firstValidatedSignature);
+    if (!preparationFails(
+            bundler::aggregatorAggregateSignaturesRequest(
+                oversizedGroup, *observation, address(8), provider),
+            bundler::Error::SizeLimit)) {
+        return 151;
+    }
+
+    const auto validationPlan =
+        bundler::aggregatorValidateSignaturesRequest(*group, address(8), provider);
+    if (!validationPlan || validationPlan->request.method != "eth_call" ||
+        !hasSignature(
+            "validateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],bytes)")) {
+        return 152;
+    }
+    const auto evidence =
+        bundler::decodeAggregatorValidation(*validationPlan, {codec::Success{R"("0x")"}});
+    if (!evidence || evidence->group().signature != group->signature ||
+        evidence->group().operations.size() != 2) {
+        return 153;
+    }
+    if (!fails(
+            bundler::decodeAggregatorValidation(
+                *validationPlan,
+                {codec::RemoteError{-32000, "aggregator rejected signature", std::nullopt}}),
+            bundler::Error::SimulationUnsuccessful) ||
+        !fails(
+            bundler::decodeAggregatorValidation(*validationPlan, {codec::Success{R"("0x00")"}}),
+            bundler::Error::InvalidResult)) {
+        return 154;
+    }
+    auto tamperedValidationPlan = *validationPlan;
+    tamperedValidationPlan.request.params += " ";
+    if (!fails(
+            bundler::decodeAggregatorValidation(
+                tamperedValidationPlan, {codec::Success{R"("0x")"}}),
+            bundler::Error::SnapshotMismatch)) {
+        return 155;
+    }
+
+    const std::array<bundler::AggregatorValidationEvidence, 1> evidenceGroups{*evidence};
+    const auto handleCalldata =
+        bundler::handleAggregatedOpsCalldata(evidenceGroups, address(9), provider);
+    if (!handleCalldata || handleCalldata->size() <= 4 + 64 ||
+        !hasSignature(
+            "handleAggregatedOps(((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address,bytes)[],address)")) {
+        return 156;
+    }
+    const std::array<bundler::AggregatorValidationEvidence, 2> duplicateGroups{
+        *evidence, *evidence};
+    if (!preparationFails(
+            bundler::handleAggregatedOpsCalldata(duplicateGroups, address(9), provider),
+            bundler::Error::IdentityMismatch) ||
+        !preparationFails(
+            bundler::handleAggregatedOpsCalldata(evidenceGroups, address(0), provider),
+            bundler::Error::InvalidIdentity)) {
+        return 157;
+    }
+
+    auto wrongAggregatorResult = *firstResult;
+    core::UInt256::Bytes wrongAggregatorBytes{};
+    std::ranges::copy(address(5).bytes(), wrongAggregatorBytes.begin() + 12);
+    wrongAggregatorResult.accountValidationData = core::UInt256{wrongAggregatorBytes};
+    wrongAggregatorResult.accountValidation =
+        bundler::decodeValidationData(wrongAggregatorResult.accountValidationData);
+    if (!preparationFails(
+            bundler::aggregatorUserOpSignatureRequest(
+                *firstSimulation, wrongAggregatorResult, *observation, address(8), provider),
+            bundler::Error::IdentityMismatch)) {
+        return 158;
+    }
+    const auto paymasterAggregatorResult = bundler::decodeEntryPointExecutionSimulation(
+        *firstSimulation,
+        {codec::Success{executionResultJson(accountValidation, core::UInt256{validationBytes})}});
+    if (!paymasterAggregatorResult ||
+        !preparationFails(
+            bundler::aggregatorUserOpSignatureRequest(
+                *firstSimulation, *paymasterAggregatorResult, *observation, address(8), provider),
+            bundler::Error::InvalidOperation)) {
+        return 159;
+    }
+    auto wrongBlockAggregator = *observation;
+    wrongBlockAggregator.block.number = quantity("0x101");
+    if (!preparationFails(
+            bundler::aggregatorUserOpSignatureRequest(
+                *firstSimulation, *firstResult, wrongBlockAggregator, address(8), provider),
+            bundler::Error::InvalidIdentity)) {
+        return 160;
     }
     return 0;
 }
@@ -1291,6 +1745,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "execution-simulation") {
         return entryPointExecutionSimulation();
+    }
+    if (mode == "aggregator") {
+        return aggregation();
     }
     if (mode == "authorization") {
         return authorization();

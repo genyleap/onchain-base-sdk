@@ -2290,3 +2290,54 @@ PASS (session b6ba2cac-9a3b-428b-bcf7-5115275f86f7, exit 0, 69.775 s).
 No live trace request or on-chain execution was performed; provider/artifact
 qualification, aggregator-signature integration and isolated lifecycle remain
 open. No new dependencies or hosted CI. Technical acceptance unchanged.
+
+2026-12-15 — E01 ERC-7766 aggregator signature pipeline.
+
+Implemented the native caller-driven aggregator path for EntryPoint v0.7/v0.8/v0.9.
+Aggregator runtime code is read with eth_getCode at an EIP-1898 block hash and
+matched against the caller-trusted Keccak artifact hash. The SDK prepares and
+decodes validateUserOpSignature for the exact signed PackedUserOperation,
+replaces only its signature field with the returned fragment, and requires a
+second release-matched simulateHandleOp at the same block. The alternate
+signature is accepted only when the account still identifies the expected
+aggregator, neither account nor paymaster reports signature failure, the
+paymaster does not request aggregation, and both raw validationData words
+remain unchanged.
+
+ExecutionSimulationPlan is now a non-aggregate plan with private snapshots
+of both generated requests and all bound operation/domain/block fields.
+Simulation and trace decoders plus aggregator continuation reject post-build
+mutation with SnapshotMismatch; tests cover changed request parameters, block
+identity and replacement-simulation parameters.
+
+AggregatorUserOpSignature retains a private copy of the original response;
+altered identity, operation or fragment cannot be grouped. aggregateSignatures
+and validateSignatures are prepared and decoded as bounded block-pinned eth_call
+requests. Only a successful exact empty-bytes validateSignatures result creates
+non-forgeable validation evidence. handleAggregatedOps calldata accepts 1–32
+distinct validated aggregator groups sharing one EntryPoint domain and block;
+group order is canonicalized by aggregator address. The 32-operation/group
+bounds are SDK resource limits, not protocol limits.
+
+Tests cover runtime-code hash match/mismatch and malformed code; per-operation
+request/result correlation; replacement simulation; changed account/paymaster
+validationData; wrong aggregator, paymaster aggregator and wrong block; response
+mutation; duplicate/oversized groups; aggregator validation rejection and
+malformed return; request tampering; and final handleAggregatedOps group
+identity. Root Clang 23.1.6 Linux Release Bundler CTest 10/10 PASS; refreshed
+installed package and independently rebuilt RPC consumer CTest 10/10 PASS;
+targeted SDK ASan/UBSan aggregator CTest 1/1 PASS with LeakSanitizer disabled.
+Lexical architecture and actual CMake/P1689 graph checks PASS for the enabled
+RPC/Keccak/secp256k1/HTTPS/WSS/Journal profiles. clang-format 18.1.3 changed
+ranges PASS; git diff --check PASS. No new runtime dependency, GitHub Actions,
+hosted CI, signing, transaction submission or network write.
+
+E01 technical acceptance remains 0/1. The current API intentionally handles
+nonzero-aggregator groups only; mixing ordinary operations into the same
+handleAggregatedOps call is not implemented. Caller-trusted RPC endpoint,
+artifact and block provenance; validity-window checks against authenticated
+time; aggregator stake/allowlist/reputation policy; proxy implementation and
+upgrade qualification; ERC-7562 opcode/storage compliance; real release
+deployment/reference execution; and an isolated end-to-end handleAggregatedOps
+lifecycle remain open. Runtime-code equality and successful eth_call are not
+state proofs or production qualification.

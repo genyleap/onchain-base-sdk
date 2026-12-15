@@ -8,6 +8,7 @@ module;
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -346,8 +347,11 @@ struct EntryPointSimulationArtifact final {
     std::vector<std::uint8_t> runtimeCode;
 };
 
+class AggregatorUserOpSignature;
+
 /** @brief Full execution simulation request using an eth_call state override. */
-struct ExecutionSimulationPlan final {
+class ExecutionSimulationPlan final {
+public:
     ReadRequest request;
     /** @brief Geth-compatible debug_traceCall using callTracer with logs and stateOverrides. */
     ReadRequest traceRequest;
@@ -359,6 +363,86 @@ struct ExecutionSimulationPlan final {
     core::Address target;
     core::Hash256 simulationCodeHash;
     core::Hash256 userOperationEventTopic;
+    core::UInt256 gasLimit;
+    std::vector<std::uint8_t> targetCallData;
+    /** @brief Exact signed PackedUserOperation tuple used by both simulations. */
+    std::vector<std::uint8_t> encodedOperation;
+
+    /** @brief Detect any mutation of the generated request or its bound execution identity. */
+    [[nodiscard]] auto intact() const noexcept -> bool
+    {
+        return request.method == m_request.method && request.params == m_request.params &&
+               traceRequest.method == m_traceRequest.method &&
+               traceRequest.params == m_traceRequest.params && domain.chainId == m_domain.chainId &&
+               domain.entryPoint == m_domain.entryPoint && domain.version == m_domain.version &&
+               userOpHash == m_userOpHash && identity == m_identity && block == m_block &&
+               simulationCaller == m_simulationCaller && target == m_target &&
+               simulationCodeHash == m_simulationCodeHash &&
+               userOperationEventTopic == m_userOperationEventTopic && gasLimit == m_gasLimit &&
+               targetCallData == m_targetCallData && encodedOperation == m_encodedOperation;
+    }
+
+private:
+    ExecutionSimulationPlan(
+        ReadRequest callRequest,
+        ReadRequest trace,
+        Domain simulationDomain,
+        core::Hash256 operationHash,
+        ReceiptIdentity operationIdentity,
+        BlockObservation observation,
+        core::Address caller,
+        core::Address targetAddress,
+        core::Hash256 runtimeCodeHash,
+        core::Hash256 eventTopic,
+        core::UInt256 executionGasLimit,
+        std::vector<std::uint8_t> targetData,
+        std::vector<std::uint8_t> operation)
+        : request{std::move(callRequest)}, traceRequest{std::move(trace)},
+          domain{std::move(simulationDomain)}, userOpHash{std::move(operationHash)},
+          identity{std::move(operationIdentity)}, block{std::move(observation)},
+          simulationCaller{std::move(caller)}, target{std::move(targetAddress)},
+          simulationCodeHash{std::move(runtimeCodeHash)},
+          userOperationEventTopic{std::move(eventTopic)}, gasLimit{std::move(executionGasLimit)},
+          targetCallData{std::move(targetData)}, encodedOperation{std::move(operation)},
+          m_request{request}, m_traceRequest{traceRequest}, m_domain{domain},
+          m_userOpHash{userOpHash}, m_identity{identity}, m_block{block},
+          m_simulationCaller{simulationCaller}, m_target{target},
+          m_simulationCodeHash{simulationCodeHash},
+          m_userOperationEventTopic{userOperationEventTopic}, m_gasLimit{gasLimit},
+          m_targetCallData{targetCallData}, m_encodedOperation{encodedOperation}
+    {
+    }
+
+    ReadRequest m_request;
+    ReadRequest m_traceRequest;
+    Domain m_domain;
+    core::Hash256 m_userOpHash;
+    ReceiptIdentity m_identity;
+    BlockObservation m_block;
+    core::Address m_simulationCaller;
+    core::Address m_target;
+    core::Hash256 m_simulationCodeHash;
+    core::Hash256 m_userOperationEventTopic;
+    core::UInt256 m_gasLimit;
+    std::vector<std::uint8_t> m_targetCallData;
+    std::vector<std::uint8_t> m_encodedOperation;
+
+    friend auto entryPointExecutionSimulationRequest(
+        const LookupPlan& signedOperation,
+        const BlockObservation& block,
+        const core::Address& simulationCaller,
+        const core::UInt256& gasLimit,
+        const core::Address& target,
+        std::span<const std::uint8_t> targetCallData,
+        const EntryPointSimulationArtifact& artifact,
+        const crypto::KeccakProvider& keccak)
+        -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
+    friend auto aggregatorReplacementExecutionSimulationRequest(
+        const ExecutionSimulationPlan& originalSimulation,
+        const AggregatorUserOpSignature& signature,
+        const EntryPointSimulationArtifact& artifact,
+        const crypto::KeccakProvider& keccak)
+        -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
 };
 
 /** @brief Decoded ERC-4337 uint256 validationData word. */
@@ -390,7 +474,233 @@ struct ExecutionSimulationResult final {
     bool targetSuccess;
     std::vector<std::uint8_t> targetResult;
     bool targetRequested;
+    /** @brief Local identity and canonical block retained from the simulation plan. */
+    ReceiptIdentity identity;
+    BlockObservation block;
 };
+
+/**
+ * @brief Caller-trusted aggregator deployment identity at one canonical block.
+ * @note runtimeCodeHash must be independently trusted and matched with
+ *       aggregatorCodeReadRequest/decodeAggregatorCodeRead. Proxy implementation,
+ *       upgrade authority and storage policy remain caller responsibilities.
+ */
+struct AggregatorObservation final {
+    Domain domain;
+    BlockObservation block;
+    core::Address aggregator;
+    core::Hash256 runtimeCodeHash;
+};
+
+/** @brief Block-hash-bound runtime-code request for an aggregator contract. */
+struct AggregatorCodeReadPlan final {
+    AggregatorObservation expected;
+    ReadRequest request;
+};
+
+/** @brief Prepare an EIP-1898 eth_getCode read against the expected aggregator. */
+[[nodiscard]] auto aggregatorCodeReadRequest(
+    const Domain& domain,
+    const BlockObservation& block,
+    const core::Address& aggregator,
+    const core::Hash256& expectedRuntimeCodeHash) -> std::expected<AggregatorCodeReadPlan, Error>;
+
+/** @brief Match nonempty deployed code to the caller-trusted runtime Keccak hash. */
+[[nodiscard]] auto decodeAggregatorCodeRead(
+    const AggregatorCodeReadPlan& plan,
+    const rpc::codec::Success& code,
+    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorObservation, CodeFailure>;
+
+/** @brief Per-operation IAggregator.validateUserOpSignature call plan. */
+struct AggregatorUserOpSignaturePlan final {
+    AggregatorObservation aggregator;
+    ReceiptIdentity identity;
+    std::vector<std::uint8_t> encodedOperation;
+    core::Address caller;
+    std::vector<std::uint8_t> calldata;
+    ReadRequest request;
+};
+
+/** @brief Signature fragment returned by IAggregator for handleAggregatedOps. */
+class AggregatorUserOpSignature final {
+public:
+    AggregatorObservation aggregator;
+    ReceiptIdentity identity;
+    std::vector<std::uint8_t> encodedOperation;
+    std::vector<std::uint8_t> signature;
+
+    /** @brief True while the aggregator response has not been altered. */
+    [[nodiscard]] auto responseIntact() const noexcept -> bool
+    {
+        return m_receivedAggregator.domain.chainId == aggregator.domain.chainId &&
+               m_receivedAggregator.domain.entryPoint == aggregator.domain.entryPoint &&
+               m_receivedAggregator.domain.version == aggregator.domain.version &&
+               m_receivedAggregator.block == aggregator.block &&
+               m_receivedAggregator.aggregator == aggregator.aggregator &&
+               m_receivedAggregator.runtimeCodeHash == aggregator.runtimeCodeHash &&
+               m_receivedIdentity == identity && m_receivedOperation == encodedOperation &&
+               m_receivedSignature == signature;
+    }
+
+    /** @brief True only after the account accepted the alternate signature unchanged. */
+    [[nodiscard]] auto replacementValidated() const noexcept -> bool
+    {
+        return m_replacementValidated && responseIntact();
+    }
+
+private:
+    AggregatorUserOpSignature(
+        AggregatorObservation observed,
+        ReceiptIdentity operationIdentity,
+        std::vector<std::uint8_t> operation,
+        std::vector<std::uint8_t> fragment,
+        bool replacementValidated)
+        : aggregator{std::move(observed)}, identity{std::move(operationIdentity)},
+          encodedOperation{std::move(operation)}, signature{std::move(fragment)},
+          m_receivedAggregator{aggregator}, m_receivedIdentity{identity},
+          m_receivedOperation{encodedOperation}, m_receivedSignature{signature},
+          m_replacementValidated{replacementValidated}
+    {
+    }
+
+    AggregatorObservation m_receivedAggregator;
+    ReceiptIdentity m_receivedIdentity;
+    std::vector<std::uint8_t> m_receivedOperation;
+    std::vector<std::uint8_t> m_receivedSignature;
+    bool m_replacementValidated{};
+
+    friend auto decodeAggregatorUserOpSignature(
+        const AggregatorUserOpSignaturePlan& plan,
+        const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
+    friend auto decodeAggregatorReplacementExecutionSimulation(
+        const ExecutionSimulationPlan& originalSimulation,
+        const ExecutionSimulationResult& originalResult,
+        const AggregatorUserOpSignature& signature,
+        const ExecutionSimulationPlan& replacementSimulation,
+        const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
+};
+
+/**
+ * @brief Prepare validateUserOpSignature for the exact operation and simulation.
+ * @note Requires the same-block ExecutionResult to name this aggregator, no
+ *       signature-failure sentinel, and no paymaster aggregator. No dispatch.
+ */
+[[nodiscard]] auto aggregatorUserOpSignatureRequest(
+    const ExecutionSimulationPlan& simulation,
+    const ExecutionSimulationResult& result,
+    const AggregatorObservation& aggregator,
+    const core::Address& caller,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<AggregatorUserOpSignaturePlan, PreparationFailure>;
+
+/** @brief Decode the bounded dynamic bytes returned by validateUserOpSignature. */
+[[nodiscard]] auto decodeAggregatorUserOpSignature(
+    const AggregatorUserOpSignaturePlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
+
+/** @brief Repeat simulateHandleOp using the exact alternate signature fragment. */
+[[nodiscard]] auto aggregatorReplacementExecutionSimulationRequest(
+    const ExecutionSimulationPlan& originalSimulation,
+    const AggregatorUserOpSignature& signature,
+    const EntryPointSimulationArtifact& artifact,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
+
+/**
+ * @brief Accept the alternate signature only when account/paymaster validationData is unchanged.
+ * @note The returned signature is eligible for aggregateSignatures; this check is mandatory.
+ */
+[[nodiscard]] auto decodeAggregatorReplacementExecutionSimulation(
+    const ExecutionSimulationPlan& originalSimulation,
+    const ExecutionSimulationResult& originalResult,
+    const AggregatorUserOpSignature& signature,
+    const ExecutionSimulationPlan& replacementSimulation,
+    const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
+
+/** @brief Bounded group request for IAggregator.aggregateSignatures. */
+struct AggregatorGroupPlan final {
+    AggregatorObservation aggregator;
+    core::Address caller;
+    std::vector<AggregatorUserOpSignature> operations;
+    std::vector<std::uint8_t> calldata;
+    ReadRequest request;
+};
+
+/** @brief Aggregated signature returned for one same-aggregator operation group. */
+struct AggregatorGroupSignature final {
+    AggregatorObservation aggregator;
+    std::vector<AggregatorUserOpSignature> operations;
+    std::vector<std::uint8_t> signature;
+};
+
+/**
+ * @brief Prepare aggregateSignatures for 1–32 distinct operations at one block.
+ * @note All operations must retain the same chain, EntryPoint, version, block and
+ *       aggregator. The 32-operation limit is an SDK resource bound, not protocol.
+ */
+[[nodiscard]] auto aggregatorAggregateSignaturesRequest(
+    std::span<const AggregatorUserOpSignature> operations,
+    const AggregatorObservation& aggregator,
+    const core::Address& caller,
+    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorGroupPlan, PreparationFailure>;
+
+/** @brief Decode the bounded dynamic bytes returned by aggregateSignatures. */
+[[nodiscard]] auto decodeAggregatorAggregateSignatures(
+    const AggregatorGroupPlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<AggregatorGroupSignature, Failure>;
+
+/** @brief Block-pinned validateSignatures call plan for one aggregated group. */
+struct AggregatorValidationPlan final {
+    AggregatorGroupSignature group;
+    core::Address caller;
+    std::vector<std::uint8_t> calldata;
+    ReadRequest request;
+};
+
+/** @brief Value returned after a successful validateSignatures decode. */
+class AggregatorValidationEvidence final {
+public:
+    [[nodiscard]] auto group() const noexcept -> const AggregatorGroupSignature&
+    {
+        return m_group;
+    }
+
+private:
+    explicit AggregatorValidationEvidence(AggregatorGroupSignature group)
+        : m_group{std::move(group)}
+    {
+    }
+
+    AggregatorGroupSignature m_group;
+
+    friend auto decodeAggregatorValidation(
+        const AggregatorValidationPlan& plan,
+        const rpc::codec::Reply& reply) -> std::expected<AggregatorValidationEvidence, Failure>;
+};
+
+/** @brief Prepare the read-only validateSignatures call for an aggregate group. */
+[[nodiscard]] auto aggregatorValidateSignaturesRequest(
+    const AggregatorGroupSignature& group,
+    const core::Address& caller,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<AggregatorValidationPlan, PreparationFailure>;
+
+/** @brief Accept only a successful no-return validateSignatures response. */
+[[nodiscard]] auto decodeAggregatorValidation(
+    const AggregatorValidationPlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<AggregatorValidationEvidence, Failure>;
+
+/**
+ * @brief Encode handleAggregatedOps calldata from one or more validated groups.
+ * @note Groups must share the same EntryPoint domain and block and have unique
+ *       aggregators and operation hashes. This is calldata only: no signing,
+ *       transaction submission, freshness check or execution guarantee.
+ */
+[[nodiscard]] auto handleAggregatedOpsCalldata(
+    std::span<const AggregatorValidationEvidence> groups,
+    const core::Address& beneficiary,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<std::vector<std::uint8_t>, PreparationFailure>;
 
 /*!
  * @brief Build simulateHandleOp with a caller-verified release-matched runtime artifact.

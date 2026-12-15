@@ -563,8 +563,9 @@ operation and optional target call. `decodeEntryPointExecutionSimulation`
 strictly decodes `preOpGas`, `paid`, account/paymaster validation data and the
 optional target result. `decodeValidationData` exposes the aggregator address,
 `SIG_VALIDATION_FAILED`, aggregator requirement and inclusive `validAfter` /
-`validUntil` window (zero `validUntil` maps to the uint48 maximum). Aggregator
-signature handling remains the caller's responsibility. This requires an RPC
+ `validUntil` window (zero `validUntil` maps to the uint48 maximum). The
+aggregator fields are observations, not authorization; use the ERC-4337
+aggregator pipeline below to validate and aggregate signatures. This requires an RPC
 endpoint supporting state overrides. The helper ignores signature errors; validation-data fields remain
 raw and must be interpreted by the caller. `targetSuccess` describes only the
 optional post-operation target call, not the UserOperation's own execution
@@ -578,10 +579,49 @@ the expected root caller and EntryPoint, checks the event emitter, hash, sender,
 paymaster and nonce, and decodes canonical success and gas fields. It considers
 only the root and successful direct EntryPoint self-calls; reverted or unrelated
 subtrees are not execution evidence. Duplicate matching events are rejected.
-`LookupPlan` retains the local receipt identity. The trace request is passive;
-caller authentication and RPC correlation remain mandatory. This is a bounded
-provider-reported observation, not an execution proof or production admission.
-See ADR-0201.
+`LookupPlan` retains the local receipt identity. `ExecutionSimulationPlan` also
+retains private snapshots of both generated requests and their bound execution
+identity; decoders and the aggregator pipeline reject post-construction request,
+trace, domain, block or operation mutation with `SnapshotMismatch`. The trace
+request is passive; caller authentication and RPC correlation remain mandatory.
+This is a bounded provider-reported observation, not an execution proof or
+production admission. See ADR-0201.
+
+### ERC-4337 aggregator-signature pipeline (E01)
+
+The optional Bundler module provides a caller-driven aggregation pipeline.
+`aggregatorCodeReadRequest` and `decodeAggregatorCodeRead` bind the
+aggregator runtime code to a caller-trusted Keccak hash at the same canonical
+block used for operation simulation. `aggregatorUserOpSignatureRequest` prepares
+the block-pinned `IAggregator.validateUserOpSignature` call for the exact
+signed PackedUserOperation. After decoding its alternate signature, the caller
+must run `aggregatorReplacementExecutionSimulationRequest` and
+`decodeAggregatorReplacementExecutionSimulation`; the latter accepts the
+operation only when both account and paymaster `validationData` words are
+unchanged. Only these revalidated signature objects can enter
+`aggregatorAggregateSignaturesRequest`. Before grouping, the caller must also
+check both `ValidationData::withinTimeRange` values against an authenticated
+timestamp for the same block; `BlockObservation` intentionally does not invent
+or fetch a timestamp. The original account signature remains the signed
+operation used by `eth_sendUserOperation`; the returned `sigForUserOp` fragment
+is substituted only in the `PackedUserOperation` array for `handleAggregatedOps`.
+
+`decodeAggregatorAggregateSignatures` owns the aggregate result.
+`aggregatorValidateSignaturesRequest` and `decodeAggregatorValidation`
+perform the block-pinned aggregator validation call and produce evidence for
+`handleAggregatedOpsCalldata`. The final function returns calldata only;
+it does not sign, submit or broadcast a transaction. The SDK caps each
+aggregator group at 32 operations and one call at 32 distinct aggregator groups.
+The returned validation evidence is a caller-correlated RPC observation, not a
+cryptographic proof or a guarantee that the block remains current at submission.
+
+The current helper encodes validated nonzero-aggregator groups only. Mixing
+ordinary non-aggregated operations into the same `handleAggregatedOps` call,
+aggregator stake/allowlist/reputation checks, ERC-7562 opcode/storage
+compliance, proxy implementation qualification and live deployment evidence
+remain caller or future integration responsibilities. Runtime code hash
+matching is not a state proof. See ERC-4337, ERC-7769 and
+[ADR-0226](adr/0226-erc4337-aggregator-signature-pipeline.md).
 
 
 ### Base standard bridge primitives (E03)

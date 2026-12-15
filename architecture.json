@@ -395,6 +395,8 @@
     "onchain_journal_rpc_tests": [
       "onchain_journal",
       "onchain_transaction_rpc",
+      "onchain_bundler",
+      "onchain_user_operation",
       "onchain_core",
       "onchain_crypto",
       "onchain_transaction_signing",
@@ -776,6 +778,8 @@
       "onchain.evm.transaction",
       "onchain.evm.transaction.signing",
       "onchain.evm.transaction.rpc",
+      "onchain.evm.account.bundler",
+      "onchain.evm.account.operation",
       "onchain.rpc.client",
       "onchain.rpc.codec",
       "onchain.transport",
