@@ -1879,3 +1879,15 @@ new dependency, public mutation/trace, hosted CI or new SDK build.
 Remaining: V3 reference position obligations, independent source and
 state evidence, current deployed Aave/hook qualification and remaining
 trust, security and platform gates. Baseline 12/12, extensions 0/5.
+
+## 2026-12-15 — E05 isolated V3 position obligations
+
+Execution Level: HIGH. Base 96132e4. Test-only V2-scope increment.
+Dedicated V3 fixture runner verifies two pinned runtime identities,
+independently derives Q96 liquidity expectations and reconciles four
+NFT position operations with existing SDK ObligationReview, exact
+local type-2 fees, owner, approval, events and gross balance effects.
+Session 277eb0b8-84ee-4058-ab10-a872258cda5b exit 0, 40.780s, 4/4 PASS.
+No production change, dependency, hosted CI or public mutation.
+Remaining independent source, deployed state, funding-domain, trace,
+security and platform gates remain open. Baseline 12/12, extensions 0/5.

@@ -373,6 +373,21 @@ Same-engine historical fixture evidence only; no arbitrary delegated
 execution, full nested calldata semantics, opcode/state-diff proof,
 or current deployed Base Aave mutation qualification.
 
+### Isolated V3 position obligation reconciliation
+
+The separate v3_position_reference.py runner verifies pinned V3 factory
+and position manager runtimes and independently evaluates the Q96
+square-root endpoints for the fixed price-one, ticks -10/+10
+synthetic fixture. The expected liquidity sequence is 200060,
+220066, 210066 and 210066 for mint, increase, decrease and collect.
+All four operations reconcile NFT ownership, approval, mint event,
+gross token effects, balances, transaction identity and exact local
+execution fee with the existing SDK ObligationReview. The decrease
+accrues owed tokens without immediate owner credit; collect credits
+four units of each token. Session 277eb0b8-84ee-4058-ab10-a872258cda5b
+exit 0, four of four PASS. This is fixed synthetic ERC20 reference
+evidence, not arbitrary position pricing or deployed-state qualification.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,

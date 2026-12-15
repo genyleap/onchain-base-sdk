@@ -3116,3 +3116,32 @@ mutation qualification. No production change, new dependency, fresh
 SDK build, public tracing or writing, hosted CI, full regression,
 formatter, sanitizer or pinned knowledge contract run. Lexical
 architecture and diff checks PASS. E05 remains open.
+
+## 2026-12-15 — E05 isolated V3 NFT position obligations
+
+Candidate base 96132e4. V2-scope test-only Python reference, existing
+installed C++26 consumer reused. Command:
+`python3 tests/consumer/v3_position_reference.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe`.
+Session 277eb0b8-84ee-4058-ab10-a872258cda5b exit 0, 40.780s.
+Two pinned V3 runtime identities checked at finalized block 0x4356159,
+0x3516c3df43dcf1d2f638d322d0bd6885e13d7db9c2bf8c194b80020d0086be8c.
+Independent integer square-root Q96 endpoint arithmetic at price one,
+ticks -10/+10 yields liquidity 200060 and increment 20006. Existing
+runtime-only synthetic constructor seed creates position zero; reviewed
+position is ID one. ERC20 fixture source and creation hashes checked.
+
+| Operation | Liquidity after | Gas used | Local execution fee wei | Gross debit/credit per token |
+|---|---:|---:|---:|---|
+| Mint | 200060 | 386797 | 548012897285272 | 100/0 |
+| Increase | 220066 | 170891 | 233444111676545 | 10/0 |
+| Decrease | 210066 | 158811 | 209758703822217 | 0/0 |
+| Collect | 210066 | 118670 | 152031794172060 | 0/4 |
+
+Four cases PASS. NFT ownership, token approval, count and mint event,
+position identity and liquidity, receipt/transaction/block identity,
+owner balance/gross event effects and exact local fee reconcile with
+SDK ObligationReview. No arbitrary price math, complete state proof,
+independent execution engine or deployed position qualification.
+No production change, new dependency, public mutation, hosted CI,
+fresh SDK build, formatter, sanitizer or pinned knowledge-contract run.
+Lexical architecture and diff checks PASS. E05 remains open.
