@@ -2074,3 +2074,32 @@ dependency, script or hosted CI. E03 remains open for independent proof
 interoperability, full isolated lifecycle and deployment qualification.
 E04 accepted unchanged; baseline 12/12, extensions 1/5. E01 deferred,
 E02 blocked, E05 independent. Pinned engineering authority retained.
+
+2026-12-15 — E03 actual read-only proof and recovery interoperability.
+Base 9d298a6. Historical MessagePassed at Base block 70205880, source
+receipt success and identical withdrawal hash; original archived proof
+request through PublicNode required a token. Official Base RPC provided
+EIP-1186 membership at finalized block 70635884 (nine account nodes, six
+storage nodes, value one). PublicNode independently matched header hash
+and state root; Foundry offline Keccak matched observed runtime code hash
+and reconstructed version-zero output tuple digest. The reconstructed
+commitment is a fixture expectation, NOT authenticated L1 game evidence.
+Official Base deployment address reference:
+https://docs.base.org/specifications/reference/base-contracts
+Read-only sentMessages at L2 70635884 true; Ethereum finalizedWithdrawals
+at block 26634063 false, portal version 6.0.1 observed. Existing installed
+BaseBridge reconciles actual source receipt, full membership witness and
+correlated flag observations as Sent; corrupted proof rejected. Frozen
+historical fixture added to existing Keccak test, no production API change.
+Sessions 106ec181-d1dd-49ae-87b6-f5db6efa0fb1 (proof) and
+c5ec0710-ad1d-4971-a646-7ffa0ec7ce51 (additional actual receipt/status)
+exit 0; final root and installed Keccak CTest 1/1 each PASS, Clang 23.1.6
+Linux Release. No network mutation, new external dependency, Python or CI.
+Real proof interoperability criterion complete. Full isolated reference
+lifecycle and current deployed implementation/ABI qualification remain
+open. No equivalence inferred between current 6.0.1 and reference v1.8,
+no L1 game verification, finalization or recipient execution claimed.
+E03 remains open; E04 accepted unchanged, baseline 12/12, extensions 1/5.
+Upstream engineering authority 6ef9d986 reviewed for changed documentation
+and layout guidance; repository-wide migration not performed. Existing
+pinned authority retained for this test-only increment.
