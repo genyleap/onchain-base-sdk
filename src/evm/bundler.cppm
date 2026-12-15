@@ -230,6 +230,31 @@ struct LookupObservation final {
 [[nodiscard]] auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)
     -> std::expected<std::optional<LookupObservation>, Failure>;
 
+/** @brief Read-only recovery evidence for a locally retained signed operation. */
+struct RecoveryObservation final {
+    /** @brief Exact signed-wire lookup observation; absent means not observed. */
+    std::optional<LookupObservation> lookup;
+    /** @brief Identity-matched receipt; absent means not observed. */
+    std::optional<Receipt> receipt;
+};
+
+/**
+ * @brief Reconcile independently correlated by-hash and receipt responses.
+ * @param plan Trusted local snapshot retained from lookupRequest or SignedOperation.
+ * @param lookupResult Response to the plan's read-only lookup request.
+ * @param receiptResult Response to receiptRequest for the same hash.
+ * @return Owned observations, with absence preserved; rejects conflicting inclusion.
+ * @note The caller authenticates the service, correlates both responses and chain,
+ * and protects the persisted snapshot. Receipt identity is derived from that
+ * snapshot, not from either response. Null is not proof of failure or non-delivery.
+ * When both observations exist, they must agree on transaction and block identity;
+ * pending lookup with an included receipt is a conflict. No finality proof,
+ * durable storage, I/O, automatic resend, or authorization. May allocate.
+ */
+[[nodiscard]] auto reconcileRecovery(const LookupPlan& plan,
+    const rpc::codec::Success& lookupResult, const rpc::codec::Success& receiptResult)
+    -> std::expected<RecoveryObservation, Failure>;
+
 /** @brief Explicit caller-observed block; no independent chain proof. */
 struct BlockObservation final {
     core::UInt256 chainId;

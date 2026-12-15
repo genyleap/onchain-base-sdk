@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 #include <variant>
+#include <utility>
 
 import onchain.core;
 import onchain.crypto;
@@ -401,6 +402,52 @@ auto lookup() -> int
             bundler::Error::IncompleteInclusion)) {
         return 40;
     }
+    auto expectedReceipt = identity();
+    expectedReceipt.paymaster.reset();
+    const auto receiptJson = receipt(expectedReceipt);
+    const auto recovered = bundler::reconcileRecovery(*plan, {included}, {receiptJson});
+    const auto unobserved = bundler::reconcileRecovery(*plan, {"null"}, {"null"});
+    const auto lookupOnly = bundler::reconcileRecovery(*plan, {included}, {"null"});
+    const auto receiptOnly = bundler::reconcileRecovery(*plan, {"null"}, {receiptJson});
+    const auto pendingOnly = bundler::reconcileRecovery(*plan, {pending}, {"null"});
+    const auto reverted = bundler::reconcileRecovery(*plan, {included},
+        {receipt(expectedReceipt, false)});
+    if (!recovered || !recovered->lookup || !recovered->receipt ||
+        !recovered->receipt->succeeded || !unobserved || unobserved->lookup ||
+        unobserved->receipt || !lookupOnly || !lookupOnly->lookup || lookupOnly->receipt ||
+        !receiptOnly || receiptOnly->lookup || !receiptOnly->receipt ||
+        !pendingOnly || !pendingOnly->lookup || pendingOnly->lookup->inclusion ||
+        pendingOnly->receipt || !reverted || !reverted->receipt || reverted->receipt->succeeded) {
+        return 55;
+    }
+    if (!fails(bundler::reconcileRecovery(*plan, {pending}, {receiptJson}),
+            bundler::Error::IdentityMismatch)) {
+        return 56;
+    }
+    for (const auto& [oldValue, newValue] : std::array{
+            std::pair{hash(5).toHex(), hash(8).toHex()},
+            std::pair{hash(6).toHex(), hash(9).toHex()},
+            std::pair{std::string{"0x20"}, std::string{"0x21"}}}) {
+        auto mismatched = receiptJson;
+        mismatched.replace(mismatched.find(oldValue), oldValue.size(), newValue);
+        if (!fails(bundler::reconcileRecovery(*plan, {included}, {mismatched}),
+                bundler::Error::IdentityMismatch)) {
+            return 57;
+        }
+    }
+    expectedReceipt.sender = address(9);
+    if (!fails(bundler::reconcileRecovery(*plan, {"null"}, {receipt(expectedReceipt)}),
+            bundler::Error::IdentityMismatch)) {
+        return 58;
+    }
+    auto invalidSnapshot = *plan;
+    invalidSnapshot.expectedOperationJson.replace(
+        invalidSnapshot.expectedOperationJson.find("0xabcd"), 6, "0x");
+    if (!fails(bundler::reconcileRecovery(invalidSnapshot, {"null"}, {"null"}),
+            bundler::Error::InvalidSignature)) {
+        return 59;
+    }
+
     // The snapshot owns its data; the caller may mutate the original buffers.
     std::vector<std::uint8_t> mutableCall{0x12, 0x00, 0xab};
     op.callData = mutableCall;

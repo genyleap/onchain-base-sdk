@@ -615,6 +615,46 @@ auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)
     return LookupObservation{plan.userOpHash, plan.domain, Inclusion{*tx, *blockId, *number}};
 }
 
+auto reconcileRecovery(const LookupPlan& plan, const rpc::codec::Success& lookupResult,
+    const rpc::codec::Success& receiptResult) -> std::expected<RecoveryObservation, Failure>
+{
+    auto lookup = decodeLookup(plan, lookupResult);
+    if (!lookup) {
+        return std::unexpected{lookup.error()};
+    }
+    const auto snapshot = json::parse(plan.expectedOperationJson);
+    if (!snapshot || snapshot->kind != json::Kind::Object) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    const auto sender = addressField(*snapshot, "sender");
+    const auto nonce = quantityField(*snapshot, "nonce");
+    const auto paymaster = paymasterField(*snapshot);
+    const auto signature = textField(*snapshot, "signature");
+    if (!sender || !nonce || !paymaster || !signature) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    const auto signatureBytes = parseData(*signature);
+    if (!signatureBytes || signatureBytes->empty() || signatureBytes->size() > maxSignature) {
+        return std::unexpected{Failure{Error::InvalidSignature}};
+    }
+    const ReceiptIdentity identity{plan.domain.chainId, plan.userOpHash,
+        plan.domain.entryPoint, *sender, *nonce, *paymaster};
+    auto receipt = decodeReceipt(identity, receiptResult);
+    if (!receipt) {
+        return std::unexpected{receipt.error()};
+    }
+    if (*lookup && *receipt) {
+        const auto& inclusion = (*lookup)->inclusion;
+        const auto& observed = **receipt;
+        if (!inclusion || inclusion->transactionHash != observed.transactionHash ||
+            inclusion->blockHash != observed.blockHash ||
+            inclusion->blockNumber != observed.blockNumber) {
+            return std::unexpected{Failure{Error::IdentityMismatch}};
+        }
+    }
+    return RecoveryObservation{std::move(*lookup), std::move(*receipt)};
+}
+
 PreparedOperation::PreparedOperation(std::shared_ptr<const State> state) noexcept
     : m_state{std::move(state)}
 {

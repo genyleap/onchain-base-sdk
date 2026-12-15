@@ -1,7 +1,7 @@
 # onchain-base-sdk — engineering entry point
 
 Approved product name: onchain-base-sdk.
-Engineering authority: https://github.com/thecompez/ai-for-modern-cpp/tree/398d3177aafac7f08b4c85abbade1c545010a88b
+Engineering authority: https://github.com/thecompez/ai-for-modern-cpp/tree/f28debdf0b2de2445bae2300d1d47f9dac8c84bf
 Consumer policy lock: [policy.lock.json](policy.lock.json). The lock is a routing floor, not a restriction on applicable canonical rules.
 Execution Level: HIGH for the approved P00–P11 baseline and subsequent owner-approved E01–E05 ecosystem extension mission (owner directive 2026-12-14). Apply PRF-001–010 before discovery, preserve the level across mission follow-ups, and honor explicit switches without changing scope or permissions. Read upstream EXECUTION_PROFILES, FOUNDATIONS, VERIFICATION_AND_DELIVERY, AGENT_GOVERNANCE and the complete applicable routed policies/guides.
 Read the pinned upstream AGENTS.md and complete applicable canonical policies and routed guides before each implementation increment. Resolve the exact revision from a local checkout or GitHub; do not silently follow mutable main. Stop affected work if required guidance is unavailable.
@@ -12,7 +12,7 @@ Standalone execute/resume reconciles and continues the approved mission within P
 
 ## Batched delivery
 
-Owner directive (2026-12-13): complete coherent functional acceptance packages rather than repeatedly testing small intermediate changes. Consolidate verification at delivery boundaries; preserve the mandatory evidence and repair causal failures. Do not claim an unexecuted gate passed.
+Owner directive (2026-12-13): complete coherent functional acceptance packages rather than repeatedly testing small intermediate changes. Consolidate verification at delivery boundaries; preserve the mandatory evidence and repair causal failures. Do not claim an unexecuted gate passed. Owner directive (2026-12-15): apply EFF-011/012 and EXE-009/010 immediately. Prioritize missing product behavior; do not introduce, extend or invoke agent-authored Python tooling. Preserve existing evidence and unrelated scripts; replace only required owned behavior when a native equivalent is needed. Do not count support activity as package acceptance.
 
 ## OpenSSL version floor
 

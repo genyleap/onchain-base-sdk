@@ -1,6 +1,6 @@
 # Continuous engineering protocol
 
-Authority: ai-for-modern-cpp at 398d3177aafac7f08b4c85abbade1c545010a88b (see [consumer policy lock](../policy.lock.json)). Active mission execution level: HIGH. Approved product architecture, original P00–P11 roadmap and separately owner-authorized E01–E05 extension register define scope. The checkpoint is docs/EXECUTION_STATE.md; docs/ROADMAP.md is the canonical state register and visual overview.
+Authority: ai-for-modern-cpp at f28debdf0b2de2445bae2300d1d47f9dac8c84bf (see [consumer policy lock](../policy.lock.json)). Active mission execution level: HIGH. Approved product architecture, original P00–P11 roadmap and separately owner-authorized E01–E05 extension register define scope. The checkpoint is docs/EXECUTION_STATE.md; docs/ROADMAP.md is the canonical state register and visual overview.
 
 On execute/resume: declare the active level, reconcile Git state, active processes, source, roadmap and verification; identify the dependency-ready coherent package; read full required pinned policies/guides; inspect existing ownership; implement before administrative work; verify once at its delivery boundary at the minimum applicable V0–V4 level; repair causal failures; inspect final diff; update evidence, roadmap and checkpoint at a meaningful boundary; select the next eligible package. On status, read only.
 
