@@ -1732,3 +1732,19 @@ Next: reconcile remaining independent trust gates, including funding
 domain, deployment provenance, NFT operator obligation and full economic
 trace/fees. Delegated transfer and current deployed Aave mutation remain
 unqualified. Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 independent ERC721 operator obligations
+
+Execution Level: HIGH. Base 6281e41. Existing installed authority
+adapter and opt-in runner extended with operator-only synthetic ERC721
+fixture. SDK rejects blanket grant with ForbiddenAuthority; revocation
+and inactive revocation reconcile exact state, event, unchanged NFT
+owner, token approval, balances and local type-2 fee. Three cases PASS,
+session 5069ecfa-5474-4eda-80c1-1aaef89106c6 exit 0. The operator-only
+mode has no public RPC. No production code, dependency or hosted CI
+change. Funding-domain boundary documented: zero snapshot is not
+exclusive authorization or execution-time isolation; shared-domain
+qualification remains open, with no shared settlement performed.
+Next: remaining independent source-to-runtime provenance, deployed
+hook/current Aave qualification and complete economic trace/fee gates.
+Baseline 12/12, extensions 0/5 accepted.

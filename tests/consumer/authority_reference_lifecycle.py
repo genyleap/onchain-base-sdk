@@ -9,12 +9,14 @@ from isolated_evm import require, rpc, with_node
 from v4_native_reference_lifecycle import runtimes
 
 
-def lifecycle(executable, code):
+def lifecycle(executable, code=None):
     def execute(name):
         require(rpc(name, "eth_chainId", []) == "0x14a34", "Wrong isolated chain")
         owner, spender = rpc(name, "eth_accounts", [])
-        rpc(name, "anvil_setCode", [PERMIT2, code])
-        require(rpc(name, "eth_getCode", [PERMIT2, "latest"]) == code, "Runtime mismatch")
+        operator_only = code is None
+        if not operator_only:
+            rpc(name, "anvil_setCode", [PERMIT2, code])
+            require(rpc(name, "eth_getCode", [PERMIT2, "latest"]) == code, "Runtime mismatch")
 
         def header():
             return rpc(name, "eth_getBlockByNumber", ["latest", False])
@@ -22,7 +24,7 @@ def lifecycle(executable, code):
         def send(destination, wire):
             require(rpc(name, "eth_chainId", []) == "0x14a34", "Isolation chain changed")
             tx = {"from": owner, "data": wire,
-                  "gas": "0x100000" if destination is None else "0x40000"}
+                  "gas": "0x500000" if destination is None else "0x40000"}
             if destination is not None:
                 tx["to"] = destination
             rpc(name, "eth_call", [tx, "latest"])
@@ -32,19 +34,31 @@ def lifecycle(executable, code):
             require(receipt["status"] == "0x1", "Isolated execution failed")
             return receipt
 
-        fixture_path = ROOT / "tests/fixtures/contracts/OpenZeppelinERC20Fixture.json"
-        fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
-        require(hashlib.sha256(raw(fixture["bytecode"])).hexdigest() ==
-                fixture["creationBytecodeSha256"] and
-                hashlib.sha256(fixture_path.with_suffix(".sol").read_bytes()).hexdigest() ==
-                fixture["sourceSha256"], "Token fixture integrity mismatch")
-        token = send(None, fixture["bytecode"])["contractAddress"]
+        def deploy_fixture(filename):
+            path = ROOT / "tests/fixtures/contracts" / filename
+            fixture = json.loads(path.read_text(encoding="utf-8"))
+            require(hashlib.sha256(raw(fixture["bytecode"])).hexdigest() ==
+                    fixture["creationBytecodeSha256"] and
+                    hashlib.sha256(path.with_suffix(".sol").read_bytes()).hexdigest() ==
+                    fixture["sourceSha256"], "Token fixture integrity mismatch")
+            contract = send(None, fixture["bytecode"])["contractAddress"]
+            require(contract is not None and rpc(name, "eth_getCode", [contract, "latest"]) != "0x",
+                    "Fixture deployment missing")
+            return contract
+
+        token = deploy_fixture("OpenZeppelinERC20Fixture.json")
+        collection = deploy_fixture("OpenZeppelinERC721Fixture.json") if operator_only else None
 
         def call(destination, signature, arguments):
             return words(rpc(name, "eth_call", [{"to": destination,
                          "data": data(signature, arguments)}, "latest"]))
 
         def state():
+            if operator_only:
+                active = call(collection, "isApprovedForAll(address,address)",
+                              addr(owner)+addr(spender))
+                require(active in ([0], [1]), "Invalid NFT operator state")
+                return {"operator": (*active, 0, 0)}
             erc20 = call(token, "allowance(address,address)", addr(owner)+addr(spender))
             permit = call(PERMIT2, "allowance(address,address,address)",
                           addr(owner)+addr(token)+addr(spender))
@@ -57,6 +71,18 @@ def lifecycle(executable, code):
             return tuple(call(token, "balanceOf(address)", addr(account))[0]
                          for account in (owner, spender))
 
+        def nft_state():
+            if not operator_only:
+                return None
+            owner_id = int(owner, 16)
+            holder = call(collection, "ownerOf(uint256)", word(1))
+            approval = call(collection, "getApproved(uint256)", word(1))
+            counts = tuple(call(collection, "balanceOf(address)", addr(account))[0]
+                           for account in (owner, spender))
+            require(holder == [owner_id] and approval == [0] and counts == (1, 0),
+                    "Unexpected NFT owner, approval or count")
+            return holder, approval, counts
+
         def native_balance():
             return int(rpc(name, "eth_getBalance", [owner, "latest"]), 16)
 
@@ -64,6 +90,7 @@ def lifecycle(executable, code):
             anchor = header()
             before = state()
             old_balances = balances()
+            old_nft = nft_state()
             nonce = int(rpc(name, "eth_getTransactionCount", [owner, "latest"]), 16)
             native_before = native_balance()
             require(header()["hash"] == anchor["hash"], "Pre-execution anchor changed")
@@ -91,18 +118,38 @@ def lifecycle(executable, code):
                     all(after[key] == value for key, value in before.items() if key != kind),
                     "Persistent authority mismatch")
             transfer = hexdata(keccak256(b"Transfer(address,address,uint256)"))
-            require(balances() == old_balances and
+            require(balances() == old_balances and nft_state() == old_nft and
                     not any(log["topics"] and log["topics"][0] == transfer
                             for log in receipt["logs"]), "Unexpected asset movement")
+            if kind == "operator":
+                topic = hexdata(keccak256(b"ApprovalForAll(address,address,bool)"))
+                require(len(receipt["logs"]) == 1, "Unexpected operator event count")
+                event = receipt["logs"][0]
+                require(event["address"].lower() == collection.lower() and
+                        event["topics"] == [topic, hexdata(addr(owner)), hexdata(addr(spender))] and
+                        words(event["data"]) == [desired[0]], "Operator event mismatch")
             result = sdk(executable, "authority-review", destination, owner, token, spender,
                          anchor["hash"], int(anchor["number"], 16), int(anchor["timestamp"], 16),
                          nonce, gas_limit, priority, max_fee, gas, price, native_before,
                          gas_limit * max_fee, wire, kind, *before[kind], *desired, *after[kind])
-            require(result == f"{gas * price} {gas_limit * max_fee}", "SDK fee composition")
+            expected_result = ("FORBIDDEN_AUTHORITY" if kind == "operator" and desired[0]
+                               else f"{gas * price} {gas_limit * max_fee}")
+            require(result == expected_result, "SDK authority/fee result mismatch")
             require(header()["hash"] == mined["hash"], "Post-execution anchor changed")
             print(label, "gas", gas, "obligation PASS", result, flush=True)
 
         require(all(value == (0, 0, 0) for value in state().values()), "Nonempty authority")
+        if operator_only:
+            # The synthetic grant is a negative review case and fixture setup
+            # for revocation; no transfer or delegated execution occurs.
+            for label, active in (("NFT blanket grant rejected", 1),
+                                  ("NFT operator revocation", 0),
+                                  ("NFT inactive revocation", 0)):
+                reviewed(label, "operator", collection,
+                         data("setApprovalForAll(address,bool)", addr(spender)+word(active)),
+                         (active, 0, 0))
+            print("Isolated NFT operator obligations PASS 3/3", flush=True)
+            return
         reviewed("ERC20 finite approval", "erc20", token,
                  data("approve(address,uint256)", addr(spender)+word(100)), (100, 0, 0))
         reviewed("ERC20 revocation", "erc20", token,
@@ -132,6 +179,6 @@ def lifecycle(executable, code):
 
 
 if __name__ == "__main__":
-    require(len(sys.argv) == 3 and sys.argv[1] == "--isolated",
-            "Explicit opt-in required: --isolated executable")
-    lifecycle(sys.argv[2], runtimes()[PERMIT2])
+    require(len(sys.argv) == 3 and sys.argv[1] in ("--isolated", "--operator-only"),
+            "Explicit opt-in required: --isolated or --operator-only executable")
+    lifecycle(sys.argv[2], runtimes()[PERMIT2] if sys.argv[1] == "--isolated" else None)

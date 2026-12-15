@@ -366,6 +366,15 @@ auto authorityReview(int argc, char** argv) -> int
     }
     const std::string_view kind{argv[18]};
     const auto transition = [&](int index) -> std::optional<review::Obligation> {
+        if (kind == "operator") {
+            const std::string_view before{argv[19]};
+            const std::string_view after{argv[index]};
+            if ((before != "0" && before != "1") || (after != "0" && after != "1")) {
+                return std::nullopt;
+            }
+            return review::OperatorTransition{destination.address, owner, spender,
+                before == "1", after == "1"};
+        }
         if (kind == "erc20") {
             return review::AllowanceTransition{token, owner, spender,
                 number(argv[19]), number(argv[index])};
@@ -412,6 +421,16 @@ auto authorityReview(int argc, char** argv) -> int
         owner, *preimage, transitions};
     const auto captured = review::ObligationReview::capture(terms, observed, intent,
         evidence, *stamp);
+    // A blanket NFT grant may exist in a reference fixture, but must never
+    // be approved by this restricted economic review.
+    if (kind == "operator" && std::string_view{argv[22]} == "1") {
+        if (captured || captured.error() !=
+            review::ObligationFailure{review::ObligationError::ForbiddenAuthority}) {
+            return 7;
+        }
+        std::println("FORBIDDEN_AUTHORITY");
+        return 0;
+    }
     if (!captured) {
         return 4;
     }

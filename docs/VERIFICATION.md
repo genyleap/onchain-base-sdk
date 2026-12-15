@@ -2815,3 +2815,32 @@ NFT operator transition, Base L1/operator fee, public mutation or user
 funds. Lexical architecture and diff checks PASS. No new sanitizer,
 formatter, full SDK regression, pinned knowledge-contract run or full
 policy audit. E05 remains open.
+
+## 2026-12-15 — E05 independent ERC721 operator obligations
+
+Candidate base 6281e41. Test-only installed adapter and existing
+opt-in runner. OpenZeppelin ERC721/20 fixture source and creation
+bytecode SHA-256 checked. Local constructor-minted NFT 1 belongs to
+the synthetic owner. No public RPC in operator-only mode; no delegated
+transfer or third-party funds. No production code or dependency change.
+
+- Build: `cmake --build build/p11-full-consumer-ordinary --target onchain_defi_reference_probe --parallel 1` PASS 4/4.
+- Run: `python3 tests/consumer/authority_reference_lifecycle.py --operator-only build/p11-full-consumer-ordinary/onchain_defi_reference_probe` PASS 3/3; session 5069ecfa-5474-4eda-80c1-1aaef89106c6 exit 0, combined elapsed 30.738s.
+
+| Operation | Gas used | SDK result | Local fee (wei), if approved | Wire fee budget (wei), if approved |
+|---|---:|---|---:|---:|
+| Synthetic blanket grant | 46149 | ForbiddenAuthority | — | — |
+| Operator revocation | 24237 | Approved | 40714171801650 | 440358784204800 |
+| Inactive revocation | 26237 | Approved | 41847839972973 | 418117931237376 |
+
+Actual operator state and canonical ApprovalForAll event independently
+correlate with intended transition. NFT owner, token-specific approval,
+NFT counts and both synthetic ERC20 balances unchanged; no Transfer
+logs. Type-2 identity and exact local gas debit verified. The blanket
+grant is fixture setup and a negative review, never an SDK approval.
+The shared funding-domain and complete trace/deployment gates remain
+open. No shared-domain settlement performed. No fresh full SDK build,
+new sanitizer, formatter, pinned knowledge contract or full policy
+audit. No hosted CI. E05 remains open.
+
+Existing finite-authority regression after shared runner changes: `--isolated` PASS 6/6, session adc97e3c-4179-405a-b1a0-97c9c4af1c01 exit 0, 22.496s. Pinned observed runtime identities match finalized block 0x4353478, hash 0x89bdfb8bb41b0ca5d6ceaade89b33ba6debe7719ee14b6715095ad8dabd37781.

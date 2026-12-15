@@ -88,6 +88,21 @@ exit 0, six of six. No signed or delegated transfer, public mutation,
 operator approval qualification, full trace or Base L1/operator fee
 claim. See VERIFICATION.md.
 
+### ERC721 operator revocation obligations
+
+The authority runner also has an explicit operator-only mode using
+locally deployed, digest-checked OpenZeppelin ERC721 and ERC20 test
+fixtures without public RPC. The NFT is minted to the synthetic
+owner by its constructor. A synthetic blanket grant is used only to
+establish the negative review case and the revocation fixture:
+ObligationReview rejects it with ForbiddenAuthority. Revocation and
+already-inactive revocation both match observed ApprovalForAll events,
+operator state, unchanged NFT ownership, token-specific approval and
+asset balances. Exact local execution gas is independently reconciled.
+All three cases PASS, session 5069ecfa-5474-4eda-80c1-1aaef89106c6
+exit 0. This qualifies the restricted ERC721 operator transition model,
+not arbitrary deployed NFT implementations or delegated execution.
+
 ### Aave reference lending lifecycle
 
 The separately published @aave/core-v3 1.19.3 archive (registry gitHead
@@ -221,7 +236,11 @@ All 14 scenarios (six previous plus eight new) PASS, session
 4b5c4233-0cdd-4701-9063-47ccb1fc9ac2 exit 0. The command above now
 covers all three hop counts. Exact effects and gas are in VERIFICATION.md.
 No shared funding-domain authorization or execution-time dynamic fee
-cap is implied.
+cap is implied. A zero-balance snapshot alone is not evidence of
+exclusive funding ownership or of execution-time isolation. The
+existing whole-balance refund policy is restricted to independently
+authorized funding domains; this increment does not relax that
+boundary, execute any shared-domain settlement or qualify it.
 
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
