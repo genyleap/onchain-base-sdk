@@ -653,10 +653,38 @@ auto entryPointExecutionSimulation() -> int
         *plan, {codec::Success{"\"" + hex + "\""}});
     if (!decoded || decoded->preOpGas != quantity("0x123") ||
         decoded->paid != quantity("0x456") || decoded->accountValidationData != quantity("0x0") ||
-        decoded->paymasterValidationData != quantity("0x0") || !decoded->targetSuccess ||
+        decoded->paymasterValidationData != quantity("0x0") ||
+        decoded->accountValidation.signatureFailed ||
+        decoded->accountValidation.requiresAggregator ||
+        decoded->accountValidation.validUntil != 0xffffffffffffULL ||
+        !decoded->accountValidation.withinTimeRange(0) || !decoded->targetSuccess ||
         !decoded->targetRequested ||
         decoded->targetResult != std::vector<std::uint8_t>{0xaa, 0xbb}) {
         return 99;
+    }
+    core::UInt256::Bytes validationBytes{};
+    validationBytes[5] = 0x50;
+    validationBytes[10] = 0x01;
+    validationBytes[30] = 0x12;
+    validationBytes[31] = 0x34;
+    core::Address::Bytes expectedAggregatorBytes{};
+    expectedAggregatorBytes[18] = 0x12;
+    expectedAggregatorBytes[19] = 0x34;
+    const auto expectedAggregator = core::Address{expectedAggregatorBytes};
+    const auto validation = bundler::decodeValidationData(core::UInt256{validationBytes});
+    if (validation.aggregator != expectedAggregator || validation.validAfter != 0x50 ||
+        validation.validUntil != 0x100 || validation.signatureFailed ||
+        !validation.requiresAggregator || !validation.withinTimeRange(0x50) ||
+        !validation.withinTimeRange(0x100) || validation.withinTimeRange(0x4f) ||
+        validation.withinTimeRange(0x101)) {
+        return 104;
+    }
+    core::UInt256::Bytes failedValidationBytes{};
+    failedValidationBytes.back() = 1;
+    const auto failedValidation =
+        bundler::decodeValidationData(core::UInt256{failedValidationBytes});
+    if (!failedValidation.signatureFailed || failedValidation.requiresAggregator) {
+        return 105;
     }
     auto wrongHash = artifact;
     wrongHash.expectedRuntimeCodeHash = hash(0x6a);

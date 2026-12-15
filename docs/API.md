@@ -561,8 +561,11 @@ uses the third `eth_call` state-override parameter to inject that runtime at the
 EntryPoint address, then invokes `simulateHandleOp` with the signed packed
 operation and optional target call. `decodeEntryPointExecutionSimulation`
 strictly decodes `preOpGas`, `paid`, account/paymaster validation data and the
-optional target result. This requires an RPC endpoint supporting state
-overrides. The helper ignores signature errors; validation-data fields remain
+optional target result. `decodeValidationData` exposes the aggregator address,
+`SIG_VALIDATION_FAILED`, aggregator requirement and inclusive `validAfter` /
+`validUntil` window (zero `validUntil` maps to the uint48 maximum). Aggregator
+signature handling remains the caller's responsibility. This requires an RPC
+endpoint supporting state overrides. The helper ignores signature errors; validation-data fields remain
 raw and must be interpreted by the caller. `targetSuccess` describes only the
 optional post-operation target call, not the UserOperation's own execution
 success. State changes are discarded by `eth_call`; no trace/opcode rules or

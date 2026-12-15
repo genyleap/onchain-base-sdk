@@ -2266,3 +2266,13 @@ installed account.bundler 9/9 PASS; Clang 23.1.6 Linux Release; no new
 runtime dependency or hosted CI. E01 remains 0/1 pending live release artifact
 qualification, account/paymaster validation interpretation, trace-backed
 UserOperation execution result and isolated lifecycle.
+
+2026-12-15 — E01 ERC-4337 validationData decoding.
+Added decodeValidationData for the packed aggregator address, signature-failure
+sentinel, aggregator requirement and inclusive uint48 validity window; encoded
+validUntil zero is normalized to the uint48 maximum per EntryPoint Helpers.
+ExecutionSimulationResult now exposes both raw and decoded account/paymaster
+validation data. Tests cover zero/unbounded, signature-failed, aggregated owner,
+validAfter/validUntil inclusive boundaries and decoded execution results.
+Targeted account.bundler.execution-simulation CTest PASS, Clang 23.1.6 Release;
+no new dependencies. Full root and installed Bundler suites are rerun below.

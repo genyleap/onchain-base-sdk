@@ -863,6 +863,31 @@ auto decodeEntryPointSimulation(const SimulationPlan& plan, const rpc::codec::Re
         ? SimulationOutcome::Succeeded : SimulationOutcome::Reverted;
 }
 
+auto decodeValidationData(const core::UInt256& value) noexcept -> ValidationData
+{
+    const auto bytes = value.bytes();
+    core::Address::Bytes aggregatorBytes{};
+    std::ranges::copy(std::span<const std::uint8_t, 32>{bytes}.subspan(12, 20),
+        aggregatorBytes.begin());
+    const core::Address aggregator{aggregatorBytes};
+    std::uint64_t validAfter{};
+    std::uint64_t validUntil{};
+    for (const auto byte : std::span<const std::uint8_t, 32>{bytes}.first<6>()) {
+        validAfter = (validAfter << 8U) | byte;
+    }
+    for (const auto byte : std::span<const std::uint8_t, 32>{bytes}.subspan(6, 6)) {
+        validUntil = (validUntil << 8U) | byte;
+    }
+    if (validUntil == 0) {
+        validUntil = (std::uint64_t{1} << 48U) - 1U;
+    }
+    core::Address::Bytes failedBytes{};
+    failedBytes.back() = 1;
+    const bool signatureFailed = aggregator == core::Address{failedBytes};
+    return ValidationData{aggregator, validAfter, validUntil, signatureFailed,
+        aggregator != zeroAddress && !signatureFailed};
+}
+
 auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
     const BlockObservation& block, const core::Address& simulationCaller,
     const core::UInt256& gasLimit, const core::Address& target,
@@ -994,9 +1019,12 @@ auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
     if (plan.target == zeroAddress && (targetSuccess || !targetResult.empty())) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
+    const auto accountValidationData = readUInt(tupleOffset + 2 * wordSize);
+    const auto paymasterValidationData = readUInt(tupleOffset + 3 * wordSize);
     return ExecutionSimulationResult{
         readUInt(tupleOffset), readUInt(tupleOffset + wordSize),
-        readUInt(tupleOffset + 2 * wordSize), readUInt(tupleOffset + 3 * wordSize),
+        accountValidationData, paymasterValidationData,
+        decodeValidationData(accountValidationData), decodeValidationData(paymasterValidationData),
         targetSuccess, std::move(targetResult), plan.target != zeroAddress};
 }
 

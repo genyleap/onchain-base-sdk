@@ -352,12 +352,32 @@ struct ExecutionSimulationPlan final {
     core::Hash256 simulationCodeHash;
 };
 
+/** @brief Decoded ERC-4337 uint256 validationData word. */
+struct ValidationData final {
+    core::Address aggregator;
+    std::uint64_t validAfter;
+    std::uint64_t validUntil;
+    bool signatureFailed;
+    bool requiresAggregator;
+
+    /** @brief Inclusive timestamp-window check; signature/aggregator remain separate. */
+    [[nodiscard]] auto withinTimeRange(std::uint64_t timestamp) const noexcept -> bool
+    {
+        return timestamp >= validAfter && timestamp <= validUntil;
+    }
+};
+
+/** @brief Decode aggregator, SIG_VALIDATION_FAILED and uint48 time bounds. */
+[[nodiscard]] auto decodeValidationData(const core::UInt256& value) noexcept -> ValidationData;
+
 /** @brief Data returned by EntryPointSimulations.ExecutionResult. */
 struct ExecutionSimulationResult final {
     core::UInt256 preOpGas;
     core::UInt256 paid;
     core::UInt256 accountValidationData;
     core::UInt256 paymasterValidationData;
+    ValidationData accountValidation;
+    ValidationData paymasterValidation;
     bool targetSuccess;
     std::vector<std::uint8_t> targetResult;
     bool targetRequested;
