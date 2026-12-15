@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Read-only cross-check of pinned Base runtime and public verification records.
+
+Provider-attested compilation evidence, not a local rebuild or consensus proof.
+No compiler or remote source execution, no transaction submission.
+"""
+import copy
+import json
+import sys
+import urllib.parse
+import urllib.request
+
+from defi_reference_probe import CHAIN, public, raw, require, keccak256
+from v4_native_reference_lifecycle import RUNTIMES
+
+API = "https://sourcify.dev/server/v2/contract"
+MAX_REPLY = 2 * 1024 * 1024
+FIELDS = ("runtimeBytecode.onchainBytecode,runtimeBytecode.recompiledBytecode,"
+          "runtimeBytecode.immutableReferences,runtimeBytecode.transformations,"
+          "runtimeBytecode.transformationValues,compilation, deployment").replace(" ", "")
+
+
+def verification(address):
+    url = f"{API}/{CHAIN}/{address}?" + urllib.parse.urlencode({"fields": FIELDS})
+    with urllib.request.urlopen(url, timeout=15) as response:
+        require(response.geturl() == url, "Unexpected verification redirect")
+        payload = response.read(MAX_REPLY + 1)
+    require(len(payload) <= MAX_REPLY, "Oversized verification response")
+    record = json.loads(payload)
+    require(str(record["chainId"]) == str(CHAIN) and
+            record["address"].lower() == address.lower(), "Verification identity mismatch")
+    return record
+
+
+def compare(record, observed):
+    require(record["runtimeMatch"] in ("exact_match", "match"), "Unverified runtime")
+    runtime = record["runtimeBytecode"]
+    require(raw(runtime["onchainBytecode"]) == observed, "Provider runtime disagreement")
+    compiled = raw(runtime["recompiledBytecode"])
+    if compiled == observed:
+        return "BYTE_EXACT"
+    # Only immutable substitutions explicitly located by the compiler are
+    # accepted. Do not mask metadata, library references or arbitrary bytes.
+    require(len(compiled) == len(observed), "Runtime size mismatch")
+    transformations = runtime.get("transformations") or []
+    references = runtime.get("immutableReferences") or {}
+    values = (runtime.get("transformationValues") or {}).get("immutables") or {}
+    require(transformations, "Unexplained runtime differences")
+    reconstructed = bytearray(compiled)
+    covered = set()
+    for entry in transformations:
+        require(entry["type"] == "replace" and entry["reason"] == "immutable",
+                "Unsupported runtime transformation")
+        identity, start = entry["id"], entry["offset"]
+        require(type(start) is int and start >= 0 and identity in references and
+                identity in values, "Unqualified immutable identity")
+        value = raw(values[identity])
+        require(value and start + len(value) <= len(compiled) and
+                {"start": start, "length": len(value)} in references[identity],
+                "Immutable range mismatch")
+        indexes = set(range(start, start + len(value)))
+        require(not covered.intersection(indexes), "Overlapping immutable range")
+        require(compiled[start:start + len(value)] == bytes(len(value)),
+                "Nonzero compiler immutable placeholder")
+        covered.update(indexes)
+        reconstructed[start:start + len(value)] = value
+    require(bytes(reconstructed) == observed, "Reconstructed runtime disagreement")
+    return "IMMUTABLE_RECONCILED"
+
+
+def main():
+    require(public("eth_chainId", []) == hex(CHAIN), "Wrong chain")
+    block = public("eth_getBlockByNumber", ["finalized", False])
+    anchor = {"blockHash": block["hash"], "requireCanonical": True}
+    require(len(raw(block["hash"])) == 32, "Invalid block hash")
+    print("Finalized anchor", block["number"], block["hash"], flush=True)
+    successes = 0
+    for address, digest in RUNTIMES.items():
+        try:
+            observed = raw(public("eth_getCode", [address, anchor]))
+            require(observed and keccak256(observed).hex() == digest, "Pinned runtime mismatch")
+            record = verification(address)
+            result = compare(record, observed)
+            compilation = record["compilation"]
+            print(address, compilation["name"], compilation["compilerVersion"],
+                  record["runtimeMatch"], result, digest, flush=True)
+            successes += 1
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+            print(address, "UNQUALIFIED", str(error), flush=True)
+    require(public("eth_getBlockByNumber", [block["number"], False])["hash"] ==
+            block["hash"], "Anchor changed")
+    print(f"Provider compilation/runtime comparison {successes}/{len(RUNTIMES)}", flush=True)
+    return 0 if successes == len(RUNTIMES) else 1
+
+
+def self_test():
+    # Synthetic bytes only; no public RPC, executable input or source loading.
+    observed = bytes.fromhex("60016002")
+    base = {
+        "runtimeMatch": "match",
+        "runtimeBytecode": {
+            "onchainBytecode": "0x60016002",
+            "recompiledBytecode": "0x60006002",
+            "immutableReferences": {"1": [{"start": 1, "length": 1}]},
+            "transformations": [{"id": "1", "offset": 1, "reason": "immutable", "type": "replace"}],
+            "transformationValues": {"immutables": {"1": "0x01"}},
+        },
+    }
+    require(compare(base, observed) == "IMMUTABLE_RECONCILED", "Immutable fixture mismatch")
+    exact = copy.deepcopy(base)
+    exact["runtimeBytecode"]["recompiledBytecode"] = "0x60016002"
+    require(compare(exact, observed) == "BYTE_EXACT", "Exact fixture mismatch")
+
+    def reject(label, mutate):
+        changed = copy.deepcopy(base)
+        mutate(changed["runtimeBytecode"])
+        try:
+            compare(changed, observed)
+        except RuntimeError:
+            return
+        raise RuntimeError(f"Unexpected acceptance: {label}")
+
+    reject("provider disagreement", lambda r: r.update(onchainBytecode="0x60026002"))
+    reject("wrong reference identity", lambda r: r["transformations"][0].update(id="2"))
+    reject("wrong reference range", lambda r: r["transformations"][0].update(offset=3))
+    reject("metadata masking", lambda r: r["transformations"][0].update(reason="cborAuxdata"))
+    reject("overlapping range", lambda r: r["transformations"].append(r["transformations"][0]))
+    reject("unexplained byte", lambda r: r.update(recompiledBytecode="0x60006003"))
+    reject("nonzero placeholder", lambda r: r.update(recompiledBytecode="0x60026002"))
+    reject("size mismatch", lambda r: r.update(recompiledBytecode="0x6000"))
+    print("Provenance comparator synthetic cases PASS 10/10")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+    else:
+        require(sys.argv[1:] == ["--read-only"], "Explicit --read-only or --self-test required")
+        raise SystemExit(main())

@@ -2844,3 +2844,39 @@ new sanitizer, formatter, pinned knowledge contract or full policy
 audit. No hosted CI. E05 remains open.
 
 Existing finite-authority regression after shared runner changes: `--isolated` PASS 6/6, session adc97e3c-4179-405a-b1a0-97c9c4af1c01 exit 0, 22.496s. Pinned observed runtime identities match finalized block 0x4353478, hash 0x89bdfb8bb41b0ca5d6ceaade89b33ba6debe7719ee14b6715095ad8dabd37781.
+
+## 2026-12-15 — E05 provider compilation/runtime comparison
+
+Candidate base 6f28699. Test-only read-only public observations using
+existing PublicNode RPC and Sourcify API v2 lookup records (API schema:
+https://docs.sourcify.dev/blog/apiv2-lookup-endpoints/). No production
+source, SDK dependency, compiler installation or public write. The
+runner uses bounded response size, a fixed endpoint, exact chain and
+address correlation and a provider-reported finalized hash anchor.
+Only compiler-declared immutable replacement ranges are supported;
+no metadata masking, library transformation or arbitrary byte changes.
+
+- `python3 tests/consumer/deployment_provenance.py --read-only` session
+  916a90c8-25e0-45d4-b6a6-1d5b0222f003 exit 1, 4/5 reconciled.
+  Finalized block 0x4354355, hash
+  0xaa3d3c51cee0362359dede9a320b6d39d02cc5142ffeafb6162c398f8464fab0.
+- `python3 tests/consumer/deployment_provenance.py --self-test` PASS
+  10/10 (two positive and eight negative synthetic byte cases).
+
+| Contract | Compiler | Result |
+|---|---|---|
+| Permit2 | 0.8.17+commit.8df45f5f | IMMUTABLE_RECONCILED |
+| PoolManager | 0.8.26+commit.8a97fa7a | IMMUTABLE_RECONCILED |
+| PositionManager | 0.8.26+commit.8a97fa7a | UNQUALIFIED |
+| UniversalRouter | 0.8.26+commit.8a97fa7a | IMMUTABLE_RECONCILED |
+| StateView | 0.8.26+commit.8a97fa7a | IMMUTABLE_RECONCILED |
+
+Four accepted records report runtimeMatch=match, not exact_match.
+The pinned Keccak digests match the existing V4 runtime table. The
+PositionManager record's compiler immutable-reference IDs and
+transformation-value IDs disagree (40 transformations). The strict
+comparator rejects instead of guessing a correspondence. No full local
+recompilation, source identity, constructor/immutable value semantics,
+second RPC provider or independent consensus proof claimed. Lexical
+architecture and diff checks PASS. No new full SDK regression,
+formatter, sanitizer or pinned knowledge contract run. E05 remains open.

@@ -1748,3 +1748,18 @@ qualification remains open, with no shared settlement performed.
 Next: remaining independent source-to-runtime provenance, deployed
 hook/current Aave qualification and complete economic trace/fee gates.
 Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 bounded deployment provenance cross-check
+
+Execution Level: HIGH. Base 6f28699. New opt-in read-only provider
+compilation/runtime comparison of the five pinned V4/Permit2 identities.
+Four reconcile exactly after declared immutable substitutions; one
+PositionManager record rejected due to inconsistent immutable IDs.
+Live session 916a90c8-25e0-45d4-b6a6-1d5b0222f003 exit 1 (4/5),
+synthetic comparator cases 10/10 PASS. This is independent comparison
+of provider records, not local source compilation or exact source
+identity. No production changes, compiler installation, public writes
+or hosted CI. Next: obtain consistent PositionManager provenance and
+locally reproduce the pinned compiler inputs if already authorized and
+available; preserve open E05 trust gates. Baseline 12/12, extensions 0/5
+accepted.

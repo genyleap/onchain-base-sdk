@@ -242,6 +242,26 @@ existing whole-balance refund policy is restricted to independently
 authorized funding domains; this increment does not relax that
 boundary, execute any shared-domain settlement or qualify it.
 
+### Deployment provenance cross-check
+
+The opt-in read-only deployment_provenance.py runner compares the five
+pinned V4/Permit2 runtime identities at one provider-reported finalized
+Base block against public Sourcify API v2 verification records. It
+requires the chain/address identity, exact observed runtime bytes and
+equal reconstructed runtime; only declared zero-placeholder immutable
+substitutions at compiler-reported nonoverlapping ranges are accepted.
+No metadata masking, arbitrary substitutions or compiler execution.
+Four of five records reconcile: Permit2, PoolManager, UniversalRouter
+and StateView. PositionManager remains unqualified because the
+transformation IDs do not correspond to its immutable-reference IDs.
+The runner exits nonzero on this incomplete result. All five records
+are provider-attested rather than local source recompilation; the four
+accepted records have runtimeMatch=match, not exact_match. This is
+narrow cross-provider compilation/runtime evidence, not source identity,
+constructor authentication, independent compiler reproducibility or
+consensus/state proof. Synthetic comparator tests PASS 10/10.
+See VERIFICATION.md for the anchored result.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,
