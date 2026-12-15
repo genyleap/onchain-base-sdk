@@ -673,6 +673,33 @@ auto encodeDynamicBytes(std::vector<std::uint8_t>& output, std::span<const std::
     return {};
 }
 
+auto encodeOperationGroupTuple(
+    std::span<const std::uint8_t> operations,
+    const core::Address& aggregator,
+    std::span<const std::uint8_t> signature) -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    constexpr std::size_t headSize = 3 * abiWordSize;
+    if (signature.size() > maxSignature ||
+        operations.size() > rpc::codec::maximumMessageSize - headSize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    std::vector<std::uint8_t> tuple(headSize);
+    const auto operationsOffset = abiSizeWord(headSize);
+    std::ranges::copy(operationsOffset, tuple.begin());
+    std::array<std::uint8_t, abiWordSize> aggregatorWord{};
+    std::ranges::copy(aggregator.bytes(), aggregatorWord.begin() + 12);
+    std::ranges::copy(aggregatorWord, tuple.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
+    const auto signatureOffset = abiSizeWord(headSize + operations.size());
+    std::ranges::copy(
+        signatureOffset, tuple.begin() + static_cast<std::ptrdiff_t>(2 * abiWordSize));
+    tuple.insert(tuple.end(), operations.begin(), operations.end());
+    const auto appended = encodeDynamicBytes(tuple, signature);
+    if (!appended) {
+        return std::unexpected{appended.error()};
+    }
+    return tuple;
+}
+
 auto encodeAggregatorGroupTuple(const AggregatorGroupSignature& group)
     -> std::expected<std::vector<std::uint8_t>, Error>
 {
@@ -686,36 +713,25 @@ auto encodeAggregatorGroupTuple(const AggregatorGroupSignature& group)
     if (!operations) {
         return std::unexpected{operations.error()};
     }
-    constexpr std::size_t headSize = 3 * abiWordSize;
-    if (operations->size() > rpc::codec::maximumMessageSize - headSize) {
-        return std::unexpected{Error::SizeLimit};
-    }
-    std::vector<std::uint8_t> tuple(headSize);
-    const auto operationsOffset = abiSizeWord(headSize);
-    std::ranges::copy(operationsOffset, tuple.begin());
-    std::array<std::uint8_t, abiWordSize> aggregatorWord{};
-    std::ranges::copy(group.aggregator.aggregator.bytes(), aggregatorWord.begin() + 12);
-    std::ranges::copy(aggregatorWord, tuple.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
-    const auto signatureOffset = abiSizeWord(headSize + operations->size());
-    std::ranges::copy(
-        signatureOffset, tuple.begin() + static_cast<std::ptrdiff_t>(2 * abiWordSize));
-    tuple.insert(tuple.end(), operations->begin(), operations->end());
-    const auto appended = encodeDynamicBytes(tuple, group.signature);
-    if (!appended) {
-        return std::unexpected{appended.error()};
-    }
-    return tuple;
+    return encodeOperationGroupTuple(*operations, group.aggregator.aggregator, group.signature);
 }
 
 auto encodeHandleAggregatedOpsArguments(
     std::span<const AggregatorValidationEvidence> groups,
-    const core::Address& beneficiary) -> std::expected<std::vector<std::uint8_t>, Error>
+    const core::Address& beneficiary,
+    std::span<const ExecutionSimulationPlan> ordinaryOperations = {})
+    -> std::expected<std::vector<std::uint8_t>, Error>
 {
     if (groups.empty() || groups.size() > maxAggregatorGroups || beneficiary == zeroAddress) {
         return std::unexpected{Error::InvalidIdentity};
     }
+    if (ordinaryOperations.size() > maxAggregatorOperations ||
+        (!ordinaryOperations.empty() && groups.size() == maxAggregatorGroups)) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    const auto groupCount = groups.size() + (ordinaryOperations.empty() ? 0U : 1U);
     std::vector<std::vector<std::uint8_t>> tuples;
-    tuples.reserve(groups.size());
+    tuples.reserve(groupCount);
     std::vector<core::Address> aggregators;
     std::vector<core::Hash256> hashes;
     std::optional<Domain> domain;
@@ -751,6 +767,35 @@ auto encodeHandleAggregatedOpsArguments(
             hashes.push_back(operation.identity.userOpHash);
         }
         const auto tuple = encodeAggregatorGroupTuple(group);
+        if (!tuple) {
+            return std::unexpected{tuple.error()};
+        }
+        tuples.push_back(*tuple);
+    }
+    if (!ordinaryOperations.empty()) {
+        std::vector<std::vector<std::uint8_t>> ordinaryTuples;
+        ordinaryTuples.reserve(ordinaryOperations.size());
+        std::size_t ordinarySize = abiWordSize * (1 + ordinaryOperations.size());
+        for (const auto& operation : ordinaryOperations) {
+            if (!operation.intact() || !sameDomain(*domain, operation.domain) ||
+                *block != operation.block ||
+                !validatePackedOperationIdentity(operation.encodedOperation, operation.identity) ||
+                std::ranges::find(hashes, operation.identity.userOpHash) != hashes.end()) {
+                return std::unexpected{Error::IdentityMismatch};
+            }
+            if (operation.encodedOperation.size() >
+                rpc::codec::maximumMessageSize - ordinarySize) {
+                return std::unexpected{Error::SizeLimit};
+            }
+            ordinarySize += operation.encodedOperation.size();
+            hashes.push_back(operation.identity.userOpHash);
+            ordinaryTuples.push_back(operation.encodedOperation);
+        }
+        const auto operations = encodeDynamicTupleArray(ordinaryTuples, maxAggregatorOperations);
+        if (!operations) {
+            return std::unexpected{operations.error()};
+        }
+        const auto tuple = encodeOperationGroupTuple(*operations, zeroAddress, {});
         if (!tuple) {
             return std::unexpected{tuple.error()};
         }
@@ -2332,6 +2377,52 @@ auto handleAggregatedOpsCalldata(
         return std::unexpected{PreparationFailure{calldata.error()}};
     }
     return *calldata;
+}
+
+auto handleMixedAggregatedOpsCalldata(
+    std::span<const AggregatorValidationEvidence> groups,
+    std::span<const ExecutionSimulationPlan> ordinaryOperations,
+    std::span<const rpc::codec::Reply> ordinaryReplies,
+    const core::Address& beneficiary,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<std::vector<std::uint8_t>, Failure>
+{
+    if (groups.empty() || ordinaryOperations.empty() ||
+        ordinaryOperations.size() != ordinaryReplies.size()) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    if (groups.size() >= maxAggregatorGroups ||
+        ordinaryOperations.size() > maxAggregatorOperations) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    for (std::size_t index{}; index < ordinaryOperations.size(); ++index) {
+        const auto result =
+            decodeEntryPointExecutionSimulation(ordinaryOperations[index], ordinaryReplies[index]);
+        if (!result) {
+            return std::unexpected{result.error()};
+        }
+        if (result->accountValidation.signatureFailed ||
+            result->accountValidation.requiresAggregator ||
+            result->paymasterValidation.signatureFailed ||
+            result->paymasterValidation.requiresAggregator) {
+            return std::unexpected{Failure{Error::InvalidSignature}};
+        }
+    }
+    const auto arguments = encodeHandleAggregatedOpsArguments(groups, beneficiary, ordinaryOperations);
+    if (!arguments) {
+        return std::unexpected{Failure{arguments.error()}};
+    }
+    constexpr std::string_view signature{
+        "handleAggregatedOps(((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address,bytes)[],address)"};
+    const auto selector = functionSelector(signature, keccak);
+    if (!selector) {
+        return std::unexpected{Failure{selector.error()}};
+    }
+    auto calldata = withSelector(*selector, *arguments);
+    if (!calldata) {
+        return std::unexpected{Failure{calldata.error()}};
+    }
+    return std::move(*calldata);
 }
 
 auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)

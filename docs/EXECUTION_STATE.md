@@ -2332,9 +2332,35 @@ RPC/Keccak/secp256k1/HTTPS/WSS/Journal profiles. clang-format 18.1.3 changed
 ranges PASS; git diff --check PASS. No new runtime dependency, GitHub Actions,
 hosted CI, signing, transaction submission or network write.
 
-E01 technical acceptance remains 0/1. The API encodes nonzero-aggregator
-groups for handleAggregatedOps; ordinary non-aggregated operations use the
-separate handleOps path, as required by the EntryPoint ABI. Caller-trusted RPC
+E01 mixed bundle increment (base revision 380876c, authority
+f28debdf0b2de2445bae2300d1d47f9dac8c84bf): the pinned v0.7/v0.8/v0.9
+IEntryPoint interfaces explicitly permit address(0) groups. The SDK now
+provides handleMixedAggregatedOpsCalldata, preserving original ordinary
+signatures and requiring correlated successful simulation replies without
+signature failure or aggregation. Duplicate operation hashes, mismatched
+domains/blocks and mutated simulation plans are rejected. The zero-address
+group follows the address-ordered aggregate groups; original ordinary
+operation order is retained. The aggregator CTest includes a byte-exact
+mixed ABI fixture and rejection cases.
+
+Server V3 affected-surface evidence (Clang 23, Release):
+cmake --build build/p11-current-linux-full --target onchain_bundler_tests --parallel 1;
+ctest --test-dir build/p11-current-linux-full -R '^account[.]bundler[.]' --output-on-failure --no-tests=error:
+10/10 PASS (session ca7be102-3869-48b0-a6b9-7a1406a4218d).
+cmake --install build/p11-current-linux-full --prefix build/p11-current-linux-full-prefix;
+cmake --build build/p11-full-consumer-execution-rpc --target bundler_consumer --parallel 1;
+ctest --test-dir build/p11-full-consumer-execution-rpc -R '^installed[.]account[.]bundler[.]' --output-on-failure --no-tests=error:
+10/10 PASS, including rebuilt installed BMI and consumer
+(session cd68d419-c101-44bb-89d0-6b1a330d0833).
+cmake --build build/p03-rpc-sanitizer --target onchain_bundler_tests --parallel 1;
+ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/p03-rpc-sanitizer -R '^account[.]bundler[.]aggregator$' --output-on-failure --no-tests=error:
+1/1 ASan/UBSan PASS (session 87fca34c-f96c-478b-bf4d-b1c11ded9cc8).
+The previously interrupted build recovered; no GitHub Actions or new runtime
+dependencies. Direct clang-format-18 invocation was denied by the server
+allowlist; automated formatting, documentation parser and clean full
+release qualification are NOT VERIFIED for this increment. Existing module
+ownership/import graph is unchanged; native build and installed module
+import passed. E01 technical acceptance remains 0/1. Caller-trusted RPC
 endpoint, artifact and block provenance; validity-window checks against
 authenticated time; aggregator stake/allowlist/reputation policy; proxy
 implementation and upgrade qualification; ERC-7562 opcode/storage compliance;

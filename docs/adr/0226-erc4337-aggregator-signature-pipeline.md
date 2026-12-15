@@ -58,9 +58,19 @@ of `handleAggregatedOps`.
 - The SDK resource limits are 32 operations per aggregator group and 32
   aggregator groups per calldata build. These are implementation bounds, not
   protocol limits.
-- `handleAggregatedOps` accepts `UserOpsPerAggregator[]` only; ordinary
-  non-aggregated operations use the separate `handleOps` path. This is protocol
-  separation, not an unsupported mixed-call mode.
+- The pinned reference interfaces for
+  [v0.7](https://github.com/eth-infinitism/account-abstraction/blob/7af70c8993a6f42973f520ae0752386a5032abe7/contracts/interfaces/IEntryPoint.sol),
+  [v0.8](https://github.com/eth-infinitism/account-abstraction/blob/4cbc06072cdc19fd60f285c5997f4f7f57a588de/contracts/interfaces/IEntryPoint.sol)
+  and [v0.9](https://github.com/eth-infinitism/account-abstraction/blob/b36a1ed52ae00da6f8a4c8d50181e2877e4fa410/contracts/interfaces/IEntryPoint.sol)
+  explicitly permit a zero-aggregator group. The previous restriction to
+  nonzero aggregators was an SDK policy, not a protocol restriction.
+  `handleMixedAggregatedOpsCalldata` appends one zero-aggregator group after
+  the address-ordered validated aggregate groups. It retains the original
+  ordinary operation signatures and input order, uses an empty group
+  signature, and requires correlated simulation replies without aggregation
+  or signature failure. All operations must share the same domain and block;
+  duplicate operation hashes and resource-limit violations are rejected.
+  The caller remains responsible for validity windows and ordering effects.
 - The caller remains responsible for authenticating the RPC endpoint, expected
   code artifact and block observation; checking both validity windows against
   an authenticated timestamp; checking aggregator stake, allowlist and

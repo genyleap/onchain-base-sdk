@@ -615,9 +615,16 @@ aggregator group at 32 operations and one call at 32 distinct aggregator groups.
 The returned validation evidence is a caller-correlated RPC observation, not a
 cryptographic proof or a guarantee that the block remains current at submission.
 
-The current helper encodes validated nonzero-aggregator groups only. Mixing
-ordinary non-aggregated operations into the same `handleAggregatedOps` call,
-aggregator stake/allowlist/reputation checks, ERC-7562 opcode/storage
+For mixed bundles, `handleMixedAggregatedOpsCalldata` additionally accepts
+one group of ordinary operations, supplied as a span of execution simulation
+plans and an equally sized span of correlated RPC replies. The SDK rejects
+signature-failure or aggregation-required replies, mismatched domains/blocks,
+duplicate operation hashes and mutated simulation plans. It preserves the
+ordinary signed tuples, appending one zero-address group with an empty
+group signature after the address-ordered aggregate groups. Both kinds of
+group count toward the 32-group limit, and the ordinary group is limited to
+32 operations. The caller must validate time windows and execution ordering.
+Aggregator stake/allowlist/reputation checks, ERC-7562 opcode/storage
 compliance, proxy implementation qualification and live deployment evidence
 remain caller or future integration responsibilities. Runtime code hash
 matching is not a state proof. See ERC-4337, ERC-7769 and

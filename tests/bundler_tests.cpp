@@ -1227,6 +1227,93 @@ auto aggregation() -> int
         return 157;
     }
 
+    auto ordinaryInput = sample();
+    ordinaryInput.sender = address(12);
+    constexpr std::array<std::uint8_t, 3> ordinarySignature{0x71, 0x72, 0x73};
+    const auto ordinaryLookup =
+        bundler::lookupRequest(domain, hash(12), ordinaryInput, ordinarySignature);
+    if (!ordinaryLookup) {
+        return 172;
+    }
+    const auto ordinarySimulation = bundler::entryPointExecutionSimulationRequest(
+        *ordinaryLookup, block, address(8), gasLimit, address(0), {}, artifact, provider);
+    if (!ordinarySimulation) {
+        return 173;
+    }
+    const std::array ordinaryPlans{*ordinarySimulation};
+    const std::array<codec::Reply, 1> ordinaryReplies{
+        codec::Success{executionResultJson(core::UInt256{}, core::UInt256{})}};
+    const auto mixed = bundler::handleMixedAggregatedOpsCalldata(
+        evidenceGroups, ordinaryPlans, ordinaryReplies, address(9), provider);
+
+    // Independent ABI layout for two groups, retaining the ordinary signature.
+    constexpr std::size_t argumentHeadEnd = 4 + 2 * 32;
+    constexpr std::size_t singleGroupStart = argumentHeadEnd + 2 * 32;
+    if (handleCalldata->size() <= singleGroupStart) {
+        return 174;
+    }
+    const auto aggregateTuple = std::span{*handleCalldata}.subspan(singleGroupStart);
+    std::vector<std::uint8_t> expectedMixed(
+        handleCalldata->begin(),
+        handleCalldata->begin() + static_cast<std::ptrdiff_t>(argumentHeadEnd));
+    appendAbiWord(expectedMixed, std::uint64_t{2});
+    appendAbiWord(expectedMixed, std::uint64_t{64});
+    appendAbiWord(expectedMixed, static_cast<std::uint64_t>(64 + aggregateTuple.size()));
+    expectedMixed.insert(expectedMixed.end(), aggregateTuple.begin(), aggregateTuple.end());
+    appendAbiWord(expectedMixed, std::uint64_t{96});
+    appendAbiWord(expectedMixed, std::uint64_t{0}); // Zero aggregator address.
+    appendAbiWord(expectedMixed,
+        static_cast<std::uint64_t>(96 + 64 + ordinarySimulation->encodedOperation.size()));
+    appendAbiWord(expectedMixed, std::uint64_t{1});
+    appendAbiWord(expectedMixed, std::uint64_t{32});
+    expectedMixed.insert(expectedMixed.end(), ordinarySimulation->encodedOperation.begin(),
+        ordinarySimulation->encodedOperation.end());
+    appendAbiWord(expectedMixed, std::uint64_t{0}); // Empty group signature.
+    if (!mixed || *mixed != expectedMixed) {
+        return 175;
+    }
+    const std::array<codec::Reply, 1> aggregationRequiredReplies{codec::Success{resultJson}};
+    const std::array<codec::Reply, 1> failedPaymasterReplies{codec::Success{
+        executionResultJson(core::UInt256{}, quantity("0x1"))}};
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
+            evidenceGroups, ordinaryPlans, aggregationRequiredReplies, address(9), provider),
+            bundler::Error::InvalidSignature) ||
+        !fails(bundler::handleMixedAggregatedOpsCalldata(
+            evidenceGroups, ordinaryPlans, failedPaymasterReplies, address(9), provider),
+            bundler::Error::InvalidSignature) ||
+        !fails(bundler::handleMixedAggregatedOpsCalldata(
+            evidenceGroups, ordinaryPlans, {}, address(9), provider),
+            bundler::Error::InvalidOperation)) {
+        return 176;
+    }
+    const std::array duplicateOrdinary{*firstSimulation};
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
+            evidenceGroups, duplicateOrdinary, ordinaryReplies, address(9), provider),
+            bundler::Error::IdentityMismatch)) {
+        return 177;
+    }
+    auto differentBlock = block;
+    differentBlock.hash = hash(0x33);
+    const auto otherSimulation = bundler::entryPointExecutionSimulationRequest(
+        *ordinaryLookup, differentBlock, address(8), gasLimit, address(0), {}, artifact, provider);
+    if (!otherSimulation) {
+        return 178;
+    }
+    const std::array otherPlans{*otherSimulation};
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
+            evidenceGroups, otherPlans, ordinaryReplies, address(9), provider),
+            bundler::Error::IdentityMismatch)) {
+        return 179;
+    }
+    auto alteredSimulation = *ordinarySimulation;
+    alteredSimulation.request.params += " ";
+    const std::array alteredPlans{alteredSimulation};
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
+            evidenceGroups, alteredPlans, ordinaryReplies, address(9), provider),
+            bundler::Error::SnapshotMismatch)) {
+        return 180;
+    }
+
     auto wrongAggregatorResult = *firstResult;
     core::UInt256::Bytes wrongAggregatorBytes{};
     std::ranges::copy(address(5).bytes(), wrongAggregatorBytes.begin() + 12);

@@ -702,6 +702,24 @@ private:
     const crypto::KeccakProvider& keccak)
     -> std::expected<std::vector<std::uint8_t>, PreparationFailure>;
 
+/**
+ * @brief Encode a mixed bundle with one additional zero-aggregator group.
+ * @details Ordinary operations retain their original signatures and are appended
+ *          after the address-ordered aggregate groups, in input order. Each
+ *          simulation must have a correlated successful reply, with neither
+ *          account nor paymaster requesting aggregation or reporting signature failure.
+ * @note All operations share one EntryPoint domain and block. The caller must
+ *       authenticate the RPC responses, verify validity windows and assess the
+ *       execution order. No transaction submission or admission guarantee.
+ */
+[[nodiscard]] auto handleMixedAggregatedOpsCalldata(
+    std::span<const AggregatorValidationEvidence> groups,
+    std::span<const ExecutionSimulationPlan> ordinaryOperations,
+    std::span<const rpc::codec::Reply> ordinaryReplies,
+    const core::Address& beneficiary,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<std::vector<std::uint8_t>, Failure>;
+
 /*!
  * @brief Build simulateHandleOp with a caller-verified release-matched runtime artifact.
  * @details Injects EntryPointSimulations runtime code at the EntryPoint address
