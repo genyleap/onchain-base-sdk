@@ -46,26 +46,62 @@ def compare(record, observed):
     references = runtime.get("immutableReferences") or {}
     values = (runtime.get("transformationValues") or {}).get("immutables") or {}
     require(transformations, "Unexplained runtime differences")
+    # Compiler AST IDs may differ between two compilations of the same
+    # bytecode. Only a complete, unique bijection of whole reference
+    # groups is accepted. A coincidentally matching individual offset
+    # cannot establish the identity of a repeated immutable.
+    reference_groups = {}
+    reference_bytes = set()
+    for identity, ranges in references.items():
+        require(ranges, "Empty compiler reference group")
+        group = []
+        for entry in ranges:
+            start, length = entry["start"], entry["length"]
+            require(type(start) is int and type(length) is int and
+                    start >= 0 and length > 0 and start + length <= len(compiled),
+                    "Invalid compiler reference range")
+            indexes = set(range(start, start + length))
+            require(not reference_bytes.intersection(indexes), "Overlapping compiler range")
+            reference_bytes.update(indexes)
+            group.append((start, length))
+        reference_groups[identity] = tuple(sorted(group))
+
     reconstructed = bytearray(compiled)
     covered = set()
+    transformation_groups = {}
     for entry in transformations:
         require(entry["type"] == "replace" and entry["reason"] == "immutable",
                 "Unsupported runtime transformation")
         identity, start = entry["id"], entry["offset"]
-        require(type(start) is int and start >= 0 and identity in references and
-                identity in values, "Unqualified immutable identity")
+        require(type(start) is int and start >= 0 and identity in values,
+                "Unqualified immutable identity")
         value = raw(values[identity])
-        require(value and start + len(value) <= len(compiled) and
-                {"start": start, "length": len(value)} in references[identity],
-                "Immutable range mismatch")
+        require(value and start + len(value) <= len(compiled), "Immutable range mismatch")
         indexes = set(range(start, start + len(value)))
         require(not covered.intersection(indexes), "Overlapping immutable range")
         require(compiled[start:start + len(value)] == bytes(len(value)),
                 "Nonzero compiler immutable placeholder")
         covered.update(indexes)
+        transformation_groups.setdefault(identity, []).append((start, len(value)))
         reconstructed[start:start + len(value)] = value
+
+    require(set(transformation_groups) == set(values) and
+            covered == reference_bytes, "Incomplete immutable coverage")
+    matched = set()
+    renamed = False
+    for identity, group in transformation_groups.items():
+        signature = tuple(sorted(group))
+        candidates = [key for key, ranges in reference_groups.items() if ranges == signature]
+        require(len(candidates) == 1 and candidates[0] not in matched,
+                "Non-bijective immutable groups")
+        key = candidates[0]
+        require(identity not in reference_groups or key == identity,
+                "Conflicting shared immutable identity")
+        matched.add(key)
+        renamed |= key != identity
+    require(matched == set(reference_groups), "Incomplete reference group coverage")
     require(bytes(reconstructed) == observed, "Reconstructed runtime disagreement")
-    return "IMMUTABLE_RECONCILED"
+    return "IMMUTABLE_RANGE_RECONCILED" if renamed else "IMMUTABLE_RECONCILED"
 
 
 def main():
@@ -128,7 +164,35 @@ def self_test():
     reject("unexplained byte", lambda r: r.update(recompiledBytecode="0x60006003"))
     reject("nonzero placeholder", lambda r: r.update(recompiledBytecode="0x60026002"))
     reject("size mismatch", lambda r: r.update(recompiledBytecode="0x6000"))
-    print("Provenance comparator synthetic cases PASS 10/10")
+    renamed = copy.deepcopy(base)
+    renamed["runtimeBytecode"]["immutableReferences"] = {"2": [{"start": 1, "length": 1}]}
+    require(compare(renamed, observed) == "IMMUTABLE_RANGE_RECONCILED",
+            "Renamed immutable group mismatch")
+    # Two appearances of the same immutable must stay in one group.
+    repeated = copy.deepcopy(base)
+    repeated["runtimeBytecode"].update(
+        onchainBytecode="0x60016001", recompiledBytecode="0x60006000",
+        immutableReferences={"2": [{"start": 1, "length": 1}, {"start": 3, "length": 1}]},
+        transformations=[{"id": "1", "offset": offset, "reason": "immutable", "type": "replace"}
+                         for offset in (1, 3)])
+    require(compare(repeated, bytes.fromhex("60016001")) == "IMMUTABLE_RANGE_RECONCILED",
+            "Repeated immutable group mismatch")
+    reject("uncovered reference", lambda r: r["immutableReferences"]["1"].append(
+        {"start": 3, "length": 1}))
+    reject("unused transformation value", lambda r: r["transformationValues"]["immutables"].update(
+        {"2": "0x02"}))
+    reject("overlapping compiler references", lambda r: r["immutableReferences"].update(
+        {"2": [{"start": 1, "length": 1}]}))
+    split = copy.deepcopy(repeated)
+    split["runtimeBytecode"]["transformations"][1]["id"] = "3"
+    split["runtimeBytecode"]["transformationValues"]["immutables"]["3"] = "0x01"
+    try:
+        compare(split, bytes.fromhex("60016001"))
+    except RuntimeError:
+        pass
+    else:
+        raise RuntimeError("Unexpected acceptance: split immutable group")
+    print("Provenance comparator synthetic cases PASS 16/16")
 
 
 if __name__ == "__main__":

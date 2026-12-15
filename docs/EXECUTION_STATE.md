@@ -1763,3 +1763,19 @@ or hosted CI. Next: obtain consistent PositionManager provenance and
 locally reproduce the pinned compiler inputs if already authorized and
 available; preserve open E05 trust gates. Baseline 12/12, extensions 0/5
 accepted.
+
+## 2026-12-15 — E05 complete pinned runtime record reconciliation
+
+Execution Level: HIGH. Base 28c1bee. PositionManager compiler-reference
+and transformation IDs differ, but eight entire groups containing 40
+ranges have unique exact offset/length correspondence. Comparator now
+requires complete coverage, nonoverlap and bijective group matching;
+shared identities must agree. No metadata or arbitrary bytes masked.
+Five pinned provider compilation/runtime records PASS, session
+23d92749-db1e-4678-af1c-1d10b17efc1b exit 0; synthetic cases PASS 16/16.
+The checked existing solcjs installation is 0.8.30, not the required
+0.8.17/0.8.26. No new compiler installed or local deployed-source
+recompilation performed. No production change, dependency or hosted CI.
+Next: remaining source provenance, constructor/deployment trust,
+current deployed Aave and hook qualification, full trace/fee/security
+and platform gates. Baseline 12/12, extensions 0/5 accepted.

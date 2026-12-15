@@ -2880,3 +2880,34 @@ recompilation, source identity, constructor/immutable value semantics,
 second RPC provider or independent consensus proof claimed. Lexical
 architecture and diff checks PASS. No new full SDK regression,
 formatter, sanitizer or pinned knowledge contract run. E05 remains open.
+
+## 2026-12-15 — E05 complete pinned provider runtime reconciliation
+
+Candidate base 28c1bee. Initial PositionManager diagnostic: eight
+compiler reference groups contain 40 ranges; eight transformation
+value groups have unique exact offset/length group correspondence.
+AST IDs differ; correspondence is established by complete byte-range
+sets, not by guessing source AST names. Comparator requires all groups,
+complete byte coverage, nonoverlap, zero compiler placeholders and
+exact reconstructed bytes, with no conflicting shared identities.
+No compiler execution, metadata masking or arbitrary substitutions.
+
+- `python3 tests/consumer/deployment_provenance.py --self-test` PASS
+  16/16 (four positive and twelve negative synthetic cases).
+- `python3 tests/consumer/deployment_provenance.py --read-only` PASS
+  5/5, session 23d92749-db1e-4678-af1c-1d10b17efc1b exit 0, 4.545s.
+  Finalized anchor 0x4354355, hash
+  0xaa3d3c51cee0362359dede9a320b6d39d02cc5142ffeafb6162c398f8464fab0.
+  Permit2, PoolManager, UniversalRouter and StateView retain
+  IMMUTABLE_RECONCILED; PositionManager is IMMUTABLE_RANGE_RECONCILED.
+  All five match the pinned runtime Keccak digest; all five provider
+  records remain runtimeMatch=match rather than exact_match.
+
+The existing solcjs toolchain inspected reports
+0.8.30+commit.73712a01.Emscripten.clang, not the required compiler
+versions 0.8.17 and 0.8.26. No local recompilation of deployed contracts,
+constructor/immutable semantic attestation or independent consensus
+proof. No compiler installation, SDK dependency, production change,
+public write or hosted CI. Lexical architecture and diff checks PASS.
+No fresh full SDK build, formatter, sanitizer or pinned knowledge
+contract run. E05 remains open.

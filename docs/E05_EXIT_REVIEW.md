@@ -251,15 +251,21 @@ requires the chain/address identity, exact observed runtime bytes and
 equal reconstructed runtime; only declared zero-placeholder immutable
 substitutions at compiler-reported nonoverlapping ranges are accepted.
 No metadata masking, arbitrary substitutions or compiler execution.
-Four of five records reconcile: Permit2, PoolManager, UniversalRouter
-and StateView. PositionManager remains unqualified because the
-transformation IDs do not correspond to its immutable-reference IDs.
-The runner exits nonzero on this incomplete result. All five records
-are provider-attested rather than local source recompilation; the four
-accepted records have runtimeMatch=match, not exact_match. This is
-narrow cross-provider compilation/runtime evidence, not source identity,
-constructor authentication, independent compiler reproducibility or
-consensus/state proof. Synthetic comparator tests PASS 10/10.
+Initially four of five records reconciled; PositionManager was rejected
+because its transformation IDs differed from compiler reference IDs.
+The subsequent comparator requires complete, nonoverlapping immutable
+coverage and a unique bijection of entire reference groups by exact
+offset/length signatures, preserving any shared IDs. All eight
+PositionManager groups (40 ranges) reconcile uniquely; no source AST
+identity is inferred. All five pinned runtimes now reconcile byte for
+byte after declared immutable substitutions (5/5, session
+23d92749-db1e-4678-af1c-1d10b17efc1b exit 0); the PositionManager result
+is separately labeled IMMUTABLE_RANGE_RECONCILED. All five records
+are provider-attested rather than local source recompilation and have
+runtimeMatch=match, not exact_match. This is narrow cross-provider
+compilation/runtime evidence, not source identity, constructor
+authentication, independent compiler reproducibility or consensus/state
+proof. Synthetic comparator tests PASS 16/16.
 See VERIFICATION.md for the anchored result.
 
 Not established: independent consensus/state proof or second provider,
