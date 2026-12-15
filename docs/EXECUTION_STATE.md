@@ -1891,3 +1891,14 @@ Session 277eb0b8-84ee-4058-ab10-a872258cda5b exit 0, 40.780s, 4/4 PASS.
 No production change, dependency, hosted CI or public mutation.
 Remaining independent source, deployed state, funding-domain, trace,
 security and platform gates remain open. Baseline 12/12, extensions 0/5.
+
+## 2026-12-15 — E05 synthetic source reproduction
+
+Execution Level: HIGH. Base e6ad82b. V2-scope test-tool increment.
+Added nonmutating --check and two V4 hook artifacts to the existing
+pinned fixture compiler. Ten of ten selected artifact records match
+recompiled inputs, session 139f827d-aa39-4365-85ff-64ac9ab95b9b exit 0,
+55.938s. No fixture rewritten, new dependency, production change,
+SDK rebuild or hosted CI. Three other fixture records and sixteen
+deployed source reproductions are outside this check; exact historical
+compiler availability remains unverified. Baseline 12/12, extensions 0/5.

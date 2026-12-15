@@ -3145,3 +3145,23 @@ independent execution engine or deployed position qualification.
 No production change, new dependency, public mutation, hosted CI,
 fresh SDK build, formatter, sanitizer or pinned knowledge-contract run.
 Lexical architecture and diff checks PASS. E05 remains open.
+
+## 2026-12-15 — E05 synthetic source reproduction
+
+Candidate base e6ad82b. V2-scope test-tool change. Command:
+`python3 scripts/compile_test_contract_fixtures.py --solcjs build/p04-solc-toolchain/node_modules/solc/solc.js --check`.
+Session 139f827d-aa39-4365-85ff-64ac9ab95b9b exit 0, 55.938s including
+lexical architecture/diff checks. Exact solcjs version
+0.8.30+commit.73712a01.Emscripten.clang, pinned OpenZeppelin 5.2.0
+Solidity source digest, optimizer 200, Cancun, metadata hash none.
+Ten selected records PASS: five ERC20/721/1155 fixtures, two token
+receivers, X402 authorization and static/dynamic V4 hooks. Runtime
+bytes respectively 3675, 3967, 953, 875, 3681, 4119, 1723, 1726,
+934 and 952 in compiler script order. JSON artifact records agree
+including ABI, source hash, configuration, runtime bytes/hash and
+creation bytes/hash for eight creation-bearing fixtures. Hook records
+retain their existing runtime-only schema. No artifact changed.
+No production code or SDK build, dependency addition, hosted CI,
+public mutation, full regression, sanitizer or pinned knowledge-contract
+run. Other three fixture records and sixteen deployed source records
+are not reproduced here. E05 remains open.

@@ -23,7 +23,10 @@ NAMES = (
     "OpenZeppelinERC1155Fixture",
     "OpenZeppelinERC20Fixture",
     "TestX402Authorization",
+    "V4ReviewHookFixture",
+    "V4DynamicReviewHookFixture",
 )
+RUNTIME_ONLY_NAMES = {"V4ReviewHookFixture", "V4DynamicReviewHookFixture"}
 OPENZEPPELIN_NAMES = {
     "OpenZeppelinERC20Fixture",
     "OpenZeppelinERC721Fixture",
@@ -52,6 +55,8 @@ def main() -> int:
         type=Path,
         help="root of the pinned @openzeppelin/contracts 5.2.0 npm package (defaults to the package beside solc)",
     )
+    parser.add_argument("--check", action="store_true",
+                        help="compare rebuilt artifacts without modifying any fixture")
     args = parser.parse_args()
     if not args.solcjs.is_file():
         parser.error(f"solcjs does not exist: {args.solcjs}")
@@ -146,6 +151,7 @@ def main() -> int:
                 "\n".join(entry.get("formattedMessage", str(entry)) for entry in errors)
             )
 
+        mismatches = []
         for name in NAMES:
             source_name = f"{name}.sol"
             contract = output["contracts"][source_name][name]
@@ -169,12 +175,28 @@ def main() -> int:
             if name in OPENZEPPELIN_NAMES:
                 artifact["openzeppelinVersion"] = OPENZEPPELIN_VERSION
                 artifact["openzeppelinSourcesSha256"] = openzeppelin_sources_sha256
+            if name in RUNTIME_ONLY_NAMES:
+                artifact["runtimeSha256"] = artifact.pop("runtimeBytecodeSha256")
+                del artifact["creationBytecodeSha256"]
+                del artifact["bytecode"]
             path = CONTRACTS / f"{name}.json"
-            path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
+            if args.check:
+                existing = json.loads(path.read_text(encoding="utf-8"))
+                if existing != artifact:
+                    mismatches.append(name)
+                    print(f"{name}: MISMATCH", file=sys.stderr)
+                    continue
+            else:
+                path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
             print(
                 f"{name}: ABI entries={len(contract['abi'])}, "
                 f"creation={len(bytecode) // 2} bytes, runtime={len(deployed) // 2} bytes"
+                + (" PASS" if args.check else "")
             )
+        if args.check:
+            print(f"Fixture reproduction {len(NAMES)-len(mismatches)}/{len(NAMES)}", flush=True)
+            if mismatches:
+                raise RuntimeError("Fixture reproduction mismatch: " + ", ".join(mismatches))
     except (OSError, json.JSONDecodeError, subprocess.SubprocessError, RuntimeError) as error:
         print(f"compile_test_contract_fixtures: {error}", file=sys.stderr)
         return 1

@@ -388,6 +388,18 @@ four units of each token. Session 277eb0b8-84ee-4058-ab10-a872258cda5b
 exit 0, four of four PASS. This is fixed synthetic ERC20 reference
 evidence, not arbitrary position pricing or deployed-state qualification.
 
+### Independent synthetic fixture source reproduction
+
+The existing compiler script now provides a nonmutating --check mode
+and includes both static and dynamic V4 hook fixtures. Using the
+already installed exact solcjs 0.8.30 and pinned OpenZeppelin 5.2.0
+Solidity source tree, ten of ten selected artifact records match:
+ABI, source digest, runtime bytes and hash, settings, and creation
+bytes/hash wherever the committed artifact includes them. Session
+139f827d-aa39-4365-85ff-64ac9ab95b9b exit 0. No fixture overwritten.
+This reproduces synthetic fixtures, not the sixteen deployed contract
+sources, and is not independent compiler implementation validation.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,
