@@ -494,6 +494,55 @@ auto sponsorBudget() -> int
             reviewed->declaredGasCost != quantity("0xc12")) {
             return 76;
         }
+        // Final sponsor data may change, but no other reviewed field may.
+        constexpr std::string_view context{R"({"policyId":"example"})"};
+        const auto request = bundler::sponsorRequest(domain, input,
+            bundler::SponsorStage::Final, address(4), context);
+        constexpr std::array<std::uint8_t, 2> finalData{0x00, 0xab};
+        const auto finalPacked = operation::packPaymaster(address(4), quantity("0x4"),
+            quantity("0x5"), finalData);
+        if (!request || !finalPacked) {
+            return 86;
+        }
+        auto candidateInput = input;
+        candidateInput.paymasterAndData = *finalPacked;
+        const auto candidate = bundler::PreparedOperation::capture(domain, candidateInput,
+            {}, provider);
+        const auto prefix = R"({"paymaster":")" + address(4).toHex() +
+            R"(","paymasterData":"0x00ab")";
+        const codec::Success finalResult{prefix + "}"};
+        if (!candidate) {
+            return 87;
+        }
+        const auto finalReview = bundler::reviewFinalSponsor(*prepared, *candidate,
+            *request, finalResult, context, budget);
+        if (!finalReview || finalReview->declaredGasCost != reviewed->declaredGasCost ||
+            !bundler::reviewFinalSponsor(*prepared, *candidate, *request,
+                {prefix + R"(,"paymasterVerificationGasLimit":"0x4","paymasterPostOpGasLimit":"0x5"})"},
+                context, budget) ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *candidate, *request,
+                finalResult, "{}", budget), bundler::Error::SnapshotMismatch) ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *prepared, *request,
+                finalResult, context, budget), bundler::Error::SnapshotMismatch) ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *candidate, *request,
+                {prefix + R"(,"paymasterPostOpGasLimit":"0x6"})"}, context, budget),
+                bundler::Error::SnapshotMismatch)) {
+            return 88;
+        }
+        candidateInput.callGasLimit = quantity("0x201");
+        const auto changed = bundler::PreparedOperation::capture(domain, candidateInput,
+            {}, provider);
+        auto changedRequest = *request;
+        changedRequest.params += " ";
+        if (!changed ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *changed, *request,
+                finalResult, context, budget), bundler::Error::SnapshotMismatch) ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *candidate, changedRequest,
+                finalResult, context, budget), bundler::Error::SnapshotMismatch) ||
+            bundler::reviewFinalSponsor(*prepared, *candidate, *request,
+                {prefix + R"(,"isFinal":false})"}, context, budget)) {
+            return 89;
+        }
         auto lower = budget;
         lower.maximumDeclaredGas = quantity("0x608");
         if (!fails(bundler::reviewSponsorBudget(*prepared, lower),

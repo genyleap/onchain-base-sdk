@@ -807,6 +807,67 @@ auto reviewSponsorBudget(const PreparedOperation& prepared,
     return SponsorExposure{declaredGas, *fee, cost};
 }
 
+auto reviewFinalSponsor(const PreparedOperation& requested,
+    const PreparedOperation& candidate, const SponsorRequest& request,
+    const rpc::codec::Success& result, std::string_view expectedContext,
+    const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>
+{
+    const auto domain = requested.domain();
+    const auto candidateDomain = candidate.domain();
+    const auto identity = requested.receiptIdentity();
+    if (!identity.paymaster || request.stage != SponsorStage::Final ||
+        request.expectedPaymaster != *identity.paymaster ||
+        candidateDomain.chainId != domain.chainId ||
+        candidateDomain.entryPoint != domain.entryPoint ||
+        candidateDomain.version != domain.version ||
+        candidate.delegate() != requested.delegate()) {
+        return std::unexpected{Failure{Error::SponsorMismatch}};
+    }
+    if (expectedContext.size() > maxContext) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    const auto context = json::parse(expectedContext, 28, 4000);
+    if (!context) {
+        return std::unexpected{Failure{context.error()}};
+    }
+    if (context->kind != json::Kind::Object) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto originalJson = requested.unsignedJson();
+    const auto expectedParams = "[" + originalJson + ",\"" + domain.entryPoint.toHex() +
+        "\",\"" + domain.chainId.toQuantity() + "\"," + std::string{expectedContext} + "]";
+    if (request.method != "pm_getPaymasterData" || request.params != expectedParams) {
+        return std::unexpected{Failure{Error::SnapshotMismatch}};
+    }
+    const auto observed = decodeSponsor(request, result);
+    if (!observed) {
+        return std::unexpected{observed.error()};
+    }
+    const auto before = json::parse(originalJson);
+    const auto after = json::parse(candidate.unsignedJson());
+    if (!before || !after || before->kind != json::Kind::Object ||
+        after->kind != json::Kind::Object || before->children.size() != after->children.size()) {
+        return std::unexpected{Failure{Error::SnapshotMismatch}};
+    }
+    for (const auto& field : before->children) {
+        const auto* actual = json::field(*after, field.key);
+        if (!actual || actual->kind != json::Kind::String ||
+            field.kind != json::Kind::String ||
+            (field.key != "paymasterData" && field.text != actual->text)) {
+            return std::unexpected{Failure{Error::SnapshotMismatch}};
+        }
+    }
+    const auto data = textField(*after, "paymasterData");
+    const auto verification = quantityField(*after, "paymasterVerificationGasLimit");
+    const auto post = quantityField(*after, "paymasterPostOpGasLimit");
+    if (!data || !verification || !post || *data != hexBytes(observed->data) ||
+        (observed->verificationGasLimit && *observed->verificationGasLimit != *verification) ||
+        (observed->postOpGasLimit && *observed->postOpGasLimit != *post)) {
+        return std::unexpected{Failure{Error::SnapshotMismatch}};
+    }
+    return reviewSponsorBudget(candidate, budget);
+}
+
 SimulationEvidence::SimulationEvidence(const PreparedOperation& prepared,
     const BlockObservation& block) noexcept : m_prepared{prepared}, m_block{block}
 {

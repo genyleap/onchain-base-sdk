@@ -2155,3 +2155,25 @@ service/production execution or full release qualification claimed.
 E02 remains technically incomplete; overall acceptance baseline 12/12,
 extensions 1/5. Existing closure entries are historical; owner reopened
 implementation, no publication authorization.
+
+2026-12-15 — E02 final ERC-7677 response/snapshot reconciliation.
+Base 8db5f03. Added reviewFinalSponsor to the native Bundler module.
+It binds the retained final request to the exact original unsigned wire
+snapshot and caller-selected bounded policy context, validates the
+correlated service result against the expected paymaster, and compares
+captured candidate fields. Only paymasterData may change; sender, nonce,
+call/factory fields, gas, fee caps, sponsor identity and sponsor gas
+limits remain immutable. Optional service-reported gas limits must match
+the candidate. The final immutable candidate is rechecked against the
+local exact 256-bit sponsor budget. No network access, signing, approval,
+or service trust is inferred. Existing sponsorship test covers v0.7,
+v0.8 and v0.9, exact response, optional matching gas, wrong context,
+mutated snapshot, changed request, changed postOp gas and non-final response.
+Server session 85d6b5eb-818a-4cd7-b802-0fe4915a1083 exit 0 (86.860s),
+Clang 23.1.6 Linux Release: root account.bundler 7/7 PASS, install
+existing package prefix, installed consumer rebuilt against installed
+modules and installed.account.bundler 7/7 PASS; git diff --check PASS.
+No new dependencies or hosted CI. E02 remains 0/1 technical acceptance:
+service policy, authenticated/service-correlated lifecycle fixture,
+authorized integration and full E01 dependency/production qualification
+remain outstanding. No publication or release qualification claimed.
