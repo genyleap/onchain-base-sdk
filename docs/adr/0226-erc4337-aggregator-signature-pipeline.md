@@ -58,9 +58,9 @@ of `handleAggregatedOps`.
 - The SDK resource limits are 32 operations per aggregator group and 32
   aggregator groups per calldata build. These are implementation bounds, not
   protocol limits.
-- The helper currently encodes nonzero-aggregator groups only. Mixing ordinary
-  non-aggregated operations into the same `handleAggregatedOps` call is outside
-  this API.
+- `handleAggregatedOps` accepts `UserOpsPerAggregator[]` only; ordinary
+  non-aggregated operations use the separate `handleOps` path. This is protocol
+  separation, not an unsupported mixed-call mode.
 - The caller remains responsible for authenticating the RPC endpoint, expected
   code artifact and block observation; checking both validity windows against
   an authenticated timestamp; checking aggregator stake, allowlist and

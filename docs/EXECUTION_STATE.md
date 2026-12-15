@@ -2332,12 +2332,12 @@ RPC/Keccak/secp256k1/HTTPS/WSS/Journal profiles. clang-format 18.1.3 changed
 ranges PASS; git diff --check PASS. No new runtime dependency, GitHub Actions,
 hosted CI, signing, transaction submission or network write.
 
-E01 technical acceptance remains 0/1. The current API intentionally handles
-nonzero-aggregator groups only; mixing ordinary operations into the same
-handleAggregatedOps call is not implemented. Caller-trusted RPC endpoint,
-artifact and block provenance; validity-window checks against authenticated
-time; aggregator stake/allowlist/reputation policy; proxy implementation and
-upgrade qualification; ERC-7562 opcode/storage compliance; real release
-deployment/reference execution; and an isolated end-to-end handleAggregatedOps
-lifecycle remain open. Runtime-code equality and successful eth_call are not
-state proofs or production qualification.
+E01 technical acceptance remains 0/1. The API encodes nonzero-aggregator
+groups for handleAggregatedOps; ordinary non-aggregated operations use the
+separate handleOps path, as required by the EntryPoint ABI. Caller-trusted RPC
+endpoint, artifact and block provenance; validity-window checks against
+authenticated time; aggregator stake/allowlist/reputation policy; proxy
+implementation and upgrade qualification; ERC-7562 opcode/storage compliance;
+real release deployment/reference execution; and an isolated end-to-end
+handleAggregatedOps lifecycle remain open. Runtime-code equality and successful
+eth_call are not state proofs or production qualification.
