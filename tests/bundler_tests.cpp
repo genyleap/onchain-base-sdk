@@ -694,6 +694,55 @@ auto authorization() -> int
     if (!initializingApproval || direct.verify(*initializingApproval, signature) || recovery.calls != 3) {
         return 69;
     }
+
+    input.initCode = {};
+    input.nonce = quantity("0x10000000000000007");
+    const auto keyed = bundler::PreparedOperation::capture(domain, input, {}, provider);
+    if (!keyed) {
+        return 70;
+    }
+    const auto reads = bundler::directOwnerReadRequest(*keyed, block, owner.owner);
+    const auto anchoredCall = [&block](const core::Address& target, std::string_view data) {
+        return "[{\"to\":\"" + target.toHex() + "\",\"data\":\"" + std::string{data} +
+            "\"},{\"blockHash\":\"" + block.hash.toHex() + "\",\"requireCanonical\":true}]";
+    };
+    const auto addressWord = [](const core::Address& value) {
+        return std::string(24, '0') + value.toHex().substr(2);
+    };
+    const auto nonceData = "0x35567e1a" + addressWord(address(3)) + std::string(63, '0') + "1";
+    if (!reads || reads->owner.method != "eth_call" || reads->entryPoint.method != "eth_call" ||
+        reads->keyedNonce.method != "eth_call" ||
+        reads->owner.params != anchoredCall(address(3), "0x8da5cb5b") ||
+        reads->entryPoint.params != anchoredCall(address(3), "0xb0d691fe") ||
+        reads->keyedNonce.params != anchoredCall(domain.entryPoint, nonceData) ||
+        reads->nonce != input.nonce) {
+        return 71;
+    }
+    const codec::Success ownerResult{"\"0x" + addressWord(owner.owner) + "\""};
+    const codec::Success entryResult{"\"0x" + addressWord(domain.entryPoint) + "\""};
+    const codec::Success nonceResult{"\"" + core::Hash256{input.nonce.bytes()}.toHex() + "\""};
+    const auto checked = bundler::decodeDirectOwnerRead(*reads, ownerResult, entryResult, nonceResult);
+    if (!checked || checked->owner != owner.owner || checked->account != address(3) ||
+        checked->block != block || checked->domain.entryPoint != domain.entryPoint ||
+        !fails(bundler::decodeDirectOwnerRead(*reads, entryResult, entryResult, nonceResult),
+            bundler::Error::IdentityMismatch) ||
+        !fails(bundler::decodeDirectOwnerRead(*reads, ownerResult, ownerResult, nonceResult),
+            bundler::Error::IdentityMismatch) ||
+        !fails(bundler::decodeDirectOwnerRead(*reads, ownerResult, entryResult, {ownerResult.json}),
+            bundler::Error::IdentityMismatch) ||
+        bundler::decodeDirectOwnerRead(*reads, {"\"0x1\""}, entryResult, nonceResult) ||
+        bundler::decodeDirectOwnerRead(*reads, {"null"}, entryResult, nonceResult)) {
+        return 72;
+    }
+    auto paddedOwner = ownerResult;
+    paddedOwner.json[3] = '1';
+    if (bundler::decodeDirectOwnerRead(*reads, paddedOwner, entryResult, nonceResult) ||
+        bundler::directOwnerReadRequest(*initializing, block, owner.owner) ||
+        bundler::directOwnerReadRequest(*keyed, {quantity("0x1"), block.number, block.hash},
+            owner.owner) ||
+        bundler::directOwnerReadRequest(*keyed, block, address(0))) {
+        return 73;
+    }
     return 0;
 }
 

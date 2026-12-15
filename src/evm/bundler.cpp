@@ -798,6 +798,101 @@ auto ApprovedOperation::checkCurrent(const BlockObservation& current) const noex
     return {};
 }
 
+auto directOwnerReadRequest(const PreparedOperation& prepared,
+    const BlockObservation& block, const core::Address& expectedOwner)
+    -> std::expected<DirectOwnerReadPlan, Failure>
+{
+    const auto domain = prepared.domain();
+    const auto identity = prepared.receiptIdentity();
+    if ((domain.version != Version::V08 && domain.version != Version::V09) ||
+        prepared.delegate()) {
+        return std::unexpected{Failure{Error::UnsupportedVersion}};
+    }
+    if (block.chainId != domain.chainId || block.hash == zeroHash ||
+        expectedOwner == zeroAddress) {
+        return std::unexpected{Failure{Error::InvalidObservation}};
+    }
+    const auto snapshot = json::parse(prepared.unsignedJson());
+    if (!snapshot) {
+        return std::unexpected{Failure{snapshot.error()}};
+    }
+    if (json::field(*snapshot, "factory") || json::field(*snapshot, "factoryData")) {
+        return std::unexpected{Failure{Error::InvalidOperation}};
+    }
+    const auto call = [&block](const core::Address& target, std::string data) -> ReadRequest {
+        return {"eth_call", "[{\"to\":\"" + target.toHex() + "\",\"data\":\"" +
+            data + "\"},{\"blockHash\":\"" + block.hash.toHex() +
+            "\",\"requireCanonical\":true}]"};
+    };
+    core::UInt256::Bytes key{};
+    const auto nonce = identity.nonce.bytes();
+    std::ranges::copy(std::span{nonce}.first<24>(), key.begin() + 8);
+    core::UInt256::Bytes sender{};
+    std::ranges::copy(identity.sender.bytes(), sender.begin() + 12);
+    return DirectOwnerReadPlan{
+        {domain, block, identity.sender, expectedOwner}, identity.nonce,
+        call(identity.sender, "0x8da5cb5b"),
+        call(identity.sender, "0xb0d691fe"),
+        call(domain.entryPoint, "0x35567e1a" + hexBytes(sender).substr(2) +
+            hexBytes(key).substr(2))};
+}
+
+auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
+    const rpc::codec::Success& owner, const rpc::codec::Success& entryPoint,
+    const rpc::codec::Success& keyedNonce) -> std::expected<DirectOwnerObservation, Failure>
+{
+    const auto& expected = plan.expected;
+    if ((expected.domain.version != Version::V08 && expected.domain.version != Version::V09) ||
+        expected.domain.chainId == core::UInt256{} ||
+        expected.block.chainId != expected.domain.chainId || expected.block.hash == zeroHash ||
+        expected.domain.entryPoint == zeroAddress || expected.account == zeroAddress ||
+        expected.owner == zeroAddress) {
+        return std::unexpected{Failure{Error::InvalidObservation}};
+    }
+    const auto word = [](const rpc::codec::Success& result)
+        -> std::expected<core::Hash256::Bytes, Failure> {
+        const auto decoded = json::parse(result.json);
+        if (!decoded) {
+            return std::unexpected{Failure{decoded.error()}};
+        }
+        if (decoded->kind != json::Kind::String) {
+            return std::unexpected{Failure{Error::InvalidResult}};
+        }
+        const auto bytes = core::Hash256::fromHex(decoded->text);
+        if (!bytes) {
+            return std::unexpected{Failure{Error::InvalidResult}};
+        }
+        return bytes->bytes();
+    };
+    const auto matchesAddress = [&word](const rpc::codec::Success& result,
+        const core::Address& address) -> std::expected<void, Failure> {
+        const auto actual = word(result);
+        if (!actual) {
+            return std::unexpected{actual.error()};
+        }
+        core::UInt256::Bytes expectedWord{};
+        std::ranges::copy(address.bytes(), expectedWord.begin() + 12);
+        if (*actual != expectedWord) {
+            return std::unexpected{Failure{Error::IdentityMismatch}};
+        }
+        return {};
+    };
+    if (const auto matched = matchesAddress(owner, expected.owner); !matched) {
+        return std::unexpected{matched.error()};
+    }
+    if (const auto matched = matchesAddress(entryPoint, expected.domain.entryPoint); !matched) {
+        return std::unexpected{matched.error()};
+    }
+    const auto nonce = word(keyedNonce);
+    if (!nonce) {
+        return std::unexpected{nonce.error()};
+    }
+    if (*nonce != plan.nonce.bytes()) {
+        return std::unexpected{Failure{Error::IdentityMismatch}};
+    }
+    return expected;
+}
+
 DirectOwnerVerifier::DirectOwnerVerifier(DirectOwnerObservation observation,
     std::reference_wrapper<const crypto::RecoveryProvider> recovery,
     std::reference_wrapper<const crypto::KeccakProvider> keccak) noexcept

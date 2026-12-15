@@ -393,6 +393,40 @@ struct DirectOwnerObservation final {
 };
 
 /**
+ * @brief Same-block read plans for the restricted deployed direct-owner profile.
+ * @note Expected identity is local, not inferred from remote results.
+ * Caller must retain the plan unchanged and correlate all responses.
+ */
+struct DirectOwnerReadPlan final {
+    DirectOwnerObservation expected;
+    core::UInt256 nonce;
+    ReadRequest owner;
+    ReadRequest entryPoint;
+    ReadRequest keyedNonce;
+};
+
+/**
+ * @brief Prepare canonical block-hash-bound owner, EntryPoint and keyed nonce reads.
+ * @note Only existing nondelegated v0.8/v0.9 accounts. The nonce key is the high
+ * 192 bits of the captured nonce. No state overrides or network dispatch.
+ * Caller authenticates chain, block and the account implementation separately.
+ */
+[[nodiscard]] auto directOwnerReadRequest(const PreparedOperation& prepared,
+    const BlockObservation& block, const core::Address& expectedOwner)
+    -> std::expected<DirectOwnerReadPlan, Failure>;
+
+/**
+ * @brief Match three correlated eth_call results against the local read plan.
+ * @note Requires canonical single ABI words; any mismatch is rejected. These
+ * observations do not establish code identity, execution success or approval.
+ * Caller independently authenticates the deployed raw-digest ECDSA policy
+ * and correlates chain, endpoint and each response to its corresponding request.
+ */
+[[nodiscard]] auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
+    const rpc::codec::Success& owner, const rpc::codec::Success& entryPoint,
+    const rpc::codec::Success& keyedNonce) -> std::expected<DirectOwnerObservation, Failure>;
+
+/**
  * @brief Verify the explicit deployed, direct-owner raw-digest ECDSA profile.
  * @note Restricted to v0.8/v0.9, no factory initialization, delegation,
  * aggregation, contract-owner signature or personal-message prefix.

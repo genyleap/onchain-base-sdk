@@ -1985,3 +1985,18 @@ Provider doubles, not deployed account qualification; actual reference
 simulation/execution and full signed snapshot recovery remain open.
 Next: reference simulation/execution and deployed profile authentication.
 Baseline 12/12, extensions 0/5; existing documentation/platform gates open.
+
+2026-12-15 — E01 direct-owner same-block state preflight.
+Base b205a63. Existing Bundler now prepares EIP-1898 canonical block
+hash-bound owner(), entryPoint() and getNonce(address,uint192) reads
+for the restricted existing v0.8/v0.9 account profile, and correlates
+strict ABI words with independently expected owner/domain/full nonce.
+No state overrides, delegated or initializing account profile. Caller
+still authenticates deployed code/policy and correlates RPC responses.
+V3 gate: affected Bundler build, root CTest 7/7, install, existing consumer
+build and installed CTest 7/7 PASS; session
+9471c33e-9b2b-4be3-abfa-67c2b3a73a66 exit 0 (28.386s), Clang 23.1.6
+Linux Release. No new scripts, dependencies, production dispatch or CI.
+Only synthetic result correlation; not actual simulation/execution or
+proof of account implementation. Next: actual reference execution profile
+and full signed snapshot recovery. Baseline 12/12; extensions 0/5.
