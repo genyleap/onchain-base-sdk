@@ -731,6 +731,82 @@ bool PreparedOperation::sameCapture(const PreparedOperation& other) const noexce
     return m_state == other.m_state;
 }
 
+auto reviewSponsorBudget(const PreparedOperation& prepared,
+    const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>
+{
+    const auto domain = prepared.domain();
+    const auto identity = prepared.receiptIdentity();
+    const core::UInt256 zero{};
+    if (budget.sender == zeroAddress || budget.paymaster == zeroAddress ||
+        budget.maximumDeclaredGas == zero || budget.maximumFeePerGas == zero ||
+        budget.maximumDeclaredGasCost == zero) {
+        return std::unexpected{Failure{Error::InvalidBudget}};
+    }
+    if (domain.chainId != budget.domain.chainId ||
+        domain.entryPoint != budget.domain.entryPoint ||
+        domain.version != budget.domain.version || identity.sender != budget.sender ||
+        identity.paymaster != budget.paymaster) {
+        return std::unexpected{Failure{Error::SponsorMismatch}};
+    }
+
+    const auto snapshot = json::parse(prepared.unsignedJson());
+    if (!snapshot) {
+        return std::unexpected{Failure{snapshot.error()}};
+    }
+    constexpr std::array<std::string_view, 5> gasFields{
+        "verificationGasLimit", "callGasLimit", "preVerificationGas",
+        "paymasterVerificationGasLimit", "paymasterPostOpGasLimit"};
+    core::UInt256 declaredGas{};
+    for (const auto field : gasFields) {
+        const auto gas = quantityField(*snapshot, field);
+        if (!gas) {
+            return std::unexpected{Failure{gas.error()}};
+        }
+        const auto sum = declaredGas.checkedAdd(*gas);
+        if (!sum) {
+            return std::unexpected{Failure{Error::CostOverflow}};
+        }
+        declaredGas = *sum;
+    }
+
+    const auto fee = quantityField(*snapshot, "maxFeePerGas");
+    if (!fee) {
+        return std::unexpected{Failure{fee.error()}};
+    }
+    if (declaredGas == zero || *fee == zero) {
+        return std::unexpected{Failure{Error::InvalidBudget}};
+    }
+    if (!budget.maximumDeclaredGas.checkedSubtract(declaredGas) ||
+        !budget.maximumFeePerGas.checkedSubtract(*fee)) {
+        return std::unexpected{Failure{Error::BudgetExceeded}};
+    }
+
+    // Horner evaluation over the exact big-endian fee bits. Every
+    // intermediate uses checked unsigned arithmetic; no widened-after-wrap
+    // product or floating-point approximation.
+    core::UInt256 cost{};
+    for (const auto byte : fee->bytes()) {
+        for (unsigned int bit{8}; bit != 0; --bit) {
+            const auto doubled = cost.checkedAdd(cost);
+            if (!doubled) {
+                return std::unexpected{Failure{Error::CostOverflow}};
+            }
+            cost = *doubled;
+            if ((static_cast<unsigned int>(byte) & (1U << (bit - 1U))) != 0U) {
+                const auto increased = cost.checkedAdd(declaredGas);
+                if (!increased) {
+                    return std::unexpected{Failure{Error::CostOverflow}};
+                }
+                cost = *increased;
+            }
+        }
+    }
+    if (!budget.maximumDeclaredGasCost.checkedSubtract(cost)) {
+        return std::unexpected{Failure{Error::BudgetExceeded}};
+    }
+    return SponsorExposure{declaredGas, *fee, cost};
+}
+
 SimulationEvidence::SimulationEvidence(const PreparedOperation& prepared,
     const BlockObservation& block) noexcept : m_prepared{prepared}, m_block{block}
 {

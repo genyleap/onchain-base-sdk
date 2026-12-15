@@ -2135,3 +2135,23 @@ production readiness claim or publication authorization. No repeat tests,
 new dependencies, hosted CI, release or deployment. Reopen only on a new
 explicit owner instruction. ROADMAP.md remains the canonical acceptance
 register; all detailed phase criteria are preserved.
+
+2026-12-15 — Owner reopened development; native sponsored-operation budget review.
+Base 978e874. Existing Bundler public API gains SponsorBudget, SponsorExposure
+and reviewSponsorBudget on immutable PreparedOperation. Explicit chain,
+EntryPoint version/address, sender and sponsor match; checked five-field
+sum and exact gas-times-fee product, nonzero caps and typed mismatch,
+limit and overflow rejection. Does not include token reimbursement,
+service charges, extra fees, service policy, deposit or authorization.
+Existing sponsorship test covers all three EntryPoint versions, exact
+ceilings, one-below ceilings, invalid cap, mismatched identity, absent
+sponsor and sum/product overflow. Server V3 session
+fdc45637-fc86-4406-91b5-261bc1499f66 exit 0 (66.406s), Clang 23.1.6
+Linux Release: onchain_bundler_tests build, account.bundler.* 7/7 PASS;
+install existing package prefix, fresh tests/consumer/rpc configure,
+bundler_consumer build, installed.account.bundler.* 7/7 PASS;
+git diff --check PASS. No new dependency or hosted CI. No independent
+service/production execution or full release qualification claimed.
+E02 remains technically incomplete; overall acceptance baseline 12/12,
+extensions 1/5. Existing closure entries are historical; owner reopened
+implementation, no publication authorization.

@@ -41,7 +41,10 @@ enum class Error {
     SnapshotMismatch,
     NotApproved,
     BlockChanged,
-    InvalidSignature
+    InvalidSignature,
+    InvalidBudget,
+    BudgetExceeded,
+    CostOverflow
 };
 
 /** @brief Bounded JSON or typed projection failure. */
@@ -301,6 +304,45 @@ private:
     explicit PreparedOperation(std::shared_ptr<const State> state) noexcept;
     std::shared_ptr<const State> m_state;
 };
+
+/*!
+ * @brief Explicit local economic limits for a selected sponsored account.
+ * @details Quantities use gas units, wei per gas, and wei respectively.
+ *          All three maxima must be nonzero. This is not a service policy,
+ *          signing authority, paymaster deposit check or spending approval.
+ */
+struct SponsorBudget final {
+    Domain domain;
+    core::Address sender;
+    core::Address paymaster;
+    core::UInt256 maximumDeclaredGas;
+    core::UInt256 maximumFeePerGas;
+    core::UInt256 maximumDeclaredGasCost;
+};
+
+/*!
+ * @brief Exact arithmetic review of the immutable sponsored wire snapshot.
+ * @details Excludes token reimbursements, service charges and other costs
+ *          outside the declared gas quantities.
+ */
+struct SponsorExposure final {
+    core::UInt256 declaredGas;
+    core::UInt256 feePerGas;
+    core::UInt256 declaredGasCost;
+};
+
+/*!
+ * @brief Compare the five declared gas limits and fee cap with local limits.
+ * @param prepared Immutable captured operation; borrowed during the call.
+ * @param budget Independently selected domain, account, sponsor and ceilings.
+ * @return Exact declared gas sum and product, or typed rejection for identity,
+ *         invalid limits, overflow or exceeded budget.
+ * @note No service contact, authorization, signing, dispatch or total-cost
+ *       guarantee. A successful review does not establish sponsorship.
+ *       Parsing the owned snapshot may allocate.
+ */
+[[nodiscard]] auto reviewSponsorBudget(const PreparedOperation& prepared,
+    const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>;
 
 enum class SimulationOutcome {
     Unknown,

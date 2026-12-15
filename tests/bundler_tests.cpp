@@ -469,6 +469,94 @@ public:
     }
 };
 
+auto sponsorBudget() -> int
+{
+    const TestHash provider;
+    auto input = sample();
+    const auto sponsor = operation::packPaymaster(address(4), quantity("0x4"),
+        quantity("0x5"), {});
+    if (!sponsor) {
+        return 74;
+    }
+    input.paymasterAndData = *sponsor;
+    for (const auto version : {bundler::Version::V07, bundler::Version::V08,
+             bundler::Version::V09}) {
+        const bundler::Domain domain{quantity("0x2105"), address(2), version};
+        const auto prepared = bundler::PreparedOperation::capture(domain, input, {}, provider);
+        if (!prepared) {
+            return 75;
+        }
+        const bundler::SponsorBudget budget{domain, address(3), address(4),
+            quantity("0x609"), quantity("0x2"), quantity("0xc12")};
+        const auto reviewed = bundler::reviewSponsorBudget(*prepared, budget);
+        if (!reviewed || reviewed->declaredGas != quantity("0x609") ||
+            reviewed->feePerGas != quantity("0x2") ||
+            reviewed->declaredGasCost != quantity("0xc12")) {
+            return 76;
+        }
+        auto lower = budget;
+        lower.maximumDeclaredGas = quantity("0x608");
+        if (!fails(bundler::reviewSponsorBudget(*prepared, lower),
+                bundler::Error::BudgetExceeded)) {
+            return 77;
+        }
+        lower = budget;
+        lower.maximumFeePerGas = quantity("0x1");
+        if (!fails(bundler::reviewSponsorBudget(*prepared, lower),
+                bundler::Error::BudgetExceeded)) {
+            return 78;
+        }
+        lower = budget;
+        lower.maximumDeclaredGasCost = quantity("0xc11");
+        if (!fails(bundler::reviewSponsorBudget(*prepared, lower),
+                bundler::Error::BudgetExceeded)) {
+            return 79;
+        }
+        lower.maximumDeclaredGasCost = {};
+        if (!fails(bundler::reviewSponsorBudget(*prepared, lower),
+                bundler::Error::InvalidBudget)) {
+            return 80;
+        }
+        auto wrong = budget;
+        wrong.paymaster = address(5);
+        if (!fails(bundler::reviewSponsorBudget(*prepared, wrong),
+                bundler::Error::SponsorMismatch)) {
+            return 81;
+        }
+        wrong = budget;
+        wrong.domain.chainId = quantity("0x1");
+        if (!fails(bundler::reviewSponsorBudget(*prepared, wrong),
+                bundler::Error::SponsorMismatch)) {
+            return 82;
+        }
+        const auto unsponsored = bundler::PreparedOperation::capture(domain, sample(), {}, provider);
+        if (!unsponsored || !fails(bundler::reviewSponsorBudget(*unsponsored, budget),
+                bundler::Error::SponsorMismatch)) {
+            return 83;
+        }
+        const auto maximum = quantity(
+            "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
+        auto overflow = input;
+        overflow.preVerificationGas = maximum;
+        const auto excessive = bundler::PreparedOperation::capture(domain, overflow, {}, provider);
+        const bundler::SponsorBudget large{domain, address(3), address(4),
+            maximum, maximum, maximum};
+        if (!excessive || !fails(bundler::reviewSponsorBudget(*excessive, large),
+                bundler::Error::CostOverflow)) {
+            return 84;
+        }
+        overflow.preVerificationGas = quantity(
+            "0x8000000000000000000000000000000000000000000000000000000000000000");
+        const auto excessiveProduct =
+            bundler::PreparedOperation::capture(domain, overflow, {}, provider);
+        if (!excessiveProduct || !fails(bundler::reviewSponsorBudget(*excessiveProduct, large),
+                bundler::Error::CostOverflow)) {
+            return 85;
+        }
+    }
+    return 0;
+}
+
 class TestSigner final : public bundler::AccountSigner {
 public:
     int calls{};
@@ -767,7 +855,8 @@ auto main(int argc, char** argv) -> int
         return estimation();
     }
     if (mode == "sponsorship") {
-        return sponsorship();
+        const auto result = sponsorship();
+        return result == 0 ? sponsorBudget() : result;
     }
     if (mode == "lookup") {
         return lookup();
