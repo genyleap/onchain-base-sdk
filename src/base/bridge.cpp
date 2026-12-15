@@ -1,5 +1,6 @@
 module;
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <expected>
@@ -14,6 +15,7 @@ import onchain.core;
 import onchain.crypto;
 import onchain.encoding.abi;
 import onchain.encoding.abi.aggregate;
+import onchain.encoding.rlp;
 import onchain.evm.contract;
 
 namespace onchain::base::bridge {
@@ -285,6 +287,232 @@ auto hashOutputRootV0(const OutputRootProof& proof, const crypto::KeccakProvider
         return std::unexpected{Failure{digest.error()}};
     }
     return *digest;
+}
+
+namespace {
+
+namespace rlp = encoding::rlp;
+
+auto proofDigest(std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
+    -> std::expected<core::Hash256, Failure>
+{
+    const auto digest = provider.digest(std::as_bytes(data));
+    if (!digest) {
+        return std::unexpected{Failure{digest.error()}};
+    }
+    return *digest;
+}
+
+auto boundProof(std::span<const std::vector<std::uint8_t>> nodes, std::size_t& remaining)
+    -> std::expected<void, Failure>
+{
+    if (nodes.empty()) {
+        return std::unexpected{Failure{Error::EmptyProof}};
+    }
+    if (nodes.size() > maximumProofNodes) {
+        return std::unexpected{Failure{Error::SizeLimit}};
+    }
+    for (const auto& node : nodes) {
+        if (node.empty()) {
+            return std::unexpected{Failure{Error::EmptyProof}};
+        }
+        if (node.size() > remaining) {
+            return std::unexpected{Failure{Error::SizeLimit}};
+        }
+        remaining -= node.size();
+    }
+    return {};
+}
+
+// Fixed-length secure trie inclusion only. Every step consumes a key nibble
+// or terminates; every supplied proof node must be consumed. Embedded nodes
+// may be represented inline alone or repeated verbatim in the ordered proof.
+auto trieValue(const core::Hash256& root, const core::Hash256& key,
+    std::span<const std::vector<std::uint8_t>> proof, const crypto::KeccakProvider& provider)
+    -> std::expected<rlp::Bytes, Failure>
+{
+    const auto rootDigest = proofDigest(proof.front(), provider);
+    if (!rootDigest) {
+        return std::unexpected{rootDigest.error()};
+    }
+    if (*rootDigest != root) {
+        return std::unexpected{Failure{Error::ProofMismatch}};
+    }
+    const auto bytes = key.bytes();
+    std::array<std::uint8_t, 64> path{};
+    for (std::size_t i{}; i < bytes.size(); ++i) {
+        path[2 * i] = static_cast<std::uint8_t>(bytes[i] >> 4U);
+        path[2 * i + 1] = static_cast<std::uint8_t>(bytes[i] & 0x0fU);
+    }
+    std::size_t consumed = 1;
+    std::size_t offset{};
+    auto current = proof.front();
+
+    const auto descend = [&](const rlp::Bytes& child) -> std::expected<rlp::Bytes, Failure> {
+        const auto reference = rlp::decodeBytes(child);
+        if (reference) {
+            if (reference->size() != core::Hash256::Bytes{}.size() ||
+                consumed == proof.size() || proof[consumed].size() < 32) {
+                return std::unexpected{Failure{Error::InvalidProof}};
+            }
+            const auto actual = proofDigest(proof[consumed], provider);
+            if (!actual) {
+                return std::unexpected{actual.error()};
+            }
+            if (!std::ranges::equal(actual->bytes(), *reference)) {
+                return std::unexpected{Failure{Error::ProofMismatch}};
+            }
+            return proof[consumed++];
+        }
+        if (child.size() >= 32 || !rlp::decodeList(child)) {
+            return std::unexpected{Failure{Error::InvalidProof}};
+        }
+        if (consumed < proof.size() && proof[consumed] == child) {
+            ++consumed;
+        }
+        return child;
+    };
+
+    while (true) {
+        const auto children = rlp::decodeList(current);
+        if (!children) {
+            return std::unexpected{Failure{Error::InvalidProof}};
+        }
+        if (children->size() == 17) {
+            // Secure trie keys are exactly 64 nibbles; no branch terminal
+            // value can represent a shorter key in this profile.
+            const auto terminal = rlp::decodeBytes(children->back());
+            if (!terminal || !terminal->empty() || offset == path.size()) {
+                return std::unexpected{Failure{Error::InvalidProof}};
+            }
+            auto next = descend((*children)[path[offset++]]);
+            if (!next) {
+                return std::unexpected{next.error()};
+            }
+            current = std::move(*next);
+            continue;
+        }
+        if (children->size() != 2) {
+            return std::unexpected{Failure{Error::InvalidProof}};
+        }
+        const auto compact = rlp::decodeBytes(children->front());
+        if (!compact || compact->empty()) {
+            return std::unexpected{Failure{Error::InvalidProof}};
+        }
+        const auto flags = static_cast<std::uint8_t>(compact->front() >> 4U);
+        const bool odd = (flags & 1U) != 0;
+        const bool leaf = (flags & 2U) != 0;
+        if (flags > 3 || (!odd && (compact->front() & 0x0fU) != 0) ||
+            compact->size() > 33) {
+            return std::unexpected{Failure{Error::InvalidProof}};
+        }
+        const std::size_t length = 2 * (compact->size() - 1) + (odd ? 1U : 0U);
+        if (length > path.size() - offset || (!leaf && length == 0)) {
+            return std::unexpected{Failure{Error::InvalidProof}};
+        }
+        const std::size_t start = odd ? 1 : 2;
+        for (std::size_t i{}; i < length; ++i) {
+            const auto index = start + i;
+            const auto byte = (*compact)[index / 2];
+            const auto nibble = index % 2 == 0 ? byte >> 4U : byte & 0x0fU;
+            if (nibble != path[offset + i]) {
+                return std::unexpected{Failure{Error::ProofMismatch}};
+            }
+        }
+        offset += length;
+        if (leaf) {
+            if (offset != path.size() || consumed != proof.size()) {
+                return std::unexpected{Failure{Error::ProofMismatch}};
+            }
+            auto value = rlp::decodeBytes(children->back());
+            if (!value || value->empty()) {
+                return std::unexpected{Failure{Error::InvalidProof}};
+            }
+            return std::move(*value);
+        }
+        if (offset == path.size()) {
+            return std::unexpected{Failure{Error::InvalidProof}};
+        }
+        auto next = descend(children->back());
+        if (!next) {
+            return std::unexpected{next.error()};
+        }
+        current = std::move(*next);
+    }
+}
+
+}
+
+auto verifySentMessageV0(const PortalRoute& route, const core::Hash256& withdrawalHash,
+    const OutputRootProof& outputRoot, const core::Hash256& expectedOutputRoot,
+    const core::Hash256& expectedCodeHash,
+    std::span<const std::vector<std::uint8_t>> accountProof,
+    std::span<const std::vector<std::uint8_t>> storageProof,
+    const crypto::KeccakProvider& provider) -> std::expected<void, Failure>
+{
+    if (!portalRouteValid(route)) {
+        return std::unexpected{Failure{Error::UnsupportedRoute}};
+    }
+    if (withdrawalHash == zeroHash || expectedOutputRoot == zeroHash ||
+        expectedCodeHash == zeroHash || outputRoot.stateRoot == zeroHash ||
+        outputRoot.messagePasserStorageRoot == zeroHash || outputRoot.latestBlockHash == zeroHash) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    std::size_t remaining = maximumProofBytes;
+    for (const auto proof : {accountProof, storageProof}) {
+        if (const auto checked = boundProof(proof, remaining); !checked) {
+            return checked;
+        }
+    }
+    const auto commitment = hashOutputRootV0(outputRoot, provider);
+    if (!commitment) {
+        return std::unexpected{commitment.error()};
+    }
+    if (*commitment != expectedOutputRoot) {
+        return std::unexpected{Failure{Error::HashMismatch}};
+    }
+    const auto accountKey = proofDigest(route.passer.address.bytes(), provider);
+    if (!accountKey) {
+        return std::unexpected{accountKey.error()};
+    }
+    const auto account = trieValue(outputRoot.stateRoot, *accountKey, accountProof, provider);
+    if (!account) {
+        return std::unexpected{account.error()};
+    }
+    const auto fields = rlp::decodeList(*account);
+    if (!fields || fields->size() != 4 ||
+        !rlp::decodeUnsigned((*fields)[0]) || !rlp::decodeUnsigned((*fields)[1])) {
+        return std::unexpected{Failure{Error::InvalidProof}};
+    }
+    const auto storageRoot = rlp::decodeBytes((*fields)[2]);
+    const auto codeHash = rlp::decodeBytes((*fields)[3]);
+    if (!storageRoot || !codeHash || storageRoot->size() != 32 || codeHash->size() != 32) {
+        return std::unexpected{Failure{Error::InvalidProof}};
+    }
+    if (!std::ranges::equal(*storageRoot, outputRoot.messagePasserStorageRoot.bytes()) ||
+        !std::ranges::equal(*codeHash, expectedCodeHash.bytes())) {
+        return std::unexpected{Failure{Error::ProofMismatch}};
+    }
+    // The authenticated message passer profile uses sentMessages at slot zero.
+    std::array<std::uint8_t, 64> mappingInput{};
+    std::ranges::copy(withdrawalHash.bytes(), mappingInput.begin());
+    const auto slot = proofDigest(mappingInput, provider);
+    if (!slot) {
+        return std::unexpected{slot.error()};
+    }
+    const auto storageKey = proofDigest(slot->bytes(), provider);
+    if (!storageKey) {
+        return std::unexpected{storageKey.error()};
+    }
+    const auto stored = trieValue(outputRoot.messagePasserStorageRoot, *storageKey, storageProof, provider);
+    if (!stored) {
+        return std::unexpected{stored.error()};
+    }
+    // Canonical RLP representation of the nonzero boolean storage value.
+    if (*stored != rlp::Bytes{1}) {
+        return std::unexpected{Failure{Error::ProofMismatch}};
+    }
+    return {};
 }
 
 auto proveWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,

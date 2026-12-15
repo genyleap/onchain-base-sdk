@@ -23,7 +23,9 @@ enum class Error {
     SizeLimit,
     HashMismatch,
     UnsupportedOutputVersion,
-    EmptyProof
+    EmptyProof,
+    InvalidProof,
+    ProofMismatch
 };
 
 using Failure = std::variant<Error, evm::contract::Error, encoding::abi::Error, crypto::Error>;
@@ -114,6 +116,30 @@ struct OutputRootProof final {
 
 inline constexpr std::size_t maximumProofNodes{256};
 inline constexpr std::size_t maximumProofBytes{128 * 1024};
+
+/**
+ * @brief Verify an existing sentMessages membership witness against a trusted
+ * version-zero output commitment and authenticated message passer code hash.
+ * @param route Independently authenticated chain pair and contract identities.
+ * @param withdrawalHash Independently computed withdrawal hash.
+ * @param outputRoot Output-root fields for the selected L2 block.
+ * @param expectedOutputRoot Independently authenticated output commitment.
+ * @param expectedCodeHash Independently authenticated message passer code hash.
+ * @param accountProof Ordered account trie nodes from the selected state root.
+ * @param storageProof Ordered storage trie nodes for sentMessages[withdrawalHash].
+ * @param provider Explicitly trusted Ethereum Keccak provider.
+ * @note Requires membership and the canonical storage value one. Proofs are
+ * bounded, read-only and borrowed for the call. No proof construction, network
+ * dispatch, authorization, game selection, finality or proxy implementation
+ * attestation. The caller must authenticate the root and storage layout;
+ * a proxy code hash alone does not establish implementation identity.
+ */
+[[nodiscard]] auto verifySentMessageV0(const PortalRoute& route,
+    const core::Hash256& withdrawalHash, const OutputRootProof& outputRoot,
+    const core::Hash256& expectedOutputRoot, const core::Hash256& expectedCodeHash,
+    std::span<const std::vector<std::uint8_t>> accountProof,
+    std::span<const std::vector<std::uint8_t>> storageProof,
+    const crypto::KeccakProvider& provider) -> std::expected<void, Failure>;
 
 /** @brief Passive Portal2 proveWithdrawalTransaction call, reference op-contracts v1.8.
  * @note Match withdrawal and output-root hashes against independently supplied observations.

@@ -279,8 +279,11 @@ inference. See ADR-0202.
 E03 BaseBridge reuses the existing AbiAggregate encoder as a private
 implementation dependency for Portal2 v1.8 nested proof/finalization calls.
 Version-zero output-root and withdrawal commitments correlate to explicit
-caller observations. Trie verification and deployment/canonicality authority
-remain external; proof nodes are bounded opaque inputs, not trusted facts.
+caller observations. BaseBridge privately reuses Rlp for bounded, read-only
+account and storage trie membership verification against independently
+authenticated output roots and message passer code hashes. Deployment,
+proxy implementation, dispute-game and canonicality authority remain external.
+The existing passive Portal2 call preparation does not imply proof verification.
 
 
 E04 BaseDenim imports Core, Events, EventsRpc and RpcCodec under the

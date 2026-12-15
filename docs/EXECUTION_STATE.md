@@ -2015,3 +2015,22 @@ No criterion waived; E02 dependency remains unresolved. Advance E03 as
 next independent package, then E04/E05. Baseline development 12/12;
 extension technical acceptance 0/5; release gates unchanged. Status-only
 owner-directed checkpoint; no source changes or redundant build/test.
+
+2026-12-15 — E03 native account/storage membership verification.
+Base 71ec513. BaseBridge verifySentMessageV0 independently binds a
+caller-authenticated output root, message passer account code hash and
+storage root to a withdrawal identity. Read-only membership checks use
+existing private Rlp, bounded ordered hashed/embedded node traversal,
+exact secure trie paths and canonical true storage value. No external
+library addition, proof construction, network dispatch or authorization.
+Actual account implementation/layout, root and game trust remain caller
+responsibilities. Root CTest 5/5 PASS; first installed configure lacked
+explicit existing Keccak prefix. Corrected prefix and signedness warning,
+added multi-node fixture coverage in existing test. Session
+470863ff-8aab-49d6-a88f-59ec41a4cfda exit 0 (15.494s): root Bridge 5/5,
+install and clean consumer configure/build, installed Bridge Keccak 1/1
+PASS, Clang 23.1.6 Linux Release. Synthetic RLP fixtures with real Keccak;
+no independent deployed proof interoperability or portal lifecycle claim.
+No Python/hosted CI. E03 remains open for independent proof interoperability,
+correlated lifecycle and deployment qualification; E04/E05 remain eligible.
+Baseline 12/12; extension technical acceptance 0/5. E01 remains deferred.

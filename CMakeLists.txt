@@ -373,7 +373,7 @@ set_target_properties(onchain_base_bridge PROPERTIES
 target_sources(onchain_base_bridge
     PUBLIC FILE_SET CXX_MODULES FILES src/base/bridge.cppm
     PRIVATE src/base/bridge.cpp)
-target_link_libraries(onchain_base_bridge PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::Crypto PRIVATE OnchainBaseSdk::AbiAggregate)
+target_link_libraries(onchain_base_bridge PUBLIC OnchainBaseSdk::Contract OnchainBaseSdk::Core OnchainBaseSdk::Abi OnchainBaseSdk::Crypto PRIVATE OnchainBaseSdk::AbiAggregate OnchainBaseSdk::Rlp)
 target_compile_options(onchain_base_bridge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
 
 add_library(onchain_base_oracle STATIC)

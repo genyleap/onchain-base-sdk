@@ -1,6 +1,9 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <span>
+#include <vector>
 
 import onchain.core;
 import onchain.crypto.keccak;
@@ -48,5 +51,141 @@ auto main() -> int
     const auto output = bridge::hashOutputRootV0(root, provider);
     const auto expectedRoot = core::Hash256::fromHex(
         "0xfa846ba062c4f02c422636c114d4c22c219e0d7f9db2db9621eb6f655ac8a51f");
-    return output && expectedRoot && *output == *expectedRoot ? 0 : 3;
+    if (!output || !expectedRoot || *output != *expectedRoot) {
+        return 3;
+    }
+
+    // Synthetic canonical single-leaf state and storage tries. Independent
+    // fixed RLP layout; the existing real Ethereum Keccak provider hashes it.
+    const auto hash = [&provider](std::span<const std::uint8_t> bytes) {
+        return provider.digest(std::as_bytes(bytes)).value();
+    };
+    const bridge::PortalRoute route{
+        {core::UInt256::fromDecimal("8453").value(), address(4)},
+        {core::UInt256::fromDecimal("1").value(), address(5)}};
+    std::array<std::uint8_t, 64> mapping{};
+    std::ranges::copy(actual->bytes(), mapping.begin());
+    const auto storageKey = hash(hash(mapping).bytes());
+    std::vector<std::uint8_t> storageLeaf{0xe3, 0xa1, 0x20};
+    const auto storageKeyBytes = storageKey.bytes();
+    storageLeaf.insert(storageLeaf.end(), storageKeyBytes.begin(), storageKeyBytes.end());
+    storageLeaf.push_back(0x01);
+    const auto codeHash = marker(6);
+    const auto accountLeafFor = [&](const core::Hash256& storageRoot) {
+        std::vector<std::uint8_t> leaf{0xf8, 0x6a, 0xa1, 0x20};
+        const auto accountKey = hash(route.passer.address.bytes()).bytes();
+        leaf.insert(leaf.end(), accountKey.begin(), accountKey.end());
+        const std::array<std::uint8_t, 7> header{0xb8, 0x46, 0xf8, 0x44, 0x80, 0x80, 0xa0};
+        leaf.insert(leaf.end(), header.begin(), header.end());
+        const auto storageBytes = storageRoot.bytes();
+        leaf.insert(leaf.end(), storageBytes.begin(), storageBytes.end());
+        leaf.push_back(0xa0);
+        const auto codeBytes = codeHash.bytes();
+        leaf.insert(leaf.end(), codeBytes.begin(), codeBytes.end());
+        return leaf;
+    };
+    const auto storageRoot = hash(storageLeaf);
+    const auto accountLeaf = accountLeafFor(storageRoot);
+    const bridge::OutputRootProof proofRoot{marker(0), hash(accountLeaf), storageRoot, marker(7)};
+    const auto commitment = bridge::hashOutputRootV0(proofRoot, provider).value();
+    const std::array accountProof{accountLeaf};
+    const std::array storageProof{storageLeaf};
+    if (!bridge::verifySentMessageV0(route, *actual, proofRoot, commitment, codeHash,
+            accountProof, storageProof, provider)) {
+        return 4;
+    }
+    const auto verify = [&](const core::Hash256& withdrawal,
+        const core::Hash256& expectedCode, std::span<const std::vector<std::uint8_t>> storage) {
+        return bridge::verifySentMessageV0(route, withdrawal, proofRoot, commitment, expectedCode,
+            accountProof, storage, provider);
+    };
+    auto corrupted = storageProof;
+    corrupted.front().back() = 0x02;
+    const std::array extra{storageLeaf, storageLeaf};
+    if (verify(*different, codeHash, storageProof) ||
+        verify(*actual, marker(8), storageProof) ||
+        verify(*actual, codeHash, corrupted) ||
+        verify(*actual, codeHash, extra) ||
+        verify(*actual, codeHash, {}) ||
+        bridge::verifySentMessageV0(route, *actual, proofRoot, marker(9), codeHash,
+            accountProof, storageProof, provider)) {
+        return 5;
+    }
+    // Even an internally consistent trie must not accept a non-true value.
+    const auto changedStorageRoot = hash(corrupted.front());
+    const auto changedAccountLeaf = accountLeafFor(changedStorageRoot);
+    const bridge::OutputRootProof changedRoot{marker(0), hash(changedAccountLeaf),
+        changedStorageRoot, marker(7)};
+    const auto changedCommitment = bridge::hashOutputRootV0(changedRoot, provider).value();
+    const std::array changedAccountProof{changedAccountLeaf};
+    if (bridge::verifySentMessageV0(route, *actual, changedRoot, changedCommitment,
+            codeHash, changedAccountProof, corrupted, provider)) {
+        return 6;
+    }
+    // A long extension with an embedded branch and two embedded leaves.
+    // The selected path consumes the last two nibbles of the secure key.
+    const auto selected = static_cast<std::size_t>(storageKeyBytes.back() >> 4U);
+    const auto alternate = (selected + 1U) % 16U;
+    const auto leafNibble = static_cast<std::uint8_t>(0x30U | (storageKeyBytes.back() & 0x0fU));
+    const std::vector<std::uint8_t> inlineLeaf{0xc2, leafNibble, 0x01};
+    std::vector<std::uint8_t> branch{0xd5};
+    for (std::size_t index{}; index < 16; ++index) {
+        if (index == selected || index == alternate) {
+            branch.insert(branch.end(), inlineLeaf.begin(), inlineLeaf.end());
+        } else {
+            branch.push_back(0x80);
+        }
+    }
+    branch.push_back(0x80);
+    std::vector<std::uint8_t> extension{0xf7, 0xa0, 0x00};
+    extension.insert(extension.end(), storageKeyBytes.begin(), storageKeyBytes.end() - 1);
+    extension.insert(extension.end(), branch.begin(), branch.end());
+    const auto embeddedRoot = hash(extension);
+    const auto embeddedAccountLeaf = accountLeafFor(embeddedRoot);
+    const bridge::OutputRootProof embeddedOutput{marker(0), hash(embeddedAccountLeaf),
+        embeddedRoot, marker(7)};
+    const auto embeddedCommitment = bridge::hashOutputRootV0(embeddedOutput, provider).value();
+    const std::array embeddedAccountProof{embeddedAccountLeaf};
+    const std::array inlineProof{extension};
+    const std::array expandedProof{extension, branch, inlineLeaf};
+    if (!bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment,
+            codeHash, embeddedAccountProof, inlineProof, provider) ||
+        !bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment,
+            codeHash, embeddedAccountProof, expandedProof, provider)) {
+        return 7;
+    }
+
+    // Hash-linked child after the first nibble; the leaf has an odd path.
+    const auto firstNibble = static_cast<std::size_t>(storageKeyBytes.front() >> 4U);
+    const auto otherNibble = (firstNibble + 1U) % 16U;
+    const auto oddPrefix = static_cast<std::uint8_t>(0x30U | (storageKeyBytes.front() & 0x0fU));
+    std::vector<std::uint8_t> linkedLeaf{0xe2, 0xa0, oddPrefix};
+    linkedLeaf.insert(linkedLeaf.end(), storageKeyBytes.begin() + 1, storageKeyBytes.end());
+    linkedLeaf.push_back(0x01);
+    const auto linkedDigest = hash(linkedLeaf).bytes();
+    std::vector<std::uint8_t> linkedBranch{0xf8, 0x51};
+    for (std::size_t index{}; index < 16; ++index) {
+        if (index == firstNibble || index == otherNibble) {
+            linkedBranch.push_back(0xa0);
+            linkedBranch.insert(linkedBranch.end(), linkedDigest.begin(), linkedDigest.end());
+        } else {
+            linkedBranch.push_back(0x80);
+        }
+    }
+    linkedBranch.push_back(0x80);
+    const auto linkedRoot = hash(linkedBranch);
+    const auto linkedAccountLeaf = accountLeafFor(linkedRoot);
+    const bridge::OutputRootProof linkedOutput{marker(0), hash(linkedAccountLeaf),
+        linkedRoot, marker(7)};
+    const auto linkedCommitment = bridge::hashOutputRootV0(linkedOutput, provider).value();
+    const std::array linkedAccountProof{linkedAccountLeaf};
+    const std::array linkedProof{linkedBranch, linkedLeaf};
+    const std::array incompleteProof{linkedBranch};
+    if (!bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment,
+            codeHash, linkedAccountProof, linkedProof, provider) ||
+        bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment,
+            codeHash, linkedAccountProof, incompleteProof, provider)) {
+        return 8;
+    }
+    return 0;
 }
