@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <iostream>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -519,10 +520,114 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
                : 22;
 }
 
+// Explicitly opted-in, read-only public Sepolia interoperability check.
+int liveDenim(transport::WssEndpoint endpoint)
+{
+    std::optional<transport::SessionStatus> status;
+    std::optional<transport::Result> received;
+    auto created = transport::WssSession::create(std::move(endpoint));
+    if (!created) {
+        return 40;
+    }
+    auto& session = **created;
+    const auto limit = Clock::now() + std::chrono::seconds{45};
+    const auto controls = [&] {
+        const auto step = Clock::now() + std::chrono::seconds{5};
+        return transport::Options{.deadline = step < limit ? step : limit};
+    };
+    const auto drain = [&] {
+        while (session.busy() && Clock::now() < limit) {
+            session.poll();
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+        }
+        if (session.busy()) {
+            session.abort();
+            return false;
+        }
+        return true;
+    };
+    const auto completed = [&status](transport::SessionStatus result) noexcept {
+        status.emplace(std::move(result));
+    };
+    const auto send = [&](std::string_view wire) {
+        status.reset();
+        return session.send(wire, controls(), completed) && drain() && status && *status;
+    };
+    const auto receive = [&] {
+        received.reset();
+        return session.receive(controls(), [&received](transport::Result result) noexcept {
+            received.emplace(std::move(result));
+        }) && drain() && received && *received;
+    };
+    if (!session.connect(controls(), completed) || !drain() || !status || !*status) {
+        return 41;
+    }
+    const auto chainRequest = codec::encodeRequest({10000}, "eth_chainId");
+    if (!chainRequest || !send(*chainRequest) || !receive()) {
+        return 42;
+    }
+    const auto chainReply = codec::decodeResponse({10000}, **received);
+    const auto* chainResult = chainReply ? std::get_if<codec::Success>(&*chainReply) : nullptr;
+    const auto sepolia = core::UInt256::fromQuantity("0x14a34").value();
+    if (!chainResult || chainResult->json != "\"0x14a34\"") {
+        return 43;
+    }
+    codec::SubscriptionSession subscription;
+    const auto heads = denim::subscribeHeads();
+    const auto request = subscription.subscribe(heads.params);
+    if (!request || !send(request->wire) || !receive() ||
+        !subscription.receive(**received) ||
+        subscription.phase() != codec::SubscriptionPhase::Active) {
+        return 44;
+    }
+    const auto nextHeader = [&]() -> std::optional<denim::TimedHeader> {
+        if (!receive() || !subscription.receive(**received)) {
+            return std::nullopt;
+        }
+        const auto notice = subscription.pop();
+        if (!notice) {
+            return std::nullopt;
+        }
+        const auto header = denim::decodeHeader(sepolia, notice->result);
+        return header ? std::optional{*header} : std::nullopt;
+    };
+    const auto first = nextHeader();
+    if (!first) {
+        return 45;
+    }
+    auto cursor = denim::TimedCursor::start(*first);
+    if (!cursor) {
+        return 46;
+    }
+    constexpr std::size_t count{100};
+    for (std::size_t index{1}; index < count; ++index) {
+        const auto observed = nextHeader();
+        if (!observed || cursor->observe(*observed) != events::Observation::Advanced) {
+            std::cerr << "Denim stream stopped at " << index << " accepted headers\n";
+            return 47;
+        }
+    }
+    const auto tip = cursor->tip();
+    std::cout << "Denim chain 84532, " << count << " contiguous headers: "
+              << first->header.position.number << ".." << tip.header.position.number
+              << ", " << (count - 1) << " verified 200ms adjacencies\n";
+    subscription.abandon();
+    session.abort();
+    return 0;
+}
+
 }
 
 int main(int argc, char** argv)
 {
+    if (argc == 5 && std::string_view{argv[1]} == "live-denim") {
+        try {
+            return liveDenim({.address = argv[2], .hostname = argv[3], .target = "/",
+                .port = 443, .caFile = argv[4]});
+        } catch (const std::exception&) {
+            return 48;
+        }
+    }
     if (argc != 3) {
         return 1;
     }

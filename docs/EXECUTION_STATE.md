@@ -2034,3 +2034,23 @@ no independent deployed proof interoperability or portal lifecycle claim.
 No Python/hosted CI. E03 remains open for independent proof interoperability,
 correlated lifecycle and deployment qualification; E04/E05 remain eligible.
 Baseline 12/12; extension technical acceptance 0/5. E01 remains deferred.
+
+2026-12-15 — E04 bounded functional development accepted.
+Base c17cb4b; production Denim/Wss source unchanged. Existing installed
+Events/WSS consumer gains explicitly opt-in live Sepolia mode, caller
+selects numeric route, hostname and CA bundle; no SDK default endpoint.
+PublicNode documented public Sepolia WSS endpoint, authenticated hostname
+base-sepolia-rpc.publicnode.com, direct observed IPv6 route, existing
+OpenSSL 3.5.9 and explicit system CA bundle. SDK persistent session,
+correlated eth_chainId (84532), subscription codec and TimedCursor observe
+100 contiguous provider-reported headers, 71980636..71980735, 99 exact
+200ms adjacencies. Session 7109063a-63eb-4d1e-9efe-1a416624dc89 exit 0;
+installed.events.wss.denim.live 1/1 PASS (20.37s). Prior installed HTTPS
+backfill and local WSS recovery evidence preserved on unchanged owners.
+This closes the remaining live interoperability development criterion;
+not an external security review, independent consensus proof, real live
+reorg or broader deployment qualification. Those independent production
+assurance requirements remain mandatory. E04 1/1 development accepted;
+extensions 1/5, baseline 12/12. No new dependency, Python or hosted CI.
+Next: E03 remaining lifecycle/proof interoperability, then E05;
+E01 deferred and E02 dependency unresolved. P10/P11 gates unchanged.

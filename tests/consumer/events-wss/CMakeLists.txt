@@ -23,3 +23,13 @@ foreach(case IN ITEMS gap reorg changed-header denim)
         "${CMAKE_CURRENT_BINARY_DIR}/events-wss-${case}")
     set_tests_properties(installed.events.wss.${case} PROPERTIES TIMEOUT 60)
 endforeach()
+
+# Public provider, route and trust inputs must be explicitly selected.
+set(ONCHAIN_LIVE_DENIM_ADDRESS "" CACHE STRING "Opt-in public Sepolia WSS numeric address")
+set(ONCHAIN_LIVE_DENIM_HOST "" CACHE STRING "Opt-in public Sepolia WSS hostname")
+set(ONCHAIN_LIVE_CA_FILE "" CACHE FILEPATH "Explicit CA bundle for the live WSS fixture")
+if(ONCHAIN_LIVE_DENIM_ADDRESS AND ONCHAIN_LIVE_DENIM_HOST AND ONCHAIN_LIVE_CA_FILE)
+    add_test(NAME installed.events.wss.denim.live COMMAND events_wss_consumer live-denim
+        "${ONCHAIN_LIVE_DENIM_ADDRESS}" "${ONCHAIN_LIVE_DENIM_HOST}" "${ONCHAIN_LIVE_CA_FILE}")
+    set_tests_properties(installed.events.wss.denim.live PROPERTIES TIMEOUT 60 LABELS "live;read-only")
+endif()
