@@ -265,6 +265,93 @@ auto wireOperation(const Domain& domain, const operation::PackedOperation& input
     return body;
 }
 
+auto abiSizeWord(std::size_t size) noexcept -> std::array<std::uint8_t, 32>
+{
+    std::array<std::uint8_t, 32> word{};
+    auto value = static_cast<std::uint64_t>(size);
+    for (std::size_t index{}; index < sizeof(value); ++index) {
+        word[31 - index] = static_cast<std::uint8_t>(value);
+        value >>= 8U;
+    }
+    return word;
+}
+
+auto encodePackedOperationTuple(const operation::PackedOperation& input,
+    std::span<const std::uint8_t> signature) -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    const auto accountGas = operation::packGasPair(input.verificationGasLimit, input.callGasLimit);
+    const auto fees = operation::packGasPair(input.maxPriorityFeePerGas, input.maxFeePerGas);
+    if (!accountGas || !fees) {
+        return std::unexpected{Error::InvalidOperation};
+    }
+    constexpr std::size_t wordSize = 32;
+    constexpr std::size_t headSize = 9 * wordSize;
+    std::vector<std::uint8_t> tuple(headSize);
+    std::array<std::uint8_t, wordSize> sender{};
+    std::ranges::copy(input.sender.bytes(), sender.begin() + 12);
+    std::ranges::copy(sender, tuple.begin());
+    std::ranges::copy(input.nonce.bytes(), tuple.begin() + wordSize);
+    std::ranges::copy(*accountGas, tuple.begin() + 4 * wordSize);
+    std::ranges::copy(input.preVerificationGas.bytes(), tuple.begin() + 5 * wordSize);
+    std::ranges::copy(*fees, tuple.begin() + 6 * wordSize);
+
+    const auto appendDynamic = [&tuple](std::size_t slot, std::span<const std::uint8_t> bytes) {
+        const auto offset = abiSizeWord(tuple.size());
+        std::ranges::copy(offset, tuple.begin() + static_cast<std::ptrdiff_t>(slot * wordSize));
+        const auto length = abiSizeWord(bytes.size());
+        tuple.insert(tuple.end(), length.begin(), length.end());
+        tuple.insert(tuple.end(), bytes.begin(), bytes.end());
+        const auto padding = (wordSize - (bytes.size() % wordSize)) % wordSize;
+        tuple.insert(tuple.end(), padding, 0);
+    };
+    appendDynamic(2, input.initCode);
+    appendDynamic(3, input.callData);
+    appendDynamic(7, input.paymasterAndData);
+    appendDynamic(8, signature);
+    if (tuple.size() > rpc::codec::maximumMessageSize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    return tuple;
+}
+
+auto encodeHandleOpsCalldata(std::span<const std::uint8_t> operationTuple,
+    const core::Address& beneficiary, const std::array<std::uint8_t, 4>& selector,
+    std::span<const std::uint8_t> sentinelTuple) -> std::expected<std::vector<std::uint8_t>, Error>
+{
+    constexpr std::size_t wordSize = 32;
+    if (operationTuple.empty() || sentinelTuple.empty() ||
+        operationTuple.size() % wordSize != 0 || sentinelTuple.size() % wordSize != 0) {
+        return std::unexpected{Error::InvalidOperation};
+    }
+    const auto appendWord = [](std::vector<std::uint8_t>& output,
+        const std::array<std::uint8_t, wordSize>& word) {
+        output.insert(output.end(), word.begin(), word.end());
+    };
+    std::vector<std::uint8_t> array;
+    appendWord(array, abiSizeWord(2));
+    appendWord(array, abiSizeWord(2 * wordSize));
+    appendWord(array, abiSizeWord(2 * wordSize + operationTuple.size()));
+    array.insert(array.end(), operationTuple.begin(), operationTuple.end());
+    array.insert(array.end(), sentinelTuple.begin(), sentinelTuple.end());
+
+    std::vector<std::uint8_t> arguments(2 * wordSize);
+    const auto arrayOffset = abiSizeWord(2 * wordSize);
+    std::ranges::copy(arrayOffset, arguments.begin());
+    std::array<std::uint8_t, wordSize> beneficiaryWord{};
+    std::ranges::copy(beneficiary.bytes(), beneficiaryWord.begin() + 12);
+    std::ranges::copy(beneficiaryWord, arguments.begin() + wordSize);
+    arguments.insert(arguments.end(), array.begin(), array.end());
+
+    std::vector<std::uint8_t> calldata;
+    calldata.reserve(selector.size() + arguments.size());
+    calldata.insert(calldata.end(), selector.begin(), selector.end());
+    calldata.insert(calldata.end(), arguments.begin(), arguments.end());
+    if (calldata.size() > rpc::codec::maximumMessageSize) {
+        return std::unexpected{Error::SizeLimit};
+    }
+    return calldata;
+}
+
 auto optionalGas(const json::Node& root, std::string_view key)
     -> std::expected<std::optional<core::UInt256>, Error>
 {
@@ -584,8 +671,161 @@ auto lookupRequest(const Domain& domain, const core::Hash256& hash,
     if (!body) {
         return std::unexpected{body.error()};
     }
+    auto encodedOperation = encodePackedOperationTuple(input, signature);
+    if (!encodedOperation) {
+        return std::unexpected{encodedOperation.error()};
+    }
     return LookupPlan{{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"},
-        domain, hash, std::move(*body)};
+        domain, hash, std::move(*body), std::move(*encodedOperation)};
+}
+
+auto entryPointSimulationRequest(const LookupPlan& signedOperation,
+    const BlockObservation& block, const core::Address& simulationCaller,
+    const core::Address& beneficiary, const core::UInt256& gasLimit,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<SimulationPlan, PreparationFailure>
+{
+    if (!validVersion(signedOperation.domain.version) ||
+        signedOperation.domain.chainId == core::UInt256{} ||
+        signedOperation.domain.entryPoint == zeroAddress ||
+        signedOperation.userOpHash == zeroHash ||
+        signedOperation.request.method != "eth_getUserOperationByHash" ||
+        signedOperation.request.params != "[\"" + signedOperation.userOpHash.toHex() + "\"]" ||
+        signedOperation.encodedOperation.empty() ||
+        block.chainId != signedOperation.domain.chainId || block.hash == zeroHash ||
+        simulationCaller == zeroAddress || beneficiary == zeroAddress || gasLimit == core::UInt256{}) {
+        return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
+    }
+
+    constexpr std::string_view handleOpsSignature{
+        "handleOps((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address)"};
+    constexpr std::string_view failedOpSignature{"FailedOp(uint256,string)"};
+    const auto handleHash = keccak.digest(
+        std::as_bytes(std::span{handleOpsSignature.data(), handleOpsSignature.size()}));
+    const auto failedHash = keccak.digest(
+        std::as_bytes(std::span{failedOpSignature.data(), failedOpSignature.size()}));
+    if (!handleHash || !failedHash) {
+        return std::unexpected{PreparationFailure{!handleHash
+            ? crypto::Error{handleHash.error()} : crypto::Error{failedHash.error()}}};
+    }
+    std::array<std::uint8_t, 4> handleSelector{};
+    std::array<std::uint8_t, 4> failedSelector{};
+    const auto handleBytes = handleHash->bytes();
+    const auto failedBytes = failedHash->bytes();
+    std::ranges::copy(std::span<const std::uint8_t, 32>{handleBytes}.first<4>(),
+        handleSelector.begin());
+    std::ranges::copy(std::span<const std::uint8_t, 32>{failedBytes}.first<4>(),
+        failedSelector.begin());
+
+    const operation::PackedOperation sentinel{
+        zeroAddress, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+    const auto sentinelTuple = encodePackedOperationTuple(sentinel, {});
+    if (!sentinelTuple) {
+        return std::unexpected{PreparationFailure{sentinelTuple.error()}};
+    }
+    const auto calldata = encodeHandleOpsCalldata(signedOperation.encodedOperation,
+        beneficiary, handleSelector, *sentinelTuple);
+    if (!calldata) {
+        return std::unexpected{PreparationFailure{calldata.error()}};
+    }
+    const auto params = "[{\"from\":\"" + simulationCaller.toHex() +
+        "\",\"to\":\"" + signedOperation.domain.entryPoint.toHex() +
+        "\",\"gas\":\"" + gasLimit.toQuantity() +
+        "\",\"data\":\"" + hexBytes(*calldata) +
+        "\"},{\"blockHash\":\"" + block.hash.toHex() +
+        "\",\"requireCanonical\":true}]";
+    if (params.size() > rpc::codec::maximumMessageSize) {
+        return std::unexpected{PreparationFailure{Error::SizeLimit}};
+    }
+    return SimulationPlan{{"eth_call", params}, signedOperation.domain,
+        signedOperation.userOpHash, block, simulationCaller, beneficiary, gasLimit, failedSelector};
+}
+
+auto decodeEntryPointSimulation(const SimulationPlan& plan, const rpc::codec::Reply& reply)
+    -> std::expected<SimulationOutcome, Failure>
+{
+    if (!validVersion(plan.domain.version) || plan.domain.chainId == core::UInt256{} ||
+        plan.domain.entryPoint == zeroAddress || plan.userOpHash == zeroHash ||
+        plan.block.chainId != plan.domain.chainId || plan.block.hash == zeroHash ||
+        plan.request.method != "eth_call" || plan.simulationCaller == zeroAddress ||
+        plan.beneficiary == zeroAddress || plan.gasLimit == core::UInt256{}) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const auto* remote = std::get_if<rpc::codec::RemoteError>(&reply);
+    if (!remote || !remote->data) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto dataNode = json::parse(*remote->data);
+    if (!dataNode) {
+        return std::unexpected{Failure{dataNode.error()}};
+    }
+    std::string_view revertHex;
+    if (dataNode->kind == json::Kind::String) {
+        revertHex = dataNode->text;
+    } else if (dataNode->kind == json::Kind::Object) {
+        const auto* direct = json::field(*dataNode, "data");
+        const auto* original = json::field(*dataNode, "originalError");
+        if (direct && direct->kind == json::Kind::String) {
+            revertHex = direct->text;
+        } else if (original && original->kind == json::Kind::Object) {
+            const auto* nested = json::field(*original, "data");
+            if (!nested || nested->kind != json::Kind::String) {
+                return std::unexpected{Failure{Error::InvalidResult}};
+            }
+            revertHex = nested->text;
+        } else {
+            return std::unexpected{Failure{Error::InvalidResult}};
+        }
+    } else {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto revert = parseData(revertHex);
+    if (!revert) {
+        return std::unexpected{Failure{revert.error()}};
+    }
+    if (revert->size() < 4) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    if (!std::ranges::equal(std::span{*revert}.first<4>(), plan.failedOpSelector)) {
+        return SimulationOutcome::Reverted;
+    }
+    constexpr std::size_t selectorSize = 4;
+    constexpr std::size_t wordSize = 32;
+    constexpr std::size_t reasonOffsetWord = selectorSize + wordSize;
+    constexpr std::size_t reasonLengthWord = reasonOffsetWord + wordSize;
+    constexpr std::size_t reasonBytesOffset = reasonLengthWord + wordSize;
+    if (revert->size() < reasonBytesOffset ||
+        !std::ranges::equal(std::span{*revert}.subspan(reasonOffsetWord, wordSize),
+            abiSizeWord(wordSize * 2))) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    if (!std::ranges::all_of(std::span{*revert}.subspan(reasonLengthWord, wordSize).first<24>(),
+            [](std::uint8_t byte) { return byte == 0; })) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    std::uint64_t reasonLength{};
+    for (const auto byte : std::span{*revert}.subspan(reasonLengthWord + 24, 8)) {
+        reasonLength = (reasonLength << 8U) | byte;
+    }
+    if (reasonLength == 0 || reasonLength > 256) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto paddedLength = ((reasonLength + wordSize - 1) / wordSize) * wordSize;
+    if (revert->size() != reasonBytesOffset + paddedLength ||
+        !std::ranges::all_of(std::span{*revert}.subspan(reasonBytesOffset + reasonLength),
+            [](std::uint8_t byte) { return byte == 0; })) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    if (!std::ranges::all_of(std::span{*revert}.subspan(selectorSize, 31),
+            [](std::uint8_t byte) { return byte == 0; })) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto operationIndex = (*revert)[selectorSize + 31];
+    const std::string_view reason{
+        reinterpret_cast<const char*>(revert->data() + reasonBytesOffset),
+        static_cast<std::size_t>(reasonLength)};
+    return operationIndex == 1 && reason == "AA20 account not deployed"
+        ? SimulationOutcome::Succeeded : SimulationOutcome::Reverted;
 }
 
 auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)
@@ -929,6 +1169,27 @@ auto SimulationEvidence::record(const PreparedOperation& prepared, const BlockOb
     return SimulationEvidence{prepared, block};
 }
 
+auto SimulationEvidence::record(const PreparedOperation& prepared,
+    const SimulationPlan& plan, const rpc::codec::Reply& reply)
+    -> std::expected<SimulationEvidence, Failure>
+{
+    const auto domain = prepared.domain();
+    if (plan.domain.chainId != domain.chainId ||
+        plan.domain.entryPoint != domain.entryPoint ||
+        plan.domain.version != domain.version || plan.userOpHash != prepared.digest() ||
+        plan.block.chainId != domain.chainId || plan.block.hash == zeroHash) {
+        return std::unexpected{Failure{Error::IdentityMismatch}};
+    }
+    const auto outcome = decodeEntryPointSimulation(plan, reply);
+    if (!outcome) {
+        return std::unexpected{outcome.error()};
+    }
+    if (*outcome != SimulationOutcome::Succeeded) {
+        return std::unexpected{Failure{Error::SimulationUnsuccessful}};
+    }
+    return SimulationEvidence{prepared, plan.block};
+}
+
 auto SimulationEvidence::prepared() const noexcept -> PreparedOperation
 {
     return m_prepared;
@@ -1237,7 +1498,7 @@ auto SignedOperation::lookup() const -> LookupPlan
     const auto prepared = m_approved.prepared();
     const auto hash = prepared.digest();
     return {{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"},
-        prepared.domain(), hash, m_signedJson};
+        prepared.domain(), hash, m_signedJson, {}};
 }
 
 auto SignedOperation::receiptIdentity() const noexcept -> ReceiptIdentity

@@ -483,6 +483,112 @@ public:
     }
 };
 
+class SelectorHash final : public onchain::crypto::KeccakProvider {
+public:
+    auto digest(std::span<const std::byte> bytes) const
+        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    {
+        const std::string_view input{reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+        core::Hash256::Bytes output{};
+        if (input == "handleOps((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address)") {
+            constexpr std::array<std::uint8_t, 4> selector{0x76, 0x5e, 0x82, 0x7f};
+            std::ranges::copy(selector, output.begin());
+            return core::Hash256{output};
+        }
+        if (input == "FailedOp(uint256,string)") {
+            constexpr std::array<std::uint8_t, 4> selector{0x22, 0x02, 0x66, 0xb6};
+            std::ranges::copy(selector, output.begin());
+            return core::Hash256{output};
+        }
+        return hash(0x5a);
+    }
+};
+
+auto entryPointSimulation() -> int
+{
+    const SelectorHash provider;
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V09};
+    const auto input = sample();
+    constexpr std::array<std::uint8_t, 2> signature{0xab, 0xcd};
+    const auto prepared = bundler::PreparedOperation::capture(domain, input, {}, provider);
+    if (!prepared) {
+        return 90;
+    }
+    const auto lookup = bundler::lookupRequest(domain, prepared->digest(), input, signature);
+    if (!lookup || lookup->encodedOperation.empty()) {
+        return 91;
+    }
+    const bundler::BlockObservation block{domain.chainId, quantity("0x100"), hash(0x11)};
+    const auto plan = bundler::entryPointSimulationRequest(*lookup, block,
+        address(8), address(9), quantity("0x1c9c380"), provider);
+    if (!plan || plan->request.method != "eth_call" ||
+        plan->failedOpSelector != std::array<std::uint8_t, 4>{0x22, 0x02, 0x66, 0xb6} ||
+        plan->request.params.find("\"data\":\"0x765e827f") == std::string::npos ||
+        plan->request.params.find("\"to\":\"" + address(2).toHex()) == std::string::npos ||
+        plan->request.params.find("\"from\":\"" + address(8).toHex()) == std::string::npos ||
+        plan->request.params.find(block.hash.toHex()) == std::string::npos ||
+        plan->request.params.find("\"requireCanonical\":true") == std::string::npos) {
+        return 92;
+    }
+    const auto makeFailure = [&](std::uint8_t index, std::string_view reason) {
+        std::vector<std::uint8_t> bytes(plan->failedOpSelector.begin(),
+            plan->failedOpSelector.end());
+        const auto appendWord = [&bytes](std::uint64_t value) {
+            std::array<std::uint8_t, 32> word{};
+            word.back() = static_cast<std::uint8_t>(value);
+            bytes.insert(bytes.end(), word.begin(), word.end());
+        };
+        appendWord(index);
+        appendWord(64);
+        appendWord(reason.size());
+        for (const auto character : reason) {
+            bytes.push_back(static_cast<std::uint8_t>(character));
+        }
+        while ((bytes.size() - 4) % 32 != 0) {
+            bytes.push_back(0);
+        }
+        constexpr char digits[]{"0123456789abcdef"};
+        std::string hex{"0x"};
+        for (const auto byte : bytes) {
+            hex.push_back(digits[byte >> 4U]);
+            hex.push_back(digits[byte & 0x0fU]);
+        }
+        return std::string{"\""} + hex + "\"";
+    };
+    const codec::Reply sentinel{
+        codec::RemoteError{-32000, "execution reverted",
+            makeFailure(1, "AA20 account not deployed")}};
+    const auto outcome = bundler::decodeEntryPointSimulation(*plan, sentinel);
+    const auto evidence = bundler::SimulationEvidence::record(*prepared, *plan, sentinel);
+    if (!outcome || *outcome != bundler::SimulationOutcome::Succeeded || !evidence ||
+        !bundler::ApprovedOperation::approve(*prepared, *evidence, block,
+            bundler::ApprovalDecision::Approve)) {
+        return 93;
+    }
+    const codec::Reply firstOperationFailed{
+        codec::RemoteError{-32000, "execution reverted",
+            makeFailure(0, "AA20 account not deployed")}};
+    const codec::Reply wrongReason{
+        codec::RemoteError{-32000, "execution reverted",
+            makeFailure(1, "AA23 reverted")}};
+    if (bundler::decodeEntryPointSimulation(*plan, firstOperationFailed) !=
+            bundler::SimulationOutcome::Reverted ||
+        bundler::decodeEntryPointSimulation(*plan, wrongReason) !=
+            bundler::SimulationOutcome::Reverted ||
+        bundler::decodeEntryPointSimulation(*plan, {codec::Success{"\"0x\"" }}) ||
+        !fails(bundler::SimulationEvidence::record(*prepared, *plan, firstOperationFailed),
+            bundler::Error::SimulationUnsuccessful)) {
+        return 94;
+    }
+    auto mismatched = *plan;
+    mismatched.userOpHash = hash(0x77);
+    if (!fails(bundler::SimulationEvidence::record(*prepared, mismatched, sentinel),
+            bundler::Error::IdentityMismatch)) {
+        return 95;
+    }
+    return 0;
+}
+
 auto sponsorBudget() -> int
 {
     const TestHash provider;
@@ -962,6 +1068,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "lookup") {
         return lookup();
+    }
+    if (mode == "simulation") {
+        return entryPointSimulation();
     }
     if (mode == "authorization") {
         return authorization();

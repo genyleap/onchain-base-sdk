@@ -2226,3 +2226,23 @@ contains replayable signature bytes and requires a private directory. Root and i
 Installed package prefix refreshed; independent consumer rebuilt and passed.
 No new runtime dependency; JSON is deliberately not imported by the Journal module. E01 remains 0/1:
 actual deployment policy, reference execution and isolated lifecycle gates open.
+
+2026-12-15 — E01 block-pinned EntryPoint validation simulation.
+Added packed ABI encoding for the signed PackedUserOperation and a zero-sender
+sentinel, plus entryPointSimulationRequest (eth_call, explicit caller,
+beneficiary, gas limit and EIP-1898 blockHash/requireCanonical). It hashes the
+canonical handleOps and FailedOp signatures through the supplied Keccak provider.
+The response decoder accepts only FailedOp index 1 with exact reason
+AA20 account not deployed; index-0 failures, other reverts, malformed ABI data
+and normal eth_call success are not validation success. SimulationEvidence
+now has a correlated-reply overload binding userOpHash, domain and block to the
+PreparedOperation before approval. The test fixture verifies canonical
+selectors (Foundry cast), ABI request fields, expected sentinel, first-op
+failure, wrong reason, success response and mismatched hash. Root account.bundler
+8/8 PASS; installed consumer rebuilt and installed.account.bundler 8/8 PASS;
+git diff --check PASS. Clang 23.1.6 Linux Release. The sentinel fails during
+EntryPoint validation before the execution loop; this does not simulate target
+execution, enforce bundler trace/opcode rules or establish a state proof.
+E01 remains 0/1: deployed account artifact/policy qualification, target-call
+execution simulation and isolated full lifecycle remain open. No new dependency,
+hosted CI or network write.

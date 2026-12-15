@@ -48,8 +48,8 @@ enum class Error {
 };
 
 /** @brief Bounded JSON or typed projection failure. */
-using Failure = std::variant<Error, encoding::json::Error>;
-using CodeFailure = std::variant<Error, encoding::json::Error, crypto::Error>;
+using Failure = std::variant<Error, encoding::json::Error, crypto::Error>;
+using CodeFailure = Failure;
 
 /** @brief Passive read-only RPC plan; method points to a static literal. */
 struct ReadRequest final {
@@ -220,6 +220,8 @@ struct LookupPlan final {
     Domain domain;
     core::Hash256 userOpHash;
     std::string expectedOperationJson;
+    /** @brief ABI-encoded signed PackedUserOperation tuple, owned by this plan. */
+    std::vector<std::uint8_t> encodedOperation;
 };
 
 /**
@@ -288,7 +290,50 @@ struct BlockObservation final {
     [[nodiscard]] bool operator==(const BlockObservation&) const noexcept = default;
 };
 
+/** @brief Result of a block-pinned EntryPoint validation simulation. */
+enum class SimulationOutcome {
+    Unknown,
+    Succeeded,
+    Reverted
+};
+
 using PreparationFailure = std::variant<Error, operation::Error, crypto::Error>;
+
+/** @brief Exact EntryPoint handleOps eth_call and its expected validation sentinel. */
+struct SimulationPlan final {
+    ReadRequest request;
+    Domain domain;
+    core::Hash256 userOpHash;
+    BlockObservation block;
+    core::Address simulationCaller;
+    core::Address beneficiary;
+    core::UInt256 gasLimit;
+    std::array<std::uint8_t, 4> failedOpSelector;
+};
+
+/*!
+ * @brief Prepare validation-only handleOps simulation at one canonical block.
+ * @details Encodes the signed operation followed by a zero-sender sentinel.
+ *          EntryPoint validates all operations before executing any; the
+ *          sentinel must fail with FailedOp(1, "AA20 account not deployed").
+ * @note This is an eth_call request, not a transaction. Caller must correlate
+ *       the RPC response and preserve the same block. It does not enforce
+ *       bundler trace/opcode/storage reputation rules.
+ */
+[[nodiscard]] auto entryPointSimulationRequest(const LookupPlan& signedOperation,
+    const BlockObservation& block, const core::Address& simulationCaller,
+    const core::Address& beneficiary, const core::UInt256& gasLimit,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<SimulationPlan, PreparationFailure>;
+
+/**
+ * @brief Accept only the expected second-operation AA20 sentinel as validation success.
+ * @note A normal result, a first-operation failure, another revert, or malformed
+ *       revert data never produces Succeeded. The RPC response must already be
+ *       correlated with the request ID by rpc::codec.
+ */
+[[nodiscard]] auto decodeEntryPointSimulation(const SimulationPlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<SimulationOutcome, Failure>;
 
 /**
  * @brief Immutable full unsigned wire snapshot and version-bound digest.
@@ -387,12 +432,6 @@ struct SponsorExposure final {
     const rpc::codec::Success& result, std::string_view expectedContext,
     const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>;
 
-enum class SimulationOutcome {
-    Unknown,
-    Succeeded,
-    Reverted
-};
-
 enum class ApprovalDecision {
     Undecided,
     Approve,
@@ -405,6 +444,11 @@ public:
     [[nodiscard]] static auto record(const PreparedOperation& prepared,
         const BlockObservation& block, SimulationOutcome outcome) noexcept
         -> std::expected<SimulationEvidence, Error>;
+
+    /** @brief Create evidence only from a correlated, decoded EntryPoint simulation. */
+    [[nodiscard]] static auto record(const PreparedOperation& prepared,
+        const SimulationPlan& plan, const rpc::codec::Reply& reply)
+        -> std::expected<SimulationEvidence, Failure>;
 
     [[nodiscard]] auto prepared() const noexcept -> PreparedOperation;
     [[nodiscard]] auto block() const noexcept -> BlockObservation;

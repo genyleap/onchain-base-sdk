@@ -540,7 +540,19 @@ digest with a caller-trusted deployment artifact. `DirectOwnerVerifier` rejects
 observations without that code identity and implements the restricted
 raw-digest v0.8/v0.9 ECDSA owner profile. This is endpoint-authenticated RPC
 evidence, not a state proof; caller still authenticates the endpoint, artifact
-and account policy. See ADR-0201.
+and account policy.
+
+`entryPointSimulationRequest` builds a block-hash-pinned `eth_call` to
+`EntryPoint.handleOps` containing the exact signed PackedUserOperation and a
+zero-sender sentinel. `decodeEntryPointSimulation` accepts only the expected
+`FailedOp(1, "AA20 account not deployed")`; failures at index zero or other
+reverts are not validation success. The `SimulationEvidence::record` overload
+binds that correlated RPC result to the prepared operation hash, domain and
+block before `ApprovedOperation::approve`. The caller supplies the signed
+simulation snapshot and authenticates/correlates the RPC response. The sentinel
+fails during the EntryPoint verification loop, before the execution loop; this
+does not execute the target call or establish bundler trace/opcode compliance,
+state-proof validity, canonical finality or production admission. See ADR-0201.
 
 
 ### Base standard bridge primitives (E03)
