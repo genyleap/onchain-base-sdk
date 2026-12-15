@@ -2783,3 +2783,35 @@ additional SDK deriveEffects run. Lexical architecture and diff checks
 PASS. No fresh full SDK build, sanitizer, formatter, pinned knowledge
 contract or complete policy audit. No hosted CI or public writes.
 E05 remains open.
+
+## 2026-12-15 — E05 independent finite authority obligations and local fees
+
+Candidate base 67924db. V2 test-only installed C++26 adapter and
+separate opt-in reference runner. Existing build reused; no production
+API, topology or dependency change. Pinned observed runtime identities
+match finalized block 0x4352ca5, hash
+0x0262843d750a6b3dc1c85f81c5edb26ae8de9eac19838916c7e6c64a61b4cd43.
+
+- Build: `cmake --build build/p11-full-consumer-ordinary --target onchain_defi_reference_probe --parallel 1` PASS 4/4, session c83c5749-f6a3-4989-a785-e981bfb21fc0. Initial runner failed at ERC20 creation preflight because the 262144 gas limit was insufficient; no authority operation executed. Corrected fixture-only deployment gas limit to 1048576; operation limit unchanged.
+- Run: `python3 tests/consumer/authority_reference_lifecycle.py --isolated build/p11-full-consumer-ordinary/onchain_defi_reference_probe` PASS 6/6, session 9096fcf9-26d0-460a-8180-426254d0ed72 exit 0, elapsed 25.198s.
+
+| Operation | Gas used | Local execution fee (wei) | Wire fee budget (wei) |
+|---|---:|---:|---:|
+| ERC20 finite approval | 46306 | 87028633629054 | 492679871594496 |
+| ERC20 revocation | 24394 | 43173375602930 | 463951847751680 |
+| Permit2 finite approval | 47566 | 79614204198760 | 438766891171840 |
+| Permit2 sequential nonce | 30516 | 48514628868636 | 416759040180224 |
+| Permit2 revocation | 30396 | 46087429332144 | 397471478972416 |
+| Permit2 unordered nonce | 45577 | 66170281789612 | 380589822705664 |
+
+Exact before/after state compared to independent fixture expectations;
+revocation expiration correlated with mined timestamp. Other reviewed
+authority states and both synthetic account token balances unchanged;
+no Transfer events. SDK ObligationReview matches fee composition and
+rejects changed block, rejected decision and duplicate obligations.
+Retrospective isolated evidence, not prospective approval. No delegated
+or signed transfer, independent trace, full deployment provenance,
+NFT operator transition, Base L1/operator fee, public mutation or user
+funds. Lexical architecture and diff checks PASS. No new sanitizer,
+formatter, full SDK regression, pinned knowledge-contract run or full
+policy audit. E05 remains open.

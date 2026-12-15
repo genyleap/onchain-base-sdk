@@ -343,6 +343,98 @@ auto positionReview(int argc, char** argv) -> int
     return 0;
 }
 
+// Retrospective finite authority changes in the isolated fixture.
+auto authorityReview(int argc, char** argv) -> int
+{
+    if (argc != 28) {
+        return 2;
+    }
+    const auto destination = target(argv[2], true);
+    const auto owner = address(argv[3]);
+    const auto token = address(argv[4]);
+    const auto spender = address(argv[5]);
+    const auto block = core::Hash256::fromHex(argv[6]);
+    const auto height = integer64(argv[7]);
+    const auto stamp = integer64(argv[8]);
+    const auto nonce = integer64(argv[9]);
+    const auto gasLimit = integer64(argv[10]);
+    const auto gasUsed = integer64(argv[13]);
+    const auto wire = bytes(argv[17]);
+    if (!block || !height || !stamp || !nonce || !gasLimit || !gasUsed || !wire ||
+        *stamp > std::numeric_limits<std::uint64_t>::max() - 60) {
+        return 2;
+    }
+    const std::string_view kind{argv[18]};
+    const auto transition = [&](int index) -> std::optional<review::Obligation> {
+        if (kind == "erc20") {
+            return review::AllowanceTransition{token, owner, spender,
+                number(argv[19]), number(argv[index])};
+        }
+        if (kind == "bitmap") {
+            return review::PermitNonceBitmapTransition{destination.address, owner,
+                number("1"), number(argv[19]), number(argv[index])};
+        }
+        if (kind != "permit") {
+            return std::nullopt;
+        }
+        const auto oldExpiration = integer64(argv[20]);
+        const auto oldNonce = integer64(argv[21]);
+        const auto expiration = integer64(argv[index + 1]);
+        const auto sequence = integer64(argv[index + 2]);
+        if (!oldExpiration || !oldNonce || !expiration || !sequence) {
+            return std::nullopt;
+        }
+        return review::PermitAllowanceTransition{destination.address, owner, token, spender,
+            {number(argv[19]), *oldExpiration, *oldNonce},
+            {number(argv[index]), *expiration, *sequence}};
+    };
+    const auto expected = transition(22);
+    const auto actual = transition(25);
+    if (!expected || !actual) {
+        return 2;
+    }
+    const review::Terms terms{{destination, *wire}, owner, {}, *nonce, *gasLimit,
+        number(argv[11]), number(argv[12]), {}, {}, number(argv[16]), *stamp + 60,
+        {{token, owner, {}, {}}}};
+    namespace transaction = onchain::evm::transaction;
+    const auto preimage = transaction::prepare(destination.chainId, {destination.chainId,
+        *nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas, *gasLimit,
+        destination.address, {}, *wire});
+    if (!preimage) {
+        return 3;
+    }
+    const review::Observation observed{destination.chainId, *block, *height, *stamp,
+        owner, *nonce, *preimage, review::SimulationOutcome::Succeeded, *gasUsed,
+        number(argv[14]), {}, {}, number(argv[15]), {{token, owner, {}, {}}}};
+    const std::array intent{*expected};
+    const std::array transitions{*actual};
+    const review::ObligationEvidence evidence{destination.chainId, *block, *height,
+        owner, *preimage, transitions};
+    const auto captured = review::ObligationReview::capture(terms, observed, intent,
+        evidence, *stamp);
+    if (!captured) {
+        return 4;
+    }
+    const auto approved = captured->approve(observed, evidence, *stamp, review::Decision::Approve);
+    auto changed = evidence;
+    changed.blockNumber ^= 1;
+    if (!approved || approved->preimage != *preimage || approved->requiredSender != owner ||
+        captured->approve(observed, evidence, *stamp, review::Decision::Reject) ||
+        captured->approve(observed, changed, *stamp, review::Decision::Approve)) {
+        return 5;
+    }
+    changed = evidence;
+    const std::array duplicate{*actual, *actual};
+    changed.transitions = duplicate;
+    if (captured->approve(observed, changed, *stamp, review::Decision::Approve) ||
+        review::ObligationReview::capture(terms, observed, duplicate, changed, *stamp)) {
+        return 6;
+    }
+    std::println("{} {}", approved->economics.estimatedFees.totalFee.toDecimal(),
+        approved->economics.budgetedDebitWei.toDecimal());
+    return 0;
+}
+
 auto hookReview(int argc, char** argv, std::string_view mode) -> int
 {
     if (argc != 18) {
@@ -573,6 +665,9 @@ auto run(int argc, char** argv) -> int
     }
     if (mode == "position-review") {
         return positionReview(argc, argv);
+    }
+    if (mode == "authority-review") {
+        return authorityReview(argc, argv);
     }
     const auto weth = address("0x4200000000000000000000000000000000000006");
     const auto usdc = address("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913");

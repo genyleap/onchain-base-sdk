@@ -71,6 +71,23 @@ through the SDK's deriveEffects (V2 100 debit / 98 credit; V3 and V4
 deployment runtime hashes and Aave provider/proxy/oracle identities
 are recorded in VERIFICATION.md.
 
+### Finite ERC20 and Permit2 authority obligations
+
+The separate opt-in authority reference runner uses a fresh synthetic
+ERC20 and pinned observed Permit2 runtime in the network-disabled EVM.
+Six operations (finite ERC20 approval and revocation, finite Permit2
+approval, sequential nonce invalidation, revocation and unordered nonce
+invalidation) independently reconcile exact persistent states against
+SDK ObligationReview. The two synthetic account balances are unchanged,
+no Transfer event occurs, and the other reviewed authority states remain
+unchanged for each operation. Exact type-2 transaction fields, parent
+block/receipt identity, effective execution gas price, native fee debit
+and local fee budget are checked. Rejected decision, changed block and
+duplicate obligations fail review. Final run 9096fcf9-26d0-460a-8180-426254d0ed72
+exit 0, six of six. No signed or delegated transfer, public mutation,
+operator approval qualification, full trace or Base L1/operator fee
+claim. See VERIFICATION.md.
+
 ### Aave reference lending lifecycle
 
 The separately published @aave/core-v3 1.19.3 archive (registry gitHead

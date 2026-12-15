@@ -1717,3 +1717,18 @@ No production changes, new runtime dependency or hosted CI.
 Next: independent finite ERC20/Permit2 allowance and nonce bitmap
 obligation reconciliation; shared funding-domain and other provenance
 and security gates remain open. Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 independent finite authority obligations
+
+Execution Level: HIGH. Base 67924db. Installed C++26 adapter and
+separate opt-in reference runner verify six ERC20/Permit2 approval,
+revocation and nonce operations. Initial build PASS; first runner failed
+at token fixture creation due to insufficient deployment gas limit.
+Corrected fixture-only deployment limit; final runner session
+9096fcf9-26d0-460a-8180-426254d0ed72 exit 0, 6/6. No token movement;
+exact authority transition, local type-2 fees and negative review
+checks PASS. No production change, new SDK dependency or hosted CI.
+Next: reconcile remaining independent trust gates, including funding
+domain, deployment provenance, NFT operator obligation and full economic
+trace/fees. Delegated transfer and current deployed Aave mutation remain
+unqualified. Baseline 12/12, extensions 0/5 accepted.
