@@ -2211,3 +2211,18 @@ PASS; git diff --check PASS. Server session c3025239-aa27-43c5-903a-18701abb31b4
 exit 0 (34.243s), Clang 23.1.6 Linux Release. No new dependencies or hosted CI.
 E01 remains 0/1: independently authenticated deployed artifact/policy,
 reference simulation/execution and isolated lifecycle remain open.
+
+2026-12-15 — E01 durable full signed user-operation snapshot recovery.
+Added SignedUserOperationRecord as an explicit opt-in FileJournal format.
+The journal stores exact caller-validated signed wire JSON as opaque bounded
+bytes (128 KiB maximum), full-width chain/EntryPoint/sender/nonce, local
+userOpHash and optional paymaster, with versioned Keccak integrity checksum.
+Identity-only and signed records share the same exclusive reservation key;
+neither can overwrite or bypass the other. load recovers identity from either
+format; loadSigned recovers exact signed JSON. The caller must validate the
+snapshot before reserve and revalidate hash/domain after restart; the journal
+does not parse or recompute userOpHash, and never resubmits. The signed payload
+contains replayable signature bytes and requires a private directory. Root and installed native Journal CTest 1/1 each PASS, Clang 23.1.6 Release.
+Installed package prefix refreshed; independent consumer rebuilt and passed.
+No new runtime dependency; JSON is deliberately not imported by the Journal module. E01 remains 0/1:
+actual deployment policy, reference execution and isolated lifecycle gates open.

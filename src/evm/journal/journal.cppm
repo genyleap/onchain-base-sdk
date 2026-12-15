@@ -4,6 +4,7 @@ module;
 #include <expected>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 
 export module onchain.evm.transaction.journal;
@@ -15,9 +16,10 @@ import onchain.evm.transaction.signing;
 export namespace onchain::evm::transaction::journal {
 
 /**
- * @brief Full-width identity for passive user-operation recovery.
+ * @brief Full-width identity key for passive user-operation recovery.
  * @note EntryPoint nonces are uint256, unlike ordinary transaction nonces.
- * The journal never stores a signature or an executable operation.
+ * Identity-only reservations contain no signature; the explicit signed-snapshot
+ * overload is separate and stores replayable bytes in the same reservation slot.
  */
 struct UserOperationKey final {
     /** @brief Independently selected chain. */
@@ -45,12 +47,29 @@ struct UserOperationRecord final {
 };
 
 /**
+ * @brief Exact signed wire snapshot for read-only recovery after a restart.
+ * @note Contains a replayable account signature; store only in the private
+ *       journal directory. Caller supplies the exact locally validated lookup
+ *       snapshot and correlates it with identity. The journal treats JSON as
+ *       opaque bounded bytes, checks its checksum and never resubmits it.
+ */
+struct SignedUserOperationRecord final {
+    /** @brief Identity reservation and locally established digest. */
+    UserOperationRecord identity;
+    /** @brief Exact signed operation JSON returned by the local lookup plan. */
+    std::string signedOperationJson;
+
+    [[nodiscard]] bool operator==(const SignedUserOperationRecord&) const noexcept = default;
+};
+
+/**
  * @brief Native local-filesystem attempt journal; no implicit directory creation.
  * @note Caller supplies a trusted, durably created private directory (platform-specific access policy),
  * a local filesystem honoring exclusive creation and durable synchronization, and a trusted
  * Keccak provider that outlives this object. Directory ancestors and storage
- * authenticity are caller responsibilities. Never remove reservation files
- * automatically; incomplete records block future attempts too.
+ * authenticity are caller responsibilities. SignedUserOperationRecord stores
+ * replayable signatures in the same exclusive reservation namespace. Never
+ * remove reservation files automatically; incomplete records block future attempts too.
  */
 class FileJournal final : public signing::AttemptJournal {
 public:
@@ -93,11 +112,29 @@ public:
      * @brief Recover a reserved user operation identity after a restart.
      * @param key Independently known full nonce and account domain.
      * @return Identity, absence, or a storage/integrity failure.
-     * @note A missing record is not proof of non-delivery. A corrupt record
-     * blocks reuse. No signed payload, automatic retry or network access.
+     * @note Returns identity from either identity-only or signed-snapshot records.
+     * A missing record is not proof of non-delivery. A corrupt record blocks reuse.
      */
     [[nodiscard]] auto load(const UserOperationKey& key) const
         -> std::expected<std::optional<UserOperationRecord>, signing::JournalError>;
+
+    /**
+     * @brief Durably reserve the complete signed operation for restart recovery.
+     * @note Signature bytes are replayable. Uses the same exclusive key as an
+     *       identity-only reservation; either form blocks the other. Requires
+     *       private directory guarantees. Never dispatches or retries.
+     */
+    [[nodiscard]] auto reserve(const SignedUserOperationRecord& record)
+        -> std::expected<void, signing::JournalError>;
+
+    /**
+     * @brief Recover the exact signed JSON snapshot after restart.
+     * @note Returns absence for an identity-only reservation. Integrity and key
+     *       identity are checked; caller still revalidates the operation hash/domain
+     *       and performs read-only reconciliation.
+     */
+    [[nodiscard]] auto loadSigned(const UserOperationKey& key) const
+        -> std::expected<std::optional<SignedUserOperationRecord>, signing::JournalError>;
 
 private:
     struct State;

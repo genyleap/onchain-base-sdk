@@ -240,6 +240,66 @@ int verifyPortableFormat(
             return 44;
         }
     }
+    using onchain::evm::transaction::journal::SignedUserOperationRecord;
+    const auto signedNonce = nonce.checkedAdd(UInt256::fromQuantity("0x1").value()).value();
+    const UserOperationKey signedKey{chain, entry, sender, signedNonce};
+    const UserOperationRecord signedIdentity{signedKey, digestValue, sponsor};
+    const auto signedJson = R"({"sender":")" + sender.toHex() +
+        R"(","nonce":")" + signedNonce.toQuantity() +
+        R"(","paymaster":")" + sponsor.toHex() +
+        R"(","signature":"0x010203"})";
+    const SignedUserOperationRecord signedOperation{signedIdentity, signedJson};
+    const auto signedMissing = journal.loadSigned(signedKey);
+    const auto identityOnlySnapshot = journal.loadSigned(key);
+    if (!signedMissing || *signedMissing || !identityOnlySnapshot ||
+        *identityOnlySnapshot || !journal.reserve(signedOperation)) {
+        return 48;
+    }
+    const auto signedRecovered = (*reopened)->loadSigned(signedKey);
+    const auto signedIdentityRecovered = (*reopened)->load(signedKey);
+    if (!signedRecovered || !*signedRecovered || **signedRecovered != signedOperation ||
+        !signedIdentityRecovered || !*signedIdentityRecovered ||
+        **signedIdentityRecovered != signedIdentity) {
+        return 49;
+    }
+    auto invalidSnapshot = signedOperation;
+    invalidSnapshot.signedOperationJson.clear();
+    const auto invalidSigned = journal.reserve(invalidSnapshot);
+    if (invalidSigned || invalidSigned.error() != JournalError::InvalidRecord) {
+        return 50;
+    }
+    auto alteredSigned = signedOperation;
+    const auto signatureOffset = alteredSigned.signedOperationJson.find("010203");
+    if (signatureOffset == std::string::npos) {
+        return 51;
+    }
+    alteredSigned.signedOperationJson[signatureOffset + 1] = '4';
+    const auto duplicateSigned = journal.reserve(alteredSigned);
+    const auto duplicateIdentity = journal.reserve(signedIdentity);
+    if (duplicateSigned || duplicateSigned.error() != JournalError::AlreadyReserved ||
+        duplicateIdentity || duplicateIdentity.error() != JournalError::AlreadyReserved) {
+        return 51;
+    }
+    const auto signedPath = directory /
+        ("uo1-0000000000000000000000000000000000000000000000000000000000014a34-"
+         "3333333333333333333333333333333333333333-"
+         "1111111111111111111111111111111111111111-"
+         "0000000000000000000000000000000000000000000000010000000000000008");
+    {
+        std::fstream output{signedPath, std::ios::binary | std::ios::in | std::ios::out};
+        output.seekp(-1, std::ios::end);
+        output.put(static_cast<char>(0x00));
+        output.close();
+        if (!output) {
+            return 52;
+        }
+    }
+    const auto corruptedSigned = (*reopened)->loadSigned(signedKey);
+    const auto reservedSigned = journal.reserve(signedOperation);
+    if (corruptedSigned || corruptedSigned.error() != JournalError::InvalidRecord ||
+        reservedSigned || reservedSigned.error() != JournalError::AlreadyReserved) {
+        return 53;
+    }
     // Independent fixed-width path, including the high nonce word.
     const auto operationPath = directory /
         ("uo1-0000000000000000000000000000000000000000000000000000000000014a34-"
