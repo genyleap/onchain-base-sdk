@@ -2911,3 +2911,34 @@ proof. No compiler installation, SDK dependency, production change,
 public write or hosted CI. Lexical architecture and diff checks PASS.
 No fresh full SDK build, formatter, sanitizer or pinned knowledge
 contract run. E05 remains open.
+
+## 2026-12-15 — E05 Aave pinned deployment provenance
+
+Candidate base c4899c8. Reused previously recorded Aave Base addresses
+and Keccak runtime identities, with explicit --aave-read-only mode.
+Pinned implementation 0xf248dd0adb01e78043e8a423b8504c8129f11918.
+Finalized block 0x4354a3c, hash
+0x80409ae406f67e1693fd0bc848d6424169a1dc0fac604e1faf4692c14b012dc3.
+
+| Contract | Compiler | Provider status | Result |
+|---|---|---|---|
+| Pool proxy | 0.8.19+commit.7dd6d404 | exact_match | IMMUTABLE_RECONCILED |
+| PoolAddressesProvider | 0.8.19+commit.7dd6d404 | exact_match | BYTE_EXACT |
+| AaveOracle | 0.8.19+commit.7dd6d404 | exact_match | IMMUTABLE_RECONCILED |
+| L2PoolInstance | 0.8.27+commit.40a35a09 | match | IMMUTABLE_RECONCILED |
+
+- `python3 tests/consumer/deployment_provenance.py --self-test` PASS
+  23/23 (16 comparator and 7 linkage cases).
+- `python3 tests/consumer/deployment_provenance.py --aave-read-only`
+  PASS 4/4 runtime records and 5/5 identity links. EIP-1967 slot and
+  reciprocal provider/pool/oracle getters correlated at the same anchor.
+- `python3 tests/consumer/deployment_provenance.py --read-only` PASS
+  5/5 V4/Permit2 regression at the same observed anchor. Combined live
+  session 69543f25-a706-4c1b-adfa-e760c0c930dd exit 0, 4.133s.
+
+All nine pinned code hashes and reconstructed runtime byte sequences
+match. No automatic repinning, public writes, local source compilation,
+constructor attestation or independent consensus proof. No production
+code, new SDK dependencies or hosted CI. Lexical architecture and diff
+checks PASS. No fresh full SDK build, formatter, sanitizer or pinned
+knowledge contract run. E05 remains open.

@@ -268,6 +268,25 @@ authentication, independent compiler reproducibility or consensus/state
 proof. Synthetic comparator tests PASS 16/16.
 See VERIFICATION.md for the anchored result.
 
+### Aave V3 deployment provenance cross-check
+
+The opt-in --aave-read-only mode pins the previously recorded Base
+Pool proxy, PoolAddressesProvider, AaveOracle and L2PoolInstance
+implementation addresses and runtime hashes. At a single canonical
+finalized block it verifies the implementation slot and four reciprocal
+provider/pool/oracle getter identities. All five identity checks PASS.
+All four compilation/runtime records reconcile against Sourcify and
+the pinned RPC runtime bytes: Provider BYTE_EXACT; proxy, oracle and
+implementation IMMUTABLE_RECONCILED. The first three records report
+exact_match, while L2PoolInstance reports match. Combined with the
+existing five V4/Permit2 records, nine of nine reconcile, session
+69543f25-a706-4c1b-adfa-e760c0c930dd exit 0. Synthetic comparator and
+linkage checks PASS 23/23; changed address and noncanonical address
+word rejected. The fixed implementation is not automatically repinned.
+This is read-only, provider-attested identity evidence, not a local
+recompilation, deployment transaction or state proof, nor qualification
+of the deployed pool mutation lifecycle.
+
 Not established: independent consensus/state proof or second provider,
 source-to-runtime-bytecode reproducibility, deployed hook behavior,
 shared funding-domain qualification,

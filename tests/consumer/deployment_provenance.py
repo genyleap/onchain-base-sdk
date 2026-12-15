@@ -10,7 +10,9 @@ import sys
 import urllib.parse
 import urllib.request
 
-from defi_reference_probe import CHAIN, public, raw, require, keccak256
+from defi_reference_probe import (
+    AAVE, AAVE_PROVIDER, AAVE_ORACLE, CHAIN, addr, data, public, raw, require, keccak256,
+)
 from v4_native_reference_lifecycle import RUNTIMES
 
 API = "https://sourcify.dev/server/v2/contract"
@@ -104,14 +106,48 @@ def compare(record, observed):
     return "IMMUTABLE_RANGE_RECONCILED" if renamed else "IMMUTABLE_RECONCILED"
 
 
-def main():
+# Previously recorded identities, not automatically trusted new deployments.
+AAVE_IMPLEMENTATION = "0xf248dd0adb01e78043e8a423b8504c8129f11918"
+AAVE_RUNTIMES = {
+    AAVE: "ffcb26fbebbe09d9b0d8baef76a1fa218989be6c279b7acf9865d8fb6e0718ce",
+    AAVE_PROVIDER: "efb34c67e8737046b820be55b2ee18d57d78eca48058175a3dde822d69b4fa69",
+    AAVE_ORACLE: "abc7de2bbd6b21a5eead4ca887393fa1b311a46e89ed48d0ed4e3f12246b622b",
+    AAVE_IMPLEMENTATION: "a4d2855cd851dc69a5bef2dfc99504ab6b101f29c5353a4b043eece444780771",
+}
+
+
+def check_address_word(result, expected, label):
+    require(raw(result) == addr(expected), f"{label} identity mismatch")
+
+
+def aave_links(anchor, read=public):
+    # Fixed getter identities and storage observations at the same block.
+    # Any upgrade requires new review rather than automatic repinning.
+    slot = hex(int.from_bytes(keccak256(b"eip1967.proxy.implementation"), "big") - 1)
+    check_address_word(read("eth_getStorageAt", [AAVE, slot, anchor]),
+                       AAVE_IMPLEMENTATION, "Pool implementation")
+    for target, signature, expected in (
+        (AAVE_PROVIDER, "getPool()", AAVE),
+        (AAVE_PROVIDER, "getPriceOracle()", AAVE_ORACLE),
+        (AAVE, "ADDRESSES_PROVIDER()", AAVE_PROVIDER),
+        (AAVE_ORACLE, "ADDRESSES_PROVIDER()", AAVE_PROVIDER),
+    ):
+        check_address_word(read("eth_call", [{"to": target, "data": data(signature)}, anchor]),
+                           expected, signature)
+    print("Pinned Aave identity links PASS 5/5", flush=True)
+
+
+def main(aave=False):
     require(public("eth_chainId", []) == hex(CHAIN), "Wrong chain")
     block = public("eth_getBlockByNumber", ["finalized", False])
     anchor = {"blockHash": block["hash"], "requireCanonical": True}
     require(len(raw(block["hash"])) == 32, "Invalid block hash")
     print("Finalized anchor", block["number"], block["hash"], flush=True)
+    runtimes = AAVE_RUNTIMES if aave else RUNTIMES
+    if aave:
+        aave_links(anchor)
     successes = 0
-    for address, digest in RUNTIMES.items():
+    for address, digest in runtimes.items():
         try:
             observed = raw(public("eth_getCode", [address, anchor]))
             require(observed and keccak256(observed).hex() == digest, "Pinned runtime mismatch")
@@ -125,8 +161,8 @@ def main():
             print(address, "UNQUALIFIED", str(error), flush=True)
     require(public("eth_getBlockByNumber", [block["number"], False])["hash"] ==
             block["hash"], "Anchor changed")
-    print(f"Provider compilation/runtime comparison {successes}/{len(RUNTIMES)}", flush=True)
-    return 0 if successes == len(RUNTIMES) else 1
+    print(f"Provider compilation/runtime comparison {successes}/{len(runtimes)}", flush=True)
+    return 0 if successes == len(runtimes) else 1
 
 
 def self_test():
@@ -195,9 +231,50 @@ def self_test():
     print("Provenance comparator synthetic cases PASS 16/16")
 
 
+def aave_self_test():
+    # Read-only mock with fixed response sequence and exact anchor checks.
+    anchor = {"blockHash": "0x" + "01" * 32, "requireCanonical": True}
+    expected = [AAVE_IMPLEMENTATION, AAVE, AAVE_ORACLE, AAVE_PROVIDER, AAVE_PROVIDER]
+
+    def run(changed=None, malformed=False):
+        index = 0
+
+        def read(method, params):
+            nonlocal index
+            require(index < len(expected) and params[-1] == anchor, "Wrong read anchor")
+            require(method == ("eth_getStorageAt" if index == 0 else "eth_call"),
+                    "Wrong read method")
+            result = addr(expected[index])
+            if index == changed:
+                result = (b"\\x01" + result[1:]) if malformed else bytes(32)
+            index += 1
+            return "0x" + result.hex()
+
+        aave_links(anchor, read)
+        require(index == len(expected), "Incomplete linkage reads")
+
+    run()
+    for index in range(len(expected)):
+        try:
+            run(index)
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError("Unexpected acceptance: changed linked address")
+    try:
+        run(0, malformed=True)
+    except RuntimeError:
+        pass
+    else:
+        raise RuntimeError("Unexpected acceptance: noncanonical address word")
+    print("Aave linkage synthetic cases PASS 7/7")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         self_test()
+        aave_self_test()
     else:
-        require(sys.argv[1:] == ["--read-only"], "Explicit --read-only or --self-test required")
-        raise SystemExit(main())
+        require(sys.argv[1:] in (["--read-only"], ["--aave-read-only"]),
+                "Explicit --read-only, --aave-read-only or --self-test required")
+        raise SystemExit(main(aave=sys.argv[1] == "--aave-read-only"))

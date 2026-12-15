@@ -1779,3 +1779,17 @@ recompilation performed. No production change, dependency or hosted CI.
 Next: remaining source provenance, constructor/deployment trust,
 current deployed Aave and hook qualification, full trace/fee/security
 and platform gates. Baseline 12/12, extensions 0/5 accepted.
+
+## 2026-12-15 — E05 Aave deployment provenance cross-check
+
+Execution Level: HIGH. Base c4899c8. Added opt-in fixed Aave read-only
+scope to existing provenance comparator. Four previously recorded
+runtime identities reconcile, including L2PoolInstance; five same-block
+proxy/provider/oracle identity links PASS. Synthetic comparator and
+linkage tests PASS 23/23; V4/Permit2 regression PASS 5/5. Combined live
+session 69543f25-a706-4c1b-adfa-e760c0c930dd exit 0. No automatic
+repinning, production code, dependency, public mutation or hosted CI.
+Remaining: local source reproduction with exact historical compilers,
+independent consensus and constructor evidence, deployed Aave execution
+qualification, funding domain and full trace/fee/security/platform gates.
+Baseline 12/12, extensions 0/5 accepted.
