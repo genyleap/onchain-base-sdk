@@ -2556,3 +2556,36 @@ The full isolated signed aggregation lifecycle remains blocked.
 Stop collecting supplementary evidence as a substitute for that exit
 criterion; do not reopen verified behavior, relax tool restrictions,
 or mark E01 accepted without its remaining evidence.
+
+E02 separable local transport integration follow-on (base 4982b30):
+the working tree adds a native RPC/HTTPS sponsorship fixture to the
+existing tests/rpc_https_tests.cpp and its root/installed CMake targets.
+It composes the existing Bundler, RpcClient and caller-polled HTTPS
+adapter with explicitly trusted disposable localhost certificates.
+For each v0.7/v0.8/v0.9 profile it checks exact outgoing encoded request,
+stub/final response application and retained gas fields, wrong JSON-RPC
+ID rejection and wrong paymaster rejection. The twelve exchanges are
+separate loopback fixtures, not a same-origin external service session.
+No production source/API, dependency, signing or transaction mutation.
+
+Verification level V3 (test integration/CMake changes). The prior
+server capacity blocker cleared; session 5fb546fa-1dc9-48d8-ad1a-bc5437f9e23e
+exited 0. Clang 23.1.6 Release, explicit Boost /usr and OpenSSL 3.5.9:
+configure PASS; affected build 33/33 PASS; root rpc.https.* CTest
+6/6 PASS (sponsorship 1.21 s); install PASS; fresh installed consumer
+configure PASS, build 34/34 PASS, installed.rpc.https.* CTest 6/6 PASS
+(sponsorship 1.06 s). No new production code or provider dependency.
+No sanitizer or full release gate rerun for this test integration change.
+Executed gate:
+
+cmake -S . -B build/e01-rpc-release -DONCHAIN_ENABLE_EXPERIMENTAL_HTTPS=ON -DONCHAIN_HTTPS_BOOST_PREFIX=/usr -DONCHAIN_HTTPS_OPENSSL_PREFIX=/opt/openssl-3.5.9
+cmake --build build/e01-rpc-release --target onchain_rpc_https_tests onchain_read_https --parallel 1
+ctest --test-dir build/e01-rpc-release -R '^rpc[.]https[.]' --output-on-failure --no-tests=error
+cmake --install build/e01-rpc-release --prefix build/e02-rpc-https-prefix
+cmake -S tests/consumer/rpc-https -B build/e02-rpc-https-consumer -G Ninja -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/genyleap/onchain-base-sdk/build/e02-rpc-https-prefix -DOnchainBaseSdk_BOOST_JSON_PREFIX=/usr -DOnchainBaseSdk_HTTPS_BOOST_PREFIX=/usr -DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX=/opt/openssl-3.5.9
+cmake --build build/e02-rpc-https-consumer --target rpc_https_consumer --parallel 1
+ctest --test-dir build/e02-rpc-https-consumer -R '^installed[.]rpc[.]https[.]' --output-on-failure --no-tests=error
+
+This is a local integration evidence slice only; E02 acceptance still
+depends on E01 and a caller-approved authenticated service configuration
+and authorized external integration. No progress count change.

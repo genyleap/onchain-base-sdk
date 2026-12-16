@@ -2158,7 +2158,7 @@ if(BUILD_TESTING)
         add_executable(onchain_rpc_https_tests tests/rpc_https_tests.cpp)
         target_link_libraries(onchain_rpc_https_tests PRIVATE
             OnchainBaseSdk::Https OnchainBaseSdk::Transport
-            OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec
+            OnchainBaseSdk::RpcClient OnchainBaseSdk::RpcCodec OnchainBaseSdk::Bundler
             Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
         set_target_properties(onchain_rpc_https_tests PROPERTIES CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES ON)
         target_compile_options(onchain_rpc_https_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -2170,6 +2170,9 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_BINARY_DIR}/rpc-https-${case}-ca.pem")
             set_tests_properties(rpc.https.${case} PROPERTIES TIMEOUT 15)
         endforeach()
+        add_test(NAME rpc.https.sponsorship COMMAND onchain_rpc_https_tests sponsorship
+            "${CMAKE_CURRENT_BINARY_DIR}/rpc-https-sponsorship-ca.pem")
+        set_tests_properties(rpc.https.sponsorship PROPERTIES TIMEOUT 60)
     endif()
     if(ONCHAIN_ENABLE_EXPERIMENTAL_WSS)
         add_executable(onchain_wss_tests tests/wss_tests.cpp)
