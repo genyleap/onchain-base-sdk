@@ -503,9 +503,16 @@ vector while binding its span to the operation. Capture the final operation,
 review the local budget, simulate and explicitly approve before signing.
 `reviewFinalSponsor` rejects changes outside the sponsor data and rechecks
 the exact economic ceilings. isFinal is advisory, not permission to sign.
-The application must independently authenticate service/chain and correlate
-RPC replies. No service trust, automatic sponsorship or production admission
-proof is supplied. See ERC-7769 and ERC-7677, observed 2026-12-14.
+Before constructing an RPC client for a selected sponsorship service, compare
+the concrete `HttpsTransport` configuration with independently approved DNS
+hostname, port and exact origin-form target using `matchesEndpoint`. Reject a
+mismatch before dispatch; hostname comparison is ASCII case-insensitive, target
+comparison is byte-exact (including query bytes). This does not expose the
+configured target or trust roots, perform I/O, or establish a completed TLS
+handshake. The application must independently select trust roots, authenticate
+service/chain, retain its sponsor/domain policy and correlate RPC replies.
+No service trust, automatic sponsorship or production admission proof is
+supplied. See ERC-7769 and ERC-7677, observed 2026-12-14.
 
 
 ### Reference SimpleAccount and explicit operation approval (E01)

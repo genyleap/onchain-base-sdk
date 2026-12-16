@@ -89,6 +89,18 @@ bool validHostname(std::string_view name)
     return true;
 }
 
+auto sameOrigin(const HttpsEndpoint& endpoint, std::string_view hostname,
+    std::uint16_t port) noexcept -> bool
+{
+    const auto lower = [](char c) {
+        return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    };
+    return port == endpoint.port &&
+           std::ranges::equal(hostname, endpoint.hostname, [&](char a, char b) {
+               return lower(a) == lower(b);
+           });
+}
+
 bool validTarget(std::string_view target)
 {
     return !target.empty() && target.size() <= 2048 && target.front() == '/' &&
@@ -639,6 +651,12 @@ auto HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
     return std::unique_ptr<HttpsTransport>(new HttpsTransport(std::move(*impl)));
 }
 
+auto HttpsTransport::matchesEndpoint(std::string_view hostname, std::uint16_t port,
+    std::string_view target) const noexcept -> bool
+{
+    return sameOrigin(m_impl->endpoint, hostname, port) && target == m_impl->endpoint.target;
+}
+
 auto HttpsTransport::submit(Request request, Completion completion) -> std::expected<void, Error>
 {
     return m_impl->submit(MessageOperation{std::move(request), std::move(completion)});
@@ -705,13 +723,7 @@ auto HttpsHttpTransport::submit(http::Request request, http::Completion completi
 
 bool HttpsHttpTransport::matchesOrigin(std::string_view hostname, std::uint16_t port) const noexcept
 {
-    const auto lower = [](char c) {
-        return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-    };
-    return port == m_impl->endpoint.port &&
-           std::ranges::equal(hostname, m_impl->endpoint.hostname, [&](char a, char b) {
-               return lower(a) == lower(b);
-           });
+    return sameOrigin(m_impl->endpoint, hostname, port);
 }
 
 void HttpsHttpTransport::poll() noexcept

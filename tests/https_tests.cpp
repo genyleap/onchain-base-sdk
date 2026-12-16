@@ -100,7 +100,14 @@ int successTest(const std::filesystem::path& certificate)
     }
     auto client = HttpsTransport::create(endpoint(server));
     auto value = request();
-    if (!client || !value || !(*client)->submit(*value, observation.callback()) ||
+    if (!client || !(*client)->matchesEndpoint("LOCALHOST", server.port(), "/rpc") ||
+        (*client)->matchesEndpoint("wrong.invalid", server.port(), "/rpc") ||
+        (*client)->matchesEndpoint("localhost.", server.port(), "/rpc") ||
+        (*client)->matchesEndpoint("localhost", 0, "/rpc") ||
+        (*client)->matchesEndpoint("localhost", server.port(), "/RPC") ||
+        (*client)->matchesEndpoint("localhost", server.port(), "/rpc?other=1") ||
+        !(*client)->idle() || server.read || observation.calls != 0 ||
+        !value || !(*client)->submit(*value, observation.callback()) ||
         (*client)->submit(*value, observation.callback()) || observation.calls != 0 ||
         !pump(server, **client, observation)) {
         return 2;
@@ -200,7 +207,22 @@ int trustTest(const std::filesystem::path& certificate)
     }
     invalid.hostname = "localhost";
     invalid.target = "https://example.invalid/";
-    return HttpsTransport::create(invalid) ? 23 : 0;
+    if (HttpsTransport::create(invalid)) {
+        return 23;
+    }
+    invalid.address.clear();
+    invalid.target = "/rpc?policy=example";
+    const auto resolved = HttpsTransport::createResolved(invalid);
+    if (!resolved) {
+        return 24;
+    }
+    invalid.target = "/rpc?policy=other";
+    return (*resolved)->matchesEndpoint("localhost", 443, "/rpc?policy=example") &&
+                   !(*resolved)->matchesEndpoint("localhost", 443, invalid.target) &&
+                   !(*resolved)->matchesEndpoint("localhost", 443, "/rpc") &&
+                   (*resolved)->idle()
+               ? 0
+               : 25;
 }
 
 int controlsTest(const std::filesystem::path& certificate)

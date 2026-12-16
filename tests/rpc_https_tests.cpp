@@ -81,7 +81,9 @@ auto exchangeRequest(Fixture& server, Observation& observation, codec::RequestId
          .target = "/rpc",
          .port = server.port(),
          .caFile = server.publicCertificate.string()});
-    if (!backend) {
+    if (!backend || !(*backend)->matchesEndpoint("localhost", server.port(), "/rpc") ||
+        (*backend)->matchesEndpoint("localhost", server.port(), "/unapproved") ||
+        (*backend)->matchesEndpoint("wrong.invalid", server.port(), "/rpc")) {
         return false;
     }
     rpc::Client client{**backend, id};

@@ -2589,3 +2589,41 @@ ctest --test-dir build/e02-rpc-https-consumer -R '^installed[.]rpc[.]https[.]' -
 This is a local integration evidence slice only; E02 acceptance still
 depends on E01 and a caller-approved authenticated service configuration
 and authorized external integration. No progress count change.
+
+E02 destination-policy API increment (base da0d0b7): HttpsTransport
+now exposes matchesEndpoint(hostname, port, target), a synchronous
+non-allocating comparison of its retained configuration against
+caller-selected values. DNS identity uses the existing ASCII
+case-insensitive origin comparator (shared with HttpsHttpTransport);
+port and target, including query bytes, must match exactly. No new
+network operation, automatic dispatch, dependency, credential access,
+public data member, or virtual interface change. The API is a
+predicate, not TLS authentication, sponsor approval or an independently
+authenticated service configuration. The caller must enforce the result
+and independently select trust roots, service and operation policy.
+
+V3 verification, Clang 23.1.6 Release, Boost 1.83.0, OpenSSL 3.5.9:
+session 29350659-310a-410a-a49e-ded0fd384887 exited 0.
+Reused build/e01-rpc-release; affected target build 21/21 PASS.
+Root HTTPS 10/10, ReadHTTPS 9/9, RPC/HTTPS 6/6 (25/25 total).
+Install to build/e02-rpc-https-prefix PASS; existing independent
+RPC/HTTPS consumer build 16/16 and CTest 6/6 PASS; fresh HTTPS-only
+consumer configure PASS, build 13/13 and CTest 10/10 PASS. In particular,
+hostname casing, wrong hostname/port, wrong target casing/query and
+retained resolved-endpoint configuration were checked without I/O
+before normal exchange; existing TLS failure and sponsor-correlation
+tests passed. Exact commands:
+cmake --build build/e01-rpc-release --target onchain_https_tests onchain_rpc_https_tests onchain_read_https_tests --parallel 1
+ctest --test-dir build/e01-rpc-release -R '^(https|rpc[.]https|base[.]read-https)[.]' --output-on-failure --no-tests=error
+cmake --install build/e01-rpc-release --prefix build/e02-rpc-https-prefix
+cmake --build build/e02-rpc-https-consumer --target rpc_https_consumer --parallel 1
+ctest --test-dir build/e02-rpc-https-consumer -R '^installed[.]rpc[.]https[.]' --output-on-failure --no-tests=error
+cmake -S tests/consumer/https -B build/e02-https-consumer -G Ninja -DCMAKE_CXX_COMPILER=/usr/bin/clang++-23 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/genyleap/onchain-base-sdk/build/e02-rpc-https-prefix -DOnchainBaseSdk_HTTPS_BOOST_PREFIX=/usr -DOnchainBaseSdk_HTTPS_OPENSSL_PREFIX=/opt/openssl-3.5.9
+cmake --build build/e02-https-consumer --target https_consumer --parallel 1
+ctest --test-dir build/e02-https-consumer -R '^installed[.]https[.]' --output-on-failure --no-tests=error
+
+No full release, sanitizer, formatter or independent deployed
+service qualification claimed for this increment. External integration
+requires independently approved service endpoint/trust configuration
+and authorized service access; E01's original execution blocker
+remains. No acceptance count change.

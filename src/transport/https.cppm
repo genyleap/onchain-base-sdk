@@ -60,6 +60,19 @@ public:
     HttpsTransport(const HttpsTransport&) = delete;
     HttpsTransport& operator=(const HttpsTransport&) = delete;
 
+    /**
+     * @brief Compare the immutable configured RPC destination against caller policy.
+     * @param hostname Independently selected TLS DNS identity (ASCII case-insensitive).
+     * @param port Exact approved destination port.
+     * @param target Exact approved origin-form target, including any query bytes.
+     * @return True only when all three configured values match.
+     * @note No I/O, URL normalization, credential disclosure or completed-handshake
+     * evidence. The caller selects the trust roots and must reject a mismatch
+     * before dispatch. A match does not authenticate a service or grant approval.
+     */
+    [[nodiscard]] auto matchesEndpoint(std::string_view hostname, std::uint16_t port,
+        std::string_view target) const noexcept -> bool;
+
     /** @brief Accept at most one operation, with no blocking network I/O. */
     [[nodiscard]] auto submit(Request request, Completion completion)
         -> std::expected<void, Error> override;
