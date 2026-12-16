@@ -2479,3 +2479,41 @@ aggregator 1/1 PASS (detect_leaks=0, halt_on_error=1; session
 f9f524a7-eb16-423e-b920-9d7b92d82acf, exit 0). git diff --check PASS.
 Automated formatter and independent full release qualification not run.
 E01 remains 0/1 pending remaining technical qualification.
+
+2026-12-16 read-only deployed EntryPoint identity qualification
+(base 6a39a05): the official GitHub v0.9.0 release was published
+2025-11-16T16:51:31Z, is not a prerelease, and identifies EntryPoint
+0x433709009B8330FDa32311DF1C2AFA402eD8D009. It has no binary release
+assets; the final npm package remains unavailable.
+Reference: https://github.com/eth-infinitism/account-abstraction/releases/tag/v0.9.0
+
+Sourcify v2 verified contract records (chain 8453) report exact_match
+for creation and runtime bytecode for all three EntryPoint deployments.
+Each record's contracts/core/EntryPoint.sol was compared byte-for-byte
+with the corresponding pinned upstream GitHub revision:
+- v0.7: 0x0000000071727De22E5E9d8BAf0edAc6f37da032, matchId 148545,
+  solc 0.8.23+commit.f704f362, 16035 runtime bytes, source exact.
+- v0.8: 0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108, matchId 6293500,
+  solc 0.8.28+commit.7893614a, 21738 runtime bytes, source exact.
+- v0.9: 0x433709009B8330FDa32311DF1C2AFA402eD8D009, matchId 15378634,
+  solc 0.8.28+commit.7893614a, viaIR/optimizer 1000000/Cancun,
+  24855 creation bytes and 22425 runtime bytes, source exact.
+  The Sourcify record identifies deployment transaction
+  0x2ffbdb43b7079c32215bb167afeb35a477dc721476dcce6e272f6bf3d0b46091
+  in Base block 38222266.
+Sourcify source: https://sourcify.dev/server/v2/contract/8453/{address}?fields=all
+All three onchainBytecode runtime fields matched the complete eth_getCode
+results byte-for-byte from https://mainnet.base.org at provider-reported
+finalized block 71305989 (0x4400b05), hash
+0xf0d57abe048312a4056ce334ec9b3f4b188e47df8d3d7f497331912e9ed96cf8.
+Every code read used that exact EIP-1898 block hash and
+requireCanonical=true. Thus the observed deployed v0.9 EntryPoint
+artifact is no longer missing; the v0.8 artifact is not substituted.
+This is deployment identity evidence for the selected block, not
+independent state-proof/finality or complete source dependency audit,
+official security-audit hash verification, simulation-runtime
+qualification, aggregator/proxy admission or isolated execution
+lifecycle evidence. No signing, transaction submission, or public-chain
+state mutation. No SDK source changes; unchanged build/test suites
+were not repeated. E01 technical acceptance remains 0/1 until its
+remaining execution criteria are verified.
