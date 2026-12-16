@@ -788,6 +788,79 @@ auto entryPointExecutionSimulation() -> int
         validation.withinTimeRange(0x101)) {
         return 104;
     }
+    const core::UInt256 timeWord{validationBytes};
+    for (const auto version : {bundler::Version::V07, bundler::Version::V08,
+             bundler::Version::V09}) {
+        if (bundler::validationDataWithinRange(version, timeWord, 0x50, block.number) !=
+                (version == bundler::Version::V07) ||
+            !bundler::validationDataWithinRange(version, timeWord, 0x51, block.number) ||
+            !bundler::validationDataWithinRange(version, timeWord, 0x100, block.number) ||
+            bundler::validationDataWithinRange(version, timeWord, 0x4f, block.number) ||
+            bundler::validationDataWithinRange(version, timeWord, 0x101, block.number) ||
+            !bundler::validationDataWithinRange(
+                version, core::UInt256{}, 0xffffffffffffffffULL, block.number)) {
+            return 181;
+        }
+    }
+    auto blockRangeBytes = validationBytes;
+    blockRangeBytes[0] = 0x80;
+    blockRangeBytes[6] = 0x80;
+    const core::UInt256 blockWord{blockRangeBytes};
+    if (bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0,
+            quantity("0x50")) ||
+        !bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0,
+            quantity("0x51")) ||
+        !bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0,
+            quantity("0x100")) ||
+        bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0,
+            quantity("0x101")) ||
+        bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0,
+            quantity("0x100000000000051"))) {
+        return 182;
+    }
+    if (bundler::validationDataWithinRange(bundler::Version::V08, blockWord, 0,
+            block.number) ||
+        !bundler::validationDataWithinRange(bundler::Version::V08, blockWord,
+            0x800000000051ULL, block.number) ||
+        !bundler::validationDataWithinRange(bundler::Version::V07, blockWord,
+            0x800000000050ULL, block.number)) {
+        return 183;
+    }
+    auto singleFlagBytes = validationBytes;
+    singleFlagBytes[6] = 0x80;
+    if (!bundler::validationDataWithinRange(bundler::Version::V09,
+            core::UInt256{singleFlagBytes}, 0x51, quantity("0x0")) ||
+        bundler::validationDataWithinRange(bundler::Version::V09,
+            core::UInt256{singleFlagBytes}, 0x50, block.number)) {
+        return 184;
+    }
+    auto unboundedBlockBytes = blockRangeBytes;
+    std::ranges::fill(std::span{unboundedBlockBytes}.subspan(6, 6), 0);
+    if (!bundler::validationDataWithinRange(bundler::Version::V09,
+            core::UInt256{unboundedBlockBytes}, 0, quantity("0x7fffffffffff")) ||
+        bundler::validationDataWithinRange(bundler::Version::V09,
+            core::UInt256{unboundedBlockBytes}, 0, quantity("0x800000000000"))) {
+        return 185;
+    }
+    auto blockPaymasterBytes = blockRangeBytes;
+    std::ranges::fill(std::span{blockPaymasterBytes}.last<20>(), std::uint8_t{0});
+    auto timePaymasterBytes = validationBytes;
+    std::ranges::fill(std::span{timePaymasterBytes}.last<20>(), std::uint8_t{0});
+    const codec::Reply inRangeReply{
+        codec::Success{executionResultJson(timeWord, core::UInt256{blockPaymasterBytes})}};
+    const codec::Reply expiredPaymasterReply{
+        codec::Success{executionResultJson(core::UInt256{}, core::UInt256{timePaymasterBytes})}};
+    auto changedValidityBlock = block;
+    changedValidityBlock.hash = hash(0x12);
+    if (!bundler::decodeEntryPointExecutionSimulation(*plan, inRangeReply, block, 0x51) ||
+        !fails(bundler::decodeEntryPointExecutionSimulation(
+            *plan, inRangeReply, block, 0x50), bundler::Error::InvalidValidityRange) ||
+        !fails(bundler::decodeEntryPointExecutionSimulation(
+            *plan, expiredPaymasterReply, block, 0x101), bundler::Error::InvalidValidityRange) ||
+        !fails(bundler::decodeEntryPointExecutionSimulation(
+            *plan, inRangeReply, changedValidityBlock, 0x51), bundler::Error::BlockChanged)) {
+        return 186;
+    }
     core::UInt256::Bytes failedValidationBytes{};
     failedValidationBytes.back() = 1;
     const auto failedValidation =
@@ -941,6 +1014,77 @@ auto aggregation() -> int
             bundler::Error::SnapshotMismatch) ||
         bundler::decodeAggregatorCodeRead(*codePlan, {R"("0x")"}, provider)) {
         return 133;
+    }
+
+    const auto stakePlan = bundler::aggregatorStakeReadRequest(*observation, address(8), provider);
+    const auto expectedStakeParams = "[{\"from\":\"" + address(8).toHex() +
+        "\",\"to\":\"" + domain.entryPoint.toHex() +
+        "\",\"data\":\"0x5a5a5a5a" + std::string(24, '0') +
+        aggregatorAddress.toHex().substr(2) + "\"},{\"blockHash\":\"" +
+        block.hash.toHex() + "\",\"requireCanonical\":true}]";
+    if (!stakePlan || stakePlan->request.method != "eth_call" ||
+        stakePlan->request.params != expectedStakeParams ||
+        provider.inputs.back() != "getDepositInfo(address)") {
+        return 187;
+    }
+    const auto stakeReply = [](const std::vector<std::uint8_t>& bytes) -> codec::Reply {
+        return codec::Success{"\"" + hexData(bytes) + "\""};
+    };
+    std::vector<std::uint8_t> stakeWords;
+    appendAbiWord(stakeWords, quantity("0x1234"));
+    appendAbiWord(stakeWords, std::uint64_t{1});
+    appendAbiWord(stakeWords, quantity("0x123456789abcdef0123456789abc"));
+    appendAbiWord(stakeWords, std::uint64_t{86400});
+    appendAbiWord(stakeWords, std::uint64_t{0});
+    const auto stake = bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(stakeWords), provider);
+    if (!stake || stake->deposit != quantity("0x1234") || !stake->staked ||
+        stake->stake != quantity("0x123456789abcdef0123456789abc") ||
+        stake->unstakeDelaySec != 86400 || stake->withdrawTime != 0 ||
+        !bundler::checkAggregatorStake(*stake, *observation, stake->stake, 86400) ||
+        bundler::checkAggregatorStake(*stake, *observation, stake->stake, 86401) ||
+        bundler::checkAggregatorStake(*stake, *observation,
+            quantity("0x123456789abcdef0123456789abd"), 86400) ||
+        bundler::checkAggregatorStake(*stake, *observation, core::UInt256{}, 86400)) {
+        return 188;
+    }
+    for (const auto offset : {std::size_t{32}, std::size_t{64}, std::size_t{96},
+             std::size_t{128}}) {
+        auto malformed = stakeWords;
+        malformed[offset] = 1;
+        if (!fails(bundler::decodeAggregatorStakeRead(
+                *stakePlan, stakeReply(malformed), provider), bundler::Error::InvalidResult)) {
+            return 189;
+        }
+    }
+    auto malformedBool = stakeWords;
+    malformedBool[63] = 2;
+    auto shortStake = stakeWords;
+    shortStake.pop_back();
+    auto longStake = stakeWords;
+    longStake.push_back(0);
+    if (!fails(bundler::decodeAggregatorStakeRead(
+            *stakePlan, stakeReply(malformedBool), provider), bundler::Error::InvalidResult) ||
+        !fails(bundler::decodeAggregatorStakeRead(
+            *stakePlan, stakeReply(shortStake), provider), bundler::Error::InvalidResult) ||
+        !fails(bundler::decodeAggregatorStakeRead(
+            *stakePlan, stakeReply(longStake), provider), bundler::Error::SizeLimit)) {
+        return 190;
+    }
+    auto unlockedWords = stakeWords;
+    unlockedWords[63] = 0;
+    unlockedWords.back() = 1;
+    const auto unlocked = bundler::decodeAggregatorStakeRead(
+        *stakePlan, stakeReply(unlockedWords), provider);
+    auto wrongStakePlan = *stakePlan;
+    wrongStakePlan.request.params += " ";
+    auto wrongAllowed = *observation;
+    wrongAllowed.block.hash = hash(0x66);
+    if (!unlocked || unlocked->withdrawTime != 1 ||
+        bundler::checkAggregatorStake(*unlocked, *observation, quantity("0x1"), 1) ||
+        bundler::checkAggregatorStake(*stake, wrongAllowed, quantity("0x1"), 1) ||
+        !fails(bundler::decodeAggregatorStakeRead(
+            wrongStakePlan, stakeReply(stakeWords), provider), bundler::Error::SnapshotMismatch)) {
+        return 191;
     }
 
     core::UInt256::Bytes validationBytes{};

@@ -562,9 +562,21 @@ EntryPoint address, then invokes `simulateHandleOp` with the signed packed
 operation and optional target call. `decodeEntryPointExecutionSimulation`
 strictly decodes `preOpGas`, `paid`, account/paymaster validation data and the
 optional target result. `decodeValidationData` exposes the aggregator address,
-`SIG_VALIDATION_FAILED`, aggregator requirement and inclusive `validAfter` /
- `validUntil` window (zero `validUntil` maps to the uint48 maximum). The
-aggregator fields are observations, not authorization; use the ERC-4337
+`SIG_VALIDATION_FAILED`, aggregator requirement and decoded uint48
+`validAfter` / `validUntil` bounds (zero `validUntil` maps to the uint48
+maximum). `validationDataWithinRange` applies the pinned EntryPoint
+version's actual range semantics to the raw word: v0.7 uses an inclusive
+lower timestamp bound, v0.8/v0.9 use an exclusive lower bound, and v0.9
+selects a block-number range if both decoded bounds have bit 47 set. The
+upper bound is inclusive and an all-zero word is unrestricted. The
+four-argument `decodeEntryPointExecutionSimulation` overload requires a
+caller-authenticated block identity matching the immutable simulation
+snapshot and that block's authenticated timestamp; it checks both account
+and paymaster validity words, rejecting out-of-range results. It does not
+authenticate the block or validate signatures by itself. The legacy
+`ValidationData::withinTimeRange` is only a raw inclusive comparison, not
+a version-aware check. The aggregator fields are observations, not
+authorization; use the ERC-4337
 aggregator pipeline below to validate and aggregate signatures. This requires an RPC
 endpoint supporting state overrides. The helper ignores signature errors; validation-data fields remain
 raw and must be interpreted by the caller. `targetSuccess` describes only the
@@ -600,9 +612,10 @@ must run `aggregatorReplacementExecutionSimulationRequest` and
 operation only when both account and paymaster `validationData` words are
 unchanged. Only these revalidated signature objects can enter
 `aggregatorAggregateSignaturesRequest`. Before grouping, the caller must also
-check both `ValidationData::withinTimeRange` values against an authenticated
-timestamp for the same block; `BlockObservation` intentionally does not invent
-or fetch a timestamp. The original account signature remains the signed
+check both raw validation words using `validationDataWithinRange` or the
+four-argument `decodeEntryPointExecutionSimulation` overload against the
+same authenticated block identity and timestamp. `BlockObservation`
+intentionally does not invent or fetch a timestamp. The original account signature remains the signed
 operation used by `eth_sendUserOperation`; the returned `sigForUserOp` fragment
 is substituted only in the `PackedUserOperation` array for `handleAggregatedOps`.
 
@@ -624,9 +637,19 @@ ordinary signed tuples, appending one zero-address group with an empty
 group signature after the address-ordered aggregate groups. Both kinds of
 group count toward the 32-group limit, and the ordinary group is limited to
 32 operations. The caller must validate time windows and execution ordering.
-Aggregator stake/allowlist/reputation checks, ERC-7562 opcode/storage
-compliance, proxy implementation qualification and live deployment evidence
-remain caller or future integration responsibilities. Runtime code hash
+For caller-controlled aggregator stake policy, `aggregatorStakeReadRequest`
+prepares a block-hash-pinned EntryPoint `getDepositInfo(address)` query.
+`decodeAggregatorStakeRead` correlates the reconstructed request and
+strictly decodes the five-word DepositInfo ABI shared by v0.7/v0.8/v0.9:
+deposit (uint256), staked (bool), stake (uint112), unstakeDelaySec (uint32)
+and withdrawTime (uint48). `checkAggregatorStake` requires the caller's
+approved exact aggregator/domain/block/code identity, positive caller-selected
+minimum locked stake and unstake delay, and no pending withdrawal.
+This is a read-only stake policy helper; it does not authenticate the RPC,
+certify a reputation score, enforce ERC-7562 opcode/storage compliance
+or qualify proxy implementation/upgrade state. Those independent policies
+and live deployment evidence remain mandatory for the applicable operational
+admission and release profile. Runtime code hash
 matching is not a state proof. See ERC-4337, ERC-7769 and
 [ADR-0226](adr/0226-erc4337-aggregator-signature-pipeline.md).
 

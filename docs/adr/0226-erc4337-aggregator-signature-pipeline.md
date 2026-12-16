@@ -71,11 +71,21 @@ of `handleAggregatedOps`.
   or signature failure. All operations must share the same domain and block;
   duplicate operation hashes and resource-limit violations are rejected.
   The caller remains responsible for validity windows and ordering effects.
+- The native validity-range helper applies the pinned EntryPoint version to
+  both raw account and paymaster words. The lower timestamp bound is
+  inclusive in v0.7 and exclusive in v0.8/v0.9; v0.9 selects block-number
+  mode when both decoded bounds carry bit 47. The upper bound is inclusive;
+  the all-zero word is unrestricted. The checked execution-simulation
+  overload requires the authenticated block identity to match its snapshot.
+- The block-pinned getDepositInfo read and strict DepositInfo decoder support
+  all three versions. The stake-policy helper compares the exact approved
+  aggregator identity, positive minimum locked stake and delay, and rejects
+  pending withdrawal. These helpers do not imply admission or a state proof.
 - The caller remains responsible for authenticating the RPC endpoint, expected
-  code artifact and block observation; checking both validity windows against
-  an authenticated timestamp; checking aggregator stake, allowlist and
-  reputation policy; qualifying proxy implementation and upgrade state; and
-  enforcing ERC-7562 opcode/storage rules.
+  code artifact and block observation/timestamp, selecting allowed aggregator
+  deployments and stake thresholds, applying reputation policy, qualifying
+  proxy implementation and upgrade state, and enforcing ERC-7562
+  opcode/storage rules.
 - Runtime-code equality alone does not qualify a proxy implementation or its
   storage configuration. A successful `eth_call` is provider-reported evidence,
   not a state proof, finality proof or guarantee that the block remains current

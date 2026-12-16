@@ -2367,3 +2367,62 @@ implementation and upgrade qualification; ERC-7562 opcode/storage compliance;
 real release deployment/reference execution; and an isolated end-to-end
 handleAggregatedOps lifecycle remain open. Runtime-code equality and successful
 eth_call are not state proofs or production qualification.
+
+Follow-on E01 implementation (base 2a3e1c0): the working tree adds
+validationDataWithinRange and a block-identity-bound overload of
+decodeEntryPointExecutionSimulation. Independently fetched pinned reference
+EntryPoint._getValidationData implementations at
+7af70c8993a6f42973f520ae0752386a5032abe7,
+4cbc06072cdc19fd60f285c5997f4f7f57a588de and
+b36a1ed52ae00da6f8a4c8d50181e2877e4fa410 establish the v0.7 inclusive
+lower timestamp bound, v0.8/v0.9 exclusive lower bound, v0.9 two-bit-47
+block-range mode (including zero validUntil normalization), inclusive
+upper bound and all-zero word fast path. New C++ regression cases cover
+time and height boundaries, oversized uint256 heights, mixed time/block
+ranges, expired paymaster and block identity mismatch. Caller authentication
+of the block/timestamp and RPC remains mandatory; no signature or production
+admission claim is made by this helper. git diff --check PASS.
+The server rejected the V3 build launch with "Maximum active process
+session count reached (2)"; both slots belonged to other authorized projects.
+The follow-on also adds block-bound EntryPoint getDepositInfo(address)
+stake reads and checkAggregatorStake. The three pinned IStakeManager
+interfaces have identical DepositInfo ABI widths (uint256, bool, uint112,
+uint32, uint48). The decoder rejects wrong response length, noncanonical
+boolean/high bits and mutated request parameters; the policy checks exact
+caller-approved aggregator identity, positive minimum locked stake and
+delay, and absence of an ongoing withdrawal. Native C++ tests cover these
+checks, including the full uint112 stake representation. Reputation and
+ERC-7562 trace admission, authenticated RPC and proxy/upgrade qualification
+remain independent caller/operational responsibilities, not proved by
+this helper. No external runtime dependency or automated financial action.
+
+2026-12-16: the previous build trees and installed prefixes no longer
+exist on the server; the source tree and history are intact. Fresh
+Clang 23.1.6 / CMake 4.5.1 / Ninja RPC-only configuration with
+ONCHAIN_ENABLE_EXPERIMENTAL_RPC=ON and ONCHAIN_BOOST_JSON_PREFIX=/usr.
+Release target onchain_bundler_tests built 40/40, root CTest
+^account[.]bundler[.] 10/10 PASS (session
+4e6619ed-a11e-42dc-84c7-e0d498bf8ea1). Fresh Debug ASan/UBSan profile
+ONCHAIN_ENABLE_SANITIZERS=ON built 40/40; targeted execution-simulation
+and aggregator 2/2 PASS with detect_leaks=0 and halt_on_error=1 for both
+diagnostics (session 91b79a3f-bfed-4c44-a5d1-a62700f80646).
+The native source and behavioral tests are verified for these profiles.
+Fresh RPC-only package library build 330/330 and install to
+build/e01-rpc-prefix PASS. Independent tests/consumer/rpc configured
+against that prefix (explicit Boost.JSON /usr, Clang 23.1.6 Release);
+bundler_consumer build 22/22 and installed.account.bundler.* CTest 10/10
+PASS (session d4e7a329-6110-481e-a939-c399b199c5b8, exit 0).
+git diff --check PASS. Direct clang-format-18 remains unavailable under
+the command allowlist; automated source formatting and full-profile
+architecture/release qualification were not rerun. The server now permits
+one active process session. No GitHub Actions.
+The isolated reference EntryPoint execution lifecycle is still unverified.
+The pinned v0.8 and v0.9 source revisions both expose the same
+deployments/ethereum/EntryPoint.json blob
+8a1309dedf556eda7f64e7922e57b33c2581bb9e, whose recorded deployment
+address is the v0.8 EntryPoint. The v0.7 revision has no file at that path.
+This is not a qualified release-specific v0.9 or v0.7 artifact. Obtain
+independently version-matched EntryPoint and simulation artifacts and the
+isolated aggregator/account fixtures before making a lifecycle claim.
+The cached network-disabled Foundry image digest remains available.
+The E01 acceptance count remains 0/1.

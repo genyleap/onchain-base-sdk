@@ -45,7 +45,8 @@ enum class Error {
     InvalidSignature,
     InvalidBudget,
     BudgetExceeded,
-    CostOverflow
+    CostOverflow,
+    InvalidValidityRange
 };
 
 /** @brief Bounded JSON or typed projection failure. */
@@ -453,15 +454,34 @@ struct ValidationData final {
     bool signatureFailed;
     bool requiresAggregator;
 
-    /** @brief Inclusive timestamp-window check; signature/aggregator remain separate. */
+    /** @brief Raw inclusive timestamp comparison, not a version-aware admission check.
+     * @note Use validationDataWithinRange for EntryPoint semantics, including v0.8/v0.9.
+     */
     [[nodiscard]] auto withinTimeRange(std::uint64_t timestamp) const noexcept -> bool
     {
         return timestamp >= validAfter && timestamp <= validUntil;
     }
 };
 
-/** @brief Decode aggregator, SIG_VALIDATION_FAILED and uint48 time bounds. */
+/** @brief Decode aggregator, SIG_VALIDATION_FAILED and raw uint48 validity bounds. */
 [[nodiscard]] auto decodeValidationData(const core::UInt256& value) noexcept -> ValidationData;
+
+/**
+ * @brief Apply the selected EntryPoint version's validity-range rules to the raw word.
+ * @details v0.7 uses an inclusive lower time bound; v0.8/v0.9 use an
+ *          exclusive lower bound. v0.9 selects block-number mode when both
+ *          decoded bounds carry bit 47. The upper bound is inclusive.
+ * @param version EntryPoint wire/behavior version.
+ * @param value Raw account or paymaster validationData word.
+ * @param blockTimestamp Timestamp of the evaluated block, in seconds.
+ * @param blockNumber Full-width height of the evaluated block.
+ * @return True only if the supported version admits the word's range.
+ * @note A zero word is unrestricted. This checks the range only;
+ *       it does not validate signatures or provenance.
+ */
+[[nodiscard]] auto validationDataWithinRange(Version version,
+    const core::UInt256& value, std::uint64_t blockTimestamp,
+    const core::UInt256& blockNumber) noexcept -> bool;
 
 /** @brief Data returned by EntryPointSimulations.ExecutionResult. */
 struct ExecutionSimulationResult final {
@@ -510,6 +530,61 @@ struct AggregatorCodeReadPlan final {
     const AggregatorCodeReadPlan& plan,
     const rpc::codec::Success& code,
     const crypto::KeccakProvider& keccak) -> std::expected<AggregatorObservation, CodeFailure>;
+
+/** @brief Same-block read of an aggregator's EntryPoint deposit and stake. */
+struct AggregatorStakeReadPlan final {
+    AggregatorObservation expected;
+    core::Address caller;
+    ReadRequest request;
+};
+
+/**
+ * @brief Strict IStakeManager.DepositInfo projection, bound to the aggregator.
+ * @note Deposit and stake are distinct quantities in wei; unstakeDelaySec is
+ *       measured in seconds and withdrawTime is a Unix timestamp.
+ */
+struct AggregatorStakeObservation final {
+    AggregatorObservation aggregator;
+    core::UInt256 deposit;
+    bool staked;
+    core::UInt256 stake;
+    std::uint32_t unstakeDelaySec;
+    std::uint64_t withdrawTime;
+};
+
+/**
+ * @brief Prepare a block-hash-pinned EntryPoint.getDepositInfo(aggregator) read.
+ * @note The caller selects the authenticated EntryPoint and aggregator.
+ */
+[[nodiscard]] auto aggregatorStakeReadRequest(
+    const AggregatorObservation& aggregator, const core::Address& caller,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<AggregatorStakeReadPlan, Failure>;
+
+/**
+ * @brief Decode exactly five canonical ABI words for v0.7/v0.8/v0.9.
+ * @note Reconstructs and checks the read request; RPC authenticity and
+ *       deployment identity remain caller responsibilities.
+ */
+[[nodiscard]] auto decodeAggregatorStakeRead(
+    const AggregatorStakeReadPlan& plan, const rpc::codec::Reply& reply,
+    const crypto::KeccakProvider& keccak)
+    -> std::expected<AggregatorStakeObservation, Failure>;
+
+/**
+ * @brief Check a caller-selected aggregator identity and minimum locked stake.
+ * @param observation Same-block stake result from a trusted provider.
+ * @param allowed Caller-approved aggregator deployment and block.
+ * @param minimumStake Minimum positive locked stake in wei.
+ * @param minimumDelaySec Minimum positive unstake delay in seconds.
+ * @return Success, InvalidIdentity for mismatched identity, InvalidOperation
+ *         for zero thresholds, or NotApproved for insufficient/unlocked stake.
+ * @note This is not a reputation database, ERC-7562 trace check or state proof.
+ */
+[[nodiscard]] auto checkAggregatorStake(
+    const AggregatorStakeObservation& observation, const AggregatorObservation& allowed,
+    const core::UInt256& minimumStake, std::uint32_t minimumDelaySec)
+    -> std::expected<void, Error>;
 
 /** @brief Per-operation IAggregator.validateUserOpSignature call plan. */
 struct AggregatorUserOpSignaturePlan final {
@@ -743,6 +818,22 @@ private:
  */
 [[nodiscard]] auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<ExecutionSimulationResult, Failure>;
+
+/**
+ * @brief Decode a simulation and require both validation words to be in range.
+ * @param plan Immutable-snapshot simulation plan.
+ * @param reply Correlated eth_call reply.
+ * @param authenticatedBlock Caller-authenticated chain, height and hash.
+ * @param blockTimestamp Caller-authenticated timestamp of that exact block.
+ * @return Decoded result, a decode failure, BlockChanged for a different block,
+ *         or InvalidValidityRange for either out-of-range validation word.
+ * @note The supplied block must match the immutable simulation snapshot.
+ *       This is a validity-range check, not signature, aggregator, state-proof
+ *       or execution-success verification. The SDK does not authenticate RPCs.
+ */
+[[nodiscard]] auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
+    const rpc::codec::Reply& reply, const BlockObservation& authenticatedBlock,
+    std::uint64_t blockTimestamp) -> std::expected<ExecutionSimulationResult, Failure>;
 
 /** @brief EntryPoint UserOperationEvent execution result recovered from callTracer logs. */
 struct ExecutionTraceResult final {

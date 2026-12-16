@@ -1470,6 +1470,42 @@ auto decodeValidationData(const core::UInt256& value) noexcept -> ValidationData
         aggregator != zeroAddress && !signatureFailed};
 }
 
+auto validationDataWithinRange(Version version,
+    const core::UInt256& value, std::uint64_t blockTimestamp,
+    const core::UInt256& blockNumber) noexcept -> bool
+{
+    if (!validVersion(version)) {
+        return false;
+    }
+    if (value == core::UInt256{}) {
+        return true;
+    }
+    const auto validation = decodeValidationData(value);
+    constexpr std::uint64_t blockRangeFlag{std::uint64_t{1} << 47U};
+    constexpr std::uint64_t blockRangeMask{blockRangeFlag - 1U};
+    if (version == Version::V09 &&
+        (validation.validAfter & blockRangeFlag) != 0 &&
+        (validation.validUntil & blockRangeFlag) != 0) {
+        const auto bytes = blockNumber.bytes();
+        const auto span = std::span{bytes};
+        if (!std::ranges::all_of(span.first<26>(), [](std::uint8_t byte) {
+                return byte == 0;
+            })) {
+            return false;
+        }
+        std::uint64_t height{};
+        for (const auto byte : span.last<6>()) {
+            height = (height << 8U) | byte;
+        }
+        return height > (validation.validAfter & blockRangeMask) &&
+               height <= (validation.validUntil & blockRangeMask);
+    }
+    if (version == Version::V07) {
+        return validation.withinTimeRange(blockTimestamp);
+    }
+    return blockTimestamp > validation.validAfter && blockTimestamp <= validation.validUntil;
+}
+
 auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
     const BlockObservation& block, const core::Address& simulationCaller,
     const core::UInt256& gasLimit, const core::Address& target,
@@ -1667,6 +1703,26 @@ auto decodeEntryPointExecutionSimulation(
         plan.target != zeroAddress,
         plan.identity,
         plan.block};
+}
+
+auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
+    const rpc::codec::Reply& reply, const BlockObservation& authenticatedBlock,
+    std::uint64_t blockTimestamp) -> std::expected<ExecutionSimulationResult, Failure>
+{
+    auto result = decodeEntryPointExecutionSimulation(plan, reply);
+    if (!result) {
+        return std::unexpected{result.error()};
+    }
+    if (result->block != authenticatedBlock) {
+        return std::unexpected{Failure{Error::BlockChanged}};
+    }
+    if (!validationDataWithinRange(plan.domain.version, result->accountValidationData,
+            blockTimestamp, authenticatedBlock.number) ||
+        !validationDataWithinRange(plan.domain.version, result->paymasterValidationData,
+            blockTimestamp, authenticatedBlock.number)) {
+        return std::unexpected{Failure{Error::InvalidValidityRange}};
+    }
+    return std::move(*result);
 }
 
 auto decodeEntryPointExecutionTrace(
@@ -1891,6 +1947,111 @@ auto decodeAggregatorCodeRead(
         return std::unexpected{CodeFailure{Error::IdentityMismatch}};
     }
     return plan.expected;
+}
+
+auto aggregatorStakeReadRequest(
+    const AggregatorObservation& aggregator, const core::Address& caller,
+    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorStakeReadPlan, Failure>
+{
+    if (!validAggregatorObservation(aggregator) || caller == zeroAddress) {
+        return std::unexpected{Failure{Error::InvalidIdentity}};
+    }
+    const auto selector = functionSelector("getDepositInfo(address)", keccak);
+    if (!selector) {
+        return std::unexpected{Failure{selector.error()}};
+    }
+    std::array<std::uint8_t, abiWordSize> argument{};
+    std::ranges::copy(aggregator.aggregator.bytes(), argument.begin() + 12);
+    const auto calldata = withSelector(*selector, argument);
+    if (!calldata) {
+        return std::unexpected{Failure{calldata.error()}};
+    }
+    const auto params =
+        ethCallParams(caller, aggregator.domain.entryPoint, *calldata, aggregator.block);
+    if (!params) {
+        return std::unexpected{Failure{params.error()}};
+    }
+    return AggregatorStakeReadPlan{aggregator, caller, {"eth_call", *params}};
+}
+
+auto decodeAggregatorStakeRead(
+    const AggregatorStakeReadPlan& plan, const rpc::codec::Reply& reply,
+    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorStakeObservation, Failure>
+{
+    const auto expected = aggregatorStakeReadRequest(plan.expected, plan.caller, keccak);
+    if (!expected) {
+        return std::unexpected{expected.error()};
+    }
+    if (expected->request.method != plan.request.method ||
+        expected->request.params != plan.request.params) {
+        return std::unexpected{Failure{Error::SnapshotMismatch}};
+    }
+    const auto* success = std::get_if<rpc::codec::Success>(&reply);
+    if (!success) {
+        return std::unexpected{Failure{Error::SimulationUnsuccessful}};
+    }
+    const auto result = json::parse(success->json);
+    if (!result) {
+        return std::unexpected{Failure{result.error()}};
+    }
+    if (result->kind != json::Kind::String) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    constexpr std::size_t resultSize{5 * abiWordSize};
+    const auto bytes = parseHexBytes(result->text, resultSize);
+    if (!bytes) {
+        return std::unexpected{Failure{bytes.error()}};
+    }
+    if (bytes->size() != resultSize) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    const auto data = std::span{*bytes};
+    const auto isZero = [](auto prefix) {
+        return std::ranges::all_of(prefix, [](std::uint8_t byte) { return byte == 0; });
+    };
+    const auto staked = data.subspan(abiWordSize, abiWordSize);
+    const auto stake = data.subspan(2 * abiWordSize, abiWordSize);
+    const auto delay = data.subspan(3 * abiWordSize, abiWordSize);
+    const auto withdrawal = data.subspan(4 * abiWordSize, abiWordSize);
+    if (!isZero(staked.first<31>()) || staked.back() > 1 ||
+        !isZero(stake.first<18>()) || !isZero(delay.first<28>()) ||
+        !isZero(withdrawal.first<26>())) {
+        return std::unexpected{Failure{Error::InvalidResult}};
+    }
+    core::UInt256::Bytes depositBytes{};
+    core::UInt256::Bytes stakeBytes{};
+    std::ranges::copy(data.first<abiWordSize>(), depositBytes.begin());
+    std::ranges::copy(stake, stakeBytes.begin());
+    std::uint32_t delaySeconds{};
+    for (const auto byte : delay.last<4>()) {
+        delaySeconds = (delaySeconds << 8U) | byte;
+    }
+    std::uint64_t withdrawalTime{};
+    for (const auto byte : withdrawal.last<6>()) {
+        withdrawalTime = (withdrawalTime << 8U) | byte;
+    }
+    return AggregatorStakeObservation{plan.expected, core::UInt256{depositBytes},
+        staked.back() == 1, core::UInt256{stakeBytes}, delaySeconds, withdrawalTime};
+}
+
+auto checkAggregatorStake(
+    const AggregatorStakeObservation& observation, const AggregatorObservation& allowed,
+    const core::UInt256& minimumStake, std::uint32_t minimumDelaySec)
+    -> std::expected<void, Error>
+{
+    if (!validAggregatorObservation(allowed) ||
+        !sameAggregator(observation.aggregator, allowed)) {
+        return std::unexpected{Error::InvalidIdentity};
+    }
+    if (minimumStake == core::UInt256{} || minimumDelaySec == 0) {
+        return std::unexpected{Error::InvalidOperation};
+    }
+    if (!observation.staked || observation.withdrawTime != 0 ||
+        observation.unstakeDelaySec < minimumDelaySec ||
+        !observation.stake.checkedSubtract(minimumStake)) {
+        return std::unexpected{Error::NotApproved};
+    }
+    return {};
 }
 
 auto aggregatorUserOpSignatureRequest(
