@@ -2517,3 +2517,42 @@ lifecycle evidence. No signing, transaction submission, or public-chain
 state mutation. No SDK source changes; unchanged build/test suites
 were not repeated. E01 technical acceptance remains 0/1 until its
 remaining execution criteria are verified.
+
+2026-12-16 simulation artifact review and audit document identity
+(base edc4250): the official package EntryPointSimulations.json artifacts
+for 0.7.0, 0.8.0 and 0.9.0-rc.1 all expose the same nonpayable
+simulateHandleOp ABI: (address,uint256,bytes,bytes,bytes32,uint256,
+bytes32,bytes,bytes), address, bytes; output tuple
+(uint256,uint256,uint256,uint256,bool,bytes). The four numeric fields
+are preOpGas, paid, accountValidationData and paymasterValidationData.
+Each archive's EntryPointSimulations.sol is byte-identical to the
+corresponding pinned reference (including the final v0.9 simulator
+source), and each artifact has empty deployed link references.
+Observed creation/runtime byte lengths and artifact-file SHA-256:
+- 0.7.0: 22054/21210; 051f532f91f121b5a43915a62b5f098112ed4afb0449cb7a5795d186be1789f1
+- 0.8.0: 26262/23785; 054872e57e5276a657a609294a75b8d71a180a157e90e9ef737387aa5cdbe348
+- 0.9.0-rc.1: 25874/23483; e1a4190ecaa382e4a9613c8d39627417288da5df6e4bb527839a8666af73d9f1
+
+These are JSON file hashes, not EVM runtime Keccak identities. The RC's
+inherited EntryPoint.sol differs from the pinned final v0.9 source;
+matching the simulator's own source and ABI does not qualify its full
+compiled runtime. Independent source-to-runtime builds and the final
+v0.9 simulator artifact remain unverified. Do not substitute RC bytecode.
+
+The official v0.9 Cantina report was added to the reference repository
+after the release by commit 1c6b669d0eea734e09a87e095ba15e076151718a
+("Add audit for release v0.9 (#612)").
+Path: audits/ERC-4337 Account Abstraction v0.9 Security Review - Cantina.pdf
+Downloaded the pinned report into ignored build/e01-reference-artifacts;
+498502 bytes, SHA-256
+853a12e5a7b925a34a60c2d54cb21a0d51752aa4634ed1cb750a901dd9850449.
+Its git hash-object result exactly matches the upstream GitHub blob
+d0cd0ad29d341d35df1047cadde6cb67d453be91. Document identity verified;
+the PDF contents and audit-to-deployment code-hash correlation were
+not verified: server pdftotext is disallowed and the public PDF
+viewer could not open the report. No inference of SDK audit approval.
+No source code change or reason to rerun unchanged native tests.
+The full isolated signed aggregation lifecycle remains blocked.
+Stop collecting supplementary evidence as a substitute for that exit
+criterion; do not reopen verified behavior, relax tool restrictions,
+or mark E01 accepted without its remaining evidence.
