@@ -589,6 +589,11 @@ public:
             std::ranges::copy(selector, output.begin());
             return core::Hash256{output};
         }
+        if (input == "getDepositInfo(address)") {
+            return core::Hash256::fromHex(
+                "0x5287ce12fb32cdc71716c6f4e900b0867a4f5dc87114ca25fab4629b1f214d56")
+                .value();
+        }
         if (input == "UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)") {
             return core::Hash256::fromHex(
                        "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f")
@@ -1019,7 +1024,7 @@ auto aggregation() -> int
     const auto stakePlan = bundler::aggregatorStakeReadRequest(*observation, address(8), provider);
     const auto expectedStakeParams = "[{\"from\":\"" + address(8).toHex() +
         "\",\"to\":\"" + domain.entryPoint.toHex() +
-        "\",\"data\":\"0x5a5a5a5a" + std::string(24, '0') +
+        "\",\"data\":\"0x5287ce12" + std::string(24, '0') +
         aggregatorAddress.toHex().substr(2) + "\"},{\"blockHash\":\"" +
         block.hash.toHex() + "\",\"requireCanonical\":true}]";
     if (!stakePlan || stakePlan->request.method != "eth_call" ||
@@ -1085,6 +1090,61 @@ auto aggregation() -> int
         !fails(bundler::decodeAggregatorStakeRead(
             wrongStakePlan, stakeReply(stakeWords), provider), bundler::Error::SnapshotMismatch)) {
         return 191;
+    }
+
+    // Recorded network-none Anvil reference v0.7/v0.8 getDepositInfo replies.
+    // The counterfactual account addresses are not qualified aggregators;
+    // the code-hash marker is only for exercising the passive read contract.
+    struct ReferenceDeposit final {
+        bundler::Version version;
+        std::string_view entryPoint;
+        std::string_view subject;
+    };
+    constexpr std::array referenceDeposits{
+        ReferenceDeposit{bundler::Version::V07,
+            "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
+            "0xd14ef05d49e92465d19d6e895ae1fa9b73a23299"},
+        ReferenceDeposit{bundler::Version::V08,
+            "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+            "0xa2ce981660f25e441481b67fd59e2920dc1f4447"}};
+    constexpr std::string_view referenceReply{
+        "\"0x"
+        "0000000000000000000000000000000000000000000000000de0b6b3a7640000"
+        "0000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000\""};
+    const auto referenceChain = quantity("0x7a69");
+    const bundler::BlockObservation referenceBlock{referenceChain, quantity("0x6"),
+        core::Hash256::fromHex(
+            "0xb63ade1f2ed1f1b53d45309edbacc27e169ef0282254ef006c54367cf8f12ea1").value()};
+    const auto referenceCaller =
+        core::Address::fromHex("0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266").value();
+    for (const auto& fixture : referenceDeposits) {
+        const bundler::Domain referenceDomain{
+            referenceChain, core::Address::fromHex(fixture.entryPoint).value(), fixture.version};
+        const bundler::AggregatorObservation referenceSubject{referenceDomain, referenceBlock,
+            core::Address::fromHex(fixture.subject).value(), hash(0x5a)};
+        const auto referencePlan =
+            bundler::aggregatorStakeReadRequest(referenceSubject, referenceCaller, provider);
+        const auto capturedParams = "[{\"from\":\"" + referenceCaller.toHex() +
+            "\",\"to\":\"" + std::string{fixture.entryPoint} +
+            "\",\"data\":\"0x5287ce12" + std::string(24, '0') +
+            std::string{fixture.subject.substr(2)} + "\"},{\"blockHash\":\"" +
+            referenceBlock.hash.toHex() + "\",\"requireCanonical\":true}]";
+        if (!referencePlan || referencePlan->request.method != "eth_call" ||
+            referencePlan->request.params != capturedParams) {
+            return 192;
+        }
+        const auto referenceResult = bundler::decodeAggregatorStakeRead(
+            *referencePlan, {codec::Success{std::string{referenceReply}}}, provider);
+        if (!referenceResult || referenceResult->deposit != quantity("0xde0b6b3a7640000") ||
+            referenceResult->staked || referenceResult->stake != core::UInt256{} ||
+            referenceResult->unstakeDelaySec != 0 || referenceResult->withdrawTime != 0 ||
+            bundler::checkAggregatorStake(
+                *referenceResult, referenceSubject, quantity("0x1"), 1)) {
+            return 193;
+        }
     }
 
     core::UInt256::Bytes validationBytes{};

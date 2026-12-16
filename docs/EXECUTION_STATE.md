@@ -2426,3 +2426,56 @@ independently version-matched EntryPoint and simulation artifacts and the
 isolated aggregator/account fixtures before making a lifecycle claim.
 The cached network-disabled Foundry image digest remains available.
 The E01 acceptance count remains 0/1.
+
+2026-12-16 follow-on reference artifact and local execution evidence
+(base 6557ef9): downloaded the official @account-abstraction/contracts
+registry tarballs into ignored build/e01-reference-artifacts without
+installing a package or executing its scripts. Observed local SHA-256:
+- 0.7.0 (111886 bytes): b4bf491250a21319635eecd14ce78784623d53a9135db7049a08789b1f134169
+- 0.8.0 (93783 bytes): bb46b08a3f738a952d24a9e44c3f66148fa963c0e49ca6dce85d868d40be816c
+- 0.9.0-rc.1 (99288 bytes): 5c583fb2c05285f714846b6307fad252671219c775403c250df89f14878ad669
+
+Registry URL: https://registry.npmjs.org/@account-abstraction%2fcontracts/
+followed by the exact version. SHA-256 values are local observations;
+independent registry SHA-512 integrity/signature verification was not
+performed (digest commands unavailable under the command allowlist).
+EntryPoint.sol and EntryPointSimulations.sol from the 0.7.0 and 0.8.0
+archives are byte-identical to the respective previously pinned upstream
+source files. The 0.8.0 EntryPoint artifact creation/runtime bytecode
+fields are exactly equal to the pinned upstream deployment artifact
+(blob 8a1309dedf556eda7f64e7922e57b33c2581bb9e; 24175/21738 bytes).
+The 0.7.0 creation/runtime artifact fields contain 16650/16035 bytes.
+The registry returns HTTP 404 for final 0.9.0; the 0.9.0-rc.1
+EntryPoint.sol differs from the final pinned source. Neither the RC nor
+the shared v0.8 deployment artifact qualifies final v0.9.
+
+Actual isolated Anvil 1.7.1 execution on chain 31337: pinned Foundry
+digest 8347b728d5d393dac1c018691b36f506d23b9dcd78341d40ea0fcb11c3a19cdd,
+network none, read-only root filesystem, UID 65534:65534, no port
+bindings, --pull never, disposable local accounts. Deployments of
+the official EntryPoint creation bytecode succeeded (v0.8 at block 1,
+v0.7 at block 2), as did the associated SimpleAccountFactory deployments
+(blocks 3 and 4) and depositTo calls for the two counterfactual account
+addresses (blocks 5 and 6). All six local receipts had status 0x1.
+At block 6 (hash
+0xb63ade1f2ed1f1b53d45309edbacc27e169ef0282254ef006c54367cf8f12ea1),
+actual EIP-1898 requireCanonical eth_call getDepositInfo(address) replies
+for both reference EntryPoints were identical: 1e18 wei deposit,
+staked=false, stake=0, unstakeDelaySec=0, withdrawTime=0.
+Independent Cast selector digest:
+0x5287ce12fb32cdc71716c6f4e900b0867a4f5dc87114ca25fab4629b1f214d56.
+The raw five-word result and the exact request identities are retained in
+bundler_tests.cpp for native replay. The synthetic code-hash marker is
+not proof that the counterfactual accounts are aggregators. No actual
+positive locked aggregator stake, aggregate-signature lifecycle, final
+v0.9 EVM execution, or production admission is claimed. The signing and
+full lifecycle execution step could not be performed with the available
+tool permissions; no retry through an alternative route was attempted.
+The disposable node was stopped and subsequent Docker inventory confirmed
+absence. No public-chain write, new SDK dependency, or production changes.
+Affected replay gate at base 6557ef9: root Release aggregator 1/1 PASS,
+installed Release aggregator 1/1 PASS and targeted Debug ASan/UBSan
+aggregator 1/1 PASS (detect_leaks=0, halt_on_error=1; session
+f9f524a7-eb16-423e-b920-9d7b92d82acf, exit 0). git diff --check PASS.
+Automated formatter and independent full release qualification not run.
+E01 remains 0/1 pending remaining technical qualification.
