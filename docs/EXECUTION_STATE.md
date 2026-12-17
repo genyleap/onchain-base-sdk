@@ -2671,3 +2671,63 @@ authentication claimed. E01 still requires the original independent
 execution, trace/storage compliance, proxy and artifact gates.
 E02 still requires authorized external service evidence and E01.
 No acceptance count change.
+
+2026-12-17 v0.9 deployed EntryPoint full source-record correlation
+(base 5b77dc1): retrieved the Sourcify chain 8453 exact_match record
+15378634 for 0x433709009B8330FDa32311DF1C2AFA402eD8D009:
+https://sourcify.dev/server/v2/contract/8453/0x433709009B8330FDa32311DF1C2AFA402eD8D009?fields=all
+The compilation reports solc 0.8.28+commit.7893614a. All 29 returned
+source contents matched their corresponding upstream GitHub file contents
+exactly, without normalization. The 17 account-abstraction files were
+fetched at pinned commit b36a1ed52ae00da6f8a4c8d50181e2877e4fa410.
+The 12 OpenZeppelin files were fetched at v5.1.0, as selected by the
+pinned account-abstraction yarn.lock entry @openzeppelin/contracts@^5.1.0.
+The lockfile Git blob is a72b95a151e4c21431dab622d8fa96f2a749cd33.
+The selected registry package is contracts-5.1.0.tgz (lockfile SHA-1
+4e61162f2a2bf414c4e10c45eca98ce5f1aadbd4). No package installation
+or runtime dependency addition.
+
+Exact source comparison manifest (upstream paths and Git blob IDs):
+account-abstraction/contracts/
+  core/Eip7702Support.sol 51cababded8e1d0eb2dae0f52b51c6bf6b7976bb
+  core/EntryPoint.sol 3b4feb6ec0ed1cf41310b24858c81f5012572af9
+  core/Helpers.sol b00524b24d0c8baaa6cacfb29a7c7ff603d1ce33
+  core/NonceManager.sol 4c0becd24f6e6d3b1a9b1b1464e94bd10a0a26a6
+  core/SenderCreator.sol 18069895c02db8c0f34d0c1fb5a7e84622b2e60a
+  core/StakeManager.sol 9731ea231a366e43f6eb65b61446f08e3f7d13cd
+  core/UserOperationLib.sol c3fda269986ed74ba2aa6090d5f684138bc34b94
+  interfaces/IAccount.sol e396ba8ba3797d198b050029ff4e9672a8665e35
+  interfaces/IAccountExecute.sol 15e40501dbc0a6edc03449f4cdab4003d660bbee
+  interfaces/IAggregator.sol c320cac5be6a5d80d0ac1ec559e180aaa7e6f7cf
+  interfaces/IEntryPoint.sol 7d5f568b12bbf498efe80e929e6db7b631955c18
+  interfaces/INonceManager.sol dd13609141117bd13cb1e32c919161a710dd22d1
+  interfaces/IPaymaster.sol 4a1364a41530687cec24d1dbb0e6c73352c98a26
+  interfaces/ISenderCreator.sol 68d867a670ff5c26be68f5420728886ee976ba4c
+  interfaces/IStakeManager.sol f16d4c5eba4237e8a2c66cb387cd6ca35c6475d9
+  interfaces/PackedUserOperation.sol bc14fb30e1b854e9d73c55e49da155794bbf4b8f
+  utils/Exec.sol ef06f9db288a993c417574bf254e86c9851cf2e3
+openzeppelin-contracts/contracts/
+  interfaces/IERC5267.sol 47a9fd5885563f1d65a77f0847bdd91bfed9d17a
+  utils/cryptography/EIP712.sol f15a67bd9b5a0e8a1e98d463dec80387dfd6349c
+  utils/cryptography/MessageHashUtils.sol e1cbccb65ecc7b8870462651e7f0878ee4d1fc5c
+  utils/introspection/ERC165.sol 9fbce0447e77f71b80bbfe9514178c0ceb1532ce
+  utils/introspection/IERC165.sol 719ec358659d3bb92f2c6de3ca77ed7aad249d90
+  utils/math/Math.sol 85a420b1a7b262af6555743fc0a0b2d485f2bde7
+  utils/math/SafeCast.sol b345ede1e6994a12d8ca5ba4b6e87401952cb116
+  utils/math/SignedMath.sol 7c97aa4c22da6567126a82c6949ec39e363ea891
+  utils/Panic.sol e168824d34b3f0ba0be33317fb34b9e74fc148b6
+  utils/ShortStrings.sol fb8bde516685af590c53dd1576b4f96a917d54cf
+  utils/StorageSlot.sol aebb10524a2c82aa78ceb8394e5f3c1b0e5abeea
+  utils/Strings.sol 35cdf5baa766916cd6e780c06c370b4065b7074d
+
+Source-record coverage 29/29 PASS; no mismatches or missing returned
+source files. This extends the earlier exact runtime byte observation
+at Base block 71305989, not an independent compiler reproduction or
+new on-chain observation. The registry package integrity was not
+independently recalculated; only returned source content was compared.
+No source of the SDK changed, so native builds/tests were not repeated.
+The v0.9 audit document remains identity-verified but content-unverified:
+public raw and GitHub PDF views were inaccessible. No audit-to-deployment
+hash comparison, final simulation-runtime qualification, external
+reputation/trace-provider qualification or signed execution gate is
+claimed. E01 remains unaccepted; no acceptance count change.
