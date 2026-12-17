@@ -2627,3 +2627,47 @@ service qualification claimed for this increment. External integration
 requires independently approved service endpoint/trust configuration
 and authorized service access; E01's original execution blocker
 remains. No acceptance count change.
+
+E01 passive reputation policy increment (base da0cf1b): ERC-7766
+requires rejection of throttled/banned aggregators. Added
+AggregatorReputationObservation and checkAggregatorReputation to the
+existing Bundler module. Only Ok reports correlated with the exact
+caller-selected domain/block/deployment and nonzero independently
+selected reputation source identity pass. Unknown and unrecognized
+states fail closed. The report is caller-authenticated; block binding
+does not prove off-chain reputation freshness. No calculation, live
+service query, mutation, signing, or automated admission. The existing
+stake predicate remains independent. Official reference:
+https://eips.ethereum.org/EIPS/eip-7766
+
+V3 verification: existing Clang 23 Release root and installed Bundler
+consumers, plus Debug ASan/UBSan. Initial fixture compilation failed
+because Hash256 has no default constructor; corrected to the existing
+hash(0) fixture. First corrected root/installed suites 10/10 each PASS.
+Initial sanitizer aggregation session was terminated after prolonged
+CPU activity; no unrelated process was stopped. Separated the new
+reputation test from the unchanged aggregation fixture. Session
+627afab3-db68-4138-9b8e-57bee93b4ef6: root/installed configure and
+build PASS (10/10 build steps each); CTest 11/11 each PASS.
+Debug sanitizer build PASS, but both cases timed out with LeakSanitizer
+warning that ptrace is blocked and child signal 31. No security policy
+was changed. ASan/UBSan-only execution with detect_leaks=0 in session
+9ebc55d1-1f50-441a-b72d-95e1fd6befa1 exited 0, 2/2 PASS.
+LeakSanitizer remains NOT VERIFIED in this environment.
+Commands:
+cmake --build build/e01-rpc-release --target onchain_bundler_tests --parallel 1
+cmake --install build/e01-rpc-release --prefix build/e01-rpc-prefix
+ctest --test-dir build/e01-rpc-release -R '^account[.]bundler[.]' --output-on-failure --no-tests=error --timeout 15
+cmake --build build/e01-rpc-consumer --target bundler_consumer --parallel 1
+ctest --test-dir build/e01-rpc-consumer -R '^installed[.]account[.]bundler[.]' --output-on-failure --no-tests=error --timeout 15
+cmake --build build/e01-rpc-sanitizer --target onchain_bundler_tests --parallel 1
+ctest --test-dir build/e01-rpc-sanitizer -R '^account[.]bundler[.]aggregator(-reputation)?$' --output-on-failure --no-tests=error --timeout 15
+cmake -E env ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/e01-rpc-sanitizer -R '^account[.]bundler[.]aggregator(-reputation)?$' --output-on-failure --no-tests=error --timeout 15
+
+Changed-line formatter clang-format-diff-23 was not allowlisted;
+manual scoped diff review and git diff --check PASS. No complete
+release/security qualification or external reputation authority
+authentication claimed. E01 still requires the original independent
+execution, trace/storage compliance, proxy and artifact gates.
+E02 still requires authorized external service evidence and E01.
+No acceptance count change.

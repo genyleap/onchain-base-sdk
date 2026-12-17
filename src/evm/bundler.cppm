@@ -586,6 +586,42 @@ struct AggregatorStakeObservation final {
     const core::UInt256& minimumStake, std::uint32_t minimumDelaySec)
     -> std::expected<void, Error>;
 
+/** @brief Observed reputation state; missing or unsupported evidence is Unknown. */
+enum class AggregatorReputation {
+    Unknown,
+    Ok,
+    Throttled,
+    Banned
+};
+
+/**
+ * @brief Passive, caller-authenticated reputation observation for one aggregator.
+ * @note The source is a caller-defined nonzero identity of its independently
+ *       selected reputation authority, not an on-chain hash or authentication proof.
+ *       The block binds the observation to the caller's current review snapshot;
+ *       reputation itself is off-chain and is not proven by the block.
+ */
+struct AggregatorReputationObservation final {
+    AggregatorObservation aggregator;
+    core::Hash256 source;
+    AggregatorReputation status{AggregatorReputation::Unknown};
+};
+
+/**
+ * @brief Reject unknown, throttled or banned aggregator reputation observations.
+ * @param observation Authenticated, current reputation report supplied by the caller.
+ * @param allowed Independently selected aggregator deployment and review block.
+ * @param trustedSource Nonzero independently selected reputation authority identity.
+ * @return Success only for exact identity/source correlation and Ok status;
+ *         InvalidIdentity for mismatched or invalid identities, NotApproved otherwise.
+ * @note No network access, reputation calculation, mutation, proof of authenticity,
+ *       operation authorization or admission side effect. A caller must establish
+ *       report freshness/authenticity and separately enforce all other policies.
+ */
+[[nodiscard]] auto checkAggregatorReputation(
+    const AggregatorReputationObservation& observation, const AggregatorObservation& allowed,
+    const core::Hash256& trustedSource) noexcept -> std::expected<void, Error>;
+
 /** @brief Per-operation IAggregator.validateUserOpSignature call plan. */
 struct AggregatorUserOpSignaturePlan final {
     AggregatorObservation aggregator;

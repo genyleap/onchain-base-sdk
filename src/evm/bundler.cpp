@@ -2054,6 +2054,21 @@ auto checkAggregatorStake(
     return {};
 }
 
+auto checkAggregatorReputation(
+    const AggregatorReputationObservation& observation, const AggregatorObservation& allowed,
+    const core::Hash256& trustedSource) noexcept -> std::expected<void, Error>
+{
+    if (!validAggregatorObservation(allowed) ||
+        !sameAggregator(observation.aggregator, allowed) ||
+        trustedSource == zeroHash || observation.source != trustedSource) {
+        return std::unexpected{Error::InvalidIdentity};
+    }
+    if (observation.status != AggregatorReputation::Ok) {
+        return std::unexpected{Error::NotApproved};
+    }
+    return {};
+}
+
 auto aggregatorUserOpSignatureRequest(
     const ExecutionSimulationPlan& simulation,
     const ExecutionSimulationResult& result,

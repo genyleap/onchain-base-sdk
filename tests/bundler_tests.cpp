@@ -985,6 +985,51 @@ auto entryPointExecutionSimulation() -> int
     return 0;
 }
 
+auto aggregatorReputation() -> int
+{
+    const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V09};
+    const bundler::BlockObservation block{domain.chainId, quantity("0x100"), hash(0x11)};
+    const bundler::AggregatorObservation allowed{domain, block, address(4), hash(0x5a)};
+    const auto source = hash(0x71);
+    bundler::AggregatorReputationObservation reputation{allowed, source};
+    const auto rejected = [&](bundler::Error error) {
+        const auto checked = bundler::checkAggregatorReputation(reputation, allowed, source);
+        return !checked && checked.error() == error;
+    };
+    if (!rejected(bundler::Error::NotApproved)) {
+        return 194;
+    }
+    for (const auto status : {bundler::AggregatorReputation::Throttled,
+             bundler::AggregatorReputation::Banned,
+             static_cast<bundler::AggregatorReputation>(99)}) {
+        reputation.status = status;
+        if (!rejected(bundler::Error::NotApproved)) {
+            return 195;
+        }
+    }
+    reputation.status = bundler::AggregatorReputation::Ok;
+    if (!bundler::checkAggregatorReputation(reputation, allowed, source) ||
+        bundler::checkAggregatorReputation(reputation, allowed, hash(0)) ||
+        bundler::checkAggregatorReputation(reputation, allowed, hash(0x72))) {
+        return 196;
+    }
+    reputation.aggregator.block.hash = hash(0x66);
+    if (!rejected(bundler::Error::InvalidIdentity)) {
+        return 197;
+    }
+    reputation.aggregator = allowed;
+    reputation.aggregator.runtimeCodeHash = hash(0x73);
+    if (!rejected(bundler::Error::InvalidIdentity)) {
+        return 198;
+    }
+    reputation.aggregator = allowed;
+    reputation.source = hash(0);
+    if (!rejected(bundler::Error::InvalidIdentity)) {
+        return 199;
+    }
+    return 0;
+}
+
 auto aggregation() -> int
 {
     const SelectorHash provider;
@@ -2039,6 +2084,9 @@ auto main(int argc, char** argv) -> int
     }
     if (mode == "aggregator") {
         return aggregation();
+    }
+    if (mode == "aggregator-reputation") {
+        return aggregatorReputation();
     }
     if (mode == "authorization") {
         return authorization();

@@ -652,11 +652,18 @@ deposit (uint256), staked (bool), stake (uint112), unstakeDelaySec (uint32)
 and withdrawTime (uint48). `checkAggregatorStake` requires the caller's
 approved exact aggregator/domain/block/code identity, positive caller-selected
 minimum locked stake and unstake delay, and no pending withdrawal.
-This is a read-only stake policy helper; it does not authenticate the RPC,
-certify a reputation score, enforce ERC-7562 opcode/storage compliance
-or qualify proxy implementation/upgrade state. Those independent policies
-and live deployment evidence remain mandatory for the applicable operational
-admission and release profile. Runtime code hash
+This is a read-only stake policy helper; it does not authenticate the RPC.
+The separate `checkAggregatorReputation` predicate checks a caller-authenticated
+reputation report against an independently selected nonzero authority identity
+and exact aggregator/domain/block/code identity. Only `Ok` is accepted;
+missing, unknown, throttled, banned and unrecognized states are rejected.
+This follows the conservative aggregator reputation requirement of ERC-7766
+(https://eips.ethereum.org/EIPS/eip-7766). Reputation remains off-chain:
+the review block is a correlation label, not proof of the report's freshness
+or authenticity. No reputation query, computation, database, automatic
+admission, or state mutation is provided. Full ERC-7562 opcode/storage
+compliance, externally authenticated reputation evidence, proxy implementation/
+upgrade state and live deployment qualification remain independent gates. Runtime code hash
 matching is not a state proof. See ERC-4337, ERC-7769 and
 [ADR-0226](adr/0226-erc4337-aggregator-signature-pipeline.md).
 
