@@ -2,13 +2,13 @@
 
 **Build onchain. Build natively.**
 
-A native C++26 SDK for Base and EVM-compatible networks. Use C++ modules to work with exact onchain values, encode Solidity calls, and assemble EVM transactions. Start offline; add a transport or an external signer only when you need one.
+A toolkit for building on Base and other EVM-compatible networks. Work with tokens, prepare smart-contract calls, and assemble transactions. Start offline, then connect an RPC provider or external signer when your app needs one.
 
 Maintained by Genyleap. This is an independent, pre-release project, not an official Base product or endorsement.
 
 ## Quick start
 
-This example encodes `(uint256, bool)` as Solidity ABI data, decodes it, and checks the round trip. It needs no wallet, RPC endpoint, or private key.
+Prepare a read-only ERC-20 `balanceOf(address)` call for [Genyleap’s GENY token](https://genyleap.com/token) on Base Mainnet. Replace the example owner address with the account you want to query. The program builds calldata offline; it does not connect to a wallet or send a request.
 
 ### 1. Build and install the SDK
 
@@ -33,9 +33,9 @@ In a separate folder, create these two files. Use the same compiler and standard
 cmake_minimum_required(VERSION 4.5)
 project(OnchainQuickstart LANGUAGES CXX)
 
-find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED)
+find_package(OnchainBaseSdk 0.1.0 EXACT CONFIG REQUIRED COMPONENTS Erc20)
 add_executable(onchain-quickstart main.cpp)
-target_link_libraries(onchain-quickstart PRIVATE OnchainBaseSdk::Core OnchainBaseSdk::Abi)
+target_link_libraries(onchain-quickstart PRIVATE OnchainBaseSdk::Core OnchainBaseSdk::Erc20)
 set_target_properties(onchain-quickstart PROPERTIES
     CXX_SCAN_FOR_MODULES ON
     CXX_EXTENSIONS OFF)
@@ -44,40 +44,43 @@ set_target_properties(onchain-quickstart PROPERTIES
 **`main.cpp`**
 
 ```cpp
-#include <array>
-#include <cstdint>
+#include <cstdio>
 #include <expected>
-#include <iostream>
+#include <print>
 #include <string>
-#include <variant>
 #include <vector>
 
 import onchain.core;
-import onchain.encoding.abi;
+import onchain.evm.contract;
+import onchain.evm.contract.erc20;
 
-namespace abi = onchain::encoding::abi;
+namespace erc20 = onchain::evm::contract::erc20;
 
 int main()
 {
-    const auto amount = onchain::core::UInt256::fromQuantity("0x100");
-    if (!amount) {
+    using onchain::core::Address;
+    using onchain::core::UInt256;
+
+    const auto base = UInt256::fromQuantity("0x2105"); // Base Mainnet, 8453
+    const auto geny = Address::fromHex("0x2a3d6f8c1fc4acdcf3a75d19b445bae02f03676b");
+    const auto owner = Address::fromHex("0x1111111111111111111111111111111111111111");
+    if (!base || !geny || !owner) {
+        std::println(stderr, "Invalid chain ID or address");
         return 1;
     }
 
-    const abi::Values values{*amount, true};
-    constexpr std::array types{abi::Type::UInt256, abi::Type::Bool};
-    const auto encoded = abi::encode(values);
-    if (!encoded) {
+    const auto call = erc20::balanceOf({*base, *geny}, *owner);
+    if (!call) {
+        std::println(stderr, "Could not prepare GENY balanceOf");
         return 2;
     }
 
-    const auto decoded = abi::decode(types, *encoded);
-    if (!decoded || *decoded != values) {
-        return 3;
+    std::println("to:   {}", call->target.address.toHex());
+    std::print("data: 0x");
+    for (const auto byte : call->calldata) {
+        std::print("{:02x}", byte);
     }
-
-    std::cout << amount->toDecimal() << " encoded in " << encoded->size() << " bytes\n";
-    return 0;
+    std::println();
 }
 ```
 
@@ -94,8 +97,11 @@ cmake --build build
 Expected output on Linux:
 
 ```text
-256 encoded in 64 bytes
+to:   0x2a3d6f8c1fc4acdcf3a75d19b445bae02f03676b
+data: 0x70a082310000000000000000000000001111111111111111111111111111111111111111
 ```
+
+Use the printed `to` and `data` as the call object in `eth_call` on Base Mainnet. Its response is the balance in GENY base units; `erc20::decodeAmount` accepts the decoded response bytes. See the [GENY developer guide](https://docs.genyleap.com/geny-token/developers?lang=en) for network and token details.
 
 ## What to use next
 
@@ -105,6 +111,7 @@ Expected output on Linux:
 | Encode and decode canonical RLP | `onchain.encoding.rlp` | `OnchainBaseSdk::Rlp` |
 | Work with Solidity ABI values | `onchain.encoding.abi` | `OnchainBaseSdk::Abi` |
 | Use nested tuple and array schemas | `onchain.encoding.abi.aggregate` | `OnchainBaseSdk::AbiAggregate` |
+| Prepare ERC-20 calls such as `balanceOf` | `onchain.evm.contract.erc20` | `OnchainBaseSdk::Erc20` |
 | Assemble EVM transaction data | `onchain.evm.transaction` | `OnchainBaseSdk::Transaction` |
 | Connect an external signer | `onchain.evm.transaction.signing` | `OnchainBaseSdk::TransactionSigning` |
 | Send asynchronous JSON-RPC requests with a caller-supplied transport | `onchain.rpc.client` | `OnchainBaseSdk::RpcClient` (experimental) |
