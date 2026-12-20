@@ -31,7 +31,7 @@ bool supported(const core::UInt256& chain)
            chain == core::UInt256::fromQuantity("0x14a34").value();
 }
 
-auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> quantity64(std::string_view text)
 {
     const auto quantity = core::UInt256::fromQuantity(text);
     if (!quantity) {

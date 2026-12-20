@@ -24,7 +24,7 @@ constexpr core::Address zeroAddress{core::Address::Bytes{}};
 constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
 constexpr std::uint64_t maximumAgeSeconds{120};
 
-auto number(std::uint64_t value) noexcept -> core::UInt256
+core::UInt256 number(std::uint64_t value) noexcept
 {
     core::UInt256::Bytes bytes{};
     for (auto it = bytes.rbegin(); it != bytes.rend(); ++it) {

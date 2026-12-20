@@ -36,7 +36,7 @@ namespace events = onchain::evm::events;
 namespace wire = x402::json;
 namespace codec = onchain::rpc::codec;
 
-auto hash(std::uint8_t value) -> core::Hash256
+core::Hash256 hash(std::uint8_t value)
 {
     core::Hash256::Bytes bytes{};
     bytes.fill(value);

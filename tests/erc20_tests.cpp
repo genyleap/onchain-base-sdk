@@ -22,7 +22,7 @@ namespace abi = onchain::encoding::abi;
 namespace contract = onchain::evm::contract;
 namespace erc20 = contract::erc20;
 
-auto address(std::uint8_t marker) -> core::Address
+core::Address address(std::uint8_t marker)
 {
     core::Address::Bytes bytes{};
     bytes.front() = marker;
@@ -30,7 +30,7 @@ auto address(std::uint8_t marker) -> core::Address
     return core::Address{bytes};
 }
 
-auto chain() -> core::UInt256
+core::UInt256 chain()
 {
     return *core::UInt256::fromQuantity("0x2105");
 }

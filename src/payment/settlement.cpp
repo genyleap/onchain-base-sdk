@@ -41,7 +41,7 @@ std::optional<std::string_view> text(const Node& node, std::string_view key)
     return value->text;
 }
 
-auto quantity(const Node& node, std::string_view key) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> quantity(const Node& node, std::string_view key)
 {
     const auto value = text(node, key);
     if (!value || !core::UInt256::fromQuantity(*value)) {

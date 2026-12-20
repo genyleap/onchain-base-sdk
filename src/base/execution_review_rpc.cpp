@@ -43,7 +43,7 @@ auto quantity(std::string_view text) -> std::optional<core::UInt256>
     return result ? std::optional{*result} : std::nullopt;
 }
 
-auto number(std::uint64_t value) noexcept -> core::UInt256
+core::UInt256 number(std::uint64_t value) noexcept
 {
     core::UInt256::Bytes bytes{};
     for (auto it = bytes.rbegin(); it != bytes.rend(); ++it) {
@@ -53,7 +53,7 @@ auto number(std::uint64_t value) noexcept -> core::UInt256
     return core::UInt256{bytes};
 }
 
-auto narrow64(const core::UInt256& value) noexcept -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> narrow64(const core::UInt256& value) noexcept
 {
     const auto bytes = value.bytes();
     constexpr std::size_t width{8};

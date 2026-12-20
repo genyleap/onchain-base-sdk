@@ -121,7 +121,7 @@ std::optional<std::string_view> stringResult(std::string_view json)
     return json.substr(1, json.size() - 2);
 }
 
-auto nibble(char digit) noexcept -> std::optional<std::uint8_t>
+std::optional<std::uint8_t> nibble(char digit) noexcept
 {
     if (digit >= '0' && digit <= '9') {
         return static_cast<std::uint8_t>(digit - '0');
@@ -485,7 +485,7 @@ auto JournaledSubmissionSession::phase() const noexcept -> SubmissionPhase
 
 namespace {
 
-auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> quantity64(std::string_view text)
 {
     const auto value = core::UInt256::fromQuantity(text);
     if (!value) {

@@ -132,7 +132,7 @@ bool optionalNumber(const json::Node& node, std::string_view key, std::optional<
     return true;
 }
 
-auto unsignedInteger(const json::Node& node) -> std::optional<std::uint32_t>
+std::optional<std::uint32_t> unsignedInteger(const json::Node& node)
 {
     if (node.kind != json::Kind::Number || node.text.empty() || node.text.front() == '-') {
         return {};
@@ -379,7 +379,7 @@ auto hashOf(const json::Node& node) -> std::optional<core::Hash256>
     return *value;
 }
 
-auto blockOf(const json::Node& node) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> blockOf(const json::Node& node)
 {
     if (node.kind != json::Kind::String || node.text.empty() ||
         (node.text.size() > 1 && node.text.front() == '0') || node.text.front() < '0' ||

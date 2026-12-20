@@ -24,7 +24,7 @@ namespace auth = x402::authorization;
 namespace approval = x402::approval;
 namespace verification = x402::verification;
 
-auto hash(std::uint8_t value) -> core::Hash256
+core::Hash256 hash(std::uint8_t value)
 {
     core::Hash256::Bytes bytes{};
     bytes.fill(value);

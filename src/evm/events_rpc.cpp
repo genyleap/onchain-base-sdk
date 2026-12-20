@@ -43,7 +43,7 @@ constexpr std::array logFields{codec::ProjectionField{"blockNumber", codec::Proj
     codec::ProjectionField{"removed", codec::ProjectionKind::Boolean}};
 
 // The event position stores uint64 quantities, so reject overflow without narrowing.
-[[nodiscard]] auto quantity64(std::string_view text) noexcept -> std::optional<std::uint64_t>
+[[nodiscard]] std::optional<std::uint64_t> quantity64(std::string_view text) noexcept
 {
     if (!text.starts_with("0x")) {
         return std::nullopt;

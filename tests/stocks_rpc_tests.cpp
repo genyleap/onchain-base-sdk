@@ -37,7 +37,7 @@ namespace transport = onchain::transport;
 
 using Result = std::expected<std::optional<rpc::Observation>, rpc::Failure>;
 
-auto hash(std::uint8_t last) -> core::Hash256
+core::Hash256 hash(std::uint8_t last)
 {
     core::Hash256::Bytes bytes{};
     bytes.back() = last;

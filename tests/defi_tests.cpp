@@ -20,12 +20,12 @@ namespace exchange = defi::uniswap_v2;
 namespace lending = defi::aave_v3;
 using onchain::evm::contract::Target;
 
-auto number(std::string_view text) -> core::UInt256
+core::UInt256 number(std::string_view text)
 {
     return core::UInt256::fromDecimal(text).value();
 }
 
-auto address(std::uint8_t marker) -> core::Address
+core::Address address(std::uint8_t marker)
 {
     core::Address::Bytes bytes{};
     bytes.fill(marker);

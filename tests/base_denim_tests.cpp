@@ -17,12 +17,12 @@ namespace denim = onchain::base::denim;
 namespace events = onchain::evm::events;
 namespace codec = onchain::rpc::codec;
 
-auto chain() -> core::UInt256
+core::UInt256 chain()
 {
     return core::UInt256::fromQuantity("0x2105").value();
 }
 
-auto hash(std::uint8_t value) -> core::Hash256
+core::Hash256 hash(std::uint8_t value)
 {
     core::Hash256::Bytes bytes{};
     bytes.fill(value);

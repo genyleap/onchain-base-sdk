@@ -35,7 +35,7 @@ constexpr Selector tokenSelector{0x54, 0x0a, 0xbf, 0x73};
 constexpr Selector sentSelector{0x82, 0xe3, 0x70, 0x2d};
 constexpr Selector finalizedSelector{0xa1, 0x42, 0x38, 0xe7};
 
-auto number(std::uint32_t value) noexcept -> core::UInt256
+core::UInt256 number(std::uint32_t value) noexcept
 {
     core::UInt256::Bytes bytes{};
     bytes[28] = static_cast<std::uint8_t>(value >> 24);

@@ -192,7 +192,7 @@ bool optionalAmount(const json::Node& node, std::string_view key, std::optional<
 
 constexpr std::uint64_t maximumUnixSeconds{253402300799};
 
-auto utcTimestamp(std::string_view text) -> std::optional<std::int64_t>
+std::optional<std::int64_t> utcTimestamp(std::string_view text)
 {
     if (text.size() != 20 || text[4] != '-' || text[7] != '-' || text[10] != 'T' || text[13] != ':' ||
         text[16] != ':' || text[19] != 'Z') {
@@ -265,7 +265,7 @@ bool decimalUsd(std::string_view text)
     return digits(whole) && (dot == std::string_view::npos || digits(text.substr(dot + 1)));
 }
 
-auto bps(const json::Node& node, std::string_view key) -> std::optional<std::int32_t>
+std::optional<std::int32_t> bps(const json::Node& node, std::string_view key)
 {
     const auto* value = fieldOf(node, key, json::Kind::Number);
     if (!value || value->text == "-0") {

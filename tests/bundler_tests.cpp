@@ -25,21 +25,21 @@ namespace bundler = onchain::evm::account::bundler;
 namespace codec = onchain::rpc::codec;
 namespace operation = onchain::evm::account::operation;
 
-auto hash(std::uint8_t marker) -> core::Hash256
+core::Hash256 hash(std::uint8_t marker)
 {
     core::Hash256::Bytes bytes{};
     bytes.fill(marker);
     return core::Hash256{bytes};
 }
 
-auto address(std::uint8_t marker) -> core::Address
+core::Address address(std::uint8_t marker)
 {
     core::Address::Bytes bytes{};
     bytes.fill(marker);
     return core::Address{bytes};
 }
 
-auto quantity(std::string_view text) -> core::UInt256
+core::UInt256 quantity(std::string_view text)
 {
     return core::UInt256::fromQuantity(text).value();
 }

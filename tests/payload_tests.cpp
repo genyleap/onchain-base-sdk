@@ -28,7 +28,7 @@ namespace verification = x402::verification;
 namespace payload = x402::payload;
 namespace wire = x402::json;
 
-auto hash(std::uint8_t value) -> core::Hash256
+core::Hash256 hash(std::uint8_t value)
 {
     core::Hash256::Bytes bytes{};
     bytes.fill(value);

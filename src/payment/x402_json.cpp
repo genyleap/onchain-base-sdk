@@ -53,7 +53,7 @@ bool optionalText(const Node& object, std::string_view key)
     return !field(object, key) || text(object, key).has_value();
 }
 
-auto integer(const Node& object, std::string_view key) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> integer(const Node& object, std::string_view key)
 {
     const auto* member = field(object, key);
     if (!member || member->kind != Kind::Number || member->text.empty() || member->text.front() == '-') {

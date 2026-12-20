@@ -24,12 +24,12 @@ namespace contract = onchain::evm::contract;
 namespace defi = contract::defi;
 namespace transaction = onchain::evm::transaction;
 
-auto number(std::string_view text) -> core::UInt256
+core::UInt256 number(std::string_view text)
 {
     return core::UInt256::fromDecimal(text).value();
 }
 
-auto address(std::uint8_t marker) -> core::Address
+core::Address address(std::uint8_t marker)
 {
     core::Address::Bytes bytes{};
     bytes.fill(marker);
@@ -44,7 +44,7 @@ auto prepare(const review::Terms& terms) -> std::expected<transaction::Preimage,
                             terms.gasLimit, target.address, terms.valueWei, terms.call.calldata});
 }
 
-auto transferAddress(const core::Address& account) -> core::Hash256
+core::Hash256 transferAddress(const core::Address& account)
 {
     core::Hash256::Bytes word{};
     const auto bytes = account.bytes();

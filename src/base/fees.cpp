@@ -49,7 +49,7 @@ auto multiply(
     return core::UInt256{bytes};
 }
 
-auto fromUint64(std::uint64_t value) noexcept -> core::UInt256
+core::UInt256 fromUint64(std::uint64_t value) noexcept
 {
     core::UInt256::Bytes bytes{};
     for (auto it = bytes.rbegin(); it != bytes.rend(); ++it) {
@@ -59,7 +59,7 @@ auto fromUint64(std::uint64_t value) noexcept -> core::UInt256
     return core::UInt256{bytes};
 }
 
-auto divideMillion(const core::UInt256& value) noexcept -> core::UInt256
+core::UInt256 divideMillion(const core::UInt256& value) noexcept
 {
     auto bytes = value.bytes();
     std::uint32_t remainder{};

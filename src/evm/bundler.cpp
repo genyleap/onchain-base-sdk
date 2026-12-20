@@ -120,14 +120,14 @@ bool validVersion(Version version)
     return false;
 }
 
-auto prefixAddress(std::span<const std::uint8_t> input) -> core::Address
+core::Address prefixAddress(std::span<const std::uint8_t> input)
 {
     core::Address::Bytes bytes{};
     std::ranges::copy(input.first<addressSize>(), bytes.begin());
     return core::Address{bytes};
 }
 
-auto gasQuantity(std::span<const std::uint8_t, gasSize> input) -> core::UInt256
+core::UInt256 gasQuantity(std::span<const std::uint8_t, gasSize> input)
 {
     core::UInt256::Bytes bytes{};
     std::ranges::copy(input, bytes.begin() + gasSize);
@@ -146,7 +146,7 @@ std::string hexBytes(std::span<const std::uint8_t> bytes)
     return result;
 }
 
-auto hexNibble(char value) -> std::optional<std::uint8_t>
+std::optional<std::uint8_t> hexNibble(char value)
 {
     constexpr std::string_view lower{"0123456789abcdef"};
     constexpr std::string_view upper{"0123456789ABCDEF"};
@@ -391,7 +391,7 @@ struct PackedOperationLayout final {
     std::size_t signatureLength;
 };
 
-auto aggregatorFailureSentinel() -> core::Address
+core::Address aggregatorFailureSentinel()
 {
     core::Address::Bytes bytes{};
     bytes.back() = 1;

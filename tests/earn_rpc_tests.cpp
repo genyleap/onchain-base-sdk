@@ -38,19 +38,19 @@ namespace transport = onchain::transport;
 
 namespace time = std::chrono;
 
-auto hash(std::uint8_t last) -> core::Hash256
+core::Hash256 hash(std::uint8_t last)
 {
     core::Hash256::Bytes bytes{};
     bytes.back() = last;
     return core::Hash256{bytes};
 }
 
-auto chain() -> core::UInt256
+core::UInt256 chain()
 {
     return core::UInt256::fromQuantity("0x2105").value();
 }
 
-auto address(std::uint8_t last) -> core::Address
+core::Address address(std::uint8_t last)
 {
     core::Address::Bytes bytes{};
     bytes.back() = last;

@@ -417,7 +417,7 @@ std::uint64_t readInteger(std::span<const std::uint8_t> bytes) noexcept
     return value;
 }
 
-auto readHash(std::span<const std::uint8_t, 32> bytes) noexcept -> core::Hash256
+core::Hash256 readHash(std::span<const std::uint8_t, 32> bytes) noexcept
 {
     core::Hash256::Bytes hash{};
     std::ranges::copy(bytes, hash.begin());

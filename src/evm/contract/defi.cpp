@@ -31,7 +31,7 @@ using Selector = std::array<std::uint8_t, 4>;
 
 constexpr core::Address zeroAddress{core::Address::Bytes{}};
 
-auto number(std::uint64_t value) noexcept -> core::UInt256
+core::UInt256 number(std::uint64_t value) noexcept
 {
     core::UInt256::Bytes bytes{};
     for (std::size_t i = bytes.size(); i > bytes.size() - 8;) {
