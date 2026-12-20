@@ -76,7 +76,7 @@ bool validNonce(std::string_view value)
     return value.size() >= 8 && value.size() <= 128 && std::ranges::all_of(value, alphanumeric);
 }
 
-auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_time<std::chrono::milliseconds>>
+std::optional<std::chrono::sys_time<std::chrono::milliseconds>> timestamp(std::string_view value)
 {
     // The admitted calendar ends in 9999. Require representations capable of
     // holding the entire positive Unix-epoch interval and its projection.

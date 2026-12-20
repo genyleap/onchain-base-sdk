@@ -74,7 +74,7 @@ ReadSession::ReadSession(
 {
 }
 
-auto ReadSession::dispatch(std::string_view method, std::string_view params, Phase next) -> Result
+ReadSession::Result ReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -91,7 +91,7 @@ auto ReadSession::dispatch(std::string_view method, std::string_view params, Pha
     return std::nullopt;
 }
 
-auto ReadSession::advance() -> Result
+ReadSession::Result ReadSession::advance()
 {
     if (m_phase == Phase::Ready) {
         m_phase = Phase::Failed;
@@ -193,7 +193,7 @@ auto ReadSession::advance() -> Result
     }
 }
 
-auto ReadSession::phase() const noexcept -> Phase
+Phase ReadSession::phase() const noexcept
 {
     return m_phase;
 }

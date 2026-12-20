@@ -220,8 +220,8 @@ PreparedCall getAmountsOut(Target router, const core::UInt256& amountIn, std::sp
     return bind(router, {0xd0, 0x6c, 0xa6, 0x1f}, aggregate::encode(schema, value));
 }
 
-auto decodeAmountsOut(std::span<const std::uint8_t> result, const core::UInt256& expectedInput,
-    std::size_t expectedPathTokens) -> std::expected<std::vector<core::UInt256>, Failure>
+std::expected<std::vector<core::UInt256>, Failure> decodeAmountsOut(
+    std::span<const std::uint8_t> result, const core::UInt256& expectedInput, std::size_t expectedPathTokens)
 {
     if (!finiteAmount(expectedInput) || expectedPathTokens < 2 || expectedPathTokens > maximumPathTokens ||
         result.size() != (2 + expectedPathTokens) * 32) {
@@ -341,8 +341,8 @@ bool validRange(const PositionRange& range) noexcept
 
 }
 
-auto packPath(std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
-    Direction direction) -> std::expected<std::vector<std::uint8_t>, Error>
+std::expected<std::vector<std::uint8_t>, Error> packPath(
+    std::span<const core::Address> tokens, std::span<const std::uint32_t> fees, Direction direction)
 {
     if (!validDirection(direction) || !validPath(tokens) || fees.size() != tokens.size() - 1 ||
         !std::ranges::all_of(fees, validFee)) {
@@ -959,8 +959,8 @@ HookSwapReview::HookSwapReview(HookSwapTerms terms, HookObservation observed, st
 {
 }
 
-auto HookSwapReview::capture(const HookSwapTerms& terms, const HookObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& provider) -> std::expected<HookSwapReview, HookFailure>
+std::expected<HookSwapReview, HookFailure> HookSwapReview::capture(const HookSwapTerms& terms,
+    const HookObservation& observed, std::uint64_t now, const crypto::KeccakProvider& provider)
 {
     const auto intent = terms;
     const auto observation = observed;
@@ -1187,8 +1187,8 @@ HookPathReview::HookPathReview(
 {
 }
 
-auto HookPathReview::capture(const HookPathTerms& terms, std::span<const HookObservation> observed,
-    std::uint64_t now, const crypto::KeccakProvider& provider) -> std::expected<HookPathReview, HookFailure>
+std::expected<HookPathReview, HookFailure> HookPathReview::capture(const HookPathTerms& terms,
+    std::span<const HookObservation> observed, std::uint64_t now, const crypto::KeccakProvider& provider)
 {
     if (terms.hops.size() < 2 || terms.hops.size() > maximumHops || observed.size() != terms.hops.size()) {
         return std::unexpected{HookFailure{Failure{Error::InvalidPath}}};
@@ -1663,9 +1663,8 @@ HookLiquidityReview::HookLiquidityReview(
 {
 }
 
-auto HookLiquidityReview::capture(const HookLiquidityTerms& terms, const HookLiquidityObservation& observed,
-    std::uint64_t now,
-    const crypto::KeccakProvider& provider) -> std::expected<HookLiquidityReview, HookFailure>
+std::expected<HookLiquidityReview, HookFailure> HookLiquidityReview::capture(const HookLiquidityTerms& terms,
+    const HookLiquidityObservation& observed, std::uint64_t now, const crypto::KeccakProvider& provider)
 {
     const auto intent = terms;
     const auto observation = observed;
@@ -2030,8 +2029,8 @@ PermitReview::PermitReview(
 {
 }
 
-auto PermitReview::capture(const PermitTerms& terms, const PermitObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak) -> std::expected<PermitReview, PermitFailure>
+std::expected<PermitReview, PermitFailure> PermitReview::capture(const PermitTerms& terms,
+    const PermitObservation& observed, std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     const auto intent = terms;
     const auto observation = observed;
@@ -2107,9 +2106,8 @@ PermitBatchReview::PermitBatchReview(std::vector<PermitTerms> terms, std::vector
 {
 }
 
-auto PermitBatchReview::capture(std::span<const PermitTerms> terms,
-    std::span<const PermitObservation> observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak) -> std::expected<PermitBatchReview, PermitFailure>
+std::expected<PermitBatchReview, PermitFailure> PermitBatchReview::capture(std::span<const PermitTerms> terms,
+    std::span<const PermitObservation> observed, std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens || observed.size() != terms.size()) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -2333,9 +2331,9 @@ std::expected<core::Hash256, PermitFailure> deriveBatchTransferWitness(
     return hashValues(provider, values);
 }
 
-auto deriveSignatureTransfer(std::span<const SignatureTransferTerms> entries,
-    const crypto::KeccakProvider& provider,
-    std::optional<core::Hash256> witness = {}) -> std::expected<PermitHashes, PermitFailure>
+std::expected<PermitHashes, PermitFailure> deriveSignatureTransfer(
+    std::span<const SignatureTransferTerms> entries, const crypto::KeccakProvider& provider,
+    std::optional<core::Hash256> witness = {})
 {
     const auto& terms = entries.front();
     const bool batch = entries.size() > 1;
@@ -2407,9 +2405,9 @@ SignatureTransferReview::SignatureTransferReview(SignatureTransferTerms terms,
 {
 }
 
-auto SignatureTransferReview::capture(const SignatureTransferTerms& terms,
-    const SignatureTransferObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferReview, PermitFailure>
+std::expected<SignatureTransferReview, PermitFailure> SignatureTransferReview::capture(
+    const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now,
+    const crypto::KeccakProvider& keccak)
 {
     const auto intent = terms;
     const auto observation = observed;
@@ -2427,9 +2425,9 @@ auto SignatureTransferReview::capture(const SignatureTransferTerms& terms,
     return SignatureTransferReview{intent, observation, *hashes, now};
 }
 
-auto SignatureTransferReview::captureWitness(const SignatureTransferTerms& terms,
-    const SignatureTransferObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferReview, PermitFailure>
+std::expected<SignatureTransferReview, PermitFailure> SignatureTransferReview::captureWitness(
+    const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now,
+    const crypto::KeccakProvider& keccak)
 {
     const auto intent = terms;
     const auto observation = observed;
@@ -2471,9 +2469,10 @@ PermitHashes SignatureTransferReview::hashes() const noexcept
     return m_hashes;
 }
 
-auto SignatureTransferReview::prepare(const SignatureTransferObservation& current, std::uint64_t now,
-    PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) const -> std::expected<SignatureTransferCall, PermitFailure>
+std::expected<SignatureTransferCall, PermitFailure> SignatureTransferReview::prepare(
+    const SignatureTransferObservation& current, std::uint64_t now, PermitDecision decision,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
         return std::unexpected{PermitFailure{PermitError::NotApproved}};
@@ -2553,9 +2552,9 @@ SignatureTransferBatchReview::SignatureTransferBatchReview(std::vector<Signature
 {
 }
 
-auto SignatureTransferBatchReview::capture(std::span<const SignatureTransferTerms> terms,
-    const SignatureTransferObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferBatchReview, PermitFailure>
+std::expected<SignatureTransferBatchReview, PermitFailure> SignatureTransferBatchReview::capture(
+    std::span<const SignatureTransferTerms> terms, const SignatureTransferObservation& observed,
+    std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -2576,9 +2575,9 @@ auto SignatureTransferBatchReview::capture(std::span<const SignatureTransferTerm
     return SignatureTransferBatchReview{std::move(intent), observation, *hashes, now};
 }
 
-auto SignatureTransferBatchReview::captureWitness(std::span<const SignatureTransferTerms> terms,
-    const SignatureTransferObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferBatchReview, PermitFailure>
+std::expected<SignatureTransferBatchReview, PermitFailure> SignatureTransferBatchReview::captureWitness(
+    std::span<const SignatureTransferTerms> terms, const SignatureTransferObservation& observed,
+    std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -2623,9 +2622,10 @@ PermitHashes SignatureTransferBatchReview::hashes() const noexcept
     return m_hashes;
 }
 
-auto SignatureTransferBatchReview::prepare(const SignatureTransferObservation& current, std::uint64_t now,
-    PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) const -> std::expected<SignatureTransferCall, PermitFailure>
+std::expected<SignatureTransferCall, PermitFailure> SignatureTransferBatchReview::prepare(
+    const SignatureTransferObservation& current, std::uint64_t now, PermitDecision decision,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
         return std::unexpected{PermitFailure{PermitError::NotApproved}};

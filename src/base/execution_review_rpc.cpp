@@ -93,8 +93,8 @@ AccountReadSession::AccountReadSession(client::Client& client, signing::BlockObs
 {
 }
 
-auto AccountReadSession::create(client::Client& client, signing::BlockObservation block, core::Address sender,
-    transport::Options options) -> std::expected<std::unique_ptr<AccountReadSession>, Error>
+std::expected<std::unique_ptr<AccountReadSession>, Error> AccountReadSession::create(
+    client::Client& client, signing::BlockObservation block, core::Address sender, transport::Options options)
 {
     if ((block.chainId != number(8453) && block.chainId != number(84532)) ||
         block.hash == core::Hash256{core::Hash256::Bytes{}} ||
@@ -104,8 +104,8 @@ auto AccountReadSession::create(client::Client& client, signing::BlockObservatio
     return std::unique_ptr<AccountReadSession>{new AccountReadSession{client, block, sender, options}};
 }
 
-auto AccountReadSession::dispatch(std::string_view method, std::string_view params,
-    Phase next) -> std::expected<std::optional<AccountObservation>, ReadFailure>
+std::expected<std::optional<AccountObservation>, ReadFailure> AccountReadSession::dispatch(
+    std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -122,7 +122,7 @@ auto AccountReadSession::dispatch(std::string_view method, std::string_view para
     return std::nullopt;
 }
 
-auto AccountReadSession::advance() -> std::expected<std::optional<AccountObservation>, ReadFailure>
+std::expected<std::optional<AccountObservation>, ReadFailure> AccountReadSession::advance()
 {
     if (m_phase == Phase::Ready) {
         return dispatch("eth_chainId", "[]", Phase::ChainPending);
@@ -203,7 +203,7 @@ auto AccountReadSession::advance() -> std::expected<std::optional<AccountObserva
     }
 }
 
-auto AccountReadSession::phase() const noexcept -> Phase
+Phase AccountReadSession::phase() const noexcept
 {
     return m_phase;
 }

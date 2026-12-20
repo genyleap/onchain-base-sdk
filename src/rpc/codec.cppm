@@ -69,8 +69,8 @@ using Reply = std::variant<Success, RemoteError>;
  * Maximum 16 distinct requested keys; no coercion or implicit missing values.
  * Unknown members are validated and ignored. Returned strings are owned.
  */
-[[nodiscard]] auto projectStrings(const Success& result,
-    std::span<const std::string_view> keys) -> std::expected<std::vector<std::string>, Error>;
+[[nodiscard]] std::expected<std::vector<std::string>, Error> projectStrings(
+    const Success& result, std::span<const std::string_view> keys);
 
 /**
  * @brief Extract optional string-valued members of one result object in requested order.
@@ -78,8 +78,8 @@ using Reply = std::variant<Success, RemoteError>;
  * Same bounded, duplicate-aware parsing and distinct-key limit as projectStrings.
  * Inputs are borrowed during the call; returned strings are owned.
  */
-[[nodiscard]] auto projectOptionalStrings(const Success& result,
-    std::span<const std::string_view> keys) -> std::expected<std::vector<std::optional<std::string>>, Error>;
+[[nodiscard]] std::expected<std::vector<std::optional<std::string>>, Error> projectOptionalStrings(
+    const Success& result, std::span<const std::string_view> keys);
 
 /** @brief Exact JSON scalar kinds supported by typed projections. */
 enum class ProjectionKind {
@@ -113,8 +113,8 @@ using ProjectedRow = std::vector<ProjectedValue>;
  * are valid. Validate the schema even when no rows exist. Any malformed row
  * rejects the entire result; no partial output or implicit missing values.
  */
-[[nodiscard]] auto projectRows(const Success& result,
-    std::span<const ProjectionField> fields) -> std::expected<std::vector<ProjectedRow>, Error>;
+[[nodiscard]] std::expected<std::vector<ProjectedRow>, Error> projectRows(
+    const Success& result, std::span<const ProjectionField> fields);
 
 /** @brief SDK byte limit for decoded opaque subscription identifiers. */
 inline constexpr std::size_t maximumSubscriptionIdSize{256};
@@ -208,8 +208,8 @@ public:
     SessionRouter& operator=(const SessionRouter&) = delete;
 
     /** @brief Encode and reserve one request; no implicit send or retry. */
-    [[nodiscard]] auto begin(std::string_view method,
-        std::string_view params = "[]") -> std::expected<PendingRequest, RoutingFailure>;
+    [[nodiscard]] std::expected<PendingRequest, RoutingFailure> begin(
+        std::string_view method, std::string_view params = "[]");
 
     /** @brief Register a decoded opaque ID; no remote operation. */
     [[nodiscard]] std::expected<void, RoutingError> registerSubscription(std::string_view id);
@@ -260,7 +260,7 @@ class NotificationQueue final {
 public:
     NotificationQueue() = default;
     NotificationQueue(const NotificationQueue&) = delete;
-    auto operator=(const NotificationQueue&) -> NotificationQueue& = delete;
+    NotificationQueue& operator=(const NotificationQueue&) = delete;
 
     /** @brief Copy one routed notification, without retaining borrowed input. */
     [[nodiscard]] std::expected<void, QueueError> push(const SubscriptionNotification& notification);
@@ -316,7 +316,7 @@ class SubscriptionSession final {
 public:
     SubscriptionSession() = default;
     SubscriptionSession(const SubscriptionSession&) = delete;
-    auto operator=(const SubscriptionSession&) -> SubscriptionSession& = delete;
+    SubscriptionSession& operator=(const SubscriptionSession&) = delete;
 
     /** @brief Reserve eth_subscribe with caller-specified JSON array parameters. */
     [[nodiscard]] std::expected<PendingRequest, SubscriptionFailure> subscribe(std::string_view params);

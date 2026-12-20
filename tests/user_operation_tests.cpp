@@ -74,7 +74,7 @@ public:
     mutable std::vector<std::vector<std::uint8_t>> inputs;
     std::size_t failAt{};
 
-    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         auto& input = inputs.emplace_back();
         for (const auto byte : bytes) {

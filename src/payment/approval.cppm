@@ -93,12 +93,12 @@ public:
      * @note Inputs are borrowed synchronously. Allocation/provider exceptions
      * may propagate. No I/O or signer invocation.
      */
-    [[nodiscard]] static auto capture(const authorization::PreparedAuthorization& prepared,
-        const Observation& observation, const Policy& policy,
-        const crypto::KeccakProvider& provider) -> std::expected<Review, Failure>;
+    [[nodiscard]] static std::expected<Review, Failure> capture(
+        const authorization::PreparedAuthorization& prepared, const Observation& observation,
+        const Policy& policy, const crypto::KeccakProvider& provider);
 
     Review(const Review&) = default;
-    auto operator=(const Review&) -> Review& = delete;
+    Review& operator=(const Review&) = delete;
 
     /** @brief Return an independent owning copy of the authorization. */
     [[nodiscard]] authorization::PreparedAuthorization prepared() const;
@@ -135,11 +135,11 @@ public:
     /** @brief Accept only explicit approval of this review under current policy.
      * @note Allocation may throw; no signer, network or settlement.
      */
-    [[nodiscard]] static auto approve(const Review& review, const Observation& current, const Policy& policy,
-        Decision decision) -> std::expected<ApprovedAuthorization, Failure>;
+    [[nodiscard]] static std::expected<ApprovedAuthorization, Failure> approve(
+        const Review& review, const Observation& current, const Policy& policy, Decision decision);
 
     ApprovedAuthorization(const ApprovedAuthorization&) = default;
-    auto operator=(const ApprovedAuthorization&) -> ApprovedAuthorization& = delete;
+    ApprovedAuthorization& operator=(const ApprovedAuthorization&) = delete;
 
     /** @brief Recheck exact observation, monotonic caller time and policy.
      * @note No independent chain query; caller must supply fresh evidence.

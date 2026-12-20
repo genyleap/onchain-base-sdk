@@ -36,7 +36,7 @@ public:
      * @return Owning address or typed parse error; accepts mixed-case digits.
      * @note Does not validate ERC-55 checksums.
      */
-    [[nodiscard]] static auto fromHex(std::string_view text) noexcept -> std::expected<Address, HexError>;
+    [[nodiscard]] static std::expected<Address, HexError> fromHex(std::string_view text) noexcept;
 
     /** @brief Return an owning copy of the bytes. */
     [[nodiscard]] constexpr Bytes bytes() const noexcept
@@ -70,7 +70,7 @@ public:
      * @param text Borrowed only during this call.
      * @return Owning hash or typed parse error.
      */
-    [[nodiscard]] static auto fromHex(std::string_view text) noexcept -> std::expected<Hash256, HexError>;
+    [[nodiscard]] static std::expected<Hash256, HexError> fromHex(std::string_view text) noexcept;
 
     /** @brief Return an owning copy of the bytes. */
     [[nodiscard]] constexpr Bytes bytes() const noexcept
@@ -121,7 +121,7 @@ public:
      * @param text Borrowed only during this call.
      * @return Exact value or typed error, including overflow.
      */
-    [[nodiscard]] static auto fromQuantity(std::string_view text) noexcept -> std::expected<UInt256, HexError>;
+    [[nodiscard]] static std::expected<UInt256, HexError> fromQuantity(std::string_view text) noexcept;
 
     /**
      * @brief Parse a canonical unsigned decimal integer in raw units.
@@ -129,8 +129,7 @@ public:
      * Rejects signs, fractions, exponents and values above 2^256 - 1.
      * Input is borrowed only during this call; no allocation or rounding.
      */
-    [[nodiscard]] static auto fromDecimal(
-        std::string_view text) noexcept -> std::expected<UInt256, DecimalError>;
+    [[nodiscard]] static std::expected<UInt256, DecimalError> fromDecimal(std::string_view text) noexcept;
 
     /** @brief Serialize as an owning canonical decimal integer in raw units. */
     [[nodiscard]] std::string toDecimal() const;
@@ -145,12 +144,10 @@ public:
     [[nodiscard]] std::string toQuantity() const;
 
     /** @brief Add exactly or return overflow; operands remain unchanged. */
-    [[nodiscard]] auto checkedAdd(
-        const UInt256& other) const noexcept -> std::expected<UInt256, ArithmeticError>;
+    [[nodiscard]] std::expected<UInt256, ArithmeticError> checkedAdd(const UInt256& other) const noexcept;
 
     /** @brief Subtract exactly or return underflow; operands remain unchanged. */
-    [[nodiscard]] auto checkedSubtract(
-        const UInt256& other) const noexcept -> std::expected<UInt256, ArithmeticError>;
+    [[nodiscard]] std::expected<UInt256, ArithmeticError> checkedSubtract(const UInt256& other) const noexcept;
 
     /** @brief Compare exact numeric values. */
     [[nodiscard]] bool operator==(const UInt256&) const noexcept = default;

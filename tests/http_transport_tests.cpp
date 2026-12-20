@@ -129,8 +129,7 @@ int limits()
 
 class FixtureTransport final : public http::Transport {
 public:
-    auto submit(
-        http::Request request, http::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(http::Request request, http::Completion completion) override
     {
         if (!completion) {
             return std::unexpected{transport::Error::InvalidCompletion};

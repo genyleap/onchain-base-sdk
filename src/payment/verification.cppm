@@ -33,13 +33,13 @@ public:
      * Time is the supplied observation of time, not measured after the call.
      * Allocation and provider exceptions may propagate. No I/O or signing.
      */
-    [[nodiscard]] static auto verify(const approval::ApprovedAuthorization& approved,
-        const approval::Observation& current, const approval::Policy& policy, crypto::Signature signature,
-        const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedAuthorization, Failure>;
+    [[nodiscard]] static std::expected<VerifiedAuthorization, Failure> verify(
+        const approval::ApprovedAuthorization& approved, const approval::Observation& current,
+        const approval::Policy& policy, crypto::Signature signature, const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery);
 
     VerifiedAuthorization(const VerifiedAuthorization&) = default;
-    auto operator=(const VerifiedAuthorization&) -> VerifiedAuthorization& = delete;
+    VerifiedAuthorization& operator=(const VerifiedAuthorization&) = delete;
 
     /** @brief Return an independent copy of the original approved review. */
     [[nodiscard]] approval::ApprovedAuthorization approved() const;

@@ -47,8 +47,7 @@ using signing::RecoveryRecord;
 
 class Checksum final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         if (fail) {
             return std::unexpected{crypto::Error::ProviderFailure};
@@ -367,7 +366,7 @@ class Child final {
 public:
     Child() = default;
     Child(const Child&) = delete;
-    auto operator=(const Child&) -> Child& = delete;
+    Child& operator=(const Child&) = delete;
 
     ~Child()
     {

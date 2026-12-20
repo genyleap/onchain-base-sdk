@@ -67,8 +67,8 @@ struct ReceiptObservation final {
     bool succeeded;
     std::vector<Event> events;
 
-    [[nodiscard]] auto view() const& noexcept -> Receipt;
-    auto view() const&& -> Receipt = delete;
+    [[nodiscard]] Receipt view() const& noexcept;
+    Receipt view() const&& = delete;
 };
 
 enum class DecodeError {
@@ -94,9 +94,9 @@ using DecodeFailure = std::variant<DecodeError, encoding::json::Error>;
  * Inputs are borrowed only during the call; output owns events. Allocation
  * failure may propagate. Caller authenticates chain, token and completeness.
  */
-[[nodiscard]] auto decodeReceipt(std::string_view receiptJson, std::string_view blockJson,
-    const core::UInt256& chainId, const core::Hash256& expectedTransaction,
-    const core::Address& token) -> std::expected<std::optional<ReceiptObservation>, DecodeFailure>;
+[[nodiscard]] std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(
+    std::string_view receiptJson, std::string_view blockJson, const core::UInt256& chainId,
+    const core::Hash256& expectedTransaction, const core::Address& token);
 
 enum class EvidenceStatus {
     Unobserved,

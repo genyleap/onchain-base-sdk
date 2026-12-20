@@ -38,7 +38,7 @@ core::Hash256 hash(std::uint8_t value)
 // Synthetic provider for testing the approval contract only.
 class Provider final : public crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte>) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte>) const override
     {
         ++calls;
         if (fail) {
@@ -100,7 +100,7 @@ approval::Observation observation()
 
 class VerificationHash final : public crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         ++calls;
         if (calls == failAt) {
@@ -122,8 +122,8 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    auto recover(const core::Hash256& value,
-        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
+    std::expected<crypto::PublicKey, crypto::Error> recover(
+        const core::Hash256& value, const crypto::Signature& signature) const override
     {
         ++calls;
         if (fail || value != hash(7) || signature.parity() != 1 || signature.bytes()[31] != 1 ||

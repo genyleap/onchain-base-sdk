@@ -22,8 +22,8 @@ public:
     {
     }
 
-    [[nodiscard]] auto sign(
-        const signing::ApprovedTransaction&) -> std::expected<crypto::Signature, signing::SignerError> override
+    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(
+        const signing::ApprovedTransaction&) override
     {
         return m_signature;
     }

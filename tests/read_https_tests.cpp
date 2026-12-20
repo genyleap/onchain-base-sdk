@@ -38,9 +38,9 @@ using transport::Clock;
 
 /** @brief A local TLS test only; the service origin label is simulated. */
 template <typename Result, bool detailed = false, typename Plan>
-auto exchange(Plan plan, std::string reply, const std::filesystem::path& certificate,
+std::optional<Result> exchange(Plan plan, std::string reply, const std::filesystem::path& certificate,
     bool wrongIdentity = false, std::size_t limit = transport::defaultReplyLimit,
-    std::string_view accept = "application/json") -> std::optional<Result>
+    std::string_view accept = "application/json")
 {
     std::optional<Result> result;
     unsigned calls{};

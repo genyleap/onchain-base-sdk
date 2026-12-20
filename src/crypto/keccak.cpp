@@ -13,7 +13,7 @@ module onchain.crypto.keccak;
 
 namespace onchain::crypto {
 
-auto EthashKeccak::digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, Error>
+std::expected<core::Hash256, Error> EthashKeccak::digest(std::span<const std::byte> bytes) const
 {
     if (bytes.size() > maximumKeccakInputSize) {
         return std::unexpected{Error::SizeLimit};

@@ -130,8 +130,8 @@ std::expected<Economics, Failure> check(const Terms& terms, const Observation& o
 
 }
 
-auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
-    std::span<const AssetBalanceChange> balances) -> std::expected<std::vector<AssetEffect>, EffectError>
+std::expected<std::vector<AssetEffect>, EffectError> deriveEffects(
+    const Terms& terms, std::span<const TransferLog> logs, std::span<const AssetBalanceChange> balances)
 {
     if (terms.sender == zeroAddress || terms.assets.empty() || terms.assets.size() > maximumAssetLimits ||
         terms.assets.size() != balances.size()) {
@@ -248,8 +248,8 @@ Review::Review(Terms terms, Observation observed, Economics economics, std::uint
 {
 }
 
-auto Review::capture(
-    const Terms& terms, const Observation& observed, std::uint64_t now) -> std::expected<Review, Failure>
+std::expected<Review, Failure> Review::capture(
+    const Terms& terms, const Observation& observed, std::uint64_t now)
 {
     // Bound variable-sized inputs before making owning copies.
     if (terms.assets.size() > maximumAssetLimits || observed.effects.size() > maximumAssetLimits ||
@@ -534,9 +534,9 @@ ObligationReview::ObligationReview(const Review& economic, std::vector<Obligatio
 {
 }
 
-auto ObligationReview::capture(const Terms& terms, const Observation& observed,
-    std::span<const Obligation> intent, const ObligationEvidence& evidence,
-    std::uint64_t now) -> std::expected<ObligationReview, ObligationFailure>
+std::expected<ObligationReview, ObligationFailure> ObligationReview::capture(const Terms& terms,
+    const Observation& observed, std::span<const Obligation> intent, const ObligationEvidence& evidence,
+    std::uint64_t now)
 {
     const auto checked = checkObligations(observed, intent, evidence);
     if (!checked) {

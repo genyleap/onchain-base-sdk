@@ -117,8 +117,7 @@ public:
     mutable std::vector<std::uint8_t> input;
     bool fail{};
 
-    auto digest(
-        std::span<const std::byte> data) const -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte> data) const override
     {
         input.clear();
         for (const auto byte : data) {

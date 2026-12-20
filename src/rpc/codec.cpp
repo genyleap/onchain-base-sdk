@@ -213,8 +213,8 @@ static_assert(maximumNodes == tree::maximumNodes);
 
 }
 
-auto projectStrings(const Success& result,
-    std::span<const std::string_view> keys) -> std::expected<std::vector<std::string>, Error>
+std::expected<std::vector<std::string>, Error> projectStrings(
+    const Success& result, std::span<const std::string_view> keys)
 {
     if (keys.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -235,8 +235,8 @@ auto projectStrings(const Success& result,
     return output;
 }
 
-auto projectOptionalStrings(const Success& result,
-    std::span<const std::string_view> keys) -> std::expected<std::vector<std::optional<std::string>>, Error>
+std::expected<std::vector<std::optional<std::string>>, Error> projectOptionalStrings(
+    const Success& result, std::span<const std::string_view> keys)
 {
     if (keys.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -285,8 +285,8 @@ std::expected<ProjectedRow, Error> projectFields(
     return projectRow(*parsed, fields);
 }
 
-auto projectRows(const Success& result,
-    std::span<const ProjectionField> fields) -> std::expected<std::vector<ProjectedRow>, Error>
+std::expected<std::vector<ProjectedRow>, Error> projectRows(
+    const Success& result, std::span<const ProjectionField> fields)
 {
     if (fields.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -415,8 +415,8 @@ SessionRouter::SessionRouter(std::uint64_t first) noexcept : m_next(first)
 {
 }
 
-auto SessionRouter::begin(
-    std::string_view method, std::string_view params) -> std::expected<PendingRequest, RoutingFailure>
+std::expected<PendingRequest, RoutingFailure> SessionRouter::begin(
+    std::string_view method, std::string_view params)
 {
     if (!m_active) {
         return std::unexpected{RoutingFailure{RoutingError::Closed}};

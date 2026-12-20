@@ -37,7 +37,7 @@ public:
     {
     }
 
-    auto digest(std::span<const std::byte>) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte>) const override
     {
         if (m_throws) {
             throw std::runtime_error{"fixture digest exception"};

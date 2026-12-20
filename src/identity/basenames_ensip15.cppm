@@ -20,8 +20,7 @@ export namespace onchain::identity::basenames::ensip15 {
  */
 class NativeEnsNormalizer final : public NameNormalizer {
 public:
-    [[nodiscard]] auto normalize(
-        std::string_view name) const -> std::expected<std::string, crypto::Error> override;
+    [[nodiscard]] std::expected<std::string, crypto::Error> normalize(std::string_view name) const override;
 };
 
 /** @brief Raw ENS reference-profile normalization with a 128 KiB input/output limit.

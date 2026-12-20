@@ -55,8 +55,8 @@ PreparedAuthorization::PreparedAuthorization(Requirement requirement, Fields fie
 {
 }
 
-auto PreparedAuthorization::capture(const Requirement& requirement, const Fields& fields,
-    const Policy& policy) -> std::expected<PreparedAuthorization, Failure>
+std::expected<PreparedAuthorization, Failure> PreparedAuthorization::capture(
+    const Requirement& requirement, const Fields& fields, const Policy& policy)
 {
     if (policy.expectedPayer == zeroAddress || policy.nowUnixSeconds == 0 ||
         policy.maximumBackdateSeconds == 0) {

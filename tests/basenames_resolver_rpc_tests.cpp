@@ -59,8 +59,8 @@ rpc::Block block()
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -98,7 +98,7 @@ std::string header(Hash256 value, std::string_view number = "0xa")
     return R"({"number":")" + std::string{number} + R"(","hash":")" + value.toHex() + R"("})";
 }
 
-auto controls(std::stop_token cancellation = {}) -> transport::Options
+transport::Options controls(std::stop_token cancellation = {})
 {
     return {.deadline = transport::Clock::now() + std::chrono::seconds{30}, .cancellation = cancellation};
 }
@@ -243,8 +243,8 @@ int failures()
 /** @brief Deterministic test-only provider; not a cryptographic implementation. */
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte> bytes) const -> std::expected<Hash256, onchain::crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, onchain::crypto::Error> digest(
+        std::span<const std::byte> bytes) const override
     {
         if (fail) {
             return std::unexpected{onchain::crypto::Error::ProviderFailure};
@@ -267,7 +267,7 @@ public:
 /** @brief Narrow synthetic normalization fixture; not an ENSIP-15 implementation. */
 class FixtureNormalizer final : public onchain::identity::basenames::NameNormalizer {
 public:
-    auto normalize(std::string_view name) const -> std::expected<std::string, onchain::crypto::Error> override
+    std::expected<std::string, onchain::crypto::Error> normalize(std::string_view name) const override
     {
         ++calls;
         if (fail) {

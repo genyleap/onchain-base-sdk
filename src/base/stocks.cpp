@@ -853,8 +853,8 @@ std::expected<SupplyReadPlan, SupplyReadFailure> prepareSupplyRead(
         {SupplyReadMethod::TotalSupply, std::move(*supply), block}}};
 }
 
-auto confirmSupplyRead(const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies) -> std::expected<SupplyChainObservation, SupplyReadFailure>
+std::expected<SupplyChainObservation, SupplyReadFailure> confirmSupplyRead(const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block, std::span<const SupplyReadReply> replies)
 {
     namespace erc20 = evm::contract::erc20;
     const auto plan = prepareSupplyRead(policy, block);
@@ -888,9 +888,9 @@ auto confirmSupplyRead(const SupplyReadPolicy& policy, const base::finality::Blo
     return SupplyChainObservation{policy.token, block, *decimals, *supply};
 }
 
-auto compareSupplyRead(std::uint16_t status, std::string_view body, const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies) -> std::expected<SupplyComparison, SupplyReadFailure>
+std::expected<SupplyComparison, SupplyReadFailure> compareSupplyRead(std::uint16_t status,
+    std::string_view body, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies)
 {
     const auto observed = confirmSupplyRead(policy, block, replies);
     if (!observed) {
@@ -961,9 +961,9 @@ namespace {
 
 template <typename Sequence, typename SequenceError, typename Input, typename Decode, typename SequenceRows,
     typename PageRows, typename Identity>
-auto decodeSequence(std::span<const Input> pages, std::size_t pageLimit, Decode decode,
-    SequenceRows sequenceRows, PageRows pageRows, Identity identity,
-    SequenceError duplicate) -> std::expected<Sequence, std::variant<Failure, SequenceError>>
+std::expected<Sequence, std::variant<Failure, SequenceError>> decodeSequence(std::span<const Input> pages,
+    std::size_t pageLimit, Decode decode, SequenceRows sequenceRows, PageRows pageRows, Identity identity,
+    SequenceError duplicate)
 {
     using SequenceFailure = std::variant<Failure, SequenceError>;
     if (pages.empty() || pages.size() > pageLimit) {
@@ -1050,7 +1050,7 @@ std::string escapedCursor(std::string_view cursor)
 }
 
 template <typename T>
-auto readResult(std::expected<T, Failure> decoded) -> std::expected<ReadResult, Failure>
+std::expected<ReadResult, Failure> readResult(std::expected<T, Failure> decoded)
 {
     if (!decoded) {
         return std::unexpected{decoded.error()};
@@ -1065,8 +1065,8 @@ AssetReadRequest::AssetReadRequest(AssetKind kind, const MetadataPolicy& policy,
 {
 }
 
-auto AssetReadRequest::create(
-    AssetKind kind, const MetadataPolicy& policy) -> std::expected<AssetReadRequest, AssetError>
+std::expected<AssetReadRequest, AssetError> AssetReadRequest::create(
+    AssetKind kind, const MetadataPolicy& policy)
 {
     if (!validMetadataPolicy(policy)) {
         return std::unexpected{AssetError::InvalidPolicy};
@@ -1125,8 +1125,7 @@ ReadRequest::ReadRequest(Kind kind, std::string target)
 {
 }
 
-auto ReadRequest::catalog(
-    std::uint16_t pageSize, bool includeZeroSupply) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::catalog(std::uint16_t pageSize, bool includeZeroSupply)
 {
     if (pageSize == 0 || pageSize > maximumCatalogRecords) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1135,7 +1134,7 @@ auto ReadRequest::catalog(
                                           "&include_zero_supply=" + (includeZeroSupply ? "true" : "false")};
 }
 
-auto ReadRequest::protocol(const core::UInt256& chainId) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::protocol(const core::UInt256& chainId)
 {
     if (chainId == core::UInt256{}) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1145,7 +1144,7 @@ auto ReadRequest::protocol(const core::UInt256& chainId) -> std::expected<ReadRe
     return result;
 }
 
-auto ReadRequest::navFeed(const TokenPolicy& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::navFeed(const TokenPolicy& policy)
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1155,7 +1154,7 @@ auto ReadRequest::navFeed(const TokenPolicy& policy) -> std::expected<ReadReques
     return result;
 }
 
-auto ReadRequest::supply(const TokenPolicy& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::supply(const TokenPolicy& policy)
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1165,7 +1164,7 @@ auto ReadRequest::supply(const TokenPolicy& policy) -> std::expected<ReadRequest
     return result;
 }
 
-auto ReadRequest::metadata(const MetadataPolicy& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::metadata(const MetadataPolicy& policy)
 {
     if (!validMetadataPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1176,13 +1175,13 @@ auto ReadRequest::metadata(const MetadataPolicy& policy) -> std::expected<ReadRe
     return result;
 }
 
-auto ReadRequest::prospectuses() -> ReadRequest
+ReadRequest ReadRequest::prospectuses()
 {
     return ReadRequest{Kind::Prospectuses, std::string{baseTarget} + "/prospectuses"};
 }
 
-auto ReadRequest::actions(std::uint16_t pageSize,
-    const std::optional<MetadataPolicy>& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::actions(
+    std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy)
 {
     if (pageSize == 0 || pageSize > maximumCatalogRecords || (policy && !validMetadataPolicy(*policy))) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1200,7 +1199,7 @@ auto ReadRequest::actions(std::uint16_t pageSize,
     return result;
 }
 
-auto ReadRequest::action(const ActionPolicy& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::action(const ActionPolicy& policy)
 {
     if (!validMetadataPolicy(policy.token) || !uuid(policy.id)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1217,7 +1216,7 @@ std::string_view ReadRequest::target() const& noexcept
     return m_target;
 }
 
-auto ReadRequest::nextPage(std::string_view cursor) const -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::nextPage(std::string_view cursor) const
 {
     if ((m_kind != Kind::Catalog && m_kind != Kind::Actions) || !printable(cursor, 1024)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};

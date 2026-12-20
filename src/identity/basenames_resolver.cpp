@@ -96,8 +96,7 @@ PreparedCall getRegistrarName(contract::Target registrar, const core::Address& a
     return std::move(*call);
 }
 
-auto decodeResolver(
-    std::span<const std::uint8_t> bytes) -> std::expected<std::optional<core::Address>, Failure>
+std::expected<std::optional<core::Address>, Failure> decodeResolver(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::Type::Address};
     const auto result = abi::decode(schema, bytes);
@@ -111,7 +110,7 @@ auto decodeResolver(
     return std::optional{address};
 }
 
-auto decodeAddress(std::span<const std::uint8_t> bytes) -> std::expected<std::optional<core::Address>, Failure>
+std::expected<std::optional<core::Address>, Failure> decodeAddress(std::span<const std::uint8_t> bytes)
 {
     if (bytes.size() > 96) {
         return std::unexpected{Failure{Error::SizeLimit}};
@@ -136,7 +135,7 @@ auto decodeAddress(std::span<const std::uint8_t> bytes) -> std::expected<std::op
     return std::optional{core::Address{address}};
 }
 
-auto decodeName(std::span<const std::uint8_t> bytes) -> std::expected<std::optional<std::string>, Failure>
+std::expected<std::optional<std::string>, Failure> decodeName(std::span<const std::uint8_t> bytes)
 {
     constexpr auto maximumEncodedSize = 64 + ((maximumNameRecordSize + 31) / 32) * 32;
     if (bytes.size() > maximumEncodedSize) {

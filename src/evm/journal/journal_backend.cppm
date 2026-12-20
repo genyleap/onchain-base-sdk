@@ -17,6 +17,7 @@ import onchain.evm.transaction.signing;
 namespace onchain::evm::transaction::journal::backend {
 
 struct Directory;
+
 struct RecordFile;
 
 struct DirectoryDeleter final {
@@ -40,8 +41,8 @@ struct DirectoryView final {
 [[nodiscard]] bool privateDirectory(DirectoryView directory) noexcept;
 [[nodiscard]] std::expected<RecordOwner, signing::JournalError> openNew(
     DirectoryView directory, std::string_view name);
-[[nodiscard]] auto openExisting(DirectoryView directory,
-    std::string_view name) -> std::expected<std::optional<RecordOwner>, signing::JournalError>;
+[[nodiscard]] std::expected<std::optional<RecordOwner>, signing::JournalError> openExisting(
+    DirectoryView directory, std::string_view name);
 [[nodiscard]] bool privateRecord(const RecordFile& file) noexcept;
 [[nodiscard]] bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept;
 [[nodiscard]] std::expected<std::size_t, signing::JournalError> readRecord(
@@ -50,8 +51,8 @@ struct DirectoryView final {
 
 [[nodiscard]] std::expected<void, signing::JournalError> reserveRecord(
     DirectoryView directory, const crypto::KeccakProvider& provider, const signing::RecoveryRecord& record);
-[[nodiscard]] auto loadRecord(DirectoryView directory, const crypto::KeccakProvider& provider,
-    const core::UInt256& chain, const core::Address& sender,
-    std::uint64_t nonce) -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
+[[nodiscard]] std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError> loadRecord(
+    DirectoryView directory, const crypto::KeccakProvider& provider, const core::UInt256& chain,
+    const core::Address& sender, std::uint64_t nonce);
 
 }

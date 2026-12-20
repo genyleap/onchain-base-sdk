@@ -54,8 +54,8 @@ std::expected<core::Hash256, crypto::Error> hashText(
 }
 
 template <std::size_t Count>
-auto hashWords(const crypto::KeccakProvider& provider,
-    const std::array<Word, Count>& words) -> std::expected<core::Hash256, crypto::Error>
+std::expected<core::Hash256, crypto::Error> hashWords(
+    const crypto::KeccakProvider& provider, const std::array<Word, Count>& words)
 {
     std::array<std::uint8_t, Count * 32> bytes{};
     auto output = bytes.begin();

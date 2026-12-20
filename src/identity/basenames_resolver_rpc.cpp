@@ -42,7 +42,7 @@ std::optional<std::string_view> stringResult(std::string_view json)
     return json.substr(1, json.size() - 2);
 }
 
-auto decodeData(std::string_view text) -> std::optional<std::vector<std::uint8_t>>
+std::optional<std::vector<std::uint8_t>> decodeData(std::string_view text)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     constexpr std::size_t maximumBytes = 64 + ((maximumNameRecordSize + 31) / 32) * 32;
@@ -91,8 +91,8 @@ std::expected<void, ConfirmationFailure> matchesObservation(
     return {};
 }
 
-auto registryRecord(evm::contract::Target registry, const Observation& actual, const core::Hash256& node,
-    const Block& block) -> std::expected<evm::contract::Target, ConfirmationFailure>
+std::expected<evm::contract::Target, ConfirmationFailure> registryRecord(
+    evm::contract::Target registry, const Observation& actual, const core::Hash256& node, const Block& block)
 {
     using Failure = ConfirmationFailure;
     if (auto matched = matchesObservation(actual, node, block, getResolver(registry, node)); !matched) {
@@ -109,9 +109,9 @@ auto registryRecord(evm::contract::Target registry, const Observation& actual, c
 }
 
 template <typename ForwardHash>
-auto correlateForwardName(evm::contract::Target registry, const core::Address& account, Block block,
-    std::string_view name, const Observation& forwardRegistry, const Observation& forwardAddress,
-    ForwardHash hashForward) -> std::expected<PrimaryName, ConfirmationFailure>
+std::expected<PrimaryName, ConfirmationFailure> correlateForwardName(evm::contract::Target registry,
+    const core::Address& account, Block block, std::string_view name, const Observation& forwardRegistry,
+    const Observation& forwardAddress, ForwardHash hashForward)
 {
     using Failure = ConfirmationFailure;
     if (name.empty()) {
@@ -144,10 +144,10 @@ auto correlateForwardName(evm::contract::Target registry, const core::Address& a
 }
 
 template <typename ForwardHash>
-auto correlatePrimaryName(evm::contract::Target registry, const core::Address& account, Block block,
-    const Observation& reverseRegistry, const Observation& reverseName, const Observation& forwardRegistry,
-    const Observation& forwardAddress, const crypto::KeccakProvider& provider,
-    ForwardHash hashForward) -> std::expected<PrimaryName, ConfirmationFailure>
+std::expected<PrimaryName, ConfirmationFailure> correlatePrimaryName(evm::contract::Target registry,
+    const core::Address& account, Block block, const Observation& reverseRegistry,
+    const Observation& reverseName, const Observation& forwardRegistry, const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider, ForwardHash hashForward)
 {
     using Failure = ConfirmationFailure;
     if (account == core::Address{core::Address::Bytes{}}) {
@@ -181,10 +181,10 @@ auto correlatePrimaryName(evm::contract::Target registry, const core::Address& a
 
 }
 
-auto confirmPrimaryName(evm::contract::Target registry, const core::Address& account, Block block,
-    const Observation& reverseRegistry, const Observation& reverseName, const Observation& forwardRegistry,
-    const Observation& forwardAddress,
-    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+std::expected<PrimaryName, ConfirmationFailure> confirmPrimaryName(evm::contract::Target registry,
+    const core::Address& account, Block block, const Observation& reverseRegistry,
+    const Observation& reverseName, const Observation& forwardRegistry, const Observation& forwardAddress,
+    const crypto::KeccakProvider& provider)
 {
     return correlatePrimaryName(registry, account, block, reverseRegistry, reverseName, forwardRegistry,
         forwardAddress, provider, [&provider](std::string_view name) {
@@ -192,10 +192,10 @@ auto confirmPrimaryName(evm::contract::Target registry, const core::Address& acc
         });
 }
 
-auto confirmPrimaryNameExtendedAscii(evm::contract::Target registry, const core::Address& account,
-    Block block, const Observation& reverseRegistry, const Observation& reverseName,
-    const Observation& forwardRegistry, const Observation& forwardAddress,
-    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+std::expected<PrimaryName, ConfirmationFailure> confirmPrimaryNameExtendedAscii(
+    evm::contract::Target registry, const core::Address& account, Block block,
+    const Observation& reverseRegistry, const Observation& reverseName, const Observation& forwardRegistry,
+    const Observation& forwardAddress, const crypto::KeccakProvider& provider)
 {
     return correlatePrimaryName(registry, account, block, reverseRegistry, reverseName, forwardRegistry,
         forwardAddress, provider, [&provider](std::string_view name) {
@@ -203,11 +203,11 @@ auto confirmPrimaryNameExtendedAscii(evm::contract::Target registry, const core:
         });
 }
 
-auto confirmPrimaryNameNormalizedUtf8(evm::contract::Target registry, const core::Address& account,
-    Block block, const Observation& reverseRegistry, const Observation& reverseName,
-    const Observation& forwardRegistry, const Observation& forwardAddress,
-    const basenames::NameNormalizer& normalizer,
-    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>
+std::expected<PrimaryName, ConfirmationFailure> confirmPrimaryNameNormalizedUtf8(
+    evm::contract::Target registry, const core::Address& account, Block block,
+    const Observation& reverseRegistry, const Observation& reverseName, const Observation& forwardRegistry,
+    const Observation& forwardAddress, const basenames::NameNormalizer& normalizer,
+    const crypto::KeccakProvider& provider)
 {
     return correlatePrimaryName(registry, account, block, reverseRegistry, reverseName, forwardRegistry,
         forwardAddress, provider, [&normalizer, &provider](std::string_view name) {
@@ -222,9 +222,9 @@ ReadSession::ReadSession(client::Client& client, evm::contract::Call call, core:
 {
 }
 
-auto ReadSession::create(client::Client& client, evm::contract::Target target, const core::Hash256& node,
-    Method method, Block block,
-    transport::Options options) -> std::expected<std::unique_ptr<ReadSession>, ReadFailure>
+std::expected<std::unique_ptr<ReadSession>, ReadFailure> ReadSession::create(client::Client& client,
+    evm::contract::Target target, const core::Hash256& node, Method method, Block block,
+    transport::Options options)
 {
     if (block.hash == core::Hash256{core::Hash256::Bytes{}}) {
         return std::unexpected{ReadFailure{Error::InvalidBlock}};
@@ -254,8 +254,8 @@ auto ReadSession::create(client::Client& client, evm::contract::Target target, c
         new ReadSession{client, std::move(*call), node, method, block, options}};
 }
 
-auto ReadSession::dispatch(std::string_view method, std::string_view params,
-    Phase next) -> std::expected<std::optional<Observation>, ReadFailure>
+std::expected<std::optional<Observation>, ReadFailure> ReadSession::dispatch(
+    std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -272,7 +272,7 @@ auto ReadSession::dispatch(std::string_view method, std::string_view params,
     return std::nullopt;
 }
 
-auto ReadSession::advance() -> std::expected<std::optional<Observation>, ReadFailure>
+std::expected<std::optional<Observation>, ReadFailure> ReadSession::advance()
 {
     if (m_phase == Phase::Ready) {
         return dispatch("eth_chainId", "[]", Phase::ChainPending);
@@ -376,7 +376,7 @@ auto ReadSession::advance() -> std::expected<std::optional<Observation>, ReadFai
     }
 }
 
-auto ReadSession::phase() const noexcept -> Phase
+Phase ReadSession::phase() const noexcept
 {
     return m_phase;
 }
@@ -386,9 +386,9 @@ RegistrarNameSession::RegistrarNameSession(core::Address account, std::unique_pt
 {
 }
 
-auto RegistrarNameSession::create(client::Client& client, evm::contract::Target registrar,
-    const core::Address& account, Block block,
-    transport::Options options) -> std::expected<std::unique_ptr<RegistrarNameSession>, ReadFailure>
+std::expected<std::unique_ptr<RegistrarNameSession>, ReadFailure> RegistrarNameSession::create(
+    client::Client& client, evm::contract::Target registrar, const core::Address& account, Block block,
+    transport::Options options)
 {
     if (block.hash == core::Hash256{core::Hash256::Bytes{}}) {
         return std::unexpected{ReadFailure{Error::InvalidBlock}};
@@ -404,7 +404,7 @@ auto RegistrarNameSession::create(client::Client& client, evm::contract::Target 
     return std::unique_ptr<RegistrarNameSession>{new RegistrarNameSession{account, std::move(read)}};
 }
 
-auto RegistrarNameSession::advance() -> std::expected<std::optional<RegistrarNameObservation>, ReadFailure>
+std::expected<std::optional<RegistrarNameObservation>, ReadFailure> RegistrarNameSession::advance()
 {
     auto step = m_read->advance();
     if (!step) {
@@ -418,7 +418,7 @@ auto RegistrarNameSession::advance() -> std::expected<std::optional<RegistrarNam
         std::move(std::get<NameRecord>(observation.record).name)};
 }
 
-auto RegistrarNameSession::phase() const noexcept -> Phase
+Phase RegistrarNameSession::phase() const noexcept
 {
     return m_read->phase();
 }
@@ -446,10 +446,11 @@ std::expected<core::Hash256, crypto::Error> hashForwardName(
 
 }
 
-auto confirmRegistrarPrimaryName(evm::contract::Target registrar, evm::contract::Target registry,
-    const core::Address& account, Block block, const RegistrarNameObservation& reverse,
-    const Observation& forwardRegistry, const Observation& forwardAddress, const PrimaryNameProfile& profile,
-    const crypto::KeccakProvider& provider) -> std::expected<RegistrarPrimaryName, ConfirmationFailure>
+std::expected<RegistrarPrimaryName, ConfirmationFailure> confirmRegistrarPrimaryName(
+    evm::contract::Target registrar, evm::contract::Target registry, const core::Address& account,
+    Block block, const RegistrarNameObservation& reverse, const Observation& forwardRegistry,
+    const Observation& forwardAddress, const PrimaryNameProfile& profile,
+    const crypto::KeccakProvider& provider)
 {
     using Failure = ConfirmationFailure;
     if (account == core::Address{core::Address::Bytes{}}) {
@@ -491,10 +492,9 @@ PrimaryNameSession::PrimaryNameSession(client::Client& client, evm::contract::Ta
     m_observations.reserve(4);
 }
 
-auto PrimaryNameSession::create(client::Client& client, evm::contract::Target registry,
-    const core::Address& account, Block block, transport::Options options, PrimaryNameProfile profile,
-    const crypto::KeccakProvider& provider)
-    -> std::expected<std::unique_ptr<PrimaryNameSession>, PrimaryReadFailure>
+std::expected<std::unique_ptr<PrimaryNameSession>, PrimaryReadFailure> PrimaryNameSession::create(
+    client::Client& client, evm::contract::Target registry, const core::Address& account, Block block,
+    transport::Options options, PrimaryNameProfile profile, const crypto::KeccakProvider& provider)
 {
     if (const auto* ascii = std::get_if<AsciiNameProfile>(&profile);
         profile.valueless_by_exception() ||
@@ -519,7 +519,7 @@ auto PrimaryNameSession::create(client::Client& client, evm::contract::Target re
         client, registry, account, block, options, profile, provider, std::move(*read)}};
 }
 
-auto PrimaryNameSession::advance() -> std::expected<std::optional<PrimaryName>, PrimaryReadFailure>
+std::expected<std::optional<PrimaryName>, PrimaryReadFailure> PrimaryNameSession::advance()
 {
     if (m_phase == PrimaryReadPhase::Complete || m_phase == PrimaryReadPhase::Failed) {
         return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidState}};
@@ -610,10 +610,10 @@ RegistrarPrimaryNameSession::RegistrarPrimaryNameSession(client::Client& client,
 {
 }
 
-auto RegistrarPrimaryNameSession::create(client::Client& client, evm::contract::Target registrar,
-    evm::contract::Target registry, const core::Address& account, Block block, transport::Options options,
-    PrimaryNameProfile profile, const crypto::KeccakProvider& provider)
-    -> std::expected<std::unique_ptr<RegistrarPrimaryNameSession>, PrimaryReadFailure>
+std::expected<std::unique_ptr<RegistrarPrimaryNameSession>, PrimaryReadFailure> RegistrarPrimaryNameSession::
+    create(client::Client& client, evm::contract::Target registrar, evm::contract::Target registry,
+        const core::Address& account, Block block, transport::Options options, PrimaryNameProfile profile,
+        const crypto::KeccakProvider& provider)
 {
     if (const auto* ascii = std::get_if<AsciiNameProfile>(&profile);
         profile.valueless_by_exception() ||
@@ -642,8 +642,7 @@ auto RegistrarPrimaryNameSession::create(client::Client& client, evm::contract::
         client, registrar, registry, account, block, options, profile, provider, std::move(*read)}};
 }
 
-auto RegistrarPrimaryNameSession::advance()
-    -> std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure>
+std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure> RegistrarPrimaryNameSession::advance()
 {
     if (m_phase == PrimaryReadPhase::Complete || m_phase == PrimaryReadPhase::Failed) {
         return std::unexpected{PrimaryReadFailure{PrimaryReadError::InvalidState}};

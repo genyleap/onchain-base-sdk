@@ -47,8 +47,8 @@ rpc::Block block()
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -86,7 +86,7 @@ std::string header(Hash256 value, std::string_view number = "0xa")
     return R"({"number":")" + std::string{number} + R"(","hash":")" + value.toHex() + R"("})";
 }
 
-auto controls(std::stop_token cancellation = {}) -> transport::Options
+transport::Options controls(std::stop_token cancellation = {})
 {
     return {.deadline = transport::Clock::now() + std::chrono::seconds{30}, .cancellation = cancellation};
 }

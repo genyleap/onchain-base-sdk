@@ -76,7 +76,7 @@ struct TempDirectory final {
     }
 
     TempDirectory(const TempDirectory&) = delete;
-    auto operator=(const TempDirectory&) -> TempDirectory& = delete;
+    TempDirectory& operator=(const TempDirectory&) = delete;
 };
 
 double elapsed(Clock::time_point start, std::size_t operations)

@@ -66,15 +66,15 @@ enum class Phase {
  */
 class AccountReadSession final {
 public:
-    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, signing::BlockObservation block,
-        core::Address sender,
-        transport::Options options) -> std::expected<std::unique_ptr<AccountReadSession>, Error>;
+    [[nodiscard]] static std::expected<std::unique_ptr<AccountReadSession>, Error> create(
+        onchain::rpc::client::Client& client, signing::BlockObservation block, core::Address sender,
+        transport::Options options);
 
     AccountReadSession(const AccountReadSession&) = delete;
-    auto operator=(const AccountReadSession&) -> AccountReadSession& = delete;
+    AccountReadSession& operator=(const AccountReadSession&) = delete;
 
-    [[nodiscard]] auto advance() -> std::expected<std::optional<AccountObservation>, ReadFailure>;
-    [[nodiscard]] auto phase() const noexcept -> Phase;
+    [[nodiscard]] std::expected<std::optional<AccountObservation>, ReadFailure> advance();
+    [[nodiscard]] Phase phase() const noexcept;
 
 private:
     struct Pending final {
@@ -84,8 +84,8 @@ private:
     AccountReadSession(onchain::rpc::client::Client& client, signing::BlockObservation block,
         core::Address sender, transport::Options options) noexcept;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
-        Phase next) -> std::expected<std::optional<AccountObservation>, ReadFailure>;
+    [[nodiscard]] std::expected<std::optional<AccountObservation>, ReadFailure> dispatch(
+        std::string_view method, std::string_view params, Phase next);
 
     onchain::rpc::client::Client& m_client;
     signing::BlockObservation m_block;

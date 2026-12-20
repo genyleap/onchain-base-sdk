@@ -47,7 +47,7 @@ contract::Target target(std::string_view value, bool isolated = false)
     return {number(isolated ? "84532" : "8453"), address(value)};
 }
 
-auto bytes(std::string_view value) -> std::optional<std::vector<std::uint8_t>>
+std::optional<std::vector<std::uint8_t>> bytes(std::string_view value)
 {
     if (!value.starts_with("0x") || value.size() > 8194 || value.size() % 2 != 0) {
         return std::nullopt;
@@ -147,8 +147,7 @@ public:
     {
     }
 
-    auto digest(
-        std::span<const std::byte> key) const -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte> key) const override
     {
         if (!std::ranges::equal(key, std::as_bytes(std::span{m_key}))) {
             return std::unexpected{onchain::crypto::Error::InvalidInput};
@@ -612,8 +611,8 @@ int pathReview(int argc, char** argv, std::string_view mode)
         {
         }
 
-        auto digest(std::span<const std::byte> key) const
-            -> std::expected<core::Hash256, onchain::crypto::Error> override
+        std::expected<core::Hash256, onchain::crypto::Error> digest(
+            std::span<const std::byte> key) const override
         {
             for (const auto& fixture : m_fixtures) {
                 if (const auto result = fixture.digest(key); result) {

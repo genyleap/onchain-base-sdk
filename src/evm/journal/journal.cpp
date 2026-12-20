@@ -77,9 +77,9 @@ std::expected<void, JournalError> reserveRecord(
     return {};
 }
 
-auto loadRecord(DirectoryView directory, const crypto::KeccakProvider& provider, const core::UInt256& chain,
-    const core::Address& sender,
-    std::uint64_t nonce) -> std::expected<std::optional<RecoveryRecord>, JournalError>
+std::expected<std::optional<RecoveryRecord>, JournalError> loadRecord(DirectoryView directory,
+    const crypto::KeccakProvider& provider, const core::UInt256& chain, const core::Address& sender,
+    std::uint64_t nonce)
 {
     if (!privateDirectory(directory)) {
         return std::unexpected{JournalError::Unavailable};
@@ -161,15 +161,15 @@ std::string userOperationName(const UserOperationKey& key)
 }
 
 template <class Value>
-auto readValue(std::span<const std::uint8_t, recordSize> bytes, std::size_t offset) noexcept -> Value
+Value readValue(std::span<const std::uint8_t, recordSize> bytes, std::size_t offset) noexcept
 {
     typename Value::Bytes value{};
     std::ranges::copy(bytes.subspan(offset, value.size()), value.begin());
     return Value{value};
 }
 
-auto encodeUserOperation(const UserOperationRecord& record, const crypto::KeccakProvider& provider)
-    -> std::expected<std::array<std::uint8_t, recordSize>, JournalError>
+std::expected<std::array<std::uint8_t, recordSize>, JournalError> encodeUserOperation(
+    const UserOperationRecord& record, const crypto::KeccakProvider& provider)
 {
     if (!validRecord(record)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -190,8 +190,9 @@ auto encodeUserOperation(const UserOperationRecord& record, const crypto::Keccak
     return bytes;
 }
 
-auto decodeUserOperation(std::span<const std::uint8_t, recordSize> bytes, const UserOperationKey& key,
-    const crypto::KeccakProvider& provider) -> std::expected<UserOperationRecord, JournalError>
+std::expected<UserOperationRecord, JournalError> decodeUserOperation(
+    std::span<const std::uint8_t, recordSize> bytes, const UserOperationKey& key,
+    const crypto::KeccakProvider& provider)
 {
     if (!std::ranges::equal(bytes.first<userOperationHeader.size()>(), userOperationHeader)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -221,8 +222,8 @@ bool validSignedSnapshot(const SignedUserOperationRecord& record) noexcept
            record.signedOperationJson.size() <= maximumSignedSnapshotSize;
 }
 
-auto encodeSignedUserOperation(const SignedUserOperationRecord& record,
-    const crypto::KeccakProvider& provider) -> std::expected<std::vector<std::uint8_t>, JournalError>
+std::expected<std::vector<std::uint8_t>, JournalError> encodeSignedUserOperation(
+    const SignedUserOperationRecord& record, const crypto::KeccakProvider& provider)
 {
     if (!validSignedSnapshot(record)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -256,15 +257,15 @@ auto encodeSignedUserOperation(const SignedUserOperationRecord& record,
 }
 
 template <class Value>
-auto readSignedValue(std::span<const std::uint8_t> bytes, std::size_t offset) -> Value
+Value readSignedValue(std::span<const std::uint8_t> bytes, std::size_t offset)
 {
     typename Value::Bytes value{};
     std::ranges::copy(bytes.subspan(offset, value.size()), value.begin());
     return Value{value};
 }
 
-auto decodeSignedUserOperation(std::span<const std::uint8_t> bytes, const UserOperationKey& key,
-    const crypto::KeccakProvider& provider) -> std::expected<SignedUserOperationRecord, JournalError>
+std::expected<SignedUserOperationRecord, JournalError> decodeSignedUserOperation(
+    std::span<const std::uint8_t> bytes, const UserOperationKey& key, const crypto::KeccakProvider& provider)
 {
     if (bytes.size() < signedSnapshotOffset + core::Hash256::Bytes{}.size() ||
         bytes.size() > maximumSignedRecordSize ||
@@ -321,8 +322,8 @@ FileJournal::FileJournal(std::unique_ptr<State> state) noexcept : m_state{std::m
 
 FileJournal::~FileJournal() = default;
 
-auto FileJournal::open(std::string_view directory,
-    const crypto::KeccakProvider& provider) -> std::expected<std::unique_ptr<FileJournal>, JournalError>
+std::expected<std::unique_ptr<FileJournal>, JournalError> FileJournal::open(
+    std::string_view directory, const crypto::KeccakProvider& provider)
 {
     auto opened = backend::openDirectory(directory);
     if (!opened) {
@@ -332,18 +333,18 @@ auto FileJournal::open(std::string_view directory,
     return std::unique_ptr<FileJournal>{new FileJournal{std::move(state)}};
 }
 
-auto FileJournal::reserve(const RecoveryRecord& record) -> std::expected<void, JournalError>
+std::expected<void, JournalError> FileJournal::reserve(const RecoveryRecord& record)
 {
     return backend::reserveRecord({m_state->directory.get()}, m_state->provider, record);
 }
 
-auto FileJournal::load(const core::UInt256& chain, const core::Address& sender,
-    std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
+std::expected<std::optional<RecoveryRecord>, JournalError> FileJournal::load(
+    const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce) const
 {
     return backend::loadRecord({m_state->directory.get()}, m_state->provider, chain, sender, nonce);
 }
 
-auto FileJournal::reserve(const UserOperationRecord& record) -> std::expected<void, JournalError>
+std::expected<void, JournalError> FileJournal::reserve(const UserOperationRecord& record)
 {
     const auto encoded = encodeUserOperation(record, m_state->provider);
     if (!encoded) {
@@ -364,8 +365,8 @@ auto FileJournal::reserve(const UserOperationRecord& record) -> std::expected<vo
     return {};
 }
 
-auto FileJournal::load(
-    const UserOperationKey& key) const -> std::expected<std::optional<UserOperationRecord>, JournalError>
+std::expected<std::optional<UserOperationRecord>, JournalError> FileJournal::load(
+    const UserOperationKey& key) const
 {
     if (!validKey(key)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -404,7 +405,7 @@ auto FileJournal::load(
     return std::optional{signedRecord->identity};
 }
 
-auto FileJournal::reserve(const SignedUserOperationRecord& record) -> std::expected<void, JournalError>
+std::expected<void, JournalError> FileJournal::reserve(const SignedUserOperationRecord& record)
 {
     const auto encoded = encodeSignedUserOperation(record, m_state->provider);
     if (!encoded) {
@@ -425,8 +426,8 @@ auto FileJournal::reserve(const SignedUserOperationRecord& record) -> std::expec
     return {};
 }
 
-auto FileJournal::loadSigned(
-    const UserOperationKey& key) const -> std::expected<std::optional<SignedUserOperationRecord>, JournalError>
+std::expected<std::optional<SignedUserOperationRecord>, JournalError> FileJournal::loadSigned(
+    const UserOperationKey& key) const
 {
     if (!validKey(key)) {
         return std::unexpected{JournalError::InvalidRecord};

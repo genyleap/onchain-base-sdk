@@ -62,7 +62,7 @@ enum class Outcome {
 class Store {
 public:
     virtual ~Store() = default;
-    [[nodiscard]] virtual auto compareAndConsume(const Request& request) noexcept -> Outcome = 0;
+    [[nodiscard]] virtual Outcome compareAndConsume(const Request& request) noexcept = 0;
 };
 
 enum class Error {

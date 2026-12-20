@@ -174,7 +174,7 @@ public:
         return true;
     }
 
-    auto pop() -> std::optional<codec::SubscriptionNotification>
+    std::optional<codec::SubscriptionNotification> pop()
     {
         return m_codec.pop();
     }
@@ -222,8 +222,8 @@ public:
         }
     }
 
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (m_next >= m_peers.size() || !idle() || request.payload() != m_peers[m_next]->wire) {
             return std::unexpected{transport::Error::Unavailable};
@@ -291,8 +291,8 @@ private:
     std::size_t m_next{};
 };
 
-auto readBlock(const std::filesystem::path& path, const events::BlockHeader& block, std::string logs,
-    const events::BlockHeader& rechecked) -> std::expected<read::BlockBatch, read::ReadFailure>
+std::expected<read::BlockBatch, read::ReadFailure> readBlock(const std::filesystem::path& path,
+    const events::BlockHeader& block, std::string logs, const events::BlockHeader& rechecked)
 {
     ReadPeers peers{path, block, std::move(logs), rechecked};
     rpc::Client client{peers};

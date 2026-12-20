@@ -448,8 +448,7 @@ class PoolHashFixture final : public onchain::crypto::KeccakProvider {
 public:
     mutable std::vector<std::uint8_t> input;
 
-    auto digest(
-        std::span<const std::byte> data) const -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte> data) const override
     {
         input.clear();
         for (const auto byte : data) {
@@ -1062,8 +1061,7 @@ public:
     mutable std::size_t calls{};
     bool wrongSigner{};
 
-    auto digest(
-        std::span<const std::byte> data) const -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte> data) const override
     {
         ++calls;
         const auto hash = [](std::string_view text) {
@@ -1348,8 +1346,8 @@ class PermitRecoveryFixture final : public onchain::crypto::RecoveryProvider {
 public:
     mutable std::size_t calls{};
 
-    auto recover(const core::Hash256& digest, const onchain::crypto::Signature&) const
-        -> std::expected<onchain::crypto::PublicKey, onchain::crypto::Error> override
+    std::expected<onchain::crypto::PublicKey, onchain::crypto::Error> recover(
+        const core::Hash256& digest, const onchain::crypto::Signature&) const override
     {
         ++calls;
         if (digest !=
@@ -1484,8 +1482,8 @@ public:
 
     mutable std::vector<std::uint8_t> input;
 
-    auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(
+        std::span<const std::byte> bytes) const override
     {
         input.clear();
         for (const auto byte : bytes) {
@@ -2090,8 +2088,8 @@ int signatureTransferBatchWitness()
 
 class HookPathHashFixture final : public onchain::crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(
+        std::span<const std::byte> bytes) const override
     {
         std::vector<std::uint8_t> key(160);
         addressWord(key, 0, 1);

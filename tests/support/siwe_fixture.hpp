@@ -27,7 +27,7 @@ static_assert(fixtureCompact.size() == 128);
 static_assert(fixturePublicKey.size() == 130);
 
 template <std::size_t Size>
-auto fixtureBytes(std::string_view text) -> std::array<std::uint8_t, Size>
+std::array<std::uint8_t, Size> fixtureBytes(std::string_view text)
 {
     // All callers pass fixed test literals of exactly 2 * Size hex digits.
     std::array<std::uint8_t, Size> result{};

@@ -336,7 +336,7 @@ struct HttpObservation final {
     std::size_t calls{};
     std::optional<exchange::Result> result{};
 
-    auto callback() -> exchange::Completion
+    exchange::Completion callback()
     {
         return [this](exchange::Result value) noexcept {
             ++calls;

@@ -17,9 +17,9 @@ namespace onchain::identity::siwe::account {
 namespace {
 
 template <typename Validate>
-auto checkImpl(const verification::VerifiedMessage& verified, const siwe::Policy& current,
-    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
-    Validate validate) -> std::expected<Result, Failure>
+std::expected<Result, Failure> checkImpl(const verification::VerifiedMessage& verified,
+    const siwe::Policy& current, const Observation& observation, const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge, Validate validate)
 {
     if (maximumAge <= std::chrono::seconds::zero() || maximumAge > std::chrono::hours{24}) {
         return std::unexpected{Failure{Error::InvalidAgeLimit}};
@@ -92,10 +92,10 @@ std::expected<Result, Failure> checkExtended(const verification::VerifiedMessage
         });
 }
 
-auto checkAndConsume(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+std::expected<Result, CheckedConsumptionFailure> checkAndConsume(
+    const verification::VerifiedMessage& verified, const siwe::Policy& current,
     const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
-    const challenge::Scope& scope,
-    challenge::Store& store) -> std::expected<Result, CheckedConsumptionFailure>
+    const challenge::Scope& scope, challenge::Store& store)
 {
     const auto checked = check(verified, current, observation, heads, maximumAge);
     if (!checked) {
@@ -134,7 +134,7 @@ public:
     {
     }
 
-    auto compareAndConsume(const challenge::Request& request) noexcept -> challenge::Outcome override
+    challenge::Outcome compareAndConsume(const challenge::Request& request) noexcept override
     {
         return m_store.compareAndEstablish({request, m_record});
     }
@@ -145,9 +145,9 @@ private:
 };
 
 template <typename Check, typename Consume>
-auto establishImpl(const verification::VerifiedMessage& verified, const siwe::Policy& current,
-    const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store, Check checkEvidence,
-    Consume consume) -> std::expected<EstablishedSession, SessionFailure>
+std::expected<EstablishedSession, SessionFailure> establishImpl(const verification::VerifiedMessage& verified,
+    const siwe::Policy& current, const challenge::Scope& scope, const SessionIntent& intent,
+    SessionStore& store, Check checkEvidence, Consume consume)
 {
     constexpr core::Hash256 zero{core::Hash256::Bytes{}};
     if (intent.id == zero || intent.id == scope.session) {
@@ -172,10 +172,10 @@ auto establishImpl(const verification::VerifiedMessage& verified, const siwe::Po
 
 }
 
-auto establishSession(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+std::expected<EstablishedSession, SessionFailure> establishSession(
+    const verification::VerifiedMessage& verified, const siwe::Policy& current,
     const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
-    const challenge::Scope& scope, const SessionIntent& intent,
-    SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>
+    const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store)
 {
     return establishImpl(
         verified, current, scope, intent, store,

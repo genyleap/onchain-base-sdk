@@ -73,23 +73,23 @@ struct SignedUserOperationRecord final {
  */
 class FileJournal final : public signing::AttemptJournal {
 public:
-    [[nodiscard]] static auto open(std::string_view directory, const crypto::KeccakProvider& provider)
-        -> std::expected<std::unique_ptr<FileJournal>, signing::JournalError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<FileJournal>, signing::JournalError> open(
+        std::string_view directory, const crypto::KeccakProvider& provider);
 
     ~FileJournal() override;
     FileJournal(const FileJournal&) = delete;
-    auto operator=(const FileJournal&) -> FileJournal& = delete;
+    FileJournal& operator=(const FileJournal&) = delete;
 
     /** @brief Success only after native durable commit. No automatic retry. */
-    [[nodiscard]] auto reserve(
-        const signing::RecoveryRecord& record) -> std::expected<void, signing::JournalError> override;
+    [[nodiscard]] std::expected<void, signing::JournalError> reserve(
+        const signing::RecoveryRecord& record) override;
 
     /**
      * @brief Read passive identity by chain/sender/nonce; missing file is not proof of non-delivery.
      * @note Invalid or incomplete records are errors, not absent reservations.
      */
-    [[nodiscard]] auto load(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce)
-        const -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
+    [[nodiscard]] std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError> load(
+        const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce) const;
 
     /**
      * @brief Durably reserve a user operation's chain/EntryPoint/sender/nonce.
@@ -100,8 +100,7 @@ public:
      * Caller serializes access as required by the borrowed Keccak provider.
      * May block and allocate; provider exceptions may propagate.
      */
-    [[nodiscard]] auto reserve(
-        const UserOperationRecord& record) -> std::expected<void, signing::JournalError>;
+    [[nodiscard]] std::expected<void, signing::JournalError> reserve(const UserOperationRecord& record);
 
     /**
      * @brief Recover a reserved user operation identity after a restart.
@@ -110,8 +109,8 @@ public:
      * @note Returns identity from either identity-only or signed-snapshot records.
      * A missing record is not proof of non-delivery. A corrupt record blocks reuse.
      */
-    [[nodiscard]] auto load(const UserOperationKey& key) const
-        -> std::expected<std::optional<UserOperationRecord>, signing::JournalError>;
+    [[nodiscard]] std::expected<std::optional<UserOperationRecord>, signing::JournalError> load(
+        const UserOperationKey& key) const;
 
     /**
      * @brief Durably reserve the complete signed operation for restart recovery.
@@ -119,8 +118,7 @@ public:
      *       identity-only reservation; either form blocks the other. Requires
      *       private directory guarantees. Never dispatches or retries.
      */
-    [[nodiscard]] auto reserve(
-        const SignedUserOperationRecord& record) -> std::expected<void, signing::JournalError>;
+    [[nodiscard]] std::expected<void, signing::JournalError> reserve(const SignedUserOperationRecord& record);
 
     /**
      * @brief Recover the exact signed JSON snapshot after restart.
@@ -128,8 +126,8 @@ public:
      *       identity are checked; caller still revalidates the operation hash/domain
      *       and performs read-only reconciliation.
      */
-    [[nodiscard]] auto loadSigned(const UserOperationKey& key) const
-        -> std::expected<std::optional<SignedUserOperationRecord>, signing::JournalError>;
+    [[nodiscard]] std::expected<std::optional<SignedUserOperationRecord>, signing::JournalError> loadSigned(
+        const UserOperationKey& key) const;
 
 private:
     struct State;
@@ -149,23 +147,23 @@ private:
  */
 class LinuxJournal final : public signing::AttemptJournal {
 public:
-    [[nodiscard]] static auto open(std::string_view directory, const crypto::KeccakProvider& provider)
-        -> std::expected<std::unique_ptr<LinuxJournal>, signing::JournalError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<LinuxJournal>, signing::JournalError> open(
+        std::string_view directory, const crypto::KeccakProvider& provider);
 
     ~LinuxJournal() override;
     LinuxJournal(const LinuxJournal&) = delete;
-    auto operator=(const LinuxJournal&) -> LinuxJournal& = delete;
+    LinuxJournal& operator=(const LinuxJournal&) = delete;
 
     /** @brief Success only after file and directory sync. No automatic retry. */
-    [[nodiscard]] auto reserve(
-        const signing::RecoveryRecord& record) -> std::expected<void, signing::JournalError> override;
+    [[nodiscard]] std::expected<void, signing::JournalError> reserve(
+        const signing::RecoveryRecord& record) override;
 
     /**
      * @brief Read passive identity by chain/sender/nonce; missing file is not proof of non-delivery.
      * @note Invalid or incomplete records are errors, not absent reservations.
      */
-    [[nodiscard]] auto load(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce)
-        const -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
+    [[nodiscard]] std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError> load(
+        const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce) const;
 
 private:
     LinuxJournal(int directory, const crypto::KeccakProvider& provider) noexcept;

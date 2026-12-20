@@ -56,15 +56,15 @@ finality::BlockPosition block()
     return {policy().token.chainId, 42, hash(42)};
 }
 
-auto options(std::stop_token stop = {}) -> transport::Options
+transport::Options options(std::stop_token stop = {})
 {
     return {.deadline = transport::Clock::now() + std::chrono::seconds{30}, .cancellation = stop};
 }
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (m_pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -110,7 +110,7 @@ std::string word(std::string_view amount)
     return "\"" + core::Hash256{core::UInt256::fromDecimal(amount).value().bytes()}.toHex() + "\"";
 }
 
-auto replies() -> std::array<std::string, 5>
+std::array<std::string, 5> replies()
 {
     return {R"("0x2105")", header(), word("6"), word("9007199254740993123456"), header()};
 }

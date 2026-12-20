@@ -60,7 +60,7 @@ ReadSession::ReadSession(client::Client& client, BlockPosition candidate, transp
 {
 }
 
-auto ReadSession::dispatch(std::string_view method, std::string_view params, Phase next) -> Result
+ReadSession::Result ReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -77,13 +77,13 @@ auto ReadSession::dispatch(std::string_view method, std::string_view params, Pha
     return std::nullopt;
 }
 
-auto ReadSession::recheck() -> Result
+ReadSession::Result ReadSession::recheck()
 {
     return dispatch(
         "eth_getBlockByNumber", heightParams(m_heads[m_recheck]->position.number), Phase::RecheckPending);
 }
 
-auto ReadSession::finish() -> Result
+ReadSession::Result ReadSession::finish()
 {
     const Heads heads{m_heads[2]->position, m_heads[1]->position, m_heads[0]->position};
     const auto canonical = m_canonical ? std::optional{m_canonical->position} : std::nullopt;
@@ -95,7 +95,7 @@ auto ReadSession::finish() -> Result
     return Observation{heads, m_candidate, canonical, *status};
 }
 
-auto ReadSession::advance() -> Result
+ReadSession::Result ReadSession::advance()
 {
     if (m_phase == Phase::Ready) {
         const Heads local{m_candidate, m_candidate, m_candidate};
@@ -210,7 +210,7 @@ auto ReadSession::advance() -> Result
     }
 }
 
-auto ReadSession::phase() const noexcept -> Phase
+Phase ReadSession::phase() const noexcept
 {
     return m_phase;
 }

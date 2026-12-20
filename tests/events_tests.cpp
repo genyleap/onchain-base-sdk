@@ -499,8 +499,8 @@ public:
     {
     }
 
-    auto commit(CheckpointChange change, std::span<const CheckpointBlock> expected,
-        std::span<const CheckpointBlock> replacement) noexcept -> CommitOutcome override
+    CommitOutcome commit(CheckpointChange change, std::span<const CheckpointBlock> expected,
+        std::span<const CheckpointBlock> replacement) noexcept override
     {
         ++calls;
         if (!sameCheckpoint(blocks, expected)) {

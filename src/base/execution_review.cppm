@@ -99,8 +99,8 @@ enum class EffectError {
  * for the same exact simulation; nonstandard/rebasing tokens excluded.
  * Other event types, allowances, NFT/debt and native effects not modeled.
  */
-[[nodiscard]] auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
-    std::span<const AssetBalanceChange> balances) -> std::expected<std::vector<AssetEffect>, EffectError>;
+[[nodiscard]] std::expected<std::vector<AssetEffect>, EffectError> deriveEffects(
+    const Terms& terms, std::span<const TransferLog> logs, std::span<const AssetBalanceChange> balances);
 
 enum class SimulationOutcome {
     Unknown,
@@ -151,6 +151,7 @@ enum class Error {
 };
 
 using Failure = std::variant<Error, fees::Error, evm::transaction::Error>;
+
 enum class Decision {
     Undecided,
     Approve,
@@ -172,11 +173,11 @@ struct Approved final {
  */
 class Review final {
 public:
-    [[nodiscard]] static auto capture(
-        const Terms& terms, const Observation& observed, std::uint64_t now) -> std::expected<Review, Failure>;
+    [[nodiscard]] static std::expected<Review, Failure> capture(
+        const Terms& terms, const Observation& observed, std::uint64_t now);
 
     Review(const Review&) = default;
-    auto operator=(const Review&) -> Review& = delete;
+    Review& operator=(const Review&) = delete;
 
     [[nodiscard]] Terms terms() const;
     [[nodiscard]] Observation observation() const;
@@ -358,12 +359,12 @@ using ObligationFailure = std::variant<Failure, ObligationError>;
  */
 class ObligationReview final {
 public:
-    [[nodiscard]] static auto capture(const Terms& terms, const Observation& observed,
-        std::span<const Obligation> intent, const ObligationEvidence& evidence,
-        std::uint64_t now) -> std::expected<ObligationReview, ObligationFailure>;
+    [[nodiscard]] static std::expected<ObligationReview, ObligationFailure> capture(const Terms& terms,
+        const Observation& observed, std::span<const Obligation> intent, const ObligationEvidence& evidence,
+        std::uint64_t now);
 
     ObligationReview(const ObligationReview&) = default;
-    auto operator=(const ObligationReview&) -> ObligationReview& = delete;
+    ObligationReview& operator=(const ObligationReview&) = delete;
 
     [[nodiscard]] Terms terms() const;
     [[nodiscard]] Observation observation() const;

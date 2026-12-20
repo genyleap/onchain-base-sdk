@@ -47,7 +47,7 @@ public:
     {
     }
 
-    auto compareAndConsume(const challenge::Request& request) noexcept -> challenge::Outcome override
+    challenge::Outcome compareAndConsume(const challenge::Request& request) noexcept override
     {
         ++calls;
         matched = request.scope == expectedScope && request.account == m_expected.account &&
@@ -78,8 +78,7 @@ public:
     {
     }
 
-    auto compareAndEstablish(
-        const account::SessionCommitRequest& request) noexcept -> challenge::Outcome override
+    challenge::Outcome compareAndEstablish(const account::SessionCommitRequest& request) noexcept override
     {
         const auto& record = request.record;
         matched =
@@ -109,8 +108,8 @@ public:
     {
     }
 
-    auto read(const account::SessionLookup& lookup) noexcept
-        -> std::expected<std::optional<account::SessionState>, account::SessionReadError> override
+    std::expected<std::optional<account::SessionState>, account::SessionReadError> read(
+        const account::SessionLookup& lookup) noexcept override
     {
         ++reads;
         matched = lookup.relyingParty == expectedScope.relyingParty && lookup.id == hash(4) &&
@@ -119,7 +118,7 @@ public:
         return state;
     }
 
-    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept -> account::RevocationOutcome override
+    account::RevocationOutcome compareAndRevoke(const account::SessionLookup& lookup) noexcept override
     {
         ++revocations;
         matched = lookup.relyingParty == expectedScope.relyingParty && lookup.id == hash(4) &&

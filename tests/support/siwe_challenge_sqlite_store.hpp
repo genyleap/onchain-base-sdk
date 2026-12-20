@@ -68,8 +68,8 @@ Database open(const char* path, sqlite3_int64 applicationId = 1329743187)
 
 /** @brief Execute a fixture transaction with an optional additional atomic effect. */
 template <typename Effect>
-auto consumeTransaction(const char* path, std::string_view mode, const challenge::Request& request,
-    Effect effect) noexcept -> Outcome
+Outcome consumeTransaction(
+    const char* path, std::string_view mode, const challenge::Request& request, Effect effect) noexcept
 {
     bool commitAttempted{};
     try {
@@ -140,7 +140,7 @@ public:
     {
     }
 
-    auto compareAndConsume(const challenge::Request& request) noexcept -> Outcome override
+    Outcome compareAndConsume(const challenge::Request& request) noexcept override
     {
         return consumeTransaction(m_path, m_mode, request, [](sqlite3*, time::sys_seconds) {
             return Outcome::Consumed;

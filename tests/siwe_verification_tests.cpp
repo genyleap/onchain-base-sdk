@@ -31,7 +31,7 @@ namespace time = std::chrono;
 
 class Keccak final : public crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         inputs.emplace_back(bytes.begin(), bytes.end());
         if (inputs.size() == failAt || inputs.size() > 3) {
@@ -56,8 +56,8 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    auto recover(const core::Hash256& digest,
-        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
+    std::expected<crypto::PublicKey, crypto::Error> recover(
+        const core::Hash256& digest, const crypto::Signature& signature) const override
     {
         ++calls;
         if (fail || digest != *core::Hash256::fromHex(fixtureDigest) ||

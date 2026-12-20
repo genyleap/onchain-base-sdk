@@ -84,9 +84,8 @@ bool jsonType(const http::Response& reply) noexcept
 }
 
 template <typename Result, typename ServiceError, bool detailed = false, typename Plan, typename Completion>
-auto submitRead(http::Transport& adapter, std::string_view origin, Plan plan, transport::Options options,
-    transport::Clock::time_point now, Completion completion,
-    std::size_t maximum) -> std::expected<void, StartFailure>
+std::expected<void, StartFailure> submitRead(http::Transport& adapter, std::string_view origin, Plan plan,
+    transport::Options options, transport::Clock::time_point now, Completion completion, std::size_t maximum)
 {
     if (origin != Plan::origin) {
         return std::unexpected{StartFailure{Error::OriginMismatch}};
@@ -182,9 +181,9 @@ StocksSequenceSession::StocksSequenceSession(http::Transport& adapter, stocks::R
     m_cursors.reserve(pageBudget);
 }
 
-auto StocksSequenceSession::catalog(http::Transport& adapter, std::string_view configuredOrigin,
-    std::uint16_t pageSize, bool includeZeroSupply, std::size_t pageBudget,
-    transport::Options options) -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>
+std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure> StocksSequenceSession::catalog(
+    http::Transport& adapter, std::string_view configuredOrigin, std::uint16_t pageSize,
+    bool includeZeroSupply, std::size_t pageBudget, transport::Options options)
 {
     if (configuredOrigin != stocks::ReadRequest::origin) {
         return std::unexpected{SequenceFailure{StartFailure{Error::OriginMismatch}}};
@@ -200,9 +199,9 @@ auto StocksSequenceSession::catalog(http::Transport& adapter, std::string_view c
         adapter, std::move(*plan), stocks::CatalogSequence{{}, {}, 0}, pageBudget, options}};
 }
 
-auto StocksSequenceSession::actions(http::Transport& adapter, std::string_view configuredOrigin,
-    std::uint16_t pageSize, const std::optional<stocks::MetadataPolicy>& policy, std::size_t pageBudget,
-    transport::Options options) -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>
+std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure> StocksSequenceSession::actions(
+    http::Transport& adapter, std::string_view configuredOrigin, std::uint16_t pageSize,
+    const std::optional<stocks::MetadataPolicy>& policy, std::size_t pageBudget, transport::Options options)
 {
     if (configuredOrigin != stocks::ReadRequest::origin) {
         return std::unexpected{SequenceFailure{StartFailure{Error::OriginMismatch}}};

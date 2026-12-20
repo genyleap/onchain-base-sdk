@@ -8,7 +8,7 @@ constexpr crypto::Signature::Bytes compact{0xd6, 0xe2, 0x5b, 0x5a, 0x43, 0x76, 0
     0x1d, 0x93, 0x41, 0x68, 0x75, 0x6e, 0xc6, 0x6b, 0xb8, 0xaa, 0xb4, 0xf5, 0xb6, 0x70, 0x4e, 0x45, 0x22,
     0x43, 0xa9};
 
-auto policy() -> approval::Policy
+approval::Policy policy()
 {
     return {
         .authorization = {.requirement = {.chainId = *core::UInt256::fromDecimal("84532"),
@@ -26,7 +26,7 @@ auto policy() -> approval::Policy
         .maximumObservationAgeSeconds = 10};
 }
 
-auto observation(const approval::Policy& constraints) -> approval::Observation
+approval::Observation observation(const approval::Policy& constraints)
 {
     return {.chainId = constraints.authorization.requirement.chainId,
         .blockNumber = 42,
@@ -41,9 +41,8 @@ auto observation(const approval::Policy& constraints) -> approval::Observation
         .nonceState = approval::NonceState::Unused};
 }
 
-auto reviewed(const approval::Policy& constraints, const approval::Observation& observed,
-    const crypto::KeccakProvider& keccak,
-    const core::UInt256& amount) -> std::expected<approval::Review, approval::Failure>
+std::expected<approval::Review, approval::Failure> reviewed(const approval::Policy& constraints,
+    const approval::Observation& observed, const crypto::KeccakProvider& keccak, const core::UInt256& amount)
 {
     const auto& r = constraints.authorization.requirement;
     const auto prepared =

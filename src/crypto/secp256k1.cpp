@@ -21,8 +21,8 @@ void ensureSelfTest()
 
 }
 
-auto Secp256k1Recovery::recover(
-    const core::Hash256& digest, const Signature& signature) const -> std::expected<PublicKey, Error>
+std::expected<PublicKey, Error> Secp256k1Recovery::recover(
+    const core::Hash256& digest, const Signature& signature) const
 {
     ensureSelfTest();
 

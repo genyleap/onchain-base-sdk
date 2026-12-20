@@ -94,18 +94,18 @@ using CheckedConsumptionFailure = std::variant<Failure, challenge::Failure>;
  * all borrowed inputs immutable through the synchronous call. May allocate
  * before consumption and block inside the store. No retry, RPC or session issuance.
  */
-[[nodiscard]] auto checkAndConsume(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+[[nodiscard]] std::expected<Result, CheckedConsumptionFailure> checkAndConsume(
+    const verification::VerifiedMessage& verified, const siwe::Policy& current,
     const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
-    const challenge::Scope& scope,
-    challenge::Store& store) -> std::expected<Result, CheckedConsumptionFailure>;
+    const challenge::Scope& scope, challenge::Store& store);
 
 /** @brief Check extended SIWE policy and account evidence, then consume once.
  * @note Same synchronous store, immutable inputs and check-time snapshot contract.
  */
-[[nodiscard]] auto checkAndConsumeExtended(const verification::VerifiedMessage& verified,
-    const siwe::ExtendedPolicy& current, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge, const challenge::Scope& scope,
-    challenge::Store& store) -> std::expected<Result, CheckedConsumptionFailure>;
+[[nodiscard]] std::expected<Result, CheckedConsumptionFailure> checkAndConsumeExtended(
+    const verification::VerifiedMessage& verified, const siwe::ExtendedPolicy& current,
+    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
+    const challenge::Scope& scope, challenge::Store& store);
 
 /** @brief Independently allocated application record ID and explicit expiration.
  * @note The ID is a record identifier, never a bearer credential. It must be
@@ -147,8 +147,8 @@ class SessionStore {
 public:
     virtual ~SessionStore() = default;
 
-    [[nodiscard]] virtual auto compareAndEstablish(
-        const SessionCommitRequest& request) noexcept -> challenge::Outcome = 0;
+    [[nodiscard]] virtual challenge::Outcome compareAndEstablish(
+        const SessionCommitRequest& request) noexcept = 0;
 };
 
 enum class SessionError {
@@ -172,10 +172,10 @@ using SessionFailure = std::variant<SessionError, Failure, challenge::Failure>;
     const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store);
 
 /** @brief Same atomic commit with exact extended SIWE policy revalidation. */
-[[nodiscard]] auto establishSessionExtended(const verification::VerifiedMessage& verified,
-    const siwe::ExtendedPolicy& current, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge, const challenge::Scope& scope, const SessionIntent& intent,
-    SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>;
+[[nodiscard]] std::expected<EstablishedSession, SessionFailure> establishSessionExtended(
+    const verification::VerifiedMessage& verified, const siwe::ExtendedPolicy& current,
+    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
+    const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store);
 
 /** @brief Independently authenticated session record identity, not a credential. */
 struct SessionLookup final {
@@ -221,10 +221,10 @@ class SessionLifecycleStore {
 public:
     virtual ~SessionLifecycleStore() = default;
 
-    [[nodiscard]] virtual auto read(const SessionLookup& lookup) noexcept
-        -> std::expected<std::optional<SessionState>, SessionReadError> = 0;
+    [[nodiscard]] virtual std::expected<std::optional<SessionState>, SessionReadError> read(
+        const SessionLookup& lookup) noexcept = 0;
 
-    [[nodiscard]] virtual auto compareAndRevoke(const SessionLookup& lookup) noexcept -> RevocationOutcome = 0;
+    [[nodiscard]] virtual RevocationOutcome compareAndRevoke(const SessionLookup& lookup) noexcept = 0;
 };
 
 enum class SessionLifecycleError {

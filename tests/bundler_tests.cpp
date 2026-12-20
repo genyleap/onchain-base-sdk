@@ -512,8 +512,7 @@ int lookup()
 
 class TestHash final : public onchain::crypto::KeccakProvider {
 public:
-    auto digest(
-        std::span<const std::byte>) const -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte>) const override
     {
         return hash(0x5a);
     }
@@ -523,8 +522,8 @@ class SelectorHash final : public onchain::crypto::KeccakProvider {
 public:
     mutable std::vector<std::string> inputs;
 
-    auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(
+        std::span<const std::byte> bytes) const override
     {
         const std::string_view input{reinterpret_cast<const char*>(bytes.data()), bytes.size()};
         inputs.emplace_back(input);
@@ -1620,8 +1619,8 @@ public:
     std::vector<std::uint8_t> bytes{0xaa, 0xbb};
     std::optional<bundler::SignatureProviderError> error;
 
-    auto sign(const bundler::ApprovedOperation& approved)
-        -> std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> override
+    std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> sign(
+        const bundler::ApprovedOperation& approved) override
     {
         ++calls;
         if (error) {
@@ -1639,8 +1638,8 @@ public:
     mutable int calls{};
     bool reject{};
 
-    auto verify(const bundler::ApprovedOperation& approved, std::span<const std::uint8_t> signature) const
-        -> std::expected<void, bundler::SignatureProviderError> override
+    std::expected<void, bundler::SignatureProviderError> verify(
+        const bundler::ApprovedOperation& approved, std::span<const std::uint8_t> signature) const override
     {
         ++calls;
         constexpr std::array<std::uint8_t, 2> expected{0xaa, 0xbb};
@@ -1656,8 +1655,8 @@ public:
     mutable int calls{};
     std::optional<onchain::crypto::Error> error;
 
-    auto recover(const core::Hash256& digest, const onchain::crypto::Signature& signature) const
-        -> std::expected<onchain::crypto::PublicKey, onchain::crypto::Error> override
+    std::expected<onchain::crypto::PublicKey, onchain::crypto::Error> recover(
+        const core::Hash256& digest, const onchain::crypto::Signature& signature) const override
     {
         ++calls;
         if (error) {

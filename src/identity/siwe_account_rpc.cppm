@@ -72,10 +72,10 @@ public:
     ReadSession(onchain::rpc::client::Client& client, core::UInt256 chain, core::Address address,
         transport::Options options) noexcept;
     ReadSession(const ReadSession&) = delete;
-    auto operator=(const ReadSession&) -> ReadSession& = delete;
+    ReadSession& operator=(const ReadSession&) = delete;
 
-    [[nodiscard]] auto advance() -> std::expected<std::optional<Evidence>, Failure>;
-    [[nodiscard]] auto phase() const noexcept -> Phase;
+    [[nodiscard]] std::expected<std::optional<Evidence>, Failure> advance();
+    [[nodiscard]] Phase phase() const noexcept;
 
 private:
     struct Pending final {
@@ -83,7 +83,7 @@ private:
     };
 
     using Result = std::expected<std::optional<Evidence>, Failure>;
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
+    [[nodiscard]] Result dispatch(std::string_view method, std::string_view params, Phase next);
 
     onchain::rpc::client::Client& m_client;
     core::UInt256 m_chain;

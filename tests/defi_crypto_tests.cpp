@@ -45,24 +45,24 @@ constexpr std::array vectors{
     Vector{"0x8d5bc3374c301a4cd1f5c47430d98aeef74d0702bca9478127bbf851cd8380d4",
         "0x071a29b6460cd5f927962709ff6095f73f3a26f73b2ed01ec1dc1b201445572b", 0, {0xfe, 0x8e, 0xc1, 0xa7}}};
 
-auto hash(std::string_view hex) -> core::Hash256
+core::Hash256 hash(std::string_view hex)
 {
     return core::Hash256::fromHex(hex).value();
 }
 
-auto address(std::uint8_t marker) -> core::Address
+core::Address address(std::uint8_t marker)
 {
     core::Address::Bytes bytes{};
     bytes.fill(marker);
     return core::Address{bytes};
 }
 
-auto number(std::string_view value) -> core::UInt256
+core::UInt256 number(std::string_view value)
 {
     return core::UInt256::fromDecimal(value).value();
 }
 
-auto signature(const Vector& fixture, bool alternate = false) -> crypto::Signature
+crypto::Signature signature(const Vector& fixture, bool alternate = false)
 {
     const auto r = hash("0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798").bytes();
     const auto s = hash(fixture.s).bytes();

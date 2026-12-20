@@ -65,9 +65,9 @@ VaultReadSession::VaultReadSession(
     m_policy.id = m_id;
 }
 
-auto VaultReadSession::create(client::Client& client, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::create(
+    client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    transport::Options options)
 {
     auto plan = prepareVaultRead(policy, block);
     if (!plan) {
@@ -76,9 +76,9 @@ auto VaultReadSession::create(client::Client& client, const VaultPolicy& policy,
     return std::unique_ptr<VaultReadSession>{new VaultReadSession{client, policy, std::move(*plan), options}};
 }
 
-auto VaultReadSession::createComparison(client::Client& client, std::uint16_t status, std::string_view body,
-    const VaultPolicy& policy, const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createComparison(
+    client::Client& client, std::uint16_t status, std::string_view body, const VaultPolicy& policy,
+    const base::finality::BlockPosition& block, transport::Options options)
 {
     auto session = create(client, policy, block, options);
     if (!session) {
@@ -93,9 +93,9 @@ auto VaultReadSession::createComparison(client::Client& client, std::uint16_t st
     return session;
 }
 
-auto VaultReadSession::createPosition(client::Client& client, const core::Address& wallet,
-    const VaultPolicy& policy, const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createPosition(
+    client::Client& client, const core::Address& wallet, const VaultPolicy& policy,
+    const base::finality::BlockPosition& block, transport::Options options)
 {
     if (wallet == core::Address{core::Address::Bytes{}}) {
         return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
@@ -113,10 +113,9 @@ auto VaultReadSession::createPosition(client::Client& client, const core::Addres
     return session;
 }
 
-auto VaultReadSession::createPositionComparison(client::Client& client, std::uint16_t status,
-    std::string_view body, const core::Address& wallet, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createPositionComparison(
+    client::Client& client, std::uint16_t status, std::string_view body, const core::Address& wallet,
+    const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     auto session = createPosition(client, wallet, policy, block, options);
     if (!session) {
@@ -130,9 +129,9 @@ auto VaultReadSession::createPositionComparison(client::Client& client, std::uin
     return session;
 }
 
-auto VaultReadSession::createQueue(client::Client& client, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createQueue(
+    client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    transport::Options options)
 {
     auto plan = prepareQueueRead(policy, block);
     if (!plan) {
@@ -141,9 +140,9 @@ auto VaultReadSession::createQueue(client::Client& client, const VaultPolicy& po
     return std::unique_ptr<VaultReadSession>{new VaultReadSession{client, policy, std::move(*plan), options}};
 }
 
-auto VaultReadSession::createQueueComparison(client::Client& client, std::uint16_t status,
-    std::string_view body, const VaultPolicy& policy, const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createQueueComparison(
+    client::Client& client, std::uint16_t status, std::string_view body, const VaultPolicy& policy,
+    const base::finality::BlockPosition& block, transport::Options options)
 {
     auto session = createQueue(client, policy, block, options);
     if (!session) {
@@ -158,7 +157,8 @@ auto VaultReadSession::createQueueComparison(client::Client& client, std::uint16
     return session;
 }
 
-auto VaultReadSession::dispatch(std::string_view method, std::string_view params, Phase next) -> Result
+VaultReadSession::Result VaultReadSession::dispatch(
+    std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -193,13 +193,13 @@ std::size_t VaultReadSession::readCount() const noexcept
         m_plan);
 }
 
-auto VaultReadSession::readHeader(Phase next) -> Result
+VaultReadSession::Result VaultReadSession::readHeader(Phase next)
 {
     const auto height = core::UInt256::fromDecimal(std::to_string(selectedBlock().number));
     return dispatch("eth_getBlockByNumber", "[\"" + height->toQuantity() + "\",false]", next);
 }
 
-auto VaultReadSession::readCall() -> Result
+VaultReadSession::Result VaultReadSession::readCall()
 {
     const auto params = std::visit(
         [this](const auto& plan) {
@@ -209,12 +209,12 @@ auto VaultReadSession::readCall() -> Result
     return dispatch("eth_call", params, Phase::CallPending);
 }
 
-auto VaultReadSession::readPosition() -> Result
+VaultReadSession::Result VaultReadSession::readPosition()
 {
     return dispatch("eth_call", callParams(*m_positionCall, selectedBlock()), Phase::CallPending);
 }
 
-auto VaultReadSession::finishQueue(const QueueReadPlan& plan) -> Result
+VaultReadSession::Result VaultReadSession::finishQueue(const QueueReadPlan& plan)
 {
     const std::array replies{QueueReadReply{plan[0], m_words[0]}, QueueReadReply{plan[1], m_words[1]},
         QueueReadReply{plan[2], m_words[2]}, QueueReadReply{plan[3], m_words[3]},
@@ -236,7 +236,7 @@ auto VaultReadSession::finishQueue(const QueueReadPlan& plan) -> Result
     return Observation{*observed};
 }
 
-auto VaultReadSession::finish() -> Result
+VaultReadSession::Result VaultReadSession::finish()
 {
     if (const auto* queue = std::get_if<QueueReadPlan>(&m_plan)) {
         return finishQueue(*queue);
@@ -276,7 +276,7 @@ auto VaultReadSession::finish() -> Result
     return Observation{*observed};
 }
 
-auto VaultReadSession::advance() -> Result
+VaultReadSession::Result VaultReadSession::advance()
 {
     if (m_phase == Phase::Ready) {
         return dispatch("eth_chainId", "[]", Phase::ChainPending);
@@ -388,7 +388,7 @@ auto VaultReadSession::advance() -> Result
     }
 }
 
-auto VaultReadSession::phase() const noexcept -> Phase
+Phase VaultReadSession::phase() const noexcept
 {
     return m_phase;
 }

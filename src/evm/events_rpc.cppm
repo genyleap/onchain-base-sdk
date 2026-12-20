@@ -60,8 +60,8 @@ struct LogObservation final {
  * also apply and may be stricter than the event cursor's log count limit.
  * The caller attests the chain, filter and completeness, and owns payload validation.
  */
-[[nodiscard]] auto decodeBlockLogs(const BlockPosition& block,
-    const onchain::rpc::codec::Success& result) -> std::expected<std::vector<LogPosition>, Failure>;
+[[nodiscard]] std::expected<std::vector<LogPosition>, Failure> decodeBlockLogs(
+    const BlockPosition& block, const onchain::rpc::codec::Success& result);
 
 /** @brief Owning unfiltered block identity batch, with a final provider header recheck. */
 struct BlockBatch final {
@@ -109,13 +109,13 @@ public:
         const core::Hash256& blockHash, transport::Options options) noexcept;
 
     BlockReadSession(const BlockReadSession&) = delete;
-    auto operator=(const BlockReadSession&) -> BlockReadSession& = delete;
+    BlockReadSession& operator=(const BlockReadSession&) = delete;
 
     /** @brief Return the owning batch once, pending (empty), or terminal failure. */
-    [[nodiscard]] auto advance() -> std::expected<std::optional<BlockBatch>, ReadFailure>;
+    [[nodiscard]] std::expected<std::optional<BlockBatch>, ReadFailure> advance();
 
     /** @brief Current session phase; failure is terminal. */
-    [[nodiscard]] auto phase() const noexcept -> ReadPhase;
+    [[nodiscard]] ReadPhase phase() const noexcept;
 
 private:
     struct Pending final {

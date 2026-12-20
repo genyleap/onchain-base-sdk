@@ -278,7 +278,7 @@ WssTransport::~WssTransport()
     }
 }
 
-auto WssTransport::create(WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssTransport>, WssError>
+std::expected<std::unique_ptr<WssTransport>, WssError> WssTransport::create(WssEndpoint endpoint)
 {
     if (endpoint.address.empty() || endpoint.address.size() > 64 ||
         endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||
@@ -314,7 +314,7 @@ auto WssTransport::create(WssEndpoint endpoint) -> std::expected<std::unique_ptr
     return std::unique_ptr<WssTransport>(new WssTransport(std::move(impl)));
 }
 
-auto WssTransport::submit(Request request, Completion completion) -> std::expected<void, Error>
+std::expected<void, Error> WssTransport::submit(Request request, Completion completion)
 {
     if (!completion) {
         return std::unexpected{Error::InvalidCompletion};
@@ -568,8 +568,8 @@ struct WssSession::Impl final {
         }
     }
 
-    auto accept(SessionOperation kind, Options options, std::string payload,
-        std::variant<SessionCompletion, Completion> callback) -> std::expected<void, Error>
+    std::expected<void, Error> accept(SessionOperation kind, Options options, std::string payload,
+        std::variant<SessionCompletion, Completion> callback)
     {
         if (destroying || operation ||
             state != (kind == SessionOperation::Connect ? SessionState::Idle : SessionState::Open)) {
@@ -631,7 +631,7 @@ WssSession::~WssSession()
     }
 }
 
-auto WssSession::create(WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssSession>, WssError>
+std::expected<std::unique_ptr<WssSession>, WssError> WssSession::create(WssEndpoint endpoint)
 {
     if (endpoint.address.empty() || endpoint.address.size() > 64 ||
         endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||

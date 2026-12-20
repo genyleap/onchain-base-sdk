@@ -61,8 +61,7 @@ core::Hash256 hash(std::uint8_t marker)
 
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    auto digest(
-        std::span<const std::byte>) const -> std::expected<core::Hash256, onchain::crypto::Error> override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte>) const override
     {
         return hash(3);
     }
@@ -70,8 +69,8 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -100,7 +99,7 @@ public:
     std::optional<transport::Completion> pending;
 };
 
-auto controls(std::stop_token cancellation = {}) -> transport::Options
+transport::Options controls(std::stop_token cancellation = {})
 {
     return {.deadline = transport::Clock::now() + std::chrono::seconds{30}, .cancellation = cancellation};
 }

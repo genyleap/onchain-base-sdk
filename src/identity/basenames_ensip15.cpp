@@ -91,14 +91,14 @@ struct EmojiEdge final {
 #include "ensip15_data.inc"
 
 template <typename Entry>
-auto findPoint(std::span<const Entry> entries, Point point) -> const Entry*
+const Entry* findPoint(std::span<const Entry> entries, Point point)
 {
     const auto found = std::ranges::lower_bound(entries, point, {}, &Entry::point);
     return found != entries.end() && found->point == point ? &*found : nullptr;
 }
 
 template <typename Entry, std::size_t Size>
-auto findRange(const Entry (&entries)[Size], Point point) -> const Entry*
+const Entry* findRange(const Entry (&entries)[Size], Point point)
 {
     const auto found = std::ranges::lower_bound(entries, point, {}, &Entry::last);
     return found != std::end(entries) && found->first <= point ? &*found : nullptr;
@@ -471,7 +471,7 @@ std::expected<Points, Error> normalizeLabel(std::span<const Point> input)
 
 class RawNormalizer final : public NameNormalizer {
 public:
-    [[nodiscard]] auto normalize(std::string_view name) const -> std::expected<std::string, Error> override
+    [[nodiscard]] std::expected<std::string, Error> normalize(std::string_view name) const override
     {
         return normalizeRawEns(name);
     }
@@ -515,7 +515,7 @@ std::expected<std::string, Error> normalizeRawEns(std::string_view name)
     }
 }
 
-auto NativeEnsNormalizer::normalize(std::string_view name) const -> std::expected<std::string, crypto::Error>
+std::expected<std::string, crypto::Error> NativeEnsNormalizer::normalize(std::string_view name) const
 {
     const RawNormalizer raw;
     return normalizeUtf8Name(name, raw);

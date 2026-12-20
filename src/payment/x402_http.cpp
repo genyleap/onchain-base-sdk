@@ -84,8 +84,8 @@ std::expected<std::string_view, Error> selectHeader(
     return *selected;
 }
 
-auto projectHeaders(const transport::http::Response& response,
-    std::array<Header, maximumHeaderCount>& storage) -> std::expected<std::span<const Header>, Error>
+std::expected<std::span<const Header>, Error> projectHeaders(
+    const transport::http::Response& response, std::array<Header, maximumHeaderCount>& storage)
 {
     const auto fields = response.fields();
     if (fields.size() > storage.size()) {

@@ -39,9 +39,9 @@ std::expected<void, read_http::StartFailure> submit(transport::HttpsHttpTranspor
         adapter, stocks::ReadRequest::origin, std::move(plan), options, now, std::move(completion));
 }
 
-auto catalogSequence(transport::HttpsHttpTransport& adapter, std::uint16_t pageSize, bool includeZeroSupply,
+std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure> catalogSequence(
+    transport::HttpsHttpTransport& adapter, std::uint16_t pageSize, bool includeZeroSupply,
     std::size_t pageBudget, transport::Options options)
-    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>
 {
     if (!adapter.matchesOrigin("api.coinbase.com", 443)) {
         return std::unexpected{
@@ -51,9 +51,9 @@ auto catalogSequence(transport::HttpsHttpTransport& adapter, std::uint16_t pageS
         adapter, stocks::ReadRequest::origin, pageSize, includeZeroSupply, pageBudget, options);
 }
 
-auto actionSequence(transport::HttpsHttpTransport& adapter, std::uint16_t pageSize,
+std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure> actionSequence(
+    transport::HttpsHttpTransport& adapter, std::uint16_t pageSize,
     const std::optional<stocks::MetadataPolicy>& policy, std::size_t pageBudget, transport::Options options)
-    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>
 {
     if (!adapter.matchesOrigin("api.coinbase.com", 443)) {
         return std::unexpected{

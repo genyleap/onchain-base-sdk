@@ -33,7 +33,7 @@ namespace time = std::chrono;
 // In-memory, test-only linearizable fixture. Not a durable store.
 class Store final : public challenge::Store {
 public:
-    auto compareAndConsume(const challenge::Request& request) noexcept -> challenge::Outcome override
+    challenge::Outcome compareAndConsume(const challenge::Request& request) noexcept override
     {
         ++calls;
         if (request.scope != expectedScope || request.account != expected.account ||

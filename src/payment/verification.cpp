@@ -20,10 +20,10 @@ VerifiedAuthorization::VerifiedAuthorization(
 {
 }
 
-auto VerifiedAuthorization::verify(const approval::ApprovedAuthorization& approved,
-    const approval::Observation& current, const approval::Policy& policy, crypto::Signature signature,
-    const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedAuthorization, Failure>
+std::expected<VerifiedAuthorization, Failure> VerifiedAuthorization::verify(
+    const approval::ApprovedAuthorization& approved, const approval::Observation& current,
+    const approval::Policy& policy, crypto::Signature signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery)
 {
     const auto snapshot = approved;
     if (const auto checked = snapshot.checkCurrent(current, policy); !checked) {

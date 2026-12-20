@@ -35,8 +35,7 @@ public:
     {
     }
 
-    [[nodiscard]] auto digest(
-        std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         ++m_calls;
         constexpr std::array<unsigned char, 11> expected{
@@ -76,8 +75,8 @@ public:
     {
     }
 
-    [[nodiscard]] auto sign(const signing::ApprovedTransaction& approved)
-        -> std::expected<crypto::Signature, signing::SignerError> override
+    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(
+        const signing::ApprovedTransaction& approved) override
     {
         ++calls;
         if (!approved.prepared().sameCapture(m_prepared)) {
@@ -106,8 +105,8 @@ private:
 
 class TestRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] auto recover(const Hash256& digest,
-        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
+    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(
+        const Hash256& digest, const crypto::Signature& signature) const override
     {
         ++calls;
         Hash256::Bytes expected{};
@@ -127,8 +126,7 @@ public:
 
 class TestVerificationHash final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         ++calls;
         if (fail) {
@@ -416,8 +414,8 @@ int main()
 
     class EnvelopeHash final : public crypto::KeccakProvider {
     public:
-        [[nodiscard]] auto digest(
-            std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
+        [[nodiscard]] std::expected<Hash256, crypto::Error> digest(
+            std::span<const std::byte> bytes) const override
         {
             ++calls;
             if (calls == failAt) {
@@ -635,8 +633,8 @@ int main()
     // The installed real-provider consumer separately checks a Keccak vector.
     class RecordChecksum final : public crypto::KeccakProvider {
     public:
-        [[nodiscard]] auto digest(
-            std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
+        [[nodiscard]] std::expected<Hash256, crypto::Error> digest(
+            std::span<const std::byte> bytes) const override
         {
             ++calls;
             if (fail || bytes.size() != 97) {

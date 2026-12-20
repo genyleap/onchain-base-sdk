@@ -64,12 +64,12 @@ enum class State {
  */
 class SimulationSession final {
 public:
-    [[nodiscard]] static auto create(onchain::rpc::client::Client& client,
-        const signing::PreparedTransaction& prepared, const signing::BlockObservation& block,
-        transport::Options options) -> std::expected<std::unique_ptr<SimulationSession>, Error>;
+    [[nodiscard]] static std::expected<std::unique_ptr<SimulationSession>, Error> create(
+        onchain::rpc::client::Client& client, const signing::PreparedTransaction& prepared,
+        const signing::BlockObservation& block, transport::Options options);
 
     SimulationSession(const SimulationSession&) = delete;
-    auto operator=(const SimulationSession&) -> SimulationSession& = delete;
+    SimulationSession& operator=(const SimulationSession&) = delete;
 
     /**
      * @brief Dispatch the next request or consume a completed result.
@@ -77,9 +77,9 @@ public:
      * @note Call again only after the previous transport operation is drained. Same absolute
      * deadline/cancellation controls apply to both requests; allocation may throw.
      */
-    [[nodiscard]] auto advance() -> std::expected<std::optional<SimulationResult>, Failure>;
+    [[nodiscard]] std::expected<std::optional<SimulationResult>, Failure> advance();
 
-    [[nodiscard]] auto state() const noexcept -> State;
+    [[nodiscard]] State state() const noexcept;
 
 private:
     struct Pending final {
@@ -141,7 +141,7 @@ public:
     ~SubmissionSession() noexcept;
 
     SubmissionSession(const SubmissionSession&) = delete;
-    auto operator=(const SubmissionSession&) -> SubmissionSession& = delete;
+    SubmissionSession& operator=(const SubmissionSession&) = delete;
 
     /**
      * @brief Reserve/check chain, dispatch once, or consume the correlated outcome.
@@ -150,8 +150,8 @@ public:
      * A matching acknowledgement is returned once, not evidence of inclusion.
      * Local allocation exceptions may propagate; no accepted operation is retried.
      */
-    [[nodiscard]] auto advance(const signing::BlockObservation& current, signing::SubmissionDecision decision)
-        -> std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure>;
+    [[nodiscard]] std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure> advance(
+        const signing::BlockObservation& current, signing::SubmissionDecision decision);
 
     [[nodiscard]] SubmissionPhase phase() const noexcept;
 
@@ -162,14 +162,13 @@ private:
 
     using Result = std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure>;
 
-    [[nodiscard]] auto dispatch(std::string_view method,
-        std::string_view params) -> std::expected<void, onchain::rpc::client::Failure>;
+    [[nodiscard]] std::expected<void, onchain::rpc::client::Failure> dispatch(
+        std::string_view method, std::string_view params);
 
     [[nodiscard]] std::expected<void, signing::SubmissionError> settle(
         const signing::SubmissionEvidence& evidence) noexcept;
 
-    [[nodiscard]] auto fail(
-        SubmissionRpcFailure failure, const signing::SubmissionEvidence& evidence) -> Result;
+    [[nodiscard]] Result fail(SubmissionRpcFailure failure, const signing::SubmissionEvidence& evidence);
 
     onchain::rpc::client::Client& m_client;
     signing::SubmissionTracker& m_tracker;
@@ -196,11 +195,11 @@ public:
         signing::AttemptJournal& journal, transport::Options options) noexcept;
 
     JournaledSubmissionSession(const JournaledSubmissionSession&) = delete;
-    auto operator=(const JournaledSubmissionSession&) -> JournaledSubmissionSession& = delete;
+    JournaledSubmissionSession& operator=(const JournaledSubmissionSession&) = delete;
 
     /** @brief Require explicit authorization and reserve before delegating to SubmissionSession. */
-    [[nodiscard]] auto advance(signing::BlockObservation current, signing::SubmissionDecision decision)
-        -> std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
+    [[nodiscard]] std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure> advance(
+        signing::BlockObservation current, signing::SubmissionDecision decision);
 
     [[nodiscard]] SubmissionPhase phase() const noexcept;
 
@@ -268,10 +267,9 @@ using ReconciliationFailure = std::variant<ObservationError, signing::Submission
  * the tracker state. No network, retry, allocation or retained borrowed values.
  * Serialize with the tracker; do not call while a submission session owns it.
  */
-[[nodiscard]] auto applyReconciliation(signing::SubmissionTracker& tracker,
-    const ReconciliationObservation& observation,
-    const std::optional<signing::BlockObservation>& replacement = std::nullopt) noexcept
-    -> std::expected<ReconciliationAssessment, ReconciliationFailure>;
+[[nodiscard]] std::expected<ReconciliationAssessment, ReconciliationFailure> applyReconciliation(
+    signing::SubmissionTracker& tracker, const ReconciliationObservation& observation,
+    const std::optional<signing::BlockObservation>& replacement = std::nullopt) noexcept;
 
 enum class ObservationPhase {
     Ready,
@@ -298,11 +296,10 @@ public:
         const signing::BlockObservation& nonceBlock, transport::Options options) noexcept;
 
     ReconciliationSession(const ReconciliationSession&) = delete;
-    auto operator=(const ReconciliationSession&) -> ReconciliationSession& = delete;
+    ReconciliationSession& operator=(const ReconciliationSession&) = delete;
 
     /** @brief Advance after transport drain; return the owning observation once. */
-    [[nodiscard]] auto advance()
-        -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>;
+    [[nodiscard]] std::expected<std::optional<ReconciliationObservation>, ObservationFailure> advance();
 
     [[nodiscard]] ObservationPhase phase() const noexcept;
 
@@ -336,10 +333,9 @@ public:
         const signing::BlockObservation& nonceBlock, transport::Options options) noexcept;
 
     RecoveryObservationSession(const RecoveryObservationSession&) = delete;
-    auto operator=(const RecoveryObservationSession&) -> RecoveryObservationSession& = delete;
+    RecoveryObservationSession& operator=(const RecoveryObservationSession&) = delete;
 
-    [[nodiscard]] auto advance()
-        -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>;
+    [[nodiscard]] std::expected<std::optional<ReconciliationObservation>, ObservationFailure> advance();
 
     [[nodiscard]] ObservationPhase phase() const noexcept;
 

@@ -63,9 +63,9 @@ SupplyReadSession::SupplyReadSession(
 {
 }
 
-auto SupplyReadSession::create(client::Client& client, const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>
+std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> SupplyReadSession::create(
+    client::Client& client, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+    transport::Options options)
 {
     auto plan = prepareSupplyRead(policy, block);
     if (!plan) {
@@ -75,9 +75,9 @@ auto SupplyReadSession::create(client::Client& client, const SupplyReadPolicy& p
         new SupplyReadSession{client, policy, std::move(*plan), options}};
 }
 
-auto SupplyReadSession::createComparison(client::Client& client, std::uint16_t status, std::string_view body,
-    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-    transport::Options options) -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>
+std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> SupplyReadSession::createComparison(
+    client::Client& client, std::uint16_t status, std::string_view body, const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block, transport::Options options)
 {
     auto session = create(client, policy, block, options);
     if (!session) {
@@ -95,7 +95,8 @@ auto SupplyReadSession::createComparison(client::Client& client, std::uint16_t s
     return session;
 }
 
-auto SupplyReadSession::dispatch(std::string_view method, std::string_view params, Phase next) -> Result
+SupplyReadSession::Result SupplyReadSession::dispatch(
+    std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -112,18 +113,18 @@ auto SupplyReadSession::dispatch(std::string_view method, std::string_view param
     return std::nullopt;
 }
 
-auto SupplyReadSession::readHeader(Phase next) -> Result
+SupplyReadSession::Result SupplyReadSession::readHeader(Phase next)
 {
     const auto height = core::UInt256::fromDecimal(std::to_string(m_plan.front().block.number));
     return dispatch("eth_getBlockByNumber", "[\"" + height->toQuantity() + "\",false]", next);
 }
 
-auto SupplyReadSession::readCall() -> Result
+SupplyReadSession::Result SupplyReadSession::readCall()
 {
     return dispatch("eth_call", callParams(m_plan[m_index]), Phase::CallPending);
 }
 
-auto SupplyReadSession::finish() -> Result
+SupplyReadSession::Result SupplyReadSession::finish()
 {
     const std::array replies{SupplyReadReply{m_plan[0], m_words[0]}, SupplyReadReply{m_plan[1], m_words[1]}};
     const auto observed = confirmSupplyRead(m_policy, m_plan.front().block, replies);
@@ -140,7 +141,7 @@ auto SupplyReadSession::finish() -> Result
     return Observation{*observed};
 }
 
-auto SupplyReadSession::advance() -> Result
+SupplyReadSession::Result SupplyReadSession::advance()
 {
     if (m_phase == Phase::Ready) {
         return dispatch("eth_chainId", "[]", Phase::ChainPending);

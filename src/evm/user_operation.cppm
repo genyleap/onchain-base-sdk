@@ -32,13 +32,12 @@ using GasPair = std::array<std::uint8_t, 32>;
 [[nodiscard]] std::expected<GasPair, Error> packGasPair(const core::UInt256& high, const core::UInt256& low);
 
 /** @brief Build v0.7 initCode from explicit factory and borrowed factory calldata. */
-[[nodiscard]] auto packFactory(const core::Address& factory,
-    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>;
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, Error> packFactory(
+    const core::Address& factory, std::span<const std::uint8_t> data);
 
 /** @brief Build v0.7 paymasterAndData; no sponsorship or deployment proof is implied. */
-[[nodiscard]] auto packPaymaster(const core::Address& paymaster, const core::UInt256& verificationGas,
-    const core::UInt256& postOpGas,
-    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>;
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, Error> packPaymaster(const core::Address& paymaster,
+    const core::UInt256& verificationGas, const core::UInt256& postOpGas, std::span<const std::uint8_t> data);
 
 /** @brief Borrowed unsigned EntryPoint v0.7 operation fields for synchronous hashing. */
 struct UnsignedV07 final {
@@ -74,8 +73,8 @@ using Failure = std::variant<Error, crypto::Error>;
  * @brief Build canonical 20-byte EIP-7702 marker followed by optional initialization data.
  * @note Does not create, sign, or verify an EIP-7702 authorization.
  */
-[[nodiscard]] auto packDelegatedInitCode(
-    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>;
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, Error> packDelegatedInitCode(
+    std::span<const std::uint8_t> data);
 
 /**
  * @brief Compute EntryPoint v0.8 EIP-712 userOpHash.

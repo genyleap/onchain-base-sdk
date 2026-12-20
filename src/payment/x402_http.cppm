@@ -72,8 +72,8 @@ using SettlementFailure = std::variant<Error, encoding::base64::Error, json::Set
  * Same field count/byte budget and canonical Base64 as decodeRequired.
  * Inputs borrowed synchronously; the result owns all data. May allocate.
  */
-[[nodiscard]] auto decodeResponse(std::uint16_t status, std::span<const Header> headers,
-    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>;
+[[nodiscard]] std::expected<SettlementResponse, SettlementFailure> decodeResponse(
+    std::uint16_t status, std::span<const Header> headers, const json::SettlementPolicy& policy);
 
 /** @brief Project an owning HTTP response with all initial header occurrences.
  * @note Same passive semantics as the raw header overload.

@@ -81,7 +81,7 @@ Bytes encode(std::span<const CheckpointBlock> blocks)
     return std::move(*encoded);
 }
 
-auto heightKey(std::uint64_t height) noexcept -> std::array<std::uint8_t, 8>
+std::array<std::uint8_t, 8> heightKey(std::uint64_t height) noexcept
 {
     std::array<std::uint8_t, 8> result{};
     for (std::size_t index = result.size(); index != 0;) {
@@ -143,7 +143,7 @@ std::string textValue(sqlite3* db, const char* sql)
     return result;
 }
 
-auto blob(sqlite3* db, const char* sql, std::span<const std::uint8_t> key = {}) -> Bytes
+Bytes blob(sqlite3* db, const char* sql, std::span<const std::uint8_t> key = {})
 {
     const auto statement = prepare(db, sql);
     if (!key.empty()) {
@@ -203,7 +203,7 @@ public:
     }
 
     Transaction(const Transaction&) = delete;
-    auto operator=(const Transaction&) -> Transaction& = delete;
+    Transaction& operator=(const Transaction&) = delete;
 
     void finish(const char* sql)
     {
@@ -281,8 +281,8 @@ public:
     {
     }
 
-    auto commit(CheckpointChange change, std::span<const CheckpointBlock> expected,
-        std::span<const CheckpointBlock> replacement) noexcept -> CommitOutcome override
+    CommitOutcome commit(CheckpointChange change, std::span<const CheckpointBlock> expected,
+        std::span<const CheckpointBlock> replacement) noexcept override
     {
         try {
             if (expected.empty() || replacement.empty()) {

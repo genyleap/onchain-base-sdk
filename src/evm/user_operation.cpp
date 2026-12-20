@@ -100,9 +100,9 @@ auto encodeWords(const std::array<Word, Count>& words)
     return encoded;
 }
 
-auto hashWords(const PackedOperation& operation, const CheckedGas& checked,
-    std::span<const std::uint8_t> initCode, std::span<const std::uint8_t> paymasterData, bool hasInitOverride,
-    const crypto::KeccakProvider& provider) -> std::expected<std::array<Word, 8>, Failure>
+std::expected<std::array<Word, 8>, Failure> hashWords(const PackedOperation& operation,
+    const CheckedGas& checked, std::span<const std::uint8_t> initCode,
+    std::span<const std::uint8_t> paymasterData, bool hasInitOverride, const crypto::KeccakProvider& provider)
 {
     const auto init = digest(provider, initCode);
     if (!init) {
@@ -249,8 +249,8 @@ std::expected<GasPair, Error> packGasPair(const core::UInt256& high, const core:
     return result;
 }
 
-auto packFactory(const core::Address& factory,
-    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>
+std::expected<std::vector<std::uint8_t>, Error> packFactory(
+    const core::Address& factory, std::span<const std::uint8_t> data)
 {
     if (isZero(factory)) {
         return std::unexpected{Error::InvalidIdentity};
@@ -266,9 +266,8 @@ auto packFactory(const core::Address& factory,
     return result;
 }
 
-auto packPaymaster(const core::Address& paymaster, const core::UInt256& verificationGas,
-    const core::UInt256& postOpGas,
-    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>
+std::expected<std::vector<std::uint8_t>, Error> packPaymaster(const core::Address& paymaster,
+    const core::UInt256& verificationGas, const core::UInt256& postOpGas, std::span<const std::uint8_t> data)
 {
     if (isZero(paymaster)) {
         return std::unexpected{Error::InvalidIdentity};
@@ -309,8 +308,7 @@ std::expected<core::Hash256, Failure> hashV07(const UnsignedV07& operation, cons
     return digest(provider, encodeWords(domain));
 }
 
-auto packDelegatedInitCode(
-    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>
+std::expected<std::vector<std::uint8_t>, Error> packDelegatedInitCode(std::span<const std::uint8_t> data)
 {
     return packFactory(core::Address{delegationMarker}, data);
 }

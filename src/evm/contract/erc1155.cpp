@@ -206,8 +206,7 @@ std::expected<core::UInt256, abi::Error> decodeAmount(std::span<const std::uint8
     return std::get<core::UInt256>(result->front());
 }
 
-auto decodeAmounts(
-    std::span<const std::uint8_t> bytes) -> std::expected<std::vector<core::UInt256>, abi::Error>
+std::expected<std::vector<core::UInt256>, abi::Error> decodeAmounts(std::span<const std::uint8_t> bytes)
 {
     const auto schema = tuple({uintArraySchema()});
     auto result = aggregate::decode(schema, bytes);

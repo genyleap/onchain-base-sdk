@@ -33,14 +33,14 @@ export namespace onchain::base::read_https {
     read_http::StocksCompletion completion);
 
 /** @brief Create bounded catalog acquisition after checking the configured TLS identity. */
-[[nodiscard]] auto catalogSequence(transport::HttpsHttpTransport& adapter, std::uint16_t pageSize,
-    bool includeZeroSupply, std::size_t pageBudget, transport::Options options)
-    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>;
+[[nodiscard]] std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure> catalogSequence(
+    transport::HttpsHttpTransport& adapter, std::uint16_t pageSize, bool includeZeroSupply,
+    std::size_t pageBudget, transport::Options options);
 
 /** @brief Same origin binding for corporate action history. */
-[[nodiscard]] auto actionSequence(transport::HttpsHttpTransport& adapter, std::uint16_t pageSize,
-    const std::optional<stocks::MetadataPolicy>& policy, std::size_t pageBudget, transport::Options options)
-    -> std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure>;
+[[nodiscard]] std::expected<std::unique_ptr<read_http::StocksSequenceSession>, read_http::SequenceFailure> actionSequence(
+    transport::HttpsHttpTransport& adapter, std::uint16_t pageSize,
+    const std::optional<stocks::MetadataPolicy>& policy, std::size_t pageBudget, transport::Options options);
 
 /** @brief Origin-bound Stocks asset reference GET, without redirect following. */
 [[nodiscard]] std::expected<void, read_http::StartFailure> submit(transport::HttpsHttpTransport& adapter,

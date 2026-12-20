@@ -23,7 +23,7 @@ BlockCursor::BlockCursor(const BlockHeader& anchor) noexcept
     m_history.front() = anchor;
 }
 
-auto BlockCursor::start(const BlockHeader& anchor) noexcept -> std::expected<BlockCursor, CursorError>
+std::expected<BlockCursor, CursorError> BlockCursor::start(const BlockHeader& anchor) noexcept
 {
     if (anchor.position.chainId == core::UInt256{}) {
         return std::unexpected{CursorError::InvalidChain};
@@ -164,10 +164,10 @@ BlockLogCursor::~BlockLogCursor() = default;
 
 BlockLogCursor::BlockLogCursor(BlockLogCursor&& other) noexcept = default;
 
-auto BlockLogCursor::operator=(BlockLogCursor&& other) noexcept -> BlockLogCursor& = default;
+BlockLogCursor& BlockLogCursor::operator=(BlockLogCursor&& other) noexcept = default;
 
-auto BlockLogCursor::start(const BlockHeader& anchor,
-    std::span<const LogPosition> logs) -> std::expected<BlockLogCursor, CursorError>
+std::expected<BlockLogCursor, CursorError> BlockLogCursor::start(
+    const BlockHeader& anchor, std::span<const LogPosition> logs)
 {
     const auto cursor = BlockCursor::start(anchor);
     if (!cursor) {
@@ -182,8 +182,8 @@ auto BlockLogCursor::start(const BlockHeader& anchor,
     return BlockLogCursor{std::move(state)};
 }
 
-auto BlockLogCursor::restore(const core::UInt256& chain,
-    std::span<const CheckpointBlock> blocks) -> std::expected<BlockLogCursor, CursorError>
+std::expected<BlockLogCursor, CursorError> BlockLogCursor::restore(
+    const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
 {
     if (chain == core::UInt256{}) {
         return std::unexpected{CursorError::InvalidChain};
@@ -211,7 +211,7 @@ auto BlockLogCursor::restore(const core::UInt256& chain,
     return cursor;
 }
 
-auto BlockLogCursor::checkpoint() const -> std::expected<std::vector<CheckpointBlock>, CursorError>
+std::expected<std::vector<CheckpointBlock>, CursorError> BlockLogCursor::checkpoint() const
 {
     if (!m_state || m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -219,7 +219,7 @@ auto BlockLogCursor::checkpoint() const -> std::expected<std::vector<CheckpointB
     return snapshot();
 }
 
-auto BlockLogCursor::snapshot() const -> std::expected<std::vector<CheckpointBlock>, CursorError>
+std::expected<std::vector<CheckpointBlock>, CursorError> BlockLogCursor::snapshot() const
 {
     if (!m_state) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -426,9 +426,8 @@ core::Hash256 readHash(std::span<const std::uint8_t, 32> bytes) noexcept
 
 }
 
-auto encodeCheckpoint(
+std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure> encodeCheckpoint(
     const core::UInt256& chain, const core::Hash256& stream, std::span<const CheckpointBlock> blocks)
-    -> std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure>
 {
     // Reuse the existing canonical cursor validator rather than duplicating its rules.
     const auto validated = BlockLogCursor::restore(chain, blocks);
@@ -459,9 +458,8 @@ auto encodeCheckpoint(
     return bytes;
 }
 
-auto decodeCheckpoint(
+std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure> decodeCheckpoint(
     const core::UInt256& chain, const core::Hash256& stream, std::span<const std::uint8_t> bytes)
-    -> std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure>
 {
     if (chain == core::UInt256{}) {
         return std::unexpected{CheckpointEncodingFailure{CursorError::InvalidChain}};

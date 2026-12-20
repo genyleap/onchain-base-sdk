@@ -53,7 +53,7 @@ public:
     {
     }
 
-    auto operator=(Handle&& other) noexcept -> Handle&
+    Handle& operator=(Handle&& other) noexcept
     {
         if (this != &other) {
             if (valid()) {
@@ -65,9 +65,9 @@ public:
     }
 
     Handle(const Handle&) = delete;
-    auto operator=(const Handle&) -> Handle& = delete;
+    Handle& operator=(const Handle&) = delete;
 
-    [[nodiscard]] auto get() const noexcept -> HANDLE
+    [[nodiscard]] HANDLE get() const noexcept
     {
         return m_value;
     }
@@ -77,7 +77,7 @@ public:
         return m_value != INVALID_HANDLE_VALUE && m_value != nullptr;
     }
 
-    [[nodiscard]] auto release() noexcept -> HANDLE
+    [[nodiscard]] HANDLE release() noexcept
     {
         return std::exchange(m_value, INVALID_HANDLE_VALUE);
     }
@@ -118,7 +118,7 @@ public:
                ::SetSecurityDescriptorControl(&m_descriptor, SE_DACL_PROTECTED, SE_DACL_PROTECTED);
     }
 
-    [[nodiscard]] auto attributes() noexcept -> SECURITY_ATTRIBUTES*
+    [[nodiscard]] SECURITY_ATTRIBUTES* attributes() noexcept
     {
         return &m_attributes;
     }
@@ -297,8 +297,8 @@ std::expected<RecordOwner, JournalError> openNew(DirectoryView directory, std::s
     return storage;
 }
 
-auto openExisting(
-    DirectoryView directory, std::string_view name) -> std::expected<std::optional<RecordOwner>, JournalError>
+std::expected<std::optional<RecordOwner>, JournalError> openExisting(
+    DirectoryView directory, std::string_view name)
 {
     const auto path = recordPath(directory, name);
     RecordOwner storage{new RecordFile{}};
@@ -363,19 +363,19 @@ LinuxJournal::LinuxJournal(int directory, const crypto::KeccakProvider& provider
 
 LinuxJournal::~LinuxJournal() = default;
 
-auto LinuxJournal::open(std::string_view,
-    const crypto::KeccakProvider&) -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
+std::expected<std::unique_ptr<LinuxJournal>, JournalError> LinuxJournal::open(
+    std::string_view, const crypto::KeccakProvider&)
 {
     return std::unexpected{JournalError::Unavailable};
 }
 
-auto LinuxJournal::reserve(const RecoveryRecord&) -> std::expected<void, JournalError>
+std::expected<void, JournalError> LinuxJournal::reserve(const RecoveryRecord&)
 {
     return std::unexpected{JournalError::Unavailable};
 }
 
-auto LinuxJournal::load(const core::UInt256&, const core::Address&,
-    std::uint64_t) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
+std::expected<std::optional<RecoveryRecord>, JournalError> LinuxJournal::load(
+    const core::UInt256&, const core::Address&, std::uint64_t) const
 {
     return std::unexpected{JournalError::Unavailable};
 }

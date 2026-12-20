@@ -168,7 +168,7 @@ TimedCursor::TimedCursor(const TimedHeader& anchor, evm::events::BlockCursor cur
     m_times[timeSlot(anchor.header.position.number)] = *anchor.timestampMilliseconds;
 }
 
-auto TimedCursor::start(const TimedHeader& anchor) noexcept -> std::expected<TimedCursor, StreamFailure>
+std::expected<TimedCursor, StreamFailure> TimedCursor::start(const TimedHeader& anchor) noexcept
 {
     if (!validHeader(anchor)) {
         return std::unexpected{StreamFailure{Error::InvalidIdentity}};
@@ -228,8 +228,7 @@ std::expected<evm::events::Observation, StreamFailure> TimedCursor::observe(cons
     return *observed;
 }
 
-auto TimedCursor::observe(
-    const codec::Success& result) -> std::expected<evm::events::Observation, StreamFailure>
+std::expected<evm::events::Observation, StreamFailure> TimedCursor::observe(const codec::Success& result)
 {
     if (m_failure) {
         return std::unexpected{StreamFailure{Error::RecoveryRequired}};
@@ -323,8 +322,8 @@ std::expected<TimedLog, Failure> decodeLog(const TimedHeader& block, const codec
     return TimedLog{block, *log};
 }
 
-auto decodeBlockLogs(
-    const TimedHeader& block, const codec::Success& result) -> std::expected<std::vector<TimedLog>, Failure>
+std::expected<std::vector<TimedLog>, Failure> decodeBlockLogs(
+    const TimedHeader& block, const codec::Success& result)
 {
     if (!validHeader(block)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};

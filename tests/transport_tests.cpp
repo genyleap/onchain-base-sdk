@@ -114,8 +114,8 @@ int testReply()
 /** @brief Deterministic deferred fixture, not a network adapter. */
 class Deferred final : public transport::Transport {
 public:
-    [[nodiscard]] auto submit(
-        transport::Request request, transport::Completion completion) -> std::expected<void, Error> override
+    [[nodiscard]] std::expected<void, Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (!completion) {
             return std::unexpected{Error::InvalidCompletion};

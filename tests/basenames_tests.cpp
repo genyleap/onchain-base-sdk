@@ -26,7 +26,7 @@ public:
     mutable bool valid{true};
     bool inspect{};
 
-    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         ++calls;
         if (inspect) {
@@ -66,7 +66,7 @@ public:
     mutable std::size_t calls{};
     std::expected<std::string, crypto::Error> output{std::string{}};
 
-    auto normalize(std::string_view) const -> std::expected<std::string, crypto::Error> override
+    std::expected<std::string, crypto::Error> normalize(std::string_view) const override
     {
         ++calls;
         return output;

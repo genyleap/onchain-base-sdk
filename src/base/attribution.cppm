@@ -64,8 +64,8 @@ inline constexpr std::size_t maximumCborSize{65535};
 
 /** @brief Schema 2 only; bounded definite-length CBOR profile. */
 [[nodiscard]] std::expected<Bytes, Error> encodeStructured(const StructuredAttribution& value);
-[[nodiscard]] auto decodeStructured(
-    std::span<const std::uint8_t> data) -> std::expected<std::optional<StructuredDecoded>, Error>;
+[[nodiscard]] std::expected<std::optional<StructuredDecoded>, Error> decodeStructured(
+    std::span<const std::uint8_t> data);
 
 /** @brief Encode only the suffix; no mutation of calls, signing or registry lookup. */
 [[nodiscard]] std::expected<Bytes, Error> encode(const Attribution& value);
@@ -76,6 +76,6 @@ inline constexpr std::size_t maximumCborSize{65535};
  * Nonempty printable ASCII codes and minimal nonzero UInt256 registry chain
  * IDs are the SDK profile. Registry validity/ownership is not established.
  */
-[[nodiscard]] auto decode(std::span<const std::uint8_t> data) -> std::expected<std::optional<Decoded>, Error>;
+[[nodiscard]] std::expected<std::optional<Decoded>, Error> decode(std::span<const std::uint8_t> data);
 
 }

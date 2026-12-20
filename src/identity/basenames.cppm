@@ -68,8 +68,7 @@ class NameNormalizer {
 public:
     virtual ~NameNormalizer() = default;
 
-    [[nodiscard]] virtual auto normalize(
-        std::string_view name) const -> std::expected<std::string, crypto::Error> = 0;
+    [[nodiscard]] virtual std::expected<std::string, crypto::Error> normalize(std::string_view name) const = 0;
 };
 
 /**

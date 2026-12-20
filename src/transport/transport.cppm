@@ -73,8 +73,8 @@ public:
      * @note The borrowed payload is used only during this call. Allocation can throw.
      * Explicit now supports deterministic tests; use Clock::now() for real calls.
      */
-    [[nodiscard]] static auto create(
-        std::string_view payload, Options options, Clock::time_point now) -> std::expected<Request, Error>;
+    [[nodiscard]] static std::expected<Request, Error> create(
+        std::string_view payload, Options options, Clock::time_point now);
 
     /**
      * @brief Revalidate before enqueue/send, and during operation.
@@ -130,8 +130,7 @@ public:
      * Caller keeps adapter and callback-captured external state alive through
      * completion; use owning captures for deferred work. No automatic retries.
      */
-    [[nodiscard]] virtual auto submit(
-        Request request, Completion completion) -> std::expected<void, Error> = 0;
+    [[nodiscard]] virtual std::expected<void, Error> submit(Request request, Completion completion) = 0;
 };
 
 }

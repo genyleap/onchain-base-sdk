@@ -72,7 +72,7 @@ void require(bool condition)
 }
 
 template <typename Function>
-auto symbolFile(Function symbol) -> fs::path
+fs::path symbolFile(Function symbol)
 {
     Dl_info info{};
     // POSIX/Linux loader interface; this conversion is not a portable C++ API.

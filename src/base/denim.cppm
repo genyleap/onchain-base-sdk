@@ -75,15 +75,14 @@ using StreamFailure = std::variant<Error, evm::events::CursorError, Failure>;
  */
 class TimedCursor final {
 public:
-    [[nodiscard]] static auto start(
-        const TimedHeader& anchor) noexcept -> std::expected<TimedCursor, StreamFailure>;
+    [[nodiscard]] static std::expected<TimedCursor, StreamFailure> start(const TimedHeader& anchor) noexcept;
 
     [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> observe(
         const TimedHeader& header) noexcept;
 
     /** @brief Consume a caller-correlated newHeads notification result. */
-    [[nodiscard]] auto observe(
-        const onchain::rpc::codec::Success& result) -> std::expected<evm::events::Observation, StreamFailure>;
+    [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> observe(
+        const onchain::rpc::codec::Success& result);
 
     /** @brief Freeze after transport interruption; preserve the first fault. */
     void interrupt() noexcept;
@@ -129,7 +128,7 @@ struct TimedLog final {
 /** @brief Complete ordered filtered log identities at the supplied block time.
  * @note Caller authenticates completeness; removed logs are not replay input.
  */
-[[nodiscard]] auto decodeBlockLogs(const TimedHeader& block,
-    const onchain::rpc::codec::Success& result) -> std::expected<std::vector<TimedLog>, Failure>;
+[[nodiscard]] std::expected<std::vector<TimedLog>, Failure> decodeBlockLogs(
+    const TimedHeader& block, const onchain::rpc::codec::Success& result);
 
 }

@@ -108,8 +108,7 @@ int testPublicKey()
 /** @brief Test-only scripted provider, not a cryptographic implementation. */
 class VectorKeccak final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         constexpr std::string_view signature{"transfer(address,uint256)"};
         if (std::ranges::equal(bytes, std::as_bytes(std::span{signature}))) {
@@ -126,8 +125,8 @@ public:
 
 class VectorRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] auto recover(const Hash256& digest,
-        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
+    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(
+        const Hash256& digest, const crypto::Signature& signature) const override
     {
         if (digest != Hash256{Hash256::Bytes{}} || signature.bytes() != minimumSignature() ||
             signature.parity() != 0) {
@@ -139,8 +138,7 @@ public:
 
 class UnavailableKeccak final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte>) const -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte>) const override
     {
         return std::unexpected{crypto::Error::ProviderUnavailable};
     }

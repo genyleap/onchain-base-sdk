@@ -15,8 +15,8 @@ namespace onchain::identity::siwe::challenge {
 namespace {
 
 template <typename Validate>
-auto consumeImpl(const verification::VerifiedMessage& verified, const siwe::Policy& current,
-    const Scope& scope, Store& store, Validate validate) -> std::expected<void, Failure>
+std::expected<void, Failure> consumeImpl(const verification::VerifiedMessage& verified,
+    const siwe::Policy& current, const Scope& scope, Store& store, Validate validate)
 {
     constexpr core::Hash256 zero{core::Hash256::Bytes{}};
     if (scope.relyingParty == zero || scope.session == zero) {

@@ -47,9 +47,8 @@ struct Field final {
  */
 class Request final {
 public:
-    [[nodiscard]] static auto create(Method method, std::string_view target,
-        std::span<const FieldView> fields, std::string_view body, Options options,
-        Clock::time_point now) -> std::expected<Request, Error>;
+    [[nodiscard]] static std::expected<Request, Error> create(Method method, std::string_view target,
+        std::span<const FieldView> fields, std::string_view body, Options options, Clock::time_point now);
 
     /** @brief Recheck cancellation, deadline and reply limit before dispatch. */
     [[nodiscard]] std::expected<void, Error> check(Clock::time_point now) const noexcept;
@@ -90,8 +89,8 @@ public:
 
 private:
     Response(std::uint16_t status, std::vector<Field> fields, std::string body) noexcept;
-    friend auto acceptReply(const Request&, std::uint16_t, std::span<const FieldView>, std::string_view,
-        Clock::time_point) -> std::expected<Response, Failure>;
+    friend std::expected<Response, Failure> acceptReply(
+        const Request&, std::uint16_t, std::span<const FieldView>, std::string_view, Clock::time_point);
 
     std::uint16_t m_status;
     std::vector<Field> m_fields;
@@ -127,8 +126,7 @@ public:
      * and controls before acceptance; no exception after acceptance. Caller
      * keeps adapter and callback-captured state alive until completion.
      */
-    [[nodiscard]] virtual auto submit(
-        Request request, Completion completion) -> std::expected<void, Error> = 0;
+    [[nodiscard]] virtual std::expected<void, Error> submit(Request request, Completion completion) = 0;
 };
 
 }

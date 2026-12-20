@@ -66,7 +66,7 @@ std::string toHex(const Bytes& bytes)
     return result;
 }
 
-auto fromHex(std::string_view text) -> std::optional<std::vector<std::uint8_t>>
+std::optional<std::vector<std::uint8_t>> fromHex(std::string_view text)
 {
     if (!text.starts_with("0x") || (text.size() - 2) % 2 != 0) {
         return std::nullopt;
@@ -107,7 +107,7 @@ std::optional<core::Address> addressFrom(std::string_view command)
 }
 
 template <typename Prepared>
-auto execute(const Prepared& prepared, const core::Address& from) -> std::optional<std::vector<std::uint8_t>>
+std::optional<std::vector<std::uint8_t>> execute(const Prepared& prepared, const core::Address& from)
 {
     if (!prepared) {
         return std::nullopt;

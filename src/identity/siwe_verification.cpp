@@ -74,9 +74,9 @@ VerifiedMessage::VerifiedMessage(siwe::Message message, core::Hash256 digest)
 {
 }
 
-auto VerifiedMessage::verify(std::string_view input, const siwe::Policy& policy,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>
+std::expected<VerifiedMessage, Failure> VerifiedMessage::verify(std::string_view input,
+    const siwe::Policy& policy, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery)
 {
     auto message = siwe::validate(input, policy);
     if (!message) {
@@ -89,9 +89,9 @@ auto VerifiedMessage::verify(std::string_view input, const siwe::Policy& policy,
     return VerifiedMessage{std::move(*message), *digest};
 }
 
-auto VerifiedMessage::verifyExtended(std::string_view input, const siwe::ExtendedPolicy& policy,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>
+std::expected<VerifiedMessage, Failure> VerifiedMessage::verifyExtended(std::string_view input,
+    const siwe::ExtendedPolicy& policy, const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
 {
     auto message = siwe::validateExtended(input, policy);
     if (!message) {

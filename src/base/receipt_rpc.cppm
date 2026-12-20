@@ -41,8 +41,8 @@ using Failure = std::variant<Error, onchain::rpc::codec::Error>;
  * Requires explicit gasUsed, effectiveGasPrice and l1Fee. No implied zero or fee formula,
  * total fee, operator charge, canonicality, refund or independent consensus claim.
  */
-[[nodiscard]] auto decodeFees(const core::UInt256& chain, const core::Hash256& expectedTransaction,
-    const onchain::rpc::codec::Success& result) -> std::expected<std::optional<FeeObservation>, Failure>;
+[[nodiscard]] std::expected<std::optional<FeeObservation>, Failure> decodeFees(const core::UInt256& chain,
+    const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result);
 
 /** @brief Explicit receipt operator parameters, in protocol-width units. */
 struct OperatorParameters final {
@@ -63,8 +63,8 @@ struct ExtendedFeeObservation final {
  * width; partial pairs and malformed values fail. No fork or charge inference.
  * The result owns all values; the input is borrowed only during this call.
  */
-[[nodiscard]] auto decodeFeesWithOperatorParameters(const core::UInt256& chain,
-    const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result)
-    -> std::expected<std::optional<ExtendedFeeObservation>, Failure>;
+[[nodiscard]] std::expected<std::optional<ExtendedFeeObservation>, Failure> decodeFeesWithOperatorParameters(
+    const core::UInt256& chain, const core::Hash256& expectedTransaction,
+    const onchain::rpc::codec::Success& result);
 
 }

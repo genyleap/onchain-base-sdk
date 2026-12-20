@@ -30,8 +30,8 @@ constexpr std::string_view hexDigits{"0123456789abcdef"};
 }
 
 template <std::size_t Size>
-[[nodiscard]] auto decodeFixed(
-    std::string_view text) noexcept -> std::expected<std::array<std::uint8_t, Size>, HexError>
+[[nodiscard]] std::expected<std::array<std::uint8_t, Size>, HexError> decodeFixed(
+    std::string_view text) noexcept
 {
     if (!text.starts_with("0x")) {
         return std::unexpected{HexError::MissingPrefix};
@@ -65,7 +65,7 @@ template <std::size_t Size>
 
 }
 
-auto Address::fromHex(std::string_view text) noexcept -> std::expected<Address, HexError>
+std::expected<Address, HexError> Address::fromHex(std::string_view text) noexcept
 {
     const auto decoded = decodeFixed<20>(text);
     if (!decoded) {
@@ -79,7 +79,7 @@ std::string Address::toHex() const
     return encodeFixed(m_bytes);
 }
 
-auto Hash256::fromHex(std::string_view text) noexcept -> std::expected<Hash256, HexError>
+std::expected<Hash256, HexError> Hash256::fromHex(std::string_view text) noexcept
 {
     const auto decoded = decodeFixed<32>(text);
     if (!decoded) {
@@ -93,7 +93,7 @@ std::string Hash256::toHex() const
     return encodeFixed(m_bytes);
 }
 
-auto UInt256::fromQuantity(std::string_view text) noexcept -> std::expected<UInt256, HexError>
+std::expected<UInt256, HexError> UInt256::fromQuantity(std::string_view text) noexcept
 {
     if (!text.starts_with("0x")) {
         return std::unexpected{HexError::MissingPrefix};
@@ -133,7 +133,7 @@ std::string UInt256::toQuantity() const
     return text;
 }
 
-auto UInt256::fromDecimal(std::string_view text) noexcept -> std::expected<UInt256, DecimalError>
+std::expected<UInt256, DecimalError> UInt256::fromDecimal(std::string_view text) noexcept
 {
     if (text.empty()) {
         return std::unexpected{DecimalError::InvalidLength};
@@ -185,7 +185,7 @@ std::string UInt256::toDecimal() const
     return std::string{digits.data() + position, digits.size() - position};
 }
 
-auto UInt256::checkedAdd(const UInt256& other) const noexcept -> std::expected<UInt256, ArithmeticError>
+std::expected<UInt256, ArithmeticError> UInt256::checkedAdd(const UInt256& other) const noexcept
 {
     Bytes result{};
     unsigned carry{0};
@@ -202,7 +202,7 @@ auto UInt256::checkedAdd(const UInt256& other) const noexcept -> std::expected<U
     return UInt256{result};
 }
 
-auto UInt256::checkedSubtract(const UInt256& other) const noexcept -> std::expected<UInt256, ArithmeticError>
+std::expected<UInt256, ArithmeticError> UInt256::checkedSubtract(const UInt256& other) const noexcept
 {
     Bytes result{};
     unsigned borrow{0};

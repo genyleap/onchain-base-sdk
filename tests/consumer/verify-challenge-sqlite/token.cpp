@@ -49,7 +49,7 @@ public:
     {
     }
 
-    auto digest(std::span<const std::byte>) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte>) const override
     {
         switch (m_calls++) {
         case 0:
@@ -77,7 +77,7 @@ private:
 /** @brief Local one-shot stub to isolate durable token behavior from challenge persistence. */
 class Challenge final : public challenge::Store {
 public:
-    auto compareAndConsume(const challenge::Request&) noexcept -> challenge::Outcome override
+    challenge::Outcome compareAndConsume(const challenge::Request&) noexcept override
     {
         if (m_consumed) {
             return challenge::Outcome::AlreadyConsumed;
@@ -97,7 +97,7 @@ public:
     {
     }
 
-    auto compareAndConsume(const verify::TokenClaim& claim) noexcept -> verify::TokenOutcome override
+    verify::TokenOutcome compareAndConsume(const verify::TokenClaim& claim) noexcept override
     {
         using verify::TokenOutcome;
         bool commitAttempted{};

@@ -38,8 +38,8 @@ inline std::optional<std::string> exchange(std::string_view request)
 
 class Bridge final : public transport::Transport {
 public:
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (m_pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};

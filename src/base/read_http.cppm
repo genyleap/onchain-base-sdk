@@ -95,16 +95,17 @@ enum class SequencePhase {
  */
 class StocksSequenceSession final {
 public:
-    [[nodiscard]] static auto catalog(transport::http::Transport& adapter, std::string_view configuredOrigin,
-        std::uint16_t pageSize, bool includeZeroSupply, std::size_t pageBudget,
-        transport::Options options) -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>;
+    [[nodiscard]] static std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure> catalog(
+        transport::http::Transport& adapter, std::string_view configuredOrigin, std::uint16_t pageSize,
+        bool includeZeroSupply, std::size_t pageBudget, transport::Options options);
 
-    [[nodiscard]] static auto actions(transport::http::Transport& adapter, std::string_view configuredOrigin,
-        std::uint16_t pageSize, const std::optional<stocks::MetadataPolicy>& policy, std::size_t pageBudget,
-        transport::Options options) -> std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure>;
+    [[nodiscard]] static std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure> actions(
+        transport::http::Transport& adapter, std::string_view configuredOrigin, std::uint16_t pageSize,
+        const std::optional<stocks::MetadataPolicy>& policy, std::size_t pageBudget,
+        transport::Options options);
 
     StocksSequenceSession(const StocksSequenceSession&) = delete;
-    auto operator=(const StocksSequenceSession&) -> StocksSequenceSession& = delete;
+    StocksSequenceSession& operator=(const StocksSequenceSession&) = delete;
 
     /** @brief Empty optional means pending or ready for the next explicit advance. */
     [[nodiscard]] SequenceResult advance(transport::Clock::time_point now);

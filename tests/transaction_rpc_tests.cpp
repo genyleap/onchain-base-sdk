@@ -42,8 +42,8 @@ using onchain::core::UInt256;
 
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte>) const -> std::expected<Hash256, onchain::crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, onchain::crypto::Error> digest(
+        std::span<const std::byte>) const override
     {
         return Hash256{Hash256::Bytes{}};
     }
@@ -51,8 +51,8 @@ public:
 
 class FixtureSigner final : public signing::Signer {
 public:
-    [[nodiscard]] auto sign(
-        const signing::ApprovedTransaction&) -> std::expected<crypto::Signature, signing::SignerError> override
+    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(
+        const signing::ApprovedTransaction&) override
     {
         ++calls;
         crypto::Signature::Bytes bytes{};
@@ -70,8 +70,8 @@ public:
 
 class FixtureRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] auto recover(const Hash256&,
-        const crypto::Signature&) const -> std::expected<crypto::PublicKey, crypto::Error> override
+    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(
+        const Hash256&, const crypto::Signature&) const override
     {
         crypto::PublicKey::Bytes bytes{};
         bytes.front() = 0x04;
@@ -81,8 +81,8 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    [[nodiscard]] auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    [[nodiscard]] std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (reject || pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -398,8 +398,7 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
     // results, not filesystem durability or cross-process exclusion.
     class FixtureJournal final : public signing::AttemptJournal {
     public:
-        [[nodiscard]] auto reserve(
-            const signing::RecoveryRecord& record) -> std::expected<void, JournalError> override
+        [[nodiscard]] std::expected<void, JournalError> reserve(const signing::RecoveryRecord& record) override
         {
             ++calls;
             if (throwOnReserve) {

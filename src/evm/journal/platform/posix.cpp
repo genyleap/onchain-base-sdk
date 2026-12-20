@@ -53,7 +53,7 @@ public:
     {
     }
 
-    auto operator=(Descriptor&& other) noexcept -> Descriptor&
+    Descriptor& operator=(Descriptor&& other) noexcept
     {
         if (this != &other) {
             if (m_value >= 0) {
@@ -65,7 +65,7 @@ public:
     }
 
     Descriptor(const Descriptor&) = delete;
-    auto operator=(const Descriptor&) -> Descriptor& = delete;
+    Descriptor& operator=(const Descriptor&) = delete;
 
     [[nodiscard]] int get() const noexcept
     {
@@ -200,8 +200,8 @@ std::expected<RecordOwner, JournalError> openNew(DirectoryView directory, std::s
     return storage;
 }
 
-auto openExisting(
-    DirectoryView directory, std::string_view name) -> std::expected<std::optional<RecordOwner>, JournalError>
+std::expected<std::optional<RecordOwner>, JournalError> openExisting(
+    DirectoryView directory, std::string_view name)
 {
     const std::string path{name};
     RecordOwner storage{new RecordFile{}};
@@ -279,8 +279,8 @@ LinuxJournal::~LinuxJournal()
     static_cast<void>(::close(m_directory));
 }
 
-auto LinuxJournal::open(std::string_view directory,
-    const crypto::KeccakProvider& provider) -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
+std::expected<std::unique_ptr<LinuxJournal>, JournalError> LinuxJournal::open(
+    std::string_view directory, const crypto::KeccakProvider& provider)
 {
     auto fd = backend::openDescriptor(directory);
     if (!fd) {
@@ -291,13 +291,13 @@ auto LinuxJournal::open(std::string_view directory,
     return journal;
 }
 
-auto LinuxJournal::reserve(const RecoveryRecord& record) -> std::expected<void, JournalError>
+std::expected<void, JournalError> LinuxJournal::reserve(const RecoveryRecord& record)
 {
     return backend::reserveRecord({nullptr, m_directory}, m_provider, record);
 }
 
-auto LinuxJournal::load(const core::UInt256& chain, const core::Address& sender,
-    std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
+std::expected<std::optional<RecoveryRecord>, JournalError> LinuxJournal::load(
+    const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce) const
 {
     return backend::loadRecord({nullptr, m_directory}, m_provider, chain, sender, nonce);
 }

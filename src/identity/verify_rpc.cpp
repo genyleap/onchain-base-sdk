@@ -90,9 +90,9 @@ RegistryReadSession::RegistryReadSession(client::Client& client, std::uint16_t s
 {
 }
 
-auto RegistryReadSession::create(client::Client& client, std::uint16_t status, std::string_view body,
-    const RegistryPolicy& policy, const base::finality::Heads& heads,
-    transport::Options options) -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>
+std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure> RegistryReadSession::create(
+    client::Client& client, std::uint16_t status, std::string_view body, const RegistryPolicy& policy,
+    const base::finality::Heads& heads, transport::Options options)
 {
     auto read = prepareRegistryRead(status, body, policy, heads);
     if (!read) {
@@ -102,9 +102,9 @@ auto RegistryReadSession::create(client::Client& client, std::uint16_t status, s
         new RegistryReadSession{client, status, std::string{body}, policy, heads, std::move(*read), options}};
 }
 
-auto RegistryReadSession::createCurrent(client::Client& client, std::uint16_t status, std::string_view body,
-    const CurrentRegistryPolicy& policy,
-    transport::Options options) -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>
+std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure> RegistryReadSession::createCurrent(
+    client::Client& client, std::uint16_t status, std::string_view body, const CurrentRegistryPolicy& policy,
+    transport::Options options)
 {
     constexpr core::Address zero{core::Address::Bytes{}};
     if (policy.registry.chainId != *core::UInt256::fromQuantity("0x14a34") ||
@@ -125,7 +125,8 @@ auto RegistryReadSession::createCurrent(client::Client& client, std::uint16_t st
         context, {unobserved, unobserved, unobserved}, std::nullopt, options}};
 }
 
-auto RegistryReadSession::dispatch(std::string_view method, std::string_view params, Phase next) -> Result
+RegistryReadSession::Result RegistryReadSession::dispatch(
+    std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -142,7 +143,7 @@ auto RegistryReadSession::dispatch(std::string_view method, std::string_view par
     return std::nullopt;
 }
 
-auto RegistryReadSession::advance(std::uint64_t nowUnixSeconds) -> Result
+RegistryReadSession::Result RegistryReadSession::advance(std::uint64_t nowUnixSeconds)
 {
     if (m_phase == Phase::Complete || m_phase == Phase::Failed) {
         return std::unexpected{Failure{Error::InvalidState}};
@@ -266,7 +267,7 @@ auto RegistryReadSession::advance(std::uint64_t nowUnixSeconds) -> Result
     return *confirmed;
 }
 
-auto RegistryReadSession::phase() const noexcept -> Phase
+Phase RegistryReadSession::phase() const noexcept
 {
     return m_phase;
 }

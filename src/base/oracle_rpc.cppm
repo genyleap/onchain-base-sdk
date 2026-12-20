@@ -75,15 +75,15 @@ enum class Phase {
  */
 class ReadSession final {
 public:
-    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, const core::UInt256& chain,
-        Profile profile, Block block, const Query& query,
-        transport::Options options) -> std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure>;
+    [[nodiscard]] static std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure> create(
+        onchain::rpc::client::Client& client, const core::UInt256& chain, Profile profile, Block block,
+        const Query& query, transport::Options options);
 
     ReadSession(const ReadSession&) = delete;
-    auto operator=(const ReadSession&) -> ReadSession& = delete;
+    ReadSession& operator=(const ReadSession&) = delete;
 
-    [[nodiscard]] auto advance() -> std::expected<std::optional<Observation>, ReadFailure>;
-    [[nodiscard]] auto phase() const noexcept -> Phase;
+    [[nodiscard]] std::expected<std::optional<Observation>, ReadFailure> advance();
+    [[nodiscard]] Phase phase() const noexcept;
 
 private:
     struct Pending final {
@@ -93,8 +93,8 @@ private:
     ReadSession(onchain::rpc::client::Client& client, evm::contract::Call call, Profile profile, Block block,
         transport::Options options) noexcept;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
-        Phase next) -> std::expected<std::optional<Observation>, ReadFailure>;
+    [[nodiscard]] std::expected<std::optional<Observation>, ReadFailure> dispatch(
+        std::string_view method, std::string_view params, Phase next);
 
     onchain::rpc::client::Client& m_client;
     evm::contract::Call m_call;

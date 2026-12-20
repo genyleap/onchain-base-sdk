@@ -33,8 +33,8 @@ constexpr Scalar halfOrder{0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 
 }
 
-auto Signature::fromCompact(
-    std::span<const std::uint8_t> bytes, std::uint8_t parity) noexcept -> std::expected<Signature, Error>
+std::expected<Signature, Error> Signature::fromCompact(
+    std::span<const std::uint8_t> bytes, std::uint8_t parity) noexcept
 {
     if (bytes.size() != Bytes{}.size()) {
         return std::unexpected{Error::InvalidLength};
@@ -56,8 +56,7 @@ auto Signature::fromCompact(
     return Signature{compact, parity};
 }
 
-auto PublicKey::fromUncompressed(
-    std::span<const std::uint8_t> bytes) noexcept -> std::expected<PublicKey, Error>
+std::expected<PublicKey, Error> PublicKey::fromUncompressed(std::span<const std::uint8_t> bytes) noexcept
 {
     if (bytes.size() != Bytes{}.size()) {
         return std::unexpected{Error::InvalidLength};
@@ -71,8 +70,8 @@ auto PublicKey::fromUncompressed(
     return PublicKey{key};
 }
 
-auto deriveFunctionSelector(
-    const KeccakProvider& provider, std::string_view canonicalSignature) -> std::expected<Selector, Error>
+std::expected<Selector, Error> deriveFunctionSelector(
+    const KeccakProvider& provider, std::string_view canonicalSignature)
 {
     if (canonicalSignature.empty()) {
         return std::unexpected{Error::InvalidInput};
@@ -97,8 +96,8 @@ auto deriveFunctionSelector(
     return selector;
 }
 
-auto verifyRecoveredKey(const RecoveryProvider& provider, const core::Hash256& digest,
-    const Signature& signature, const PublicKey& expectedKey) -> std::expected<bool, Error>
+std::expected<bool, Error> verifyRecoveredKey(const RecoveryProvider& provider, const core::Hash256& digest,
+    const Signature& signature, const PublicKey& expectedKey)
 {
     const auto recovered = provider.recover(digest, signature);
     if (!recovered) {
@@ -107,8 +106,8 @@ auto verifyRecoveredKey(const RecoveryProvider& provider, const core::Hash256& d
     return *recovered == expectedKey;
 }
 
-auto recoverAddress(const RecoveryProvider& recovery, const KeccakProvider& keccak,
-    const core::Hash256& digest, const Signature& signature) -> std::expected<core::Address, Error>
+std::expected<core::Address, Error> recoverAddress(const RecoveryProvider& recovery,
+    const KeccakProvider& keccak, const core::Hash256& digest, const Signature& signature)
 {
     const auto key = recovery.recover(digest, signature);
     if (!key) {

@@ -59,8 +59,8 @@ core::Address address(std::uint8_t last)
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -101,7 +101,7 @@ std::string header(std::string_view number, std::uint8_t last, std::uint8_t pare
            R"("})";
 }
 
-auto controls(std::stop_token cancellation = {}) -> transport::Options
+transport::Options controls(std::stop_token cancellation = {})
 {
     return {.deadline = transport::Clock::now() + time::seconds{30}, .cancellation = cancellation};
 }
@@ -130,7 +130,7 @@ std::string body()
 
 constexpr std::string_view fixtureId{"11111111-2222-4333-8444-555555555555"};
 
-auto replies() -> std::array<std::string, 9>
+std::array<std::string, 9> replies()
 {
     const auto head = header("0x2a", 42, 41);
     return {R"("0x2105")", head, word("17"), word("6"), word("18"), word("1000061"),

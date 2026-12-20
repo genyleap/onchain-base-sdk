@@ -278,7 +278,7 @@ namespace time = std::chrono;
 
 class Keccak final : public crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         inputs.emplace_back(bytes.begin(), bytes.end());
         if (inputs.size() == failAt || inputs.size() > 3) {
@@ -301,8 +301,8 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    auto recover(const core::Hash256& digest,
-        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
+    std::expected<crypto::PublicKey, crypto::Error> recover(
+        const core::Hash256& digest, const crypto::Signature& signature) const override
     {
         ++calls;
         if (fail || digest.toHex() != fixtureDigest ||
@@ -330,7 +330,7 @@ public:
     {
     }
 
-    auto compareAndConsume(const challenge::Request& request) noexcept -> challenge::Outcome override
+    challenge::Outcome compareAndConsume(const challenge::Request& request) noexcept override
     {
         ++calls;
         matched = request.scope == scope && request.account == account && request.chainId == chain &&
@@ -433,7 +433,7 @@ int consumption()
 /** @brief Test-only token store; never used as a production persistence adapter. */
 class TokenStore final : public verify::TokenStore {
 public:
-    auto compareAndConsume(const verify::TokenClaim& claim) noexcept -> verify::TokenOutcome override
+    verify::TokenOutcome compareAndConsume(const verify::TokenClaim& claim) noexcept override
     {
         ++calls;
         matched = claim.application == application && claim.wallet == wallet &&

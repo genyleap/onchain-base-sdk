@@ -22,8 +22,7 @@ inline constexpr std::size_t maximumKeccakInputSize{1024 * 1024};
 class EthashKeccak final : public KeccakProvider {
 public:
     /** @brief Hash borrowed bytes with Ethereum Keccak-256. */
-    [[nodiscard]] auto digest(
-        std::span<const std::byte> bytes) const -> std::expected<core::Hash256, Error> override;
+    [[nodiscard]] std::expected<core::Hash256, Error> digest(std::span<const std::byte> bytes) const override;
 };
 
 }

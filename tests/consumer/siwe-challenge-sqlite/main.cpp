@@ -55,8 +55,7 @@ public:
     {
     }
 
-    auto compareAndEstablish(
-        const account::SessionCommitRequest& request) noexcept -> challenge::Outcome override
+    challenge::Outcome compareAndEstablish(const account::SessionCommitRequest& request) noexcept override
     {
         return consumeTransaction(
             m_path, m_mode, request.challengeRequest, [&](sqlite3* db, time::sys_seconds now) {
@@ -168,8 +167,8 @@ public:
     {
     }
 
-    auto read(const account::SessionLookup& lookup) noexcept
-        -> std::expected<std::optional<account::SessionState>, account::SessionReadError> override
+    std::expected<std::optional<account::SessionState>, account::SessionReadError> read(
+        const account::SessionLookup& lookup) noexcept override
     {
         try {
             const auto db = open(m_path);
@@ -180,7 +179,7 @@ public:
         }
     }
 
-    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept -> account::RevocationOutcome override
+    account::RevocationOutcome compareAndRevoke(const account::SessionLookup& lookup) noexcept override
     {
         using enum account::RevocationOutcome;
         bool commitAttempted{};
@@ -222,7 +221,7 @@ public:
     }
 
 private:
-    auto clock() const -> time::sys_seconds
+    time::sys_seconds clock() const
     {
         return policy().now + (m_mode == "inspect-expired" || m_mode == "revoke-expired" ? time::seconds{180}
                                   : m_mode == "inspect-rollback" || m_mode == "revoke-rollback"

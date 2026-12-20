@@ -56,9 +56,9 @@ ReadSession::ReadSession(client::Client& client, evm::contract::Call call, Profi
 {
 }
 
-auto ReadSession::create(client::Client& client, const core::UInt256& chain, Profile profile, Block block,
-    const Query& query,
-    transport::Options options) -> std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure>
+std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure> ReadSession::create(
+    client::Client& client, const core::UInt256& chain, Profile profile, Block block, const Query& query,
+    transport::Options options)
 {
     const auto prepare = [&](const auto& request) -> PreparedCall {
         using T = std::decay_t<decltype(request)>;
@@ -77,8 +77,8 @@ auto ReadSession::create(client::Client& client, const core::UInt256& chain, Pro
     return std::unique_ptr<ReadSession>{new ReadSession{client, std::move(*call), profile, block, options}};
 }
 
-auto ReadSession::dispatch(std::string_view method, std::string_view params,
-    Phase next) -> std::expected<std::optional<Observation>, ReadFailure>
+std::expected<std::optional<Observation>, ReadFailure> ReadSession::dispatch(
+    std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -95,7 +95,7 @@ auto ReadSession::dispatch(std::string_view method, std::string_view params,
     return std::nullopt;
 }
 
-auto ReadSession::advance() -> std::expected<std::optional<Observation>, ReadFailure>
+std::expected<std::optional<Observation>, ReadFailure> ReadSession::advance()
 {
     if (m_phase == Phase::Ready) {
         return dispatch("eth_chainId", "[]", Phase::ChainPending);
@@ -179,7 +179,7 @@ auto ReadSession::advance() -> std::expected<std::optional<Observation>, ReadFai
     }
 }
 
-auto ReadSession::phase() const noexcept -> Phase
+Phase ReadSession::phase() const noexcept
 {
     return m_phase;
 }

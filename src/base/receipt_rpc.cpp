@@ -16,8 +16,8 @@ import onchain.rpc.codec;
 
 namespace onchain::base::receipt::rpc {
 
-auto decodeFees(const core::UInt256& chain, const core::Hash256& expectedTransaction,
-    const onchain::rpc::codec::Success& result) -> std::expected<std::optional<FeeObservation>, Failure>
+std::expected<std::optional<FeeObservation>, Failure> decodeFees(const core::UInt256& chain,
+    const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result)
 {
     if (chain != core::UInt256::fromQuantity("0x2105").value() &&
         chain != core::UInt256::fromQuantity("0x14a34").value()) {
@@ -62,9 +62,9 @@ auto decodeFees(const core::UInt256& chain, const core::Hash256& expectedTransac
     return FeeObservation{chain, *transaction, *block, *height, *gas, *price, *l1, *status != core::UInt256{}};
 }
 
-auto decodeFeesWithOperatorParameters(const core::UInt256& chain, const core::Hash256& expectedTransaction,
+std::expected<std::optional<ExtendedFeeObservation>, Failure> decodeFeesWithOperatorParameters(
+    const core::UInt256& chain, const core::Hash256& expectedTransaction,
     const onchain::rpc::codec::Success& result)
-    -> std::expected<std::optional<ExtendedFeeObservation>, Failure>
 {
     const auto fees = decodeFees(chain, expectedTransaction, result);
     if (!fees) {

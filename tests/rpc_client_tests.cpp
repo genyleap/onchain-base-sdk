@@ -44,8 +44,8 @@ public:
     std::optional<transport::Result> inlineReply{};
     std::vector<Pending> pending{};
 
-    [[nodiscard]] auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    [[nodiscard]] std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         ++attempts;
         if (!completion) {

@@ -40,15 +40,14 @@ enum class WssError {
 class WssTransport final : public Transport {
 public:
     /** @brief Configure mandatory TLS trust and an explicit numeric route. */
-    [[nodiscard]] static auto create(
-        WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssTransport>, WssError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<WssTransport>, WssError> create(WssEndpoint endpoint);
 
     ~WssTransport() override;
     WssTransport(const WssTransport&) = delete;
     WssTransport& operator=(const WssTransport&) = delete;
 
     /** @brief Accept a single owned exchange without starting network I/O. */
-    [[nodiscard]] auto submit(Request request, Completion completion) -> std::expected<void, Error> override;
+    [[nodiscard]] std::expected<void, Error> submit(Request request, Completion completion) override;
 
     /** @brief Progress native I/O and terminal callback. */
     void poll() noexcept;
@@ -97,8 +96,7 @@ using SessionCompletion = std::move_only_function<void(SessionStatus) noexcept>;
 class WssSession final {
 public:
     /** @brief Configure endpoint and mandatory TLS verification; no network I/O. */
-    [[nodiscard]] static auto create(
-        WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssSession>, WssError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<WssSession>, WssError> create(WssEndpoint endpoint);
 
     ~WssSession();
     WssSession(const WssSession&) = delete;

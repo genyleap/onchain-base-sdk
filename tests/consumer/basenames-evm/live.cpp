@@ -72,8 +72,8 @@ std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTranspo
 }
 
 template <class Session, class Observation>
-auto finish(Session& session, transport::HttpsTransport& backend,
-    Clock::time_point deadline) -> std::optional<Observation>
+std::optional<Observation> finish(
+    Session& session, transport::HttpsTransport& backend, Clock::time_point deadline)
 {
     while (Clock::now() < deadline) {
         backend.poll();

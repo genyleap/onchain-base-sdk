@@ -77,7 +77,7 @@ std::expected<Bytes, Error> encode(const Attribution& value)
     return suffix;
 }
 
-auto decode(std::span<const std::uint8_t> data) -> std::expected<std::optional<Decoded>, Error>
+std::expected<std::optional<Decoded>, Error> decode(std::span<const std::uint8_t> data)
 {
     if (data.size() < marker.size() || !std::ranges::equal(data.last(marker.size()), marker)) {
         return std::nullopt;
@@ -216,7 +216,7 @@ public:
     {
     }
 
-    auto head() -> std::expected<Item, Error>
+    std::expected<Item, Error> head()
     {
         if (++m_nodes > maximumNodes) {
             return std::unexpected{Error::SizeLimit};
@@ -247,7 +247,7 @@ public:
         return Item{major, value};
     }
 
-    auto take(std::uint64_t size) -> std::expected<std::span<const std::uint8_t>, Error>
+    std::expected<std::span<const std::uint8_t>, Error> take(std::uint64_t size)
     {
         if (size > m_data.size() - m_offset) {
             return std::unexpected{Error::Truncated};
@@ -257,7 +257,7 @@ public:
         return bytes;
     }
 
-    auto text() -> std::expected<std::string, Error>
+    std::expected<std::string, Error> text()
     {
         const auto item = head();
         if (!item) {
@@ -266,7 +266,7 @@ public:
         return text(*item);
     }
 
-    auto text(Item item) -> std::expected<std::string, Error>
+    std::expected<std::string, Error> text(Item item)
     {
         if (item.major != 3) {
             return std::unexpected{Error::InvalidCbor};
@@ -281,7 +281,7 @@ public:
         return std::string{bytes->begin(), bytes->end()};
     }
 
-    auto container(unsigned major) -> std::expected<std::size_t, Error>
+    std::expected<std::size_t, Error> container(unsigned major)
     {
         const auto item = head();
         if (!item) {
@@ -296,7 +296,7 @@ public:
         return static_cast<std::size_t>(item->value);
     }
 
-    auto skip(std::size_t depth) -> std::expected<void, Error>
+    std::expected<void, Error> skip(std::size_t depth)
     {
         if (depth > maximumDepth) {
             return std::unexpected{Error::SizeLimit};
@@ -615,8 +615,7 @@ std::expected<Bytes, Error> encodeStructured(const StructuredAttribution& value)
     return out;
 }
 
-auto decodeStructured(
-    std::span<const std::uint8_t> data) -> std::expected<std::optional<StructuredDecoded>, Error>
+std::expected<std::optional<StructuredDecoded>, Error> decodeStructured(std::span<const std::uint8_t> data)
 {
     if (data.size() < marker.size() || !std::ranges::equal(data.last(marker.size()), marker)) {
         return std::nullopt;

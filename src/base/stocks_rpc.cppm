@@ -58,19 +58,20 @@ enum class Phase {
  */
 class SupplyReadSession final {
 public:
-    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, const SupplyReadPolicy& policy,
-        const base::finality::BlockPosition& block,
-        transport::Options options) -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>;
+    [[nodiscard]] static std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> create(
+        onchain::rpc::client::Client& client, const SupplyReadPolicy& policy,
+        const base::finality::BlockPosition& block, transport::Options options);
 
     /** @brief Decode and scale the associated API response before any I/O. */
-    [[nodiscard]] static auto createComparison(onchain::rpc::client::Client& client, std::uint16_t status,
-        std::string_view body, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-        transport::Options options) -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>;
+    [[nodiscard]] static std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> createComparison(
+        onchain::rpc::client::Client& client, std::uint16_t status, std::string_view body,
+        const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+        transport::Options options);
 
     SupplyReadSession(const SupplyReadSession&) = delete;
-    auto operator=(const SupplyReadSession&) -> SupplyReadSession& = delete;
+    SupplyReadSession& operator=(const SupplyReadSession&) = delete;
 
-    [[nodiscard]] auto advance() -> std::expected<std::optional<Observation>, Failure>;
+    [[nodiscard]] std::expected<std::optional<Observation>, Failure> advance();
     [[nodiscard]] Phase phase() const noexcept;
 
 private:
@@ -88,10 +89,10 @@ private:
     SupplyReadSession(onchain::rpc::client::Client& client, SupplyReadPolicy policy, SupplyReadPlan plan,
         transport::Options options);
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
-    [[nodiscard]] auto readHeader(Phase next) -> Result;
-    [[nodiscard]] auto readCall() -> Result;
-    [[nodiscard]] auto finish() -> Result;
+    [[nodiscard]] Result dispatch(std::string_view method, std::string_view params, Phase next);
+    [[nodiscard]] Result readHeader(Phase next);
+    [[nodiscard]] Result readCall();
+    [[nodiscard]] Result finish();
 
     onchain::rpc::client::Client& m_client;
     SupplyReadPolicy m_policy;

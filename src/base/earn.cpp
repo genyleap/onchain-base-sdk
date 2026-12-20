@@ -351,7 +351,7 @@ bool sameRead(const Read& observed, const Read& expected)
 }
 
 template <typename T>
-auto compareValue(const std::optional<T>& value, const T& chain) -> ValueComparison
+ValueComparison compareValue(const std::optional<T>& value, const T& chain)
 {
     return !value            ? ValueComparison::Unavailable
            : *value == chain ? ValueComparison::Equal
@@ -742,8 +742,8 @@ std::expected<Earnings, Failure> decodeEarnings(
 
 namespace {
 
-auto incentiveStatusOf(
-    const json::Node& node, Provider provider) -> std::expected<std::optional<IncentiveStatus>, Error>
+std::expected<std::optional<IncentiveStatus>, Error> incentiveStatusOf(
+    const json::Node& node, Provider provider)
 {
     const auto* incentives = json::field(node, "incentives");
     if (!incentives) {
@@ -903,8 +903,8 @@ std::expected<VaultReadPlan, VaultReadFailure> prepareVaultRead(
         {VaultReadMethod::ConvertWholeShare, *convert, block}}};
 }
 
-auto confirmVaultRead(const VaultPolicy& policy, const base::finality::BlockPosition& block,
-    std::span<const VaultReadReply> replies) -> std::expected<VaultChainObservation, VaultReadFailure>
+std::expected<VaultChainObservation, VaultReadFailure> confirmVaultRead(const VaultPolicy& policy,
+    const base::finality::BlockPosition& block, std::span<const VaultReadReply> replies)
 {
     namespace abi = encoding::abi;
     namespace erc20 = evm::contract::erc20;
@@ -951,9 +951,9 @@ auto confirmVaultRead(const VaultPolicy& policy, const base::finality::BlockPosi
         block, policy.vault, policy.asset, *assetDecimals, *shareDecimals, *assets, *supply, *conversion};
 }
 
-auto compareVaultRead(std::uint16_t status, std::string_view body, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const VaultReadReply> replies) -> std::expected<VaultComparison, VaultReadFailure>
+std::expected<VaultComparison, VaultReadFailure> compareVaultRead(std::uint16_t status, std::string_view body,
+    const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const VaultReadReply> replies)
 {
     const auto observed = confirmVaultRead(policy, block, replies);
     if (!observed) {
@@ -1007,8 +1007,8 @@ std::expected<QueueReadPlan, VaultReadFailure> prepareQueueRead(
         {QueueReadMethod::LagDuration, *lag, block}}};
 }
 
-auto confirmQueueRead(const VaultPolicy& policy, const base::finality::BlockPosition& block,
-    std::span<const QueueReadReply> replies) -> std::expected<QueueChainObservation, VaultReadFailure>
+std::expected<QueueChainObservation, VaultReadFailure> confirmQueueRead(const VaultPolicy& policy,
+    const base::finality::BlockPosition& block, std::span<const QueueReadReply> replies)
 {
     namespace abi = encoding::abi;
     namespace erc20 = evm::contract::erc20;
@@ -1058,9 +1058,9 @@ auto confirmQueueRead(const VaultPolicy& policy, const base::finality::BlockPosi
         *shareDecimals, std::get<bool>(deposits->front()), std::get<bool>(withdrawals->front()), *lag};
 }
 
-auto compareQueueRead(std::uint16_t status, std::string_view body, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const QueueReadReply> replies) -> std::expected<QueueComparison, VaultReadFailure>
+std::expected<QueueComparison, VaultReadFailure> compareQueueRead(std::uint16_t status, std::string_view body,
+    const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const QueueReadReply> replies)
 {
     const auto observed = confirmQueueRead(policy, block, replies);
     if (!observed) {
@@ -1194,7 +1194,7 @@ namespace {
 
 /** @brief Shared bounded discovery projection, with one parse per response. */
 template <typename Page, typename Project>
-auto catalogOf(std::uint16_t status, std::string_view body, Project project) -> std::expected<Page, Failure>
+std::expected<Page, Failure> catalogOf(std::uint16_t status, std::string_view body, Project project)
 {
     const auto root = response(status, body);
     if (!root) {
@@ -1446,7 +1446,7 @@ std::string timestampQuery(std::string_view value)
 }
 
 template <typename T>
-auto readResult(std::expected<T, Failure> decoded) -> std::expected<ReadResult, Failure>
+std::expected<ReadResult, Failure> readResult(std::expected<T, Failure> decoded)
 {
     if (!decoded) {
         return std::unexpected{decoded.error()};
@@ -1462,7 +1462,7 @@ ReadRequest::OwnedVault::OwnedVault(const VaultPolicy& policy)
 {
 }
 
-auto ReadRequest::OwnedVault::view() const -> VaultPolicy
+VaultPolicy ReadRequest::OwnedVault::view() const
 {
     return {id, provider, vault, asset, share, assetDecimals, shareDecimals};
 }
@@ -1471,12 +1471,12 @@ ReadRequest::ReadRequest(Kind kind, std::string target) : m_kind{kind}, m_target
 {
 }
 
-auto ReadRequest::catalog() -> ReadRequest
+ReadRequest ReadRequest::catalog()
 {
     return ReadRequest{Kind::Catalog, std::string{lendTarget} + "/vaults?network=base"};
 }
 
-auto ReadRequest::vault(const VaultPolicy& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::vault(const VaultPolicy& policy)
 {
     if (!validVaultPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1486,8 +1486,8 @@ auto ReadRequest::vault(const VaultPolicy& policy) -> std::expected<ReadRequest,
     return result;
 }
 
-auto ReadRequest::positions(
-    const core::Address& wallet, std::span<const VaultPolicy> vaults) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::positions(
+    const core::Address& wallet, std::span<const VaultPolicy> vaults)
 {
     if (wallet == core::Address{core::Address::Bytes{}} || vaults.size() > 128) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1505,8 +1505,8 @@ auto ReadRequest::positions(
     return result;
 }
 
-auto ReadRequest::position(
-    const core::Address& wallet, const VaultPolicy& vault) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::position(
+    const core::Address& wallet, const VaultPolicy& vault)
 {
     if (!validPolicy(wallet, vault)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1517,7 +1517,7 @@ auto ReadRequest::position(
     return result;
 }
 
-auto ReadRequest::earnings(const EarningsPolicy& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::earnings(const EarningsPolicy& policy)
 {
     const auto period = periodName(policy.period);
     if (!validPolicy(policy.wallet, policy.vault) || period.empty() ||
@@ -1548,7 +1548,7 @@ auto ReadRequest::earnings(const EarningsPolicy& policy) -> std::expected<ReadRe
     return result;
 }
 
-auto ReadRequest::redemption(const RedemptionPolicy& policy) -> std::expected<ReadRequest, Failure>
+std::expected<ReadRequest, Failure> ReadRequest::redemption(const RedemptionPolicy& policy)
 {
     if (!validPolicy(policy.wallet, policy.vault) || policy.vault.provider != Provider::Upshift ||
         policy.claimDate.size() != 10 || !utcSecond(std::string{policy.claimDate} + "T00:00:00Z")) {
@@ -1601,8 +1601,8 @@ PositionReadRequest::PositionReadRequest(ReadRequest request) : m_request(std::m
 {
 }
 
-auto PositionReadRequest::position(
-    const core::Address& wallet, const VaultPolicy& vault) -> std::expected<PositionReadRequest, Failure>
+std::expected<PositionReadRequest, Failure> PositionReadRequest::position(
+    const core::Address& wallet, const VaultPolicy& vault)
 {
     auto request = ReadRequest::position(wallet, vault);
     if (!request) {
@@ -1611,8 +1611,8 @@ auto PositionReadRequest::position(
     return PositionReadRequest{std::move(*request)};
 }
 
-auto PositionReadRequest::positions(const core::Address& wallet,
-    std::span<const VaultPolicy> vaults) -> std::expected<PositionReadRequest, Failure>
+std::expected<PositionReadRequest, Failure> PositionReadRequest::positions(
+    const core::Address& wallet, std::span<const VaultPolicy> vaults)
 {
     auto request = ReadRequest::positions(wallet, vaults);
     if (!request) {

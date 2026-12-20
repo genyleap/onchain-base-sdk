@@ -68,8 +68,8 @@ Review::Review(const authorization::PreparedAuthorization& prepared, digest::Aut
 {
 }
 
-auto Review::capture(const authorization::PreparedAuthorization& prepared, const Observation& observation,
-    const Policy& policy, const crypto::KeccakProvider& provider) -> std::expected<Review, Failure>
+std::expected<Review, Failure> Review::capture(const authorization::PreparedAuthorization& prepared,
+    const Observation& observation, const Policy& policy, const crypto::KeccakProvider& provider)
 {
     // Preserve the exact values before crossing the external provider boundary.
     const auto snapshot = prepared;
@@ -114,8 +114,8 @@ ApprovedAuthorization::ApprovedAuthorization(const Review& review, std::uint64_t
 {
 }
 
-auto ApprovedAuthorization::approve(const Review& review, const Observation& current, const Policy& policy,
-    Decision decision) -> std::expected<ApprovedAuthorization, Failure>
+std::expected<ApprovedAuthorization, Failure> ApprovedAuthorization::approve(
+    const Review& review, const Observation& current, const Policy& policy, Decision decision)
 {
     if (decision != Decision::Approve) {
         return std::unexpected{Failure{Error::NotApproved}};

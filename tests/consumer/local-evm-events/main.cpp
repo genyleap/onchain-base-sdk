@@ -49,8 +49,8 @@ public:
     {
     }
 
-    auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (m_backend && !m_backend->idle()) {
             return std::unexpected{transport::Error::Unavailable};
@@ -171,8 +171,9 @@ public:
     {
     }
 
-    auto commit(events::CheckpointChange change, std::span<const events::CheckpointBlock> before,
-        std::span<const events::CheckpointBlock> after) noexcept -> events::CommitOutcome override
+    events::CommitOutcome commit(events::CheckpointChange change,
+        std::span<const events::CheckpointBlock> before,
+        std::span<const events::CheckpointBlock> after) noexcept override
     {
         try {
             const auto expected = events::encodeCheckpoint(m_chain, m_stream, before);
@@ -194,7 +195,7 @@ public:
         return events::CommitOutcome::Unknown;
     }
 
-    auto reload() const -> std::optional<events::BlockLogCursor>
+    std::optional<events::BlockLogCursor> reload() const
     {
         const auto reply = exchange("LOAD");
         const auto bytes = reply ? unhex(*reply) : std::nullopt;

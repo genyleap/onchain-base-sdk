@@ -108,8 +108,8 @@ std::expected<LogObservation, Failure> decodeLog(const UInt256& chain, const cod
     return parseLog(chain, *row);
 }
 
-auto decodeBlockLogs(const BlockPosition& block,
-    const codec::Success& result) -> std::expected<std::vector<LogPosition>, Failure>
+std::expected<std::vector<LogPosition>, Failure> decodeBlockLogs(
+    const BlockPosition& block, const codec::Success& result)
 {
     if (block.chainId == UInt256{}) {
         return std::unexpected{Failure{Error::InvalidChain}};
@@ -166,7 +166,7 @@ std::expected<void, ReadFailure> BlockReadSession::dispatch(
     return {};
 }
 
-auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, ReadFailure>
+std::expected<std::optional<BlockBatch>, ReadFailure> BlockReadSession::advance()
 {
     const auto send = [this](std::string_view method, std::string_view params,
                           ReadPhase next) -> std::expected<std::optional<BlockBatch>, ReadFailure> {

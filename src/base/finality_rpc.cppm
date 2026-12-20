@@ -66,10 +66,10 @@ public:
         onchain::rpc::client::Client& client, BlockPosition candidate, transport::Options options) noexcept;
 
     ReadSession(const ReadSession&) = delete;
-    auto operator=(const ReadSession&) -> ReadSession& = delete;
+    ReadSession& operator=(const ReadSession&) = delete;
 
-    [[nodiscard]] auto advance() -> std::expected<std::optional<Observation>, Failure>;
-    [[nodiscard]] auto phase() const noexcept -> Phase;
+    [[nodiscard]] std::expected<std::optional<Observation>, Failure> advance();
+    [[nodiscard]] Phase phase() const noexcept;
 
 private:
     struct Pending final {
@@ -77,9 +77,9 @@ private:
     };
 
     using Result = std::expected<std::optional<Observation>, Failure>;
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
-    [[nodiscard]] auto recheck() -> Result;
-    [[nodiscard]] auto finish() -> Result;
+    [[nodiscard]] Result dispatch(std::string_view method, std::string_view params, Phase next);
+    [[nodiscard]] Result recheck();
+    [[nodiscard]] Result finish();
 
     onchain::rpc::client::Client& m_client;
     BlockPosition m_candidate;

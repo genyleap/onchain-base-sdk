@@ -302,8 +302,8 @@ struct CorporateActions final {
 };
 
 /** @brief Decode a page; an optional independently selected token restricts every row. */
-[[nodiscard]] auto decodeCorporateActions(std::uint16_t status, std::string_view body,
-    const std::optional<MetadataPolicy>& policy = {}) -> std::expected<CorporateActions, Failure>;
+[[nodiscard]] std::expected<CorporateActions, Failure> decodeCorporateActions(
+    std::uint16_t status, std::string_view body, const std::optional<MetadataPolicy>& policy = {});
 
 /** @brief Event ID is opaque and distinct from the corporate action UUID. */
 struct Announcement final {
@@ -427,9 +427,8 @@ struct CorporateActionSequence final {
  * No network, financial effects, snapshot consistency or onchain verification.
  * Allocation may throw.
  */
-[[nodiscard]] auto decodeCorporateActionSequence(
-    std::span<const CorporateActionPageInput> pages, const std::optional<MetadataPolicy>& policy = {})
-    -> std::expected<CorporateActionSequence, CorporateActionSequenceFailure>;
+[[nodiscard]] std::expected<CorporateActionSequence, CorporateActionSequenceFailure> decodeCorporateActionSequence(
+    std::span<const CorporateActionPageInput> pages, const std::optional<MetadataPolicy>& policy = {});
 
 enum class AssetKind {
     Icon,
@@ -469,8 +468,8 @@ class AssetReadRequest final {
 public:
     static constexpr std::string_view origin{"https://api.coinbase.com"};
 
-    [[nodiscard]] static auto create(
-        AssetKind kind, const MetadataPolicy& policy) -> std::expected<AssetReadRequest, AssetError>;
+    [[nodiscard]] static std::expected<AssetReadRequest, AssetError> create(
+        AssetKind kind, const MetadataPolicy& policy);
 
     /** @brief Borrow the origin-form target until assignment, move or destruction. */
     [[nodiscard]] std::string_view target() const& noexcept;
@@ -509,16 +508,16 @@ class ReadRequest final {
 public:
     static constexpr std::string_view origin{"https://api.coinbase.com"};
 
-    [[nodiscard]] static auto catalog(
-        std::uint16_t pageSize, bool includeZeroSupply) -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto protocol(const core::UInt256& chainId) -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto navFeed(const TokenPolicy& policy) -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto supply(const TokenPolicy& policy) -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto metadata(const MetadataPolicy& policy) -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto prospectuses() -> ReadRequest;
-    [[nodiscard]] static auto actions(std::uint16_t pageSize,
-        const std::optional<MetadataPolicy>& policy = {}) -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto action(const ActionPolicy& policy) -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static std::expected<ReadRequest, Failure> catalog(
+        std::uint16_t pageSize, bool includeZeroSupply);
+    [[nodiscard]] static std::expected<ReadRequest, Failure> protocol(const core::UInt256& chainId);
+    [[nodiscard]] static std::expected<ReadRequest, Failure> navFeed(const TokenPolicy& policy);
+    [[nodiscard]] static std::expected<ReadRequest, Failure> supply(const TokenPolicy& policy);
+    [[nodiscard]] static std::expected<ReadRequest, Failure> metadata(const MetadataPolicy& policy);
+    [[nodiscard]] static ReadRequest prospectuses();
+    [[nodiscard]] static std::expected<ReadRequest, Failure> actions(
+        std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy = {});
+    [[nodiscard]] static std::expected<ReadRequest, Failure> action(const ActionPolicy& policy);
 
     /** @brief Origin-form GET target; borrow only until owner is moved or destroyed. */
     [[nodiscard]] std::string_view target() const& noexcept;
@@ -528,7 +527,7 @@ public:
      * Caller supplies the cursor from the preceding associated response.
      * Empty cursor is terminal; unsupported endpoints and oversized targets fail.
      */
-    [[nodiscard]] auto nextPage(std::string_view cursor) const -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] std::expected<ReadRequest, Failure> nextPage(std::string_view cursor) const;
 
     /** @brief Select the decoder and owned policy; does not authenticate reply provenance. */
     [[nodiscard]] std::expected<ReadResult, Failure> correlate(

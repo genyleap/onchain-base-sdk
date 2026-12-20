@@ -77,8 +77,7 @@ enum class Observation {
 class BlockCursor final {
 public:
     /** @brief Start at a caller-attested complete header on a nonzero chain. */
-    [[nodiscard]] static auto start(
-        const BlockHeader& anchor) noexcept -> std::expected<BlockCursor, CursorError>;
+    [[nodiscard]] static std::expected<BlockCursor, CursorError> start(const BlockHeader& anchor) noexcept;
 
     /** @brief Accept an exact retained duplicate or the next parent-linked block. */
     [[nodiscard]] std::expected<Observation, CursorError> observe(const BlockHeader& header) noexcept;
@@ -133,8 +132,8 @@ struct CheckpointBlock final {
 class BlockLogCursor final {
 public:
     /** @brief Start at an explicitly attested anchor with its complete log identities. */
-    [[nodiscard]] static auto start(const BlockHeader& anchor,
-        std::span<const LogPosition> logs) -> std::expected<BlockLogCursor, CursorError>;
+    [[nodiscard]] static std::expected<BlockLogCursor, CursorError> start(
+        const BlockHeader& anchor, std::span<const LogPosition> logs);
 
     /**
      * @brief Reconstruct a bounded checkpoint on an explicitly selected chain.
@@ -144,8 +143,8 @@ public:
      * explicitly rewind before advancing. No durable storage, payload or finality proof.
      * Allocation failure may propagate; invalid input produces no cursor.
      */
-    [[nodiscard]] static auto restore(const core::UInt256& chain,
-        std::span<const CheckpointBlock> blocks) -> std::expected<BlockLogCursor, CursorError>;
+    [[nodiscard]] static std::expected<BlockLogCursor, CursorError> restore(
+        const core::UInt256& chain, std::span<const CheckpointBlock> blocks);
 
     /**
      * @brief Copy the healthy cursor's complete retained history in ascending order.
@@ -153,13 +152,13 @@ public:
      * Returned vectors own their contents. No serialization or storage I/O.
      * Interrupted or moved-from cursors cannot export a new checkpoint.
      */
-    [[nodiscard]] auto checkpoint() const -> std::expected<std::vector<CheckpointBlock>, CursorError>;
+    [[nodiscard]] std::expected<std::vector<CheckpointBlock>, CursorError> checkpoint() const;
 
     ~BlockLogCursor();
     BlockLogCursor(BlockLogCursor&& other) noexcept;
-    auto operator=(BlockLogCursor&& other) noexcept -> BlockLogCursor&;
+    BlockLogCursor& operator=(BlockLogCursor&& other) noexcept;
     BlockLogCursor(const BlockLogCursor&) = delete;
-    auto operator=(const BlockLogCursor&) -> BlockLogCursor& = delete;
+    BlockLogCursor& operator=(const BlockLogCursor&) = delete;
 
     /**
      * @brief Accept an exact retained replay or the next parent-linked complete batch.
@@ -203,7 +202,7 @@ private:
     friend class ReplayCommitter;
     struct State;
     explicit BlockLogCursor(std::unique_ptr<State> state) noexcept;
-    [[nodiscard]] auto snapshot() const -> std::expected<std::vector<CheckpointBlock>, CursorError>;
+    [[nodiscard]] std::expected<std::vector<CheckpointBlock>, CursorError> snapshot() const;
 
     std::unique_ptr<State> m_state;
 };
@@ -231,9 +230,8 @@ using CheckpointEncodingFailure = std::variant<CheckpointEncodingError, CursorEr
  * representations, payloads, authentication, checksum, encryption or storage I/O.
  * Allocation failure may propagate. The enclosing storage must protect integrity.
  */
-[[nodiscard]] auto encodeCheckpoint(
-    const core::UInt256& chain, const core::Hash256& stream, std::span<const CheckpointBlock> blocks)
-    -> std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure>;
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure> encodeCheckpoint(
+    const core::UInt256& chain, const core::Hash256& stream, std::span<const CheckpointBlock> blocks);
 
 /**
  * @brief Decode an entire bounded checkpoint with exact expected chain and stream.
@@ -241,9 +239,8 @@ using CheckpointEncodingFailure = std::variant<CheckpointEncodingError, CursorEr
  * invalid cursor history. Structural validation does not authenticate the bytes.
  * Returned blocks own identities. Use restore to begin interrupted recovery.
  */
-[[nodiscard]] auto decodeCheckpoint(
-    const core::UInt256& chain, const core::Hash256& stream, std::span<const std::uint8_t> bytes)
-    -> std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure>;
+[[nodiscard]] std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure> decodeCheckpoint(
+    const core::UInt256& chain, const core::Hash256& stream, std::span<const std::uint8_t> bytes);
 
 /** @brief Application effect transition to commit with the replacement checkpoint. */
 enum class CheckpointChange {
@@ -278,8 +275,8 @@ class CheckpointStore {
 public:
     virtual ~CheckpointStore() = default;
 
-    [[nodiscard]] virtual auto commit(CheckpointChange change, std::span<const CheckpointBlock> expected,
-        std::span<const CheckpointBlock> replacement) noexcept -> CommitOutcome = 0;
+    [[nodiscard]] virtual CommitOutcome commit(CheckpointChange change,
+        std::span<const CheckpointBlock> expected, std::span<const CheckpointBlock> replacement) noexcept = 0;
 };
 
 /** @brief Transaction failures distinguished from cursor validation failures. */
@@ -306,7 +303,7 @@ class ReplayCommitter final {
 public:
     ReplayCommitter(BlockLogCursor cursor, CheckpointStore& store) noexcept;
     ReplayCommitter(const ReplayCommitter&) = delete;
-    auto operator=(const ReplayCommitter&) -> ReplayCommitter& = delete;
+    ReplayCommitter& operator=(const ReplayCommitter&) = delete;
 
     /** @brief Validate and commit a new batch; exact duplicate performs no write. */
     [[nodiscard]] std::expected<Observation, ReplayFailure> apply(

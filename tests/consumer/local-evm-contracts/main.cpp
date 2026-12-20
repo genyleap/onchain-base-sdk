@@ -58,7 +58,7 @@ std::string toHex(const Bytes& bytes)
     return result;
 }
 
-auto fromHex(std::string_view text) -> std::optional<std::vector<std::uint8_t>>
+std::optional<std::vector<std::uint8_t>> fromHex(std::string_view text)
 {
     if (!text.starts_with("0x") || (text.size() - 2) % 2 != 0) {
         return std::nullopt;
@@ -98,7 +98,7 @@ bool install(
 }
 
 template <typename Prepared>
-auto execute(const Prepared& prepared) -> std::optional<std::vector<std::uint8_t>>
+std::optional<std::vector<std::uint8_t>> execute(const Prepared& prepared)
 {
     if (!prepared) {
         return std::nullopt;

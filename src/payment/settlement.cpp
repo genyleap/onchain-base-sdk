@@ -89,14 +89,14 @@ bool hexData(std::string_view value)
 
 }
 
-auto ReceiptObservation::view() const& noexcept -> Receipt
+Receipt ReceiptObservation::view() const& noexcept
 {
     return {block, transaction, blockUnixSeconds, succeeded, events};
 }
 
-auto decodeReceipt(std::string_view receiptJson, std::string_view blockJson, const core::UInt256& chainId,
-    const core::Hash256& expectedTransaction,
-    const core::Address& token) -> std::expected<std::optional<ReceiptObservation>, DecodeFailure>
+std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(std::string_view receiptJson,
+    std::string_view blockJson, const core::UInt256& chainId, const core::Hash256& expectedTransaction,
+    const core::Address& token)
 {
     constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
     constexpr core::Address zeroAddress{core::Address::Bytes{}};

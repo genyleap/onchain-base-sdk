@@ -52,8 +52,8 @@ inline constexpr std::size_t maximumPathTokens{5};
 /** @brief Decode quote array against exact input and requested path length.
  * @note Quotes are observations, not executable prices or independent state proof.
  */
-[[nodiscard]] auto decodeAmountsOut(std::span<const std::uint8_t> result, const core::UInt256& expectedInput,
-    std::size_t expectedPathTokens) -> std::expected<std::vector<core::UInt256>, Failure>;
+[[nodiscard]] std::expected<std::vector<core::UInt256>, Failure> decodeAmountsOut(
+    std::span<const std::uint8_t> result, const core::UInt256& expectedInput, std::size_t expectedPathTokens);
 
 /** @brief Passive exact-input ERC20 swap with positive explicit output floor and deadline.
  * @note Caller authenticates router, tokens, recipient, timestamp, allowance and quote.
@@ -83,11 +83,12 @@ enum class Direction {
     ExactInput,
     ExactOutput
 };
+
 inline constexpr std::size_t maximumHops{4};
 
 /** @brief Forward token order for both directions; fees are millionths, one per hop. */
-[[nodiscard]] auto packPath(std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
-    Direction direction) -> std::expected<std::vector<std::uint8_t>, Error>;
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, Error> packPath(
+    std::span<const core::Address> tokens, std::span<const std::uint32_t> fees, Direction direction);
 
 /** @brief Exact input with minimum output, or exact output with maximum input. */
 [[nodiscard]] PreparedCall swap(Target router, std::span<const core::Address> tokens,
@@ -258,12 +259,14 @@ enum class HookDecision {
     Approve,
     Reject
 };
+
 enum class HookError {
     InvalidObservation,
     ObservationChanged,
     FeeBound,
     NotApproved
 };
+
 using HookFailure = std::variant<Failure, PoolFailure, HookError>;
 
 /** @brief Immutable narrow hook review. Caller independently authenticates
@@ -272,12 +275,11 @@ using HookFailure = std::variant<Failure, PoolFailure, HookError>;
  */
 class HookSwapReview final {
 public:
-    [[nodiscard]] static auto capture(const HookSwapTerms& terms, const HookObservation& observed,
-        std::uint64_t now,
-        const crypto::KeccakProvider& provider) -> std::expected<HookSwapReview, HookFailure>;
+    [[nodiscard]] static std::expected<HookSwapReview, HookFailure> capture(const HookSwapTerms& terms,
+        const HookObservation& observed, std::uint64_t now, const crypto::KeccakProvider& provider);
 
     HookSwapReview(const HookSwapReview&) = default;
-    auto operator=(const HookSwapReview&) -> HookSwapReview& = delete;
+    HookSwapReview& operator=(const HookSwapReview&) = delete;
 
     [[nodiscard]] HookSwapTerms terms() const noexcept;
     [[nodiscard]] HookObservation observation() const noexcept;
@@ -354,12 +356,11 @@ struct HookPathCall final {
  */
 class HookPathReview final {
 public:
-    [[nodiscard]] static auto capture(const HookPathTerms& terms, std::span<const HookObservation> observed,
-        std::uint64_t now,
-        const crypto::KeccakProvider& provider) -> std::expected<HookPathReview, HookFailure>;
+    [[nodiscard]] static std::expected<HookPathReview, HookFailure> capture(const HookPathTerms& terms,
+        std::span<const HookObservation> observed, std::uint64_t now, const crypto::KeccakProvider& provider);
 
     HookPathReview(const HookPathReview&) = default;
-    auto operator=(const HookPathReview&) -> HookPathReview& = delete;
+    HookPathReview& operator=(const HookPathReview&) = delete;
 
     [[nodiscard]] HookPathTerms terms() const;
     [[nodiscard]] std::vector<HookObservation> observations() const;
@@ -541,12 +542,12 @@ struct HookLiquidityCall final {
  */
 class HookLiquidityReview final {
 public:
-    [[nodiscard]] static auto capture(const HookLiquidityTerms& terms,
-        const HookLiquidityObservation& observed, std::uint64_t now,
-        const crypto::KeccakProvider& provider) -> std::expected<HookLiquidityReview, HookFailure>;
+    [[nodiscard]] static std::expected<HookLiquidityReview, HookFailure> capture(
+        const HookLiquidityTerms& terms, const HookLiquidityObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& provider);
 
     HookLiquidityReview(const HookLiquidityReview&) = default;
-    auto operator=(const HookLiquidityReview&) -> HookLiquidityReview& = delete;
+    HookLiquidityReview& operator=(const HookLiquidityReview&) = delete;
 
     [[nodiscard]] HookLiquidityTerms terms() const noexcept;
     [[nodiscard]] HookLiquidityObservation observation() const noexcept;
@@ -620,6 +621,7 @@ enum class PermitDecision {
     Approve,
     Reject
 };
+
 using PermitFailure = std::variant<Failure, crypto::Error, PermitError>;
 
 struct PermitHashes final {
@@ -640,12 +642,11 @@ struct PermitHashes final {
  */
 class PermitReview final {
 public:
-    [[nodiscard]] static auto capture(const PermitTerms& terms, const PermitObservation& observed,
-        std::uint64_t now,
-        const crypto::KeccakProvider& keccak) -> std::expected<PermitReview, PermitFailure>;
+    [[nodiscard]] static std::expected<PermitReview, PermitFailure> capture(const PermitTerms& terms,
+        const PermitObservation& observed, std::uint64_t now, const crypto::KeccakProvider& keccak);
 
     PermitReview(const PermitReview&) = default;
-    auto operator=(const PermitReview&) -> PermitReview& = delete;
+    PermitReview& operator=(const PermitReview&) = delete;
 
     [[nodiscard]] PermitTerms terms() const noexcept;
     [[nodiscard]] PermitObservation observation() const noexcept;
@@ -684,12 +685,12 @@ inline constexpr std::size_t maximumPermitBatchTokens{16};
  */
 class PermitBatchReview final {
 public:
-    [[nodiscard]] static auto capture(std::span<const PermitTerms> terms,
-        std::span<const PermitObservation> observed, std::uint64_t now,
-        const crypto::KeccakProvider& keccak) -> std::expected<PermitBatchReview, PermitFailure>;
+    [[nodiscard]] static std::expected<PermitBatchReview, PermitFailure> capture(
+        std::span<const PermitTerms> terms, std::span<const PermitObservation> observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak);
 
     PermitBatchReview(const PermitBatchReview&) = default;
-    auto operator=(const PermitBatchReview&) -> PermitBatchReview& = delete;
+    PermitBatchReview& operator=(const PermitBatchReview&) = delete;
 
     [[nodiscard]] std::vector<PermitTerms> terms() const;
     [[nodiscard]] std::vector<PermitObservation> observations() const;
@@ -770,31 +771,32 @@ struct SignatureTransferCall final {
  */
 class SignatureTransferReview final {
 public:
-    [[nodiscard]] static auto capture(const SignatureTransferTerms& terms,
-        const SignatureTransferObservation& observed, std::uint64_t now,
-        const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferReview, PermitFailure>;
+    [[nodiscard]] static std::expected<SignatureTransferReview, PermitFailure> capture(
+        const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak);
 
     /** @brief Fixed TransferIntent(address recipient,uint256 amount) witness.
      * @note Direct-owner only. Permit2 authenticates the witness hash but does
      * not compare its fields to transferDetails; actual sender must authorize
      * the transaction. The SDK derives both from the same immutable terms.
      */
-    [[nodiscard]] static auto captureWitness(const SignatureTransferTerms& terms,
-        const SignatureTransferObservation& observed, std::uint64_t now,
-        const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferReview, PermitFailure>;
+    [[nodiscard]] static std::expected<SignatureTransferReview, PermitFailure> captureWitness(
+        const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now,
+        const crypto::KeccakProvider& keccak);
 
     [[nodiscard]] std::optional<core::Hash256> witness() const noexcept;
 
     SignatureTransferReview(const SignatureTransferReview&) = default;
-    auto operator=(const SignatureTransferReview&) -> SignatureTransferReview& = delete;
+    SignatureTransferReview& operator=(const SignatureTransferReview&) = delete;
 
     [[nodiscard]] SignatureTransferTerms terms() const noexcept;
     [[nodiscard]] SignatureTransferObservation observation() const noexcept;
     [[nodiscard]] PermitHashes hashes() const noexcept;
 
-    [[nodiscard]] auto prepare(const SignatureTransferObservation& current, std::uint64_t now,
-        PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery) const -> std::expected<SignatureTransferCall, PermitFailure>;
+    [[nodiscard]] std::expected<SignatureTransferCall, PermitFailure> prepare(
+        const SignatureTransferObservation& current, std::uint64_t now, PermitDecision decision,
+        const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery) const;
 
 private:
     SignatureTransferReview(SignatureTransferTerms terms, SignatureTransferObservation observed,
@@ -814,29 +816,30 @@ private:
  */
 class SignatureTransferBatchReview final {
 public:
-    [[nodiscard]] static auto capture(std::span<const SignatureTransferTerms> terms,
-        const SignatureTransferObservation& observed, std::uint64_t now,
-        const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferBatchReview, PermitFailure>;
+    [[nodiscard]] static std::expected<SignatureTransferBatchReview, PermitFailure> capture(
+        std::span<const SignatureTransferTerms> terms, const SignatureTransferObservation& observed,
+        std::uint64_t now, const crypto::KeccakProvider& keccak);
 
     /** @brief Fixed ordered BatchTransferIntent witness over all recipients and amounts.
      * @note Direct-owner only; Permit2 does not interpret witness fields.
      */
-    [[nodiscard]] static auto captureWitness(std::span<const SignatureTransferTerms> terms,
-        const SignatureTransferObservation& observed, std::uint64_t now,
-        const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferBatchReview, PermitFailure>;
+    [[nodiscard]] static std::expected<SignatureTransferBatchReview, PermitFailure> captureWitness(
+        std::span<const SignatureTransferTerms> terms, const SignatureTransferObservation& observed,
+        std::uint64_t now, const crypto::KeccakProvider& keccak);
 
     [[nodiscard]] std::optional<core::Hash256> witness() const noexcept;
 
     SignatureTransferBatchReview(const SignatureTransferBatchReview&) = default;
-    auto operator=(const SignatureTransferBatchReview&) -> SignatureTransferBatchReview& = delete;
+    SignatureTransferBatchReview& operator=(const SignatureTransferBatchReview&) = delete;
 
     [[nodiscard]] std::vector<SignatureTransferTerms> terms() const;
     [[nodiscard]] SignatureTransferObservation observation() const noexcept;
     [[nodiscard]] PermitHashes hashes() const noexcept;
 
-    [[nodiscard]] auto prepare(const SignatureTransferObservation& current, std::uint64_t now,
-        PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery) const -> std::expected<SignatureTransferCall, PermitFailure>;
+    [[nodiscard]] std::expected<SignatureTransferCall, PermitFailure> prepare(
+        const SignatureTransferObservation& current, std::uint64_t now, PermitDecision decision,
+        const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery) const;
 
 private:
     SignatureTransferBatchReview(std::vector<SignatureTransferTerms> terms,

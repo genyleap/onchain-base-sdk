@@ -40,8 +40,7 @@ Request::Request(std::string payload, Options options) noexcept
 {
 }
 
-auto Request::create(
-    std::string_view payload, Options options, Clock::time_point now) -> std::expected<Request, Error>
+std::expected<Request, Error> Request::create(std::string_view payload, Options options, Clock::time_point now)
 {
     if (const auto valid = validate(payload, options, now); !valid) {
         return std::unexpected{valid.error()};

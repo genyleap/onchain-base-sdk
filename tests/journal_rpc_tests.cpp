@@ -57,8 +57,8 @@ using onchain::core::UInt256;
 
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte> bytes) const -> std::expected<Hash256, onchain::crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, onchain::crypto::Error> digest(
+        std::span<const std::byte> bytes) const override
     {
         Hash256::Bytes hash{};
         if (bytes.size() == 97 || bytes.size() == 161) {
@@ -72,8 +72,8 @@ public:
 
 class FixtureSigner final : public signing::Signer {
 public:
-    [[nodiscard]] auto sign(
-        const signing::ApprovedTransaction&) -> std::expected<crypto::Signature, signing::SignerError> override
+    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(
+        const signing::ApprovedTransaction&) override
     {
         ++calls;
         crypto::Signature::Bytes bytes{};
@@ -91,8 +91,8 @@ public:
 
 class FixtureRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] auto recover(const Hash256&,
-        const crypto::Signature&) const -> std::expected<crypto::PublicKey, crypto::Error> override
+    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(
+        const Hash256&, const crypto::Signature&) const override
     {
         crypto::PublicKey::Bytes bytes{};
         bytes.front() = 0x04;
@@ -102,8 +102,7 @@ public:
 
 class OperationHash final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(
-        std::span<const std::byte>) const -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte>) const override
     {
         Hash256::Bytes bytes{};
         bytes.fill(0x5a);
@@ -113,8 +112,8 @@ public:
 
 class OperationSigner final : public bundler::AccountSigner {
 public:
-    [[nodiscard]] auto sign(const bundler::ApprovedOperation&)
-        -> std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> override
+    [[nodiscard]] std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> sign(
+        const bundler::ApprovedOperation&) override
     {
         std::vector<std::uint8_t> signature(65);
         signature[31] = 1;
@@ -126,8 +125,8 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    [[nodiscard]] auto submit(transport::Request request,
-        transport::Completion completion) -> std::expected<void, transport::Error> override
+    [[nodiscard]] std::expected<void, transport::Error> submit(
+        transport::Request request, transport::Completion completion) override
     {
         if (reject || pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};

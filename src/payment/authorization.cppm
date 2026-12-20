@@ -56,11 +56,11 @@ public:
      * exceed the requirement timeout; backdating is independently bounded.
      * Zero nonce is rejected by local profile. Allocation may throw.
      */
-    [[nodiscard]] static auto capture(const Requirement& requirement, const Fields& fields,
-        const Policy& policy) -> std::expected<PreparedAuthorization, Failure>;
+    [[nodiscard]] static std::expected<PreparedAuthorization, Failure> capture(
+        const Requirement& requirement, const Fields& fields, const Policy& policy);
 
     PreparedAuthorization(const PreparedAuthorization&) = default;
-    auto operator=(const PreparedAuthorization&) -> PreparedAuthorization& = delete;
+    PreparedAuthorization& operator=(const PreparedAuthorization&) = delete;
 
     /** @brief Return an independent copy of the captured requirement. */
     [[nodiscard]] Requirement requirement() const;

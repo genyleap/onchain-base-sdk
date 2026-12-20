@@ -55,7 +55,7 @@ public:
     {
     }
 
-    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
+    std::expected<core::Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         inputs.emplace_back(bytes.begin(), bytes.end());
         if (inputs.size() == m_failAt) {

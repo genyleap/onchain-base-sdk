@@ -69,8 +69,8 @@ struct ReadRequest final {
  * @brief Project up to 32 distinct nonzero EntryPoint addresses from a correlated result.
  * @note Returned addresses are provider observations, not deployment trust anchors.
  */
-[[nodiscard]] auto decodeSupportedEntryPoints(
-    const rpc::codec::Success& result) -> std::expected<std::vector<core::Address>, Failure>;
+[[nodiscard]] std::expected<std::vector<core::Address>, Failure> decodeSupportedEntryPoints(
+    const rpc::codec::Success& result);
 
 /** @brief Independently selected chain and locally known signed-operation identity. */
 struct ReceiptIdentity final {
@@ -105,8 +105,8 @@ struct Receipt final {
  * fee-policy check, network dispatch or retry. The caller authenticates the endpoint
  * and matches its chain and JSON-RPC request before invoking this function.
  */
-[[nodiscard]] auto decodeReceipt(const ReceiptIdentity& expected,
-    const rpc::codec::Success& result) -> std::expected<std::optional<Receipt>, Failure>;
+[[nodiscard]] std::expected<std::optional<Receipt>, Failure> decodeReceipt(
+    const ReceiptIdentity& expected, const rpc::codec::Success& result);
 
 /** @brief Explicit packed EntryPoint RPC profiles; v0.6 is not supported. */
 enum class Version {
@@ -212,9 +212,9 @@ struct SponsorData final {
  *       simulate and approve before signing. No I/O, service authentication,
  *       signing, authorization or dispatch.
  */
-[[nodiscard]] auto applySponsorResponse(const Domain& domain, const operation::PackedOperation& input,
-    const SponsorRequest& request, const rpc::codec::Success& result,
-    std::string_view expectedContext = "{}") -> std::expected<std::vector<std::uint8_t>, Failure>;
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, Failure> applySponsorResponse(const Domain& domain,
+    const operation::PackedOperation& input, const SponsorRequest& request, const rpc::codec::Success& result,
+    std::string_view expectedContext = "{}");
 
 /** @brief Caller-trusted local operation snapshot and its read-only lookup plan. */
 struct LookupPlan final {
@@ -257,8 +257,8 @@ struct LookupObservation final {
  * All three inclusion fields must be null or all nonnull. A null result means
  * unobserved, not dropped. Caller correlates transport response and chain.
  */
-[[nodiscard]] auto decodeLookup(const LookupPlan& plan,
-    const rpc::codec::Success& result) -> std::expected<std::optional<LookupObservation>, Failure>;
+[[nodiscard]] std::expected<std::optional<LookupObservation>, Failure> decodeLookup(
+    const LookupPlan& plan, const rpc::codec::Success& result);
 
 /** @brief Read-only recovery evidence for a locally retained signed operation. */
 struct RecoveryObservation final {
@@ -410,15 +410,14 @@ private:
     std::vector<std::uint8_t> m_targetCallData;
     std::vector<std::uint8_t> m_encodedOperation;
 
-    friend auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
-        const BlockObservation& block, const core::Address& simulationCaller, const core::UInt256& gasLimit,
-        const core::Address& target, std::span<const std::uint8_t> targetCallData,
-        const EntryPointSimulationArtifact& artifact,
-        const crypto::KeccakProvider& keccak) -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
-    friend auto aggregatorReplacementExecutionSimulationRequest(
+    friend std::expected<ExecutionSimulationPlan, PreparationFailure> entryPointExecutionSimulationRequest(
+        const LookupPlan& signedOperation, const BlockObservation& block,
+        const core::Address& simulationCaller, const core::UInt256& gasLimit, const core::Address& target,
+        std::span<const std::uint8_t> targetCallData, const EntryPointSimulationArtifact& artifact,
+        const crypto::KeccakProvider& keccak);
+    friend std::expected<ExecutionSimulationPlan, PreparationFailure> aggregatorReplacementExecutionSimulationRequest(
         const ExecutionSimulationPlan& originalSimulation, const AggregatorUserOpSignature& signature,
-        const EntryPointSimulationArtifact& artifact,
-        const crypto::KeccakProvider& keccak) -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
+        const EntryPointSimulationArtifact& artifact, const crypto::KeccakProvider& keccak);
 };
 
 /** @brief Decoded ERC-4337 uint256 validationData word. */
@@ -641,12 +640,12 @@ private:
     std::vector<std::uint8_t> m_receivedSignature;
     bool m_replacementValidated{};
 
-    friend auto decodeAggregatorUserOpSignature(const AggregatorUserOpSignaturePlan& plan,
-        const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
-    friend auto decodeAggregatorReplacementExecutionSimulation(
+    friend std::expected<AggregatorUserOpSignature, Failure> decodeAggregatorUserOpSignature(
+        const AggregatorUserOpSignaturePlan& plan, const rpc::codec::Reply& reply);
+    friend std::expected<AggregatorUserOpSignature, Failure> decodeAggregatorReplacementExecutionSimulation(
         const ExecutionSimulationPlan& originalSimulation, const ExecutionSimulationResult& originalResult,
         const AggregatorUserOpSignature& signature, const ExecutionSimulationPlan& replacementSimulation,
-        const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
+        const rpc::codec::Reply& reply);
 };
 
 /**
@@ -654,14 +653,14 @@ private:
  * @note Requires the same-block ExecutionResult to name this aggregator, no
  *       signature-failure sentinel, and no paymaster aggregator. No dispatch.
  */
-[[nodiscard]] auto aggregatorUserOpSignatureRequest(const ExecutionSimulationPlan& simulation,
-    const ExecutionSimulationResult& result, const AggregatorObservation& aggregator,
-    const core::Address& caller,
-    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorUserOpSignaturePlan, PreparationFailure>;
+[[nodiscard]] std::expected<AggregatorUserOpSignaturePlan, PreparationFailure> aggregatorUserOpSignatureRequest(
+    const ExecutionSimulationPlan& simulation, const ExecutionSimulationResult& result,
+    const AggregatorObservation& aggregator, const core::Address& caller,
+    const crypto::KeccakProvider& keccak);
 
 /** @brief Decode the bounded dynamic bytes returned by validateUserOpSignature. */
-[[nodiscard]] auto decodeAggregatorUserOpSignature(const AggregatorUserOpSignaturePlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
+[[nodiscard]] std::expected<AggregatorUserOpSignature, Failure> decodeAggregatorUserOpSignature(
+    const AggregatorUserOpSignaturePlan& plan, const rpc::codec::Reply& reply);
 
 /** @brief Repeat simulateHandleOp using the exact alternate signature fragment. */
 [[nodiscard]] std::expected<ExecutionSimulationPlan, PreparationFailure> aggregatorReplacementExecutionSimulationRequest(
@@ -698,9 +697,9 @@ struct AggregatorGroupSignature final {
  * @note All operations must retain the same chain, EntryPoint, version, block and
  *       aggregator. The 32-operation limit is an SDK resource bound, not protocol.
  */
-[[nodiscard]] auto aggregatorAggregateSignaturesRequest(std::span<const AggregatorUserOpSignature> operations,
-    const AggregatorObservation& aggregator, const core::Address& caller,
-    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorGroupPlan, PreparationFailure>;
+[[nodiscard]] std::expected<AggregatorGroupPlan, PreparationFailure> aggregatorAggregateSignaturesRequest(
+    std::span<const AggregatorUserOpSignature> operations, const AggregatorObservation& aggregator,
+    const core::Address& caller, const crypto::KeccakProvider& keccak);
 
 /** @brief Decode the bounded dynamic bytes returned by aggregateSignatures. */
 [[nodiscard]] std::expected<AggregatorGroupSignature, Failure> decodeAggregatorAggregateSignatures(
@@ -717,7 +716,7 @@ struct AggregatorValidationPlan final {
 /** @brief Value returned after a successful validateSignatures decode. */
 class AggregatorValidationEvidence final {
 public:
-    [[nodiscard]] auto group() const noexcept -> const AggregatorGroupSignature&
+    [[nodiscard]] const AggregatorGroupSignature& group() const noexcept
     {
         return m_group;
     }
@@ -729,14 +728,13 @@ private:
 
     AggregatorGroupSignature m_group;
 
-    friend auto decodeAggregatorValidation(const AggregatorValidationPlan& plan,
-        const rpc::codec::Reply& reply) -> std::expected<AggregatorValidationEvidence, Failure>;
+    friend std::expected<AggregatorValidationEvidence, Failure> decodeAggregatorValidation(
+        const AggregatorValidationPlan& plan, const rpc::codec::Reply& reply);
 };
 
 /** @brief Prepare the read-only validateSignatures call for an aggregate group. */
-[[nodiscard]] auto aggregatorValidateSignaturesRequest(const AggregatorGroupSignature& group,
-    const core::Address& caller,
-    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorValidationPlan, PreparationFailure>;
+[[nodiscard]] std::expected<AggregatorValidationPlan, PreparationFailure> aggregatorValidateSignaturesRequest(
+    const AggregatorGroupSignature& group, const core::Address& caller, const crypto::KeccakProvider& keccak);
 
 /** @brief Accept only a successful no-return validateSignatures response. */
 [[nodiscard]] std::expected<AggregatorValidationEvidence, Failure> decodeAggregatorValidation(
@@ -748,9 +746,9 @@ private:
  *       aggregators and operation hashes. This is calldata only: no signing,
  *       transaction submission, freshness check or execution guarantee.
  */
-[[nodiscard]] auto handleAggregatedOpsCalldata(std::span<const AggregatorValidationEvidence> groups,
-    const core::Address& beneficiary,
-    const crypto::KeccakProvider& keccak) -> std::expected<std::vector<std::uint8_t>, PreparationFailure>;
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, PreparationFailure> handleAggregatedOpsCalldata(
+    std::span<const AggregatorValidationEvidence> groups, const core::Address& beneficiary,
+    const crypto::KeccakProvider& keccak);
 
 /**
  * @brief Encode a mixed bundle with one additional zero-aggregator group.
@@ -762,10 +760,11 @@ private:
  *       authenticate the RPC responses, verify validity windows and assess the
  *       execution order. No transaction submission or admission guarantee.
  */
-[[nodiscard]] auto handleMixedAggregatedOpsCalldata(std::span<const AggregatorValidationEvidence> groups,
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, Failure> handleMixedAggregatedOpsCalldata(
+    std::span<const AggregatorValidationEvidence> groups,
     std::span<const ExecutionSimulationPlan> ordinaryOperations,
     std::span<const rpc::codec::Reply> ordinaryReplies, const core::Address& beneficiary,
-    const crypto::KeccakProvider& keccak) -> std::expected<std::vector<std::uint8_t>, Failure>;
+    const crypto::KeccakProvider& keccak);
 
 /*!
  * @brief Build simulateHandleOp with a caller-verified release-matched runtime artifact.
@@ -776,19 +775,18 @@ private:
  *       The RPC endpoint must support state overrides. The helper ignores
  *       signature errors and does not enforce bundler opcode/storage trace rules.
  */
-[[nodiscard]] auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
-    const BlockObservation& block, const core::Address& simulationCaller, const core::UInt256& gasLimit,
-    const core::Address& target, std::span<const std::uint8_t> targetCallData,
-    const EntryPointSimulationArtifact& artifact,
-    const crypto::KeccakProvider& keccak) -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
+[[nodiscard]] std::expected<ExecutionSimulationPlan, PreparationFailure> entryPointExecutionSimulationRequest(
+    const LookupPlan& signedOperation, const BlockObservation& block, const core::Address& simulationCaller,
+    const core::UInt256& gasLimit, const core::Address& target, std::span<const std::uint8_t> targetCallData,
+    const EntryPointSimulationArtifact& artifact, const crypto::KeccakProvider& keccak);
 
 /**
  * @brief Decode EntryPointSimulations.ExecutionResult from a correlated eth_call reply.
  * @note targetSuccess/targetResult describe only the optional post-operation target call;
  *       they are not a standalone UserOperation execution-success proof.
  */
-[[nodiscard]] auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<ExecutionSimulationResult, Failure>;
+[[nodiscard]] std::expected<ExecutionSimulationResult, Failure> decodeEntryPointExecutionSimulation(
+    const ExecutionSimulationPlan& plan, const rpc::codec::Reply& reply);
 
 /**
  * @brief Decode a simulation and require both validation words to be in range.
@@ -802,9 +800,9 @@ private:
  *       This is a validity-range check, not signature, aggregator, state-proof
  *       or execution-success verification. The SDK does not authenticate RPCs.
  */
-[[nodiscard]] auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
-    const rpc::codec::Reply& reply, const BlockObservation& authenticatedBlock,
-    std::uint64_t blockTimestamp) -> std::expected<ExecutionSimulationResult, Failure>;
+[[nodiscard]] std::expected<ExecutionSimulationResult, Failure> decodeEntryPointExecutionSimulation(
+    const ExecutionSimulationPlan& plan, const rpc::codec::Reply& reply,
+    const BlockObservation& authenticatedBlock, std::uint64_t blockTimestamp);
 
 /** @brief EntryPoint UserOperationEvent execution result recovered from callTracer logs. */
 struct ExecutionTraceResult final {
@@ -829,12 +827,12 @@ struct ExecutionTraceResult final {
  */
 class PreparedOperation final {
 public:
-    [[nodiscard]] static auto capture(const Domain& domain, const operation::PackedOperation& input,
-        const std::optional<core::Address>& delegate,
-        const crypto::KeccakProvider& provider) -> std::expected<PreparedOperation, PreparationFailure>;
+    [[nodiscard]] static std::expected<PreparedOperation, PreparationFailure> capture(const Domain& domain,
+        const operation::PackedOperation& input, const std::optional<core::Address>& delegate,
+        const crypto::KeccakProvider& provider);
 
     PreparedOperation(const PreparedOperation&) noexcept = default;
-    auto operator=(const PreparedOperation&) -> PreparedOperation& = delete;
+    PreparedOperation& operator=(const PreparedOperation&) = delete;
 
     [[nodiscard]] Domain domain() const noexcept;
     [[nodiscard]] core::Hash256 digest() const noexcept;
@@ -927,12 +925,12 @@ enum class ApprovalDecision {
 /** @brief Caller-attested successful simulation of this precise capture at one block. */
 class SimulationEvidence final {
 public:
-    [[nodiscard]] static auto record(const PreparedOperation& prepared, const BlockObservation& block,
-        SimulationOutcome outcome) noexcept -> std::expected<SimulationEvidence, Error>;
+    [[nodiscard]] static std::expected<SimulationEvidence, Error> record(
+        const PreparedOperation& prepared, const BlockObservation& block, SimulationOutcome outcome) noexcept;
 
     /** @brief Create evidence only from a correlated, decoded EntryPoint simulation. */
-    [[nodiscard]] static auto record(const PreparedOperation& prepared, const SimulationPlan& plan,
-        const rpc::codec::Reply& reply) -> std::expected<SimulationEvidence, Failure>;
+    [[nodiscard]] static std::expected<SimulationEvidence, Failure> record(
+        const PreparedOperation& prepared, const SimulationPlan& plan, const rpc::codec::Reply& reply);
 
     [[nodiscard]] PreparedOperation prepared() const noexcept;
     [[nodiscard]] BlockObservation block() const noexcept;
@@ -946,9 +944,9 @@ private:
 /** @brief Explicit local approval; caller authenticates simulation and decision. */
 class ApprovedOperation final {
 public:
-    [[nodiscard]] static auto approve(const PreparedOperation& reviewed, const SimulationEvidence& evidence,
-        const BlockObservation& current,
-        ApprovalDecision decision) noexcept -> std::expected<ApprovedOperation, Error>;
+    [[nodiscard]] static std::expected<ApprovedOperation, Error> approve(const PreparedOperation& reviewed,
+        const SimulationEvidence& evidence, const BlockObservation& current,
+        ApprovalDecision decision) noexcept;
 
     [[nodiscard]] PreparedOperation prepared() const noexcept;
     [[nodiscard]] BlockObservation block() const noexcept;
@@ -971,8 +969,8 @@ enum class SignatureProviderError {
 class AccountSigner {
 public:
     virtual ~AccountSigner() = default;
-    [[nodiscard]] virtual auto sign(const ApprovedOperation& approved)
-        -> std::expected<std::vector<std::uint8_t>, SignatureProviderError> = 0;
+    [[nodiscard]] virtual std::expected<std::vector<std::uint8_t>, SignatureProviderError> sign(
+        const ApprovedOperation& approved) = 0;
 };
 
 /**
@@ -983,8 +981,8 @@ public:
 class AccountVerifier {
 public:
     virtual ~AccountVerifier() = default;
-    [[nodiscard]] virtual auto verify(const ApprovedOperation& approved,
-        std::span<const std::uint8_t> signature) const -> std::expected<void, SignatureProviderError> = 0;
+    [[nodiscard]] virtual std::expected<void, SignatureProviderError> verify(
+        const ApprovedOperation& approved, std::span<const std::uint8_t> signature) const = 0;
 };
 
 /**
@@ -1087,8 +1085,8 @@ public:
      * Return Rejected for mismatched identity or signature, Unavailable or Failed
      * for provider failure. May allocate when inspecting the owned operation snapshot.
      */
-    [[nodiscard]] auto verify(const ApprovedOperation& approved,
-        std::span<const std::uint8_t> signature) const -> std::expected<void, SignatureProviderError> override;
+    [[nodiscard]] std::expected<void, SignatureProviderError> verify(
+        const ApprovedOperation& approved, std::span<const std::uint8_t> signature) const override;
 
 private:
     DirectOwnerObservation m_observation;
@@ -1112,9 +1110,9 @@ public:
      * @brief Check approved block, call signer once, verify opaque signature once.
      * @note Provider exceptions may propagate; never retry uncertain signing outcomes.
      */
-    [[nodiscard]] static auto request(const ApprovedOperation& approved, const BlockObservation& current,
-        AccountSigner& signer,
-        const AccountVerifier& verifier) -> std::expected<SignedOperation, SigningFailure>;
+    [[nodiscard]] static std::expected<SignedOperation, SigningFailure> request(
+        const ApprovedOperation& approved, const BlockObservation& current, AccountSigner& signer,
+        const AccountVerifier& verifier);
 
     /** @brief Produce the send plan only for the still-current approved observation. */
     [[nodiscard]] std::expected<SubmissionRequest, Error> submission(const BlockObservation& current) const;

@@ -95,8 +95,8 @@ auto drive(Session& session, Bridge& bridge)
 
 class ExternalTestSigner final : public signing::Signer {
 public:
-    auto sign(const signing::ApprovedTransaction& approved)
-        -> std::expected<crypto::Signature, signing::SignerError> override
+    std::expected<crypto::Signature, signing::SignerError> sign(
+        const signing::ApprovedTransaction& approved) override
     {
         ++m_calls;
         const auto reply = exchange("SIGN " + approved.prepared().signingDigest().value.toHex());

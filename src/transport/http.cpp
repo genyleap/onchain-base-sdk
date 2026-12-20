@@ -152,8 +152,8 @@ Request::Request(
 {
 }
 
-auto Request::create(Method method, std::string_view target, std::span<const FieldView> fields,
-    std::string_view body, Options options, Clock::time_point now) -> std::expected<Request, Error>
+std::expected<Request, Error> Request::create(Method method, std::string_view target,
+    std::span<const FieldView> fields, std::string_view body, Options options, Clock::time_point now)
 {
     if (const auto valid = checkControls(options, now); !valid) {
         return std::unexpected{valid.error()};

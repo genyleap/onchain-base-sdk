@@ -43,8 +43,8 @@ enum class HttpsError {
 class HttpsTransport final : public Transport {
 public:
     /** @brief Validate endpoint, establish trust configuration; may allocate. */
-    [[nodiscard]] static auto create(
-        HttpsEndpoint endpoint) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> create(
+        HttpsEndpoint endpoint);
 
     /**
      * @brief Explicitly enable asynchronous system resolution of hostname.
@@ -53,8 +53,8 @@ public:
      * Cancellation completes on poll; another submission is refused until
      * an outstanding cancelled native lookup has drained.
      */
-    [[nodiscard]] static auto createResolved(
-        HttpsEndpoint endpoint) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> createResolved(
+        HttpsEndpoint endpoint);
 
     ~HttpsTransport() override;
     HttpsTransport(const HttpsTransport&) = delete;
@@ -74,7 +74,7 @@ public:
         std::string_view hostname, std::uint16_t port, std::string_view target) const noexcept;
 
     /** @brief Accept at most one operation, with no blocking network I/O. */
-    [[nodiscard]] auto submit(Request request, Completion completion) -> std::expected<void, Error> override;
+    [[nodiscard]] std::expected<void, Error> submit(Request request, Completion completion) override;
 
     /** @brief Progress pending I/O and invoke a terminal callback when ready. */
     void poll() noexcept;
@@ -87,8 +87,8 @@ public:
 
 private:
     struct Impl;
-    [[nodiscard]] static auto createImpl(
-        HttpsEndpoint endpoint, bool resolve) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> createImpl(
+        HttpsEndpoint endpoint, bool resolve);
     explicit HttpsTransport(std::unique_ptr<Impl> impl) noexcept;
 
     std::unique_ptr<Impl> m_impl;
@@ -115,20 +115,20 @@ struct HttpsOrigin final {
 class HttpsHttpTransport final : public http::Transport {
 public:
     /** @brief Numeric routing address required; validate TLS identity. */
-    [[nodiscard]] static auto create(
-        HttpsOrigin origin) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> create(
+        HttpsOrigin origin);
 
     /** @brief Explicitly opt into asynchronous system DNS; address must be empty. */
-    [[nodiscard]] static auto createResolved(
-        HttpsOrigin origin) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> createResolved(
+        HttpsOrigin origin);
 
     ~HttpsHttpTransport() override;
     HttpsHttpTransport(const HttpsHttpTransport&) = delete;
     HttpsHttpTransport& operator=(const HttpsHttpTransport&) = delete;
 
     /** @brief Accept at most one operation, with no blocking network I/O. */
-    [[nodiscard]] auto submit(
-        http::Request request, http::Completion completion) -> std::expected<void, Error> override;
+    [[nodiscard]] std::expected<void, Error> submit(
+        http::Request request, http::Completion completion) override;
 
     /** @brief Match the immutable configured TLS DNS identity and destination port.
      * @note ASCII case-insensitive DNS comparison; not evidence of a completed handshake.
@@ -147,8 +147,8 @@ public:
 
 private:
     struct Impl;
-    [[nodiscard]] static auto createImpl(
-        HttpsOrigin origin, bool resolve) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> createImpl(
+        HttpsOrigin origin, bool resolve);
     explicit HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept;
 
     std::unique_ptr<Impl> m_impl;

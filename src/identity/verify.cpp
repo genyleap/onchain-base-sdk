@@ -275,8 +275,8 @@ struct CheckedRegistry final {
     base::finality::Status finality;
 };
 
-auto checkedRegistry(std::uint16_t status, std::string_view body, const RegistryPolicy& policy,
-    const base::finality::Heads& heads) -> std::expected<CheckedRegistry, RegistryFailure>
+std::expected<CheckedRegistry, RegistryFailure> checkedRegistry(std::uint16_t status, std::string_view body,
+    const RegistryPolicy& policy, const base::finality::Heads& heads)
 {
     namespace abi = encoding::abi;
     namespace contract = evm::contract;
@@ -348,9 +348,9 @@ std::expected<RegistryRead, RegistryFailure> prepareRegistryRead(std::uint16_t s
     return std::move(checked->read);
 }
 
-auto confirmRegistryRead(std::uint16_t status, std::string_view body, const RegistryPolicy& policy,
-    const base::finality::Heads& heads,
-    const RegistryReply& reply) -> std::expected<RegistryObservation, RegistryFailure>
+std::expected<RegistryObservation, RegistryFailure> confirmRegistryRead(std::uint16_t status,
+    std::string_view body, const RegistryPolicy& policy, const base::finality::Heads& heads,
+    const RegistryReply& reply)
 {
     namespace abi = encoding::abi;
     const auto checked = checkedRegistry(status, body, policy, heads);
@@ -506,9 +506,9 @@ VerifiedRequest::VerifiedRequest(siwe::Message message, crypto::Signature signat
 {
 }
 
-auto VerifiedRequest::verify(std::string_view input, const RequestPolicy& policy,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedRequest, SignatureFailure>
+std::expected<VerifiedRequest, SignatureFailure> VerifiedRequest::verify(std::string_view input,
+    const RequestPolicy& policy, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery)
 {
     auto message = validateRequest(input, policy);
     if (!message) {
@@ -626,11 +626,11 @@ std::expected<siwe::Message, RequestFailure> validateOnchainRequest(
     return std::move(*message);
 }
 
-auto prepareOnchainRequest(std::string_view input, const OnchainRequestPolicy& policy,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery, const siwe::account::Observation& observation,
-    const base::finality::Heads& heads, std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store) -> std::expected<PreparedOnchainRequest, OnchainPreparationFailure>
+std::expected<PreparedOnchainRequest, OnchainPreparationFailure> prepareOnchainRequest(std::string_view input,
+    const OnchainRequestPolicy& policy, const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery,
+    const siwe::account::Observation& observation, const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
 {
     const auto message = validateOnchainRequest(input, policy);
     if (!message) {
@@ -725,9 +725,8 @@ PreparedRequest::PreparedRequest(std::string body, core::Address wallet, std::st
 {
 }
 
-auto PreparedRequest::prepare(const VerifiedRequest& verified, const RequestPolicy& current,
-    const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store) -> std::expected<PreparedRequest, ConsumptionFailure>
+std::expected<PreparedRequest, ConsumptionFailure> PreparedRequest::prepare(const VerifiedRequest& verified,
+    const RequestPolicy& current, const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
 {
     const auto message = verified.message();
     auto body = std::string{R"({"signature":)"};
@@ -742,10 +741,10 @@ auto PreparedRequest::prepare(const VerifiedRequest& verified, const RequestPoli
     return prepared;
 }
 
-auto prepareCheckedRequest(const VerifiedRequest& verified, const RequestPolicy& current,
+std::expected<CheckedPreparedRequest, CheckedPreparationFailure> prepareCheckedRequest(
+    const VerifiedRequest& verified, const RequestPolicy& current,
     const siwe::account::Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store) -> std::expected<CheckedPreparedRequest, CheckedPreparationFailure>
+    std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
 {
     const auto original = verified.message();
     const auto checked = validateRequest(original.text, current);
