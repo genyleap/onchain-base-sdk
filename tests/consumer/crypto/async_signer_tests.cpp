@@ -100,7 +100,7 @@ int run(std::string_view test)
     const signing::AttemptId other{{2}};
     signing::AsyncSession session{*approved, test == "null-id" ? signing::AttemptId{} : id};
     // clang-format off: preserve byte-table rows.
-    const std::vector<std::uint8_t> compact{
+    const std::vector<std::uint8_t> compact {
         0x79, 0xBE, 0x66, 0x7E, 0xF9, 0xDC, 0xBB, 0xAC,
         0x55, 0xA0, 0x62, 0x95, 0xCE, 0x87, 0x0B, 0x07,
         0x02, 0x9B, 0xFC, 0xDB, 0x2D, 0xCE, 0x28, 0xD9,

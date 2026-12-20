@@ -26,7 +26,7 @@ int golden()
     const tx::Fields fields{
         .chainId = *chain, .maxPriorityFeePerGas = *one, .maxFeePerGas = *two, .gasLimit = 21000};
     // clang-format off: preserve byte-table rows.
-    const tx::Preimage expected{
+    const tx::Preimage expected {
         0x02, 0xCE, 0x83, 0x01, 0x4A, 0x34, 0x80, 0x01,
         0x02, 0x82, 0x52, 0x08, 0x80, 0x80, 0x80, 0xC0,
     };

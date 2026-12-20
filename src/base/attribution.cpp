@@ -22,7 +22,7 @@ namespace onchain::base::attribution {
 namespace {
 
 // clang-format off: preserve byte-table rows.
-constexpr std::array<std::uint8_t, 16> marker{
+constexpr std::array<std::uint8_t, 16> marker {
     0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21,
     0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21,
 };

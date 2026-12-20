@@ -39,13 +39,13 @@ public:
     {
         ++m_calls;
         // clang-format off: preserve byte-table rows.
-        constexpr std::array<unsigned char, 11> expected{
+        constexpr std::array<unsigned char, 11> expected {
             0x02, 0xC9, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
             0x80, 0x80, 0xC0,
         };
         // clang-format on
         // clang-format off: preserve byte-table rows.
-        constexpr std::array<unsigned char, 13> withData{
+        constexpr std::array<unsigned char, 13> withData {
             0x02, 0xCB, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
             0x80, 0x82, 0xAB, 0xCD, 0xC0,
         };
@@ -416,7 +416,7 @@ int main()
     static_assert(!std::is_same_v<signing::TransactionHash, signing::SigningDigest>);
 
     // clang-format off: preserve byte-table rows.
-    const signing::SignedWire expectedWire{
+    const signing::SignedWire expectedWire {
         0x02, 0xCE, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
         0x80, 0x82, 0xAB, 0xCD, 0xC0, 0x80, 0x01, 0x01,
     };
@@ -431,13 +431,13 @@ int main()
                 return std::unexpected{crypto::Error::ProviderFailure};
             }
             // clang-format off: preserve byte-table rows.
-            constexpr std::array<unsigned char, 13> unsignedBytes{
+            constexpr std::array<unsigned char, 13> unsignedBytes {
                 0x02, 0xCB, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
                 0x80, 0x82, 0xAB, 0xCD, 0xC0,
             };
             // clang-format on
             // clang-format off: preserve byte-table rows.
-            constexpr std::array<unsigned char, 16> signedBytes{
+            constexpr std::array<unsigned char, 16> signedBytes {
                 0x02, 0xCE, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80,
                 0x80, 0x82, 0xAB, 0xCD, 0xC0, 0x80, 0x01, 0x01,
             };
@@ -524,7 +524,7 @@ int main()
     }
     const auto oddEnvelope = SignedTransaction::assemble(*odd, verificationHash);
     // clang-format off: preserve byte-table rows.
-    const signing::SignedWire oddWire{
+    const signing::SignedWire oddWire {
         0x02, 0xD4, 0x01, 0x88, 0xFF, 0xFF, 0xFF, 0xFF,
         0xFF, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x01, 0x80,
         0x80, 0x80, 0xC0, 0x01, 0x01, 0x01,
