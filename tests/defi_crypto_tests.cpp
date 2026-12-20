@@ -43,8 +43,7 @@ constexpr std::array vectors{
     Vector{"0x133ac3ff18c9d4b51dad665712ba9dddc593fd65cf405dcf2c348919b210d85d",
         "0x7306d581ed596f9e8cb237131ebe5719f27ee2a5b23a199339ab5418072d514c", 1, {0x13, 0x7c, 0x29, 0xfe}},
     Vector{"0x8d5bc3374c301a4cd1f5c47430d98aeef74d0702bca9478127bbf851cd8380d4",
-        "0x071a29b6460cd5f927962709ff6095f73f3a26f73b2ed01ec1dc1b201445572b", 0, {0xfe, 0x8e, 0xc1, 0xa7}}
-};
+        "0x071a29b6460cd5f927962709ff6095f73f3a26f73b2ed01ec1dc1b201445572b", 0, {0xfe, 0x8e, 0xc1, 0xa7}}};
 
 auto hash(std::string_view hex) -> core::Hash256
 {
@@ -74,21 +73,20 @@ auto signature(const Vector& fixture, bool alternate = false) -> crypto::Signatu
     return crypto::Signature::fromCompact(compact, parity).value();
 }
 
-auto callMatches(const contract::Call& call, const contract::Target& target,
-    const Vector& fixture) -> bool
+bool callMatches(const contract::Call& call, const contract::Target& target, const Vector& fixture)
 {
     return call.target.chainId == target.chainId && call.target.address == target.address &&
-        call.calldata.size() >= fixture.selector.size() &&
-        std::ranges::equal(std::span{call.calldata}.first(fixture.selector.size()), fixture.selector);
+           call.calldata.size() >= fixture.selector.size() &&
+           std::ranges::equal(std::span{call.calldata}.first(fixture.selector.size()), fixture.selector);
 }
 
-auto callMatches(const v4::SignatureTransferCall& call, const contract::Target& target,
-    const Vector& fixture, const core::Address& owner) -> bool
+bool callMatches(const v4::SignatureTransferCall& call, const contract::Target& target, const Vector& fixture,
+    const core::Address& owner)
 {
     return call.requiredSender == owner && callMatches(call.call, target, fixture);
 }
 
-auto run() -> int
+int run()
 {
     const crypto::EthashKeccak keccak{};
     const crypto::Secp256k1Recovery recovery{};
@@ -98,40 +96,34 @@ auto run() -> int
     const contract::Target direct{target.chainId, owner};
     const auto domain = hash("0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366");
     const auto block = hash("0x1111111111111111111111111111111111111111111111111111111111111111");
-    const std::array permits{
-        v4::PermitTerms{target, spender, owner, address(1), number("100"), 1200, 7, 1100},
+    const std::array permits{v4::PermitTerms{target, spender, owner, address(1), number("100"), 1200, 7, 1100},
         v4::PermitTerms{target, spender, owner, address(2), number("200"), 1300, 9, 1100}};
-    const std::array allowances{
-        v4::PermitObservation{target, owner, address(1), address(8), block, 99, 1000,
-            domain, {number("5"), 1020, 7}},
-        v4::PermitObservation{target, owner, address(2), address(8), block, 99, 1000,
-            domain, {number("6"), 1030, 9}}};
+    const std::array allowances{v4::PermitObservation{target, owner, address(1), address(8), block, 99, 1000,
+                                    domain, {number("5"), 1020, 7}},
+        v4::PermitObservation{
+            target, owner, address(2), address(8), block, 99, 1000, domain, {number("6"), 1030, 9}}};
     const auto nonce = number("511");
     const std::array transfers{
-        v4::SignatureTransferTerms{target, direct, owner, address(1), address(6),
-            number("100"), nonce, 1100},
-        v4::SignatureTransferTerms{target, direct, owner, address(2), address(7),
-            number("200"), nonce, 1100}};
-    const v4::SignatureTransferObservation observed{target, owner, nonce, block, 99, 1000,
-        domain, number("1")};
+        v4::SignatureTransferTerms{target, direct, owner, address(1), address(6), number("100"), nonce, 1100},
+        v4::SignatureTransferTerms{target, direct, owner, address(2), address(7), number("200"), nonce, 1100}};
+    const v4::SignatureTransferObservation observed{
+        target, owner, nonce, block, 99, 1000, domain, number("1")};
     const auto verify = [&](const auto& review, const auto& observation, const Vector& fixture) {
         if (!review || review->hashes().domainSeparator != domain ||
             review->hashes().digest != hash(fixture.digest)) {
             return false;
         }
         const auto signedValue = signature(fixture);
-        const auto recovered = crypto::recoverAddress(recovery, keccak, review->hashes().digest,
-            signedValue);
+        const auto recovered = crypto::recoverAddress(recovery, keccak, review->hashes().digest, signedValue);
         if (!recovered || *recovered != owner) {
             return false;
         }
-        const auto prepared = review->prepare(observation, 1001, v4::PermitDecision::Approve,
-            signedValue, keccak, recovery);
-        const auto wrong = review->prepare(observation, 1001, v4::PermitDecision::Approve,
-            signature(fixture, true), keccak, recovery);
+        const auto prepared =
+            review->prepare(observation, 1001, v4::PermitDecision::Approve, signedValue, keccak, recovery);
+        const auto wrong = review->prepare(
+            observation, 1001, v4::PermitDecision::Approve, signature(fixture, true), keccak, recovery);
         if (!prepared || wrong ||
-            review->prepare(observation, 1001, v4::PermitDecision::Reject,
-                signedValue, keccak, recovery)) {
+            review->prepare(observation, 1001, v4::PermitDecision::Reject, signedValue, keccak, recovery)) {
             return false;
         }
         if constexpr (requires { prepared->requiredSender; }) {
@@ -160,7 +152,8 @@ auto run() -> int
     if (!verify(witness, observed, vectors[4])) {
         return 5;
     }
-    const auto batchWitness = v4::SignatureTransferBatchReview::captureWitness(transfers, observed, 1000, keccak);
+    const auto batchWitness =
+        v4::SignatureTransferBatchReview::captureWitness(transfers, observed, 1000, keccak);
     if (!verify(batchWitness, observed, vectors[5])) {
         return 6;
     }
@@ -168,21 +161,22 @@ auto run() -> int
     changed.recipient = address(5);
     const auto changedWitness = v4::SignatureTransferReview::captureWitness(changed, observed, 1000, keccak);
     if (!changedWitness || changedWitness->hashes().digest == witness->hashes().digest ||
-        changedWitness->prepare(observed, 1001, v4::PermitDecision::Approve,
-            signature(vectors[4]), keccak, recovery)) {
+        changedWitness->prepare(
+            observed, 1001, v4::PermitDecision::Approve, signature(vectors[4]), keccak, recovery)) {
         return 7;
     }
     const std::array reversed{transfers[1], transfers[0]};
-    const auto changedBatch = v4::SignatureTransferBatchReview::captureWitness(reversed, observed, 1000, keccak);
+    const auto changedBatch =
+        v4::SignatureTransferBatchReview::captureWitness(reversed, observed, 1000, keccak);
     if (!changedBatch || changedBatch->hashes().digest == batchWitness->hashes().digest ||
-        changedBatch->prepare(observed, 1001, v4::PermitDecision::Approve,
-            signature(vectors[5]), keccak, recovery)) {
+        changedBatch->prepare(
+            observed, 1001, v4::PermitDecision::Approve, signature(vectors[5]), keccak, recovery)) {
         return 8;
     }
     auto consumed = observed;
     consumed.bitmap = v4::splitTransferNonce(nonce).mask;
-    if (batchWitness->prepare(consumed, 1001, v4::PermitDecision::Approve,
-            signature(vectors[5]), keccak, recovery)) {
+    if (batchWitness->prepare(
+            consumed, 1001, v4::PermitDecision::Approve, signature(vectors[5]), keccak, recovery)) {
         return 9;
     }
     return 0;
@@ -190,7 +184,7 @@ auto run() -> int
 
 }
 
-auto main() -> int
+int main()
 {
     return run();
 }

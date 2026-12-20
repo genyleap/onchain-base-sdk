@@ -49,8 +49,7 @@ public:
     {
     }
 
-    auto digest(std::span<const std::byte>) const
-        -> std::expected<core::Hash256, crypto::Error> override
+    auto digest(std::span<const std::byte>) const -> std::expected<core::Hash256, crypto::Error> override
     {
         switch (m_calls++) {
         case 0:
@@ -98,8 +97,7 @@ public:
     {
     }
 
-    auto compareAndConsume(const verify::TokenClaim& claim) noexcept
-        -> verify::TokenOutcome override
+    auto compareAndConsume(const verify::TokenClaim& claim) noexcept -> verify::TokenOutcome override
     {
         using verify::TokenOutcome;
         bool commitAttempted{};
@@ -169,14 +167,12 @@ int run(const char* path, std::string_view mode, std::string_view profile)
         crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
     const FixtureHash keccak{identity.account};
     const Recovery recovery{};
-    const auto verified =
-        verify::VerifiedRequest::verify(message, current, signature, keccak, recovery);
+    const auto verified = verify::VerifiedRequest::verify(message, current, signature, keccak, recovery);
     if (!verified) {
         return 92;
     }
     Challenge challengeStore;
-    const auto prepared =
-        verify::PreparedRequest::prepare(*verified, current, expectedScope, challengeStore);
+    const auto prepared = verify::PreparedRequest::prepare(*verified, current, expectedScope, challengeStore);
     if (!prepared) {
         return 93;
     }

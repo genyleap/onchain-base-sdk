@@ -21,12 +21,12 @@ namespace earn = onchain::base::earn;
 constexpr std::string_view row{
     R"({"vaultId":"11111111-2222-4333-8444-555555555555","network":"base","name":"Fixture Vault","provider":"morpho","withdrawalMode":"synchronous","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"vaultAddress":"0x0000000000000000000000000000000000000022","metrics":{"ignored":true}})"};
 
-auto body(std::string_view value) -> std::string
+std::string body(std::string_view value)
 {
     return R"({"vaults":[)" + std::string{value} + R"(],"nextPageToken":""})";
 }
 
-auto change(std::string_view from, std::string_view to) -> std::string
+std::string change(std::string_view from, std::string_view to)
 {
     std::string result{row};
     result.replace(result.find(from), from.size(), to);
@@ -39,7 +39,7 @@ bool fails(std::string_view value, earn::Error error)
     return !result && result.error() == earn::Failure{error};
 }
 
-auto detail(std::string_view value) -> std::string
+std::string detail(std::string_view value)
 {
     return R"({"vault":)" + std::string{value} + "}";
 }
@@ -48,17 +48,11 @@ auto policy() -> earn::VaultPolicy
 {
     const auto catalog = earn::decodeCatalog(200, body(row)).value();
     const auto& vault = catalog.vaults.front();
-    return {
-        "11111111-2222-4333-8444-555555555555",
-        vault.provider,
-        vault.address,
-        vault.asset.address,
-        vault.share.address,
-        vault.asset.decimals,
-        vault.share.decimals};
+    return {"11111111-2222-4333-8444-555555555555", vault.provider, vault.address, vault.asset.address,
+        vault.share.address, vault.asset.decimals, vault.share.decimals};
 }
 
-auto append(std::string_view base, std::string_view fields) -> std::string
+std::string append(std::string_view base, std::string_view fields)
 {
     auto result = std::string{base};
     result.pop_back();
@@ -73,17 +67,16 @@ int details()
     const auto expected = policy();
     const auto absent = earn::decodeVault(
         200, detail(change(R"("metrics":{"ignored":true})", R"("ignored":true)")), expected);
-    if (!absent || absent->metrics || absent->sharePrice || absent->totalAssets ||
-        absent->totalSupply) {
+    if (!absent || absent->metrics || absent->sharePrice || absent->totalAssets || absent->totalSupply) {
         return 11;
     }
-    auto input = detail(append(
-        row, R"("sharePrice":"1000060","totalAssets":"0","totalSupply":"1000000000000000000")"));
+    auto input = detail(
+        append(row, R"("sharePrice":"1000060","totalAssets":"0","totalSupply":"1000000000000000000")"));
     const auto decoded = earn::decodeVault(200, input, expected);
     input.clear();
     if (!decoded || !decoded->sharePrice || decoded->sharePrice->toDecimal() != "1000060" ||
-        !decoded->totalAssets || decoded->totalAssets->toDecimal() != "0" ||
-        !decoded->totalSupply || decoded->totalSupply->toDecimal() != "1000000000000000000" ||
+        !decoded->totalAssets || decoded->totalAssets->toDecimal() != "0" || !decoded->totalSupply ||
+        decoded->totalSupply->toDecimal() != "1000000000000000000" ||
         decoded->vault.name != "Fixture Vault") {
         return 12;
     }
@@ -136,28 +129,19 @@ int queueRead()
     if (!plan) {
         return 101;
     }
-    constexpr std::array<std::array<std::uint8_t, 4>, 7> selectors{
-        {{0x38, 0xd5, 0x2e, 0x0f},
-         {0xf5, 0xae, 0x49, 0x7a},
-         {0x31, 0x3c, 0xe5, 0x67},
-         {0x31, 0x3c, 0xe5, 0x67},
-         {0x60, 0xda, 0x3e, 0x83},
-         {0xe9, 0xf2, 0x83, 0x8e},
-         {0x24, 0xe8, 0x6d, 0x67}}};
-    constexpr std::array methods{
-        earn::QueueReadMethod::Asset,
-        earn::QueueReadMethod::Share,
-        earn::QueueReadMethod::AssetDecimals,
-        earn::QueueReadMethod::ShareDecimals,
-        earn::QueueReadMethod::DepositsPaused,
-        earn::QueueReadMethod::WithdrawalsPaused,
+    constexpr std::array<std::array<std::uint8_t, 4>, 7> selectors{{{0x38, 0xd5, 0x2e, 0x0f},
+        {0xf5, 0xae, 0x49, 0x7a}, {0x31, 0x3c, 0xe5, 0x67}, {0x31, 0x3c, 0xe5, 0x67},
+        {0x60, 0xda, 0x3e, 0x83}, {0xe9, 0xf2, 0x83, 0x8e}, {0x24, 0xe8, 0x6d, 0x67}}};
+    constexpr std::array methods{earn::QueueReadMethod::Asset, earn::QueueReadMethod::Share,
+        earn::QueueReadMethod::AssetDecimals, earn::QueueReadMethod::ShareDecimals,
+        earn::QueueReadMethod::DepositsPaused, earn::QueueReadMethod::WithdrawalsPaused,
         earn::QueueReadMethod::LagDuration};
     for (std::size_t i{}; i < plan->size(); ++i) {
         const auto& item = (*plan)[i];
         if (item.method != methods[i] || item.block != block || item.call.target.chainId != chain ||
-            item.call.target.address != (i == 2   ? selected.asset
-                                         : i == 3 ? selected.share
-                                                  : selected.vault) ||
+            item.call.target.address != (i == 2      ? selected.asset
+                                            : i == 3 ? selected.share
+                                                     : selected.vault) ||
             !std::ranges::equal(item.call.calldata, selectors[i])) {
             return 102;
         }
@@ -168,22 +152,12 @@ int queueRead()
     const auto encode = [](const abi::Value& value) {
         return abi::encode(std::span{&value, 1}).value();
     };
-    const std::array data{
-        encode(selected.asset),
-        encode(selected.share),
-        encode(number("6")),
-        encode(number("18")),
-        encode(false),
-        encode(true),
-        encode(number("259200"))};
-    const std::array replies{
-        earn::QueueReadReply{(*plan)[0], data[0]},
-        earn::QueueReadReply{(*plan)[1], data[1]},
-        earn::QueueReadReply{(*plan)[2], data[2]},
-        earn::QueueReadReply{(*plan)[3], data[3]},
-        earn::QueueReadReply{(*plan)[4], data[4]},
-        earn::QueueReadReply{(*plan)[5], data[5]},
-        earn::QueueReadReply{(*plan)[6], data[6]}};
+    const std::array data{encode(selected.asset), encode(selected.share), encode(number("6")),
+        encode(number("18")), encode(false), encode(true), encode(number("259200"))};
+    const std::array replies{earn::QueueReadReply{(*plan)[0], data[0]},
+        earn::QueueReadReply{(*plan)[1], data[1]}, earn::QueueReadReply{(*plan)[2], data[2]},
+        earn::QueueReadReply{(*plan)[3], data[3]}, earn::QueueReadReply{(*plan)[4], data[4]},
+        earn::QueueReadReply{(*plan)[5], data[5]}, earn::QueueReadReply{(*plan)[6], data[6]}};
     const auto observed = earn::confirmQueueRead(selected, block, replies);
     if (!observed || observed->block != block || observed->vault != selected.vault ||
         observed->asset != selected.asset || observed->share != selected.share ||
@@ -200,19 +174,12 @@ int queueRead()
         return 104;
     }
     queued.replace(location, oldVault.size(), newVault);
-    const auto equal = earn::compareQueueRead(
-        200,
+    const auto equal = earn::compareQueueRead(200,
         detail(append(
-            queued,
-            R"("depositsPaused":false,"withdrawalsPaused":true,"redemptionLagSeconds":"259200")")),
-        selected,
-        block,
-        replies);
-    const auto mixed = earn::compareQueueRead(
-        200,
-        detail(append(queued, R"("depositsPaused":true,"redemptionLagSeconds":"0")")),
-        selected,
-        block,
+            queued, R"("depositsPaused":false,"withdrawalsPaused":true,"redemptionLagSeconds":"259200")")),
+        selected, block, replies);
+    const auto mixed = earn::compareQueueRead(200,
+        detail(append(queued, R"("depositsPaused":true,"redemptionLagSeconds":"0")")), selected, block,
         replies);
     if (!equal || equal->depositsPaused != C::Equal || equal->withdrawalsPaused != C::Equal ||
         equal->lagSeconds != C::Equal || !mixed || mixed->depositsPaused != C::Different ||
@@ -226,23 +193,17 @@ int queueRead()
     wrong.share = selected.vault;
     if (!rejects(earn::prepareQueueRead(wrong, block), E::InvalidPolicy) ||
         !rejects(earn::prepareQueueRead(policy(), block), E::InvalidPolicy) ||
+        !rejects(earn::prepareQueueRead(selected, {number("84532"), 42, block.hash}), E::InvalidBlock) ||
         !rejects(
-            earn::prepareQueueRead(selected, {number("84532"), 42, block.hash}), E::InvalidBlock) ||
-        !rejects(
-            earn::confirmQueueRead(selected, block, std::span{replies}.first(6)),
-            E::ObservationMismatch)) {
+            earn::confirmQueueRead(selected, block, std::span{replies}.first(6)), E::ObservationMismatch)) {
         return 106;
     }
     auto changed = (*plan)[6];
     changed.block.number += 1;
     const auto replace = [&](std::size_t index, const earn::QueueReadReply& replacement) {
-        return std::array{
-            index == 0 ? replacement : replies[0],
-            index == 1 ? replacement : replies[1],
-            index == 2 ? replacement : replies[2],
-            index == 3 ? replacement : replies[3],
-            index == 4 ? replacement : replies[4],
-            index == 5 ? replacement : replies[5],
+        return std::array{index == 0 ? replacement : replies[0], index == 1 ? replacement : replies[1],
+            index == 2 ? replacement : replies[2], index == 3 ? replacement : replies[3],
+            index == 4 ? replacement : replies[4], index == 5 ? replacement : replies[5],
             index == 6 ? replacement : replies[6]};
     };
     const auto changedBlock = replace(6, {changed, data[6]});
@@ -275,12 +236,8 @@ int vaultRead()
         return 60;
     }
     constexpr std::array<std::array<std::uint8_t, 4>, 6> selectors{
-        {{0x38, 0xd5, 0x2e, 0x0f},
-         {0x31, 0x3c, 0xe5, 0x67},
-         {0x31, 0x3c, 0xe5, 0x67},
-         {0x01, 0xe1, 0xd1, 0x14},
-         {0x18, 0x16, 0x0d, 0xdd},
-         {0x07, 0xa2, 0xd1, 0x3a}}};
+        {{0x38, 0xd5, 0x2e, 0x0f}, {0x31, 0x3c, 0xe5, 0x67}, {0x31, 0x3c, 0xe5, 0x67},
+            {0x01, 0xe1, 0xd1, 0x14}, {0x18, 0x16, 0x0d, 0xdd}, {0x07, 0xa2, 0xd1, 0x3a}}};
     for (std::size_t i{}; i < plan->size(); ++i) {
         const auto& read = (*plan)[i];
         if (read.block != block || read.call.target.chainId != chain ||
@@ -297,42 +254,26 @@ int vaultRead()
         return abi::encode(std::span{&value, 1}).value();
     };
     if (!std::ranges::equal(
-            std::span{(*plan)[5].call.calldata}.subspan(4),
-            number("1000000000000000000").bytes())) {
+            std::span{(*plan)[5].call.calldata}.subspan(4), number("1000000000000000000").bytes())) {
         return 62;
     }
-    std::array data{
-        encode(expected.asset),
-        encode(number("6")),
-        encode(number("18")),
-        encode(number("1000061")),
-        encode(number("1000000000000000000")),
-        encode(number("1000060"))};
-    std::array replies{
-        earn::VaultReadReply{(*plan)[0], data[0]},
-        earn::VaultReadReply{(*plan)[1], data[1]},
-        earn::VaultReadReply{(*plan)[2], data[2]},
-        earn::VaultReadReply{(*plan)[3], data[3]},
-        earn::VaultReadReply{(*plan)[4], data[4]},
-        earn::VaultReadReply{(*plan)[5], data[5]}};
+    std::array data{encode(expected.asset), encode(number("6")), encode(number("18")),
+        encode(number("1000061")), encode(number("1000000000000000000")), encode(number("1000060"))};
+    std::array replies{earn::VaultReadReply{(*plan)[0], data[0]}, earn::VaultReadReply{(*plan)[1], data[1]},
+        earn::VaultReadReply{(*plan)[2], data[2]}, earn::VaultReadReply{(*plan)[3], data[3]},
+        earn::VaultReadReply{(*plan)[4], data[4]}, earn::VaultReadReply{(*plan)[5], data[5]}};
     const auto result = earn::confirmVaultRead(expected, block, replies);
     if (!result || result->block != block || result->asset != expected.asset ||
-        result->vault != expected.vault || result->assetDecimals != 6 ||
-        result->shareDecimals != 18 || result->totalAssets != number("1000061") ||
-        result->totalSupply != number("1000000000000000000") ||
+        result->vault != expected.vault || result->assetDecimals != 6 || result->shareDecimals != 18 ||
+        result->totalAssets != number("1000061") || result->totalSupply != number("1000000000000000000") ||
         result->assetsPerWholeShare != number("1000060")) {
         return 63;
     }
-    const auto full = detail(append(
-        row,
-        R"("sharePrice":"1000060","totalAssets":"1000061","totalSupply":"1000000000000000000")"));
+    const auto full = detail(
+        append(row, R"("sharePrice":"1000060","totalAssets":"1000061","totalSupply":"1000000000000000000")"));
     const auto equal = earn::compareVaultRead(200, full, expected, block, replies);
     const auto mixed = earn::compareVaultRead(
-        200,
-        detail(append(row, R"("sharePrice":"1000061","totalSupply":"0")")),
-        expected,
-        block,
-        replies);
+        200, detail(append(row, R"("sharePrice":"1000061","totalSupply":"0")")), expected, block, replies);
     using C = earn::ValueComparison;
     if (!equal || equal->totalAssets != C::Equal || equal->totalSupply != C::Equal ||
         equal->sharePrice != C::Equal || !mixed || mixed->totalAssets != C::Unavailable ||
@@ -352,53 +293,41 @@ int vaultRead()
     wrong = expected;
     wrong.provider = earn::Provider::Upshift;
     if (!rejects(earn::prepareVaultRead(wrong, block), E::InvalidPolicy) ||
-        !rejects(
-            earn::prepareVaultRead(expected, {chain, 42, core::Hash256{core::Hash256::Bytes{}}}),
+        !rejects(earn::prepareVaultRead(expected, {chain, 42, core::Hash256{core::Hash256::Bytes{}}}),
             E::InvalidBlock) ||
+        !rejects(earn::prepareVaultRead(expected, {number("84532"), 42, block.hash}), E::InvalidBlock) ||
         !rejects(
-            earn::prepareVaultRead(expected, {number("84532"), 42, block.hash}), E::InvalidBlock) ||
-        !rejects(
-            earn::confirmVaultRead(expected, block, std::span{replies}.first(5)),
-            E::ObservationMismatch)) {
+            earn::confirmVaultRead(expected, block, std::span{replies}.first(5)), E::ObservationMismatch)) {
         return 66;
     }
     const auto replace = [&](std::size_t index, const earn::VaultReadReply& reply) {
-        return std::array{
-            index == 0 ? reply : replies[0],
-            index == 1 ? reply : replies[1],
-            index == 2 ? reply : replies[2],
-            index == 3 ? reply : replies[3],
-            index == 4 ? reply : replies[4],
+        return std::array{index == 0 ? reply : replies[0], index == 1 ? reply : replies[1],
+            index == 2 ? reply : replies[2], index == 3 ? reply : replies[3], index == 4 ? reply : replies[4],
             index == 5 ? reply : replies[5]};
     };
     auto altered = *plan;
     altered[5].call.calldata.back() ^= 1;
-    if (!rejects(
-            earn::confirmVaultRead(expected, block, replace(5, {altered[5], data[5]})),
+    if (!rejects(earn::confirmVaultRead(expected, block, replace(5, {altered[5], data[5]})),
             E::ObservationMismatch)) {
         return 67;
     }
     altered = *plan;
     altered[3].block.number += 1;
-    if (!rejects(
-            earn::confirmVaultRead(expected, block, replace(3, {altered[3], data[3]})),
+    if (!rejects(earn::confirmVaultRead(expected, block, replace(3, {altered[3], data[3]})),
             E::ObservationMismatch)) {
         return 68;
     }
     const auto wrongAsset = encode(expected.vault);
     const auto wrongDecimals = encode(number("7"));
-    if (!rejects(
-            earn::confirmVaultRead(expected, block, replace(0, {(*plan)[0], wrongAsset})),
+    if (!rejects(earn::confirmVaultRead(expected, block, replace(0, {(*plan)[0], wrongAsset})),
             E::AssetMismatch)) {
         return 69;
     }
-    if (!rejects(
-            earn::confirmVaultRead(expected, block, replace(1, {(*plan)[1], wrongDecimals})),
+    if (!rejects(earn::confirmVaultRead(expected, block, replace(1, {(*plan)[1], wrongDecimals})),
             E::DecimalsMismatch)) {
         return 70;
     }
-    return earn::confirmVaultRead(
-               expected, block, replace(4, {(*plan)[4], std::span{data[4]}.first(31)}))
+    return earn::confirmVaultRead(expected, block, replace(4, {(*plan)[4], std::span{data[4]}.first(31)}))
                ? 71
                : 0;
 }
@@ -408,20 +337,17 @@ int metricsAge()
     using State = earn::MetricAgeState;
     using Error = earn::MetricAgeError;
     constexpr earn::MetricAgePolicy clock{1709251200, 1, 0};
-    const auto matches =
-        [](const earn::MetricAge& age, State state, std::optional<std::uint64_t> seconds = {}) {
-            return age.state == state && age.ageSeconds == seconds;
-        };
+    const auto matches = [](const earn::MetricAge& age, State state,
+                             std::optional<std::uint64_t> seconds = {}) {
+        return age.state == state && age.ageSeconds == seconds;
+    };
     const auto absent = earn::assessMetricsAge({}, clock);
     if (!absent || !matches(absent->apy, State::Unavailable) ||
-        !matches(absent->tvlUsd, State::Unavailable) ||
-        !matches(absent->tvlUnderlying, State::Unavailable)) {
+        !matches(absent->tvlUsd, State::Unavailable) || !matches(absent->tvlUnderlying, State::Unavailable)) {
         return 110;
     }
-    const auto decoded = earn::decodeVault(
-        200,
-        detail(change(
-            R"("metrics":{"ignored":true})",
+    const auto decoded = earn::decodeVault(200,
+        detail(change(R"("metrics":{"ignored":true})",
             R"("metrics":{"apy":{"oneHour":{"totalBps":0,"baseBps":0,"rewardBps":0},"updatedAt":"2024-02-29T23:59:59Z"},"tvlUsd":"0","tvlUpdatedAt":"2024-02-29T23:59:59Z"})")),
         policy());
     if (!decoded) {
@@ -429,8 +355,7 @@ int metricsAge()
     }
     const auto actual = earn::assessMetricsAge(decoded->metrics, clock);
     if (!actual || !matches(actual->apy, State::WithinAgeLimit, 1) ||
-        !matches(actual->tvlUsd, State::Stale, 1) ||
-        !matches(actual->tvlUnderlying, State::Unavailable)) {
+        !matches(actual->tvlUsd, State::Stale, 1) || !matches(actual->tvlUnderlying, State::Unavailable)) {
         return 112;
     }
     auto metrics = decoded->metrics;
@@ -482,11 +407,10 @@ int metrics()
 {
     const auto expected = policy();
     const auto make = [](std::string_view value) {
-        return detail(change(
-            R"("metrics":{"ignored":true})", std::string{R"("metrics":)"} + std::string{value}));
+        return detail(
+            change(R"("metrics":{"ignored":true})", std::string{R"("metrics":)"} + std::string{value}));
     };
-    const auto valid = earn::decodeVault(
-        200,
+    const auto valid = earn::decodeVault(200,
         make(
             R"({"apy":{"oneHour":{"totalBps":-10,"baseBps":-20,"rewardBps":10},"oneDay":{"totalBps":0,"baseBps":0,"rewardBps":0},"updatedAt":"2024-02-29T23:59:59Z"},"tvlUsd":"123.4500","tvlUnderlying":"123450000","tvlUpdatedAt":"2026-12-04T17:00:00Z"})"),
         expected);
@@ -496,27 +420,19 @@ int metrics()
         valid->metrics->apy->thirtyDay || !valid->metrics->apy->updatedAt ||
         *valid->metrics->apy->updatedAt != "2024-02-29T23:59:59Z" || !valid->metrics->tvlUsd ||
         *valid->metrics->tvlUsd != "123.4500" || !valid->metrics->tvlUnderlying ||
-        valid->metrics->tvlUnderlying->toDecimal() != "123450000" ||
-        !valid->metrics->tvlUpdatedAt) {
+        valid->metrics->tvlUnderlying->toDecimal() != "123450000" || !valid->metrics->tvlUpdatedAt) {
         return 15;
     }
-    for (
-        const auto value :
-        {"null",
-         R"({"apy":null})",
-         R"({"apy":{"oneHour":{"totalBps":2,"baseBps":1,"rewardBps":0}}})",
-         R"({"apy":{"oneHour":{"totalBps":-2147483648,"baseBps":2147483647,"rewardBps":1}}})",
-         R"({"apy":{"oneHour":{"totalBps":1.0,"baseBps":1,"rewardBps":0}}})",
-         R"({"apy":{"oneHour":{"totalBps":1,"baseBps":1}}})",
-         R"({"apy":{"updatedAt":"2025-02-29T00:00:00Z"}})",
-         R"({"apy":{"updatedAt":"2024-02-29T24:00:00Z"}})",
-         R"({"tvlUpdatedAt":"2024-02-29T00:00:00+00:00"})",
-         R"({"tvlUsd":"1e3"})",
-         R"({"tvlUsd":"01.2"})",
-         R"({"tvlUsd":"1."})",
-         R"({"tvlUsd":123})",
-         R"({"tvlUnderlying":"1.2"})",
-         R"({"tvlUnderlying":"115792089237316195423570985008687907853269984665640564039457584007913129639936"})"}) {
+    for (const auto value :
+        {"null", R"({"apy":null})", R"({"apy":{"oneHour":{"totalBps":2,"baseBps":1,"rewardBps":0}}})",
+            R"({"apy":{"oneHour":{"totalBps":-2147483648,"baseBps":2147483647,"rewardBps":1}}})",
+            R"({"apy":{"oneHour":{"totalBps":1.0,"baseBps":1,"rewardBps":0}}})",
+            R"({"apy":{"oneHour":{"totalBps":1,"baseBps":1}}})",
+            R"({"apy":{"updatedAt":"2025-02-29T00:00:00Z"}})",
+            R"({"apy":{"updatedAt":"2024-02-29T24:00:00Z"}})",
+            R"({"tvlUpdatedAt":"2024-02-29T00:00:00+00:00"})", R"({"tvlUsd":"1e3"})", R"({"tvlUsd":"01.2"})",
+            R"({"tvlUsd":"1."})", R"({"tvlUsd":123})", R"({"tvlUnderlying":"1.2"})",
+            R"({"tvlUnderlying":"115792089237316195423570985008687907853269984665640564039457584007913129639936"})"}) {
         const auto rejected = earn::decodeVault(200, make(value), expected);
         if (rejected || rejected.error() != earn::Failure{earn::Error::InvalidSchema}) {
             return 16;
@@ -526,10 +442,8 @@ int metrics()
     queued.replace(queued.find("synchronous"), 11, "queued");
     auto queuedPolicy = expected;
     queuedPolicy.provider = earn::Provider::Upshift;
-    const auto upshift =
-        earn::decodeVault(200, detail(append(queued, R"("sharePrice":"0")")), queuedPolicy);
-    const auto invalid =
-        earn::decodeVault(200, detail(append(queued, R"("totalSupply":"0")")), queuedPolicy);
+    const auto upshift = earn::decodeVault(200, detail(append(queued, R"("sharePrice":"0")")), queuedPolicy);
+    const auto invalid = earn::decodeVault(200, detail(append(queued, R"("totalSupply":"0")")), queuedPolicy);
     return upshift && upshift->sharePrice && upshift->sharePrice->toDecimal() == "0" &&
                    !upshift->totalAssets && !upshift->totalSupply && !invalid &&
                    invalid.error() == earn::Failure{earn::Error::InconsistentVault}
@@ -546,7 +460,7 @@ constexpr std::string_view earningsRow{
 constexpr std::string_view amount{
     R"({"token":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"amount":"-12","amountUsd":"-0.000012"})"};
 
-auto replace(std::string_view input, std::string_view before, std::string_view after) -> std::string
+std::string replace(std::string_view input, std::string_view before, std::string_view after)
 {
     std::string result{input};
     result.replace(result.find(before), before.size(), after);
@@ -563,21 +477,18 @@ int positions()
     const auto expected = policy();
     const auto owner = wallet();
     const auto zero = earn::decodePosition(200, positionRow, owner, expected);
-    if (!zero || zero->shares.toDecimal() != "0" || zero->assets.toDecimal() != "0" ||
-        zero->assetsAfterFee || zero->rewardsAvailable || zero->claimableRewards) {
+    if (!zero || zero->shares.toDecimal() != "0" || zero->assets.toDecimal() != "0" || zero->assetsAfterFee ||
+        zero->rewardsAvailable || zero->claimableRewards) {
         return 20;
     }
-    const auto complete = earn::decodePosition(
-        200, append(positionRow, R"("rewardsAvailable":true)"), owner, expected);
+    const auto complete =
+        earn::decodePosition(200, append(positionRow, R"("rewardsAvailable":true)"), owner, expected);
     if (!complete || !complete->rewardsAvailable || !*complete->rewardsAvailable ||
         !complete->claimableRewards || !complete->claimableRewards->empty()) {
         return 21;
     }
     const auto unavailable = earn::decodePosition(
-        200,
-        append(positionRow, R"("rewardsAvailable":false,"claimableRewards":[])"),
-        owner,
-        expected);
+        200, append(positionRow, R"("rewardsAvailable":false,"claimableRewards":[])"), owner, expected);
     if (!unavailable || !unavailable->rewardsAvailable || *unavailable->rewardsAvailable ||
         unavailable->claimableRewards) {
         return 22;
@@ -585,8 +496,7 @@ int positions()
     auto queued = expected;
     queued.provider = earn::Provider::Upshift;
     const auto positive = replace(positionRow, R"("assets":"0")", R"("assets":"12")");
-    const auto net =
-        earn::decodePosition(200, append(positive, R"("assetsAfterFee":"11")"), owner, queued);
+    const auto net = earn::decodePosition(200, append(positive, R"("assetsAfterFee":"11")"), owner, queued);
     if (!net || !net->assetsAfterFee || net->assetsAfterFee->toDecimal() != "11") {
         return 23;
     }
@@ -599,8 +509,8 @@ int positions()
         200, replace(positionRow, R"("decimals":18)", R"("decimals":6)"), owner, expected);
     const auto malformed = earn::decodePosition(
         200, replace(positionRow, R"("shares":"0")", R"("shares":"-1")"), owner, expected);
-    if (invalidNet || invalidNet.error() != earn::Failure{earn::Error::InconsistentVault} ||
-        morphoNet || morphoNet.error() != earn::Failure{earn::Error::InconsistentVault} || wrong ||
+    if (invalidNet || invalidNet.error() != earn::Failure{earn::Error::InconsistentVault} || morphoNet ||
+        morphoNet.error() != earn::Failure{earn::Error::InconsistentVault} || wrong ||
         wrong.error() != earn::Failure{earn::Error::WalletMismatch} || invalidToken ||
         invalidToken.error() != earn::Failure{earn::Error::VaultMismatch} || malformed ||
         malformed.error() != earn::Failure{earn::Error::InvalidSchema}) {
@@ -608,25 +518,19 @@ int positions()
     }
     const std::array allowed{expected};
     const auto page = earn::decodePositions(
-        200,
-        R"({"positions":[)" + std::string{positionRow} + R"(],"nextPageToken":"next"})",
-        owner,
-        allowed);
+        200, R"({"positions":[)" + std::string{positionRow} + R"(],"nextPageToken":"next"})", owner, allowed);
     const auto absent = earn::decodePositions(200, R"({"positions":[]})", owner, allowed);
-    const auto duplicate = earn::decodePositions(
-        200,
-        R"({"positions":[)" + std::string{positionRow} + "," + std::string{positionRow} + "]}",
-        owner,
+    const auto duplicate = earn::decodePositions(200,
+        R"({"positions":[)" + std::string{positionRow} + "," + std::string{positionRow} + "]}", owner,
         allowed);
-    const auto unknown = earn::decodePositions(
-        200, R"({"positions":[)" + std::string{positionRow} + "]}", owner, {});
+    const auto unknown =
+        earn::decodePositions(200, R"({"positions":[)" + std::string{positionRow} + "]}", owner, {});
     const std::array repeated{expected, expected};
     const auto invalidPolicy = earn::decodePositions(200, R"({"positions":[]})", owner, repeated);
-    return page && page->positions.size() == 1 && page->nextPageToken &&
-                   *page->nextPageToken == "next" && absent && absent->positions.empty() &&
-                   !duplicate && duplicate.error() == earn::Failure{earn::Error::DuplicateVault} &&
-                   !unknown && unknown.error() == earn::Failure{earn::Error::VaultMismatch} &&
-                   !invalidPolicy &&
+    return page && page->positions.size() == 1 && page->nextPageToken && *page->nextPageToken == "next" &&
+                   absent && absent->positions.empty() && !duplicate &&
+                   duplicate.error() == earn::Failure{earn::Error::DuplicateVault} && !unknown &&
+                   unknown.error() == earn::Failure{earn::Error::VaultMismatch} && !invalidPolicy &&
                    invalidPolicy.error() == earn::Failure{earn::Error::InvalidPolicy}
                ? 0
                : 25;
@@ -641,27 +545,23 @@ int positionObservation()
     auto input = append(gross, R"("assetsAfterFee":"11")");
     const auto net = earn::decodePositionObservation(200, input, owner, queued);
     const auto absent = earn::decodePositionObservation(200, positionRow, owner, queued);
-    const auto zero = earn::decodePositionObservation(
-        200, append(positionRow, R"("assetsAfterFee":"0")"), owner, queued);
-    const auto excessive = earn::decodePositionObservation(
-        200, append(gross, R"("assetsAfterFee":"13")"), owner, queued);
-    if (!net || !net->grossNetDifference || net->grossNetDifference->toDecimal() != "1" ||
-        !absent || absent->grossNetDifference || !zero || !zero->grossNetDifference ||
+    const auto zero =
+        earn::decodePositionObservation(200, append(positionRow, R"("assetsAfterFee":"0")"), owner, queued);
+    const auto excessive =
+        earn::decodePositionObservation(200, append(gross, R"("assetsAfterFee":"13")"), owner, queued);
+    if (!net || !net->grossNetDifference || net->grossNetDifference->toDecimal() != "1" || !absent ||
+        absent->grossNetDifference || !zero || !zero->grossNetDifference ||
         zero->grossNetDifference->toDecimal() != "0" || excessive ||
         excessive.error() != earn::Failure{earn::Error::InconsistentVault}) {
         return 90;
     }
     constexpr std::string_view maximum{
         "115792089237316195423570985008687907853269984665640564039457584007913129639935"};
-    const auto extreme = earn::decodePositionObservation(
-        200,
-        append(
-            replace(positionRow, R"("assets":"0")", R"("assets":")" + std::string{maximum} + '"'),
+    const auto extreme = earn::decodePositionObservation(200,
+        append(replace(positionRow, R"("assets":"0")", R"("assets":")" + std::string{maximum} + '"'),
             R"("assetsAfterFee":"0")"),
-        owner,
-        queued);
-    if (!extreme || !extreme->grossNetDifference ||
-        extreme->grossNetDifference->toDecimal() != maximum) {
+        owner, queued);
+    if (!extreme || !extreme->grossNetDifference || extreme->grossNetDifference->toDecimal() != maximum) {
         return 91;
     }
     auto second = policy();
@@ -671,22 +571,18 @@ int positionObservation()
     auto pageBody = R"({"positions":[)" + input + R"(],"nextPageToken":"next"})";
     const auto partial = earn::decodePositionsObservation(200, pageBody, owner, allowed);
     const auto empty = earn::decodePositionsObservation(200, R"({"positions":[]})", owner, allowed);
-    const auto both = earn::decodePositionsObservation(
-        200,
-        R"({"positions":[)" + input + "," + replace(positionRow, queued.id, secondId) + "]}",
-        owner,
-        allowed);
+    const auto both = earn::decodePositionsObservation(200,
+        R"({"positions":[)" + input + "," + replace(positionRow, queued.id, secondId) + "]}", owner, allowed);
     const auto duplicate = earn::decodePositionsObservation(
         200, R"({"positions":[)" + input + "," + input + "]}", owner, allowed);
     const auto remote = earn::decodePositionsObservation(503, "{}", owner, allowed);
-    const auto invalid = earn::decodePositionsObservation(
-        200, R"({"positions":[]})", owner, std::array{queued, queued});
+    const auto invalid =
+        earn::decodePositionsObservation(200, R"({"positions":[]})", owner, std::array{queued, queued});
     if (!partial || partial->positions.size() != 1 || partial->missingVaultIds.size() != 1 ||
-        partial->missingVaultIds.front() != secondId || partial->nextPageToken != "next" ||
-        !empty || empty->missingVaultIds.size() != 2 ||
-        empty->missingVaultIds.front() != secondId || empty->missingVaultIds.back() != queued.id ||
-        !both || !both->missingVaultIds.empty() || both->positions.size() != 2 ||
-        both->positions.back().grossNetDifference || duplicate ||
+        partial->missingVaultIds.front() != secondId || partial->nextPageToken != "next" || !empty ||
+        empty->missingVaultIds.size() != 2 || empty->missingVaultIds.front() != secondId ||
+        empty->missingVaultIds.back() != queued.id || !both || !both->missingVaultIds.empty() ||
+        both->positions.size() != 2 || both->positions.back().grossNetDifference || duplicate ||
         duplicate.error() != earn::Failure{earn::Error::DuplicateVault} || remote ||
         remote.error() != earn::Failure{earn::Error::UnsupportedStatus} || invalid ||
         invalid.error() != earn::Failure{earn::Error::InvalidPolicy}) {
@@ -713,28 +609,21 @@ int earnings()
         !absent->claimableRewards->empty()) {
         return 26;
     }
-    auto positive =
-        replace(earningsRow, R"("earningsAvailable":false)", R"("earningsAvailable":true)");
-    positive = replace(
-        positive, R"("available":false)", R"("available":true,"amount":)" + std::string{amount});
+    auto positive = replace(earningsRow, R"("earningsAvailable":false)", R"("earningsAvailable":true)");
+    positive =
+        replace(positive, R"("available":false)", R"("available":true,"amount":)" + std::string{amount});
     positive = append(
-        positive,
-        R"("returnToDate":)" + std::string{amount} + R"(,"fetchedAt":"2026-12-04T19:00:00Z")");
+        positive, R"("returnToDate":)" + std::string{amount} + R"(,"fetchedAt":"2026-12-04T19:00:00Z")");
     const auto signedReturn = earn::decodeEarnings(200, positive, expected);
     if (!signedReturn || !signedReturn->returnToDate || !signedReturn->returnToDate->negative ||
-        signedReturn->returnToDate->magnitude.toDecimal() != "12" ||
-        !signedReturn->returnToDate->usd || *signedReturn->returnToDate->usd != "-0.000012" ||
-        !signedReturn->periodReturn || !signedReturn->periodReturn->amount ||
-        !signedReturn->periodReturn->amount->negative || !signedReturn->fetchedAt) {
+        signedReturn->returnToDate->magnitude.toDecimal() != "12" || !signedReturn->returnToDate->usd ||
+        *signedReturn->returnToDate->usd != "-0.000012" || !signedReturn->periodReturn ||
+        !signedReturn->periodReturn->amount || !signedReturn->periodReturn->amount->negative ||
+        !signedReturn->fetchedAt) {
         return 27;
     }
-    for (const auto invalid :
-         {"-0",
-          "-01",
-          "-1.0",
-          "-1e3",
-          "+12",
-          "-115792089237316195423570985008687907853269984665640564039457584007913129639936"}) {
+    for (const auto invalid : {"-0", "-01", "-1.0", "-1e3", "+12",
+             "-115792089237316195423570985008687907853269984665640564039457584007913129639936"}) {
         const auto result = earn::decodeEarnings(200, replace(positive, "-12", invalid), expected);
         if (result || result.error() != earn::Failure{earn::Error::InvalidSchema}) {
             return 28;
@@ -743,8 +632,8 @@ int earnings()
     const auto wrong = earn::decodeEarnings(200, replace(earningsRow, "7d", "30d"), expected);
     const auto invalidDate =
         earn::decodeEarnings(200, replace(earningsRow, "2026-11-27", "2026-02-29"), expected);
-    const auto contradiction = earn::decodeEarnings(
-        200, append(earningsRow, R"("returnToDate":)" + std::string{amount}), expected);
+    const auto contradiction =
+        earn::decodeEarnings(200, append(earningsRow, R"("returnToDate":)" + std::string{amount}), expected);
     auto custom = expected;
     custom.period = earn::Period::Custom;
     custom.start = "2026-11-27T19:00:00Z";
@@ -756,11 +645,10 @@ int earnings()
     custom.start.reset();
     const auto missing = earn::decodeEarnings(200, customBody, custom);
     return !wrong && wrong.error() == earn::Failure{earn::Error::PeriodMismatch} && !invalidDate &&
-                   invalidDate.error() == earn::Failure{earn::Error::InvalidSchema} &&
-                   !contradiction &&
+                   invalidDate.error() == earn::Failure{earn::Error::InvalidSchema} && !contradiction &&
                    contradiction.error() == earn::Failure{earn::Error::InvalidSchema} && accepted &&
-                   !mismatch && mismatch.error() == earn::Failure{earn::Error::PeriodMismatch} &&
-                   !missing && missing.error() == earn::Failure{earn::Error::InvalidPolicy}
+                   !mismatch && mismatch.error() == earn::Failure{earn::Error::PeriodMismatch} && !missing &&
+                   missing.error() == earn::Failure{earn::Error::InvalidPolicy}
                ? 0
                : 29;
 }
@@ -781,8 +669,7 @@ int claimDateProjection()
         earn::ValueComparison comparison;
     };
 
-    constexpr std::array cases{
-        Case{0, "0", "1970-01-01", {}, earn::ValueComparison::Unavailable},
+    constexpr std::array cases{Case{0, "0", "1970-01-01", {}, earn::ValueComparison::Unavailable},
         Case{1709164799, "1", "2024-02-29", "2024-02-28", earn::ValueComparison::Different},
         Case{1708992000, "259200", "2024-03-01", "2024-03-01", earn::ValueComparison::Equal},
         Case{1735689599, "1", "2025-01-01", {}, earn::ValueComparison::Unavailable},
@@ -790,25 +677,19 @@ int claimDateProjection()
     for (const auto& item : cases) {
         const auto result =
             earn::projectQueuedClaimDate(queued, item.mined, seconds(item.lag), item.estimate);
-        if (!result || result->candidateDate != item.expected ||
-            result->estimate != item.comparison) {
+        if (!result || result->candidateDate != item.expected || result->estimate != item.comparison) {
             return 61;
         }
     }
-    const auto rejected = [&](std::uint64_t mined,
-                              std::string_view lag,
-                              std::optional<std::string_view> estimate,
-                              earn::ClaimDateError error) {
+    const auto rejected = [&](std::uint64_t mined, std::string_view lag,
+                              std::optional<std::string_view> estimate, earn::ClaimDateError error) {
         const auto result = earn::projectQueuedClaimDate(queued, mined, seconds(lag), estimate);
         return !result && result.error() == error;
     };
     if (!rejected(253402300800, "0", {}, earn::ClaimDateError::TimeOutOfRange) ||
         !rejected(253402300799, "1", {}, earn::ClaimDateError::TimeOutOfRange) ||
         !rejected(0, "253402300800", {}, earn::ClaimDateError::TimeOutOfRange) ||
-        !rejected(
-            0,
-            "115792089237316195423570985008687907853269984665640564039457584007913129639935",
-            {},
+        !rejected(0, "115792089237316195423570985008687907853269984665640564039457584007913129639935", {},
             earn::ClaimDateError::TimeOutOfRange) ||
         !rejected(0, "0", "2025-02-29", earn::ClaimDateError::InvalidEstimate) ||
         !rejected(0, "0", "", earn::ClaimDateError::InvalidEstimate)) {
@@ -841,18 +722,14 @@ int redemption()
         result->grossNetDifference->toDecimal() != "3") {
         return 30;
     }
-    const auto ready = earn::decodeRedemption(
-        200,
-        replace(
-            raw,
-            R"("assetsAfterFee":"117","claimable":false,"problem":"Fixture pending")",
+    const auto ready = earn::decodeRedemption(200,
+        replace(raw, R"("assetsAfterFee":"117","claimable":false,"problem":"Fixture pending")",
             R"("claimable":true)"),
         expected);
     const auto zero = earn::decodeRedemption(
         200, replace(raw, R"("assetsAfterFee":"117")", R"("assetsAfterFee":"120")"), expected);
-    if (!ready || !ready->claimable || ready->problem || ready->assetsAfterFee ||
-        ready->grossNetDifference || !zero || !zero->grossNetDifference ||
-        zero->grossNetDifference->toDecimal() != "0") {
+    if (!ready || !ready->claimable || ready->problem || ready->assetsAfterFee || ready->grossNetDifference ||
+        !zero || !zero->grossNetDifference || zero->grossNetDifference->toDecimal() != "0") {
         return 31;
     }
     const auto bad = [&](std::string_view input, earn::Error error) {
@@ -863,15 +740,10 @@ int redemption()
         !bad(replace(raw, "2024-02-29", "2025-02-29"), earn::Error::InvalidSchema) ||
         !bad(replace(raw, "117", "121"), earn::Error::InconsistentVault) ||
         !bad(replace(raw, R"("shares":"100")", R"("shares":"-1")"), earn::Error::InvalidSchema) ||
-        !bad(
-            replace(raw, R"("claimable":false)", R"("claimable":true)"),
-            earn::Error::InvalidSchema) ||
+        !bad(replace(raw, R"("claimable":false)", R"("claimable":true)"), earn::Error::InvalidSchema) ||
         !bad(replace(raw, R"(,"problem":"Fixture pending")", ""), earn::Error::InvalidSchema) ||
-        !bad(
-            replace(
-                raw,
-                "0x0000000000000000000000000000000000000033",
-                "0x0000000000000000000000000000000000000044"),
+        !bad(replace(raw, "0x0000000000000000000000000000000000000033",
+                 "0x0000000000000000000000000000000000000044"),
             earn::Error::WalletMismatch)) {
         return 32;
     }
@@ -883,8 +755,8 @@ int redemption()
     const auto wrongDate = earn::decodeRedemption(200, raw, invalid);
     const auto status = earn::decodeRedemption(404, "{}", expected);
     return !wrongProvider && wrongProvider.error() == earn::Failure{earn::Error::InvalidPolicy} &&
-                   !wrongDate && wrongDate.error() == earn::Failure{earn::Error::InvalidPolicy} &&
-                   !status && status.error() == earn::Failure{earn::Error::UnsupportedStatus}
+                   !wrongDate && wrongDate.error() == earn::Failure{earn::Error::InvalidPolicy} && !status &&
+                   status.error() == earn::Failure{earn::Error::UnsupportedStatus}
                ? 0
                : 33;
 }
@@ -896,38 +768,28 @@ int incentives()
     auto expected = policy();
     expected.provider = earn::Provider::Upshift;
     const auto missing = earn::decodeVaultObservation(200, detail(queued), expected);
-    const auto fresh = earn::decodeVaultObservation(
-        200,
-        detail(append(queued, R"("incentives":{"available":true,"stale":false,"campaigns":[]})")),
-        expected);
-    const auto stale = earn::decodeVaultObservation(
-        200,
+    const auto fresh = earn::decodeVaultObservation(200,
+        detail(append(queued, R"("incentives":{"available":true,"stale":false,"campaigns":[]})")), expected);
+    const auto stale = earn::decodeVaultObservation(200,
         detail(append(
-            queued,
-            R"("incentives":{"available":false,"stale":true,"campaigns":[{"unprojected":true}]})")),
+            queued, R"("incentives":{"available":false,"stale":true,"campaigns":[{"unprojected":true}]})")),
         expected);
-    if (!missing || missing->incentives || !fresh || !fresh->incentives ||
-        !fresh->incentives->available || fresh->incentives->stale ||
-        fresh->incentives->reportedCampaignCount != 0 || !stale || !stale->incentives ||
-        stale->incentives->available || !stale->incentives->stale ||
+    if (!missing || missing->incentives || !fresh || !fresh->incentives || !fresh->incentives->available ||
+        fresh->incentives->stale || fresh->incentives->reportedCampaignCount != 0 || !stale ||
+        !stale->incentives || stale->incentives->available || !stale->incentives->stale ||
         stale->incentives->reportedCampaignCount != 1) {
         return 34;
     }
-    for (const auto input :
-         {R"("incentives":null)",
-          R"("incentives":{"available":true,"campaigns":[]})",
-          R"("incentives":{"available":"true","stale":false,"campaigns":[]})",
-          R"("incentives":{"available":true,"stale":false,"campaigns":{}})"}) {
-        const auto rejected =
-            earn::decodeVaultObservation(200, detail(append(queued, input)), expected);
+    for (const auto input : {R"("incentives":null)", R"("incentives":{"available":true,"campaigns":[]})",
+             R"("incentives":{"available":"true","stale":false,"campaigns":[]})",
+             R"("incentives":{"available":true,"stale":false,"campaigns":{}})"}) {
+        const auto rejected = earn::decodeVaultObservation(200, detail(append(queued, input)), expected);
         if (rejected || rejected.error() != earn::Failure{earn::Error::InvalidSchema}) {
             return 35;
         }
     }
-    const auto wrong = earn::decodeVaultObservation(
-        200,
-        detail(append(row, R"("incentives":{"available":true,"stale":false,"campaigns":[]})")),
-        policy());
+    const auto wrong = earn::decodeVaultObservation(200,
+        detail(append(row, R"("incentives":{"available":true,"stale":false,"campaigns":[]})")), policy());
     return !wrong && wrong.error() == earn::Failure{earn::Error::InconsistentVault} ? 0 : 36;
 }
 
@@ -945,8 +807,7 @@ int requestPlan()
     const auto position = ReadRequest::position(owner, expected);
     auto start = std::string{"2026-11-27T19:00:00Z"};
     auto end = std::string{"2026-12-04T19:00:00Z"};
-    const auto earnings =
-        ReadRequest::earnings({owner, expected, earn::Period::Custom, start, end});
+    const auto earnings = ReadRequest::earnings({owner, expected, earn::Period::Custom, start, end});
     auto queued = expected;
     queued.provider = earn::Provider::Upshift;
     auto date = std::string{"2024-02-29"};
@@ -958,23 +819,20 @@ int requestPlan()
     end.clear();
     date.clear();
     if (ReadRequest::origin != "https://api.base.org" ||
-        catalog.target() != "/earn/v1/lend/vaults?network=base" || !vault ||
-        vault->target() != base || !positions ||
-        positions->target() != "/earn/v1/lend/positions?address=" + address || !position ||
+        catalog.target() != "/earn/v1/lend/vaults?network=base" || !vault || vault->target() != base ||
+        !positions || positions->target() != "/earn/v1/lend/positions?address=" + address || !position ||
         position->target() != base + "/positions/" + address || !earnings ||
         earnings->target() !=
             base + "/earnings/" + address +
                 "?period=custom&start=2026-11-27T19%3A00%3A00Z&end=2026-12-04T19%3A00%3A00Z" ||
         !redemption ||
-        redemption->target() !=
-            "/earn/v1/lend/redemptions?address=" + address +
-                "&vaultId=11111111-2222-4333-8444-555555555555&claimDate=2024-02-29") {
+        redemption->target() != "/earn/v1/lend/redemptions?address=" + address +
+                                    "&vaultId=11111111-2222-4333-8444-555555555555&claimDate=2024-02-29") {
         return 37;
     }
     const auto c = catalog.correlate(200, body(row));
     const auto v = vault->correlate(200, detail(row));
-    const auto ps =
-        positions->correlate(200, R"({"positions":[)" + std::string{positionRow} + "]}");
+    const auto ps = positions->correlate(200, R"({"positions":[)" + std::string{positionRow} + "]}");
     const auto p = position->correlate(200, positionRow);
     const auto e = earnings->correlate(200, replace(earningsRow, "7d", "custom"));
     constexpr std::string_view raw{
@@ -982,14 +840,13 @@ int requestPlan()
     const auto r = redemption->correlate(200, raw);
     if (!c || !std::holds_alternative<earn::Catalog>(*c) || !v ||
         !std::holds_alternative<earn::VaultObservation>(*v) || !ps ||
-        !std::holds_alternative<earn::Positions>(*ps) || !p ||
-        !std::holds_alternative<earn::Position>(*p) || !e ||
-        !std::holds_alternative<earn::Earnings>(*e) || !r ||
+        !std::holds_alternative<earn::Positions>(*ps) || !p || !std::holds_alternative<earn::Position>(*p) ||
+        !e || !std::holds_alternative<earn::Earnings>(*e) || !r ||
         !std::holds_alternative<earn::Redemption>(*r)) {
         return 38;
     }
-    const auto wrongWallet = position->correlate(
-        200, replace(positionRow, address, "0x0000000000000000000000000000000000000044"));
+    const auto wrongWallet =
+        position->correlate(200, replace(positionRow, address, "0x0000000000000000000000000000000000000044"));
     const auto wrongPeriod = earnings->correlate(200, earningsRow);
     const auto wrongDate = redemption->correlate(200, replace(raw, "2024-02-29", "2024-03-01"));
     const auto unavailable = vault->correlate(503, "{}");
@@ -998,12 +855,9 @@ int requestPlan()
     const auto original = policy();
     const std::array duplicate{original, original};
     return !wrongWallet && wrongWallet.error() == earn::Failure{earn::Error::WalletMismatch} &&
-                   !wrongPeriod &&
-                   wrongPeriod.error() == earn::Failure{earn::Error::PeriodMismatch} &&
-                   !wrongDate &&
-                   wrongDate.error() == earn::Failure{earn::Error::ClaimDateMismatch} &&
-                   !unavailable &&
-                   unavailable.error() == earn::Failure{earn::Error::UnsupportedStatus} &&
+                   !wrongPeriod && wrongPeriod.error() == earn::Failure{earn::Error::PeriodMismatch} &&
+                   !wrongDate && wrongDate.error() == earn::Failure{earn::Error::ClaimDateMismatch} &&
+                   !unavailable && unavailable.error() == earn::Failure{earn::Error::UnsupportedStatus} &&
                    !ReadRequest::vault(invalid) && !ReadRequest::positions(owner, duplicate) &&
                    !ReadRequest::earnings({owner, original, earn::Period::Custom, {}, {}}) &&
                    !ReadRequest::earnings(
@@ -1019,19 +873,16 @@ int catalogObservation()
         R"("metrics":{"apy":{"oneHour":{"totalBps":0,"baseBps":-5,"rewardBps":5},"thirtyDay":{"totalBps":131,"baseBps":128,"rewardBps":3},"updatedAt":"2024-02-29T17:00:00Z"},"tvlUsd":"9007199254740993.123456","tvlUnderlying":"1079321877970","tvlUpdatedAt":"2024-02-29T17:00:00Z"})"};
     auto queued = replace(row, "morpho", "upshift");
     queued = replace(queued, "synchronous", "queued");
-    queued = replace(
-        queued, "11111111-2222-4333-8444-555555555555", "22222222-2222-4333-8444-555555555555");
+    queued = replace(queued, "11111111-2222-4333-8444-555555555555", "22222222-2222-4333-8444-555555555555");
     queued = replace(queued, R"("metrics":{"ignored":true})", metrics);
-    queued = append(
-        queued,
-        R"("incentives":{"available":false,"stale":true,"campaigns":[{"unprojected":true}]})");
+    queued =
+        append(queued, R"("incentives":{"available":false,"stale":true,"campaigns":[{"unprojected":true}]})");
     const auto morpho = replace(row, R"("metrics":{"ignored":true})", R"("ignored":true)");
     auto input = body(morpho + "," + queued);
     const auto result = earn::decodeCatalogObservation(200, input);
     input.clear();
-    if (!result || result->vaults.size() != 2 || !result->nextPageToken ||
-        !result->nextPageToken->empty() || result->vaults.front().metrics ||
-        result->vaults.front().incentives) {
+    if (!result || result->vaults.size() != 2 || !result->nextPageToken || !result->nextPageToken->empty() ||
+        result->vaults.front().metrics || result->vaults.front().incentives) {
         return 40;
     }
     const auto& entry = result->vaults.back();
@@ -1039,13 +890,12 @@ int catalogObservation()
         entry.vault.provider != earn::Provider::Upshift || !entry.metrics || !entry.metrics->apy ||
         !entry.metrics->apy->oneHour || entry.metrics->apy->oneHour->totalBps != 0 ||
         entry.metrics->apy->oneHour->baseBps != -5 || entry.metrics->apy->oneHour->rewardBps != 5 ||
-        entry.metrics->apy->oneDay || entry.metrics->apy->sevenDay ||
-        !entry.metrics->apy->thirtyDay || entry.metrics->apy->thirtyDay->totalBps != 131 ||
-        !entry.metrics->tvlUsd || *entry.metrics->tvlUsd != "9007199254740993.123456" ||
-        !entry.metrics->tvlUnderlying ||
-        entry.metrics->tvlUnderlying->toDecimal() != "1079321877970" ||
-        !entry.metrics->tvlUpdatedAt || *entry.metrics->tvlUpdatedAt != "2024-02-29T17:00:00Z" ||
-        !entry.incentives || entry.incentives->available || !entry.incentives->stale ||
+        entry.metrics->apy->oneDay || entry.metrics->apy->sevenDay || !entry.metrics->apy->thirtyDay ||
+        entry.metrics->apy->thirtyDay->totalBps != 131 || !entry.metrics->tvlUsd ||
+        *entry.metrics->tvlUsd != "9007199254740993.123456" || !entry.metrics->tvlUnderlying ||
+        entry.metrics->tvlUnderlying->toDecimal() != "1079321877970" || !entry.metrics->tvlUpdatedAt ||
+        *entry.metrics->tvlUpdatedAt != "2024-02-29T17:00:00Z" || !entry.incentives ||
+        entry.incentives->available || !entry.incentives->stale ||
         entry.incentives->reportedCampaignCount != 1) {
         return 41;
     }
@@ -1071,15 +921,12 @@ int catalogObservation()
     return old && bad(body(inconsistent), earn::Error::InvalidSchema) &&
                    bad(body(replace(queued, "2024-02-29T17:00:00Z", "2025-02-29T17:00:00Z")),
                        earn::Error::InvalidSchema) &&
-                   bad(body(replace(queued, "9007199254740993.123456", "1e3")),
-                       earn::Error::InvalidSchema) &&
+                   bad(body(replace(queued, "9007199254740993.123456", "1e3")), earn::Error::InvalidSchema) &&
                    bad(body(replace(queued, R"("stale":true)", R"("stale":"true")")),
                        earn::Error::InvalidSchema) &&
                    bad(body(replace(queued, R"([{"unprojected":true}])", campaigns)),
                        earn::Error::SizeLimit) &&
-                   bad(body(append(
-                           morpho,
-                           R"("incentives":{"available":true,"stale":false,"campaigns":[]})")),
+                   bad(body(append(morpho, R"("incentives":{"available":true,"stale":false,"campaigns":[]})")),
                        earn::Error::InconsistentVault) &&
                    bad(body(queued + "," + queued), earn::Error::DuplicateVault) && !unavailable &&
                    unavailable.error() == earn::Failure{earn::Error::UnsupportedStatus}
@@ -1092,8 +939,7 @@ int unsignedBatch()
     const auto vault = policy();
     const auto owner = wallet();
     const std::array calls{
-        earn::ExpectedCall{vault.asset, "0x1234abcd"},
-        earn::ExpectedCall{vault.vault, "0xdeadbeef0012"}};
+        earn::ExpectedCall{vault.asset, "0x1234abcd"}, earn::ExpectedCall{vault.vault, "0xdeadbeef0012"}};
     earn::BatchPolicy expected{owner, vault, earn::LendAction::Deposit, calls, false};
     constexpr std::string_view body{
         R"({"version":"2.0.0","from":"0x0000000000000000000000000000000000000033","chainId":"0x2105","calls":[{"to":"0x0000000000000000000000000000000000000011","value":"0","data":"0x1234ABCD"},{"to":"0x0000000000000000000000000000000000000022","value":"0","data":"0xdeadbeef0012"}]})"};
@@ -1111,8 +957,7 @@ int unsignedBatch()
         !bad(replace(body, "0000000022", "0000000044"), earn::Error::CallMismatch) ||
         !bad(replace(body, R"("value":"0")", R"("value":"1")"), earn::Error::CallMismatch) ||
         !bad(replace(body, "0x1234ABCD", "0x1234..."), earn::Error::InvalidSchema) ||
-        !bad(
-            append(body, R"("capabilities":{"unknown":{}})"), earn::Error::UnsupportedCapability) ||
+        !bad(append(body, R"("capabilities":{"unknown":{}})"), earn::Error::UnsupportedCapability) ||
         !bad(append(body, R"("atomicRequired":true)"), earn::Error::CallMismatch) ||
         !bad(append(body, R"("estimatedClaimDate":"2024-02-29")"), earn::Error::InvalidSchema) ||
         !bad(append(body, R"("extra":true)"), earn::Error::InvalidSchema)) {
@@ -1124,10 +969,10 @@ int unsignedBatch()
     const auto outOfOrder = earn::inspectUnsignedBatch(200, body, expected);
     expected.calls = calls;
     expected.atomicRequired = true;
-    const auto atomic = earn::inspectUnsignedBatch(
-        200, append(body, R"("atomicRequired":true,"capabilities":{})"), expected);
-    if (unavailable || unavailable.error() != earn::Failure{earn::Error::UnsupportedStatus} ||
-        outOfOrder || outOfOrder.error() != earn::Failure{earn::Error::CallMismatch} || !atomic ||
+    const auto atomic =
+        earn::inspectUnsignedBatch(200, append(body, R"("atomicRequired":true,"capabilities":{})"), expected);
+    if (unavailable || unavailable.error() != earn::Failure{earn::Error::UnsupportedStatus} || outOfOrder ||
+        outOfOrder.error() != earn::Failure{earn::Error::CallMismatch} || !atomic ||
         atomic->atomicRequired != true) {
         return 46;
     }
@@ -1138,8 +983,8 @@ int unsignedBatch()
     auto input = append(body, R"("estimatedClaimDate":"2024-02-29")");
     const auto queue = earn::inspectUnsignedBatch(200, input, expected);
     input.clear();
-    const auto invalidDate = earn::inspectUnsignedBatch(
-        200, append(body, R"("estimatedClaimDate":"2025-02-29")"), expected);
+    const auto invalidDate =
+        earn::inspectUnsignedBatch(200, append(body, R"("estimatedClaimDate":"2025-02-29")"), expected);
     const auto missingDate = earn::inspectUnsignedBatch(200, body, expected);
     expected.action = earn::LendAction::Claim;
     const auto claim = earn::inspectUnsignedBatch(200, body, expected);
@@ -1147,13 +992,12 @@ int unsignedBatch()
     const auto wrongWithdraw = earn::inspectUnsignedBatch(200, body, expected);
     expected.vault = vault;
     const auto withdraw = earn::inspectUnsignedBatch(200, body, expected);
-    return !wrongProvider && wrongProvider.error() == earn::Failure{earn::Error::InvalidPolicy} &&
-                   queue && queue->estimatedClaimDate == "2024-02-29" && !invalidDate &&
-                   invalidDate.error() == earn::Failure{earn::Error::InvalidSchema} &&
-                   !missingDate &&
+    return !wrongProvider && wrongProvider.error() == earn::Failure{earn::Error::InvalidPolicy} && queue &&
+                   queue->estimatedClaimDate == "2024-02-29" && !invalidDate &&
+                   invalidDate.error() == earn::Failure{earn::Error::InvalidSchema} && !missingDate &&
                    missingDate.error() == earn::Failure{earn::Error::InvalidSchema} && claim &&
-                   !wrongWithdraw &&
-                   wrongWithdraw.error() == earn::Failure{earn::Error::InvalidPolicy} && withdraw
+                   !wrongWithdraw && wrongWithdraw.error() == earn::Failure{earn::Error::InvalidPolicy} &&
+                   withdraw
                ? 0
                : 47;
 }
@@ -1161,15 +1005,10 @@ int unsignedBatch()
 int serviceErrors()
 {
     using earn::ServiceErrorStatus;
-    constexpr std::array statuses{
-        ServiceErrorStatus::InvalidRequest,
-        ServiceErrorStatus::Forbidden,
-        ServiceErrorStatus::NotFound,
-        ServiceErrorStatus::MethodNotAllowed,
-        ServiceErrorStatus::PreconditionFailed,
-        ServiceErrorStatus::RateLimited,
-        ServiceErrorStatus::InternalError,
-        ServiceErrorStatus::Unavailable};
+    constexpr std::array statuses{ServiceErrorStatus::InvalidRequest, ServiceErrorStatus::Forbidden,
+        ServiceErrorStatus::NotFound, ServiceErrorStatus::MethodNotAllowed,
+        ServiceErrorStatus::PreconditionFailed, ServiceErrorStatus::RateLimited,
+        ServiceErrorStatus::InternalError, ServiceErrorStatus::Unavailable};
     constexpr std::string_view envelope{
         R"({"errorType":"fixture","errorMessage":"Unavailable","correlationId":"local-1"})"};
     for (const auto status : statuses) {
@@ -1187,32 +1026,27 @@ int serviceErrors()
             return 49;
         }
     }
-    for (const auto invalid :
-         {"null",
-          "{}",
-          R"({"errorType":"fixture","errorMessage":"bad"})",
-          R"({"errorType":1,"errorMessage":"bad","correlationId":"id"})",
-          R"({"errorType":"fixture","errorMessage":"","correlationId":"id"})",
-          R"({"errorType":"fixture","errorMessage":"bad\nline","correlationId":"id"})"}) {
+    for (const auto invalid : {"null", "{}", R"({"errorType":"fixture","errorMessage":"bad"})",
+             R"({"errorType":1,"errorMessage":"bad","correlationId":"id"})",
+             R"({"errorType":"fixture","errorMessage":"","correlationId":"id"})",
+             R"({"errorType":"fixture","errorMessage":"bad\nline","correlationId":"id"})"}) {
         const auto result = earn::decodeServiceError(400, invalid);
         if (result || result.error() != earn::Failure{earn::Error::InvalidSchema}) {
             return 50;
         }
     }
     const auto unicode = earn::decodeServiceError(
-        400,
-        R"({"errorType":"fixture","errorMessage":"\u00e9 \u4e2d \ud83d\ude00","correlationId":"id"})");
+        400, R"({"errorType":"fixture","errorMessage":"\u00e9 \u4e2d \ud83d\ude00","correlationId":"id"})");
     if (!unicode || unicode->message != "\xc3\xa9 \xe4\xb8\xad \xf0\x9f\x98\x80") {
         return 52;
     }
-    for (const auto invalid :
-         {R"({"errorType":"fixture","errorMessage":"bad\u0000","correlationId":"id"})",
-          R"({"errorType":"fixture","errorMessage":"bad\u007f","correlationId":"id"})",
-          R"({"errorType":"fixture","errorMessage":"bad\u0085","correlationId":"id"})",
-          R"({"errorType":"fixture","errorMessage":"bad\u2028","correlationId":"id"})",
-          R"({"errorType":"fixture","errorMessage":"bad\u2029","correlationId":"id"})",
-          R"({"errorType":"\u00e9","errorMessage":"bad","correlationId":"id"})",
-          R"({"errorType":"fixture","errorMessage":"bad","correlationId":"\u00e9"})"}) {
+    for (const auto invalid : {R"({"errorType":"fixture","errorMessage":"bad\u0000","correlationId":"id"})",
+             R"({"errorType":"fixture","errorMessage":"bad\u007f","correlationId":"id"})",
+             R"({"errorType":"fixture","errorMessage":"bad\u0085","correlationId":"id"})",
+             R"({"errorType":"fixture","errorMessage":"bad\u2028","correlationId":"id"})",
+             R"({"errorType":"fixture","errorMessage":"bad\u2029","correlationId":"id"})",
+             R"({"errorType":"\u00e9","errorMessage":"bad","correlationId":"id"})",
+             R"({"errorType":"fixture","errorMessage":"bad","correlationId":"\u00e9"})"}) {
         const auto result = earn::decodeServiceError(400, invalid);
         if (result || result.error() != earn::Failure{earn::Error::InvalidSchema}) {
             return 53;
@@ -1223,10 +1057,8 @@ int serviceErrors()
         maximumMessage += "\xc3\xa9";
     }
     const auto bounded = [&](std::string_view message) {
-        return earn::decodeServiceError(
-            400,
-            R"({"errorType":"fixture","errorMessage":")" + std::string{message} +
-                R"(","correlationId":"id"})");
+        return earn::decodeServiceError(400, R"({"errorType":"fixture","errorMessage":")" +
+                                                 std::string{message} + R"(","correlationId":"id"})");
     };
     const auto maximum = bounded(maximumMessage);
     const auto excess = bounded(maximumMessage + "x");
@@ -1237,20 +1069,15 @@ int serviceErrors()
         return 54;
     }
     const auto duplicate = earn::decodeServiceError(
-        400,
-        R"({"errorType":"fixture","errorType":"other","errorMessage":"bad","correlationId":"id"})");
+        400, R"({"errorType":"fixture","errorType":"other","errorMessage":"bad","correlationId":"id"})");
     const auto oversized = earn::decodeServiceError(400, std::string(16 * 1024 + 1, ' '));
-    const auto tooLong = earn::decodeServiceError(
-        400,
-        R"({"errorType":"fixture","errorMessage":")" + std::string(2049, 'x') +
-            R"(","correlationId":"id"})");
+    const auto tooLong = earn::decodeServiceError(400,
+        R"({"errorType":"fixture","errorMessage":")" + std::string(2049, 'x') + R"(","correlationId":"id"})");
     const auto legacy = earn::decodeCatalog(400, envelope);
-    return !duplicate &&
-                   duplicate.error() ==
-                       earn::Failure{onchain::encoding::json::Error::DuplicateKey} &&
-                   !oversized && oversized.error() == earn::Failure{earn::Error::SizeLimit} &&
-                   !tooLong && tooLong.error() == earn::Failure{earn::Error::InvalidSchema} &&
-                   !legacy && legacy.error() == earn::Failure{earn::Error::UnsupportedStatus}
+    return !duplicate && duplicate.error() == earn::Failure{onchain::encoding::json::Error::DuplicateKey} &&
+                   !oversized && oversized.error() == earn::Failure{earn::Error::SizeLimit} && !tooLong &&
+                   tooLong.error() == earn::Failure{earn::Error::InvalidSchema} && !legacy &&
+                   legacy.error() == earn::Failure{earn::Error::UnsupportedStatus}
                ? 0
                : 51;
 }
@@ -1313,9 +1140,8 @@ int run(std::string_view scenario)
         const auto& vault = result->vaults.front();
         if (vault.id != "11111111-2222-4333-8444-555555555555" || vault.name != "Fixture Vault" ||
             vault.provider != earn::Provider::Morpho ||
-            vault.withdrawalMode != earn::WithdrawalMode::Synchronous ||
-            vault.asset.decimals != 6 || vault.share.decimals != 18 ||
-            vault.asset.symbol != "ASSET" || vault.share.symbol != "SHARE" ||
+            vault.withdrawalMode != earn::WithdrawalMode::Synchronous || vault.asset.decimals != 6 ||
+            vault.share.decimals != 18 || vault.asset.symbol != "ASSET" || vault.share.symbol != "SHARE" ||
             vault.address != vault.share.address || vault.asset.address == vault.share.address ||
             vault.depositsPaused || vault.withdrawalsPaused || vault.redemptionLagSeconds) {
             return 2;
@@ -1323,12 +1149,10 @@ int run(std::string_view scenario)
         auto queued = change("morpho", "upshift");
         queued.replace(queued.find("synchronous"), 11, "queued");
         queued.pop_back();
-        queued +=
-            R"(,"depositsPaused":false,"withdrawalsPaused":true,"redemptionLagSeconds":"259200"})";
+        queued += R"(,"depositsPaused":false,"withdrawalsPaused":true,"redemptionLagSeconds":"259200"})";
         const auto other = earn::decodeCatalog(200, body(queued));
         const auto empty = earn::decodeCatalog(200, R"({"vaults":[]})");
-        const auto page =
-            earn::decodeCatalog(200, R"({"vaults":[],"nextPageToken":"opaque+token"})");
+        const auto page = earn::decodeCatalog(200, R"({"vaults":[],"nextPageToken":"opaque+token"})");
         return other && other->vaults.front().provider == earn::Provider::Upshift &&
                        other->vaults.front().withdrawalMode == earn::WithdrawalMode::Queued &&
                        other->vaults.front().depositsPaused.has_value() &&
@@ -1336,36 +1160,29 @@ int run(std::string_view scenario)
                        other->vaults.front().withdrawalsPaused.has_value() &&
                        *other->vaults.front().withdrawalsPaused &&
                        other->vaults.front().redemptionLagSeconds &&
-                       other->vaults.front().redemptionLagSeconds->toDecimal() == "259200" &&
-                       empty && empty->vaults.empty() && !empty->nextPageToken && page &&
-                       page->nextPageToken && *page->nextPageToken == "opaque+token"
+                       other->vaults.front().redemptionLagSeconds->toDecimal() == "259200" && empty &&
+                       empty->vaults.empty() && !empty->nextPageToken && page && page->nextPageToken &&
+                       *page->nextPageToken == "opaque+token"
                    ? 0
                    : 3;
     }
     if (scenario == "malformed") {
-        for (const auto value :
-             {"null",
-              "{}",
-              R"({"vaults":{}})",
-              R"({"vaults":[null]})",
-              R"({"vaults":[],"nextPageToken":null})"}) {
+        for (const auto value : {"null", "{}", R"({"vaults":{}})", R"({"vaults":[null]})",
+                 R"({"vaults":[],"nextPageToken":null})"}) {
             if (!fails(value, earn::Error::InvalidSchema)) {
                 return 4;
             }
         }
         for (const auto value : {"256", "-1", "6.0", "6e0", "\"6\""}) {
-            if (!fails(
-                    body(change("\"decimals\":6", std::string{"\"decimals\":"} + value)),
+            if (!fails(body(change("\"decimals\":6", std::string{"\"decimals\":"} + value)),
                     earn::Error::InvalidSchema)) {
                 return 5;
             }
         }
         const auto duplicate = earn::decodeCatalog(200, R"({"vaults":[],"vaults":[]})");
         return !duplicate &&
-                       duplicate.error() ==
-                           earn::Failure{onchain::encoding::json::Error::DuplicateKey} &&
-                       fails(
-                           body(change("11111111-2222-4333-8444-555555555555", "../invalid")),
+                       duplicate.error() == earn::Failure{onchain::encoding::json::Error::DuplicateKey} &&
+                       fails(body(change("11111111-2222-4333-8444-555555555555", "../invalid")),
                            earn::Error::InvalidSchema)
                    ? 0
                    : 6;
@@ -1376,34 +1193,23 @@ int run(std::string_view scenario)
         invalidFlag += R"(,"depositsPaused":"false"})";
         return fails(body(change("\"base\"", "\"ethereum\"")), earn::Error::InvalidNetwork) &&
                        fails(body(change("morpho", "unknown")), earn::Error::UnsupportedProvider) &&
-                       fails(
-                           body(change("synchronous", "queued")), earn::Error::InconsistentVault) &&
-                       fails(
-                           body(change(
-                               "\"vaultAddress\":\"0x0000000000000000000000000000000000000022\"",
-                               "\"vaultAddress\":\"0x0000000000000000000000000000000000000033\"")),
+                       fails(body(change("synchronous", "queued")), earn::Error::InconsistentVault) &&
+                       fails(body(change("\"vaultAddress\":\"0x0000000000000000000000000000000000000022\"",
+                                 "\"vaultAddress\":\"0x0000000000000000000000000000000000000033\"")),
                            earn::Error::InconsistentVault) &&
-                       fails(
-                           body(change(
-                               "0x0000000000000000000000000000000000000011",
-                               "0x0000000000000000000000000000000000000000")),
+                       fails(body(change("0x0000000000000000000000000000000000000011",
+                                 "0x0000000000000000000000000000000000000000")),
                            earn::Error::InvalidSchema) &&
                        fails(body(invalidFlag), earn::Error::InvalidSchema) &&
-                       fails(
-                           body(std::string{row} + "," + std::string{row}),
-                           earn::Error::DuplicateVault)
+                       fails(body(std::string{row} + "," + std::string{row}), earn::Error::DuplicateVault)
                    ? 0
                    : 7;
     }
     if (scenario == "limits") {
         const auto unavailable = earn::decodeCatalog(503, body(row));
-        return !unavailable &&
-                       unavailable.error() == earn::Failure{earn::Error::UnsupportedStatus} &&
-                       fails(
-                           std::string(earn::maximumCatalogSize + 1, ' '),
-                           earn::Error::SizeLimit) &&
-                       fails(
-                           R"({"vaults":[],"nextPageToken":")" + std::string(1025, 'x') + R"("})",
+        return !unavailable && unavailable.error() == earn::Failure{earn::Error::UnsupportedStatus} &&
+                       fails(std::string(earn::maximumCatalogSize + 1, ' '), earn::Error::SizeLimit) &&
+                       fails(R"({"vaults":[],"nextPageToken":")" + std::string(1025, 'x') + R"("})",
                            earn::Error::InvalidSchema)
                    ? 0
                    : 8;

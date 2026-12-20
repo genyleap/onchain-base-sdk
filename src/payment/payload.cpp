@@ -18,10 +18,8 @@ import onchain.payment.x402.json;
 
 namespace onchain::payment::x402::payload {
 
-auto validate(std::string_view input,
-              const verification::VerifiedAuthorization& verified,
-              const approval::Observation& current,
-              const approval::Policy& policy) -> std::expected<void, Failure>
+auto validate(std::string_view input, const verification::VerifiedAuthorization& verified,
+    const approval::Observation& current, const approval::Policy& policy) -> std::expected<void, Failure>
 {
     const auto approved = verified.approved();
     if (const auto checked = approved.checkCurrent(current, policy); !checked) {
@@ -40,16 +38,20 @@ auto validate(std::string_view input,
     auto comparison = core::Hash256{r}.toHex();
     comparison += core::Hash256{s}.toHex().substr(2);
     comparison += signature.parity() == 0 ? "1b" : "1c";
-    const auto result = json::validatePayload(input, {
-        .requirement = {
-            .chainId = requirement.chainId, .asset = requirement.asset,
-            .recipient = requirement.recipient, .maximumAmount = requirement.amount,
-            .maximumTimeoutSeconds = requirement.maxTimeoutSeconds,
-            .resource = requirement.resource, .domainName = requirement.domainName,
-            .domainVersion = requirement.domainVersion},
-        .payer = fields.payer, .nonce = fields.nonce,
-        .validAfter = fields.validAfter, .validBefore = fields.validBefore,
-        .signature = comparison});
+    const auto result =
+        json::validatePayload(input, {.requirement = {.chainId = requirement.chainId,
+                                          .asset = requirement.asset,
+                                          .recipient = requirement.recipient,
+                                          .maximumAmount = requirement.amount,
+                                          .maximumTimeoutSeconds = requirement.maxTimeoutSeconds,
+                                          .resource = requirement.resource,
+                                          .domainName = requirement.domainName,
+                                          .domainVersion = requirement.domainVersion},
+                                         .payer = fields.payer,
+                                         .nonce = fields.nonce,
+                                         .validAfter = fields.validAfter,
+                                         .validBefore = fields.validBefore,
+                                         .signature = comparison});
     if (!result) {
         return std::unexpected{Failure{result.error()}};
     }

@@ -40,16 +40,15 @@ enum class WssError {
 class WssTransport final : public Transport {
 public:
     /** @brief Configure mandatory TLS trust and an explicit numeric route. */
-    [[nodiscard]] static auto create(WssEndpoint endpoint)
-        -> std::expected<std::unique_ptr<WssTransport>, WssError>;
+    [[nodiscard]] static auto create(
+        WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssTransport>, WssError>;
 
     ~WssTransport() override;
     WssTransport(const WssTransport&) = delete;
     WssTransport& operator=(const WssTransport&) = delete;
 
     /** @brief Accept a single owned exchange without starting network I/O. */
-    [[nodiscard]] auto submit(Request request, Completion completion)
-        -> std::expected<void, Error> override;
+    [[nodiscard]] auto submit(Request request, Completion completion) -> std::expected<void, Error> override;
 
     /** @brief Progress native I/O and terminal callback. */
     void poll() noexcept;
@@ -98,28 +97,25 @@ using SessionCompletion = std::move_only_function<void(SessionStatus) noexcept>;
 class WssSession final {
 public:
     /** @brief Configure endpoint and mandatory TLS verification; no network I/O. */
-    [[nodiscard]] static auto create(WssEndpoint endpoint)
-        -> std::expected<std::unique_ptr<WssSession>, WssError>;
+    [[nodiscard]] static auto create(
+        WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssSession>, WssError>;
 
     ~WssSession();
     WssSession(const WssSession&) = delete;
     WssSession& operator=(const WssSession&) = delete;
 
     /** @brief Accept a connection operation from Idle only. */
-    [[nodiscard]] auto connect(Options options, SessionCompletion completion)
-        -> std::expected<void, Error>;
+    [[nodiscard]] auto connect(Options options, SessionCompletion completion) -> std::expected<void, Error>;
 
     /** @brief Copy and accept one nonempty UTF-8 message on an open session. */
-    [[nodiscard]] auto send(std::string_view payload, Options options, SessionCompletion completion)
-        -> std::expected<void, Error>;
+    [[nodiscard]] auto send(std::string_view payload, Options options,
+        SessionCompletion completion) -> std::expected<void, Error>;
 
     /** @brief Accept one bounded text receive on an open session; empty text is valid. */
-    [[nodiscard]] auto receive(Options options, Completion completion)
-        -> std::expected<void, Error>;
+    [[nodiscard]] auto receive(Options options, Completion completion) -> std::expected<void, Error>;
 
     /** @brief Accept normal protocol close from Open; no other pending operation. */
-    [[nodiscard]] auto close(Options options, SessionCompletion completion)
-        -> std::expected<void, Error>;
+    [[nodiscard]] auto close(Options options, SessionCompletion completion) -> std::expected<void, Error>;
 
     /** @brief Progress I/O and deliver terminal operation callbacks. */
     void poll() noexcept;

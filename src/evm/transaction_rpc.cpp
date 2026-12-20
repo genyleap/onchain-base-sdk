@@ -45,7 +45,7 @@ auto quantity(const rlp::Bytes& encoded) -> std::expected<core::UInt256, Error>
     return core::UInt256{bytes};
 }
 
-auto hexData(std::span<const std::uint8_t> bytes) -> std::string
+std::string hexData(std::span<const std::uint8_t> bytes)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     std::string result{"0x"};
@@ -57,8 +57,7 @@ auto hexData(std::span<const std::uint8_t> bytes) -> std::string
     return result;
 }
 
-auto callParams(
-    const signing::PreparedTransaction& prepared,
+auto callParams(const signing::PreparedTransaction& prepared,
     const signing::BlockObservation& block) -> std::expected<std::string, Error>
 {
     if (prepared.chainId() != block.chainId) {
@@ -114,7 +113,7 @@ auto callParams(
     return params;
 }
 
-auto stringResult(std::string_view json) -> std::optional<std::string_view>
+std::optional<std::string_view> stringResult(std::string_view json)
 {
     if (json.size() < 2 || json.front() != '"' || json.back() != '"') {
         return std::nullopt;
@@ -155,20 +154,13 @@ auto decodeOutput(std::string_view json) -> std::expected<std::vector<std::uint8
 
 }
 
-SimulationSession::SimulationSession(
-    client::Client& client,
-    const signing::PreparedTransaction& prepared,
-    const signing::BlockObservation& block,
-    transport::Options options,
-    std::string params) noexcept
-    : m_client{client}, m_prepared{prepared}, m_block{block}, m_options{options},
-      m_params{std::move(params)}
+SimulationSession::SimulationSession(client::Client& client, const signing::PreparedTransaction& prepared,
+    const signing::BlockObservation& block, transport::Options options, std::string params) noexcept
+    : m_client{client}, m_prepared{prepared}, m_block{block}, m_options{options}, m_params{std::move(params)}
 {
 }
 
-auto SimulationSession::create(
-    client::Client& client,
-    const signing::PreparedTransaction& prepared,
+auto SimulationSession::create(client::Client& client, const signing::PreparedTransaction& prepared,
     const signing::BlockObservation& block,
     transport::Options options) -> std::expected<std::unique_ptr<SimulationSession>, Error>
 {
@@ -181,8 +173,8 @@ auto SimulationSession::create(
         new SimulationSession{client, prepared, block, options, std::move(*params)}};
 }
 
-auto SimulationSession::dispatch(std::string_view method, std::string_view params, State next)
-    -> std::expected<void, Failure>
+auto SimulationSession::dispatch(
+    std::string_view method, std::string_view params, State next) -> std::expected<void, Failure>
 {
     m_state = State::Failed;
     auto pending = std::make_shared<Pending>();
@@ -250,8 +242,8 @@ auto SimulationSession::advance() -> std::expected<std::optional<SimulationResul
         return std::nullopt;
     };
     const auto replyFailure = [](transport::Error cause) {
-        return std::unexpected{Failure{
-            client::Failure{.cause = cause, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{
+            Failure{client::Failure{.cause = cause, .delivery = transport::Delivery::ReplyReceived}}};
     };
     if (const auto stopped = controlFailure()) {
         return replyFailure(*stopped);
@@ -263,8 +255,8 @@ auto SimulationSession::advance() -> std::expected<std::optional<SimulationResul
     if (const auto stopped = controlFailure()) {
         return replyFailure(*stopped);
     }
-    const auto evidence = signing::SimulationEvidence::record(
-        m_prepared, m_block, signing::SimulationOutcome::Succeeded);
+    const auto evidence =
+        signing::SimulationEvidence::record(m_prepared, m_block, signing::SimulationOutcome::Succeeded);
     if (!evidence) {
         return std::unexpected{Failure{evidence.error()}};
     }
@@ -278,9 +270,7 @@ auto SimulationSession::state() const noexcept -> State
 }
 
 SubmissionSession::SubmissionSession(
-    client::Client& client,
-    signing::SubmissionTracker& tracker,
-    transport::Options options) noexcept
+    client::Client& client, signing::SubmissionTracker& tracker, transport::Options options) noexcept
     : m_client{client}, m_tracker{tracker}, m_options{options}
 {
 }
@@ -294,8 +284,8 @@ SubmissionSession::~SubmissionSession() noexcept
     }
 }
 
-auto SubmissionSession::dispatch(std::string_view method, std::string_view params)
-    -> std::expected<void, client::Failure>
+auto SubmissionSession::dispatch(
+    std::string_view method, std::string_view params) -> std::expected<void, client::Failure>
 {
     auto pending = std::make_shared<Pending>();
     static_assert(std::is_nothrow_move_constructible_v<client::Result>);
@@ -310,8 +300,8 @@ auto SubmissionSession::dispatch(std::string_view method, std::string_view param
     return {};
 }
 
-auto SubmissionSession::settle(const signing::SubmissionEvidence& evidence) noexcept
-    -> std::expected<void, signing::SubmissionError>
+auto SubmissionSession::settle(
+    const signing::SubmissionEvidence& evidence) noexcept -> std::expected<void, signing::SubmissionError>
 {
     m_phase = SubmissionPhase::Failed;
     m_pending.reset();
@@ -319,8 +309,7 @@ auto SubmissionSession::settle(const signing::SubmissionEvidence& evidence) noex
 }
 
 auto SubmissionSession::fail(
-    SubmissionRpcFailure failure,
-    const signing::SubmissionEvidence& evidence) -> Result
+    SubmissionRpcFailure failure, const signing::SubmissionEvidence& evidence) -> Result
 {
     if (const auto recorded = settle(evidence); !recorded) {
         return std::unexpected{SubmissionRpcFailure{recorded.error()}};
@@ -329,8 +318,7 @@ auto SubmissionSession::fail(
 }
 
 auto SubmissionSession::advance(
-    const signing::BlockObservation& current,
-    signing::SubmissionDecision decision) -> Result
+    const signing::BlockObservation& current, signing::SubmissionDecision decision) -> Result
 {
     if (m_phase == SubmissionPhase::Ready) {
         const auto reserved = m_tracker.begin(current, decision);
@@ -381,23 +369,19 @@ auto SubmissionSession::advance(
     const auto text = stringResult(std::get<codec::Success>(*result).json);
     if (chainPhase) {
         if (!text) {
-            return fail(
-                SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply}, signing::NotSent{});
+            return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply}, signing::NotSent{});
         }
         const auto chain = core::UInt256::fromQuantity(*text);
         if (!chain) {
-            return fail(
-                SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply}, signing::NotSent{});
+            return fail(SubmissionRpcFailure{SubmissionRpcError::InvalidChainReply}, signing::NotSent{});
         }
         const auto transaction = m_tracker.transaction();
         const auto approval = transaction.verifiedSignature().approval();
         if (*chain != approval.prepared().chainId()) {
-            return fail(
-                SubmissionRpcFailure{SubmissionRpcError::ChainMismatch}, signing::NotSent{});
+            return fail(SubmissionRpcFailure{SubmissionRpcError::ChainMismatch}, signing::NotSent{});
         }
         if (decision != signing::SubmissionDecision::Authorize) {
-            return fail(
-                SubmissionRpcFailure{signing::SubmissionError::NotAuthorized}, signing::NotSent{});
+            return fail(SubmissionRpcFailure{signing::SubmissionError::NotAuthorized}, signing::NotSent{});
         }
         if (const auto checked = approval.checkCurrent(current); !checked) {
             return fail(SubmissionRpcFailure{checked.error()}, signing::NotSent{});
@@ -418,14 +402,12 @@ auto SubmissionSession::advance(
 
     if (!text) {
         return fail(
-            SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
-            signing::UnknownDelivery{});
+            SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement}, signing::UnknownDelivery{});
     }
     const auto hash = core::Hash256::fromHex(*text);
     if (!hash) {
         return fail(
-            SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement},
-            signing::UnknownDelivery{});
+            SubmissionRpcFailure{SubmissionRpcError::InvalidAcknowledgement}, signing::UnknownDelivery{});
     }
     const signing::TransactionHash acknowledgement{.value = *hash};
     if (const auto recorded = settle(signing::Acknowledged{acknowledgement}); !recorded) {
@@ -440,19 +422,15 @@ auto SubmissionSession::phase() const noexcept -> SubmissionPhase
     return m_phase;
 }
 
-JournaledSubmissionSession::JournaledSubmissionSession(
-    client::Client& client,
-    signing::SubmissionTracker& tracker,
-    signing::AttemptJournal& journal,
+JournaledSubmissionSession::JournaledSubmissionSession(client::Client& client,
+    signing::SubmissionTracker& tracker, signing::AttemptJournal& journal,
     transport::Options options) noexcept
-    : m_tracker{tracker}, m_journal{journal}, m_options{options},
-      m_session{client, tracker, options}
+    : m_tracker{tracker}, m_journal{journal}, m_options{options}, m_session{client, tracker, options}
 {
 }
 
 auto JournaledSubmissionSession::advance(
-    signing::BlockObservation current,
-    signing::SubmissionDecision decision) -> Result
+    signing::BlockObservation current, signing::SubmissionDecision decision) -> Result
 {
     const auto failure = [](SubmissionRpcFailure error) -> Result {
         return std::unexpected{JournaledSubmissionFailure{std::move(error)}};
@@ -469,8 +447,7 @@ auto JournaledSubmissionSession::advance(
             return failure(SubmissionRpcFailure{signing::SubmissionError::NotAuthorized});
         }
         const auto transaction = m_tracker.transaction();
-        if (const auto checked = transaction.verifiedSignature().approval().checkCurrent(current);
-            !checked) {
+        if (const auto checked = transaction.verifiedSignature().approval().checkCurrent(current); !checked) {
             return failure(SubmissionRpcFailure{checked.error()});
         }
         const auto control = [this]() -> std::optional<transport::Error> {
@@ -527,7 +504,7 @@ auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
     return result;
 }
 
-auto blockParams(const signing::BlockObservation& block) -> std::string
+std::string blockParams(const signing::BlockObservation& block)
 {
     return "[\"0x" + [&block] {
         constexpr std::string_view digits{"0123456789abcdef"};
@@ -542,8 +519,8 @@ auto blockParams(const signing::BlockObservation& block) -> std::string
     }() + "\",false]";
 }
 
-auto observedBlock(const codec::Success& reply, const core::UInt256& chain)
-    -> std::expected<signing::BlockObservation, ObservationFailure>
+auto observedBlock(const codec::Success& reply,
+    const core::UInt256& chain) -> std::expected<signing::BlockObservation, ObservationFailure>
 {
     constexpr std::array<std::string_view, 2> keys{"number", "hash"};
     const auto fields = codec::projectStrings(reply, keys);
@@ -584,19 +561,15 @@ auto observedReceipt(const codec::Success& reply, const signing::RecoveryIdentit
     if (*sender != identity.sender) {
         return std::unexpected{ObservationFailure{ObservationError::SenderMismatch}};
     }
-    return signing::ReceiptObservation{
-        .hash = identity.hash,
+    return signing::ReceiptObservation{.hash = identity.hash,
         .block = {.chainId = identity.chainId, .number = *height, .hash = *blockHash},
-        .outcome = status == "0x1" ? signing::ReceiptOutcome::Succeeded
-                                   : signing::ReceiptOutcome::Reverted};
+        .outcome = status == "0x1" ? signing::ReceiptOutcome::Succeeded : signing::ReceiptOutcome::Reverted};
 }
 
 }
 
-ReconciliationSession::ReconciliationSession(
-    client::Client& client,
-    const signing::SignedTransaction& transaction,
-    const signing::BlockObservation& nonceBlock,
+ReconciliationSession::ReconciliationSession(client::Client& client,
+    const signing::SignedTransaction& transaction, const signing::BlockObservation& nonceBlock,
     transport::Options options) noexcept
     : m_client{client}, m_transaction{transaction}, m_nonceBlock{nonceBlock}, m_options{options}
 {
@@ -605,22 +578,16 @@ ReconciliationSession::ReconciliationSession(
 namespace {
 
 template <typename Pending>
-auto dispatchObservation(
-    client::Client& client,
-    const transport::Options& options,
-    ObservationPhase& currentPhase,
-    std::shared_ptr<Pending>& storage,
-    std::string_view method,
-    std::string_view params,
-    ObservationPhase phase) -> std::expected<void, ObservationFailure>
+auto dispatchObservation(client::Client& client, const transport::Options& options,
+    ObservationPhase& currentPhase, std::shared_ptr<Pending>& storage, std::string_view method,
+    std::string_view params, ObservationPhase phase) -> std::expected<void, ObservationFailure>
 {
     currentPhase = ObservationPhase::Failed;
     auto pending = std::make_shared<Pending>();
     static_assert(std::is_nothrow_move_constructible_v<client::Result>);
-    const auto accepted =
-        client.submit(method, params, options, [pending](client::Result result) noexcept {
-            pending->result.emplace(std::move(result));
-        });
+    const auto accepted = client.submit(method, params, options, [pending](client::Result result) noexcept {
+        pending->result.emplace(std::move(result));
+    });
     if (!accepted) {
         return std::unexpected{ObservationFailure{accepted.error()}};
     }
@@ -630,23 +597,18 @@ auto dispatchObservation(
 }
 
 template <typename Pending, typename Dispatch>
-auto advanceObservation(
-    const signing::RecoveryIdentity& identity,
-    const signing::BlockObservation& nonceBlock,
-    const transport::Options& options,
-    std::optional<signing::ReceiptObservation>& receipt,
-    ObservationPhase& currentPhase,
+auto advanceObservation(const signing::RecoveryIdentity& identity,
+    const signing::BlockObservation& nonceBlock, const transport::Options& options,
+    std::optional<signing::ReceiptObservation>& receipt, ObservationPhase& currentPhase,
     std::shared_ptr<Pending>& pending,
-    Dispatch&& dispatch)
-    -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>
+    Dispatch&& dispatch) -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>
 {
     if (currentPhase == ObservationPhase::Ready) {
         if (nonceBlock.chainId != identity.chainId) {
             currentPhase = ObservationPhase::Failed;
             return std::unexpected{ObservationFailure{ObservationError::ChainMismatch}};
         }
-        if (const auto sent = dispatch("eth_chainId", "[]", ObservationPhase::ChainPending);
-            !sent) {
+        if (const auto sent = dispatch("eth_chainId", "[]", ObservationPhase::ChainPending); !sent) {
             return std::unexpected{sent.error()};
         }
         return std::nullopt;
@@ -667,8 +629,7 @@ auto advanceObservation(
         return std::unexpected{ObservationFailure{std::move(*remote)}};
     }
     const auto& reply = std::get<codec::Success>(*result);
-    const auto next = [&dispatch](
-                          std::string_view method, std::string_view params, ObservationPhase stage)
+    const auto next = [&dispatch](std::string_view method, std::string_view params, ObservationPhase stage)
         -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure> {
         if (const auto sent = dispatch(method, params, stage); !sent) {
             return std::unexpected{sent.error()};
@@ -687,9 +648,7 @@ auto advanceObservation(
         if (*chain != identity.chainId) {
             return std::unexpected{ObservationFailure{ObservationError::ChainMismatch}};
         }
-        return next(
-            "eth_getTransactionReceipt",
-            "[\"" + identity.hash.value.toHex() + "\"]",
+        return next("eth_getTransactionReceipt", "[\"" + identity.hash.value.toHex() + "\"]",
             ObservationPhase::ReceiptPending);
     }
     if (phase == ObservationPhase::ReceiptPending) {
@@ -700,15 +659,11 @@ auto advanceObservation(
         receipt = *observed;
         if (receipt) {
             return next(
-                "eth_getBlockByNumber",
-                blockParams(receipt->block),
-                ObservationPhase::ReceiptBlockPending);
+                "eth_getBlockByNumber", blockParams(receipt->block), ObservationPhase::ReceiptBlockPending);
         }
-        return next(
-            "eth_getBlockByNumber", blockParams(nonceBlock), ObservationPhase::NonceBlockPending);
+        return next("eth_getBlockByNumber", blockParams(nonceBlock), ObservationPhase::NonceBlockPending);
     }
-    if (phase == ObservationPhase::ReceiptBlockPending ||
-        phase == ObservationPhase::NonceBlockPending) {
+    if (phase == ObservationPhase::ReceiptBlockPending || phase == ObservationPhase::NonceBlockPending) {
         const auto block = observedBlock(reply, identity.chainId);
         if (!block) {
             return std::unexpected{block.error()};
@@ -717,10 +672,7 @@ auto advanceObservation(
             if (*block != receipt->block) {
                 return std::unexpected{ObservationFailure{ObservationError::NoncanonicalReceipt}};
             }
-            return next(
-                "eth_getBlockByNumber",
-                blockParams(nonceBlock),
-                ObservationPhase::NonceBlockPending);
+            return next("eth_getBlockByNumber", blockParams(nonceBlock), ObservationPhase::NonceBlockPending);
         }
         if (*block != nonceBlock) {
             return std::unexpected{ObservationFailure{ObservationError::InvalidBlockReply}};
@@ -748,8 +700,7 @@ auto advanceObservation(
             client::Failure{.cause = *control, .delivery = transport::Delivery::ReplyReceived}}};
     }
     currentPhase = ObservationPhase::Complete;
-    return ReconciliationObservation{
-        .hash = identity.hash,
+    return ReconciliationObservation{.hash = identity.hash,
         .sender = identity.sender,
         .transactionNonce = identity.nonce,
         .receipt = receipt,
@@ -759,9 +710,7 @@ auto advanceObservation(
 
 }
 
-auto ReconciliationSession::dispatch(
-    std::string_view method,
-    std::string_view params,
+auto ReconciliationSession::dispatch(std::string_view method, std::string_view params,
     ObservationPhase phase) -> std::expected<void, ObservationFailure>
 {
     return dispatchObservation(m_client, m_options, m_phase, m_pending, method, params, phase);
@@ -770,30 +719,21 @@ auto ReconciliationSession::dispatch(
 auto ReconciliationSession::advance()
     -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>
 {
-    return advanceObservation(
-        signing::RecoveryRecord::capture(m_transaction).identity(),
-        m_nonceBlock,
-        m_options,
-        m_receipt,
-        m_phase,
-        m_pending,
+    return advanceObservation(signing::RecoveryRecord::capture(m_transaction).identity(), m_nonceBlock,
+        m_options, m_receipt, m_phase, m_pending,
         [this](std::string_view method, std::string_view params, ObservationPhase phase) {
             return dispatch(method, params, phase);
         });
 }
 
-RecoveryObservationSession::RecoveryObservationSession(
-    client::Client& client,
-    const signing::RecoveryRecord& record,
-    const signing::BlockObservation& nonceBlock,
+RecoveryObservationSession::RecoveryObservationSession(client::Client& client,
+    const signing::RecoveryRecord& record, const signing::BlockObservation& nonceBlock,
     transport::Options options) noexcept
     : m_client{client}, m_identity{record.identity()}, m_nonceBlock{nonceBlock}, m_options{options}
 {
 }
 
-auto RecoveryObservationSession::dispatch(
-    std::string_view method,
-    std::string_view params,
+auto RecoveryObservationSession::dispatch(std::string_view method, std::string_view params,
     ObservationPhase phase) -> std::expected<void, ObservationFailure>
 {
     return dispatchObservation(m_client, m_options, m_phase, m_pending, method, params, phase);
@@ -802,13 +742,7 @@ auto RecoveryObservationSession::dispatch(
 auto RecoveryObservationSession::advance()
     -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>
 {
-    return advanceObservation(
-        m_identity,
-        m_nonceBlock,
-        m_options,
-        m_receipt,
-        m_phase,
-        m_pending,
+    return advanceObservation(m_identity, m_nonceBlock, m_options, m_receipt, m_phase, m_pending,
         [this](std::string_view method, std::string_view params, ObservationPhase phase) {
             return dispatch(method, params, phase);
         });
@@ -819,9 +753,7 @@ auto RecoveryObservationSession::phase() const noexcept -> ObservationPhase
     return m_phase;
 }
 
-auto applyReconciliation(
-    signing::SubmissionTracker& tracker,
-    const ReconciliationObservation& observation,
+auto applyReconciliation(signing::SubmissionTracker& tracker, const ReconciliationObservation& observation,
     const std::optional<signing::BlockObservation>& replacement) noexcept
     -> std::expected<ReconciliationAssessment, ReconciliationFailure>
 {
@@ -842,11 +774,10 @@ auto applyReconciliation(
     if (const auto applied = tracker.reconcile(observation.receipt, replacement); !applied) {
         return std::unexpected{ReconciliationFailure{applied.error()}};
     }
-    const auto relation = observation.accountNonce < observation.transactionNonce
-                              ? NonceRelation::BelowTransaction
-                          : observation.accountNonce == observation.transactionNonce
-                              ? NonceRelation::EqualToTransaction
-                              : NonceRelation::AboveTransaction;
+    const auto relation =
+        observation.accountNonce < observation.transactionNonce    ? NonceRelation::BelowTransaction
+        : observation.accountNonce == observation.transactionNonce ? NonceRelation::EqualToTransaction
+                                                                   : NonceRelation::AboveTransaction;
     return ReconciliationAssessment{.state = tracker.state(), .nonceRelation = relation};
 }
 

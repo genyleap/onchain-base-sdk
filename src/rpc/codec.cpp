@@ -63,7 +63,7 @@ static_assert(maximumNodes == tree::maximumNodes);
 }
 
 [[nodiscard]] auto parse(std::string_view input, std::size_t depthLimit = maximumDepth,
-                         std::size_t nodeLimit = maximumNodes) -> std::expected<Node, Error>
+    std::size_t nodeLimit = maximumNodes) -> std::expected<Node, Error>
 {
     auto result = tree::parse(input, depthLimit, nodeLimit);
     if (!result) {
@@ -103,8 +103,7 @@ static_assert(maximumNodes == tree::maximumNodes);
     bool first = true;
     for (const auto& child : node.children) {
         if ((!first && !append(output, ",")) ||
-            (object && (!appendString(output, child.key) || !append(output, ":"))) ||
-            !emit(child, output)) {
+            (object && (!appendString(output, child.key) || !append(output, ":"))) || !emit(child, output)) {
             return false;
         }
         first = false;
@@ -132,10 +131,9 @@ static_assert(maximumNodes == tree::maximumNodes);
 
 [[nodiscard]] bool validSubscription(std::string_view id) noexcept
 {
-    return !id.empty() && id.size() <= maximumSubscriptionIdSize &&
-           std::ranges::all_of(id, [](char c) {
-               return c >= 0x21 && c <= 0x7e;
-           });
+    return !id.empty() && id.size() <= maximumSubscriptionIdSize && std::ranges::all_of(id, [](char c) {
+        return c >= 0x21 && c <= 0x7e;
+    });
 }
 
 [[nodiscard]] auto decodeReply(const Node* result, const Node* error) -> std::expected<Reply, Error>
@@ -171,23 +169,21 @@ static_assert(maximumNodes == tree::maximumNodes);
 }
 
 [[nodiscard]] auto validateProjectionField(
-    std::span<const ProjectionField> fields,
-    std::size_t index) noexcept -> std::expected<void, Error>
+    std::span<const ProjectionField> fields, std::size_t index) noexcept -> std::expected<void, Error>
 {
     const auto& spec = fields[index];
     if (spec.key.size() > maximumKeySize) {
         return std::unexpected{Error::SizeLimit};
     }
     if ((spec.kind != ProjectionKind::String && spec.kind != ProjectionKind::Boolean) ||
-        std::ranges::find(fields.first(index), spec.key, &ProjectionField::key) !=
-            fields.first(index).end()) {
+        std::ranges::find(fields.first(index), spec.key, &ProjectionField::key) != fields.first(index).end()) {
         return std::unexpected{Error::InvalidResult};
     }
     return {};
 }
 
-[[nodiscard]] auto projectRow(const Node& node, std::span<const ProjectionField> fields)
-    -> std::expected<ProjectedRow, Error>
+[[nodiscard]] auto projectRow(
+    const Node& node, std::span<const ProjectionField> fields) -> std::expected<ProjectedRow, Error>
 {
     if (node.kind != Kind::Object) {
         return std::unexpected{Error::InvalidResult};
@@ -217,8 +213,8 @@ static_assert(maximumNodes == tree::maximumNodes);
 
 }
 
-auto projectStrings(const Success& result, std::span<const std::string_view> keys)
-    -> std::expected<std::vector<std::string>, Error>
+auto projectStrings(const Success& result,
+    std::span<const std::string_view> keys) -> std::expected<std::vector<std::string>, Error>
 {
     if (keys.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -239,8 +235,8 @@ auto projectStrings(const Success& result, std::span<const std::string_view> key
     return output;
 }
 
-auto projectOptionalStrings(const Success& result, std::span<const std::string_view> keys)
-    -> std::expected<std::vector<std::optional<std::string>>, Error>
+auto projectOptionalStrings(const Success& result,
+    std::span<const std::string_view> keys) -> std::expected<std::vector<std::optional<std::string>>, Error>
 {
     if (keys.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -276,8 +272,8 @@ auto projectOptionalStrings(const Success& result, std::span<const std::string_v
     return output;
 }
 
-auto projectFields(const Success& result, std::span<const ProjectionField> fields)
-    -> std::expected<ProjectedRow, Error>
+auto projectFields(
+    const Success& result, std::span<const ProjectionField> fields) -> std::expected<ProjectedRow, Error>
 {
     if (fields.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -289,8 +285,8 @@ auto projectFields(const Success& result, std::span<const ProjectionField> field
     return projectRow(*parsed, fields);
 }
 
-auto projectRows(const Success& result, std::span<const ProjectionField> fields)
-    -> std::expected<std::vector<ProjectedRow>, Error>
+auto projectRows(const Success& result,
+    std::span<const ProjectionField> fields) -> std::expected<std::vector<ProjectedRow>, Error>
 {
     if (fields.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -323,8 +319,8 @@ auto projectRows(const Success& result, std::span<const ProjectionField> fields)
     return output;
 }
 
-auto encodeRequest(RequestId id, std::string_view method, std::string_view params)
-    -> std::expected<std::string, Error>
+auto encodeRequest(
+    RequestId id, std::string_view method, std::string_view params) -> std::expected<std::string, Error>
 {
     if (!validMethod(method)) {
         return std::unexpected{Error::InvalidMethod};
@@ -381,8 +377,8 @@ auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>
     const auto* method = field(*parsed, "method");
     const auto* params = field(*parsed, "params");
     if (method) {
-        if (id || result || error || method->kind != Kind::String ||
-            method->text != "eth_subscription" || !params || params->kind != Kind::Object) {
+        if (id || result || error || method->kind != Kind::String || method->text != "eth_subscription" ||
+            !params || params->kind != Kind::Object) {
             return std::unexpected{Error::InvalidNotification};
         }
         const auto* subscription = field(*params, "subscription");
@@ -400,8 +396,7 @@ auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>
     if (params || !id || (result == nullptr) == (error == nullptr)) {
         return std::unexpected{Error::InvalidEnvelope};
     }
-    if (id->kind != Kind::String || id->text.empty() ||
-        (id->text.size() > 1 && id->text.front() == '0')) {
+    if (id->kind != Kind::String || id->text.empty() || (id->text.size() > 1 && id->text.front() == '0')) {
         return std::unexpected{Error::InvalidResponseId};
     }
     std::uint64_t value{};
@@ -421,8 +416,8 @@ SessionRouter::SessionRouter(std::uint64_t first) noexcept : m_next(first)
 {
 }
 
-auto SessionRouter::begin(std::string_view method, std::string_view params)
-    -> std::expected<PendingRequest, RoutingFailure>
+auto SessionRouter::begin(
+    std::string_view method, std::string_view params) -> std::expected<PendingRequest, RoutingFailure>
 {
     if (!m_active) {
         return std::unexpected{RoutingFailure{RoutingError::Closed}};
@@ -501,8 +496,7 @@ auto SessionRouter::route(std::string_view payload) -> std::expected<Inbound, Ro
             m_pending.reset();
         } else {
             const auto& notification = std::get<SubscriptionNotification>(*message);
-            if (std::ranges::find(m_subscriptions, notification.subscription) ==
-                m_subscriptions.end()) {
+            if (std::ranges::find(m_subscriptions, notification.subscription) == m_subscriptions.end()) {
                 invalidate();
                 return std::unexpected{RoutingFailure{RoutingError::UnknownSubscription}};
             }
@@ -536,8 +530,7 @@ std::size_t SessionRouter::subscriptionCount() const noexcept
     return m_subscriptions.size();
 }
 
-auto NotificationQueue::push(const SubscriptionNotification& notification)
-    -> std::expected<void, QueueError>
+auto NotificationQueue::push(const SubscriptionNotification& notification) -> std::expected<void, QueueError>
 {
     if (!m_active) {
         return std::unexpected{QueueError::Closed};
@@ -594,18 +587,18 @@ auto NotificationQueue::failure() const noexcept -> std::optional<QueueError>
     return m_failure;
 }
 
-auto NotificationQueue::size() const noexcept -> std::size_t
+std::size_t NotificationQueue::size() const noexcept
 {
     return m_queue.size();
 }
 
-auto NotificationQueue::queuedBytes() const noexcept -> std::size_t
+std::size_t NotificationQueue::queuedBytes() const noexcept
 {
     return m_bytes;
 }
 
-auto SubscriptionSession::subscribe(std::string_view params)
-    -> std::expected<PendingRequest, SubscriptionFailure>
+auto SubscriptionSession::subscribe(
+    std::string_view params) -> std::expected<PendingRequest, SubscriptionFailure>
 {
     if (m_phase != SubscriptionPhase::Ready) {
         return std::unexpected{SubscriptionFailure{SubscriptionError::InvalidState}};
@@ -614,8 +607,8 @@ auto SubscriptionSession::subscribe(std::string_view params)
         const auto parsed = parse(params);
         if (!parsed || parsed->kind != Kind::Array) {
             abandon();
-            return std::unexpected{SubscriptionFailure{
-                RoutingFailure{parsed ? Error::InvalidParams : parsed.error()}}};
+            return std::unexpected{
+                SubscriptionFailure{RoutingFailure{parsed ? Error::InvalidParams : parsed.error()}}};
         }
         auto request = m_router.begin("eth_subscribe", params);
         if (!request) {
@@ -655,11 +648,9 @@ auto SubscriptionSession::unsubscribe() -> std::expected<PendingRequest, Subscri
     }
 }
 
-auto SubscriptionSession::receive(std::string_view payload)
-    -> std::expected<void, SubscriptionFailure>
+auto SubscriptionSession::receive(std::string_view payload) -> std::expected<void, SubscriptionFailure>
 {
-    const auto fail =
-        [this](SubscriptionFailure error) -> std::expected<void, SubscriptionFailure> {
+    const auto fail = [this](SubscriptionFailure error) -> std::expected<void, SubscriptionFailure> {
         abandon();
         return std::unexpected{std::move(error)};
     };

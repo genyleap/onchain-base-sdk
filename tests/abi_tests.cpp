@@ -33,8 +33,7 @@ int testStatic()
     word.front() = 0xab;
     word.back() = 0xcd;
     const abi::Values values{*amount, *address, true, word};
-    constexpr std::array types{
-        abi::Type::UInt256, abi::Type::Address, abi::Type::Bool, abi::Type::Bytes32};
+    constexpr std::array types{abi::Type::UInt256, abi::Type::Address, abi::Type::Bool, abi::Type::Bytes32};
     const auto encoded = abi::encode(values);
     if (!encoded || encoded->size() != 128) {
         return 2;
@@ -42,9 +41,8 @@ int testStatic()
     abi::Bytes expected(128, 0);
     expected[30] = 0x12;
     expected[31] = 0x34;
-    const std::array<std::uint8_t, 20> addressBytes{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
-                                                    0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd,
-                                                    0xee, 0xff, 0x00, 0x11, 0x22, 0x33};
+    const std::array<std::uint8_t, 20> addressBytes{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+        0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00, 0x11, 0x22, 0x33};
     for (std::size_t index{}; index < addressBytes.size(); ++index) {
         expected[44 + index] = addressBytes[index];
     }
@@ -141,9 +139,7 @@ int testLimits()
     if (!hasError(abi::encode(oversized), abi::Error::SizeLimit)) {
         return 22;
     }
-    if (!hasError(
-            abi::encode(abi::Values(abi::maximumParameterCount + 1, false)),
-            abi::Error::SizeLimit)) {
+    if (!hasError(abi::encode(abi::Values(abi::maximumParameterCount + 1, false)), abi::Error::SizeLimit)) {
         return 23;
     }
     constexpr std::array invalid{static_cast<abi::Type>(99)};
@@ -175,9 +171,7 @@ int testScalarWidths()
         for (std::size_t index{start + 1}; index < signedMin.size(); ++index) {
             signedMin[index] = 0;
         }
-        const std::array types{
-            ScalarType{ScalarKind::Unsigned, width},
-            ScalarType{ScalarKind::Signed, width},
+        const std::array types{ScalarType{ScalarKind::Unsigned, width}, ScalarType{ScalarKind::Signed, width},
             ScalarType{ScalarKind::Signed, width}};
         const abi::ScalarValues values{
             core::UInt256{unsignedMax}, abi::SignedWord{signedMax}, abi::SignedWord{signedMin}};
@@ -196,10 +190,8 @@ int testScalarWidths()
             const std::array unsignedType{ScalarType{ScalarKind::Unsigned, width}};
             const abi::ScalarValues unsignedValues{core::UInt256{badUnsigned}};
             const abi::Bytes unsignedWire(badUnsigned.begin(), badUnsigned.end());
-            if (!hasError(
-                    abi::encodeScalars(unsignedType, unsignedValues), abi::Error::NonCanonical) ||
-                !hasError(
-                    abi::decodeScalars(unsignedType, unsignedWire), abi::Error::NonCanonical)) {
+            if (!hasError(abi::encodeScalars(unsignedType, unsignedValues), abi::Error::NonCanonical) ||
+                !hasError(abi::decodeScalars(unsignedType, unsignedWire), abi::Error::NonCanonical)) {
                 return 31;
             }
             auto badSigned = signedMin;
@@ -238,9 +230,7 @@ int testScalarWidths()
         return 35;
     }
     const std::array fixed{ScalarType{ScalarKind::FixedBytes, 3}};
-    return hasError(
-               abi::encodeScalars(fixed, abi::ScalarValues{abi::Bytes{1, 2}}),
-               abi::Error::NonCanonical)
+    return hasError(abi::encodeScalars(fixed, abi::ScalarValues{abi::Bytes{1, 2}}), abi::Error::NonCanonical)
                ? 0
                : 36;
 }
@@ -251,8 +241,7 @@ int testStrings()
 
     using abi::ScalarType;
 
-    const std::array types{
-        ScalarType{ScalarKind::String, 0}, ScalarType{ScalarKind::DynamicBytes, 0}};
+    const std::array types{ScalarType{ScalarKind::String, 0}, ScalarType{ScalarKind::DynamicBytes, 0}};
     const std::string utf8{"\xc3\xa9\x00\xf0\x9f\x98\x80", 7};
     const abi::ScalarValues values{utf8, abi::Bytes{0xff}};
     abi::Bytes expected(192, 0);
@@ -273,15 +262,9 @@ int testStrings()
 
     const std::array stringType{ScalarType{ScalarKind::String, 0}};
     for (const auto& invalid :
-         {std::string{"\xc0\x80"},
-          std::string{"\xed\xa0\x80"},
-          std::string{"\xf4\x90\x80\x80"},
-          std::string{"\xe2\x82"},
-          std::string{"\x80"},
-          std::string{"\xe2\x28\xa1"}}) {
-        if (!hasError(
-                abi::encodeScalars(stringType, abi::ScalarValues{invalid}),
-                abi::Error::NonCanonical)) {
+        {std::string{"\xc0\x80"}, std::string{"\xed\xa0\x80"}, std::string{"\xf4\x90\x80\x80"},
+            std::string{"\xe2\x82"}, std::string{"\x80"}, std::string{"\xe2\x28\xa1"}}) {
+        if (!hasError(abi::encodeScalars(stringType, abi::ScalarValues{invalid}), abi::Error::NonCanonical)) {
             return 41;
         }
     }
@@ -292,9 +275,7 @@ int testStrings()
 
     const abi::ScalarValues oversized{std::string(abi::maximumEncodedSize, 'a')};
     if (!hasError(abi::encodeScalars(stringType, oversized), abi::Error::SizeLimit) ||
-        !hasError(
-            abi::encodeScalars(stringType, abi::ScalarValues{abi::Bytes{}}),
-            abi::Error::InvalidType) ||
+        !hasError(abi::encodeScalars(stringType, abi::ScalarValues{abi::Bytes{}}), abi::Error::InvalidType) ||
         !hasError(abi::encodeScalars(stringType, {}), abi::Error::InvalidType)) {
         return 43;
     }
@@ -375,8 +356,7 @@ int testFixedPointAndFunction()
         return 56;
     }
     const std::array functionType{ScalarType{ScalarKind::Function, 0}};
-    return hasError(
-               abi::encodeScalars(functionType, abi::ScalarValues{abi::Bytes(23, 0)}),
+    return hasError(abi::encodeScalars(functionType, abi::ScalarValues{abi::Bytes(23, 0)}),
                abi::Error::NonCanonical)
                ? 0
                : 57;

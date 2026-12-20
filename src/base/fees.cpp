@@ -14,8 +14,8 @@ namespace onchain::base::fees {
 
 namespace {
 
-auto multiply(const core::UInt256& lhs, const core::UInt256& rhs) noexcept
-    -> std::expected<core::UInt256, Error>
+auto multiply(
+    const core::UInt256& lhs, const core::UInt256& rhs) noexcept -> std::expected<core::UInt256, Error>
 {
     const auto left = lhs.bytes();
     const auto right = rhs.bytes();
@@ -73,8 +73,8 @@ auto divideMillion(const core::UInt256& value) noexcept -> core::UInt256
 
 }
 
-auto operatorFee(OperatorFormula formula, const OperatorInputs& inputs) noexcept
-    -> std::expected<core::UInt256, OperatorError>
+auto operatorFee(OperatorFormula formula,
+    const OperatorInputs& inputs) noexcept -> std::expected<core::UInt256, OperatorError>
 {
     if (formula != OperatorFormula::Isthmus && formula != OperatorFormula::Jovian) {
         return std::unexpected{OperatorError::UnsupportedFormula};

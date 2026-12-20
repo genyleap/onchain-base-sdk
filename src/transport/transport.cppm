@@ -74,9 +74,7 @@ public:
      * Explicit now supports deterministic tests; use Clock::now() for real calls.
      */
     [[nodiscard]] static auto create(
-        std::string_view payload,
-        Options options,
-        Clock::time_point now) -> std::expected<Request, Error>;
+        std::string_view payload, Options options, Clock::time_point now) -> std::expected<Request, Error>;
 
     /**
      * @brief Revalidate before enqueue/send, and during operation.
@@ -109,9 +107,7 @@ using Result = std::expected<std::string, Failure>;
  * Borrowed payload is used only within the call. Allocation can throw.
  */
 [[nodiscard]] auto acceptReply(
-    const Request& request,
-    std::string_view payload,
-    Clock::time_point now) -> Result;
+    const Request& request, std::string_view payload, Clock::time_point now) -> Result;
 
 /** @brief Owning, nonthrowing completion callback; invoked at most once per exchange. */
 using Completion = std::move_only_function<void(Result) noexcept>;
@@ -135,8 +131,8 @@ public:
      * Caller keeps adapter and callback-captured external state alive through
      * completion; use owning captures for deferred work. No automatic retries.
      */
-    [[nodiscard]] virtual auto submit(Request request, Completion completion)
-        -> std::expected<void, Error> = 0;
+    [[nodiscard]] virtual auto submit(
+        Request request, Completion completion) -> std::expected<void, Error> = 0;
 };
 
 }

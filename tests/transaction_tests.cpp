@@ -26,22 +26,7 @@ int golden()
     const tx::Fields fields{
         .chainId = *chain, .maxPriorityFeePerGas = *one, .maxFeePerGas = *two, .gasLimit = 21000};
     const tx::Preimage expected{
-        0x02,
-        0xce,
-        0x83,
-        0x01,
-        0x4a,
-        0x34,
-        0x80,
-        0x01,
-        0x02,
-        0x82,
-        0x52,
-        0x08,
-        0x80,
-        0x80,
-        0x80,
-        0xc0};
+        0x02, 0xce, 0x83, 0x01, 0x4a, 0x34, 0x80, 0x01, 0x02, 0x82, 0x52, 0x08, 0x80, 0x80, 0x80, 0xc0};
     const auto creation = tx::prepare(*chain, fields);
     if (!creation || *creation != expected) {
         return 2;
@@ -100,8 +85,7 @@ int ownership()
         return 1;
     }
     std::array<std::uint8_t, 2> data{0xaa, 0xbb};
-    tx::Fields fields{
-        .chainId = *chain,
+    tx::Fields fields{.chainId = *chain,
         .nonce = std::numeric_limits<std::uint64_t>::max(),
         .maxPriorityFeePerGas = *maximum,
         .maxFeePerGas = *maximum,

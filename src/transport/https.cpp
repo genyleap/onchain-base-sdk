@@ -76,8 +76,7 @@ bool validHostname(std::string_view name)
         const auto label = name.substr(0, dot);
         if (label.empty() || label.size() > 63 || label.front() == '-' || label.back() == '-' ||
             !std::ranges::all_of(label, [](char c) {
-                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-                       c == '-';
+                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
             })) {
             return false;
         }
@@ -89,22 +88,20 @@ bool validHostname(std::string_view name)
     return true;
 }
 
-auto sameOrigin(const HttpsEndpoint& endpoint, std::string_view hostname,
-    std::uint16_t port) noexcept -> bool
+bool sameOrigin(const HttpsEndpoint& endpoint, std::string_view hostname, std::uint16_t port) noexcept
 {
     const auto lower = [](char c) {
         return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
     };
-    return port == endpoint.port &&
-           std::ranges::equal(hostname, endpoint.hostname, [&](char a, char b) {
-               return lower(a) == lower(b);
-           });
+    return port == endpoint.port && std::ranges::equal(hostname, endpoint.hostname, [&](char a, char b) {
+        return lower(a) == lower(b);
+    });
 }
 
 bool validTarget(std::string_view target)
 {
-    return !target.empty() && target.size() <= 2048 && target.front() == '/' &&
-           !target.starts_with("//") && std::ranges::all_of(target, [](char c) {
+    return !target.empty() && target.size() <= 2048 && target.front() == '/' && !target.starts_with("//") &&
+           std::ranges::all_of(target, [](char c) {
                return c >= 0x21 && c <= 0x7e && c != '#' && c != '\\';
            });
 }
@@ -137,11 +134,7 @@ struct Exchange final {
     bool pending{};
     std::size_t initialFieldCount{};
 
-    Exchange(
-        net::io_context& io,
-        ssl::context& context,
-        const HttpsEndpoint& endpoint,
-        Operation value)
+    Exchange(net::io_context& io, ssl::context& context, const HttpsEndpoint& endpoint, Operation value)
         : operation(std::move(value)), stream(io, context)
     {
         incoming.header_limit(
@@ -154,8 +147,7 @@ struct Exchange final {
             outgoing.body() = message->request.payload();
         } else {
             const auto& request = std::get<HttpOperation>(operation).request;
-            outgoing.method(
-                request.method() == http::Method::Get ? wire::verb::get : wire::verb::post);
+            outgoing.method(request.method() == http::Method::Get ? wire::verb::get : wire::verb::post);
             outgoing.target(request.target());
             for (const auto& field : request.fields()) {
                 outgoing.insert(field.name, field.value);
@@ -246,12 +238,8 @@ struct Exchange final {
                     fail(Error::InvalidReply);
                     return;
                 }
-                value->result.emplace(http::acceptReply(
-                    value->request,
-                    static_cast<std::uint16_t>(status),
-                    std::span<const http::FieldView>{fields}.first(count),
-                    message.body(),
-                    Clock::now()));
+                value->result.emplace(http::acceptReply(value->request, static_cast<std::uint16_t>(status),
+                    std::span<const http::FieldView>{fields}.first(count), message.body(), Clock::now()));
                 stage = Stage::Done;
                 closeSocket();
             } else if (status == 429) {
@@ -279,10 +267,8 @@ struct Exchange final {
             return;
         }
         if (error) {
-            fail(
-                error == wire::error::body_limit || error == wire::error::header_limit
-                    ? Error::SizeLimit
-                    : code);
+            fail(error == wire::error::body_limit || error == wire::error::header_limit ? Error::SizeLimit
+                                                                                        : code);
             return;
         }
         if (const auto valid = check(); !valid) {
@@ -310,7 +296,7 @@ struct Exchange final {
                     message.base().count(wire::field::upgrade) != 0 ||
                     message.base().count(wire::field::content_encoding) > 1 ||
                     (message.base().count(wire::field::content_encoding) == 1 &&
-                     message[wire::field::content_encoding] != "identity")) {
+                        message[wire::field::content_encoding] != "identity")) {
                     if (incoming.is_done()) {
                         delivery = Delivery::ReplyReceived;
                     }
@@ -352,16 +338,15 @@ struct Exchange final {
             pending = false;
             break;
         case Stage::Connect:
-            stream.next_layer().async_connect(
-                routes[routeIndex], [this](error_code error) noexcept {
-                    if (error && !done() && check() && routeIndex + 1 < routeCount) {
-                        closeSocket();
-                        ++routeIndex;
-                        pending = false;
-                        return;
-                    }
-                    advance(error, Stage::Handshake, Error::IoFailure);
-                });
+            stream.next_layer().async_connect(routes[routeIndex], [this](error_code error) noexcept {
+                if (error && !done() && check() && routeIndex + 1 < routeCount) {
+                    closeSocket();
+                    ++routeIndex;
+                    pending = false;
+                    return;
+                }
+                advance(error, Stage::Handshake, Error::IoFailure);
+            });
             break;
         case Stage::Handshake:
             stream.async_handshake(ssl::stream_base::client, [this](error_code error) noexcept {
@@ -375,16 +360,14 @@ struct Exchange final {
             });
             break;
         case Stage::Header:
-            wire::async_read_header(
-                stream, buffer, incoming, [this](error_code error, std::size_t) noexcept {
-                    advance(error, Stage::Body, Error::InvalidReply);
-                });
+            wire::async_read_header(stream, buffer, incoming, [this](error_code error, std::size_t) noexcept {
+                advance(error, Stage::Body, Error::InvalidReply);
+            });
             break;
         case Stage::Body:
-            wire::async_read(
-                stream, buffer, incoming, [this](error_code error, std::size_t) noexcept {
-                    advance(error, Stage::Done, Error::InvalidReply);
-                });
+            wire::async_read(stream, buffer, incoming, [this](error_code error, std::size_t) noexcept {
+                advance(error, Stage::Done, Error::InvalidReply);
+            });
             break;
         case Stage::Done:
             pending = false;
@@ -421,9 +404,7 @@ struct Engine {
             resolver.emplace(io);
         }
         resolving = true;
-        resolver->async_resolve(
-            endpoint.hostname,
-            std::to_string(endpoint.port),
+        resolver->async_resolve(endpoint.hostname, std::to_string(endpoint.port),
             tcp::resolver::numeric_service,
             [this](error_code error, tcp::resolver::results_type results) noexcept {
                 resolving = false;
@@ -444,8 +425,8 @@ struct Engine {
                 }
                 for (const auto& entry : results) {
                     const auto route = entry.endpoint();
-                    const auto end = exchange->routes.begin() +
-                                     static_cast<std::ptrdiff_t>(exchange->routeCount);
+                    const auto end =
+                        exchange->routes.begin() + static_cast<std::ptrdiff_t>(exchange->routeCount);
                     if (std::find(exchange->routes.begin(), end, route) == end) {
                         exchange->routes[exchange->routeCount++] = route;
                     }
@@ -483,8 +464,7 @@ struct Engine {
 };
 
 template <typename Impl>
-auto makeEngine(HttpsEndpoint endpoint, bool resolve)
-    -> std::expected<std::unique_ptr<Impl>, HttpsError>
+auto makeEngine(HttpsEndpoint endpoint, bool resolve) -> std::expected<std::unique_ptr<Impl>, HttpsError>
 {
     if (endpoint.address.empty() != resolve || endpoint.address.size() > 64 ||
         endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||
@@ -629,20 +609,20 @@ HttpsTransport::~HttpsTransport()
     m_impl->close();
 }
 
-auto HttpsTransport::create(HttpsEndpoint endpoint)
-    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+auto HttpsTransport::create(
+    HttpsEndpoint endpoint) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
 {
     return createImpl(std::move(endpoint), false);
 }
 
-auto HttpsTransport::createResolved(HttpsEndpoint endpoint)
-    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+auto HttpsTransport::createResolved(
+    HttpsEndpoint endpoint) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
 {
     return createImpl(std::move(endpoint), true);
 }
 
-auto HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
-    -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
+auto HttpsTransport::createImpl(
+    HttpsEndpoint endpoint, bool resolve) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>
 {
     auto impl = makeEngine<Impl>(std::move(endpoint), resolve);
     if (!impl) {
@@ -651,8 +631,8 @@ auto HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
     return std::unique_ptr<HttpsTransport>(new HttpsTransport(std::move(*impl)));
 }
 
-auto HttpsTransport::matchesEndpoint(std::string_view hostname, std::uint16_t port,
-    std::string_view target) const noexcept -> bool
+bool HttpsTransport::matchesEndpoint(
+    std::string_view hostname, std::uint16_t port, std::string_view target) const noexcept
 {
     return sameOrigin(m_impl->endpoint, hostname, port) && target == m_impl->endpoint.target;
 }
@@ -677,8 +657,7 @@ bool HttpsTransport::idle() const noexcept
     return m_impl->idle();
 }
 
-HttpsHttpTransport::HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept
-    : m_impl(std::move(impl))
+HttpsHttpTransport::HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept : m_impl(std::move(impl))
 {
 }
 
@@ -687,27 +666,26 @@ HttpsHttpTransport::~HttpsHttpTransport()
     m_impl->close();
 }
 
-auto HttpsHttpTransport::create(HttpsOrigin origin)
-    -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
+auto HttpsHttpTransport::create(
+    HttpsOrigin origin) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
 {
     return createImpl(std::move(origin), false);
 }
 
-auto HttpsHttpTransport::createResolved(HttpsOrigin origin)
-    -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
+auto HttpsHttpTransport::createResolved(
+    HttpsOrigin origin) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
 {
     return createImpl(std::move(origin), true);
 }
 
-auto HttpsHttpTransport::createImpl(HttpsOrigin origin, bool resolve)
-    -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
+auto HttpsHttpTransport::createImpl(
+    HttpsOrigin origin, bool resolve) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>
 {
-    auto impl = makeEngine<Impl>(
-        {.address = std::move(origin.address),
-         .hostname = std::move(origin.hostname),
-         .target = "/",
-         .port = origin.port,
-         .caFile = std::move(origin.caFile)},
+    auto impl = makeEngine<Impl>({.address = std::move(origin.address),
+                                     .hostname = std::move(origin.hostname),
+                                     .target = "/",
+                                     .port = origin.port,
+                                     .caFile = std::move(origin.caFile)},
         resolve);
     if (!impl) {
         return std::unexpected{impl.error()};
@@ -715,8 +693,8 @@ auto HttpsHttpTransport::createImpl(HttpsOrigin origin, bool resolve)
     return std::unique_ptr<HttpsHttpTransport>(new HttpsHttpTransport(std::move(*impl)));
 }
 
-auto HttpsHttpTransport::submit(http::Request request, http::Completion completion)
-    -> std::expected<void, Error>
+auto HttpsHttpTransport::submit(
+    http::Request request, http::Completion completion) -> std::expected<void, Error>
 {
     return m_impl->submit(HttpOperation{std::move(request), std::move(completion)});
 }

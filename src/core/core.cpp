@@ -15,8 +15,7 @@ namespace {
 
 constexpr std::string_view hexDigits{"0123456789abcdef"};
 
-[[nodiscard]] constexpr auto decodeNibble(char digit) noexcept
-    -> std::expected<std::uint8_t, HexError>
+[[nodiscard]] constexpr auto decodeNibble(char digit) noexcept -> std::expected<std::uint8_t, HexError>
 {
     if (digit >= '0' && digit <= '9') {
         return static_cast<std::uint8_t>(digit - '0');
@@ -31,8 +30,8 @@ constexpr std::string_view hexDigits{"0123456789abcdef"};
 }
 
 template <std::size_t Size>
-[[nodiscard]] auto decodeFixed(std::string_view text) noexcept
-    -> std::expected<std::array<std::uint8_t, Size>, HexError>
+[[nodiscard]] auto decodeFixed(
+    std::string_view text) noexcept -> std::expected<std::array<std::uint8_t, Size>, HexError>
 {
     if (!text.starts_with("0x")) {
         return std::unexpected{HexError::MissingPrefix};
@@ -186,15 +185,14 @@ std::string UInt256::toDecimal() const
     return std::string{digits.data() + position, digits.size() - position};
 }
 
-auto UInt256::checkedAdd(const UInt256& other) const noexcept
-    -> std::expected<UInt256, ArithmeticError>
+auto UInt256::checkedAdd(const UInt256& other) const noexcept -> std::expected<UInt256, ArithmeticError>
 {
     Bytes result{};
     unsigned carry{0};
     for (std::size_t offset{0}; offset < result.size(); ++offset) {
         const auto index = result.size() - 1 - offset;
-        const unsigned sum = static_cast<unsigned>(m_bytes[index]) +
-                             static_cast<unsigned>(other.m_bytes[index]) + carry;
+        const unsigned sum =
+            static_cast<unsigned>(m_bytes[index]) + static_cast<unsigned>(other.m_bytes[index]) + carry;
         result[index] = static_cast<std::uint8_t>(sum & 0xffu);
         carry = sum >> 8;
     }
@@ -204,8 +202,7 @@ auto UInt256::checkedAdd(const UInt256& other) const noexcept
     return UInt256{result};
 }
 
-auto UInt256::checkedSubtract(const UInt256& other) const noexcept
-    -> std::expected<UInt256, ArithmeticError>
+auto UInt256::checkedSubtract(const UInt256& other) const noexcept -> std::expected<UInt256, ArithmeticError>
 {
     Bytes result{};
     unsigned borrow{0};

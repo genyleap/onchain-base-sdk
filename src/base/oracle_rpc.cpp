@@ -28,7 +28,7 @@ namespace {
 namespace client = onchain::rpc::client;
 namespace codec = onchain::rpc::codec;
 
-auto stringResult(std::string_view json) -> std::optional<std::string_view>
+std::optional<std::string_view> stringResult(std::string_view json)
 {
     if (json.size() < 2 || json.front() != '"' || json.back() != '"') {
         return std::nullopt;
@@ -36,7 +36,7 @@ auto stringResult(std::string_view json) -> std::optional<std::string_view>
     return json.substr(1, json.size() - 2);
 }
 
-auto callParams(const evm::contract::Call& call, const Block& block) -> std::string
+std::string callParams(const evm::contract::Call& call, const Block& block)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     std::string params = R"([{"to":")" + call.target.address.toHex() + R"(","data":"0x)";
@@ -50,18 +50,15 @@ auto callParams(const evm::contract::Call& call, const Block& block) -> std::str
 
 }
 
-ReadSession::ReadSession(
-    client::Client& client, evm::contract::Call call, Profile profile, Block block,
+ReadSession::ReadSession(client::Client& client, evm::contract::Call call, Profile profile, Block block,
     transport::Options options) noexcept
-    : m_client{client}, m_call{std::move(call)}, m_profile{profile},
-      m_block{block}, m_options{options}
+    : m_client{client}, m_call{std::move(call)}, m_profile{profile}, m_block{block}, m_options{options}
 {
 }
 
-auto ReadSession::create(
-    client::Client& client, const core::UInt256& chain, Profile profile, Block block,
-    const Query& query, transport::Options options)
-    -> std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure>
+auto ReadSession::create(client::Client& client, const core::UInt256& chain, Profile profile, Block block,
+    const Query& query,
+    transport::Options options) -> std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure>
 {
     const auto prepare = [&](const auto& request) -> PreparedCall {
         using T = std::decay_t<decltype(request)>;
@@ -77,12 +74,11 @@ auto ReadSession::create(
     if (!call) {
         return std::unexpected{call.error()};
     }
-    return std::unique_ptr<ReadSession>{
-        new ReadSession{client, std::move(*call), profile, block, options}};
+    return std::unique_ptr<ReadSession>{new ReadSession{client, std::move(*call), profile, block, options}};
 }
 
-auto ReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
-    -> std::expected<std::optional<Observation>, ReadFailure>
+auto ReadSession::dispatch(std::string_view method, std::string_view params,
+    Phase next) -> std::expected<std::optional<Observation>, ReadFailure>
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -116,14 +112,13 @@ auto ReadSession::advance() -> std::expected<std::optional<Observation>, ReadFai
     if (!result) {
         return std::unexpected{ReadFailure{std::move(result.error())}};
     }
-    const auto stop = m_options.cancellation.stop_requested()
-                          ? std::optional{transport::Error::Cancelled}
-                          : transport::Clock::now() >= m_options.deadline
-                                ? std::optional{transport::Error::DeadlineExceeded}
-                                : std::nullopt;
+    const auto stop = m_options.cancellation.stop_requested() ? std::optional{transport::Error::Cancelled}
+                      : transport::Clock::now() >= m_options.deadline
+                          ? std::optional{transport::Error::DeadlineExceeded}
+                          : std::nullopt;
     if (stop) {
-        return std::unexpected{ReadFailure{client::Failure{
-            .cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{
+            ReadFailure{client::Failure{.cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
     }
     if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
         return std::unexpected{ReadFailure{std::move(*remote)}};
@@ -159,8 +154,8 @@ auto ReadSession::advance() -> std::expected<std::optional<Observation>, ReadFai
             return std::unexpected{ReadFailure{Error::InvalidFeeReply}};
         }
         m_fee = *fee;
-        return dispatch("eth_getBlockByNumber",
-                        "[\"" + m_block.number.toQuantity() + "\",false]", Phase::HeaderPending);
+        return dispatch(
+            "eth_getBlockByNumber", "[\"" + m_block.number.toQuantity() + "\",false]", Phase::HeaderPending);
     }
     case Phase::HeaderPending: {
         constexpr std::array fields{std::string_view{"number"}, std::string_view{"hash"}};

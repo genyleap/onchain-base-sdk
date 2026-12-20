@@ -17,8 +17,7 @@ namespace onchain::rpc::client {
 
 namespace {
 
-[[nodiscard]] std::optional<transport::Error> controlFailure(
-    const transport::Options& options) noexcept
+[[nodiscard]] std::optional<transport::Error> controlFailure(const transport::Options& options) noexcept
 {
     if (options.cancellation.stop_requested()) {
         return transport::Error::Cancelled;
@@ -38,9 +37,7 @@ namespace {
 }
 
 [[nodiscard]] auto complete(
-    codec::RequestId id,
-    const transport::Options& options,
-    transport::Result wire) noexcept -> Result
+    codec::RequestId id, const transport::Options& options, transport::Result wire) noexcept -> Result
 {
     if (!wire) {
         const auto failure = wire.error();
@@ -66,15 +63,13 @@ namespace {
         }
         return std::move(*reply);
     } catch (const std::bad_alloc&) {
-        return std::unexpected{Failure{
-            .cause = LocalError::ResourceExhausted,
-            .delivery = transport::Delivery::ReplyReceived}};
+        return std::unexpected{
+            Failure{.cause = LocalError::ResourceExhausted, .delivery = transport::Delivery::ReplyReceived}};
     } catch (...) {
         // The accepted callback boundary cannot throw; preserve failure and delivery,
         // rather than converting an unexpected exception into success.
-        return std::unexpected{Failure{
-            .cause = LocalError::UnexpectedFailure,
-            .delivery = transport::Delivery::ReplyReceived}};
+        return std::unexpected{
+            Failure{.cause = LocalError::UnexpectedFailure, .delivery = transport::Delivery::ReplyReceived}};
     }
 }
 
@@ -85,15 +80,12 @@ Client::Client(transport::Transport& transport, codec::RequestId firstId) noexce
 {
 }
 
-auto Client::submit(
-    std::string_view method,
-    std::string_view params,
-    transport::Options options,
+auto Client::submit(std::string_view method, std::string_view params, transport::Options options,
     Completion completion) -> std::expected<codec::RequestId, Failure>
 {
     if (!completion) {
-        return std::unexpected{Failure{
-            .cause = LocalError::InvalidCompletion, .delivery = transport::Delivery::NotSent}};
+        return std::unexpected{
+            Failure{.cause = LocalError::InvalidCompletion, .delivery = transport::Delivery::NotSent}};
     }
     if (const auto error = controlFailure(options)) {
         return std::unexpected{Failure{.cause = *error, .delivery = transport::Delivery::NotSent}};
@@ -107,23 +99,18 @@ auto Client::submit(
     m_nextId.value = id.value == std::numeric_limits<std::uint64_t>::max() ? 0 : id.value + 1;
     const auto encoded = codec::encodeRequest(id, method, params);
     if (!encoded) {
-        return std::unexpected{
-            Failure{.cause = encoded.error(), .delivery = transport::Delivery::NotSent}};
+        return std::unexpected{Failure{.cause = encoded.error(), .delivery = transport::Delivery::NotSent}};
     }
     auto request = transport::Request::create(*encoded, options, transport::Clock::now());
     if (!request) {
-        return std::unexpected{
-            Failure{.cause = request.error(), .delivery = transport::Delivery::NotSent}};
+        return std::unexpected{Failure{.cause = request.error(), .delivery = transport::Delivery::NotSent}};
     }
-    const auto accepted = m_transport.submit(
-        std::move(*request),
-        [id, options, completion = std::move(completion)](
-            transport::Result result) mutable noexcept {
+    const auto accepted = m_transport.submit(std::move(*request),
+        [id, options, completion = std::move(completion)](transport::Result result) mutable noexcept {
             completion(complete(id, options, std::move(result)));
         });
     if (!accepted) {
-        return std::unexpected{
-            Failure{.cause = accepted.error(), .delivery = transport::Delivery::NotSent}};
+        return std::unexpected{Failure{.cause = accepted.error(), .delivery = transport::Delivery::NotSent}};
     }
     return id;
 }

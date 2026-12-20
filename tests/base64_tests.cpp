@@ -13,9 +13,8 @@ namespace base64 = onchain::encoding::base64;
 
 int vectors()
 {
-    constexpr std::array<std::pair<std::string_view, std::string_view>, 7> examples{{
-        {"", ""}, {"f", "Zg=="}, {"fo", "Zm8="}, {"foo", "Zm9v"},
-        {"foob", "Zm9vYg=="}, {"fooba", "Zm9vYmE="}, {"foobar", "Zm9vYmFy"}}};
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 7> examples{{{"", ""}, {"f", "Zg=="},
+        {"fo", "Zm8="}, {"foo", "Zm9v"}, {"foob", "Zm9vYg=="}, {"fooba", "Zm9vYmE="}, {"foobar", "Zm9vYmFy"}}};
     for (const auto& [plain, encoded] : examples) {
         const auto wire = base64::encode(plain);
         const auto decoded = base64::decode(encoded);
@@ -41,18 +40,13 @@ int malformed()
 {
     using base64::Error;
 
-    return rejects("Zg", Error::InvalidLength) &&
-                   rejects("Zg=Z", Error::InvalidPadding) &&
-                   rejects("=m9v", Error::InvalidPadding) &&
-                   rejects("Zg==Zm8=", Error::InvalidPadding) &&
-                   rejects("====", Error::InvalidPadding) &&
-                   rejects("Zm_8", Error::InvalidAlphabet) &&
-                   rejects("Zm-8", Error::InvalidAlphabet) &&
-                   rejects("Zm 8", Error::InvalidAlphabet) &&
+    return rejects("Zg", Error::InvalidLength) && rejects("Zg=Z", Error::InvalidPadding) &&
+                   rejects("=m9v", Error::InvalidPadding) && rejects("Zg==Zm8=", Error::InvalidPadding) &&
+                   rejects("====", Error::InvalidPadding) && rejects("Zm_8", Error::InvalidAlphabet) &&
+                   rejects("Zm-8", Error::InvalidAlphabet) && rejects("Zm 8", Error::InvalidAlphabet) &&
                    rejects("Zm\n8", Error::InvalidAlphabet) &&
                    rejects(std::string_view{"Zm\0v", 4}, Error::InvalidAlphabet) &&
-                   rejects("Zh==", Error::NonCanonical) &&
-                   rejects("Zm9=", Error::NonCanonical)
+                   rejects("Zh==", Error::NonCanonical) && rejects("Zm9=", Error::NonCanonical)
                ? 0
                : 1;
 }
@@ -67,10 +61,10 @@ int limits()
     const auto tooLarge = base64::encode(maximum + 'x');
     const auto tooSmall = base64::decode("Zm9v", 2);
     const auto invalidLimit = base64::decode("", base64::maximumDecodedSize + 1);
-    return !tooLarge && tooLarge.error() == base64::Error::SizeLimit &&
-                   !tooSmall && tooSmall.error() == base64::Error::SizeLimit &&
-                   !invalidLimit && invalidLimit.error() == base64::Error::SizeLimit &&
-                   base64::decode("", 0) == "" && base64::decode("Zg==", 1) == "f"
+    return !tooLarge && tooLarge.error() == base64::Error::SizeLimit && !tooSmall &&
+                   tooSmall.error() == base64::Error::SizeLimit && !invalidLimit &&
+                   invalidLimit.error() == base64::Error::SizeLimit && base64::decode("", 0) == "" &&
+                   base64::decode("Zg==", 1) == "f"
                ? 0
                : 1;
 }

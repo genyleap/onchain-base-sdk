@@ -34,10 +34,9 @@ inline bool configureTlsIdentity(SSL* handle, const std::filesystem::path& publi
     char san[] = "DNS:localhost";
     char constraints[] = "critical,CA:TRUE";
     for (const auto& extension :
-         {std::pair{NID_subject_alt_name, san}, std::pair{NID_basic_constraints, constraints}}) {
+        {std::pair{NID_subject_alt_name, san}, std::pair{NID_basic_constraints, constraints}}) {
         std::unique_ptr<X509_EXTENSION, decltype(&X509_EXTENSION_free)> ext(
-            X509V3_EXT_conf_nid(nullptr, nullptr, extension.first, extension.second),
-            X509_EXTENSION_free);
+            X509V3_EXT_conf_nid(nullptr, nullptr, extension.first, extension.second), X509_EXTENSION_free);
         if (!ext || X509_add_ext(cert, ext.get(), -1) != 1) {
             return false;
         }

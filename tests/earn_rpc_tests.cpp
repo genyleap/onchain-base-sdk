@@ -59,8 +59,8 @@ auto address(std::uint8_t last) -> core::Address
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -88,21 +88,17 @@ public:
     std::optional<transport::Completion> pending;
 };
 
-auto response(std::uint64_t id, std::string_view value) -> std::string
+std::string response(std::uint64_t id, std::string_view value)
 {
-    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
-           std::string{value} + "}";
+    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-auto header(
-    std::string_view number,
-    std::uint8_t last,
-    std::uint8_t parent,
-    std::string_view timestamp = "0x65dfc000") -> std::string
+std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent,
+    std::string_view timestamp = "0x65dfc000")
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + hash(last).toHex() +
-           R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" +
-           std::string{timestamp} + R"("})";
+           R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{timestamp} +
+           R"("})";
 }
 
 auto controls(std::stop_token cancellation = {}) -> transport::Options
@@ -122,12 +118,12 @@ auto block() -> finality::BlockPosition
     return {chain(), 42, hash(42)};
 }
 
-auto word(std::string_view value) -> std::string
+std::string word(std::string_view value)
 {
     return "\"" + core::Hash256{core::UInt256::fromDecimal(value).value().bytes()}.toHex() + "\"";
 }
 
-auto body() -> std::string
+std::string body()
 {
     return R"({"vault":{"vaultId":"11111111-2222-4333-8444-555555555555","network":"base","name":"Fixture","provider":"morpho","withdrawalMode":"synchronous","asset":{"address":"0x0000000000000000000000000000000000000011","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000000022","symbol":"SHARE","decimals":18},"vaultAddress":"0x0000000000000000000000000000000000000022","totalAssets":"1000061","sharePrice":"1000061"}})";
 }
@@ -137,26 +133,13 @@ constexpr std::string_view fixtureId{"11111111-2222-4333-8444-555555555555"};
 auto replies() -> std::array<std::string, 9>
 {
     const auto head = header("0x2a", 42, 41);
-    return {
-        R"("0x2105")",
-        head,
-        word("17"),
-        word("6"),
-        word("18"),
-        word("1000061"),
-        word("1000000000000000000"),
-        word("1000060"),
-        head};
+    return {R"("0x2105")", head, word("17"), word("6"), word("18"), word("1000061"),
+        word("1000000000000000000"), word("1000060"), head};
 }
 
-auto callParams(std::size_t index) -> std::string
+std::string callParams(std::size_t index)
 {
-    constexpr std::array<std::string_view, 6> data{
-        "38d52e0f",
-        "313ce567",
-        "313ce567",
-        "01e1d114",
-        "18160ddd",
+    constexpr std::array<std::string_view, 6> data{"38d52e0f", "313ce567", "313ce567", "01e1d114", "18160ddd",
         "07a2d13a0000000000000000000000000000000000000000000000000de0b6b3a7640000"};
     return R"([{"to":")" + address(index == 1 ? 0x11 : 0x22).toHex() + R"(","data":"0x)" +
            std::string{data[index]} + R"("},{"blockHash":")" + hash(42).toHex() +
@@ -184,10 +167,9 @@ int reads(bool comparison)
     client::Client endpoint{io};
     std::string id{fixtureId};
     auto json = body();
-    auto session = comparison
-                       ? rpc::VaultReadSession::createComparison(
-                             endpoint, 200, json, policy(id), block(), controls())
-                       : rpc::VaultReadSession::create(endpoint, policy(id), block(), controls());
+    auto session = comparison ? rpc::VaultReadSession::createComparison(
+                                    endpoint, 200, json, policy(id), block(), controls())
+                              : rpc::VaultReadSession::create(endpoint, policy(id), block(), controls());
     if (!session || !io.requests.empty()) {
         return 1;
     }
@@ -197,16 +179,13 @@ int reads(bool comparison)
     auto result = read.advance();
     const auto values = replies();
     for (std::size_t i{}; i < values.size(); ++i) {
-        const auto method = i == 0               ? "eth_chainId"
-                            : (i == 1 || i == 8) ? "eth_getBlockByNumber"
-                                                 : "eth_call";
+        const auto method = i == 0 ? "eth_chainId" : (i == 1 || i == 8) ? "eth_getBlockByNumber" : "eth_call";
         const auto params = i == 0               ? std::string{"[]"}
                             : (i == 1 || i == 8) ? std::string{R"(["0x2a",false])"}
                                                  : callParams(i - 2);
         const auto expected = codec::encodeRequest({i + 1}, method, params);
-        if (!expected || !pending(result) || !pending(read.advance()) ||
-            io.requests.size() != i + 1 || io.requests.back() != *expected ||
-            !io.finish(response(i + 1, values[i]))) {
+        if (!expected || !pending(result) || !pending(read.advance()) || io.requests.size() != i + 1 ||
+            io.requests.back() != *expected || !io.finish(response(i + 1, values[i]))) {
             return 2;
         }
         result = read.advance();
@@ -217,16 +196,15 @@ int reads(bool comparison)
     }
     const auto* compared = std::get_if<earn::VaultComparison>(&**result);
     if (comparison && (!compared || compared->totalAssets != earn::ValueComparison::Equal ||
-                       compared->totalSupply != earn::ValueComparison::Unavailable ||
-                       compared->sharePrice != earn::ValueComparison::Different)) {
+                          compared->totalSupply != earn::ValueComparison::Unavailable ||
+                          compared->sharePrice != earn::ValueComparison::Different)) {
         return 4;
     }
     const auto* observed =
         comparison ? &compared->chain : std::get_if<earn::VaultChainObservation>(&**result);
     return observed && observed->block == block() && observed->asset == address(0x11) &&
                    observed->vault == address(0x22) && observed->assetDecimals == 6 &&
-                   observed->shareDecimals == 18 &&
-                   observed->totalAssets.toDecimal() == "1000061" &&
+                   observed->shareDecimals == 18 && observed->totalAssets.toDecimal() == "1000061" &&
                    observed->totalSupply.toDecimal() == "1000000000000000000" &&
                    observed->assetsPerWholeShare.toDecimal() == "1000060"
                ? 0
@@ -243,33 +221,20 @@ int positionReads()
         client::Client endpoint{io};
         std::string id{fixtureId};
         std::string json{positionBody};
-        auto session =
-            mode == 1 ? rpc::VaultReadSession::createPositionComparison(
-                            endpoint, 200, json, address(0x33), policy(id), block(), controls())
-                      : rpc::VaultReadSession::createPosition(
-                            endpoint, address(0x33), policy(id), block(), controls());
+        auto session = mode == 1 ? rpc::VaultReadSession::createPositionComparison(
+                                       endpoint, 200, json, address(0x33), policy(id), block(), controls())
+                                 : rpc::VaultReadSession::createPosition(
+                                       endpoint, address(0x33), policy(id), block(), controls());
         if (!session || !io.requests.empty()) {
             return 30;
         }
         id.clear();
         json.clear();
         const auto base = replies();
-        const auto shareValue = mode == 2 || mode == 4 ? "0"
-                                : mode == 3            ? "1000000000000000001"
-                                                       : "123";
+        const auto shareValue = mode == 2 || mode == 4 ? "0" : mode == 3 ? "1000000000000000001" : "123";
         const auto assetValue = mode == 2 ? "0" : "41";
-        std::array values{
-            base[0],
-            base[1],
-            base[2],
-            base[3],
-            base[4],
-            base[5],
-            base[6],
-            base[7],
-            word(shareValue),
-            word(assetValue),
-            base[8]};
+        std::array values{base[0], base[1], base[2], base[3], base[4], base[5], base[6], base[7],
+            word(shareValue), word(assetValue), base[8]};
         std::size_t last{10};
         if (mode == 3) {
             last = 8;
@@ -297,16 +262,15 @@ int positionReads()
             } else if (i < 8) {
                 params = callParams(i - 2);
             } else {
-                const auto data = i == 8 ? "70a08231" + std::string(62, '0') + "33"
-                                         : "07a2d13a" + std::string(62, '0') +
-                                               (mode == 2 || mode == 4 ? "00" : "7b");
+                const auto data =
+                    i == 8 ? "70a08231" + std::string(62, '0') + "33"
+                           : "07a2d13a" + std::string(62, '0') + (mode == 2 || mode == 4 ? "00" : "7b");
                 params = R"([{"to":")" + address(0x22).toHex() + R"(","data":"0x)" + data +
-                         R"("},{"blockHash":")" + hash(42).toHex() +
-                         R"(","requireCanonical":true}])";
+                         R"("},{"blockHash":")" + hash(42).toHex() + R"(","requireCanonical":true}])";
             }
             const auto expected = codec::encodeRequest({i + 1}, method, params);
-            if (!expected || !pending(result) || !pending(read.advance()) ||
-                io.requests.size() != i + 1 || io.requests.back() != *expected ||
+            if (!expected || !pending(result) || !pending(read.advance()) || io.requests.size() != i + 1 ||
+                io.requests.back() != *expected ||
                 !io.finish(response(mode == 7 && i == last ? 99 : i + 1, values[i]))) {
                 return 31;
             }
@@ -318,15 +282,14 @@ int positionReads()
             }
             const auto* compared = std::get_if<rpc::PositionComparison>(&**result);
             if (mode == 1 && (!compared || compared->shares != earn::ValueComparison::Equal ||
-                              compared->grossAssets != earn::ValueComparison::Different ||
-                              compared->reported.position.vaultId != fixtureId)) {
+                                 compared->grossAssets != earn::ValueComparison::Different ||
+                                 compared->reported.position.vaultId != fixtureId)) {
                 return 33;
             }
-            const auto* position = mode == 1
-                                       ? &compared->chain
-                                       : std::get_if<rpc::PositionChainObservation>(&**result);
-            if (!position || position->wallet != address(0x33) ||
-                position->vault.block != block() || position->shares.toDecimal() != shareValue ||
+            const auto* position =
+                mode == 1 ? &compared->chain : std::get_if<rpc::PositionChainObservation>(&**result);
+            if (!position || position->wallet != address(0x33) || position->vault.block != block() ||
+                position->shares.toDecimal() != shareValue ||
                 position->convertedAssets.toDecimal() != assetValue) {
                 return 34;
             }
@@ -345,15 +308,13 @@ int positionReads()
                 }
             }
         }
-        if (io.pending || io.requests.size() != last + 1 ||
-            !fails(read.advance(), rpc::Error::InvalidState)) {
+        if (io.pending || io.requests.size() != last + 1 || !fails(read.advance(), rpc::Error::InvalidState)) {
             return 37;
         }
     }
     ScriptedTransport io;
     client::Client endpoint{io};
-    if (rpc::VaultReadSession::createPosition(
-            endpoint, address(0), policy(fixtureId), block(), controls()) ||
+    if (rpc::VaultReadSession::createPosition(endpoint, address(0), policy(fixtureId), block(), controls()) ||
         rpc::VaultReadSession::createPositionComparison(
             endpoint, 200, positionBody, address(0x44), policy(fixtureId), block(), controls()) ||
         !io.requests.empty()) {
@@ -374,10 +335,10 @@ int queueReads()
         auto selected = policy(id);
         selected.provider = earn::Provider::Upshift;
         selected.vault = address(0x33);
-        auto session =
-            mode == 1 ? rpc::VaultReadSession::createQueueComparison(
-                            endpoint, 200, json, selected, block(), controls())
-                      : rpc::VaultReadSession::createQueue(endpoint, selected, block(), controls());
+        auto session = mode == 1
+                           ? rpc::VaultReadSession::createQueueComparison(
+                                 endpoint, 200, json, selected, block(), controls())
+                           : rpc::VaultReadSession::createQueue(endpoint, selected, block(), controls());
         if (!session || !io.requests.empty()) {
             return 40;
         }
@@ -385,17 +346,8 @@ int queueReads()
         json.clear();
         selected.vault = address(0x44);
         const auto head = header("0x2a", 42, 41);
-        std::array values{
-            std::string{R"("0x2105")"},
-            head,
-            word("17"),
-            word("34"),
-            word("6"),
-            word("18"),
-            word("0"),
-            word("1"),
-            word("259200"),
-            head};
+        std::array values{std::string{R"("0x2105")"}, head, word("17"), word("34"), word("6"), word("18"),
+            word("0"), word("1"), word("259200"), head};
         std::size_t count = values.size();
         switch (mode) {
         case 2:
@@ -430,18 +382,16 @@ int queueReads()
                 params = R"(["0x2a",false])";
             } else {
                 params = R"([{"to":")" +
-                         address(
-                             i == 4   ? 0x11
-                             : i == 5 ? 0x22
-                                      : 0x33)
+                         address(i == 4   ? 0x11
+                                 : i == 5 ? 0x22
+                                          : 0x33)
                              .toHex() +
-                         R"(","data":"0x)" + std::string{selectors[i - 2]} +
-                         R"("},{"blockHash":")" + hash(42).toHex() +
-                         R"(","requireCanonical":true}])";
+                         R"(","data":"0x)" + std::string{selectors[i - 2]} + R"("},{"blockHash":")" +
+                         hash(42).toHex() + R"(","requireCanonical":true}])";
             }
             const auto expected = codec::encodeRequest({i + 1}, method, params);
-            if (!expected || !pending(result) || !pending(read.advance()) ||
-                io.requests.size() != i + 1 || io.requests.back() != *expected ||
+            if (!expected || !pending(result) || !pending(read.advance()) || io.requests.size() != i + 1 ||
+                io.requests.back() != *expected ||
                 !io.finish(response(mode == 6 && i + 1 == count ? 99 : i + 1, values[i]))) {
                 return 41;
             }
@@ -453,26 +403,24 @@ int queueReads()
             }
             const auto* compared = std::get_if<earn::QueueComparison>(&**result);
             using C = earn::ValueComparison;
-            if (mode == 1 && (!compared || compared->depositsPaused != C::Equal ||
-                              compared->withdrawalsPaused != C::Unavailable ||
-                              compared->lagSeconds != C::Different ||
-                              compared->reported.vault.id != fixtureId)) {
+            if (mode == 1 &&
+                (!compared || compared->depositsPaused != C::Equal ||
+                    compared->withdrawalsPaused != C::Unavailable || compared->lagSeconds != C::Different ||
+                    compared->reported.vault.id != fixtureId)) {
                 return 43;
             }
             const auto* observed =
                 mode == 1 ? &compared->chain : std::get_if<earn::QueueChainObservation>(&**result);
             if (!observed || observed->block != block() || observed->vault != address(0x33) ||
                 observed->asset != address(0x11) || observed->share != address(0x22) ||
-                observed->assetDecimals != 6 || observed->shareDecimals != 18 ||
-                observed->depositsPaused || !observed->withdrawalsPaused ||
-                observed->lagSeconds.toDecimal() != "259200") {
+                observed->assetDecimals != 6 || observed->shareDecimals != 18 || observed->depositsPaused ||
+                !observed->withdrawalsPaused || observed->lagSeconds.toDecimal() != "259200") {
                 return 44;
             }
         } else {
             if (result || read.phase() != rpc::Phase::Failed ||
                 (mode == 2 && !fails(result, rpc::Error::ChangedBlock)) ||
-                (mode == 3 &&
-                 !fails(result, earn::VaultReadFailure{earn::VaultReadError::ShareMismatch})) ||
+                (mode == 3 && !fails(result, earn::VaultReadFailure{earn::VaultReadError::ShareMismatch})) ||
                 (mode == 4 && !std::get_if<earn::VaultReadFailure>(&result.error())) ||
                 (mode == 5 && !fails(result, rpc::Error::InvalidWord))) {
                 return 45;
@@ -485,8 +433,7 @@ int queueReads()
                 }
             }
         }
-        if (io.pending || io.requests.size() != count ||
-            !fails(read.advance(), rpc::Error::InvalidState)) {
+        if (io.pending || io.requests.size() != count || !fails(read.advance(), rpc::Error::InvalidState)) {
             return 47;
         }
     }
@@ -496,8 +443,7 @@ int queueReads()
     selected.provider = earn::Provider::Upshift;
     selected.vault = address(0x33);
     if (rpc::VaultReadSession::createQueue(endpoint, policy(fixtureId), block(), controls()) ||
-        rpc::VaultReadSession::createQueueComparison(
-            endpoint, 200, "{}", selected, block(), controls()) ||
+        rpc::VaultReadSession::createQueueComparison(endpoint, 200, "{}", selected, block(), controls()) ||
         !io.requests.empty()) {
         return 48;
     }
@@ -509,8 +455,7 @@ int failures()
     for (int mode{}; mode < 8; ++mode) {
         ScriptedTransport io;
         client::Client endpoint{io};
-        auto session =
-            rpc::VaultReadSession::create(endpoint, policy(fixtureId), block(), controls());
+        auto session = rpc::VaultReadSession::create(endpoint, policy(fixtureId), block(), controls());
         if (!session) {
             return 10;
         }
@@ -554,17 +499,15 @@ int failures()
             }
             result = read.advance();
         }
-        if (result || read.phase() != rpc::Phase::Failed || io.pending ||
-            io.requests.size() != last + 1 || !fails(read.advance(), rpc::Error::InvalidState)) {
+        if (result || read.phase() != rpc::Phase::Failed || io.pending || io.requests.size() != last + 1 ||
+            !fails(read.advance(), rpc::Error::InvalidState)) {
             return 12;
         }
         if ((mode == 0 && !fails(result, rpc::Error::ChainMismatch)) ||
             ((mode == 1 || mode == 3) && !fails(result, rpc::Error::ChangedBlock)) ||
             (mode == 2 && !fails(result, rpc::Error::InvalidWord)) ||
-            (mode == 4 &&
-             !fails(result, earn::VaultReadFailure{earn::VaultReadError::AssetMismatch})) ||
-            (mode == 5 &&
-             !fails(result, earn::VaultReadFailure{earn::VaultReadError::DecimalsMismatch}))) {
+            (mode == 4 && !fails(result, earn::VaultReadFailure{earn::VaultReadError::AssetMismatch})) ||
+            (mode == 5 && !fails(result, earn::VaultReadFailure{earn::VaultReadError::DecimalsMismatch}))) {
             return 13;
         }
         if (mode == 6) {
@@ -585,15 +528,13 @@ int lifecycle()
     auto invalid = policy(fixtureId);
     invalid.provider = earn::Provider::Upshift;
     if (rpc::VaultReadSession::create(endpoint, invalid, block(), controls()) ||
-        rpc::VaultReadSession::createComparison(
-            endpoint, 200, "{}", policy(fixtureId), block(), controls()) ||
+        rpc::VaultReadSession::createComparison(endpoint, 200, "{}", policy(fixtureId), block(), controls()) ||
         !io.requests.empty()) {
         return 20;
     }
     std::stop_source stop;
-    auto session = rpc::VaultReadSession::create(
-                       endpoint, policy(fixtureId), block(), controls(stop.get_token()))
-                       .value();
+    auto session =
+        rpc::VaultReadSession::create(endpoint, policy(fixtureId), block(), controls(stop.get_token())).value();
     if (!pending(session->advance())) {
         return 21;
     }

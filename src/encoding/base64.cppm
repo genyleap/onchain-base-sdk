@@ -31,7 +31,6 @@ enum class Error {
  * Output is binary-safe owning storage; allocation may throw.
  */
 [[nodiscard]] auto decode(std::string_view encoded,
-                          std::size_t decodedLimit = maximumDecodedSize)
-    -> std::expected<std::string, Error>;
+    std::size_t decodedLimit = maximumDecodedSize) -> std::expected<std::string, Error>;
 
 }

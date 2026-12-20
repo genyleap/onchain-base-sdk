@@ -43,18 +43,13 @@ using transport::Clock;
 
 constexpr std::string_view sample{"jesse.base.eth"};
 
-auto query(
-    rpc::Client& client,
-    transport::HttpsTransport& backend,
-    std::string_view method,
-    std::string_view params,
-    Clock::time_point deadline) -> std::optional<codec::Success>
+auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
+    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    if (!client.submit(
-            method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
-                reply->emplace(std::move(result));
-            })) {
+    if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        })) {
         return std::nullopt;
     }
     while (Clock::now() < deadline && (!*reply || !backend.idle())) {
@@ -72,14 +67,13 @@ auto query(
     if (const auto* success = std::get_if<codec::Success>(&***reply)) {
         return *success;
     }
-    std::println(
-        stderr, "Preflight RPC error code={}", std::get<codec::RemoteError>(***reply).code);
+    std::println(stderr, "Preflight RPC error code={}", std::get<codec::RemoteError>(***reply).code);
     return std::nullopt;
 }
 
 template <class Session, class Observation>
-auto finish(Session& session, transport::HttpsTransport& backend, Clock::time_point deadline)
-    -> std::optional<Observation>
+auto finish(Session& session, transport::HttpsTransport& backend,
+    Clock::time_point deadline) -> std::optional<Observation>
 {
     while (Clock::now() < deadline) {
         backend.poll();
@@ -99,17 +93,11 @@ auto finish(Session& session, transport::HttpsTransport& backend, Clock::time_po
     return std::nullopt;
 }
 
-auto observe(
-    rpc::Client& client,
-    transport::HttpsTransport& backend,
-    contract::Target target,
-    const core::Hash256& node,
-    read::Method method,
-    read::Block block,
+auto observe(rpc::Client& client, transport::HttpsTransport& backend, contract::Target target,
+    const core::Hash256& node, read::Method method, read::Block block,
     Clock::time_point deadline) -> std::optional<read::Observation>
 {
-    auto session =
-        read::ReadSession::create(client, target, node, method, block, {.deadline = deadline});
+    auto session = read::ReadSession::create(client, target, node, method, block, {.deadline = deadline});
     if (!session) {
         std::println(stderr, "Read preparation failure category={}", session.error().index());
         return std::nullopt;
@@ -128,8 +116,7 @@ int live()
         chain, core::Address::fromHex("0xb94704422c2a1e396835a571837aa5ae53285a95").value()};
     const contract::Target registrar{
         chain, core::Address::fromHex("0x0000000000d8e504002cc26e3ec46d81971c1664").value()};
-    const auto oldResolver =
-        core::Address::fromHex("0xc6d566a56a1aff6508b41f6c90ff131615583bcd").value();
+    const auto oldResolver = core::Address::fromHex("0xc6d566a56a1aff6508b41f6c90ff131615583bcd").value();
     const auto proxy = core::Address::fromHex("0x426fa03fb86e510d0dd9f70335cf102a98b10875").value();
     const onchain::crypto::EthashKeccak keccak;
     const auto node = names::nameHash(sample, keccak);
@@ -143,8 +130,7 @@ int live()
     if (!identity || identity->json != R"("0x2105")") {
         return 2;
     }
-    const auto reply =
-        query(client, **backend, "eth_getBlockByNumber", R"(["finalized",false])", deadline);
+    const auto reply = query(client, **backend, "eth_getBlockByNumber", R"(["finalized",false])", deadline);
     if (!reply) {
         return 3;
     }
@@ -154,50 +140,32 @@ int live()
     }
     const auto height = core::UInt256::fromDecimal(std::to_string(header->position.number)).value();
     const read::Block block{height, header->position.hash};
-    const auto discovered = observe(
-        client, **backend, registry, *node, read::Method::RegistryResolver, block, deadline);
-    const auto* resolver =
-        discovered ? std::get_if<read::RegistryRecord>(&discovered->record) : nullptr;
+    const auto discovered =
+        observe(client, **backend, registry, *node, read::Method::RegistryResolver, block, deadline);
+    const auto* resolver = discovered ? std::get_if<read::RegistryRecord>(&discovered->record) : nullptr;
     if (!resolver || !resolver->address ||
         (*resolver->address != oldResolver && *resolver->address != proxy)) {
         std::println(stderr, "No resolver matching published deployment");
         return 5;
     }
     const auto forward = observe(
-        client,
-        **backend,
-        {chain, *resolver->address},
-        *node,
-        read::Method::ForwardAddress,
-        block,
-        deadline);
+        client, **backend, {chain, *resolver->address}, *node, read::Method::ForwardAddress, block, deadline);
     const auto* record = forward ? std::get_if<read::AddressRecord>(&forward->record) : nullptr;
     if (!record || !record->address) {
         std::println(stderr, "No native Base address record");
         return 6;
     }
-    std::println(
-        "Native forward resolution passed; finalizedBlock={} resolver={}",
-        header->position.number,
+    std::println("Native forward resolution passed; finalizedBlock={} resolver={}", header->position.number,
         resolver->address->toHex());
-    auto session = read::RegistrarPrimaryNameSession::create(
-        client,
-        registrar,
-        registry,
-        *record->address,
-        block,
-        {.deadline = deadline},
-        read::AsciiNameProfile::Alphanumeric,
-        keccak);
+    auto session = read::RegistrarPrimaryNameSession::create(client, registrar, registry, *record->address,
+        block, {.deadline = deadline}, read::AsciiNameProfile::Alphanumeric, keccak);
     if (!session) {
         return 7;
     }
-    const auto confirmed = finish<read::RegistrarPrimaryNameSession, read::RegistrarPrimaryName>(
-        **session, **backend, deadline);
-    if (!confirmed || confirmed->primary.name != sample ||
-        confirmed->primary.account != *record->address ||
-        confirmed->primary.block.hash != block.hash ||
-        confirmed->primary.block.number != block.number ||
+    const auto confirmed =
+        finish<read::RegistrarPrimaryNameSession, read::RegistrarPrimaryName>(**session, **backend, deadline);
+    if (!confirmed || confirmed->primary.name != sample || confirmed->primary.account != *record->address ||
+        confirmed->primary.block.hash != block.hash || confirmed->primary.block.number != block.number ||
         confirmed->primary.registry.address != registry.address ||
         confirmed->registrar.address != registrar.address ||
         (*session)->phase() != read::PrimaryReadPhase::Complete || (*session)->advance()) {
@@ -205,10 +173,8 @@ int live()
         return 8;
     }
     // No account address or identity ownership claim is logged.
-    std::println(
-        "Same-block registrar/forward correlation passed; chain=8453 block={} hash={}",
-        header->position.number,
-        block.hash.toHex());
+    std::println("Same-block registrar/forward correlation passed; chain=8453 block={} hash={}",
+        header->position.number, block.hash.toHex());
     return 0;
 }
 

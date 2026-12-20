@@ -35,8 +35,7 @@ using transport::Clock;
 
 auto policy() -> x402::Policy
 {
-    return {
-        .chainId = *core::UInt256::fromDecimal("84532"),
+    return {.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
         .recipient = *core::Address::fromHex("0x209693Bc6afc0C5328bA36FaF03C514EF312287C"),
         .maximumAmount = *core::UInt256::fromDecimal("10000"),
@@ -48,14 +47,13 @@ auto policy() -> x402::Policy
 
 #include "support/x402_https_receive.hpp"
 
-auto challenge(std::string_view headers, std::string_view body = "") -> std::string
+std::string challenge(std::string_view headers, std::string_view body = "")
 {
     return "HTTP/1.1 402 Payment Required\r\n" + std::string{headers} +
-           "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" +
-           std::string{body};
+           "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + std::string{body};
 }
 
-auto requiredHeader() -> std::string
+std::string requiredHeader()
 {
     return "PaYmEnT-ReQuIrEd: " + std::string{fixture} + "\r\n";
 }
@@ -86,13 +84,13 @@ int rejected(const std::filesystem::path& certificate)
         std::string reply;
         wire::Failure failure;
     };
-    const std::array cases{
-        Case{challenge(requiredHeader() + "X-Other: value\r\npayment-required: " +
-                       std::string{fixture} + "\r\n"),
-             wire::Error::DuplicatePaymentRequired},
+
+    const std::array cases{Case{challenge(requiredHeader() + "X-Other: value\r\npayment-required: " +
+                                          std::string{fixture} + "\r\n"),
+                               wire::Error::DuplicatePaymentRequired},
         Case{challenge("", fixture), wire::Error::MissingPaymentRequired},
         Case{"HTTP/1.1 200 OK\r\n" + requiredHeader() + "Content-Length: 0\r\n\r\n",
-             wire::Error::UnexpectedStatus}};
+            wire::Error::UnexpectedStatus}};
     for (const auto& item : cases) {
         const auto received = receive(item.reply, certificate);
         if (!received || !*received) {
@@ -110,15 +108,20 @@ int rejected(const std::filesystem::path& certificate)
     auto constraints = policy();
     constraints.maximumAmount = *core::UInt256::fromDecimal("9999");
     const auto requirement = wire::decodeRequired(**received, constraints);
-    return !requirement && requirement.error() == wire::Failure{
-        x402::json::Failure{x402::Error::AmountExceedsLimit}} ? 0 : 6;
+    return !requirement &&
+                   requirement.error() == wire::Failure{x402::json::Failure{x402::Error::AmountExceedsLimit}}
+               ? 0
+               : 6;
 }
 
 int trust(const std::filesystem::path& certificate)
 {
     const auto received = receive(challenge(requiredHeader()), certificate, Route::WrongIdentity);
-    return received && !*received && received->error() == transport::Failure{
-        transport::Error::TlsFailure, transport::Delivery::NotSent} ? 0 : 7;
+    return received && !*received &&
+                   received->error() ==
+                       transport::Failure{transport::Error::TlsFailure, transport::Delivery::NotSent}
+               ? 0
+               : 7;
 }
 
 }

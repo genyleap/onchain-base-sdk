@@ -19,14 +19,9 @@ int main()
         *accent != "\xc3\xa9" || !emoji || *emoji != "\xe2\x9d\xa4") {
         return 1;
     }
-    for (const auto invalid :
-         {std::string_view{"\xc0\x80"},
-          std::string_view{"\xed\xa0\x80"},
-          std::string_view{"\xf4\x90\x80\x80"},
-          std::string_view{"a\0b", 3},
-          std::string_view{"a..b"},
-          std::string_view{"a_b"},
-          std::string_view{"xn--abc"}}) {
+    for (const auto invalid : {std::string_view{"\xc0\x80"}, std::string_view{"\xed\xa0\x80"},
+             std::string_view{"\xf4\x90\x80\x80"}, std::string_view{"a\0b", 3}, std::string_view{"a..b"},
+             std::string_view{"a_b"}, std::string_view{"xn--abc"}}) {
         const auto result = normalizer.normalize(invalid);
         if (result || result.error() != Error::InvalidInput) {
             return 2;

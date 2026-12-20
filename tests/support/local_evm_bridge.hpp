@@ -16,7 +16,7 @@ using transport::Clock;
 
 // The test-only stdio bridge is bounded and caller-polled. submit never waits for I/O.
 // The supervising Python test enforces process and RPC deadlines.
-inline auto exchange(std::string_view request) -> std::optional<std::string>
+inline std::optional<std::string> exchange(std::string_view request)
 {
     std::println("{}", request);
     if (std::fflush(stdout) != 0) {
@@ -38,8 +38,8 @@ inline auto exchange(std::string_view request) -> std::optional<std::string>
 
 class Bridge final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (m_pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};

@@ -78,13 +78,8 @@ void measure(std::size_t workers)
         }
     }
     std::ranges::sort(timings);
-    std::println(
-        "workers={}, operations_per_batch={}, min/median/max_ns={:.1f}/{:.1f}/{:.1f}",
-        workers,
-        workers * iterations * fixtures.size(),
-        timings.front(),
-        timings[samples / 2],
-        timings.back());
+    std::println("workers={}, operations_per_batch={}, min/median/max_ns={:.1f}/{:.1f}/{:.1f}", workers,
+        workers * iterations * fixtures.size(), timings.front(), timings[samples / 2], timings.back());
 }
 
 }
@@ -95,8 +90,7 @@ int main()
     const auto start = Clock::now();
     checkOne(normalizer, fixtures.front());
     std::println(
-        "first_call_ns={:.1f}",
-        std::chrono::duration<double, std::nano>{Clock::now() - start}.count());
+        "first_call_ns={:.1f}", std::chrono::duration<double, std::nano>{Clock::now() - start}.count());
     measure(1);
     measure(2);
 }

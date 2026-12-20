@@ -22,8 +22,7 @@ namespace onchain::base::attribution {
 namespace {
 
 constexpr std::array<std::uint8_t, 16> marker{
-    0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21,
-    0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21};
+    0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21, 0x80, 0x21};
 
 bool validCodeByte(std::uint8_t byte) noexcept
 {
@@ -60,7 +59,9 @@ auto encode(const Attribution& value) -> std::expected<Bytes, Error>
     Bytes suffix;
     if (value.registry) {
         const auto chain = value.registry->chainId.bytes();
-        const auto first = std::ranges::find_if(chain, [](auto byte) { return byte != 0; });
+        const auto first = std::ranges::find_if(chain, [](auto byte) {
+            return byte != 0;
+        });
         if (first == chain.end()) {
             return std::unexpected{Error::InvalidRegistry};
         }
@@ -76,11 +77,9 @@ auto encode(const Attribution& value) -> std::expected<Bytes, Error>
     return suffix;
 }
 
-auto decode(std::span<const std::uint8_t> data)
-    -> std::expected<std::optional<Decoded>, Error>
+auto decode(std::span<const std::uint8_t> data) -> std::expected<std::optional<Decoded>, Error>
 {
-    if (data.size() < marker.size() ||
-        !std::ranges::equal(data.last(marker.size()), marker)) {
+    if (data.size() < marker.size() || !std::ranges::equal(data.last(marker.size()), marker)) {
         return std::nullopt;
     }
     auto end = data.size() - marker.size();
@@ -168,11 +167,17 @@ bool validUtf8(std::span<const std::uint8_t> text) noexcept
         std::uint32_t value{};
         std::uint32_t minimum{};
         if (lead >= 0xc2 && lead <= 0xdf) {
-            count = 1; value = lead & 0x1fu; minimum = 0x80;
+            count = 1;
+            value = lead & 0x1fu;
+            minimum = 0x80;
         } else if (lead >= 0xe0 && lead <= 0xef) {
-            count = 2; value = lead & 0x0fu; minimum = 0x800;
+            count = 2;
+            value = lead & 0x0fu;
+            minimum = 0x800;
         } else if (lead >= 0xf0 && lead <= 0xf4) {
-            count = 3; value = lead & 0x07u; minimum = 0x10000;
+            count = 3;
+            value = lead & 0x07u;
+            minimum = 0x10000;
         } else {
             return false;
         }
@@ -207,7 +212,9 @@ struct Item final {
 
 class Reader final {
 public:
-    explicit Reader(std::span<const std::uint8_t> data) noexcept : m_data{data} {}
+    explicit Reader(std::span<const std::uint8_t> data) noexcept : m_data{data}
+    {
+    }
 
     auto head() -> std::expected<Item, Error>
     {
@@ -349,7 +356,10 @@ public:
         return std::unexpected{Error::InvalidCbor};
     }
 
-    auto offset() const noexcept -> std::size_t { return m_offset; }
+    std::size_t offset() const noexcept
+    {
+        return m_offset;
+    }
 
 private:
     std::span<const std::uint8_t> m_data;
@@ -405,8 +415,7 @@ auto readRegistry(Reader& reader) -> std::expected<Registry, Error>
     return Registry{*chain, *address};
 }
 
-auto parseStructured(std::span<const std::uint8_t> payload)
-    -> std::expected<StructuredAttribution, Error>
+auto parseStructured(std::span<const std::uint8_t> payload) -> std::expected<StructuredAttribution, Error>
 {
     Reader reader{payload};
     const auto count = reader.container(5);
@@ -484,8 +493,7 @@ auto parseStructured(std::span<const std::uint8_t> payload)
     return result;
 }
 
-[[nodiscard]] auto writeHead(
-    Bytes& out, unsigned major, std::size_t size, std::size_t payloadSize = 0) -> bool
+[[nodiscard]] bool writeHead(Bytes& out, unsigned major, std::size_t size, std::size_t payloadSize = 0)
 {
     const std::size_t headSize = size < 24 ? 1 : size <= 255 ? 2 : 3;
     // Budget the entire append before writing either the header or payload.
@@ -518,8 +526,7 @@ bool writeText(Bytes& out, std::string_view value)
 
 bool writeRegistry(Bytes& out, const Registry& registry)
 {
-    return writeHead(out, 5, 2) && writeText(out, "a") &&
-           writeText(out, registry.address.toHex()) &&
+    return writeHead(out, 5, 2) && writeText(out, "a") && writeText(out, registry.address.toHex()) &&
            writeText(out, "c") && writeText(out, registry.chainId.toQuantity());
 }
 
@@ -532,10 +539,10 @@ auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes
     }
     const bool registries = value.applicationRegistry || value.walletRegistry;
     const auto count = static_cast<std::size_t>(value.application.has_value()) +
-        static_cast<std::size_t>(value.wallet.has_value()) +
-        static_cast<std::size_t>(!value.services.empty()) +
-        static_cast<std::size_t>(registries) +
-        static_cast<std::size_t>(value.metadata.has_value());
+                       static_cast<std::size_t>(value.wallet.has_value()) +
+                       static_cast<std::size_t>(!value.services.empty()) +
+                       static_cast<std::size_t>(registries) +
+                       static_cast<std::size_t>(value.metadata.has_value());
     Bytes out;
     if (!writeHead(out, 5, count)) {
         return std::unexpected{Error::SizeLimit};
@@ -575,9 +582,8 @@ auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes
             return std::unexpected{Error::SizeLimit};
         }
         if ((value.applicationRegistry &&
-             (!writeText(out, "a") || !writeRegistry(out, *value.applicationRegistry))) ||
-            (value.walletRegistry &&
-             (!writeText(out, "w") || !writeRegistry(out, *value.walletRegistry)))) {
+                (!writeText(out, "a") || !writeRegistry(out, *value.applicationRegistry))) ||
+            (value.walletRegistry && (!writeText(out, "w") || !writeRegistry(out, *value.walletRegistry)))) {
             return std::unexpected{Error::SizeLimit};
         }
     }
@@ -609,8 +615,8 @@ auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes
     return out;
 }
 
-auto decodeStructured(std::span<const std::uint8_t> data)
-    -> std::expected<std::optional<StructuredDecoded>, Error>
+auto decodeStructured(
+    std::span<const std::uint8_t> data) -> std::expected<std::optional<StructuredDecoded>, Error>
 {
     if (data.size() < marker.size() || !std::ranges::equal(data.last(marker.size()), marker)) {
         return std::nullopt;

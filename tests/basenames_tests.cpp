@@ -26,8 +26,7 @@ public:
     mutable bool valid{true};
     bool inspect{};
 
-    auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, crypto::Error> override
+    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
     {
         ++calls;
         if (inspect) {
@@ -97,17 +96,8 @@ int utf8Provider()
         normalizer.calls != 3) {
         return 29;
     }
-    for (const auto malformed :
-         {"\xc0\xaf",
-          "\x80",
-          "\xe0\x80\x80",
-          "\xed\xa0\x80",
-          "\xf4\x90\x80\x80",
-          "\xf0\x9f\x98",
-          "\xc2\x85",
-          "a\r",
-          "\x7f",
-          "\xe2\x28\xa1"}) {
+    for (const auto malformed : {"\xc0\xaf", "\x80", "\xe0\x80\x80", "\xed\xa0\x80", "\xf4\x90\x80\x80",
+             "\xf0\x9f\x98", "\xc2\x85", "a\r", "\x7f", "\xe2\x28\xa1"}) {
         const auto previousCalls = normalizer.calls;
         const auto rejected = names::nameHashNormalizedUtf8(malformed, normalizer, provider);
         if (rejected || rejected.error() != crypto::Error::InvalidInput ||
@@ -148,8 +138,7 @@ int utf8Provider()
     normalizer.output = std::string{canonical};
     provider.failAt = 7;
     const auto unavailable = names::nameHashNormalizedUtf8(canonical, normalizer, provider);
-    return !unavailable && unavailable.error() == crypto::Error::ProviderUnavailable &&
-                   provider.calls == 7
+    return !unavailable && unavailable.error() == crypto::Error::ProviderUnavailable && provider.calls == 7
                ? 0
                : 36;
 }
@@ -176,23 +165,11 @@ int run(std::string_view scenario)
         const auto result = names::nameHash("a.eth", provider);
         core::Hash256::Bytes expected{};
         expected.fill(4);
-        return result && *result == core::Hash256{expected} && provider.valid && provider.calls == 4
-                   ? 0
-                   : 2;
+        return result && *result == core::Hash256{expected} && provider.valid && provider.calls == 4 ? 0 : 2;
     }
     if (scenario == "invalid") {
-        for (const auto name :
-             {".",
-              ".eth",
-              "eth.",
-              "a..eth",
-              "A.eth",
-              "a-b.eth",
-              "a_b.eth",
-              "a b.eth",
-              "a/eth",
-              "a\r.eth",
-              "\xc3\xa9.eth"}) {
+        for (const auto name : {".", ".eth", "eth.", "a..eth", "A.eth", "a-b.eth", "a_b.eth", "a b.eth",
+                 "a/eth", "a\r.eth", "\xc3\xa9.eth"}) {
             if (!rejects(name, crypto::Error::InvalidInput)) {
                 return 3;
             }
@@ -205,8 +182,7 @@ int run(std::string_view scenario)
         Probe provider;
         const auto address = *core::Address::fromHex("0x0000000000000000000000000000000000000033");
         const auto result = names::reverseNode(address, *core::UInt256::fromDecimal("1"), provider);
-        return !result && result.error() == crypto::Error::InvalidInput && provider.calls == 0 ? 0
-                                                                                               : 5;
+        return !result && result.error() == crypto::Error::InvalidInput && provider.calls == 0 ? 0 : 5;
     }
     if (scenario == "limits") {
         Probe provider;
@@ -264,8 +240,7 @@ int run(std::string_view scenario)
             }
         }
         const std::string label(63, 'A');
-        const auto maximum =
-            names::normalizeAsciiName(label + "." + label + "." + label + "." + label);
+        const auto maximum = names::normalizeAsciiName(label + "." + label + "." + label + "." + label);
         return maximum && maximum->size() == names::maximumNameSize ? 0 : 18;
     }
     if (scenario == "extended-ascii") {
@@ -278,14 +253,13 @@ int run(std::string_view scenario)
         for (const auto input : {"", "___", "---a", "ab-c", "_$a", "abc$123", "-a-"}) {
             const auto normalized = names::normalizeExtendedAsciiName(input);
             Probe provider;
-            if (!normalized || *normalized != input ||
-                !names::nameHashExtendedAscii(input, provider) ||
+            if (!normalized || *normalized != input || !names::nameHashExtendedAscii(input, provider) ||
                 provider.calls != (std::string_view{input}.empty() ? 0 : 2)) {
                 return 20;
             }
         }
         for (const auto input :
-             {"abc__", "_abc_", "xn--abc", "----", ".a", "a.", "a..b", "a b", "a/b", "\xc3\xa9"}) {
+            {"abc__", "_abc_", "xn--abc", "----", ".a", "a.", "a..b", "a b", "a/b", "\xc3\xa9"}) {
             Probe provider;
             const auto normalized = names::normalizeExtendedAsciiName(input);
             const auto hashed = names::nameHashExtendedAscii(input, provider);
@@ -319,18 +293,15 @@ int run(std::string_view scenario)
         }
         provider.failAt = 2;
         const auto failure = names::nameHashExtendedAscii("a-b.eth", provider);
-        return !failure && failure.error() == crypto::Error::ProviderUnavailable &&
-                       provider.calls == 2
-                   ? 0
-                   : 26;
+        return !failure && failure.error() == crypto::Error::ProviderUnavailable && provider.calls == 2 ? 0
+                                                                                                        : 26;
     }
     if (scenario == "provider") {
         for (std::size_t index{1}; index <= 4; ++index) {
             Probe provider;
             provider.failAt = index;
             const auto result = names::nameHash("a.eth", provider);
-            if (result || result.error() != crypto::Error::ProviderUnavailable ||
-                provider.calls != index) {
+            if (result || result.error() != crypto::Error::ProviderUnavailable || provider.calls != index) {
                 return 8;
             }
         }

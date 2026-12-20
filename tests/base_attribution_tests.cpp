@@ -32,13 +32,13 @@ constexpr std::string_view marker{"80218021802180218021802180218021"};
 int vectors()
 {
     const attr::Attribution zero{{"baseapp"}, std::nullopt};
-    const attr::Attribution one{{"baseapp", "morpho"}, attr::Registry{
-        UInt256::fromQuantity("0x2105").value(),
-        Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}};
+    const attr::Attribution one{
+        {"baseapp", "morpho"}, attr::Registry{UInt256::fromQuantity("0x2105").value(),
+                                   Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}};
     const std::array values{zero, one};
-    const std::array expected{
-        hex("626173656170700700" + std::string{marker}),
-        hex("cccccccccccccccccccccccccccccccccccccccc210502626173656170702c6d6f7270686f0e01" + std::string{marker})};
+    const std::array expected{hex("626173656170700700" + std::string{marker}),
+        hex("cccccccccccccccccccccccccccccccccccccccc210502626173656170702c6d6f7270686f0e01" +
+            std::string{marker})};
     for (std::size_t i{}; i < values.size(); ++i) {
         const auto encoded = attr::encode(values[i]);
         if (!encoded || *encoded != expected[i]) {
@@ -47,15 +47,14 @@ int vectors()
         auto data = hex("dddddddd");
         data.insert(data.end(), expected[i].begin(), expected[i].end());
         const auto decoded = attr::decode(data);
-        if (!decoded || !*decoded || (**decoded).suffixOffset != 4 ||
-            (**decoded).attribution != values[i]) {
+        if (!decoded || !*decoded || (**decoded).suffixOffset != 4 || (**decoded).attribution != values[i]) {
             return 2;
         }
     }
     return 0;
 }
 
-template<class T>
+template <class T>
 bool fails(const std::expected<T, Error>& value, Error expected)
 {
     return !value && value.error() == expected;
@@ -87,9 +86,9 @@ int boundaries()
 
 int invalid()
 {
-    for (const auto& codes : {std::vector<std::string>{}, std::vector<std::string>{""},
-                              std::vector<std::string>{"a,b"}, std::vector<std::string>{"\x80"},
-                              std::vector<std::string>{"a\n"}}) {
+    for (const auto& codes :
+        {std::vector<std::string>{}, std::vector<std::string>{""}, std::vector<std::string>{"a,b"},
+            std::vector<std::string>{"\x80"}, std::vector<std::string>{"a\n"}}) {
         if (!fails(attr::encode({codes, {}}), Error::InvalidCode)) {
             return 7;
         }
@@ -108,7 +107,9 @@ int invalid()
         return 8;
     }
     return fails(attr::encode({{"a"}, attr::Registry{UInt256{}, Address{Address::Bytes{}}}}),
-                 Error::InvalidRegistry) ? 0 : 9;
+               Error::InvalidRegistry)
+               ? 0
+               : 9;
 }
 
 auto framed(attr::Bytes payload) -> attr::Bytes
@@ -132,13 +133,13 @@ int structured()
         return 11;
     }
     // Independent draft vector: app, wallet and service codes in non-sorted key order.
-    auto external = hex("a361616762617365617070617765707269767961738269666c617368626f747365746974616e002602" + std::string{marker});
+    auto external = hex("a361616762617365617070617765707269767961738269666c617368626f747365746974616e002602" +
+                        std::string{marker});
     auto full = hex("deadbeef");
     full.insert(full.end(), external.begin(), external.end());
     const auto decoded = attr::decodeStructured(full);
     if (!decoded || !*decoded || (**decoded).suffixOffset != 4 ||
-        (**decoded).attribution.application != "baseapp" ||
-        (**decoded).attribution.wallet != "privy" ||
+        (**decoded).attribution.application != "baseapp" || (**decoded).attribution.wallet != "privy" ||
         (**decoded).attribution.services != std::vector<std::string>{"flashbots", "titan"}) {
         return 12;
     }
@@ -169,23 +170,22 @@ int referenceVectors()
         attr::Attribution value;
         std::string_view suffix;
     };
-    const std::array compact{
-        CompactVector{{{"baseapp", "morpho"}, {}},
-            "626173656170702c6d6f7270686f0e0080218021802180218021802180218021"},
+
+    const std::array compact{CompactVector{{{"baseapp", "morpho"}, {}},
+                                 "626173656170702c6d6f7270686f0e0080218021802180218021802180218021"},
         CompactVector{{{"base", "uniswap", "cowswap"}, {}},
             "626173652c756e69737761702c636f7773776170140080218021802180218021802180218021"},
-        CompactVector{{{"app123", "test456"}, {}},
-            "6170703132332c746573743435360e0080218021802180218021802180218021"},
+        CompactVector{
+            {{"app123", "test456"}, {}}, "6170703132332c746573743435360e0080218021802180218021802180218021"},
         CompactVector{{{"app-name", "test_code"}, {}},
             "6170702d6e616d652c746573745f636f6465120080218021802180218021802180218021"},
         CompactVector{{{"BaseApp", "MorphoProtocol"}, {}},
             "426173654170702c4d6f7270686f50726f746f636f6c160080218021802180218021802180218021"},
-        CompactVector{{{"baseapp", "morpho"}, attr::Registry{
-            UInt256::fromQuantity("0x2105").value(),
-            Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
+        CompactVector{{{"baseapp", "morpho"},
+                          attr::Registry{UInt256::fromQuantity("0x2105").value(),
+                              Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
             "cccccccccccccccccccccccccccccccccccccccc210502626173656170702c6d6f7270686f0e01"
-            "80218021802180218021802180218021"}
-    };
+            "80218021802180218021802180218021"}};
     for (const auto& item : compact) {
         const auto encoded = attr::encode(item.value);
         const auto suffix = hex(item.suffix);
@@ -195,29 +195,25 @@ int referenceVectors()
         auto data = hex("dddddddd");
         data.insert(data.end(), suffix.begin(), suffix.end());
         const auto decoded = attr::decode(data);
-        if (!decoded || !*decoded || (**decoded).suffixOffset != 4 ||
-            (**decoded).attribution != item.value) {
+        if (!decoded || !*decoded || (**decoded).suffixOffset != 4 || (**decoded).attribution != item.value) {
             return 27;
         }
     }
 
     // The shared full draft/ox vector uses noncanonical map order and mixed-case address text.
-    const auto full = hex(
-        "dddddddda46161676261736561707061776570726976796172a16161a26163663078323130356161782a"
-        "307842636632423935393845633037383165453439323330436141434630464233433838314235313935"
-        "616da26c75746d5f63616d706169676e6c77696e7465722d70726f6d6f66736f7572636566776562617070"
-        "007b0280218021802180218021802180218021");
-    const attr::StructuredAttribution expected{
-        .application = "baseapp",
+    const auto full =
+        hex("dddddddda46161676261736561707061776570726976796172a16161a26163663078323130356161782a"
+            "307842636632423935393845633037383165453439323330436141434630464233433838314235313935"
+            "616da26c75746d5f63616d706169676e6c77696e7465722d70726f6d6f66736f7572636566776562617070"
+            "007b0280218021802180218021802180218021");
+    const attr::StructuredAttribution expected{.application = "baseapp",
         .wallet = "privy",
-        .applicationRegistry = attr::Registry{
-            UInt256::fromQuantity("0x2105").value(),
+        .applicationRegistry = attr::Registry{UInt256::fromQuantity("0x2105").value(),
             Address::fromHex("0xBcf2B9598Ec0781eE49230CaACF0FB3C881B5195").value()},
         .metadata = hex("a26c75746d5f63616d706169676e6c77696e7465722d70726f6d6f"
                         "66736f7572636566776562617070")};
     const auto decoded = attr::decodeStructured(full);
-    if (!decoded || !*decoded || (**decoded).suffixOffset != 4 ||
-        (**decoded).attribution != expected) {
+    if (!decoded || !*decoded || (**decoded).suffixOffset != 4 || (**decoded).attribution != expected) {
         return 28;
     }
     const auto encoded = attr::encodeStructured(expected);
@@ -231,8 +227,7 @@ int referenceVectors()
     }
 
     // The upstream empty-list snapshot is intentionally outside the SDK profile.
-    if (!fails(attr::decode(hex("000080218021802180218021802180218021")),
-               Error::InvalidCode)) {
+    if (!fails(attr::decode(hex("000080218021802180218021802180218021")), Error::InvalidCode)) {
         return 31;
     }
     return 0;
@@ -240,26 +235,19 @@ int referenceVectors()
 
 int structuredInvalid()
 {
-    for (const auto& [payload, error] : std::array{
-        std::pair{"a26161617861616179", Error::InvalidCbor},
-        std::pair{"a1616160", Error::InvalidCode},
-        std::pair{"a1616163612c62", Error::InvalidCode},
-        std::pair{"a1616101", Error::InvalidCbor},
-        std::pair{"a161736178", Error::InvalidCbor},
-        std::pair{"a161738101", Error::InvalidCbor},
-        std::pair{"a1617a00", Error::UnsupportedField},
-        std::pair{"a16172a1617a00", Error::UnsupportedField},
-        std::pair{"a16172a16161a0", Error::InvalidRegistry},
-        std::pair{"a1616d80", Error::InvalidCbor},
-        std::pair{"a1616da2617801617802", Error::InvalidCbor},
-        std::pair{"a1616da1617862c080", Error::InvalidCbor},
-        std::pair{"a1616da161781801", Error::InvalidCbor},
-        std::pair{"a1616da161789f01ff", Error::InvalidCbor},
-        std::pair{"a1616da16178f93c00", Error::InvalidCbor},
-        std::pair{"a1616da16178c001", Error::InvalidCbor},
-        std::pair{"a000", Error::InvalidCbor},
-        std::pair{"a161616578", Error::Truncated}
-    }) {
+    for (const auto& [payload, error] : std::array{std::pair{"a26161617861616179", Error::InvalidCbor},
+             std::pair{"a1616160", Error::InvalidCode}, std::pair{"a1616163612c62", Error::InvalidCode},
+             std::pair{"a1616101", Error::InvalidCbor}, std::pair{"a161736178", Error::InvalidCbor},
+             std::pair{"a161738101", Error::InvalidCbor}, std::pair{"a1617a00", Error::UnsupportedField},
+             std::pair{"a16172a1617a00", Error::UnsupportedField},
+             std::pair{"a16172a16161a0", Error::InvalidRegistry}, std::pair{"a1616d80", Error::InvalidCbor},
+             std::pair{"a1616da2617801617802", Error::InvalidCbor},
+             std::pair{"a1616da1617862c080", Error::InvalidCbor},
+             std::pair{"a1616da161781801", Error::InvalidCbor},
+             std::pair{"a1616da161789f01ff", Error::InvalidCbor},
+             std::pair{"a1616da16178f93c00", Error::InvalidCbor},
+             std::pair{"a1616da16178c001", Error::InvalidCbor}, std::pair{"a000", Error::InvalidCbor},
+             std::pair{"a161616578", Error::Truncated}}) {
         if (!fails(attr::decodeStructured(framed(hex(payload))), error)) {
             return 16;
         }
@@ -289,13 +277,14 @@ int structuredInvalid()
 int structuredLimits()
 {
     attr::StructuredAttribution value;
+
     // Each canonical CBOR text-head width transition retains exact framing.
     struct Boundary final {
         std::size_t textSize;
         std::size_t headSize;
     };
-    constexpr std::array boundaries{
-        Boundary{23, 1}, Boundary{24, 2}, Boundary{255, 2}, Boundary{256, 3}};
+
+    constexpr std::array boundaries{Boundary{23, 1}, Boundary{24, 2}, Boundary{255, 2}, Boundary{256, 3}};
     for (const auto& boundary : boundaries) {
         value.application = std::string(boundary.textSize, 'x');
         const auto bytes = attr::encodeStructured(value);

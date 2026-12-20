@@ -35,23 +35,17 @@ bool testAddress()
 {
     const auto address = Address::fromHex("0x00000000000000000000000000000000000000Ab");
     return address && address->toHex() == "0x00000000000000000000000000000000000000ab" &&
-           address->bytes().back() == 0xabu &&
-           hasError(Address::fromHex(""), HexError::MissingPrefix) &&
+           address->bytes().back() == 0xabu && hasError(Address::fromHex(""), HexError::MissingPrefix) &&
            hasError(Address::fromHex("0x01"), HexError::InvalidLength) &&
-           hasError(
-               Address::fromHex("0x00000000000000000000000000000000000000gg"),
-               HexError::InvalidDigit) &&
-           hasError(
-               Address::fromHex("0x00000000000000000000000000000000000000ab0"),
-               HexError::InvalidLength);
+           hasError(Address::fromHex("0x00000000000000000000000000000000000000gg"), HexError::InvalidDigit) &&
+           hasError(Address::fromHex("0x00000000000000000000000000000000000000ab0"), HexError::InvalidLength);
 }
 
 bool testHash()
 {
     const std::string maximum = "0x" + std::string(64, 'f');
     const auto hash = Hash256::fromHex(maximum);
-    return hash && hash->toHex() == maximum &&
-           hasError(Hash256::fromHex("0x"), HexError::InvalidLength) &&
+    return hash && hash->toHex() == maximum && hasError(Hash256::fromHex("0x"), HexError::InvalidLength) &&
            hasError(Hash256::fromHex("0x" + std::string(63, '0') + "x"), HexError::InvalidDigit);
 }
 
@@ -62,8 +56,7 @@ bool testQuantity()
     const auto zero = UInt256::fromQuantity("0x0");
     const auto odd = UInt256::fromQuantity("0xAbC");
     return value && value->toQuantity() == maximum && zero && zero->toQuantity() == "0x0" && odd &&
-           odd->toQuantity() == "0xabc" &&
-           hasError(UInt256::fromQuantity("0x00"), HexError::NonCanonical) &&
+           odd->toQuantity() == "0xabc" && hasError(UInt256::fromQuantity("0x00"), HexError::NonCanonical) &&
            hasError(UInt256::fromQuantity("0x"), HexError::InvalidLength) &&
            hasError(UInt256::fromQuantity("1"), HexError::MissingPrefix) &&
            hasError(UInt256::fromQuantity("0xg"), HexError::InvalidDigit) &&
@@ -80,9 +73,9 @@ bool testDecimal()
     const auto zero = UInt256::fromDecimal("0");
     const auto amount = UInt256::fromDecimal("1000001");
     const auto expected = UInt256::fromQuantity("0xf4241");
-    if (!full || full->toQuantity() != "0x" + std::string(64, 'f') ||
-        full->toDecimal() != maximum || !zero || zero->toDecimal() != "0" ||
-        !amount || !expected || *amount != *expected || amount->toDecimal() != "1000001") {
+    if (!full || full->toQuantity() != "0x" + std::string(64, 'f') || full->toDecimal() != maximum || !zero ||
+        zero->toDecimal() != "0" || !amount || !expected || *amount != *expected ||
+        amount->toDecimal() != "1000001") {
         return false;
     }
     for (const auto text : {"-1", "+1", "1.0", "1e2", " 1", "1 ", "0x1", "1a"}) {

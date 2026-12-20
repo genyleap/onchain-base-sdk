@@ -17,8 +17,7 @@ import onchain.rpc.codec;
 namespace onchain::base::receipt::rpc {
 
 auto decodeFees(const core::UInt256& chain, const core::Hash256& expectedTransaction,
-    const onchain::rpc::codec::Success& result)
-    -> std::expected<std::optional<FeeObservation>, Failure>
+    const onchain::rpc::codec::Success& result) -> std::expected<std::optional<FeeObservation>, Failure>
 {
     if (chain != core::UInt256::fromQuantity("0x2105").value() &&
         chain != core::UInt256::fromQuantity("0x14a34").value()) {
@@ -31,9 +30,8 @@ auto decodeFees(const core::UInt256& chain, const core::Hash256& expectedTransac
     if (result.json == "null") {
         return std::nullopt;
     }
-    constexpr std::array<std::string_view, 8> keys{
-        "transactionHash", "blockHash", "blockNumber", "type", "gasUsed",
-        "effectiveGasPrice", "l1Fee", "status"};
+    constexpr std::array<std::string_view, 8> keys{"transactionHash", "blockHash", "blockNumber", "type",
+        "gasUsed", "effectiveGasPrice", "l1Fee", "status"};
     const auto values = onchain::rpc::codec::projectStrings(result, keys);
     if (!values) {
         return std::unexpected{Failure{values.error()}};
@@ -58,16 +56,14 @@ auto decodeFees(const core::UInt256& chain, const core::Hash256& expectedTransac
         return std::unexpected{Failure{Error::UnsupportedType}};
     }
     const auto status = core::UInt256::fromQuantity((*values)[7]);
-    if (!status || (*status != core::UInt256{} &&
-                    *status != core::UInt256::fromQuantity("0x1").value())) {
+    if (!status || (*status != core::UInt256{} && *status != core::UInt256::fromQuantity("0x1").value())) {
         return std::unexpected{Failure{Error::InvalidStatus}};
     }
-    return FeeObservation{chain, *transaction, *block, *height, *gas, *price, *l1,
-                          *status != core::UInt256{}};
+    return FeeObservation{chain, *transaction, *block, *height, *gas, *price, *l1, *status != core::UInt256{}};
 }
 
-auto decodeFeesWithOperatorParameters(const core::UInt256& chain,
-    const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result)
+auto decodeFeesWithOperatorParameters(const core::UInt256& chain, const core::Hash256& expectedTransaction,
+    const onchain::rpc::codec::Success& result)
     -> std::expected<std::optional<ExtendedFeeObservation>, Failure>
 {
     const auto fees = decodeFees(chain, expectedTransaction, result);
@@ -77,8 +73,7 @@ auto decodeFeesWithOperatorParameters(const core::UInt256& chain,
     if (!*fees) {
         return std::nullopt;
     }
-    constexpr std::array<std::string_view, 2> keys{
-        "operatorFeeScalar", "operatorFeeConstant"};
+    constexpr std::array<std::string_view, 2> keys{"operatorFeeScalar", "operatorFeeConstant"};
     const auto values = onchain::rpc::codec::projectOptionalStrings(result, keys);
     if (!values) {
         return std::unexpected{Failure{values.error()}};
@@ -91,8 +86,7 @@ auto decodeFeesWithOperatorParameters(const core::UInt256& chain,
     if (!scalarText) {
         return ExtendedFeeObservation{.fees = **fees};
     }
-    if (!core::UInt256::fromQuantity(*scalarText) ||
-        !core::UInt256::fromQuantity(*constantText)) {
+    if (!core::UInt256::fromQuantity(*scalarText) || !core::UInt256::fromQuantity(*constantText)) {
         return std::unexpected{Failure{Error::InvalidQuantity}};
     }
     OperatorParameters parameters{};
@@ -102,8 +96,8 @@ auto decodeFeesWithOperatorParameters(const core::UInt256& chain,
     const auto* constantEnd = constantText->data() + constantText->size();
     const auto [constantPtr, constantError] =
         std::from_chars(constantText->data() + 2, constantEnd, parameters.constant, 16);
-    if (scalarError != std::errc{} || constantError != std::errc{} ||
-        scalarPtr != scalarEnd || constantPtr != constantEnd) {
+    if (scalarError != std::errc{} || constantError != std::errc{} || scalarPtr != scalarEnd ||
+        constantPtr != constantEnd) {
         return std::unexpected{Failure{Error::InvalidQuantity}};
     }
     return ExtendedFeeObservation{.fees = **fees, .operatorParameters = parameters};

@@ -22,7 +22,7 @@ struct BlockPosition final {
     std::uint64_t number;
     core::Hash256 hash;
 
-    [[nodiscard]] auto operator==(const BlockPosition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const BlockPosition&) const noexcept = default;
 };
 
 /** @brief Observed block identity with the parent link needed for sequential indexing. */
@@ -30,7 +30,7 @@ struct BlockHeader final {
     BlockPosition position;
     core::Hash256 parentHash;
 
-    [[nodiscard]] auto operator==(const BlockHeader&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const BlockHeader&) const noexcept = default;
 };
 
 /** @brief Log identity within a particular chain and block, including a distinct fork identity. */
@@ -39,7 +39,7 @@ struct LogPosition final {
     core::Hash256 transactionHash;
     std::uint64_t logIndex;
 
-    [[nodiscard]] auto operator==(const LogPosition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const LogPosition&) const noexcept = default;
 };
 
 inline constexpr std::size_t maximumBlockHistory{64};
@@ -77,12 +77,11 @@ enum class Observation {
 class BlockCursor final {
 public:
     /** @brief Start at a caller-attested complete header on a nonzero chain. */
-    [[nodiscard]] static auto start(const BlockHeader& anchor) noexcept
-        -> std::expected<BlockCursor, CursorError>;
+    [[nodiscard]] static auto start(
+        const BlockHeader& anchor) noexcept -> std::expected<BlockCursor, CursorError>;
 
     /** @brief Accept an exact retained duplicate or the next parent-linked block. */
-    [[nodiscard]] auto observe(const BlockHeader& header) noexcept
-        -> std::expected<Observation, CursorError>;
+    [[nodiscard]] auto observe(const BlockHeader& header) noexcept -> std::expected<Observation, CursorError>;
 
     /**
      * @brief Explicitly rewind to a retained, caller-attested common ancestor.
@@ -91,15 +90,14 @@ public:
      * canonicality externally. Failure leaves all state unchanged. Successful
      * rewind clears a continuity fault; never restores discarded history.
      */
-    [[nodiscard]] auto rewind(const BlockPosition& ancestor) noexcept
-        -> std::expected<std::size_t, CursorError>;
+    [[nodiscard]] auto rewind(
+        const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>;
 
     [[nodiscard]] auto tip() const noexcept -> BlockHeader;
     [[nodiscard]] auto oldest() const noexcept -> BlockPosition;
     /** @brief Copy a retained header at the given height, if present. */
-    [[nodiscard]] auto retainedHeader(std::uint64_t height) const noexcept
-        -> std::optional<BlockHeader>;
-    [[nodiscard]] auto size() const noexcept -> std::size_t;
+    [[nodiscard]] auto retainedHeader(std::uint64_t height) const noexcept -> std::optional<BlockHeader>;
+    [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] auto failure() const noexcept -> std::optional<CursorError>;
 
 private:
@@ -136,8 +134,8 @@ struct CheckpointBlock final {
 class BlockLogCursor final {
 public:
     /** @brief Start at an explicitly attested anchor with its complete log identities. */
-    [[nodiscard]] static auto start(const BlockHeader& anchor, std::span<const LogPosition> logs)
-        -> std::expected<BlockLogCursor, CursorError>;
+    [[nodiscard]] static auto start(const BlockHeader& anchor,
+        std::span<const LogPosition> logs) -> std::expected<BlockLogCursor, CursorError>;
 
     /**
      * @brief Reconstruct a bounded checkpoint on an explicitly selected chain.
@@ -147,8 +145,7 @@ public:
      * explicitly rewind before advancing. No durable storage, payload or finality proof.
      * Allocation failure may propagate; invalid input produces no cursor.
      */
-    [[nodiscard]] static auto restore(
-        const core::UInt256& chain,
+    [[nodiscard]] static auto restore(const core::UInt256& chain,
         std::span<const CheckpointBlock> blocks) -> std::expected<BlockLogCursor, CursorError>;
 
     /**
@@ -157,8 +154,7 @@ public:
      * Returned vectors own their contents. No serialization or storage I/O.
      * Interrupted or moved-from cursors cannot export a new checkpoint.
      */
-    [[nodiscard]] auto checkpoint() const
-        -> std::expected<std::vector<CheckpointBlock>, CursorError>;
+    [[nodiscard]] auto checkpoint() const -> std::expected<std::vector<CheckpointBlock>, CursorError>;
 
     ~BlockLogCursor();
     BlockLogCursor(BlockLogCursor&& other) noexcept;
@@ -171,15 +167,15 @@ public:
      * @note Logs must match the block and have strictly increasing block-wide log indexes.
      * Typed failure freezes progress. Input is borrowed only for the call.
      */
-    [[nodiscard]] auto observe(const BlockHeader& header, std::span<const LogPosition> logs)
-        -> std::expected<Observation, CursorError>;
+    [[nodiscard]] auto observe(const BlockHeader& header,
+        std::span<const LogPosition> logs) -> std::expected<Observation, CursorError>;
 
     /**
      * @brief Discard batches after a retained common ancestor and clear a continuity fault.
      * @note Caller must authenticate the ancestor and roll back affected external effects.
      */
-    [[nodiscard]] auto rewind(const BlockPosition& ancestor) noexcept
-        -> std::expected<std::size_t, CursorError>;
+    [[nodiscard]] auto rewind(
+        const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>;
 
     /** @brief Freeze advancement after interrupted delivery; preserve the first fault. */
     void interrupt() noexcept;
@@ -195,10 +191,8 @@ public:
      * identities/effects and serialize planning, rollback and rewind without
      * intervening observations. A deeper fork requires an external checkpoint.
      */
-    [[nodiscard]] auto planRecovery(
-        std::uint64_t canonicalTipHeight,
-        std::span<const BlockHeader> descending) const noexcept
-        -> std::expected<RecoveryPlan, CursorError>;
+    [[nodiscard]] auto planRecovery(std::uint64_t canonicalTipHeight,
+        std::span<const BlockHeader> descending) const noexcept -> std::expected<RecoveryPlan, CursorError>;
 
     /** @brief Last accepted header, or absent for a moved-from cursor. */
     [[nodiscard]] auto tip() const noexcept -> std::optional<BlockHeader>;
@@ -240,9 +234,7 @@ using CheckpointEncodingFailure = std::variant<CheckpointEncodingError, CursorEr
  * Allocation failure may propagate. The enclosing storage must protect integrity.
  */
 [[nodiscard]] auto encodeCheckpoint(
-    const core::UInt256& chain,
-    const core::Hash256& stream,
-    std::span<const CheckpointBlock> blocks)
+    const core::UInt256& chain, const core::Hash256& stream, std::span<const CheckpointBlock> blocks)
     -> std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure>;
 
 /**
@@ -252,9 +244,7 @@ using CheckpointEncodingFailure = std::variant<CheckpointEncodingError, CursorEr
  * Returned blocks own identities. Use restore to begin interrupted recovery.
  */
 [[nodiscard]] auto decodeCheckpoint(
-    const core::UInt256& chain,
-    const core::Hash256& stream,
-    std::span<const std::uint8_t> bytes)
+    const core::UInt256& chain, const core::Hash256& stream, std::span<const std::uint8_t> bytes)
     -> std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure>;
 
 /** @brief Application effect transition to commit with the replacement checkpoint. */
@@ -290,9 +280,7 @@ class CheckpointStore {
 public:
     virtual ~CheckpointStore() = default;
 
-    [[nodiscard]] virtual auto commit(
-        CheckpointChange change,
-        std::span<const CheckpointBlock> expected,
+    [[nodiscard]] virtual auto commit(CheckpointChange change, std::span<const CheckpointBlock> expected,
         std::span<const CheckpointBlock> replacement) noexcept -> CommitOutcome = 0;
 };
 
@@ -323,8 +311,8 @@ public:
     auto operator=(const ReplayCommitter&) -> ReplayCommitter& = delete;
 
     /** @brief Validate and commit a new batch; exact duplicate performs no write. */
-    [[nodiscard]] auto apply(const BlockHeader& header, std::span<const LogPosition> logs)
-        -> std::expected<Observation, ReplayFailure>;
+    [[nodiscard]] auto apply(const BlockHeader& header,
+        std::span<const LogPosition> logs) -> std::expected<Observation, ReplayFailure>;
 
     /** @brief Freeze advancement following interrupted delivery. */
     void interrupt() noexcept;
@@ -333,8 +321,7 @@ public:
      * @brief Commit rollback and checkpoint together using an attested recovery path.
      * @note Caller verifies retained effects/log identities before invoking recovery.
      */
-    [[nodiscard]] auto recover(
-        std::uint64_t canonicalTipHeight,
+    [[nodiscard]] auto recover(std::uint64_t canonicalTipHeight,
         std::span<const BlockHeader> descending) -> std::expected<std::size_t, ReplayFailure>;
 
     /** @brief Last locally confirmed tip, possibly stale after uncertain commit. */
@@ -344,8 +331,8 @@ public:
     [[nodiscard]] bool requiresReload() const noexcept;
 
 private:
-    [[nodiscard]] auto publish(CheckpointChange change, BlockLogCursor candidate)
-        -> std::expected<void, ReplayFailure>;
+    [[nodiscard]] auto publish(
+        CheckpointChange change, BlockLogCursor candidate) -> std::expected<void, ReplayFailure>;
 
     BlockLogCursor m_cursor;
     CheckpointStore& m_store;

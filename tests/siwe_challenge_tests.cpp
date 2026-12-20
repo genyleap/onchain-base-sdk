@@ -33,14 +33,13 @@ namespace time = std::chrono;
 // In-memory, test-only linearizable fixture. Not a durable store.
 class Store final : public challenge::Store {
 public:
-    auto compareAndConsume(const challenge::Request& request) noexcept
-        -> challenge::Outcome override
+    auto compareAndConsume(const challenge::Request& request) noexcept -> challenge::Outcome override
     {
         ++calls;
         if (request.scope != expectedScope || request.account != expected.account ||
             request.chainId != expected.chainId || request.domain != expected.domain ||
-            request.uri != expected.uri || request.nonce != expected.nonce ||
-            request.message != fixture || request.digest != *core::Hash256::fromHex(fixtureDigest) ||
+            request.uri != expected.uri || request.nonce != expected.nonce || request.message != fixture ||
+            request.digest != *core::Hash256::fromHex(fixtureDigest) ||
             request.issuedAt != expected.now - time::minutes{1} ||
             request.expiresAt != expected.now + time::minutes{4}) {
             return challenge::Outcome::MissingOrMismatch;
@@ -59,8 +58,7 @@ public:
         if (!consumed.compare_exchange_strong(unused, true)) {
             return challenge::Outcome::AlreadyConsumed;
         }
-        return lostAcknowledgement ? challenge::Outcome::Indeterminate
-                                   : challenge::Outcome::Consumed;
+        return lostAcknowledgement ? challenge::Outcome::Indeterminate : challenge::Outcome::Consumed;
     }
 
     const siwe::Policy expected{policy()};
@@ -74,16 +72,15 @@ public:
 
 int run(std::string_view scenario)
 {
-    const auto signature = crypto::Signature::fromCompact(
-        fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature = crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 1;
     }
     const Keccak keccak{};
     const Recovery recovery{};
     auto current = policy();
-    const auto verified = verification::VerifiedMessage::verify(
-        fixture, current, *signature, keccak, recovery);
+    const auto verified =
+        verification::VerifiedMessage::verify(fixture, current, *signature, keccak, recovery);
     if (!verified) {
         return 2;
     }
@@ -112,13 +109,14 @@ int run(std::string_view scenario)
         }
         current = policy();
         current.account = *core::Address::fromHex("0x0000000000000000000000000000000000000033");
-        return rejects(consume(), Failure{siwe::Error::AccountMismatch}) &&
-            store.calls == 0 && !store.consumed ? 0 : 6;
+        return rejects(consume(), Failure{siwe::Error::AccountMismatch}) && store.calls == 0 &&
+                       !store.consumed
+                   ? 0
+                   : 6;
     }
     if (scenario == "binding") {
         if (!rejects(consume({hash(3), hash(2)}), Failure{Error::MissingOrMismatch}) ||
-            !rejects(consume({hash(1), hash(3)}), Failure{Error::MissingOrMismatch}) ||
-            store.consumed) {
+            !rejects(consume({hash(1), hash(3)}), Failure{Error::MissingOrMismatch}) || store.consumed) {
             return 7;
         }
         store.commitTime += time::minutes{4};
@@ -130,8 +128,10 @@ int run(std::string_view scenario)
             return 9;
         }
         store.commitTime = current.now;
-        return consume() && rejects(consume(), Failure{Error::AlreadyConsumed}) &&
-            store.calls == 6 && store.consumed ? 0 : 10;
+        return consume() && rejects(consume(), Failure{Error::AlreadyConsumed}) && store.calls == 6 &&
+                       store.consumed
+                   ? 0
+                   : 10;
     }
     if (scenario == "concurrent") {
         std::latch start{1};
@@ -158,30 +158,28 @@ int run(std::string_view scenario)
                 throw;
             }
         }
-        return accepted[0] != accepted[1] && alreadyConsumed[0] != alreadyConsumed[1] &&
-            store.calls == 2 && store.consumed ? 0 : 11;
+        return accepted[0] != accepted[1] && alreadyConsumed[0] != alreadyConsumed[1] && store.calls == 2 &&
+                       store.consumed
+                   ? 0
+                   : 11;
     }
     if (scenario == "failures") {
         store.unavailable = true;
-        if (!rejects(consume(), Failure{Error::Unavailable}) || store.calls != 1 ||
-            store.consumed) {
+        if (!rejects(consume(), Failure{Error::Unavailable}) || store.calls != 1 || store.consumed) {
             return 12;
         }
         store.unavailable = false;
         store.unknownOutcome = true;
-        if (!rejects(consume(), Failure{Error::Indeterminate}) || store.calls != 2 ||
-            store.consumed) {
+        if (!rejects(consume(), Failure{Error::Indeterminate}) || store.calls != 2 || store.consumed) {
             return 13;
         }
         store.unknownOutcome = false;
         store.lostAcknowledgement = true;
-        if (!rejects(consume(), Failure{Error::Indeterminate}) || store.calls != 3 ||
-            !store.consumed) {
+        if (!rejects(consume(), Failure{Error::Indeterminate}) || store.calls != 3 || !store.consumed) {
             return 14;
         }
         // Independent explicit later attempt, not a retry by the SDK.
-        return rejects(consume(), Failure{Error::AlreadyConsumed}) && store.calls == 4
-            ? 0 : 15;
+        return rejects(consume(), Failure{Error::AlreadyConsumed}) && store.calls == 4 ? 0 : 15;
     }
     return 16;
 }

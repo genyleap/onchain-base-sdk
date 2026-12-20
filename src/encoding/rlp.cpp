@@ -88,9 +88,7 @@ void appendHeader(Bytes& result, std::size_t length, bool isList)
     result.insert(result.end(), prefix.begin(), prefix.end());
 }
 
-[[nodiscard]] auto validateTree(
-    std::span<const std::uint8_t> encoded,
-    std::size_t depth,
+[[nodiscard]] auto validateTree(std::span<const std::uint8_t> encoded, std::size_t depth,
     std::size_t& count) -> std::expected<std::size_t, Error>
 {
     if (count >= maximumItemCount) {
@@ -123,8 +121,8 @@ void appendHeader(Bytes& result, std::size_t length, bool isList)
     return frame->totalSize();
 }
 
-[[nodiscard]] auto completeFrame(std::span<const std::uint8_t> encoded, bool isList)
-    -> std::expected<Frame, Error>
+[[nodiscard]] auto completeFrame(
+    std::span<const std::uint8_t> encoded, bool isList) -> std::expected<Frame, Error>
 {
     if (encoded.empty()) {
         return std::unexpected{Error::Truncated};
@@ -143,8 +141,7 @@ void appendHeader(Bytes& result, std::size_t length, bool isList)
     if (frame->totalSize() != encoded.size()) {
         return std::unexpected{Error::TrailingData};
     }
-    if (!isList && frame->headerSize != 0 && frame->payloadSize == 1 &&
-        encoded[frame->headerSize] < 0x80u) {
+    if (!isList && frame->headerSize != 0 && frame->payloadSize == 1 && encoded[frame->headerSize] < 0x80u) {
         return std::unexpected{Error::NonCanonical};
     }
     return frame;

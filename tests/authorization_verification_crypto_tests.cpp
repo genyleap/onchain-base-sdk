@@ -32,17 +32,17 @@ int run(std::string_view scenario)
     const crypto::Secp256k1Recovery recovery{};
     const auto constraints = policy();
     const auto observed = observation(constraints);
-    const auto review = reviewed(constraints, observed, keccak, constraints.authorization.requirement.maximumAmount);
-    if (!review ||
-        review->hashes().domainSeparator != observed.domainSeparator ||
+    const auto review =
+        reviewed(constraints, observed, keccak, constraints.authorization.requirement.maximumAmount);
+    if (!review || review->hashes().domainSeparator != observed.domainSeparator ||
         review->hashes().structHash.toHex() !=
             "0x8aff5098bd3bb9f04f538d228357962fba5e34e2302cf3c3513c44ddd689c44e" ||
         review->hashes().value.toHex() !=
             "0x93be9b89d1de8b320e64cb9a40318991f0f6c18daf139586820f739305e6ab4d") {
         return 1;
     }
-    const auto approved = approval::ApprovedAuthorization::approve(
-        *review, observed, constraints, approval::Decision::Approve);
+    const auto approved =
+        approval::ApprovedAuthorization::approve(*review, observed, constraints, approval::Decision::Approve);
     const auto signature = crypto::Signature::fromCompact(compact, 0);
     if (!approved || !signature) {
         return 2;
@@ -79,32 +79,36 @@ int run(std::string_view scenario)
         }
         const auto wrongAmount = verification::VerifiedAuthorization::verify(
             *otherApproval, observed, constraints, *signature, keccak, recovery);
-        return !wrongAmount && wrongAmount.error() ==
-            verification::Failure{verification::Error::PayerMismatch} ? 0 : 8;
+        return !wrongAmount &&
+                       wrongAmount.error() == verification::Failure{verification::Error::PayerMismatch}
+                   ? 0
+                   : 8;
     }
     if (scenario == "policy") {
         auto otherPolicy = constraints;
         otherPolicy.authorization.requirement.resource = "https://example.invalid/other";
         const auto wrongResource = verification::VerifiedAuthorization::verify(
             *approved, observed, otherPolicy, *signature, keccak, recovery);
-        if (wrongResource || wrongResource.error() != verification::Failure{
-                approval::Failure{auth::Failure{x402::Error::ResourceMismatch}}}) {
+        if (wrongResource || wrongResource.error() != verification::Failure{approval::Failure{
+                                                          auth::Failure{x402::Error::ResourceMismatch}}}) {
             return 9;
         }
         auto changed = observed;
         changed.nonceState = approval::NonceState::Used;
         const auto consumed = verification::VerifiedAuthorization::verify(
             *approved, changed, constraints, *signature, keccak, recovery);
-        if (consumed || consumed.error() != verification::Failure{
-                approval::Failure{approval::Error::ObservationChanged}}) {
+        if (consumed || consumed.error() !=
+                            verification::Failure{approval::Failure{approval::Error::ObservationChanged}}) {
             return 10;
         }
         otherPolicy = constraints;
         otherPolicy.authorization.nowUnixSeconds = 1009;
         const auto stale = verification::VerifiedAuthorization::verify(
             *approved, observed, otherPolicy, *signature, keccak, recovery);
-        return !stale && stale.error() == verification::Failure{
-            approval::Failure{approval::Error::StaleObservation}} ? 0 : 11;
+        return !stale && stale.error() ==
+                             verification::Failure{approval::Failure{approval::Error::StaleObservation}}
+                   ? 0
+                   : 11;
     }
     return 12;
 }

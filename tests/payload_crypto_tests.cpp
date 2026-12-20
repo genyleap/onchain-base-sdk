@@ -40,14 +40,14 @@ int run(std::string_view scenario)
     const crypto::Secp256k1Recovery recovery{};
     const auto constraints = policy();
     const auto observed = observation(constraints);
-    const auto review = reviewed(constraints, observed, keccak,
-                                   constraints.authorization.requirement.maximumAmount);
+    const auto review =
+        reviewed(constraints, observed, keccak, constraints.authorization.requirement.maximumAmount);
     if (!review || review->hashes().value.toHex() !=
-        "0x93be9b89d1de8b320e64cb9a40318991f0f6c18daf139586820f739305e6ab4d") {
+                       "0x93be9b89d1de8b320e64cb9a40318991f0f6c18daf139586820f739305e6ab4d") {
         return 1;
     }
-    const auto approved = approval::ApprovedAuthorization::approve(
-        *review, observed, constraints, approval::Decision::Approve);
+    const auto approved =
+        approval::ApprovedAuthorization::approve(*review, observed, constraints, approval::Decision::Approve);
     const auto signature = crypto::Signature::fromCompact(compact, 0);
     if (!approved || !signature) {
         return 2;
@@ -65,22 +65,26 @@ int run(std::string_view scenario)
         }
         changed.replace(pos, 4, "a91c");
         const auto rejected = payload::validate(changed, *verified, observed, constraints);
-        return !rejected && rejected.error() == payload::Failure{
-            wire::PayloadFailure{wire::PayloadError::SignatureMismatch}} ? 0 : 5;
+        return !rejected && rejected.error() ==
+                                payload::Failure{wire::PayloadFailure{wire::PayloadError::SignatureMismatch}}
+                   ? 0
+                   : 5;
     }
     if (scenario == "current") {
         auto changed = observed;
         changed.nonceState = approval::NonceState::Used;
         const auto consumed = payload::validate(fixture, *verified, changed, constraints);
-        if (consumed || consumed.error() != payload::Failure{
-                approval::Failure{approval::Error::ObservationChanged}}) {
+        if (consumed ||
+            consumed.error() != payload::Failure{approval::Failure{approval::Error::ObservationChanged}}) {
             return 6;
         }
         auto p = constraints;
         p.authorization.nowUnixSeconds = 1009;
         const auto stale = payload::validate(fixture, *verified, observed, p);
-        return !stale && stale.error() == payload::Failure{
-            approval::Failure{approval::Error::StaleObservation}} ? 0 : 7;
+        return !stale &&
+                       stale.error() == payload::Failure{approval::Failure{approval::Error::StaleObservation}}
+                   ? 0
+                   : 7;
     }
     return 8;
 }

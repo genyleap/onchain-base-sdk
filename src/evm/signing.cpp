@@ -25,9 +25,7 @@ PreparedTransaction::PreparedTransaction(std::shared_ptr<const State> state) noe
 {
 }
 
-auto PreparedTransaction::capture(
-    const core::UInt256& expectedChainId,
-    const transaction::Fields& fields,
+auto PreparedTransaction::capture(const core::UInt256& expectedChainId, const transaction::Fields& fields,
     const core::Address& expectedSigner,
     const crypto::KeccakProvider& provider) -> std::expected<PreparedTransaction, DigestError>
 {
@@ -42,8 +40,7 @@ auto PreparedTransaction::capture(
     if (!hash) {
         return std::unexpected{DigestError{hash.error()}};
     }
-    return PreparedTransaction{std::make_shared<const State>(State{
-        .chainId = chainId,
+    return PreparedTransaction{std::make_shared<const State>(State{.chainId = chainId,
         .expectedSigner = signer,
         .signingDigest = SigningDigest{.value = *hash},
         .preimage = std::move(*bytes)})};
@@ -69,21 +66,18 @@ auto PreparedTransaction::preimage() const -> transaction::Preimage
     return m_state->preimage;
 }
 
-auto PreparedTransaction::sameCapture(const PreparedTransaction& other) const noexcept -> bool
+bool PreparedTransaction::sameCapture(const PreparedTransaction& other) const noexcept
 {
     return m_state == other.m_state;
 }
 
 SimulationEvidence::SimulationEvidence(
-    const PreparedTransaction& prepared,
-    const BlockObservation& block) noexcept
+    const PreparedTransaction& prepared, const BlockObservation& block) noexcept
     : m_prepared{prepared}, m_block{block}
 {
 }
 
-auto SimulationEvidence::record(
-    const PreparedTransaction& prepared,
-    const BlockObservation& block,
+auto SimulationEvidence::record(const PreparedTransaction& prepared, const BlockObservation& block,
     SimulationOutcome outcome) noexcept -> std::expected<SimulationEvidence, ApprovalError>
 {
     if (prepared.chainId() != block.chainId) {
@@ -105,14 +99,11 @@ auto SimulationEvidence::block() const noexcept -> BlockObservation
     return m_block;
 }
 
-ApprovedTransaction::ApprovedTransaction(const SimulationEvidence& evidence) noexcept
-    : m_evidence{evidence}
+ApprovedTransaction::ApprovedTransaction(const SimulationEvidence& evidence) noexcept : m_evidence{evidence}
 {
 }
 
-auto ApprovedTransaction::approve(
-    const PreparedTransaction& prepared,
-    const SimulationEvidence& evidence,
+auto ApprovedTransaction::approve(const PreparedTransaction& prepared, const SimulationEvidence& evidence,
     const BlockObservation& current,
     ApprovalDecision decision) noexcept -> std::expected<ApprovedTransaction, ApprovalError>
 {
@@ -139,8 +130,8 @@ auto ApprovedTransaction::evidence() const noexcept -> SimulationEvidence
     return m_evidence;
 }
 
-auto ApprovedTransaction::checkCurrent(const BlockObservation& current) const noexcept
-    -> std::expected<void, ApprovalError>
+auto ApprovedTransaction::checkCurrent(
+    const BlockObservation& current) const noexcept -> std::expected<void, ApprovalError>
 {
     const auto approvedBlock = m_evidence.block();
     if (approvedBlock.chainId != current.chainId) {
@@ -153,16 +144,12 @@ auto ApprovedTransaction::checkCurrent(const BlockObservation& current) const no
 }
 
 VerifiedSignature::VerifiedSignature(
-    const ApprovedTransaction& approved,
-    const crypto::Signature& signature) noexcept
+    const ApprovedTransaction& approved, const crypto::Signature& signature) noexcept
     : m_approved{approved}, m_signature{signature}
 {
 }
 
-auto VerifiedSignature::request(
-    ApprovedTransaction approved,
-    BlockObservation current,
-    Signer& signer,
+auto VerifiedSignature::request(ApprovedTransaction approved, BlockObservation current, Signer& signer,
     const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedSignature, SigningError>
 {
@@ -208,9 +195,9 @@ auto makeRequest(const ApprovedTransaction& approved) -> SignerRequest
 {
     const auto prepared = approved.prepared();
     return {.preimage = prepared.preimage(),
-            .digest = prepared.signingDigest(),
-            .sender = prepared.expectedSigner(),
-            .block = approved.evidence().block()};
+        .digest = prepared.signingDigest(),
+        .sender = prepared.expectedSigner(),
+        .block = approved.evidence().block()};
 }
 
 auto decodeReply(const SignerReply& reply) -> std::expected<crypto::Signature, SignerError>
@@ -219,8 +206,8 @@ auto decodeReply(const SignerReply& reply) -> std::expected<crypto::Signature, S
         (reply.parity != 0 && reply.parity != 1)) {
         return std::unexpected{SignerError::Failed};
     }
-    const auto signature = crypto::Signature::fromCompact(
-        reply.compact, static_cast<std::uint8_t>(reply.parity));
+    const auto signature =
+        crypto::Signature::fromCompact(reply.compact, static_cast<std::uint8_t>(reply.parity));
     if (!signature) {
         return std::unexpected{SignerError::Failed};
     }
@@ -230,10 +217,11 @@ auto decodeReply(const SignerReply& reply) -> std::expected<crypto::Signature, S
 // This adapter only returns a previously received signature; no external action.
 class ReceivedSigner final : public Signer {
 public:
-    explicit ReceivedSigner(crypto::Signature signature) noexcept : m_signature{signature} {}
+    explicit ReceivedSigner(crypto::Signature signature) noexcept : m_signature{signature}
+    {
+    }
 
-    auto sign(const ApprovedTransaction&)
-        -> std::expected<crypto::Signature, SignerError> override
+    auto sign(const ApprovedTransaction&) -> std::expected<crypto::Signature, SignerError> override
     {
         return m_signature;
     }
@@ -248,8 +236,7 @@ CallbackSigner::CallbackSigner(SignerCallback callback) : m_callback{std::move(c
 {
 }
 
-auto CallbackSigner::sign(const ApprovedTransaction& approved)
-    -> std::expected<crypto::Signature, SignerError>
+auto CallbackSigner::sign(const ApprovedTransaction& approved) -> std::expected<crypto::Signature, SignerError>
 {
     if (!m_callback) {
         return std::unexpected{SignerError::Unavailable};
@@ -266,9 +253,8 @@ AsyncSession::AsyncSession(ApprovedTransaction approved, AttemptId id) noexcept
 {
 }
 
-auto AsyncSession::begin(
-    BlockObservation current, const crypto::KeccakProvider& keccak)
-    -> std::expected<AsyncRequest, AsyncFailure>
+auto AsyncSession::begin(BlockObservation current,
+    const crypto::KeccakProvider& keccak) -> std::expected<AsyncRequest, AsyncFailure>
 {
     if (m_phase != AsyncPhase::Ready) {
         return std::unexpected{AsyncFailure{AsyncError::InvalidState}};
@@ -284,22 +270,19 @@ auto AsyncSession::begin(
     const auto preimage = prepared.preimage();
     const auto digest = keccak.digest(std::as_bytes(std::span{preimage}));
     if (!digest) {
-        return std::unexpected{AsyncFailure{SigningError{
-            DigestProviderError{digest.error()}}}};
+        return std::unexpected{AsyncFailure{SigningError{DigestProviderError{digest.error()}}}};
     }
     if (*digest != prepared.signingDigest().value) {
-        return std::unexpected{AsyncFailure{SigningError{
-            SignatureVerificationError::DigestMismatch}}};
+        return std::unexpected{AsyncFailure{SigningError{SignatureVerificationError::DigestMismatch}}};
     }
     AsyncRequest request{.id = m_id, .request = makeRequest(m_approved)};
     m_phase = AsyncPhase::AwaitingReply;
     return request;
 }
 
-auto AsyncSession::complete(
-    const AsyncReply& reply, BlockObservation current,
-    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
-    -> std::expected<VerifiedSignature, AsyncFailure>
+auto AsyncSession::complete(const AsyncReply& reply, BlockObservation current,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedSignature, AsyncFailure>
 {
     if (m_phase != AsyncPhase::AwaitingReply) {
         return std::unexpected{AsyncFailure{AsyncError::InvalidState}};
@@ -320,8 +303,7 @@ auto AsyncSession::complete(
         return std::unexpected{AsyncFailure{SigningError{signature.error()}}};
     }
     ReceivedSigner signer{*signature};
-    const auto verified = VerifiedSignature::request(
-        m_approved, current, signer, keccak, recovery);
+    const auto verified = VerifiedSignature::request(m_approved, current, signer, keccak, recovery);
     if (!verified) {
         return std::unexpected{AsyncFailure{verified.error()}};
     }
@@ -343,14 +325,12 @@ auto AsyncSession::phase() const noexcept -> AsyncPhase
     return m_phase;
 }
 
-
-SignedTransaction::SignedTransaction(std::shared_ptr<const State> state) noexcept
-    : m_state{std::move(state)}
+SignedTransaction::SignedTransaction(std::shared_ptr<const State> state) noexcept : m_state{std::move(state)}
 {
 }
 
-auto SignedTransaction::assemble(VerifiedSignature verified, const crypto::KeccakProvider& keccak)
-    -> std::expected<SignedTransaction, EnvelopeFailure>
+auto SignedTransaction::assemble(VerifiedSignature verified,
+    const crypto::KeccakProvider& keccak) -> std::expected<SignedTransaction, EnvelopeFailure>
 {
     namespace rlp = onchain::encoding::rlp;
 
@@ -384,9 +364,7 @@ auto SignedTransaction::assemble(VerifiedSignature verified, const crypto::Kecca
     const auto compact = signature.bytes();
     const std::array parity{signature.parity()};
     const auto scalars = std::span{compact};
-    std::array suffix{
-        rlp::encodeUnsigned(parity),
-        rlp::encodeUnsigned(scalars.first<32>()),
+    std::array suffix{rlp::encodeUnsigned(parity), rlp::encodeUnsigned(scalars.first<32>()),
         rlp::encodeUnsigned(scalars.last<32>())};
     items->reserve(12);
     for (auto& item : suffix) {
@@ -407,8 +385,7 @@ auto SignedTransaction::assemble(VerifiedSignature verified, const crypto::Kecca
     if (!hash) {
         return std::unexpected{EnvelopeFailure{EnvelopeHashError{hash.error()}}};
     }
-    return SignedTransaction{std::make_shared<const State>(State{
-        .verified = verified,
+    return SignedTransaction{std::make_shared<const State>(State{.verified = verified,
         .nonce = nonce,
         .hash = TransactionHash{.value = *hash},
         .wire = std::move(wire)})};
@@ -419,7 +396,7 @@ auto SignedTransaction::verifiedSignature() const noexcept -> VerifiedSignature
     return m_state->verified;
 }
 
-auto SignedTransaction::nonce() const noexcept -> std::uint64_t
+std::uint64_t SignedTransaction::nonce() const noexcept
 {
     return m_state->nonce;
 }
@@ -456,15 +433,14 @@ RecoveryRecord::RecoveryRecord(const RecoveryIdentity& identity) noexcept : m_id
 auto RecoveryRecord::capture(const SignedTransaction& transaction) noexcept -> RecoveryRecord
 {
     const auto prepared = transaction.verifiedSignature().approval().prepared();
-    return RecoveryRecord{RecoveryIdentity{
-        .chainId = prepared.chainId(),
+    return RecoveryRecord{RecoveryIdentity{.chainId = prepared.chainId(),
         .sender = prepared.expectedSigner(),
         .nonce = transaction.nonce(),
         .hash = transaction.hash()}};
 }
 
-auto RecoveryRecord::encode(const crypto::KeccakProvider& provider) const
-    -> std::expected<Bytes, RecoveryFailure>
+auto RecoveryRecord::encode(
+    const crypto::KeccakProvider& provider) const -> std::expected<Bytes, RecoveryFailure>
 {
     Bytes encoded{};
     auto bytes = std::span{encoded};
@@ -486,8 +462,7 @@ auto RecoveryRecord::encode(const crypto::KeccakProvider& provider) const
     return encoded;
 }
 
-auto RecoveryRecord::decode(
-    std::span<const std::uint8_t> bytes,
+auto RecoveryRecord::decode(std::span<const std::uint8_t> bytes,
     const crypto::KeccakProvider& provider) -> std::expected<RecoveryRecord, RecoveryFailure>
 {
     if (bytes.size() != encodedSize) {
@@ -519,8 +494,7 @@ auto RecoveryRecord::decode(
     for (const auto byte : bytes.subspan<nonceOffset, 8>()) {
         nonce = (nonce << 8U) | byte;
     }
-    return RecoveryRecord{RecoveryIdentity{
-        .chainId = core::UInt256{chain},
+    return RecoveryRecord{RecoveryIdentity{.chainId = core::UInt256{chain},
         .sender = core::Address{sender},
         .nonce = nonce,
         .hash = TransactionHash{.value = core::Hash256{hash}}}};
@@ -536,8 +510,8 @@ SubmissionTracker::SubmissionTracker(const SignedTransaction& transaction) noexc
 {
 }
 
-auto SubmissionTracker::begin(const BlockObservation& current, SubmissionDecision decision) noexcept
-    -> std::expected<void, SubmissionFailure>
+auto SubmissionTracker::begin(const BlockObservation& current,
+    SubmissionDecision decision) noexcept -> std::expected<void, SubmissionFailure>
 {
     if (m_state != SubmissionState::Ready) {
         return std::unexpected{SubmissionFailure{SubmissionError::InvalidState}};
@@ -553,8 +527,8 @@ auto SubmissionTracker::begin(const BlockObservation& current, SubmissionDecisio
     return {};
 }
 
-auto SubmissionTracker::recordDelivery(const SubmissionEvidence& evidence) noexcept
-    -> std::expected<void, SubmissionError>
+auto SubmissionTracker::recordDelivery(
+    const SubmissionEvidence& evidence) noexcept -> std::expected<void, SubmissionError>
 {
     if (m_state != SubmissionState::AwaitingOutcome) {
         return std::unexpected{SubmissionError::InvalidState};
@@ -573,8 +547,8 @@ auto SubmissionTracker::recordDelivery(const SubmissionEvidence& evidence) noexc
     return {};
 }
 
-auto SubmissionTracker::observeReceipt(const ReceiptObservation& receipt) noexcept
-    -> std::expected<void, SubmissionError>
+auto SubmissionTracker::observeReceipt(
+    const ReceiptObservation& receipt) noexcept -> std::expected<void, SubmissionError>
 {
     if (m_state == SubmissionState::Ready || m_state == SubmissionState::NotSent ||
         m_state == SubmissionState::AwaitingOutcome) {
@@ -587,12 +561,10 @@ auto SubmissionTracker::observeReceipt(const ReceiptObservation& receipt) noexce
     if (receipt.block.chainId != prepared.chainId()) {
         return std::unexpected{SubmissionError::ChainMismatch};
     }
-    if (receipt.outcome != ReceiptOutcome::Succeeded &&
-        receipt.outcome != ReceiptOutcome::Reverted) {
+    if (receipt.outcome != ReceiptOutcome::Succeeded && receipt.outcome != ReceiptOutcome::Reverted) {
         return std::unexpected{SubmissionError::InvalidReceipt};
     }
-    if (m_replacement && receipt.block.number == m_replacement->number &&
-        receipt.block != *m_replacement) {
+    if (m_replacement && receipt.block.number == m_replacement->number && receipt.block != *m_replacement) {
         return std::unexpected{SubmissionError::ConflictingReceipt};
     }
     if (m_receipt) {
@@ -607,8 +579,8 @@ auto SubmissionTracker::observeReceipt(const ReceiptObservation& receipt) noexce
     return {};
 }
 
-auto SubmissionTracker::observeReorg(const BlockObservation& replacement) noexcept
-    -> std::expected<void, SubmissionError>
+auto SubmissionTracker::observeReorg(
+    const BlockObservation& replacement) noexcept -> std::expected<void, SubmissionError>
 {
     const auto previous = m_receipt ? std::optional{m_receipt->block} : m_replacement;
     if (!previous) {
@@ -626,10 +598,8 @@ auto SubmissionTracker::observeReorg(const BlockObservation& replacement) noexce
     return {};
 }
 
-auto SubmissionTracker::reconcile(
-    const std::optional<ReceiptObservation>& receipt,
-    const std::optional<BlockObservation>& replacement) noexcept
-    -> std::expected<void, SubmissionError>
+auto SubmissionTracker::reconcile(const std::optional<ReceiptObservation>& receipt,
+    const std::optional<BlockObservation>& replacement) noexcept -> std::expected<void, SubmissionError>
 {
     if (m_state == SubmissionState::Ready || m_state == SubmissionState::NotSent ||
         m_state == SubmissionState::AwaitingOutcome) {
@@ -672,9 +642,7 @@ auto SubmissionTracker::receipt() const noexcept -> std::optional<ReceiptObserva
     return m_receipt;
 }
 
-auto deriveSigningDigest(
-    const core::UInt256& expectedChainId,
-    const transaction::Fields& fields,
+auto deriveSigningDigest(const core::UInt256& expectedChainId, const transaction::Fields& fields,
     const crypto::KeccakProvider& provider) -> std::expected<SigningDigest, DigestError>
 {
     const auto preimage = transaction::prepare(expectedChainId, fields);

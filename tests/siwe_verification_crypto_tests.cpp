@@ -30,8 +30,7 @@ int run(std::string_view scenario)
     const crypto::EthashKeccak keccak{};
     const crypto::Secp256k1Recovery recovery{};
     auto expected = policy();
-    const auto signature = crypto::Signature::fromCompact(
-        fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature = crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 1;
     }
@@ -55,23 +54,24 @@ int run(std::string_view scenario)
         return publicHash && publicHash->toHex() == fixturePublicHash ? 0 : 7;
     }
     if (scenario == "mutation") {
-        const auto other = crypto::Signature::fromCompact(
-            fixtureBytes<64>(fixtureCompact), 0);
+        const auto other = crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), 0);
         if (!other) {
             return 3;
         }
         const auto parity = VerifiedMessage::verify(fixture, expected, *other, keccak, recovery);
-        const auto spelling = VerifiedMessage::verify(changed(fixtureAddress, fixtureLowerAddress),
-            expected, *signature, keccak, recovery);
-        const auto scheme = VerifiedMessage::verify("https://" + std::string{fixture}, expected,
-            *signature, keccak, recovery);
+        const auto spelling = VerifiedMessage::verify(
+            changed(fixtureAddress, fixtureLowerAddress), expected, *signature, keccak, recovery);
+        const auto scheme = VerifiedMessage::verify(
+            "https://" + std::string{fixture}, expected, *signature, keccak, recovery);
         expected.nonce = "Fixture124";
-        const auto nonce = VerifiedMessage::verify(changed("Fixture123", expected.nonce),
-            expected, *signature, keccak, recovery);
-        return !parity && parity.error() == Failure{verification::Error::AccountMismatch} &&
-            !spelling && spelling.error() == Failure{verification::Error::ChecksumMismatch} &&
-            !scheme && scheme.error() == Failure{verification::Error::AccountMismatch} &&
-            !nonce && nonce.error() == Failure{verification::Error::AccountMismatch} ? 0 : 4;
+        const auto nonce = VerifiedMessage::verify(
+            changed("Fixture123", expected.nonce), expected, *signature, keccak, recovery);
+        return !parity && parity.error() == Failure{verification::Error::AccountMismatch} && !spelling &&
+                       spelling.error() == Failure{verification::Error::ChecksumMismatch} && !scheme &&
+                       scheme.error() == Failure{verification::Error::AccountMismatch} && !nonce &&
+                       nonce.error() == Failure{verification::Error::AccountMismatch}
+                   ? 0
+                   : 4;
     }
     return 5;
 }

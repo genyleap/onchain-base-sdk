@@ -115,32 +115,25 @@ auto prepare(sqlite3* db, const char* sql) -> Statement
 
 void bind(sqlite3* db, sqlite3_stmt* statement, int index, std::span<const std::uint8_t> bytes)
 {
-    require(
-        db,
-        !bytes.empty() &&
-            sqlite3_bind_blob64(statement, index, bytes.data(), bytes.size(), SQLITE_TRANSIENT) ==
-                SQLITE_OK);
+    require(db, !bytes.empty() && sqlite3_bind_blob64(statement, index, bytes.data(), bytes.size(),
+                                      SQLITE_TRANSIENT) == SQLITE_OK);
 }
 
 auto integer(sqlite3* db, const char* sql) -> sqlite3_int64
 {
     const auto statement = prepare(db, sql);
-    require(
-        db,
-        sqlite3_step(statement.get()) == SQLITE_ROW &&
-            sqlite3_column_type(statement.get(), 0) == SQLITE_INTEGER);
+    require(db, sqlite3_step(statement.get()) == SQLITE_ROW &&
+                    sqlite3_column_type(statement.get(), 0) == SQLITE_INTEGER);
     const auto value = sqlite3_column_int64(statement.get(), 0);
     require(db, sqlite3_step(statement.get()) == SQLITE_DONE);
     return value;
 }
 
-auto textValue(sqlite3* db, const char* sql) -> std::string
+std::string textValue(sqlite3* db, const char* sql)
 {
     const auto statement = prepare(db, sql);
-    require(
-        db,
-        sqlite3_step(statement.get()) == SQLITE_ROW &&
-            sqlite3_column_type(statement.get(), 0) == SQLITE_TEXT);
+    require(db, sqlite3_step(statement.get()) == SQLITE_ROW &&
+                    sqlite3_column_type(statement.get(), 0) == SQLITE_TEXT);
     const auto* data = sqlite3_column_text(statement.get(), 0);
     require(db, data != nullptr);
     const auto length = sqlite3_column_bytes(statement.get(), 0);
@@ -156,10 +149,8 @@ auto blob(sqlite3* db, const char* sql, std::span<const std::uint8_t> key = {}) 
     if (!key.empty()) {
         bind(db, statement.get(), 1, key);
     }
-    require(
-        db,
-        sqlite3_step(statement.get()) == SQLITE_ROW &&
-            sqlite3_column_type(statement.get(), 0) == SQLITE_BLOB);
+    require(db, sqlite3_step(statement.get()) == SQLITE_ROW &&
+                    sqlite3_column_type(statement.get(), 0) == SQLITE_BLOB);
     const auto count = sqlite3_column_bytes(statement.get(), 0);
     require(db, count > 0 && static_cast<std::size_t>(count) <= events::maximumCheckpointBytes);
     const auto* data = static_cast<const std::uint8_t*>(sqlite3_column_blob(statement.get(), 0));
@@ -183,17 +174,15 @@ auto open(const char* path, bool initialize) -> Database
         throw std::runtime_error{"Fixture database open failed"};
     }
     if (!initialize && (integer(db.get(), "PRAGMA application_id") != fixtureApplicationId ||
-                        integer(db.get(), "PRAGMA user_version") != 1)) {
+                           integer(db.get(), "PRAGMA user_version") != 1)) {
         throw std::runtime_error{"Not the disposable event fixture schema"};
     }
     if (initialize) {
         execute(db.get(), "PRAGMA journal_mode=DELETE");
     }
     execute(db.get(), "PRAGMA synchronous=FULL");
-    require(
-        db.get(),
-        textValue(db.get(), "PRAGMA journal_mode") == "delete" &&
-            integer(db.get(), "PRAGMA synchronous") == 2);
+    require(db.get(), textValue(db.get(), "PRAGMA journal_mode") == "delete" &&
+                          integer(db.get(), "PRAGMA synchronous") == 2);
     return db;
 }
 
@@ -244,10 +233,8 @@ auto load(sqlite3* db) -> std::vector<CheckpointBlock>
 
 bool verifyEffect(sqlite3* db, const CheckpointBlock& block)
 {
-    return blob(
-               db,
-               "SELECT data FROM effects WHERE height=?1",
-               heightKey(block.header.position.number)) == encode({&block, 1});
+    return blob(db, "SELECT data FROM effects WHERE height=?1", heightKey(block.header.position.number)) ==
+           encode({&block, 1});
 }
 
 void insertEffect(sqlite3* db, const CheckpointBlock& block)
@@ -265,15 +252,11 @@ void initialize(sqlite3* db)
     Transaction transaction{db};
     execute(db, "PRAGMA application_id=1329743171");
     execute(db, "PRAGMA user_version=1");
-    execute(
-        db,
-        "CREATE TABLE checkpoint(id INTEGER PRIMARY KEY CHECK(id=1),"
-        "data BLOB NOT NULL CHECK(typeof(data)='blob' AND length(data)>0))");
-    execute(
-        db,
-        "CREATE TABLE effects(height BLOB PRIMARY KEY NOT NULL "
-        "CHECK(typeof(height)='blob' AND length(height)=8),"
-        "data BLOB NOT NULL CHECK(typeof(data)='blob' AND length(data)>0)) WITHOUT ROWID");
+    execute(db, "CREATE TABLE checkpoint(id INTEGER PRIMARY KEY CHECK(id=1),"
+                "data BLOB NOT NULL CHECK(typeof(data)='blob' AND length(data)>0))");
+    execute(db, "CREATE TABLE effects(height BLOB PRIMARY KEY NOT NULL "
+                "CHECK(typeof(height)='blob' AND length(height)=8),"
+                "data BLOB NOT NULL CHECK(typeof(data)='blob' AND length(data)>0)) WITHOUT ROWID");
     const auto block = anchor();
     const auto bytes = encode({&block, 1});
     const auto statement = prepare(db, "INSERT INTO checkpoint(id,data) VALUES(1,?1)");
@@ -298,9 +281,7 @@ public:
     {
     }
 
-    auto commit(
-        CheckpointChange change,
-        std::span<const CheckpointBlock> expected,
+    auto commit(CheckpointChange change, std::span<const CheckpointBlock> expected,
         std::span<const CheckpointBlock> replacement) noexcept -> CommitOutcome override
     {
         try {
@@ -326,19 +307,15 @@ public:
                 const auto statement = prepare(m_db, "DELETE FROM effects WHERE height>?1");
                 const auto key = heightKey(replacement.back().header.position.number);
                 bind(m_db, statement.get(), 1, key);
-                require(
-                    m_db,
-                    sqlite3_step(statement.get()) == SQLITE_DONE &&
-                        expected.size() >= replacement.size() &&
-                        static_cast<std::size_t>(sqlite3_changes(m_db)) ==
-                            expected.size() - replacement.size());
+                require(m_db, sqlite3_step(statement.get()) == SQLITE_DONE &&
+                                  expected.size() >= replacement.size() &&
+                                  static_cast<std::size_t>(sqlite3_changes(m_db)) ==
+                                      expected.size() - replacement.size());
             }
             const auto statement = prepare(m_db, "UPDATE checkpoint SET data=?1 WHERE id=1");
             bind(m_db, statement.get(), 1, after);
-            require(
-                m_db, sqlite3_step(statement.get()) == SQLITE_DONE && sqlite3_changes(m_db) == 1);
-            const auto inject =
-                change == m_trigger && expected.back().header != replacement.back().header;
+            require(m_db, sqlite3_step(statement.get()) == SQLITE_DONE && sqlite3_changes(m_db) == 1);
+            const auto inject = change == m_trigger && expected.back().header != replacement.back().header;
             if (inject && m_fault == Fault::BeforeCommit) {
                 std::_Exit(71);
             }
@@ -370,8 +347,7 @@ int check(sqlite3* db, std::string_view mode)
         expected.push_back(replacement());
     }
     if (storedCheckpoint(db) != encode(expected) ||
-        integer(db, "SELECT count(*) FROM effects") !=
-            static_cast<sqlite3_int64>(expected.size()) ||
+        integer(db, "SELECT count(*) FROM effects") != static_cast<sqlite3_int64>(expected.size()) ||
         textValue(db, "PRAGMA integrity_check") != "ok") {
         return 10;
     }
@@ -390,13 +366,12 @@ int operate(sqlite3* db, std::string_view mode)
     if (!cursor) {
         return 20;
     }
-    const bool rollback = mode == "reorg" || mode == "rollback-before" ||
-                          mode == "rollback-after" || mode == "rollback-unknown";
-    const auto fault = mode == "advance-before" || mode == "rollback-before" ? Fault::BeforeCommit
-                       : mode == "advance-after" || mode == "rollback-after" ? Fault::AfterCommit
-                       : mode == "advance-unknown" || mode == "rollback-unknown"
-                           ? Fault::UnknownAfterCommit
-                           : Fault::None;
+    const bool rollback = mode == "reorg" || mode == "rollback-before" || mode == "rollback-after" ||
+                          mode == "rollback-unknown";
+    const auto fault = mode == "advance-before" || mode == "rollback-before"     ? Fault::BeforeCommit
+                       : mode == "advance-after" || mode == "rollback-after"     ? Fault::AfterCommit
+                       : mode == "advance-unknown" || mode == "rollback-unknown" ? Fault::UnknownAfterCommit
+                                                                                 : Fault::None;
     SqliteStore store{db, fault, rollback ? CheckpointChange::Rollback : CheckpointChange::Advance};
     events::ReplayCommitter replay{std::move(*cursor), store};
     const auto fork = replacement();
@@ -405,12 +380,9 @@ int operate(sqlite3* db, std::string_view mode)
         const auto recovered = replay.recover(11, path);
         if (mode == "rollback-unknown") {
             const auto again = replay.recover(11, path);
-            return !recovered &&
-                           recovered.error() ==
-                               events::ReplayFailure{events::CommitError::Unknown} &&
+            return !recovered && recovered.error() == events::ReplayFailure{events::CommitError::Unknown} &&
                            replay.requiresReload() && !again &&
-                           again.error() ==
-                               events::ReplayFailure{events::CommitError::ReloadRequired}
+                           again.error() == events::ReplayFailure{events::CommitError::ReloadRequired}
                        ? 0
                        : 26;
         }

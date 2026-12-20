@@ -25,7 +25,7 @@ auto quantity(std::string_view text) -> UInt256
     return UInt256::fromQuantity(text).value();
 }
 
-auto calls() -> int
+int calls()
 {
     const auto mainnet = quantity("0x2105");
     const auto sepolia = quantity("0x14a34");
@@ -68,7 +68,7 @@ auto calls() -> int
     return 0;
 }
 
-auto limits() -> int
+int limits()
 {
     const auto chain = quantity("0x2105");
     const auto amount = quantity("0x1");
@@ -77,25 +77,25 @@ auto limits() -> int
     const auto oldUpper = oracle::getL1FeeUpperBound(chain, Profile::Bedrock, amount);
     const auto oldOperator = oracle::getOperatorFee(chain, Profile::Fjord, amount);
     const auto empty = oracle::getL1Fee(chain, Profile::Isthmus, {});
-    if (badChain || badChain.error() != oracle::Failure{Error::UnsupportedChain} ||
-        badProfile || badProfile.error() != oracle::Failure{Error::UnsupportedProfile} ||
-        oldUpper || oldUpper.error() != oracle::Failure{Error::MethodUnavailable} ||
-        oldOperator || oldOperator.error() != oracle::Failure{Error::MethodUnavailable} ||
-        empty || empty.error() != oracle::Failure{Error::EmptyTransaction}) {
+    if (badChain || badChain.error() != oracle::Failure{Error::UnsupportedChain} || badProfile ||
+        badProfile.error() != oracle::Failure{Error::UnsupportedProfile} || oldUpper ||
+        oldUpper.error() != oracle::Failure{Error::MethodUnavailable} || oldOperator ||
+        oldOperator.error() != oracle::Failure{Error::MethodUnavailable} || empty ||
+        empty.error() != oracle::Failure{Error::EmptyTransaction}) {
         return 4;
     }
     std::vector<std::uint8_t> wire(oracle::maximumUnsignedSize, 0x42);
     const auto maximum = oracle::getL1Fee(chain, Profile::Isthmus, wire);
     wire.push_back(0);
     const auto oversized = oracle::getL1Fee(chain, Profile::Isthmus, wire);
-    if (!maximum || maximum->calldata.size() != oracle::maximumUnsignedSize + 68 ||
-        oversized || oversized.error() != oracle::Failure{Error::SizeLimit}) {
+    if (!maximum || maximum->calldata.size() != oracle::maximumUnsignedSize + 68 || oversized ||
+        oversized.error() != oracle::Failure{Error::SizeLimit}) {
         return 5;
     }
     return 0;
 }
 
-auto results() -> int
+int results()
 {
     std::array<std::uint8_t, 32> word{};
     if (oracle::decodeFee(word) != UInt256{} || oracle::decodeFee({})) {
@@ -103,8 +103,8 @@ auto results() -> int
     }
     word.fill(0xff);
     std::array<std::uint8_t, 64> trailing{};
-    if (oracle::decodeFee(word) != UInt256{word} ||
-        oracle::decodeFee(std::span{word}.first<31>()) || oracle::decodeFee(trailing)) {
+    if (oracle::decodeFee(word) != UInt256{word} || oracle::decodeFee(std::span{word}.first<31>()) ||
+        oracle::decodeFee(trailing)) {
         return 7;
     }
     return 0;

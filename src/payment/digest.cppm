@@ -27,7 +27,6 @@ struct AuthorizationDigest final {
  * propagate. No signing, network I/O or payment.
  */
 [[nodiscard]] auto derive(const authorization::PreparedAuthorization& prepared,
-                          const crypto::KeccakProvider& provider)
-    -> std::expected<AuthorizationDigest, crypto::Error>;
+    const crypto::KeccakProvider& provider) -> std::expected<AuthorizationDigest, crypto::Error>;
 
 }

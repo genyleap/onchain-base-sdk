@@ -35,7 +35,7 @@ auto route() -> bridge::Route
     return {{quantity("1"), address(1)}, {quantity("8453"), address(2)}};
 }
 
-auto transfers() -> int
+int transfers()
 {
     const auto pair = route();
     constexpr std::array<std::uint8_t, 3> data{0x12, 0x00, 0xab};
@@ -58,8 +58,8 @@ auto transfers() -> int
         eth->remoteBridge.chainId != quantity("8453") || eth->value != quantity("9")) {
         return 1;
     }
-    const auto token = bridge::bridgeERC20To(pair, {address(4), address(5)}, address(3),
-        quantity("9"), 100000, data);
+    const auto token =
+        bridge::bridgeERC20To(pair, {address(4), address(5)}, address(3), quantity("9"), 100000, data);
     expected.assign(260, 0);
     expected[0] = 0x54;
     expected[1] = 0x0a;
@@ -80,19 +80,16 @@ auto transfers() -> int
         return 2;
     }
     const bridge::Route reverse{pair.remote, pair.local};
-    const bridge::Route testnet{{quantity("11155111"), address(1)},
-        {quantity("84532"), address(2)}};
+    const bridge::Route testnet{{quantity("11155111"), address(1)}, {quantity("84532"), address(2)}};
     if (!bridge::bridgeETHTo(reverse, address(3), quantity("9"), 100000, {}) ||
-        !bridge::bridgeERC20To(testnet, {address(4), address(5)}, address(3),
-            quantity("9"), 100000, {}) ||
-        !bridge::bridgeETHTo({testnet.remote, testnet.local}, address(3),
-            quantity("9"), 100000, {})) {
+        !bridge::bridgeERC20To(testnet, {address(4), address(5)}, address(3), quantity("9"), 100000, {}) ||
+        !bridge::bridgeETHTo({testnet.remote, testnet.local}, address(3), quantity("9"), 100000, {})) {
         return 3;
     }
     return 0;
 }
 
-auto rejection() -> int
+int rejection()
 {
     const auto pair = route();
     const auto amount = quantity("9");
@@ -120,8 +117,8 @@ public:
     mutable std::vector<std::uint8_t> input;
     bool fail{};
 
-    auto digest(std::span<const std::byte> data) const
-        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    auto digest(
+        std::span<const std::byte> data) const -> std::expected<core::Hash256, onchain::crypto::Error> override
     {
         input.clear();
         for (const auto byte : data) {
@@ -136,11 +133,11 @@ public:
     }
 };
 
-auto withdrawal() -> int
+int withdrawal()
 {
     constexpr std::array<std::uint8_t, 3> data{0x12, 0x00, 0xab};
-    const bridge::Withdrawal fields{quantity("7"), address(2), address(3),
-        quantity("9"), quantity("100000"), data};
+    const bridge::Withdrawal fields{
+        quantity("7"), address(2), address(3), quantity("9"), quantity("100000"), data};
     RecordingHash provider;
     const auto hash = bridge::hashWithdrawal(fields, provider);
     std::vector<std::uint8_t> expected(256);
@@ -161,11 +158,9 @@ auto withdrawal() -> int
     const auto pair = route();
     const auto sent = bridge::sentMessages(pair.remote, *hash);
     const auto finalized = bridge::finalizedWithdrawals(pair.local, *hash);
-    if (!sent || !finalized || sent->calldata.size() != 36 ||
-        finalized->calldata.size() != 36 || sent->calldata[0] != 0x82 ||
-        finalized->calldata[0] != 0xa1 ||
-        bridge::sentMessages(pair.local, *hash) ||
-        bridge::finalizedWithdrawals(pair.remote, *hash) ||
+    if (!sent || !finalized || sent->calldata.size() != 36 || finalized->calldata.size() != 36 ||
+        sent->calldata[0] != 0x82 || finalized->calldata[0] != 0xa1 ||
+        bridge::sentMessages(pair.local, *hash) || bridge::finalizedWithdrawals(pair.remote, *hash) ||
         bridge::sentMessages(pair.remote, core::Hash256{core::Hash256::Bytes{}})) {
         return 7;
     }
@@ -206,18 +201,18 @@ auto markedHash(std::uint8_t marker) -> core::Hash256
     return core::Hash256{bytes};
 }
 
-auto portal() -> int
+int portal()
 {
     const bridge::PortalRoute route{{quantity("8453"), address(1)}, {quantity("1"), address(4)}};
     constexpr std::array<std::uint8_t, 3> data{0x12, 0x00, 0xab};
-    const bridge::Withdrawal fields{quantity("7"), address(2), address(3),
-        quantity("9"), quantity("100000"), data};
+    const bridge::Withdrawal fields{
+        quantity("7"), address(2), address(3), quantity("9"), quantity("100000"), data};
     const bridge::OutputRootProof root{markedHash(0), markedHash(1), markedHash(2), markedHash(3)};
     const std::array<std::vector<std::uint8_t>, 2> nodes{{{0x81, 0x01}, {0x82, 0x02, 0x03}}};
     RecordingHash provider;
     const auto hash = markedHash(1);
-    const auto proof = bridge::proveWithdrawalV180(route, fields, hash, quantity("5"),
-        root, hash, nodes, provider);
+    const auto proof =
+        bridge::proveWithdrawalV180(route, fields, hash, quantity("5"), root, hash, nodes, provider);
     // Independently constructed ABI words, with offsets relative to the parameter tuple.
     std::vector<std::uint8_t> expected(708);
     const auto word = [&](std::size_t offset, std::size_t value) {
@@ -273,14 +268,14 @@ auto portal() -> int
     if (!check || check->calldata != expected) {
         return 16;
     }
-    const auto mismatch = bridge::proveWithdrawalV180(route, fields, markedHash(9), {},
-        root, hash, nodes, provider);
-    const auto rootMismatch = bridge::proveWithdrawalV180(route, fields, hash, {},
-        root, markedHash(9), nodes, provider);
+    const auto mismatch =
+        bridge::proveWithdrawalV180(route, fields, markedHash(9), {}, root, hash, nodes, provider);
+    const auto rootMismatch =
+        bridge::proveWithdrawalV180(route, fields, hash, {}, root, markedHash(9), nodes, provider);
     auto versioned = root;
     versioned.version = hash;
-    if (mismatch || mismatch.error() != bridge::Failure{bridge::Error::HashMismatch} ||
-        rootMismatch || rootMismatch.error() != bridge::Failure{bridge::Error::HashMismatch} ||
+    if (mismatch || mismatch.error() != bridge::Failure{bridge::Error::HashMismatch} || rootMismatch ||
+        rootMismatch.error() != bridge::Failure{bridge::Error::HashMismatch} ||
         bridge::hashOutputRootV0(versioned, provider) ||
         bridge::proveWithdrawalV180(route, fields, hash, {}, root, hash, {}, provider) ||
         bridge::finalizeWithdrawalV180(route, fields, hash, address(0), provider) ||
@@ -301,7 +296,7 @@ auto portal() -> int
 
 }
 
-auto main(int argc, char** argv) -> int
+int main(int argc, char** argv)
 {
     if (argc != 2) {
         return 12;

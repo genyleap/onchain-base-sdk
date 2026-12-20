@@ -29,8 +29,7 @@ namespace backend {
 
 namespace {
 
-auto keyName(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce)
-    -> std::string
+std::string keyName(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     std::string name{"v1-"};
@@ -54,9 +53,7 @@ auto keyName(const core::UInt256& chain, const core::Address& sender, std::uint6
 
 }
 
-auto reserveRecord(
-    DirectoryView directory,
-    const crypto::KeccakProvider& provider,
+auto reserveRecord(DirectoryView directory, const crypto::KeccakProvider& provider,
     const RecoveryRecord& record) -> std::expected<void, JournalError>
 {
     const auto identity = record.identity();
@@ -74,17 +71,13 @@ auto reserveRecord(
     }
     // After exclusive creation, every uncertain result is terminal. Never unlink,
     // truncate or overwrite even an incomplete record.
-    if (!privateRecord(**file) || !writeRecord(**file, *encoded) ||
-        !commitRecord(directory, **file)) {
+    if (!privateRecord(**file) || !writeRecord(**file, *encoded) || !commitRecord(directory, **file)) {
         return std::unexpected{JournalError::UnknownCommit};
     }
     return {};
 }
 
-auto loadRecord(
-    DirectoryView directory,
-    const crypto::KeccakProvider& provider,
-    const core::UInt256& chain,
+auto loadRecord(DirectoryView directory, const crypto::KeccakProvider& provider, const core::UInt256& chain,
     const core::Address& sender,
     std::uint64_t nonce) -> std::expected<std::optional<RecoveryRecord>, JournalError>
 {
@@ -148,37 +141,34 @@ constexpr std::size_t maximumSignedSnapshotSize = 128 * 1024;
 constexpr std::size_t maximumSignedRecordSize =
     signedSnapshotOffset + maximumSignedSnapshotSize + core::Hash256::Bytes{}.size();
 
-auto validKey(const UserOperationKey& key) noexcept -> bool
+bool validKey(const UserOperationKey& key) noexcept
 {
-    return key.chainId != core::UInt256{} && key.entryPoint != zeroAddress &&
-        key.sender != zeroAddress;
+    return key.chainId != core::UInt256{} && key.entryPoint != zeroAddress && key.sender != zeroAddress;
 }
 
-auto validRecord(const UserOperationRecord& record) noexcept -> bool
+bool validRecord(const UserOperationRecord& record) noexcept
 {
     return validKey(record.key) && record.userOpHash != zeroHash &&
-        (!record.paymaster || *record.paymaster != zeroAddress);
+           (!record.paymaster || *record.paymaster != zeroAddress);
 }
 
-auto userOperationName(const UserOperationKey& key) -> std::string
+std::string userOperationName(const UserOperationKey& key)
 {
     // All fields have fixed-width canonical encoding; no path separators.
     return "uo1-" + core::Hash256{key.chainId.bytes()}.toHex().substr(2) + "-" +
-        key.entryPoint.toHex().substr(2) + "-" + key.sender.toHex().substr(2) + "-" +
-        core::Hash256{key.nonce.bytes()}.toHex().substr(2);
+           key.entryPoint.toHex().substr(2) + "-" + key.sender.toHex().substr(2) + "-" +
+           core::Hash256{key.nonce.bytes()}.toHex().substr(2);
 }
 
-template<class Value>
-auto readValue(std::span<const std::uint8_t, recordSize> bytes, std::size_t offset) noexcept
-    -> Value
+template <class Value>
+auto readValue(std::span<const std::uint8_t, recordSize> bytes, std::size_t offset) noexcept -> Value
 {
     typename Value::Bytes value{};
     std::ranges::copy(bytes.subspan(offset, value.size()), value.begin());
     return Value{value};
 }
 
-auto encodeUserOperation(const UserOperationRecord& record,
-    const crypto::KeccakProvider& provider)
+auto encodeUserOperation(const UserOperationRecord& record, const crypto::KeccakProvider& provider)
     -> std::expected<std::array<std::uint8_t, recordSize>, JournalError>
 {
     if (!validRecord(record)) {
@@ -191,8 +181,7 @@ auto encodeUserOperation(const UserOperationRecord& record,
     std::ranges::copy(record.key.sender.bytes(), bytes.begin() + senderOffset);
     std::ranges::copy(record.key.nonce.bytes(), bytes.begin() + nonceOffset);
     std::ranges::copy(record.userOpHash.bytes(), bytes.begin() + hashOffset);
-    std::ranges::copy(record.paymaster.value_or(zeroAddress).bytes(),
-        bytes.begin() + sponsorOffset);
+    std::ranges::copy(record.paymaster.value_or(zeroAddress).bytes(), bytes.begin() + sponsorOffset);
     const auto checksum = provider.digest(std::as_bytes(std::span{bytes}.first<checksumOffset>()));
     if (!checksum) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -201,24 +190,20 @@ auto encodeUserOperation(const UserOperationRecord& record,
     return bytes;
 }
 
-auto decodeUserOperation(std::span<const std::uint8_t, recordSize> bytes,
-    const UserOperationKey& key, const crypto::KeccakProvider& provider)
-    -> std::expected<UserOperationRecord, JournalError>
+auto decodeUserOperation(std::span<const std::uint8_t, recordSize> bytes, const UserOperationKey& key,
+    const crypto::KeccakProvider& provider) -> std::expected<UserOperationRecord, JournalError>
 {
     if (!std::ranges::equal(bytes.first<userOperationHeader.size()>(), userOperationHeader)) {
         return std::unexpected{JournalError::InvalidRecord};
     }
     const auto checksum = provider.digest(std::as_bytes(bytes.first<checksumOffset>()));
-    if (!checksum || !std::ranges::equal(bytes.last<core::Hash256::Bytes{}.size()>(),
-            checksum->bytes())) {
+    if (!checksum || !std::ranges::equal(bytes.last<core::Hash256::Bytes{}.size()>(), checksum->bytes())) {
         return std::unexpected{JournalError::InvalidRecord};
     }
     const auto sponsor = readValue<core::Address>(bytes, sponsorOffset);
     const UserOperationRecord record{
-        {readValue<core::UInt256>(bytes, chainOffset),
-         readValue<core::Address>(bytes, entryOffset),
-         readValue<core::Address>(bytes, senderOffset),
-         readValue<core::UInt256>(bytes, nonceOffset)},
+        {readValue<core::UInt256>(bytes, chainOffset), readValue<core::Address>(bytes, entryOffset),
+            readValue<core::Address>(bytes, senderOffset), readValue<core::UInt256>(bytes, nonceOffset)},
         readValue<core::Hash256>(bytes, hashOffset),
         sponsor == zeroAddress ? std::nullopt : std::optional{sponsor}};
     if (!validRecord(record) || record.key != key) {
@@ -227,18 +212,17 @@ auto decodeUserOperation(std::span<const std::uint8_t, recordSize> bytes,
     return record;
 }
 
-auto validSignedSnapshot(const SignedUserOperationRecord& record) noexcept -> bool
+bool validSignedSnapshot(const SignedUserOperationRecord& record) noexcept
 {
     // The journal stores the exact caller-supplied wire snapshot as opaque bytes.
     // The caller must obtain it from a locally validated signed lookup plan and
     // revalidate its operation hash and identity after loading.
     return validRecord(record.identity) && !record.signedOperationJson.empty() &&
-        record.signedOperationJson.size() <= maximumSignedSnapshotSize;
+           record.signedOperationJson.size() <= maximumSignedSnapshotSize;
 }
 
 auto encodeSignedUserOperation(const SignedUserOperationRecord& record,
-    const crypto::KeccakProvider& provider)
-    -> std::expected<std::vector<std::uint8_t>, JournalError>
+    const crypto::KeccakProvider& provider) -> std::expected<std::vector<std::uint8_t>, JournalError>
 {
     if (!validSignedSnapshot(record)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -252,16 +236,16 @@ auto encodeSignedUserOperation(const SignedUserOperationRecord& record,
     std::ranges::copy(record.identity.key.sender.bytes(), bytes.begin() + signedSenderOffset);
     std::ranges::copy(record.identity.key.nonce.bytes(), bytes.begin() + signedNonceOffset);
     std::ranges::copy(record.identity.userOpHash.bytes(), bytes.begin() + signedHashOffset);
-    std::ranges::copy(record.identity.paymaster.value_or(zeroAddress).bytes(),
-        bytes.begin() + signedSponsorOffset);
+    std::ranges::copy(
+        record.identity.paymaster.value_or(zeroAddress).bytes(), bytes.begin() + signedSponsorOffset);
     const auto size = static_cast<std::uint32_t>(snapshotSize);
     for (std::size_t index{}; index < sizeof(size); ++index) {
         const auto shift = static_cast<unsigned int>((sizeof(size) - 1 - index) * 8);
         bytes[signedLengthOffset + index] = static_cast<std::uint8_t>(size >> shift);
     }
     for (std::size_t index{}; index < snapshotSize; ++index) {
-        bytes[signedSnapshotOffset + index] = static_cast<std::uint8_t>(
-            static_cast<unsigned char>(record.signedOperationJson[index]));
+        bytes[signedSnapshotOffset + index] =
+            static_cast<std::uint8_t>(static_cast<unsigned char>(record.signedOperationJson[index]));
     }
     const auto checksum = provider.digest(std::as_bytes(std::span{bytes}.first(checksumOffset)));
     if (!checksum) {
@@ -271,7 +255,7 @@ auto encodeSignedUserOperation(const SignedUserOperationRecord& record,
     return bytes;
 }
 
-template<class Value>
+template <class Value>
 auto readSignedValue(std::span<const std::uint8_t> bytes, std::size_t offset) -> Value
 {
     typename Value::Bytes value{};
@@ -279,20 +263,17 @@ auto readSignedValue(std::span<const std::uint8_t> bytes, std::size_t offset) ->
     return Value{value};
 }
 
-auto decodeSignedUserOperation(std::span<const std::uint8_t> bytes,
-    const UserOperationKey& key, const crypto::KeccakProvider& provider)
-    -> std::expected<SignedUserOperationRecord, JournalError>
+auto decodeSignedUserOperation(std::span<const std::uint8_t> bytes, const UserOperationKey& key,
+    const crypto::KeccakProvider& provider) -> std::expected<SignedUserOperationRecord, JournalError>
 {
     if (bytes.size() < signedSnapshotOffset + core::Hash256::Bytes{}.size() ||
         bytes.size() > maximumSignedRecordSize ||
-        !std::ranges::equal(bytes.first<signedUserOperationHeader.size()>(),
-            signedUserOperationHeader)) {
+        !std::ranges::equal(bytes.first<signedUserOperationHeader.size()>(), signedUserOperationHeader)) {
         return std::unexpected{JournalError::InvalidRecord};
     }
     std::uint32_t snapshotSize{};
     for (std::size_t index{}; index < sizeof(snapshotSize); ++index) {
-        snapshotSize = static_cast<std::uint32_t>((snapshotSize << 8U) |
-            bytes[signedLengthOffset + index]);
+        snapshotSize = static_cast<std::uint32_t>((snapshotSize << 8U) | bytes[signedLengthOffset + index]);
     }
     if (snapshotSize == 0 || snapshotSize > maximumSignedSnapshotSize) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -302,16 +283,14 @@ auto decodeSignedUserOperation(std::span<const std::uint8_t> bytes,
         return std::unexpected{JournalError::InvalidRecord};
     }
     const auto checksum = provider.digest(std::as_bytes(bytes.first(checksumOffset)));
-    if (!checksum || !std::ranges::equal(bytes.subspan(checksumOffset),
-            checksum->bytes())) {
+    if (!checksum || !std::ranges::equal(bytes.subspan(checksumOffset), checksum->bytes())) {
         return std::unexpected{JournalError::InvalidRecord};
     }
     const auto sponsor = readSignedValue<core::Address>(bytes, signedSponsorOffset);
-    UserOperationRecord identity{
-        {readSignedValue<core::UInt256>(bytes, signedChainOffset),
-         readSignedValue<core::Address>(bytes, signedEntryOffset),
-         readSignedValue<core::Address>(bytes, signedSenderOffset),
-         readSignedValue<core::UInt256>(bytes, signedNonceOffset)},
+    UserOperationRecord identity{{readSignedValue<core::UInt256>(bytes, signedChainOffset),
+                                     readSignedValue<core::Address>(bytes, signedEntryOffset),
+                                     readSignedValue<core::Address>(bytes, signedSenderOffset),
+                                     readSignedValue<core::UInt256>(bytes, signedNonceOffset)},
         readSignedValue<core::Hash256>(bytes, signedHashOffset),
         sponsor == zeroAddress ? std::nullopt : std::optional{sponsor}};
     if (!validRecord(identity) || identity.key != key) {
@@ -342,8 +321,8 @@ FileJournal::FileJournal(std::unique_ptr<State> state) noexcept : m_state{std::m
 
 FileJournal::~FileJournal() = default;
 
-auto FileJournal::open(std::string_view directory, const crypto::KeccakProvider& provider)
-    -> std::expected<std::unique_ptr<FileJournal>, JournalError>
+auto FileJournal::open(std::string_view directory,
+    const crypto::KeccakProvider& provider) -> std::expected<std::unique_ptr<FileJournal>, JournalError>
 {
     auto opened = backend::openDirectory(directory);
     if (!opened) {
@@ -358,8 +337,8 @@ auto FileJournal::reserve(const RecoveryRecord& record) -> std::expected<void, J
     return backend::reserveRecord({m_state->directory.get()}, m_state->provider, record);
 }
 
-auto FileJournal::load(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce)
-    const -> std::expected<std::optional<RecoveryRecord>, JournalError>
+auto FileJournal::load(const core::UInt256& chain, const core::Address& sender,
+    std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
 {
     return backend::loadRecord({m_state->directory.get()}, m_state->provider, chain, sender, nonce);
 }
@@ -385,8 +364,8 @@ auto FileJournal::reserve(const UserOperationRecord& record) -> std::expected<vo
     return {};
 }
 
-auto FileJournal::load(const UserOperationKey& key) const
-    -> std::expected<std::optional<UserOperationRecord>, JournalError>
+auto FileJournal::load(
+    const UserOperationKey& key) const -> std::expected<std::optional<UserOperationRecord>, JournalError>
 {
     if (!validKey(key)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -411,23 +390,21 @@ auto FileJournal::load(const UserOperationKey& key) const
         return std::unexpected{size.error()};
     }
     if (*size == recordSize) {
-        const auto record = decodeUserOperation(std::span{bytes}.first<recordSize>(), key,
-            m_state->provider);
+        const auto record = decodeUserOperation(std::span{bytes}.first<recordSize>(), key, m_state->provider);
         if (!record) {
             return std::unexpected{record.error()};
         }
         return std::optional{*record};
     }
-    const auto signedRecord = decodeSignedUserOperation(std::span{bytes}.first(*size),
-        key, m_state->provider);
+    const auto signedRecord =
+        decodeSignedUserOperation(std::span{bytes}.first(*size), key, m_state->provider);
     if (!signedRecord) {
         return std::unexpected{signedRecord.error()};
     }
     return std::optional{signedRecord->identity};
 }
 
-auto FileJournal::reserve(const SignedUserOperationRecord& record)
-    -> std::expected<void, JournalError>
+auto FileJournal::reserve(const SignedUserOperationRecord& record) -> std::expected<void, JournalError>
 {
     const auto encoded = encodeSignedUserOperation(record, m_state->provider);
     if (!encoded) {
@@ -448,8 +425,8 @@ auto FileJournal::reserve(const SignedUserOperationRecord& record)
     return {};
 }
 
-auto FileJournal::loadSigned(const UserOperationKey& key) const
-    -> std::expected<std::optional<SignedUserOperationRecord>, JournalError>
+auto FileJournal::loadSigned(
+    const UserOperationKey& key) const -> std::expected<std::optional<SignedUserOperationRecord>, JournalError>
 {
     if (!validKey(key)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -474,15 +451,14 @@ auto FileJournal::loadSigned(const UserOperationKey& key) const
         return std::unexpected{size.error()};
     }
     if (*size == recordSize) {
-        const auto identity = decodeUserOperation(std::span{bytes}.first<recordSize>(),
-            key, m_state->provider);
+        const auto identity =
+            decodeUserOperation(std::span{bytes}.first<recordSize>(), key, m_state->provider);
         if (!identity) {
             return std::unexpected{identity.error()};
         }
         return std::nullopt;
     }
-    const auto record = decodeSignedUserOperation(std::span{bytes}.first(*size),
-        key, m_state->provider);
+    const auto record = decodeSignedUserOperation(std::span{bytes}.first(*size), key, m_state->provider);
     if (!record) {
         return std::unexpected{record.error()};
     }

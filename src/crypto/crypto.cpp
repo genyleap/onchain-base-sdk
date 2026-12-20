@@ -16,28 +16,25 @@ namespace {
 
 using Scalar = std::array<std::uint8_t, 32>;
 
-constexpr Scalar order{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-                       0xff, 0xff, 0xff, 0xff, 0xfe, 0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48,
-                       0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41, 0x41};
+constexpr Scalar order{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xfe, 0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41,
+    0x41};
 
-constexpr Scalar halfOrder{0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-                           0xff, 0xff, 0xff, 0xff, 0xff, 0x5d, 0x57, 0x6e, 0x73, 0x57, 0xa4,
-                           0x50, 0x1d, 0xdf, 0xe9, 0x2f, 0x46, 0x68, 0x1b, 0x20, 0xa0};
+constexpr Scalar halfOrder{0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0x5d, 0x57, 0x6e, 0x73, 0x57, 0xa4, 0x50, 0x1d, 0xdf, 0xe9, 0x2f, 0x46, 0x68, 0x1b, 0x20,
+    0xa0};
 
 [[nodiscard]] bool validScalar(std::span<const std::uint8_t, 32> scalar) noexcept
 {
-    return std::ranges::any_of(
-               scalar,
-               [](std::uint8_t byte) {
-                   return byte != 0;
-               }) &&
-           std::ranges::lexicographical_compare(scalar, order);
+    return std::ranges::any_of(scalar, [](std::uint8_t byte) {
+        return byte != 0;
+    }) && std::ranges::lexicographical_compare(scalar, order);
 }
 
 }
 
-auto Signature::fromCompact(std::span<const std::uint8_t> bytes, std::uint8_t parity) noexcept
-    -> std::expected<Signature, Error>
+auto Signature::fromCompact(
+    std::span<const std::uint8_t> bytes, std::uint8_t parity) noexcept -> std::expected<Signature, Error>
 {
     if (bytes.size() != Bytes{}.size()) {
         return std::unexpected{Error::InvalidLength};
@@ -59,8 +56,8 @@ auto Signature::fromCompact(std::span<const std::uint8_t> bytes, std::uint8_t pa
     return Signature{compact, parity};
 }
 
-auto PublicKey::fromUncompressed(std::span<const std::uint8_t> bytes) noexcept
-    -> std::expected<PublicKey, Error>
+auto PublicKey::fromUncompressed(
+    std::span<const std::uint8_t> bytes) noexcept -> std::expected<PublicKey, Error>
 {
     if (bytes.size() != Bytes{}.size()) {
         return std::unexpected{Error::InvalidLength};
@@ -74,8 +71,8 @@ auto PublicKey::fromUncompressed(std::span<const std::uint8_t> bytes) noexcept
     return PublicKey{key};
 }
 
-auto deriveFunctionSelector(const KeccakProvider& provider, std::string_view canonicalSignature)
-    -> std::expected<Selector, Error>
+auto deriveFunctionSelector(
+    const KeccakProvider& provider, std::string_view canonicalSignature) -> std::expected<Selector, Error>
 {
     if (canonicalSignature.empty()) {
         return std::unexpected{Error::InvalidInput};
@@ -100,11 +97,8 @@ auto deriveFunctionSelector(const KeccakProvider& provider, std::string_view can
     return selector;
 }
 
-auto verifyRecoveredKey(
-    const RecoveryProvider& provider,
-    const core::Hash256& digest,
-    const Signature& signature,
-    const PublicKey& expectedKey) -> std::expected<bool, Error>
+auto verifyRecoveredKey(const RecoveryProvider& provider, const core::Hash256& digest,
+    const Signature& signature, const PublicKey& expectedKey) -> std::expected<bool, Error>
 {
     const auto recovered = provider.recover(digest, signature);
     if (!recovered) {
@@ -113,11 +107,8 @@ auto verifyRecoveredKey(
     return *recovered == expectedKey;
 }
 
-auto recoverAddress(
-    const RecoveryProvider& recovery,
-    const KeccakProvider& keccak,
-    const core::Hash256& digest,
-    const Signature& signature) -> std::expected<core::Address, Error>
+auto recoverAddress(const RecoveryProvider& recovery, const KeccakProvider& keccak,
+    const core::Hash256& digest, const Signature& signature) -> std::expected<core::Address, Error>
 {
     const auto key = recovery.recover(digest, signature);
     if (!key) {

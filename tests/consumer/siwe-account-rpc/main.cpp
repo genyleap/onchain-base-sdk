@@ -70,7 +70,7 @@ auto success(std::uint64_t id, std::string_view envelope) -> std::optional<codec
     return std::get<codec::Success>(*result);
 }
 
-auto scalar(const codec::Success& value) -> std::optional<std::string>
+std::optional<std::string> scalar(const codec::Success& value)
 {
     const auto parsed = json::parse(value.json);
     if (!parsed || parsed->kind != json::Kind::String) {
@@ -88,8 +88,7 @@ auto timestamp(const codec::Success& value) -> std::optional<time::sys_seconds>
     }
     const auto digits = std::string_view{(*fields)[0]}.substr(2);
     std::int64_t seconds{};
-    const auto [end, error] =
-        std::from_chars(digits.data(), digits.data() + digits.size(), seconds, 16);
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), seconds, 16);
     if (error != std::errc{} || end != digits.data() + digits.size() || seconds <= 0) {
         return std::nullopt;
     }
@@ -117,8 +116,7 @@ int runSession(const char* database, std::string_view mode)
             bridge.poll();
             continue;
         }
-        if (mode == "nonempty" || session.phase() != account::rpc::Phase::Complete ||
-            session.advance()) {
+        if (mode == "nonempty" || session.phase() != account::rpc::Phase::Complete || session.advance()) {
             return 21;
         }
         const auto signature =
@@ -135,22 +133,15 @@ int runSession(const char* database, std::string_view mode)
         }
         const auto& evidence = **read;
         Store store{database, "consume"};
-        const auto result = account::checkAndConsume(
-            *verified,
-            current,
-            evidence.observation(),
-            evidence.heads,
-            time::seconds{10},
-            expectedScope,
-            store);
+        const auto result = account::checkAndConsume(*verified, current, evidence.observation(),
+            evidence.heads, time::seconds{10}, expectedScope, store);
         if (mode == "replay") {
             const auto* error = result ? nullptr : std::get_if<challenge::Failure>(&result.error());
-            return error && *error == challenge::Failure{challenge::Error::AlreadyConsumed} ? 0
-                                                                                            : 24;
+            return error && *error == challenge::Failure{challenge::Error::AlreadyConsumed} ? 0 : 24;
         }
         return mode == "consume" && result && result->account == current.account &&
-                       result->block == evidence.heads.unsafe &&
-                       result->blockTime == evidence.blockTime && result->checkedAt == current.now
+                       result->block == evidence.heads.unsafe && result->blockTime == evidence.blockTime &&
+                       result->checkedAt == current.now
                    ? 0
                    : 25;
     }
@@ -188,8 +179,7 @@ int run(std::string_view scenario, char** argv, const char* database)
         return scenario == "changed-head" ? 0 : 4;
     }
     const auto code = scalar(*codeReply);
-    const auto signature =
-        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature = crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 5;
     }
@@ -201,10 +191,7 @@ int run(std::string_view scenario, char** argv, const char* database)
         return 6;
     }
     const finality::Heads heads{head->position, safeHead->position, finalizedHead->position};
-    const account::Observation observation{
-        current.account,
-        head->position,
-        *blockTime,
+    const account::Observation observation{current.account, head->position, *blockTime,
         code ? std::optional<std::string_view>{*code} : std::nullopt};
     if (database) {
         Store store{database, "consume"};
@@ -221,13 +208,11 @@ int run(std::string_view scenario, char** argv, const char* database)
         }
         if (scenario == "replay") {
             const auto* error = std::get_if<challenge::Failure>(&result.error());
-            return error && *error == challenge::Failure{challenge::Error::AlreadyConsumed} ? 0
-                                                                                            : 14;
+            return error && *error == challenge::Failure{challenge::Error::AlreadyConsumed} ? 0 : 14;
         }
         const auto* error = std::get_if<account::Failure>(&result.error());
         if (scenario == "nonempty") {
-            return error && *error == account::Failure{account::Error::NonemptyOrInvalidCode} ? 0
-                                                                                              : 15;
+            return error && *error == account::Failure{account::Error::NonemptyOrInvalidCode} ? 0 : 15;
         }
         if (scenario == "missing") {
             return error && *error == account::Failure{account::Error::MissingCode} ? 0 : 16;
@@ -242,9 +227,7 @@ int run(std::string_view scenario, char** argv, const char* database)
                    : 7;
     }
     if (scenario == "nonempty") {
-        return !result && result.error() == account::Failure{account::Error::NonemptyOrInvalidCode}
-                   ? 0
-                   : 8;
+        return !result && result.error() == account::Failure{account::Error::NonemptyOrInvalidCode} ? 0 : 8;
     }
     if (scenario == "missing") {
         return !result && result.error() == account::Failure{account::Error::MissingCode} ? 0 : 9;

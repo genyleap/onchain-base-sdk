@@ -23,8 +23,7 @@ int run(int argc, char** argv)
         const auto expected = core::Hash256::fromHex(argv[3]);
         const auto actual = names::nameHash(argv[2], provider);
         const auto extended = names::nameHashExtendedAscii(argv[2], provider);
-        return expected && actual && extended && *expected == *actual && *actual == *extended ? 0
-                                                                                              : 1;
+        return expected && actual && extended && *expected == *actual && *actual == *extended ? 0 : 1;
     }
     if (argc == 4 && std::string_view{argv[1]} == "extended") {
         const auto expected = core::Hash256::fromHex(argv[3]);

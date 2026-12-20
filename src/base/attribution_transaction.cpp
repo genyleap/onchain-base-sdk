@@ -17,9 +17,8 @@ import onchain.evm.transaction;
 
 namespace onchain::base::attribution::transaction {
 
-auto prepare(
-    const core::UInt256& expectedChain, const evm::transaction::Fields& fields,
-    const Value& value, TrailingDataPolicy policy) -> std::expected<Prepared, Failure>
+auto prepare(const core::UInt256& expectedChain, const evm::transaction::Fields& fields, const Value& value,
+    TrailingDataPolicy policy) -> std::expected<Prepared, Failure>
 {
     namespace tx = evm::transaction;
     if (expectedChain != core::UInt256::fromQuantity("0x2105").value() &&
@@ -43,14 +42,16 @@ auto prepare(
     if (!existing || *existing) {
         return std::unexpected{Failure{Error::ExistingMarker}};
     }
-    const auto suffix = std::visit([](const auto& item) -> std::expected<Bytes, attribution::Error> {
-        using T = std::decay_t<decltype(item)>;
-        if constexpr (std::is_same_v<T, Attribution>) {
-            return encode(item);
-        } else {
-            return encodeStructured(item);
-        }
-    }, value);
+    const auto suffix = std::visit(
+        [](const auto& item) -> std::expected<Bytes, attribution::Error> {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, Attribution>) {
+                return encode(item);
+            } else {
+                return encodeStructured(item);
+            }
+        },
+        value);
     if (!suffix) {
         return std::unexpected{Failure{suffix.error()}};
     }

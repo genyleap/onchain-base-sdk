@@ -36,9 +36,8 @@ namespace finality = onchain::base::finality;
 
 #include "../../support/x402_crypto_fixture.hpp"
 
-int run(std::string_view reviewedNumber, std::string_view reviewedHash,
-        std::string_view receiptJson, std::string_view blockJson,
-        std::string_view transaction, std::string_view scenario)
+int run(std::string_view reviewedNumber, std::string_view reviewedHash, std::string_view receiptJson,
+    std::string_view blockJson, std::string_view transaction, std::string_view scenario)
 {
     const auto constraints = policy();
     const auto blockHash = core::Hash256::fromHex(reviewedHash);
@@ -53,13 +52,13 @@ int run(std::string_view reviewedNumber, std::string_view reviewedHash,
     observed.blockHash = *blockHash;
     const crypto::EthashKeccak keccak{};
     const crypto::Secp256k1Recovery recovery{};
-    const auto review = reviewed(constraints, observed, keccak,
-                                 constraints.authorization.requirement.maximumAmount);
+    const auto review =
+        reviewed(constraints, observed, keccak, constraints.authorization.requirement.maximumAmount);
     if (!review) {
         return 2;
     }
-    const auto approved = approval::ApprovedAuthorization::approve(
-        *review, observed, constraints, approval::Decision::Approve);
+    const auto approved =
+        approval::ApprovedAuthorization::approve(*review, observed, constraints, approval::Decision::Approve);
     const auto signature = crypto::Signature::fromCompact(compact, 0);
     if (!approved || !signature) {
         return 3;
@@ -77,16 +76,16 @@ int run(std::string_view reviewedNumber, std::string_view reviewedHash,
         return 8;
     }
     const auto& requirement = constraints.authorization.requirement;
-    const auto receipt = settlement::decodeReceipt(receiptJson, blockJson,
-        requirement.chainId, *tx, requirement.asset);
+    const auto receipt =
+        settlement::decodeReceipt(receiptJson, blockJson, requirement.chainId, *tx, requirement.asset);
     if (!receipt || !*receipt) {
         return 5;
     }
     const auto success = scenario == "matched";
     const wire::SettlementReport report{
-        .status = success ? wire::SettlementStatus::ReportedSuccess
-                          : wire::SettlementStatus::ReportedFailure,
-        .chainId = requirement.chainId, .transaction = *tx,
+        .status = success ? wire::SettlementStatus::ReportedSuccess : wire::SettlementStatus::ReportedFailure,
+        .chainId = requirement.chainId,
+        .transaction = *tx,
         .payer = constraints.authorization.expectedPayer,
         .amount = requirement.maximumAmount};
     // Conservative fixture-only head view: the known earlier reviewed block
@@ -95,8 +94,8 @@ int run(std::string_view reviewedNumber, std::string_view reviewedHash,
     const finality::Heads heads{(**receipt).block, earlier, earlier};
     const auto result = settlement::reconcile(*verified, report, (**receipt).view(), heads);
     if (!result || result->transaction != *tx || result->block != (**receipt).block ||
-        result->evidence != (success ? settlement::EvidenceStatus::Matched
-                                     : settlement::EvidenceStatus::Reverted)) {
+        result->evidence !=
+            (success ? settlement::EvidenceStatus::Matched : settlement::EvidenceStatus::Reverted)) {
         return 6;
     }
     return result->finality == finality::Status::Unsafe ? 0 : 7;

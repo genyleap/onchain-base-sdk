@@ -58,7 +58,7 @@ auto header(std::uint64_t height, std::uint8_t value, std::uint8_t parent) -> ev
     return {{chain(), height, hash(value)}, hash(parent)};
 }
 
-auto quantity(std::uint64_t value) -> std::string
+std::string quantity(std::uint64_t value)
 {
     core::UInt256::Bytes bytes{};
     for (std::size_t index = bytes.size(); index > bytes.size() - 8;) {
@@ -69,26 +69,26 @@ auto quantity(std::uint64_t value) -> std::string
     return core::UInt256{bytes}.toQuantity();
 }
 
-auto headerJson(const events::BlockHeader& block) -> std::string
+std::string headerJson(const events::BlockHeader& block)
 {
     return "{\"number\":\"" + quantity(block.position.number) + "\",\"hash\":\"" +
            block.position.hash.toHex() + "\",\"parentHash\":\"" + block.parentHash.toHex() + "\"}";
 }
 
-auto logJson(const events::BlockHeader& block, std::uint8_t transaction) -> std::string
+std::string logJson(const events::BlockHeader& block, std::uint8_t transaction)
 {
     return "[{\"blockNumber\":\"" + quantity(block.position.number) + "\",\"blockHash\":\"" +
            block.position.hash.toHex() + "\",\"transactionHash\":\"" + hash(transaction).toHex() +
            "\",\"logIndex\":\"0x0\",\"removed\":false}]";
 }
 
-auto response(unsigned id, std::string_view value) -> std::string
+std::string response(unsigned id, std::string_view value)
 {
-    return "{\"jsonrpc\":\"2.0\",\"id\":\"" + std::to_string(id) +
-           "\",\"result\":" + std::string{value} + "}";
+    return "{\"jsonrpc\":\"2.0\",\"id\":\"" + std::to_string(id) + "\",\"result\":" + std::string{value} +
+           "}";
 }
 
-auto notification(std::string_view id, const events::BlockHeader& block) -> std::string
+std::string notification(std::string_view id, const events::BlockHeader& block)
 {
     return "{\"jsonrpc\":\"2.0\",\"method\":\"eth_subscription\",\"params\":{\"subscription\":\"" +
            std::string{id} + "\",\"result\":" + headerJson(block) + "}}";
@@ -96,8 +96,7 @@ auto notification(std::string_view id, const events::BlockHeader& block) -> std:
 
 auto endpoint(const Fixture& server) -> transport::WssEndpoint
 {
-    return {
-        .address = "127.0.0.1",
+    return {.address = "127.0.0.1",
         .hostname = "localhost",
         .target = "/rpc",
         .port = server.port(),
@@ -129,8 +128,7 @@ class Subscription final {
 public:
     explicit Subscription(Fixture& server) : m_server{server}
     {
-        if (auto session = transport::WssSession::create(endpoint(server));
-            session && server.good) {
+        if (auto session = transport::WssSession::create(endpoint(server)); session && server.good) {
             m_session = std::move(*session);
         }
     }
@@ -138,8 +136,7 @@ public:
     bool start()
     {
         if (!m_session ||
-            !m_session->connect(
-                options(),
+            !m_session->connect(options(),
                 [this](transport::SessionStatus status) noexcept {
                     m_status.emplace(std::move(status));
                 }) ||
@@ -149,9 +146,7 @@ public:
         const auto request = m_codec.subscribe(R"(["newHeads"])");
         m_status.reset();
         return request &&
-               m_session->send(
-                   request->wire,
-                   options(),
+               m_session->send(request->wire, options(),
                    [this](transport::SessionStatus status) noexcept {
                        m_status.emplace(std::move(status));
                    }) &&
@@ -165,13 +160,11 @@ public:
     {
         m_received.reset();
         if (!m_session ||
-            !m_session->receive(
-                options(),
+            !m_session->receive(options(),
                 [this](transport::Result result) noexcept {
                     m_received.emplace(std::move(result));
                 }) ||
-            !pump(m_server, *m_session) || !m_received || !*m_received ||
-            !m_codec.receive(**m_received)) {
+            !pump(m_server, *m_session) || !m_received || !*m_received || !m_codec.receive(**m_received)) {
             m_codec.abandon();
             if (m_session) {
                 m_session->abort();
@@ -209,39 +202,28 @@ private:
 // multiplexer selects a fresh scripted peer for each of the four requests.
 class ReadPeers final : public transport::Transport {
 public:
-    ReadPeers(
-        const std::filesystem::path& path,
-        const events::BlockHeader& block,
-        std::string logs,
+    ReadPeers(const std::filesystem::path& path, const events::BlockHeader& block, std::string logs,
         const events::BlockHeader& rechecked)
     {
         const auto blockHash = block.position.hash.toHex();
-        const std::array methods{
-            std::string{"eth_chainId"},
-            std::string{"eth_getBlockByHash"},
-            std::string{"eth_getLogs"},
-            std::string{"eth_getBlockByNumber"}};
-        const std::array params{
-            std::string{"[]"},
-            "[\"" + blockHash + "\",false]",
-            "[{\"blockHash\":\"" + blockHash + "\"}]",
-            "[\"" + quantity(block.position.number) + "\",false]"};
+        const std::array methods{std::string{"eth_chainId"}, std::string{"eth_getBlockByHash"},
+            std::string{"eth_getLogs"}, std::string{"eth_getBlockByNumber"}};
+        const std::array params{std::string{"[]"}, "[\"" + blockHash + "\",false]",
+            "[{\"blockHash\":\"" + blockHash + "\"}]", "[\"" + quantity(block.position.number) + "\",false]"};
         const std::array replies{
             std::string{R"("0x1")"}, headerJson(block), std::move(logs), headerJson(rechecked)};
         for (std::size_t index{}; index < m_peers.size(); ++index) {
             auto certificate = path;
             certificate += "-" + std::to_string(index) + ".pem";
             const auto id = static_cast<unsigned>(index + 1);
-            m_peers[index] = std::make_unique<Peer>(
-                response(id, replies[index]),
-                certificate,
-                "{\"jsonrpc\":\"2.0\",\"id\":\"" + std::to_string(id) + "\",\"method\":\"" +
-                    methods[index] + "\",\"params\":" + params[index] + "}");
+            m_peers[index] = std::make_unique<Peer>(response(id, replies[index]), certificate,
+                "{\"jsonrpc\":\"2.0\",\"id\":\"" + std::to_string(id) + "\",\"method\":\"" + methods[index] +
+                    "\",\"params\":" + params[index] + "}");
         }
     }
 
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (m_next >= m_peers.size() || !idle() || request.payload() != m_peers[m_next]->wire) {
             return std::unexpected{transport::Error::Unavailable};
@@ -309,19 +291,13 @@ private:
     std::size_t m_next{};
 };
 
-auto readBlock(
-    const std::filesystem::path& path,
-    const events::BlockHeader& block,
-    std::string logs,
+auto readBlock(const std::filesystem::path& path, const events::BlockHeader& block, std::string logs,
     const events::BlockHeader& rechecked) -> std::expected<read::BlockBatch, read::ReadFailure>
 {
     ReadPeers peers{path, block, std::move(logs), rechecked};
     rpc::Client client{peers};
     read::BlockReadSession session{
-        client,
-        chain(),
-        block.position.hash,
-        {.deadline = Clock::now() + std::chrono::seconds{15}}};
+        client, chain(), block.position.hash, {.deadline = Clock::now() + std::chrono::seconds{15}}};
     const auto end = Clock::now() + std::chrono::seconds{16};
     while (Clock::now() < end) {
         peers.poll();
@@ -363,10 +339,10 @@ int timedReconnect(const std::filesystem::path& base)
     const auto notice = [](std::string_view id, const denim::TimedHeader& timed) {
         auto payload = headerJson(timed.header);
         payload.pop_back();
-        payload += ",\"timestamp\":\"" + quantity(timed.timestampSeconds) +
-            "\",\"timestampMs\":\"" + quantity(*timed.timestampMilliseconds) + "\"}";
+        payload += ",\"timestamp\":\"" + quantity(timed.timestampSeconds) + "\",\"timestampMs\":\"" +
+                   quantity(*timed.timestampMilliseconds) + "\"}";
         return "{\"jsonrpc\":\"2.0\",\"method\":\"eth_subscription\",\"params\":{\"subscription\":\"" +
-            std::string{id} + "\",\"result\":" + payload + "}}";
+               std::string{id} + "\",\"result\":" + payload + "}}";
     };
     auto cursor = denim::TimedCursor::start(anchor);
     if (!cursor) {
@@ -398,8 +374,7 @@ int timedReconnect(const std::filesystem::path& base)
         return 34;
     }
     const auto observed = fresh.pop();
-    if (!observed || cursor->observe(observed->result) ||
-        cursor->tip().header != old.header) {
+    if (!observed || cursor->observe(observed->result) || cursor->tip().header != old.header) {
         return 35;
     }
     // These are independently supplied fixture observations, not a second
@@ -430,17 +405,11 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
         return 10;
     }
     const auto oldBatch = readBlock(suffix(base, "-old-read"), old, logJson(old, 11), old);
-    if (!oldBatch ||
-        cursor->observe(oldBatch->header, oldBatch->logs) != events::Observation::Advanced) {
+    if (!oldBatch || cursor->observe(oldBatch->header, oldBatch->logs) != events::Observation::Advanced) {
         return 11;
     }
     {
-        Fixture server{
-            "",
-            suffix(base, "-old.pem"),
-            false,
-            true,
-            false,
+        Fixture server{"", suffix(base, "-old.pem"), false, true, false,
             {{response(1, R"("old")"), notification("old", old)}}};
         Subscription lost{server};
         if (!lost.start() || !lost.receive()) {
@@ -462,30 +431,22 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
         }
     }
 
-    Fixture server{
-        "",
-        suffix(base, "-fresh.pem"),
-        false,
-        true,
-        false,
+    Fixture server{"", suffix(base, "-fresh.pem"), false, true, false,
         {{response(1, R"("new")"), notification("new", latest), notification("old", old)}}};
     Subscription fresh{server};
     if (!fresh.start() || !fresh.receive()) {
         return 16;
     }
     const auto hint = fresh.pop();
-    if (!hint || read::decodeHeader(chain(), hint->result) != latest ||
-        cursor->observe(latest, {}) || cursor->tip() != old) {
+    if (!hint || read::decodeHeader(chain(), hint->result) != latest || cursor->observe(latest, {}) ||
+        cursor->tip() != old) {
         return 17;
     }
 
     // Resolve the replacement block and latest batch through independent read-only
     // TLS RPC connections. The subscription hint never authorizes advancement.
-    const auto candidate = readBlock(
-        suffix(base, "-replacement-read"),
-        replacement,
-        logJson(replacement, test == "gap" ? 11 : 12),
-        test == "changed-header" ? old : replacement);
+    const auto candidate = readBlock(suffix(base, "-replacement-read"), replacement,
+        logJson(replacement, test == "gap" ? 11 : 12), test == "changed-header" ? old : replacement);
     if (test == "changed-header") {
         const auto* cause = candidate ? nullptr : std::get_if<read::ReadError>(&candidate.error());
         return cause && *cause == read::ReadError::NoncanonicalBlock && cursor->tip() == old &&
@@ -501,8 +462,7 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
     const std::array path{candidate->header, anchorBatch->header};
     const auto plan = cursor->planRecovery(latestBatch->header.position.number, path);
     const auto discarded = test == "gap" ? std::size_t{0} : std::size_t{1};
-    if (!plan || plan->discardedBlocks != discarded ||
-        cursor->rewind(plan->ancestor) != discarded ||
+    if (!plan || plan->discardedBlocks != discarded || cursor->rewind(plan->ancestor) != discarded ||
         cursor->observe(candidate->header, candidate->logs) !=
             (test == "gap" ? events::Observation::Duplicate : events::Observation::Advanced) ||
         cursor->observe(latestBatch->header, latestBatch->logs) != events::Observation::Advanced ||
@@ -515,9 +475,7 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
         return 21;
     }
     cursor->interrupt();
-    return cursor->tip() == latest && cursor->failure() == events::CursorError::RecoveryRequired
-               ? 0
-               : 22;
+    return cursor->tip() == latest && cursor->failure() == events::CursorError::RecoveryRequired ? 0 : 22;
 }
 
 // Explicitly opted-in, read-only public Sepolia interoperability check.
@@ -555,9 +513,11 @@ int liveDenim(transport::WssEndpoint endpoint)
     };
     const auto receive = [&] {
         received.reset();
-        return session.receive(controls(), [&received](transport::Result result) noexcept {
-            received.emplace(std::move(result));
-        }) && drain() && received && *received;
+        return session.receive(controls(),
+                   [&received](transport::Result result) noexcept {
+                       received.emplace(std::move(result));
+                   }) &&
+               drain() && received && *received;
     };
     if (!session.connect(controls(), completed) || !drain() || !status || !*status) {
         return 41;
@@ -575,8 +535,7 @@ int liveDenim(transport::WssEndpoint endpoint)
     codec::SubscriptionSession subscription;
     const auto heads = denim::subscribeHeads();
     const auto request = subscription.subscribe(heads.params);
-    if (!request || !send(request->wire) || !receive() ||
-        !subscription.receive(**received) ||
+    if (!request || !send(request->wire) || !receive() || !subscription.receive(**received) ||
         subscription.phase() != codec::SubscriptionPhase::Active) {
         return 44;
     }
@@ -608,9 +567,8 @@ int liveDenim(transport::WssEndpoint endpoint)
         }
     }
     const auto tip = cursor->tip();
-    std::cout << "Denim chain 84532, " << count << " contiguous headers: "
-              << first->header.position.number << ".." << tip.header.position.number
-              << ", " << (count - 1) << " verified 200ms adjacencies\n";
+    std::cout << "Denim chain 84532, " << count << " contiguous headers: " << first->header.position.number
+              << ".." << tip.header.position.number << ", " << (count - 1) << " verified 200ms adjacencies\n";
     subscription.abandon();
     session.abort();
     return 0;
@@ -622,8 +580,8 @@ int main(int argc, char** argv)
 {
     if (argc == 5 && std::string_view{argv[1]} == "live-denim") {
         try {
-            return liveDenim({.address = argv[2], .hostname = argv[3], .target = "/",
-                .port = 443, .caFile = argv[4]});
+            return liveDenim(
+                {.address = argv[2], .hostname = argv[3], .target = "/", .port = 443, .caFile = argv[4]});
         } catch (const std::exception&) {
             return 48;
         }

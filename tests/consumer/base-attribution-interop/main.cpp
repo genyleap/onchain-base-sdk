@@ -42,7 +42,7 @@ auto bytes(std::string_view text) -> std::optional<Bytes>
     return result;
 }
 
-auto hex(const Bytes& value) -> std::string
+std::string hex(const Bytes& value)
 {
     std::string result{"0x"};
     result.reserve(2 + 2 * value.size());
@@ -56,7 +56,7 @@ auto hex(const Bytes& value) -> std::string
 auto registry() -> Registry
 {
     return {UInt256::fromQuantity("0x2105").value(),
-            Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()};
+        Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()};
 }
 
 auto compact(std::string_view name) -> std::optional<Attribution>

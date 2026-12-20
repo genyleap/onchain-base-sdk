@@ -35,8 +35,8 @@ std::string hex(const std::vector<std::uint8_t>& bytes)
 
 int calls()
 {
-    const auto node = core::Hash256::fromHex(
-        "0x0ce0cf417d89dba37069e17c423071dc8f71c1e403238b29e38a95808dd85894");
+    const auto node =
+        core::Hash256::fromHex("0x0ce0cf417d89dba37069e17c423071dc8f71c1e403238b29e38a95808dd85894");
     const auto account = core::Address::fromHex("0x0000000000000000000000000000000000000033");
     if (!node || !account) {
         return 1;
@@ -56,8 +56,7 @@ int calls()
         }
         if (hex(registry->calldata) != "0x0178b8bf" + node->toHex().substr(2) ||
             hex(name->calldata) != "0x691f3431" + node->toHex().substr(2) ||
-            hex(address->calldata) !=
-                "0xf1cb7e06" + node->toHex().substr(2) + std::string(56, '0') + suffix) {
+            hex(address->calldata) != "0xf1cb7e06" + node->toHex().substr(2) + std::string(56, '0') + suffix) {
             return 4;
         }
         for (const auto* call : {&*registry, &*address, &*name}) {
@@ -71,35 +70,28 @@ int calls()
 
 int registrar()
 {
-    const auto account =
-        core::Address::fromHex("0x1234567890abcdef1234567890abcdef12345678").value();
-    const auto destination =
-        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const auto account = core::Address::fromHex("0x1234567890abcdef1234567890abcdef12345678").value();
+    const auto destination = core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
     const core::Address zero{core::Address::Bytes{}};
     for (const auto chain : {"8453", "84532"}) {
         const auto chainId = core::UInt256::fromDecimal(chain).value();
         const contract::Target target{chainId, destination};
         const auto call = resolver::getRegistrarName(target, account);
         if (!call || call->target.chainId != chainId || call->target.address != destination ||
-            hex(call->calldata) !=
-                "0x4ec3bd23" + std::string(24, '0') + account.toHex().substr(2)) {
+            hex(call->calldata) != "0x4ec3bd23" + std::string(24, '0') + account.toHex().substr(2)) {
             return 25;
         }
         const auto missingAccount = resolver::getRegistrarName(target, zero);
         const auto missingTarget = resolver::getRegistrarName({chainId, zero}, account);
-        if (missingAccount ||
-            missingAccount.error() != resolver::Failure{resolver::Error::ZeroAccount} ||
-            missingTarget ||
-            missingTarget.error() != resolver::Failure{resolver::Error::ZeroDestination}) {
+        if (missingAccount || missingAccount.error() != resolver::Failure{resolver::Error::ZeroAccount} ||
+            missingTarget || missingTarget.error() != resolver::Failure{resolver::Error::ZeroDestination}) {
             return 26;
         }
     }
     const auto unsupported =
         resolver::getRegistrarName({core::UInt256::fromDecimal("1").value(), destination}, account);
-    return !unsupported &&
-                   unsupported.error() == resolver::Failure{resolver::Error::UnsupportedChain}
-               ? 0
-               : 27;
+    return !unsupported && unsupported.error() == resolver::Failure{resolver::Error::UnsupportedChain} ? 0
+                                                                                                       : 27;
 }
 
 int invalid()
@@ -114,18 +106,14 @@ int invalid()
     }
     const contract::Target unsupported{*wrongChain, core::Address{address}};
     const contract::Target zero{*base, core::Address{core::Address::Bytes{}}};
-    for (const auto& result :
-         {resolver::getResolver(unsupported, node),
-          resolver::getAddress(unsupported, node),
-          resolver::getName(unsupported, node)}) {
+    for (const auto& result : {resolver::getResolver(unsupported, node),
+             resolver::getAddress(unsupported, node), resolver::getName(unsupported, node)}) {
         if (result || result.error() != resolver::Failure{resolver::Error::UnsupportedChain}) {
             return 7;
         }
     }
-    for (const auto& result :
-         {resolver::getResolver(zero, node),
-          resolver::getAddress(zero, node),
-          resolver::getName(zero, node)}) {
+    for (const auto& result : {resolver::getResolver(zero, node), resolver::getAddress(zero, node),
+             resolver::getName(zero, node)}) {
         if (result || result.error() != resolver::Failure{resolver::Error::ZeroDestination}) {
             return 8;
         }
@@ -183,8 +171,7 @@ int addresses()
 int names()
 {
     const std::array schema{abi::ScalarType{abi::ScalarKind::String, 0}};
-    for (const auto& text :
-         {std::string{}, std::string{"fixture.base.eth"}, std::string(255, 'a')}) {
+    for (const auto& text : {std::string{}, std::string{"fixture.base.eth"}, std::string(255, 'a')}) {
         const std::array<abi::ScalarValue, 1> values{text};
         const auto encoded = abi::encodeScalars(schema, values);
         if (!encoded) {

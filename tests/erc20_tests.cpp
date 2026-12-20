@@ -42,18 +42,15 @@ auto addressWord(const core::Address& account) -> abi::Word
     return bytes;
 }
 
-bool matches(
-    const erc20::PreparedCall& result,
-    const contract::Target& target,
-    std::array<std::uint8_t, 4> selector,
-    std::initializer_list<abi::Word> words)
+bool matches(const erc20::PreparedCall& result, const contract::Target& target,
+    std::array<std::uint8_t, 4> selector, std::initializer_list<abi::Word> words)
 {
     std::vector<std::uint8_t> expected(selector.begin(), selector.end());
     for (const auto& word : words) {
         expected.insert(expected.end(), word.begin(), word.end());
     }
-    return result && result->target.chainId == target.chainId &&
-           result->target.address == target.address && result->calldata == expected;
+    return result && result->target.chainId == target.chainId && result->target.address == target.address &&
+           result->calldata == expected;
 }
 
 int calls()
@@ -67,37 +64,18 @@ int calls()
     const core::UInt256 amount{full};
     const abi::Word zero{};
     if (!matches(erc20::totalSupply(token), token, {0x18, 0x16, 0x0d, 0xdd}, {}) ||
-        !matches(
-            erc20::balanceOf(token, owner),
-            token,
-            {0x70, 0xa0, 0x82, 0x31},
-            {addressWord(owner)}) ||
-        !matches(
-            erc20::allowance(token, owner, spender),
-            token,
-            {0xdd, 0x62, 0xed, 0x3e},
+        !matches(erc20::balanceOf(token, owner), token, {0x70, 0xa0, 0x82, 0x31}, {addressWord(owner)}) ||
+        !matches(erc20::allowance(token, owner, spender), token, {0xdd, 0x62, 0xed, 0x3e},
             {addressWord(owner), addressWord(spender)})) {
         return 1;
     }
-    if (!matches(
-            erc20::transfer(token, recipient, amount),
-            token,
-            {0xa9, 0x05, 0x9c, 0xbb},
+    if (!matches(erc20::transfer(token, recipient, amount), token, {0xa9, 0x05, 0x9c, 0xbb},
             {addressWord(recipient), full}) ||
-        !matches(
-            erc20::transfer(token, recipient, core::UInt256{}),
-            token,
-            {0xa9, 0x05, 0x9c, 0xbb},
+        !matches(erc20::transfer(token, recipient, core::UInt256{}), token, {0xa9, 0x05, 0x9c, 0xbb},
             {addressWord(recipient), zero}) ||
-        !matches(
-            erc20::approve(token, spender, amount),
-            token,
-            {0x09, 0x5e, 0xa7, 0xb3},
+        !matches(erc20::approve(token, spender, amount), token, {0x09, 0x5e, 0xa7, 0xb3},
             {addressWord(spender), full}) ||
-        !matches(
-            erc20::transferFrom(token, owner, recipient, amount),
-            token,
-            {0x23, 0xb8, 0x72, 0xdd},
+        !matches(erc20::transferFrom(token, owner, recipient, amount), token, {0x23, 0xb8, 0x72, 0xdd},
             {addressWord(owner), addressWord(recipient), full})) {
         return 2;
     }
@@ -163,13 +141,11 @@ int results()
     }
     text[95] = 0;
     text[64] = 0xff;
-    if (erc20::decodeText(text) || erc20::decodeText({}) ||
-        erc20::decodeText(std::span{text}.first<64>())) {
+    if (erc20::decodeText(text) || erc20::decodeText({}) || erc20::decodeText(std::span{text}.first<64>())) {
         return 18;
     }
     std::array<std::uint8_t, 64> trailing{};
-    if (erc20::decodeAmount(trailing) || erc20::decodeSuccess(trailing) ||
-        erc20::decodeDecimals(trailing)) {
+    if (erc20::decodeAmount(trailing) || erc20::decodeSuccess(trailing) || erc20::decodeDecimals(trailing)) {
         return 19;
     }
     return 0;

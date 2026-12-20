@@ -43,8 +43,8 @@ auto candidate(std::uint64_t number, std::uint8_t last) -> finality::BlockPositi
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -72,19 +72,17 @@ public:
     std::optional<transport::Completion> pending;
 };
 
-auto response(std::uint64_t id, std::string_view value) -> std::string
+std::string response(std::uint64_t id, std::string_view value)
 {
-    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
-           std::string{value} + "}";
+    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
 auto controls(std::stop_token cancellation = {}) -> transport::Options
 {
-    return {.deadline = transport::Clock::now() + std::chrono::seconds{30},
-            .cancellation = cancellation};
+    return {.deadline = transport::Clock::now() + std::chrono::seconds{30}, .cancellation = cancellation};
 }
 
-auto header(std::string_view number, std::uint8_t last, std::uint8_t parent) -> std::string
+std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent)
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + hash(last).toHex() +
            R"(","parentHash":")" + hash(parent).toHex() + R"("})";
@@ -97,7 +95,7 @@ bool pending(const Result& result)
     return result && !*result;
 }
 
-template<class E>
+template <class E>
 bool fails(const Result& result, E expected)
 {
     if (result) {
@@ -112,15 +110,15 @@ int reads()
     const auto finalized = header("0xa", 10, 9);
     const auto safe = header("0x14", 20, 19);
     const auto latest = header("0x1e", 30, 29);
-    for (const auto& target : {candidate(5, 5), candidate(15, 99), candidate(20, 20),
-                              candidate(30, 30), candidate(31, 31)}) {
+    for (const auto& target :
+        {candidate(5, 5), candidate(15, 99), candidate(20, 20), candidate(30, 30), candidate(31, 31)}) {
         ScriptedTransport io;
         client::Client endpoint{io};
         rpc::ReadSession session{endpoint, target, controls()};
         const bool historical = target.number < 20;
         std::vector<std::string> replies{R"("0x14a34")", finalized, safe, latest};
-        std::vector<std::string> params{"[]", R"(["finalized",false])", R"(["safe",false])",
-                                       R"(["latest",false])"};
+        std::vector<std::string> params{
+            "[]", R"(["finalized",false])", R"(["safe",false])", R"(["latest",false])"};
         const auto atHeight = target.number == 5 ? header("0x5", 5, 4) : header("0xf", 15, 14);
         const std::string atParams = target.number == 5 ? R"(["0x5",false])" : R"(["0xf",false])";
         if (historical) {
@@ -139,20 +137,20 @@ int reads()
                 !io.finish(response(i + 1, replies[i]))) {
                 return 1;
             }
-            const auto request = codec::encodeRequest({i + 1},
-                i == 0 ? "eth_chainId" : "eth_getBlockByNumber", params[i]);
+            const auto request =
+                codec::encodeRequest({i + 1}, i == 0 ? "eth_chainId" : "eth_getBlockByNumber", params[i]);
             if (!request || io.requests.back() != *request) {
                 return 2;
             }
             result = session.advance();
         }
-        const auto expected = target.number == 5 ? finality::Status::Finalized :
-            target.number == 15 ? finality::Status::Noncanonical :
-            target.number == 20 ? finality::Status::Safe :
-            target.number == 30 ? finality::Status::Unsafe : finality::Status::Unknown;
-        if (!result || !*result || (**result).status != expected ||
-            (**result).candidate != target || (**result).heads.finalized != candidate(10, 10) ||
-            (**result).heads.safe != candidate(20, 20) ||
+        const auto expected = target.number == 5    ? finality::Status::Finalized
+                              : target.number == 15 ? finality::Status::Noncanonical
+                              : target.number == 20 ? finality::Status::Safe
+                              : target.number == 30 ? finality::Status::Unsafe
+                                                    : finality::Status::Unknown;
+        if (!result || !*result || (**result).status != expected || (**result).candidate != target ||
+            (**result).heads.finalized != candidate(10, 10) || (**result).heads.safe != candidate(20, 20) ||
             (**result).heads.unsafe != candidate(30, 30) ||
             (**result).canonicalAtHeight.has_value() != historical ||
             session.phase() != rpc::Phase::Complete || session.advance()) {
@@ -168,10 +166,9 @@ int failures()
         ScriptedTransport io;
         client::Client endpoint{io};
         rpc::ReadSession session{endpoint, candidate(15, 15), controls()};
-        std::vector<std::string> replies{R"("0x14a34")", header("0xa", 10, 9),
-            header("0x14", 20, 19), header("0x1e", 30, 29), header("0xf", 15, 14),
-            header("0xa", 10, 9), header("0x14", 20, 19), header("0x1e", 30, 29),
-            header("0xf", 15, 14)};
+        std::vector<std::string> replies{R"("0x14a34")", header("0xa", 10, 9), header("0x14", 20, 19),
+            header("0x1e", 30, 29), header("0xf", 15, 14), header("0xa", 10, 9), header("0x14", 20, 19),
+            header("0x1e", 30, 29), header("0xf", 15, 14)};
         if (mode == 0) {
             replies[0] = R"("0x1")";
         } else if (mode == 1) {
@@ -194,13 +191,13 @@ int failures()
             }
             result = session.advance();
         }
-        const bool correct = mode == 0 ? fails(result, rpc::Error::ChainMismatch) :
-            mode == 1 ? (!result && result.error().index() == 2) :
-            mode == 2 ? fails(result, finality::Error::InconsistentHeads) :
-            mode == 3 ? fails(result, rpc::Error::InconsistentAncestry) :
-            mode == 4 ? fails(result, finality::Error::InconsistentCanonical) :
-            mode == 5 ? fails(result, rpc::Error::ChangedHead) :
-                        fails(result, rpc::Error::ChangedCandidate);
+        const bool correct = mode == 0   ? fails(result, rpc::Error::ChainMismatch)
+                             : mode == 1 ? (!result && result.error().index() == 2)
+                             : mode == 2 ? fails(result, finality::Error::InconsistentHeads)
+                             : mode == 3 ? fails(result, rpc::Error::InconsistentAncestry)
+                             : mode == 4 ? fails(result, finality::Error::InconsistentCanonical)
+                             : mode == 5 ? fails(result, rpc::Error::ChangedHead)
+                                         : fails(result, rpc::Error::ChangedCandidate);
         const std::array<std::size_t, 7> counts{1, 2, 4, 4, 5, 7, 9};
         if (!correct || io.requests.size() != counts[static_cast<std::size_t>(mode)] ||
             session.phase() != rpc::Phase::Failed || session.advance()) {
@@ -221,8 +218,8 @@ int lifecycle()
     }
     stop.request_stop();
     const auto result = cancelled.advance();
-    if (result || !std::get_if<client::Failure>(&result.error()) ||
-        io.requests.size() != 1 || cancelled.phase() != rpc::Phase::Failed) {
+    if (result || !std::get_if<client::Failure>(&result.error()) || io.requests.size() != 1 ||
+        cancelled.phase() != rpc::Phase::Failed) {
         return 7;
     }
     {
@@ -235,8 +232,7 @@ int lifecycle()
         return 9;
     }
     rpc::ReadSession invalid{endpoint, candidate(15, 0), controls()};
-    return fails(invalid.advance(), finality::Error::InvalidIdentity) &&
-        io.requests.size() == 2 ? 0 : 10;
+    return fails(invalid.advance(), finality::Error::InvalidIdentity) && io.requests.size() == 2 ? 0 : 10;
 }
 
 }

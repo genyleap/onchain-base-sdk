@@ -42,8 +42,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         return 0;
     }
     const std::string_view input =
-        size == 0 ? std::string_view{}
-                  : std::string_view{reinterpret_cast<const char*>(data), size};
+        size == 0 ? std::string_view{} : std::string_view{reinterpret_cast<const char*>(data), size};
     if (const auto reply = rpc::decodeResponse(id, input)) {
         if (const auto* success = std::get_if<rpc::Success>(&*reply)) {
             checkNormalized(success->json);
@@ -59,15 +58,13 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             } else {
                 const auto& actual = std::get<rpc::RemoteError>(*reply);
                 const auto& expected = std::get<rpc::RemoteError>(correlated->reply);
-                require(
-                    actual.code == expected.code && actual.message == expected.message &&
-                    actual.data == expected.data);
+                require(actual.code == expected.code && actual.message == expected.message &&
+                        actual.data == expected.data);
             }
         } else {
             const auto& notification = std::get<rpc::SubscriptionNotification>(*inbound);
-            require(
-                !notification.subscription.empty() &&
-                notification.subscription.size() <= rpc::maximumSubscriptionIdSize);
+            require(!notification.subscription.empty() &&
+                    notification.subscription.size() <= rpc::maximumSubscriptionIdSize);
             require(!rpc::decodeResponse(id, input));
             checkNormalized(notification.result.json);
         }

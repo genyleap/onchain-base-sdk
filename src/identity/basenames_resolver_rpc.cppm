@@ -94,14 +94,9 @@ struct PrimaryName final {
  * Inputs are borrowed during this call; output owns its name. Provider and
  * allocation exceptions may propagate; caller serializes provider access.
  */
-[[nodiscard]] auto confirmPrimaryName(
-    evm::contract::Target registry,
-    const core::Address& account,
-    Block block,
-    const Observation& reverseRegistry,
-    const Observation& reverseName,
-    const Observation& forwardRegistry,
-    const Observation& forwardAddress,
+[[nodiscard]] auto confirmPrimaryName(evm::contract::Target registry, const core::Address& account,
+    Block block, const Observation& reverseRegistry, const Observation& reverseName,
+    const Observation& forwardRegistry, const Observation& forwardAddress,
     const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
 
 /**
@@ -111,14 +106,9 @@ struct PrimaryName final {
  * full ENSIP-15, registration eligibility or authenticated identity claim.
  * Same borrowed inputs, owned output and provider contract as confirmPrimaryName.
  */
-[[nodiscard]] auto confirmPrimaryNameExtendedAscii(
-    evm::contract::Target registry,
-    const core::Address& account,
-    Block block,
-    const Observation& reverseRegistry,
-    const Observation& reverseName,
-    const Observation& forwardRegistry,
-    const Observation& forwardAddress,
+[[nodiscard]] auto confirmPrimaryNameExtendedAscii(evm::contract::Target registry,
+    const core::Address& account, Block block, const Observation& reverseRegistry,
+    const Observation& reverseName, const Observation& forwardRegistry, const Observation& forwardAddress,
     const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
 
 /**
@@ -130,14 +120,9 @@ struct PrimaryName final {
  * Borrow inputs synchronously; output owns its name. Provider and allocation
  * exceptions may propagate; caller serializes provider access.
  */
-[[nodiscard]] auto confirmPrimaryNameNormalizedUtf8(
-    evm::contract::Target registry,
-    const core::Address& account,
-    Block block,
-    const Observation& reverseRegistry,
-    const Observation& reverseName,
-    const Observation& forwardRegistry,
-    const Observation& forwardAddress,
+[[nodiscard]] auto confirmPrimaryNameNormalizedUtf8(evm::contract::Target registry,
+    const core::Address& account, Block block, const Observation& reverseRegistry,
+    const Observation& reverseName, const Observation& forwardRegistry, const Observation& forwardAddress,
     const basenames::NameNormalizer& normalizer,
     const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
 
@@ -154,12 +139,8 @@ enum class Error {
 };
 
 /** @brief Preserve local, resolver, protocol, remote and transport failures. */
-using ReadFailure = std::variant<
-    Error,
-    resolver::Failure,
-    onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError,
-    onchain::rpc::codec::Error>;
+using ReadFailure = std::variant<Error, resolver::Failure, onchain::rpc::client::Failure,
+    onchain::rpc::codec::RemoteError, onchain::rpc::codec::Error>;
 
 /** @brief One-shot, caller-driven read session lifecycle. */
 enum class Phase {
@@ -181,12 +162,8 @@ enum class Phase {
 class ReadSession final {
 public:
     /** @brief Validate and own the exact prepared call before any dispatch. */
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client,
-        evm::contract::Target target,
-        const core::Hash256& node,
-        Method method,
-        Block block,
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, evm::contract::Target target,
+        const core::Hash256& node, Method method, Block block,
         transport::Options options) -> std::expected<std::unique_ptr<ReadSession>, ReadFailure>;
 
     ReadSession(const ReadSession&) = delete;
@@ -205,16 +182,11 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    ReadSession(
-        onchain::rpc::client::Client& client,
-        evm::contract::Call call,
-        core::Hash256 node,
-        Method method,
-        Block block,
-        transport::Options options) noexcept;
+    ReadSession(onchain::rpc::client::Client& client, evm::contract::Call call, core::Hash256 node,
+        Method method, Block block, transport::Options options) noexcept;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
-        -> std::expected<std::optional<Observation>, ReadFailure>;
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
+        Phase next) -> std::expected<std::optional<Observation>, ReadFailure>;
 
     onchain::rpc::client::Client& m_client;
     evm::contract::Call m_call;
@@ -243,19 +215,14 @@ struct RegistrarNameObservation final {
  */
 class RegistrarNameSession final {
 public:
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client,
-        evm::contract::Target registrar,
-        const core::Address& account,
-        Block block,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<RegistrarNameSession>, ReadFailure>;
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, evm::contract::Target registrar,
+        const core::Address& account, Block block,
+        transport::Options options) -> std::expected<std::unique_ptr<RegistrarNameSession>, ReadFailure>;
 
     RegistrarNameSession(const RegistrarNameSession&) = delete;
     auto operator=(const RegistrarNameSession&) -> RegistrarNameSession& = delete;
 
-    [[nodiscard]] auto advance()
-        -> std::expected<std::optional<RegistrarNameObservation>, ReadFailure>;
+    [[nodiscard]] auto advance() -> std::expected<std::optional<RegistrarNameObservation>, ReadFailure>;
 
     [[nodiscard]] auto phase() const noexcept -> Phase;
 
@@ -287,17 +254,11 @@ struct RegistrarPrimaryName final {
     PrimaryName primary;
 };
 
-[[nodiscard]] auto confirmRegistrarPrimaryName(
-    evm::contract::Target registrar,
-    evm::contract::Target registry,
-    const core::Address& account,
-    Block block,
-    const RegistrarNameObservation& reverse,
-    const Observation& forwardRegistry,
-    const Observation& forwardAddress,
-    const PrimaryNameProfile& profile,
-    const crypto::KeccakProvider& provider)
-    -> std::expected<RegistrarPrimaryName, ConfirmationFailure>;
+[[nodiscard]] auto confirmRegistrarPrimaryName(evm::contract::Target registrar,
+    evm::contract::Target registry, const core::Address& account, Block block,
+    const RegistrarNameObservation& reverse, const Observation& forwardRegistry,
+    const Observation& forwardAddress, const PrimaryNameProfile& profile,
+    const crypto::KeccakProvider& provider) -> std::expected<RegistrarPrimaryName, ConfirmationFailure>;
 
 /** @brief Local composed-session lifecycle or profile failure. */
 enum class PrimaryReadError {
@@ -331,13 +292,8 @@ enum class PrimaryReadPhase {
 class PrimaryNameSession final {
 public:
     /** @brief Validate selection and prepare the initial read without dispatch. */
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client,
-        evm::contract::Target registry,
-        const core::Address& account,
-        Block block,
-        transport::Options options,
-        PrimaryNameProfile profile,
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, evm::contract::Target registry,
+        const core::Address& account, Block block, transport::Options options, PrimaryNameProfile profile,
         const crypto::KeccakProvider& provider)
         -> std::expected<std::unique_ptr<PrimaryNameSession>, PrimaryReadFailure>;
 
@@ -351,15 +307,9 @@ public:
     [[nodiscard]] auto phase() const noexcept -> PrimaryReadPhase;
 
 private:
-    PrimaryNameSession(
-        onchain::rpc::client::Client& client,
-        evm::contract::Target registry,
-        core::Address account,
-        Block block,
-        transport::Options options,
-        PrimaryNameProfile profile,
-        const crypto::KeccakProvider& provider,
-        std::unique_ptr<ReadSession> read);
+    PrimaryNameSession(onchain::rpc::client::Client& client, evm::contract::Target registry,
+        core::Address account, Block block, transport::Options options, PrimaryNameProfile profile,
+        const crypto::KeccakProvider& provider, std::unique_ptr<ReadSession> read);
 
     onchain::rpc::client::Client& m_client;
     evm::contract::Target m_registry;
@@ -385,37 +335,24 @@ private:
 class RegistrarPrimaryNameSession final {
 public:
     /** @brief Validate both destinations and prepare the reverse read without I/O. */
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client,
-        evm::contract::Target registrar,
-        evm::contract::Target registry,
-        const core::Address& account,
-        Block block,
-        transport::Options options,
-        PrimaryNameProfile profile,
-        const crypto::KeccakProvider& provider)
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, evm::contract::Target registrar,
+        evm::contract::Target registry, const core::Address& account, Block block, transport::Options options,
+        PrimaryNameProfile profile, const crypto::KeccakProvider& provider)
         -> std::expected<std::unique_ptr<RegistrarPrimaryNameSession>, PrimaryReadFailure>;
 
     RegistrarPrimaryNameSession(const RegistrarPrimaryNameSession&) = delete;
     auto operator=(const RegistrarPrimaryNameSession&) -> RegistrarPrimaryNameSession& = delete;
 
     /** @brief Dispatch or consume one child step; empty optional means pending. */
-    [[nodiscard]] auto advance()
-        -> std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure>;
+    [[nodiscard]] auto advance() -> std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure>;
 
     /** @brief ReverseName, ForwardRegistry, ForwardAddress or a terminal phase. */
     [[nodiscard]] auto phase() const noexcept -> PrimaryReadPhase;
 
 private:
-    RegistrarPrimaryNameSession(
-        onchain::rpc::client::Client& client,
-        evm::contract::Target registrar,
-        evm::contract::Target registry,
-        core::Address account,
-        Block block,
-        transport::Options options,
-        PrimaryNameProfile profile,
-        const crypto::KeccakProvider& provider,
+    RegistrarPrimaryNameSession(onchain::rpc::client::Client& client, evm::contract::Target registrar,
+        evm::contract::Target registry, core::Address account, Block block, transport::Options options,
+        PrimaryNameProfile profile, const crypto::KeccakProvider& provider,
         std::unique_ptr<RegistrarNameSession> read) noexcept;
 
     onchain::rpc::client::Client& m_client;

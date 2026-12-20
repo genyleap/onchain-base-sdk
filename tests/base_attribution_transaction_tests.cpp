@@ -36,13 +36,13 @@ auto hex(std::string_view text) -> attr::Bytes
 auto fields() -> tx::Fields
 {
     return {.chainId = UInt256::fromQuantity("0x14a34").value(),
-            .maxPriorityFeePerGas = UInt256::fromQuantity("0x1").value(),
-            .maxFeePerGas = UInt256::fromQuantity("0x2").value(),
-            .gasLimit = 50000,
-            .destination = Address::fromHex("0x1111111111111111111111111111111111111111").value()};
+        .maxPriorityFeePerGas = UInt256::fromQuantity("0x1").value(),
+        .maxFeePerGas = UInt256::fromQuantity("0x2").value(),
+        .gasLimit = 50000,
+        .destination = Address::fromHex("0x1111111111111111111111111111111111111111").value()};
 }
 
-template<class E>
+template <class E>
 bool fails(const std::expected<integration::Prepared, integration::Failure>& result, E expected)
 {
     if (result) {
@@ -60,13 +60,12 @@ int vectors()
     transaction.calldata = input;
     attr::StructuredAttribution structured;
     structured.application = "baseapp";
-    const std::array<integration::Value, 3> values{
-        attr::Attribution{{"baseapp"}, {}},
-        attr::Attribution{{"baseapp"}, attr::Registry{UInt256::fromQuantity("0x2105").value(),
-            Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
+    const std::array<integration::Value, 3> values{attr::Attribution{{"baseapp"}, {}},
+        attr::Attribution{
+            {"baseapp"}, attr::Registry{UInt256::fromQuantity("0x2105").value(),
+                             Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
         structured};
-    const std::array suffixes{
-        "626173656170700700" + std::string{marker},
+    const std::array suffixes{"626173656170700700" + std::string{marker},
         "cccccccccccccccccccccccccccccccccccccccc210502626173656170700701" + std::string{marker},
         "a161616762617365617070000b02" + std::string{marker}};
     const std::array<std::string_view, 3> wires{
@@ -96,7 +95,7 @@ int vectors()
         replay.calldata = prepared->calldata;
         if (tx::prepare(transaction.chainId, replay) != prepared->preimage ||
             !fails(integration::prepare(transaction.chainId, replay, values[i], accept),
-                   integration::Error::ExistingMarker)) {
+                integration::Error::ExistingMarker)) {
             return 4;
         }
     }
@@ -109,15 +108,16 @@ int invalid()
     const integration::Value value = attr::Attribution{{"x"}, {}};
     const auto chain = transaction.chainId;
     if (!fails(integration::prepare(chain, transaction, value, TrailingDataPolicy::Unverified),
-               integration::Error::TargetCompatibilityRequired) ||
+            integration::Error::TargetCompatibilityRequired) ||
         !fails(integration::prepare(UInt256::fromQuantity("0x1").value(), transaction, value, accept),
-               integration::Error::UnsupportedChain) ||
+            integration::Error::UnsupportedChain) ||
         !fails(integration::prepare(UInt256::fromQuantity("0x2105").value(), transaction, value, accept),
-               tx::Error::ChainMismatch)) {
+            tx::Error::ChainMismatch)) {
         return 5;
     }
     transaction.destination.reset();
-    if (!fails(integration::prepare(chain, transaction, value, accept), integration::Error::CreationUnsupported)) {
+    if (!fails(integration::prepare(chain, transaction, value, accept),
+            integration::Error::CreationUnsupported)) {
         return 6;
     }
     transaction = fields();
@@ -133,7 +133,9 @@ int invalid()
     }
     transaction = fields();
     return fails(integration::prepare(chain, transaction, attr::Attribution{{""}, {}}, accept),
-                 attr::Error::InvalidCode) ? 0 : 9;
+               attr::Error::InvalidCode)
+               ? 0
+               : 9;
 }
 
 int ownership()

@@ -69,7 +69,7 @@ struct Node final {
  * @return Owning value tree; rejects gaps, overlap, padding errors and trailing bytes.
  * @note Borrowed schema/wire live through the call only. Allocation failures may propagate.
  */
-[[nodiscard]] auto decode(const Schema& schema, std::span<const std::uint8_t> encoded)
-    -> std::expected<Node, Error>;
+[[nodiscard]] auto decode(
+    const Schema& schema, std::span<const std::uint8_t> encoded) -> std::expected<Node, Error>;
 
 }

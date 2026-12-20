@@ -18,13 +18,13 @@ export namespace onchain::base::attribution {
 struct Registry final {
     core::UInt256 chainId;
     core::Address address;
-    auto operator==(const Registry&) const noexcept -> bool = default;
+    bool operator==(const Registry&) const noexcept = default;
 };
 
 struct Attribution final {
     std::vector<std::string> codes;
     std::optional<Registry> registry;
-    auto operator==(const Attribution&) const -> bool = default;
+    bool operator==(const Attribution&) const = default;
 };
 
 struct Decoded final {
@@ -52,7 +52,7 @@ struct StructuredAttribution final {
     std::optional<Registry> applicationRegistry;
     std::optional<Registry> walletRegistry;
     std::optional<Bytes> metadata;
-    auto operator==(const StructuredAttribution&) const -> bool = default;
+    bool operator==(const StructuredAttribution&) const = default;
 };
 
 struct StructuredDecoded final {
@@ -64,8 +64,8 @@ inline constexpr std::size_t maximumCborSize{65535};
 
 /** @brief Schema 2 only; bounded definite-length CBOR profile. */
 [[nodiscard]] auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes, Error>;
-[[nodiscard]] auto decodeStructured(std::span<const std::uint8_t> data)
-    -> std::expected<std::optional<StructuredDecoded>, Error>;
+[[nodiscard]] auto decodeStructured(
+    std::span<const std::uint8_t> data) -> std::expected<std::optional<StructuredDecoded>, Error>;
 
 /** @brief Encode only the suffix; no mutation of calls, signing or registry lookup. */
 [[nodiscard]] auto encode(const Attribution& value) -> std::expected<Bytes, Error>;
@@ -76,7 +76,6 @@ inline constexpr std::size_t maximumCborSize{65535};
  * Nonempty printable ASCII codes and minimal nonzero UInt256 registry chain
  * IDs are the SDK profile. Registry validity/ownership is not established.
  */
-[[nodiscard]] auto decode(std::span<const std::uint8_t> data)
-    -> std::expected<std::optional<Decoded>, Error>;
+[[nodiscard]] auto decode(std::span<const std::uint8_t> data) -> std::expected<std::optional<Decoded>, Error>;
 
 }

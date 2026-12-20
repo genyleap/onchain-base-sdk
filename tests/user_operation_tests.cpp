@@ -30,40 +30,40 @@ auto address(std::uint8_t marker) -> core::Address
     return core::Address{bytes};
 }
 
-auto packing() -> int
+int packing()
 {
     const auto max = *core::UInt256::fromQuantity("0xffffffffffffffffffffffffffffffff");
     const auto wide = *core::UInt256::fromQuantity("0x100000000000000000000000000000000");
     const auto pair = operation::packGasPair(max, quantity("1"));
-    if (!pair || !std::ranges::all_of(std::span{*pair}.first<16>(),
-                      [](auto byte) { return byte == 0xff; }) ||
+    if (!pair ||
+        !std::ranges::all_of(std::span{*pair}.first<16>(),
+            [](auto byte) {
+                return byte == 0xff;
+            }) ||
         pair->back() != 1 ||
         !std::ranges::all_of(std::span{*pair}.subspan(16, 15),
-            [](auto byte) { return byte == 0; }) ||
+            [](auto byte) {
+                return byte == 0;
+            }) ||
         operation::packGasPair(wide, {}) || operation::packGasPair({}, wide)) {
         return 1;
     }
     constexpr std::array<std::uint8_t, 2> data{0x12, 0x34};
     const auto init = operation::packFactory(address(0x33), data);
-    const auto sponsor = operation::packPaymaster(address(0x44), quantity("300"),
-        quantity("400"), data);
-    if (!init || init->size() != 22 || init->front() != 0x33 ||
-        (*init)[19] != 0x33 || (*init)[20] != 0x12 || init->back() != 0x34 ||
-        !sponsor || sponsor->size() != 54 || sponsor->front() != 0x44 ||
-        (*sponsor)[19] != 0x44 || (*sponsor)[34] != 1 || (*sponsor)[35] != 44 ||
-        (*sponsor)[50] != 1 || (*sponsor)[51] != 144 || (*sponsor)[52] != 0x12 ||
-        sponsor->back() != 0x34) {
+    const auto sponsor = operation::packPaymaster(address(0x44), quantity("300"), quantity("400"), data);
+    if (!init || init->size() != 22 || init->front() != 0x33 || (*init)[19] != 0x33 || (*init)[20] != 0x12 ||
+        init->back() != 0x34 || !sponsor || sponsor->size() != 54 || sponsor->front() != 0x44 ||
+        (*sponsor)[19] != 0x44 || (*sponsor)[34] != 1 || (*sponsor)[35] != 44 || (*sponsor)[50] != 1 ||
+        (*sponsor)[51] != 144 || (*sponsor)[52] != 0x12 || sponsor->back() != 0x34) {
         return 2;
     }
     const std::vector<std::uint8_t> large(128 * 1024);
-    if (operation::packFactory(address(0), data) ||
-        operation::packFactory(address(1), large) ||
+    if (operation::packFactory(address(0), data) || operation::packFactory(address(1), large) ||
         operation::packPaymaster(address(0), {}, {}, data) ||
         operation::packPaymaster(address(1), wide, {}, data) ||
         operation::packPaymaster(address(1), {}, {}, large) ||
         !operation::packFactory(address(1), std::span{large}.first(large.size() - 20)) ||
-        !operation::packPaymaster(address(1), {}, {},
-            std::span{large}.first(large.size() - 52))) {
+        !operation::packPaymaster(address(1), {}, {}, std::span{large}.first(large.size() - 52))) {
         return 3;
     }
     return 0;
@@ -74,8 +74,7 @@ public:
     mutable std::vector<std::vector<std::uint8_t>> inputs;
     std::size_t failAt{};
 
-    auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, crypto::Error> override
+    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
     {
         auto& input = inputs.emplace_back();
         for (const auto byte : bytes) {
@@ -93,16 +92,15 @@ public:
 auto sample() -> operation::UnsignedV07
 {
     static constexpr std::array<std::uint8_t, 2> call{0xab, 0xcd};
-    return {address(0x11), quantity("7"), {}, call, quantity("100000"),
-        quantity("200000"), quantity("50000"), quantity("100"), quantity("200"), {}};
+    return {address(0x11), quantity("7"), {}, call, quantity("100000"), quantity("200000"), quantity("50000"),
+        quantity("100"), quantity("200"), {}};
 }
 
-auto hash() -> int
+int hash()
 {
     auto op = sample();
     constexpr std::array<std::uint8_t, 1> data{0x99};
-    const auto sponsor = operation::packPaymaster(address(0x44), quantity("300"),
-        quantity("400"), data);
+    const auto sponsor = operation::packPaymaster(address(0x44), quantity("300"), quantity("400"), data);
     const auto init = operation::packFactory(address(0x33), data);
     if (!sponsor || !init) {
         return 4;
@@ -112,9 +110,8 @@ auto hash() -> int
     RecordingHash provider;
     const auto result = operation::hashV07(op, address(0x22), quantity("8453"), provider);
     if (!result || provider.inputs.size() != 5 || provider.inputs[0] != *init ||
-        provider.inputs[1] != std::vector<std::uint8_t>{0xab, 0xcd} ||
-        provider.inputs[2] != *sponsor || provider.inputs[3].size() != 256 ||
-        provider.inputs[4].size() != 96) {
+        provider.inputs[1] != std::vector<std::uint8_t>{0xab, 0xcd} || provider.inputs[2] != *sponsor ||
+        provider.inputs[3].size() != 256 || provider.inputs[4].size() != 96) {
         return 5;
     }
     // Independent ABI word layout fixture: address, nonce, three dynamic hashes,
@@ -142,8 +139,7 @@ auto hash() -> int
     domain[95] = 0x05;
     core::Hash256::Bytes digest{};
     digest.fill(5);
-    if (provider.inputs[3] != expected || provider.inputs[4] != domain ||
-        *result != core::Hash256{digest}) {
+    if (provider.inputs[3] != expected || provider.inputs[4] != domain || *result != core::Hash256{digest}) {
         return 6;
     }
     RecordingHash noSponsor;
@@ -155,14 +151,13 @@ auto hash() -> int
     return 0;
 }
 
-auto rejection() -> int
+int rejection()
 {
     auto op = sample();
     RecordingHash provider;
     const auto chain = quantity("8453");
     const auto entry = address(0x22);
-    if (operation::hashV07(op, address(0), chain, provider) ||
-        operation::hashV07(op, entry, {}, provider)) {
+    if (operation::hashV07(op, address(0), chain, provider) || operation::hashV07(op, entry, {}, provider)) {
         return 8;
     }
     op.maxPriorityFeePerGas = quantity("201");
@@ -187,10 +182,10 @@ auto rejection() -> int
         }
     }
     const auto marker = operation::packDelegatedInitCode({});
-    if (!marker || marker->size() != 20 || marker->front() != 0x77 ||
-        (*marker)[1] != 0x02 ||
-        !std::ranges::all_of(std::span{*marker}.subspan(2),
-            [](auto byte) { return byte == 0; })) {
+    if (!marker || marker->size() != 20 || marker->front() != 0x77 || (*marker)[1] != 0x02 ||
+        !std::ranges::all_of(std::span{*marker}.subspan(2), [](auto byte) {
+            return byte == 0;
+        })) {
         return 14;
     }
     op = sample();
@@ -201,8 +196,7 @@ auto rejection() -> int
     op.initCode = *marker;
     const auto missing = operation::hashV09(op, entry, chain, {}, provider);
     const auto zero = operation::hashV09(op, entry, chain, address(0), provider);
-    if (missing || zero ||
-        missing.error() != operation::Failure{operation::Error::DelegationMismatch} ||
+    if (missing || zero || missing.error() != operation::Failure{operation::Error::DelegationMismatch} ||
         zero.error() != operation::Failure{operation::Error::DelegationMismatch}) {
         return 16;
     }
@@ -243,7 +237,7 @@ auto rejection() -> int
 
 }
 
-auto main(int argc, char** argv) -> int
+int main(int argc, char** argv)
 {
     if (argc != 2) {
         return 12;

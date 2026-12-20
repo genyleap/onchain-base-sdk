@@ -34,50 +34,45 @@ auto number(std::uint64_t value) noexcept -> core::UInt256
     return core::UInt256{bytes};
 }
 
-auto atMost(const core::UInt256& value, const core::UInt256& limit) noexcept -> bool
+bool atMost(const core::UInt256& value, const core::UInt256& limit) noexcept
 {
     return limit.checkedSubtract(value).has_value();
 }
 
-auto sameObservation(const Observation& a, const Observation& b) noexcept -> bool
+bool sameObservation(const Observation& a, const Observation& b) noexcept
 {
-    return a.chainId == b.chainId && a.blockHash == b.blockHash &&
-        a.blockNumber == b.blockNumber && a.blockUnixSeconds == b.blockUnixSeconds &&
-        a.sender == b.sender && a.accountNonce == b.accountNonce &&
-        a.preimage == b.preimage && a.outcome == b.outcome &&
-        a.estimatedGas == b.estimatedGas && a.estimatedPricePerGas == b.estimatedPricePerGas &&
-        a.estimatedL1FeeWei == b.estimatedL1FeeWei &&
-        a.estimatedOperatorFeeWei == b.estimatedOperatorFeeWei &&
-        a.senderBalanceWei == b.senderBalanceWei && a.effects == b.effects;
+    return a.chainId == b.chainId && a.blockHash == b.blockHash && a.blockNumber == b.blockNumber &&
+           a.blockUnixSeconds == b.blockUnixSeconds && a.sender == b.sender &&
+           a.accountNonce == b.accountNonce && a.preimage == b.preimage && a.outcome == b.outcome &&
+           a.estimatedGas == b.estimatedGas && a.estimatedPricePerGas == b.estimatedPricePerGas &&
+           a.estimatedL1FeeWei == b.estimatedL1FeeWei &&
+           a.estimatedOperatorFeeWei == b.estimatedOperatorFeeWei &&
+           a.senderBalanceWei == b.senderBalanceWei && a.effects == b.effects;
 }
 
-auto check(const Terms& terms, const Observation& observed, std::uint64_t now)
-    -> std::expected<Economics, Failure>
+auto check(
+    const Terms& terms, const Observation& observed, std::uint64_t now) -> std::expected<Economics, Failure>
 {
     const auto& target = terms.call.target;
     if ((target.chainId != number(8453) && target.chainId != number(84532)) ||
-        target.address == zeroAddress || terms.sender == zeroAddress ||
-        target.address == terms.sender || observed.chainId != target.chainId ||
-        observed.sender != terms.sender || observed.blockHash == zeroHash ||
-        observed.accountNonce != terms.nonce) {
+        target.address == zeroAddress || terms.sender == zeroAddress || target.address == terms.sender ||
+        observed.chainId != target.chainId || observed.sender != terms.sender ||
+        observed.blockHash == zeroHash || observed.accountNonce != terms.nonce) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     if (now < observed.blockUnixSeconds || now - observed.blockUnixSeconds > maximumAgeSeconds ||
-        terms.expiresSeconds <= now ||
-        terms.expiresSeconds - observed.blockUnixSeconds > maximumAgeSeconds) {
+        terms.expiresSeconds <= now || terms.expiresSeconds - observed.blockUnixSeconds > maximumAgeSeconds) {
         return std::unexpected{Failure{Error::Expired}};
     }
     if (terms.call.calldata.size() < 4 ||
-        terms.call.calldata.size() > evm::transaction::maximumCalldataSize ||
-        terms.gasLimit == 0 || terms.maxFeePerGas == core::UInt256{} ||
-        terms.assets.empty() || terms.assets.size() > maximumAssetLimits ||
-        terms.assets.size() != observed.effects.size() ||
+        terms.call.calldata.size() > evm::transaction::maximumCalldataSize || terms.gasLimit == 0 ||
+        terms.maxFeePerGas == core::UInt256{} || terms.assets.empty() ||
+        terms.assets.size() > maximumAssetLimits || terms.assets.size() != observed.effects.size() ||
         terms.maximumTotalDebitWei == core::UInt256{}) {
         return std::unexpected{Failure{Error::InvalidTerms}};
     }
-    const evm::transaction::Fields fields{target.chainId, terms.nonce,
-        terms.maxPriorityFeePerGas, terms.maxFeePerGas, terms.gasLimit,
-        target.address, terms.valueWei, terms.call.calldata};
+    const evm::transaction::Fields fields{target.chainId, terms.nonce, terms.maxPriorityFeePerGas,
+        terms.maxFeePerGas, terms.gasLimit, target.address, terms.valueWei, terms.call.calldata};
     const auto preimage = evm::transaction::prepare(target.chainId, fields);
     if (!preimage) {
         return std::unexpected{Failure{preimage.error()}};
@@ -85,9 +80,8 @@ auto check(const Terms& terms, const Observation& observed, std::uint64_t now)
     if (observed.preimage != *preimage) {
         return std::unexpected{Failure{Error::InvalidObservation}};
     }
-    if (observed.outcome != SimulationOutcome::Succeeded ||
-        observed.estimatedGas == 0 || observed.estimatedGas > terms.gasLimit ||
-        observed.estimatedPricePerGas == core::UInt256{}) {
+    if (observed.outcome != SimulationOutcome::Succeeded || observed.estimatedGas == 0 ||
+        observed.estimatedGas > terms.gasLimit || observed.estimatedPricePerGas == core::UInt256{}) {
         return std::unexpected{Failure{Error::SimulationRequired}};
     }
     if (!atMost(observed.estimatedPricePerGas, terms.maxFeePerGas) ||
@@ -113,13 +107,13 @@ auto check(const Terms& terms, const Observation& observed, std::uint64_t now)
             return std::unexpected{Failure{Error::AssetLimitExceeded}};
         }
     }
-    const auto estimated = fees::compose({number(observed.estimatedGas),
-        observed.estimatedPricePerGas, observed.estimatedL1FeeWei, observed.estimatedOperatorFeeWei});
+    const auto estimated = fees::compose({number(observed.estimatedGas), observed.estimatedPricePerGas,
+        observed.estimatedL1FeeWei, observed.estimatedOperatorFeeWei});
     if (!estimated) {
         return std::unexpected{Failure{estimated.error()}};
     }
-    const auto budgeted = fees::compose({number(terms.gasLimit), terms.maxFeePerGas,
-        terms.maximumL1FeeWei, terms.maximumOperatorFeeWei});
+    const auto budgeted = fees::compose(
+        {number(terms.gasLimit), terms.maxFeePerGas, terms.maximumL1FeeWei, terms.maximumOperatorFeeWei});
     if (!budgeted) {
         return std::unexpected{Failure{budgeted.error()}};
     }
@@ -138,11 +132,10 @@ auto check(const Terms& terms, const Observation& observed, std::uint64_t now)
 }
 
 auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
-    std::span<const AssetBalanceChange> balances)
-    -> std::expected<std::vector<AssetEffect>, EffectError>
+    std::span<const AssetBalanceChange> balances) -> std::expected<std::vector<AssetEffect>, EffectError>
 {
-    if (terms.sender == zeroAddress || terms.assets.empty() ||
-        terms.assets.size() > maximumAssetLimits || terms.assets.size() != balances.size()) {
+    if (terms.sender == zeroAddress || terms.assets.empty() || terms.assets.size() > maximumAssetLimits ||
+        terms.assets.size() != balances.size()) {
         return std::unexpected{EffectError::InvalidLimits};
     }
     if (logs.size() > maximumTransferLogs) {
@@ -166,13 +159,14 @@ auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
         effects.push_back({limit.token, limit.account, {}, {}});
         running.push_back(balance.before);
     }
-    const auto transferTopic = core::Hash256::fromHex(
-        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef").value();
+    const auto transferTopic =
+        core::Hash256::fromHex("0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef").value();
     const auto decodeAddress = [](const core::Hash256& topic) -> std::optional<core::Address> {
         const auto bytes = topic.bytes();
         constexpr std::size_t prefixSize{12};
-        if (std::ranges::any_of(std::span{bytes}.first<prefixSize>(),
-                [](std::uint8_t byte) { return byte != 0; })) {
+        if (std::ranges::any_of(std::span{bytes}.first<prefixSize>(), [](std::uint8_t byte) {
+                return byte != 0;
+            })) {
             return std::nullopt;
         }
         core::Address::Bytes result{};
@@ -180,7 +174,7 @@ auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
         return core::Address{result};
     };
     const auto apply = [&](const core::Address& token, const core::Address& account,
-        const core::UInt256& amount, bool debit) -> std::expected<void, EffectError> {
+                           const core::UInt256& amount, bool debit) -> std::expected<void, EffectError> {
         if (account == zeroAddress) {
             return {};
         }
@@ -199,11 +193,10 @@ auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
             if (!nextTotal) {
                 return std::unexpected{EffectError::ArithmeticOverflow};
             }
-            const auto nextBalance = debit ? running[i].checkedSubtract(amount)
-                : running[i].checkedAdd(amount);
+            const auto nextBalance =
+                debit ? running[i].checkedSubtract(amount) : running[i].checkedAdd(amount);
             if (!nextBalance) {
-                return std::unexpected{debit ? EffectError::BalanceMismatch
-                    : EffectError::ArithmeticOverflow};
+                return std::unexpected{debit ? EffectError::BalanceMismatch : EffectError::ArithmeticOverflow};
             }
             total = *nextTotal;
             running[i] = *nextBalance;
@@ -216,9 +209,8 @@ auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
     };
     std::optional<std::uint64_t> previous;
     for (const auto& log : logs) {
-        if (log.token == zeroAddress || (previous && log.index <= *previous) ||
-            log.topics.size() != 3 || log.topics.front() != transferTopic ||
-            log.data.size() != core::UInt256::Bytes{}.size()) {
+        if (log.token == zeroAddress || (previous && log.index <= *previous) || log.topics.size() != 3 ||
+            log.topics.front() != transferTopic || log.data.size() != core::UInt256::Bytes{}.size()) {
             return std::unexpected{EffectError::InvalidLog};
         }
         previous = log.index;
@@ -251,19 +243,17 @@ auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
     return effects;
 }
 
-Review::Review(Terms terms, Observation observed, Economics economics,
-    std::uint64_t reviewedAt) noexcept
-    : m_terms{std::move(terms)}, m_observed{std::move(observed)},
-      m_economics{economics}, m_reviewedAt{reviewedAt}
+Review::Review(Terms terms, Observation observed, Economics economics, std::uint64_t reviewedAt) noexcept
+    : m_terms{std::move(terms)}, m_observed{std::move(observed)}, m_economics{economics},
+      m_reviewedAt{reviewedAt}
 {
 }
 
-auto Review::capture(const Terms& terms, const Observation& observed, std::uint64_t now)
-    -> std::expected<Review, Failure>
+auto Review::capture(
+    const Terms& terms, const Observation& observed, std::uint64_t now) -> std::expected<Review, Failure>
 {
     // Bound variable-sized inputs before making owning copies.
-    if (terms.assets.size() > maximumAssetLimits ||
-        observed.effects.size() > maximumAssetLimits ||
+    if (terms.assets.size() > maximumAssetLimits || observed.effects.size() > maximumAssetLimits ||
         terms.call.calldata.size() > evm::transaction::maximumCalldataSize ||
         observed.preimage.size() > evm::transaction::maximumCalldataSize + 512) {
         return std::unexpected{Failure{Error::InvalidTerms}};
@@ -277,12 +267,23 @@ auto Review::capture(const Terms& terms, const Observation& observed, std::uint6
     return Review{std::move(intent), std::move(evidence), *result, now};
 }
 
-auto Review::terms() const -> Terms { return m_terms; }
-auto Review::observation() const -> Observation { return m_observed; }
-auto Review::economics() const noexcept -> Economics { return m_economics; }
+auto Review::terms() const -> Terms
+{
+    return m_terms;
+}
 
-auto Review::approve(const Observation& current, std::uint64_t now, Decision decision) const
-    -> std::expected<Approved, Failure>
+auto Review::observation() const -> Observation
+{
+    return m_observed;
+}
+
+auto Review::economics() const noexcept -> Economics
+{
+    return m_economics;
+}
+
+auto Review::approve(const Observation& current, std::uint64_t now,
+    Decision decision) const -> std::expected<Approved, Failure>
 {
     if (decision != Decision::Approve) {
         return std::unexpected{Failure{Error::NotApproved}};
@@ -299,12 +300,12 @@ auto Review::approve(const Observation& current, std::uint64_t now, Decision dec
 
 namespace {
 
-auto sameObligationIdentity(const Obligation& a, const Obligation& b) noexcept -> bool
+bool sameObligationIdentity(const Obligation& a, const Obligation& b) noexcept
 {
     if (const auto* allowance = std::get_if<AllowanceTransition>(&a)) {
         const auto* other = std::get_if<AllowanceTransition>(&b);
-        return other && allowance->token == other->token &&
-            allowance->owner == other->owner && allowance->spender == other->spender;
+        return other && allowance->token == other->token && allowance->owner == other->owner &&
+               allowance->spender == other->spender;
     }
     if (const auto* nft = std::get_if<NftTransition>(&a)) {
         const auto* other = std::get_if<NftTransition>(&b);
@@ -316,67 +317,67 @@ auto sameObligationIdentity(const Obligation& a, const Obligation& b) noexcept -
     }
     if (const auto* position = std::get_if<PositionLiquidityTransition>(&a)) {
         const auto* other = std::get_if<PositionLiquidityTransition>(&b);
-        return other && position->collection == other->collection &&
-            position->tokenId == other->tokenId;
+        return other && position->collection == other->collection && position->tokenId == other->tokenId;
     }
     if (const auto* permit = std::get_if<PermitAllowanceTransition>(&a)) {
         const auto* other = std::get_if<PermitAllowanceTransition>(&b);
         return other && permit->permit2 == other->permit2 && permit->owner == other->owner &&
-            permit->token == other->token && permit->spender == other->spender;
+               permit->token == other->token && permit->spender == other->spender;
     }
     if (const auto* bitmap = std::get_if<PermitNonceBitmapTransition>(&a)) {
         const auto* other = std::get_if<PermitNonceBitmapTransition>(&b);
         return other && bitmap->permit2 == other->permit2 && bitmap->owner == other->owner &&
-            bitmap->word == other->word;
+               bitmap->word == other->word;
     }
     const auto* operation = std::get_if<OperatorTransition>(&a);
     const auto* other = std::get_if<OperatorTransition>(&b);
     return operation && other && operation->collection == other->collection &&
-        operation->owner == other->owner && operation->operatorAddress == other->operatorAddress;
+           operation->owner == other->owner && operation->operatorAddress == other->operatorAddress;
 }
 
-auto validNftState(const std::optional<NftState>& state) noexcept -> bool
+bool validNftState(const std::optional<NftState>& state) noexcept
 {
-    return !state || (state->owner != zeroAddress &&
-        (!state->approved || (*state->approved != zeroAddress && *state->approved != state->owner)));
+    return !state ||
+           (state->owner != zeroAddress &&
+               (!state->approved || (*state->approved != zeroAddress && *state->approved != state->owner)));
 }
 
-auto validLendingState(const LendingRiskState& state) noexcept -> bool
+bool validLendingState(const LendingRiskState& state) noexcept
 {
     core::UInt256::Bytes maximum{};
     maximum.fill(0xff);
-    return (state.debtBase == core::UInt256{}) ==
-        (state.healthFactorWad == core::UInt256{maximum});
+    return (state.debtBase == core::UInt256{}) == (state.healthFactorWad == core::UInt256{maximum});
 }
 
-auto fitsLiquidity(const std::optional<core::UInt256>& value) noexcept -> bool
+bool fitsLiquidity(const std::optional<core::UInt256>& value) noexcept
 {
     if (!value) {
         return true;
     }
     const auto bytes = value->bytes();
-    return std::ranges::all_of(std::span{bytes}.first<16>(),
-        [](std::uint8_t byte) { return byte == 0; });
+    return std::ranges::all_of(std::span{bytes}.first<16>(), [](std::uint8_t byte) {
+        return byte == 0;
+    });
 }
 
 constexpr std::uint64_t maximumPermit48{(std::uint64_t{1} << 48u) - 1};
 constexpr std::uint64_t maximumPermitDurationSeconds{86'400};
 constexpr std::uint64_t maximumPermitNonceAdvance{65'535};
 
-auto validPermitState(const PermitAllowanceState& state) noexcept -> bool
+bool validPermitState(const PermitAllowanceState& state) noexcept
 {
     const auto bytes = state.amount.bytes();
     return state.expirationSeconds <= maximumPermit48 && state.nonce <= maximumPermit48 &&
-        std::ranges::all_of(std::span{bytes}.first<12>(),
-            [](std::uint8_t byte) { return byte == 0; });
+           std::ranges::all_of(std::span{bytes}.first<12>(), [](std::uint8_t byte) {
+               return byte == 0;
+           });
 }
 
 auto checkPermitAllowance(const PermitAllowanceTransition& permit, const core::Address& sender,
     std::uint64_t blockSeconds) -> std::expected<void, ObligationError>
 {
-    if (permit.permit2 == zeroAddress || permit.owner != sender ||
-        permit.permit2 == sender || permit.token == zeroAddress ||
-        permit.token == permit.permit2 || permit.spender == zeroAddress ||
+    if (permit.permit2 == zeroAddress || permit.owner != sender || permit.permit2 == sender ||
+        permit.token == zeroAddress || permit.token == permit.permit2 || permit.spender == zeroAddress ||
         permit.spender == permit.permit2 || !validPermitState(permit.before) ||
         !validPermitState(permit.after)) {
         return std::unexpected{ObligationError::InvalidIntent};
@@ -386,8 +387,9 @@ auto checkPermitAllowance(const PermitAllowanceTransition& permit, const core::A
         return std::unexpected{ObligationError::NonceRegression};
     }
     const auto bytes = permit.after.amount.bytes();
-    if (std::ranges::all_of(std::span{bytes}.last<20>(),
-            [](std::uint8_t byte) { return byte == 0xffu; })) {
+    if (std::ranges::all_of(std::span{bytes}.last<20>(), [](std::uint8_t byte) {
+            return byte == 0xffu;
+        })) {
         return std::unexpected{ObligationError::ForbiddenAuthority};
     }
     if (permit.after.amount != core::UInt256{} &&
@@ -398,8 +400,8 @@ auto checkPermitAllowance(const PermitAllowanceTransition& permit, const core::A
     return {};
 }
 
-auto checkPermitBitmap(const PermitNonceBitmapTransition& bitmap, const core::Address& sender)
-    -> std::expected<void, ObligationError>
+auto checkPermitBitmap(const PermitNonceBitmapTransition& bitmap,
+    const core::Address& sender) -> std::expected<void, ObligationError>
 {
     if (bitmap.permit2 == zeroAddress || bitmap.permit2 == sender || bitmap.owner != sender ||
         bitmap.word.bytes().front() != 0) {
@@ -416,8 +418,7 @@ auto checkPermitBitmap(const PermitNonceBitmapTransition& bitmap, const core::Ad
 }
 
 auto checkObligation(const Obligation& obligation, const core::Address& sender,
-    std::uint64_t blockSeconds)
-    -> std::expected<void, ObligationError>
+    std::uint64_t blockSeconds) -> std::expected<void, ObligationError>
 {
     if (const auto* allowance = std::get_if<AllowanceTransition>(&obligation)) {
         if (allowance->token == zeroAddress || allowance->owner != sender ||
@@ -432,24 +433,22 @@ auto checkObligation(const Obligation& obligation, const core::Address& sender,
         return {};
     }
     if (const auto* nft = std::get_if<NftTransition>(&obligation)) {
-        if (nft->collection == zeroAddress || (!nft->before && !nft->after) ||
-            !validNftState(nft->before) || !validNftState(nft->after) ||
-            ((!nft->before || nft->before->owner != sender) &&
-                (!nft->after || nft->after->owner != sender))) {
+        if (nft->collection == zeroAddress || (!nft->before && !nft->after) || !validNftState(nft->before) ||
+            !validNftState(nft->after) ||
+            ((!nft->before || nft->before->owner != sender) && (!nft->after || nft->after->owner != sender))) {
             return std::unexpected{ObligationError::InvalidIntent};
         }
-        if (nft->after && nft->after->approved &&
-            (!nft->before || nft->before->owner != nft->after->owner)) {
+        if (nft->after && nft->after->approved && (!nft->before || nft->before->owner != nft->after->owner)) {
             return std::unexpected{ObligationError::ForbiddenAuthority};
         }
         return {};
     }
     if (const auto* lending = std::get_if<LendingTransition>(&obligation)) {
         constexpr std::uint64_t oneWad{1'000'000'000'000'000'000ULL};
-        if (lending->pool == zeroAddress || lending->owner != sender ||
-            lending->priceOracle == zeroAddress || lending->baseCurrencyUnit == core::UInt256{} ||
-            !atMost(number(oneWad), lending->minimumHealthFactorWad) ||
-            !validLendingState(lending->before) || !validLendingState(lending->after)) {
+        if (lending->pool == zeroAddress || lending->owner != sender || lending->priceOracle == zeroAddress ||
+            lending->baseCurrencyUnit == core::UInt256{} ||
+            !atMost(number(oneWad), lending->minimumHealthFactorWad) || !validLendingState(lending->before) ||
+            !validLendingState(lending->after)) {
             return std::unexpected{ObligationError::InvalidIntent};
         }
         if (!atMost(lending->after.debtBase, lending->maximumDebtBase) ||
@@ -483,8 +482,8 @@ auto checkObligation(const Obligation& obligation, const core::Address& sender,
     return {};
 }
 
-auto checkPositionOwner(const PositionLiquidityTransition& position,
-    std::span<const Obligation> intent, const core::Address& sender) -> bool
+bool checkPositionOwner(const PositionLiquidityTransition& position, std::span<const Obligation> intent,
+    const core::Address& sender)
 {
     for (const auto& entry : intent) {
         const auto* nft = std::get_if<NftTransition>(&entry);
@@ -492,9 +491,9 @@ auto checkPositionOwner(const PositionLiquidityTransition& position,
             continue;
         }
         return nft->before.has_value() == position.before.has_value() &&
-            nft->after.has_value() == position.after.has_value() &&
-            (!nft->before || nft->before->owner == sender) &&
-            (!nft->after || (nft->after->owner == sender && !nft->after->approved));
+               nft->after.has_value() == position.after.has_value() &&
+               (!nft->before || nft->before->owner == sender) &&
+               (!nft->after || (nft->after->owner == sender && !nft->after->approved));
     }
     return false;
 }
@@ -537,8 +536,8 @@ ObligationReview::ObligationReview(const Review& economic, std::vector<Obligatio
 }
 
 auto ObligationReview::capture(const Terms& terms, const Observation& observed,
-    std::span<const Obligation> intent, const ObligationEvidence& evidence, std::uint64_t now)
-    -> std::expected<ObligationReview, ObligationFailure>
+    std::span<const Obligation> intent, const ObligationEvidence& evidence,
+    std::uint64_t now) -> std::expected<ObligationReview, ObligationFailure>
 {
     const auto checked = checkObligations(observed, intent, evidence);
     if (!checked) {
@@ -551,13 +550,25 @@ auto ObligationReview::capture(const Terms& terms, const Observation& observed,
     return ObligationReview{*economic, {intent.begin(), intent.end()}};
 }
 
-auto ObligationReview::terms() const -> Terms { return m_economic.terms(); }
+auto ObligationReview::terms() const -> Terms
+{
+    return m_economic.terms();
+}
 
-auto ObligationReview::observation() const -> Observation { return m_economic.observation(); }
+auto ObligationReview::observation() const -> Observation
+{
+    return m_economic.observation();
+}
 
-auto ObligationReview::economics() const noexcept -> Economics { return m_economic.economics(); }
+auto ObligationReview::economics() const noexcept -> Economics
+{
+    return m_economic.economics();
+}
 
-auto ObligationReview::obligations() const -> std::vector<Obligation> { return m_obligations; }
+auto ObligationReview::obligations() const -> std::vector<Obligation>
+{
+    return m_obligations;
+}
 
 auto ObligationReview::approve(const Observation& current, const ObligationEvidence& evidence,
     std::uint64_t now, Decision decision) const -> std::expected<Approved, ObligationFailure>

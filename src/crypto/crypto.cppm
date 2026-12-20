@@ -38,8 +38,7 @@ public:
      * @note Structural validity alone does not prove signature authenticity.
      */
     [[nodiscard]] static auto fromCompact(
-        std::span<const std::uint8_t> bytes,
-        std::uint8_t parity) noexcept -> std::expected<Signature, Error>;
+        std::span<const std::uint8_t> bytes, std::uint8_t parity) noexcept -> std::expected<Signature, Error>;
 
     /** @brief Return an owning compact representation. */
     [[nodiscard]] constexpr Bytes bytes() const noexcept
@@ -57,8 +56,7 @@ public:
     [[nodiscard]] bool operator==(const Signature&) const noexcept = default;
 
 private:
-    explicit constexpr Signature(Bytes bytes, std::uint8_t parity) noexcept
-        : m_bytes{bytes}, m_parity{parity}
+    explicit constexpr Signature(Bytes bytes, std::uint8_t parity) noexcept : m_bytes{bytes}, m_parity{parity}
     {
     }
 
@@ -76,8 +74,8 @@ public:
      * @brief Check uncompressed wire length and prefix only.
      * @note Providers must perform actual curve validation before cryptographic use.
      */
-    [[nodiscard]] static auto fromUncompressed(std::span<const std::uint8_t> bytes) noexcept
-        -> std::expected<PublicKey, Error>;
+    [[nodiscard]] static auto fromUncompressed(
+        std::span<const std::uint8_t> bytes) noexcept -> std::expected<PublicKey, Error>;
 
     /** @brief Return an owning SEC1 byte representation. */
     [[nodiscard]] constexpr Bytes bytes() const noexcept
@@ -106,8 +104,8 @@ public:
     virtual ~KeccakProvider() = default;
 
     /** @brief Hash borrowed bytes using Ethereum Keccak-256. */
-    [[nodiscard]] virtual auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, Error> = 0;
+    [[nodiscard]] virtual auto digest(
+        std::span<const std::byte> bytes) const -> std::expected<core::Hash256, Error> = 0;
 };
 
 /**
@@ -120,8 +118,8 @@ public:
     virtual ~RecoveryProvider() = default;
 
     /** @brief Recover a valid uncompressed curve point or report failure. */
-    [[nodiscard]] virtual auto recover(const core::Hash256& digest, const Signature& signature)
-        const -> std::expected<PublicKey, Error> = 0;
+    [[nodiscard]] virtual auto recover(
+        const core::Hash256& digest, const Signature& signature) const -> std::expected<PublicKey, Error> = 0;
 };
 
 /** @brief EVM function selector in wire order. */
@@ -136,27 +134,20 @@ inline constexpr std::size_t maximumSignatureTextSize{4096};
  * The provider is explicitly trusted by the caller.
  */
 [[nodiscard]] auto deriveFunctionSelector(
-    const KeccakProvider& provider,
-    std::string_view canonicalSignature) -> std::expected<Selector, Error>;
+    const KeccakProvider& provider, std::string_view canonicalSignature) -> std::expected<Selector, Error>;
 
 /**
  * @brief Recover and compare the expected key, including recovery parity.
  * @note Provider failures propagate; no independent proof of provider correctness.
  */
-[[nodiscard]] auto verifyRecoveredKey(
-    const RecoveryProvider& provider,
-    const core::Hash256& digest,
-    const Signature& signature,
-    const PublicKey& expectedKey) -> std::expected<bool, Error>;
+[[nodiscard]] auto verifyRecoveredKey(const RecoveryProvider& provider, const core::Hash256& digest,
+    const Signature& signature, const PublicKey& expectedKey) -> std::expected<bool, Error>;
 
 /**
  * @brief Recover a key and derive its EVM address from Keccak of x || y.
  * @note Requires both trusted providers; excludes the SEC1 prefix from the hash.
  */
-[[nodiscard]] auto recoverAddress(
-    const RecoveryProvider& recovery,
-    const KeccakProvider& keccak,
-    const core::Hash256& digest,
-    const Signature& signature) -> std::expected<core::Address, Error>;
+[[nodiscard]] auto recoverAddress(const RecoveryProvider& recovery, const KeccakProvider& keccak,
+    const core::Hash256& digest, const Signature& signature) -> std::expected<core::Address, Error>;
 
 }

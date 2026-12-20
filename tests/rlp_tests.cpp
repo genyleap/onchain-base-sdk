@@ -28,8 +28,7 @@ bool rejected(const rlp::Bytes& bytes, rlp::Error error)
 int testBytes()
 {
     if (!roundTrip({}, {0x80}) || !roundTrip({0x00}, {0x00}) || !roundTrip({0x7f}, {0x7f}) ||
-        !roundTrip({0x80}, {0x81, 0x80}) ||
-        !roundTrip({0x64, 0x6f, 0x67}, {0x83, 0x64, 0x6f, 0x67})) {
+        !roundTrip({0x80}, {0x81, 0x80}) || !roundTrip({0x64, 0x6f, 0x67}, {0x83, 0x64, 0x6f, 0x67})) {
         return 1;
     }
     const rlp::Bytes shortPayload(55, 0x61);
@@ -45,8 +44,7 @@ int testBytes()
         !rejected({0x81, 0x7f}, rlp::Error::NonCanonical) ||
         !rejected({0xb8, 0x01, 0x80}, rlp::Error::NonCanonical) ||
         !rejected({0xb9, 0x00, 0x38}, rlp::Error::NonCanonical) ||
-        !rejected({0x80, 0x80}, rlp::Error::TrailingData) ||
-        !rejected({0xc0}, rlp::Error::UnexpectedList) ||
+        !rejected({0x80, 0x80}, rlp::Error::TrailingData) || !rejected({0xc0}, rlp::Error::UnexpectedList) ||
         !rejected({0xbb, 0xff, 0xff, 0xff, 0xff}, rlp::Error::SizeLimit)) {
         return 3;
     }
@@ -57,10 +55,7 @@ int testBytes()
     }
     const auto decoded = rlp::decodeBytes(*encoded);
     const auto oversized = rlp::encodeBytes(rlp::Bytes(rlp::maximumPayloadSize + 1, 0));
-    return decoded && *decoded == maximum && !oversized &&
-                   oversized.error() == rlp::Error::SizeLimit
-               ? 0
-               : 5;
+    return decoded && *decoded == maximum && !oversized && oversized.error() == rlp::Error::SizeLimit ? 0 : 5;
 }
 
 template <typename T>
@@ -82,11 +77,9 @@ bool listRoundTrip(const rlp::EncodedItems& items, const rlp::Bytes& wire)
 int testLists()
 {
     if (!listRoundTrip({}, {0xc0}) ||
-        !listRoundTrip(
-            {{0x83, 0x63, 0x61, 0x74}, {0x83, 0x64, 0x6f, 0x67}},
+        !listRoundTrip({{0x83, 0x63, 0x61, 0x74}, {0x83, 0x64, 0x6f, 0x67}},
             {0xc8, 0x83, 0x63, 0x61, 0x74, 0x83, 0x64, 0x6f, 0x67}) ||
-        !listRoundTrip(
-            {{0xc0}, {0xc1, 0xc0}, {0xc3, 0xc0, 0xc1, 0xc0}},
+        !listRoundTrip({{0xc0}, {0xc1, 0xc0}, {0xc3, 0xc0, 0xc1, 0xc0}},
             {0xc7, 0xc0, 0xc1, 0xc0, 0xc3, 0xc0, 0xc1, 0xc0})) {
         return 10;
     }
@@ -157,8 +150,7 @@ int testUnsigned()
     const auto decodedZero = rlp::decodeUnsigned(rlp::Bytes{0x80});
     const auto decodedPositive = rlp::decodeUnsigned(rlp::Bytes{0x81, 0x80});
     if (!zero || *zero != rlp::Bytes{0x80} || !positive || *positive != rlp::Bytes{0x81, 0x80} ||
-        !decodedZero || !decodedZero->empty() || !decodedPositive ||
-        *decodedPositive != rlp::Bytes{0x80}) {
+        !decodedZero || !decodedZero->empty() || !decodedPositive || *decodedPositive != rlp::Bytes{0x80}) {
         return 20;
     }
 

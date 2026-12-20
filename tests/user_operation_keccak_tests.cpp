@@ -26,8 +26,8 @@ auto address(std::uint8_t marker) -> core::Address
     return core::Address{bytes};
 }
 
-auto matches(const operation::UnsignedV07& input, const core::Address& entryPoint,
-    const core::UInt256& chain, std::string_view expected) -> bool
+bool matches(const operation::UnsignedV07& input, const core::Address& entryPoint, const core::UInt256& chain,
+    std::string_view expected)
 {
     const onchain::crypto::EthashKeccak provider;
     const auto hash = operation::hashV07(input, entryPoint, chain, provider);
@@ -35,20 +35,19 @@ auto matches(const operation::UnsignedV07& input, const core::Address& entryPoin
     return hash && oracle && *hash == *oracle;
 }
 
-auto matchesTyped(const operation::PackedOperation& input, const core::Address& entry,
-    const core::UInt256& chain, const std::optional<core::Address>& delegate,
-    std::string_view expected, bool v09) -> bool
+bool matchesTyped(const operation::PackedOperation& input, const core::Address& entry,
+    const core::UInt256& chain, const std::optional<core::Address>& delegate, std::string_view expected,
+    bool v09)
 {
     const onchain::crypto::EthashKeccak provider;
-    const auto result = v09
-        ? operation::hashV09(input, entry, chain, delegate, provider)
-        : operation::hashV08(input, entry, chain, delegate, provider);
+    const auto result = v09 ? operation::hashV09(input, entry, chain, delegate, provider)
+                            : operation::hashV08(input, entry, chain, delegate, provider);
     const auto oracle = core::Hash256::fromHex(expected);
     return result && oracle && *result == *oracle;
 }
 
-auto typedVectors(operation::PackedOperation input,
-    const std::vector<std::uint8_t>& factory, const std::vector<std::uint8_t>& paymaster) -> int
+int typedVectors(operation::PackedOperation input, const std::vector<std::uint8_t>& factory,
+    const std::vector<std::uint8_t>& paymaster)
 {
     const auto entry = address(0x22);
     const auto chain = quantity("8453");
@@ -123,20 +122,18 @@ auto typedVectors(operation::PackedOperation input,
 
 }
 
-auto main() -> int
+int main()
 {
     constexpr std::array<std::uint8_t, 2> call{0xab, 0xcd};
     constexpr std::array<std::uint8_t, 1> data{0x99};
-    operation::UnsignedV07 input{address(0x11), quantity("7"), {}, call,
-        quantity("100000"), quantity("200000"), quantity("50000"),
-        quantity("100"), quantity("200"), {}};
+    operation::UnsignedV07 input{address(0x11), quantity("7"), {}, call, quantity("100000"),
+        quantity("200000"), quantity("50000"), quantity("100"), quantity("200"), {}};
     if (!matches(input, address(0x22), quantity("8453"),
             "0x83bb8884be7dae83385cc195c3c7476da16a6164eb11ca08410b3aabc9e130cc")) {
         return 1;
     }
     const auto init = operation::packFactory(address(0x33), data);
-    const auto paymaster = operation::packPaymaster(address(0x44), quantity("300"),
-        quantity("400"), data);
+    const auto paymaster = operation::packPaymaster(address(0x44), quantity("300"), quantity("400"), data);
     if (!init || !paymaster) {
         return 2;
     }

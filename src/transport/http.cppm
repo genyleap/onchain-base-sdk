@@ -21,7 +21,10 @@ inline constexpr std::size_t maximumTargetSize{2048};
 inline constexpr std::size_t maximumHeaderCount{128};
 inline constexpr std::size_t maximumHeaderBytes{32 * 1024};
 
-enum class Method { Get, Post };
+enum class Method {
+    Get,
+    Post
+};
 
 /** @brief Borrowed parsed field, valid only during the receiving call. */
 struct FieldView final {
@@ -45,13 +48,11 @@ struct Field final {
 class Request final {
 public:
     [[nodiscard]] static auto create(Method method, std::string_view target,
-                                     std::span<const FieldView> fields, std::string_view body,
-                                     Options options, Clock::time_point now)
-        -> std::expected<Request, Error>;
+        std::span<const FieldView> fields, std::string_view body, Options options,
+        Clock::time_point now) -> std::expected<Request, Error>;
 
     /** @brief Recheck cancellation, deadline and reply limit before dispatch. */
-    [[nodiscard]] auto check(Clock::time_point now) const noexcept
-        -> std::expected<void, Error>;
+    [[nodiscard]] auto check(Clock::time_point now) const noexcept -> std::expected<void, Error>;
 
     [[nodiscard]] Method method() const noexcept;
     [[nodiscard]] Options options() const noexcept;
@@ -64,8 +65,8 @@ public:
     std::string_view body() const&& = delete;
 
 private:
-    Request(Method method, std::string target, std::vector<Field> fields,
-            std::string body, Options options) noexcept;
+    Request(Method method, std::string target, std::vector<Field> fields, std::string body,
+        Options options) noexcept;
 
     Method m_method;
     std::string m_target;
@@ -89,9 +90,8 @@ public:
 
 private:
     Response(std::uint16_t status, std::vector<Field> fields, std::string body) noexcept;
-    friend auto acceptReply(const Request&, std::uint16_t, std::span<const FieldView>,
-                            std::string_view, Clock::time_point)
-        -> std::expected<Response, Failure>;
+    friend auto acceptReply(const Request&, std::uint16_t, std::span<const FieldView>, std::string_view,
+        Clock::time_point) -> std::expected<Response, Failure>;
 
     std::uint16_t m_status;
     std::vector<Field> m_fields;
@@ -108,8 +108,7 @@ using Result = std::expected<Response, Failure>;
  * ReplyReceived evidence. Allocation may throw; adapter must catch after acceptance.
  */
 [[nodiscard]] auto acceptReply(const Request& request, std::uint16_t status,
-                               std::span<const FieldView> fields, std::string_view body,
-                               Clock::time_point now) -> Result;
+    std::span<const FieldView> fields, std::string_view body, Clock::time_point now) -> Result;
 
 using Completion = std::move_only_function<void(Result) noexcept>;
 
@@ -128,8 +127,8 @@ public:
      * and controls before acceptance; no exception after acceptance. Caller
      * keeps adapter and callback-captured state alive until completion.
      */
-    [[nodiscard]] virtual auto submit(Request request, Completion completion)
-        -> std::expected<void, Error> = 0;
+    [[nodiscard]] virtual auto submit(
+        Request request, Completion completion) -> std::expected<void, Error> = 0;
 };
 
 }

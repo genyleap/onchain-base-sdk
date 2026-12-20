@@ -35,7 +35,7 @@ auto decodeHex(std::string_view hex, std::size_t maximumBytes) -> std::expected<
     return bytes;
 }
 
-auto encodeHex(std::string_view bytes) -> std::string
+std::string encodeHex(std::string_view bytes)
 {
     std::string result;
     result.reserve(bytes.size() * 2);
@@ -63,9 +63,8 @@ int main(int argc, char** argv)
             return 1;
         }
         const auto result = mode == "--raw" ? names::ensip15::normalizeRawEns(*input)
-                            : mode.empty()
-                                ? normalizer.normalize(*input)
-                                : names::ensip15::normalizeCanonical(*input, mode == "--nfc");
+                            : mode.empty()  ? normalizer.normalize(*input)
+                                            : names::ensip15::normalizeCanonical(*input, mode == "--nfc");
         if (result) {
             std::println("ok:{}", encodeHex(*result));
         } else if (result.error() == Error::InvalidInput) {

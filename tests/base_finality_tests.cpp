@@ -49,8 +49,7 @@ int classification()
         const auto& candidate = candidates[i];
         if (finality::classify(view, candidate) != Status::Unknown ||
             finality::classify(view, candidate, candidate) != expected[i] ||
-            finality::classify(view, candidate, block(candidate.number, 99)) !=
-                Status::Noncanonical) {
+            finality::classify(view, candidate, block(candidate.number, 99)) != Status::Noncanonical) {
             return 2;
         }
     }
@@ -87,20 +86,20 @@ int invalid()
     bad = view;
     bad.safe.chainId = UInt256{};
     const auto mismatch = finality::classify(bad, candidate);
-    const auto unsupported = finality::classify(
-        { {UInt256{}, 30, view.unsafe.hash}, view.safe, view.finalized }, candidate);
+    const auto unsupported =
+        finality::classify({{UInt256{}, 30, view.unsafe.hash}, view.safe, view.finalized}, candidate);
     const auto wrongHeight = finality::classify(view, candidate, block(16, 16));
     const auto contradictory = finality::classify(view, view.safe, block(20, 99));
     const auto ahead = finality::classify(view, block(31, 31), block(31, 31));
     const auto zeroHash = finality::classify(view, block(15, 0));
     const auto reusedHash = finality::classify(view, block(15, 20));
-    if (mismatch || mismatch.error() != Error::ChainMismatch ||
-        unsupported || unsupported.error() != Error::UnsupportedChain ||
-        wrongHeight || wrongHeight.error() != Error::InconsistentCanonical ||
-        contradictory || contradictory.error() != Error::InconsistentCanonical ||
-        ahead || ahead.error() != Error::InconsistentCanonical ||
-        zeroHash || zeroHash.error() != Error::InvalidIdentity ||
-        reusedHash || reusedHash.error() != Error::InvalidIdentity) {
+    if (mismatch || mismatch.error() != Error::ChainMismatch || unsupported ||
+        unsupported.error() != Error::UnsupportedChain || wrongHeight ||
+        wrongHeight.error() != Error::InconsistentCanonical || contradictory ||
+        contradictory.error() != Error::InconsistentCanonical || ahead ||
+        ahead.error() != Error::InconsistentCanonical || zeroHash ||
+        zeroHash.error() != Error::InvalidIdentity || reusedHash ||
+        reusedHash.error() != Error::InvalidIdentity) {
         return 8;
     }
     return 0;

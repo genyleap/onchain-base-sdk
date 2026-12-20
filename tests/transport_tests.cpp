@@ -56,30 +56,23 @@ int testRequest()
         return 2;
     }
     if (!hasError(request->check(deadline), Error::DeadlineExceeded) ||
-        !hasError(
-            transport::Request::create("", {.deadline = deadline}, now), Error::EmptyPayload) ||
-        !hasError(
-            transport::Request::create("request", {.deadline = now}, now),
-            Error::DeadlineExceeded)) {
+        !hasError(transport::Request::create("", {.deadline = deadline}, now), Error::EmptyPayload) ||
+        !hasError(transport::Request::create("request", {.deadline = now}, now), Error::DeadlineExceeded)) {
         return 3;
     }
-    if (!hasError(
-            transport::Request::create("x", {.deadline = deadline, .replyLimit = 0}, now),
+    if (!hasError(transport::Request::create("x", {.deadline = deadline, .replyLimit = 0}, now),
             Error::InvalidLimit) ||
-        !hasError(
-            transport::Request::create(
-                "x", {.deadline = deadline, .replyLimit = transport::maximumPayloadSize + 1}, now),
+        !hasError(transport::Request::create(
+                      "x", {.deadline = deadline, .replyLimit = transport::maximumPayloadSize + 1}, now),
             Error::InvalidLimit)) {
         return 4;
     }
     std::stop_source stop{};
-    const auto cancellable = transport::Request::create(
-        "x", {.deadline = deadline, .cancellation = stop.get_token()}, now);
-    if (!cancellable || !stop.request_stop() ||
-        !hasError(cancellable->check(deadline), Error::Cancelled) ||
+    const auto cancellable =
+        transport::Request::create("x", {.deadline = deadline, .cancellation = stop.get_token()}, now);
+    if (!cancellable || !stop.request_stop() || !hasError(cancellable->check(deadline), Error::Cancelled) ||
         !hasError(
-            transport::Request::create(
-                "x", {.deadline = deadline, .cancellation = stop.get_token()}, now),
+            transport::Request::create("x", {.deadline = deadline, .cancellation = stop.get_token()}, now),
             Error::Cancelled)) {
         return 5;
     }
@@ -88,10 +81,8 @@ int testRequest()
         return 6;
     }
     largest.push_back('x');
-    return hasError(
-               transport::Request::create(largest, {.deadline = deadline}, now), Error::SizeLimit)
-               ? 0
-               : 7;
+    return hasError(transport::Request::create(largest, {.deadline = deadline}, now), Error::SizeLimit) ? 0
+                                                                                                        : 7;
 }
 
 int testReply()
@@ -106,24 +97,15 @@ int testReply()
     const auto reply = transport::acceptReply(*request, input, now);
     input.clear();
     if (!reply || *reply != std::string("a\0b", 3) ||
+        !hasFailure(transport::acceptReply(*request, "", now), Error::InvalidReply, Delivery::ReplyReceived) ||
         !hasFailure(
-            transport::acceptReply(*request, "", now),
-            Error::InvalidReply,
-            Delivery::ReplyReceived) ||
-        !hasFailure(
-            transport::acceptReply(*request, "abcd", now),
-            Error::SizeLimit,
-            Delivery::ReplyReceived) ||
-        !hasFailure(
-            transport::acceptReply(*request, "abc", deadline),
-            Error::DeadlineExceeded,
+            transport::acceptReply(*request, "abcd", now), Error::SizeLimit, Delivery::ReplyReceived) ||
+        !hasFailure(transport::acceptReply(*request, "abc", deadline), Error::DeadlineExceeded,
             Delivery::ReplyReceived)) {
         return 11;
     }
-    if (!stop.request_stop() || !hasFailure(
-                                    transport::acceptReply(*request, "abc", deadline),
-                                    Error::Cancelled,
-                                    Delivery::ReplyReceived)) {
+    if (!stop.request_stop() || !hasFailure(transport::acceptReply(*request, "abc", deadline),
+                                    Error::Cancelled, Delivery::ReplyReceived)) {
         return 12;
     }
     return transport::Failure{}.delivery == Delivery::Unknown ? 0 : 13;
@@ -132,8 +114,8 @@ int testReply()
 /** @brief Deterministic deferred fixture, not a network adapter. */
 class Deferred final : public transport::Transport {
 public:
-    [[nodiscard]] auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, Error> override
+    [[nodiscard]] auto submit(
+        transport::Request request, transport::Completion completion) -> std::expected<void, Error> override
     {
         if (!completion) {
             return std::unexpected{Error::InvalidCompletion};
@@ -173,8 +155,7 @@ int testCompletion()
     std::optional<transport::Result> result{};
     auto request = transport::Request::create("request", {.deadline = deadline}, now);
     if (!request ||
-        !deferred.submit(
-            std::move(*request),
+        !deferred.submit(std::move(*request),
             [owner = std::make_unique<int>(42), &calls, &result](transport::Result reply) noexcept {
                 if (*owner == 42) {
                     ++calls;
@@ -186,37 +167,32 @@ int testCompletion()
     }
     auto second = transport::Request::create("second", {.deadline = deadline}, now);
     if (!second || !hasError(deferred.submit(*second, {}), Error::InvalidCompletion) ||
-        !hasError(
-            deferred.submit(
-                *second,
-                [&calls](transport::Result) noexcept {
-                    ++calls;
-                }),
+        !hasError(deferred.submit(*second,
+                      [&calls](transport::Result) noexcept {
+                          ++calls;
+                      }),
             Error::Unavailable) ||
         calls != 0) {
         return 21;
     }
-    if (!deferred.finish("response", now) || deferred.finish("again", now) || calls != 1 ||
-        !result || !*result || **result != "response") {
+    if (!deferred.finish("response", now) || deferred.finish("again", now) || calls != 1 || !result ||
+        !*result || **result != "response") {
         return 22;
     }
 
     std::stop_source stop{};
-    auto cancelled = transport::Request::create(
-        "request", {.deadline = deadline, .cancellation = stop.get_token()}, now);
+    auto cancelled =
+        transport::Request::create("request", {.deadline = deadline, .cancellation = stop.get_token()}, now);
     if (!cancelled || !stop.request_stop() ||
-        !hasError(
-            deferred.submit(
-                *cancelled,
-                [&calls](transport::Result) noexcept {
-                    ++calls;
-                }),
+        !hasError(deferred.submit(*cancelled,
+                      [&calls](transport::Result) noexcept {
+                          ++calls;
+                      }),
             Error::Cancelled) ||
         calls != 1) {
         return 23;
     }
-    return deferred.submit(
-               std::move(*second),
+    return deferred.submit(std::move(*second),
                [&calls, &result](transport::Result reply) noexcept {
                    ++calls;
                    result.emplace(std::move(reply));

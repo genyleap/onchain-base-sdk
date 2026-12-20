@@ -80,20 +80,18 @@ auto symbolFile(Function symbol) -> fs::path
     return fs::canonical(info.dli_fname);
 }
 
-auto digest(const fs::path& path) -> std::string
+std::string digest(const fs::path& path)
 {
     require(fs::is_regular_file(path));
     const auto size = fs::file_size(path);
     require(size <= maximumFileBytes);
     std::ifstream input{path, std::ios::binary};
     require(input.is_open());
-    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> context{
-        EVP_MD_CTX_new(), EVP_MD_CTX_free};
+    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> context{EVP_MD_CTX_new(), EVP_MD_CTX_free};
     require(context && EVP_DigestInit_ex(context.get(), EVP_sha256(), nullptr) == 1);
     std::array<char, 16384> buffer{};
     std::uintmax_t total{};
-    while (input.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) ||
-           input.gcount() != 0) {
+    while (input.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) || input.gcount() != 0) {
         const auto count = static_cast<std::size_t>(input.gcount());
         require(count <= maximumFileBytes - total);
         require(EVP_DigestUpdate(context.get(), buffer.data(), count) == 1);
@@ -145,9 +143,7 @@ int main(int argc, char** argv)
         constexpr std::string_view text{"abc"};
         const crypto::EthashKeccak keccak{};
         const auto hash = keccak.digest(std::as_bytes(std::span{text}));
-        require(
-            hash &&
-            hash->toHex() == "0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45");
+        require(hash && hash->toHex() == "0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45");
         Images images;
         require(::dl_iterate_phdr(collectImage, &images) == 0);
         for (auto& path : images.paths) {
@@ -156,14 +152,10 @@ int main(int argc, char** argv)
         std::ranges::sort(images.paths);
         const auto duplicates = std::ranges::unique(images.paths);
         images.paths.erase(duplicates.begin(), duplicates.end());
-        require(
-            std::ranges::find(images.paths, ssl) != images.paths.end() &&
-            std::ranges::find(images.paths, libcrypto) != images.paths.end());
-        std::println(
-            "OpenSSL headers: {}; runtime: {}; Boost headers: {}",
-            OPENSSL_VERSION_TEXT,
-            OpenSSL_version(OPENSSL_VERSION),
-            BOOST_LIB_VERSION);
+        require(std::ranges::find(images.paths, ssl) != images.paths.end() &&
+                std::ranges::find(images.paths, libcrypto) != images.paths.end());
+        std::println("OpenSSL headers: {}; runtime: {}; Boost headers: {}", OPENSSL_VERSION_TEXT,
+            OpenSSL_version(OPENSSL_VERSION), BOOST_LIB_VERSION);
         report("EXECUTABLE", fs::canonical("/proc/self/exe"));
         report("LINK_INPUT", fs::canonical(argv[4]));
         for (const auto& path : images.paths) {

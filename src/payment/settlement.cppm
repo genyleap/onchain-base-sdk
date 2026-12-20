@@ -67,8 +67,8 @@ struct ReceiptObservation final {
     bool succeeded;
     std::vector<Event> events;
 
-    [[nodiscard]] auto view() const & noexcept -> Receipt;
-    auto view() const && -> Receipt = delete;
+    [[nodiscard]] auto view() const& noexcept -> Receipt;
+    auto view() const&& -> Receipt = delete;
 };
 
 enum class DecodeError {
@@ -94,11 +94,9 @@ using DecodeFailure = std::variant<DecodeError, encoding::json::Error>;
  * Inputs are borrowed only during the call; output owns events. Allocation
  * failure may propagate. Caller authenticates chain, token and completeness.
  */
-[[nodiscard]] auto decodeReceipt(
-    std::string_view receiptJson, std::string_view blockJson,
+[[nodiscard]] auto decodeReceipt(std::string_view receiptJson, std::string_view blockJson,
     const core::UInt256& chainId, const core::Hash256& expectedTransaction,
-    const core::Address& token)
-    -> std::expected<std::optional<ReceiptObservation>, DecodeFailure>;
+    const core::Address& token) -> std::expected<std::optional<ReceiptObservation>, DecodeFailure>;
 
 enum class EvidenceStatus {
     Unobserved,
@@ -146,8 +144,7 @@ using Failure = std::variant<Error, base::finality::Error>;
  * Borrows inputs synchronously; returns value-only data. May allocate when
  * copying the immutable review.
  */
-[[nodiscard]] auto reconcile(
-    const verification::VerifiedAuthorization& verified,
+[[nodiscard]] auto reconcile(const verification::VerifiedAuthorization& verified,
     const json::SettlementReport& report, const std::optional<Receipt>& receipt,
     const base::finality::Heads& heads,
     const std::optional<evm::events::BlockPosition>& canonicalAtHeight = std::nullopt)

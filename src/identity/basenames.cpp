@@ -50,10 +50,8 @@ auto validateName(std::string_view name, AsciiProfile profile) -> std::expected<
             }
         }
         if (!std::ranges::all_of(remaining, [profile](char character) {
-                return (character >= 'a' && character <= 'z') ||
-                       (character >= '0' && character <= '9') ||
-                       (profile == AsciiProfile::Extended &&
-                        (character == '-' || character == '$'));
+                return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') ||
+                       (profile == AsciiProfile::Extended && (character == '-' || character == '$'));
             })) {
             return std::unexpected{crypto::Error::InvalidInput};
         }
@@ -64,8 +62,7 @@ auto validateName(std::string_view name, AsciiProfile profile) -> std::expected<
     }
 }
 
-auto normalizeName(std::string_view name, AsciiProfile profile)
-    -> std::expected<std::string, crypto::Error>
+auto normalizeName(std::string_view name, AsciiProfile profile) -> std::expected<std::string, crypto::Error>
 {
     if (name.size() > maximumNameSize) {
         return std::unexpected{crypto::Error::SizeLimit};
@@ -122,8 +119,7 @@ bool validNameUtf8(std::string_view text) noexcept
             }
             point = (point << 6u) | (continuation & 0x3fu);
         }
-        if (point < minimum || point > 0x10ffffu || (point >= 0xd800u && point <= 0xdfffu) ||
-            point <= 0x9fu) {
+        if (point < minimum || point > 0x10ffffu || (point >= 0xd800u && point <= 0xdfffu) || point <= 0x9fu) {
             return false;
         }
     }
@@ -154,8 +150,8 @@ auto validateNormalizedLabels(std::string_view name) -> std::expected<void, cryp
     }
 }
 
-auto hashCanonicalName(std::string_view name, const crypto::KeccakProvider& provider)
-    -> std::expected<core::Hash256, crypto::Error>
+auto hashCanonicalName(std::string_view name,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
 {
     core::Hash256 node{core::Hash256::Bytes{}};
     while (!name.empty()) {
@@ -184,8 +180,8 @@ auto hashCanonicalName(std::string_view name, const crypto::KeccakProvider& prov
     return node;
 }
 
-auto hashName(std::string_view name, const crypto::KeccakProvider& provider, AsciiProfile profile)
-    -> std::expected<core::Hash256, crypto::Error>
+auto hashName(std::string_view name, const crypto::KeccakProvider& provider,
+    AsciiProfile profile) -> std::expected<core::Hash256, crypto::Error>
 {
     if (const auto valid = validateName(name, profile); !valid) {
         return std::unexpected{valid.error()};
@@ -205,20 +201,20 @@ auto normalizeExtendedAsciiName(std::string_view name) -> std::expected<std::str
     return normalizeName(name, AsciiProfile::Extended);
 }
 
-auto nameHash(std::string_view name, const crypto::KeccakProvider& provider)
-    -> std::expected<core::Hash256, crypto::Error>
+auto nameHash(std::string_view name,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
 {
     return hashName(name, provider, AsciiProfile::Alphanumeric);
 }
 
-auto nameHashExtendedAscii(std::string_view name, const crypto::KeccakProvider& provider)
-    -> std::expected<core::Hash256, crypto::Error>
+auto nameHashExtendedAscii(std::string_view name,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
 {
     return hashName(name, provider, AsciiProfile::Extended);
 }
 
-auto normalizeUtf8Name(std::string_view name, const NameNormalizer& normalizer)
-    -> std::expected<std::string, crypto::Error>
+auto normalizeUtf8Name(
+    std::string_view name, const NameNormalizer& normalizer) -> std::expected<std::string, crypto::Error>
 {
     if (name.size() > maximumNameSize) {
         return std::unexpected{crypto::Error::SizeLimit};
@@ -239,9 +235,7 @@ auto normalizeUtf8Name(std::string_view name, const NameNormalizer& normalizer)
     return normalized;
 }
 
-auto nameHashNormalizedUtf8(
-    std::string_view name,
-    const NameNormalizer& normalizer,
+auto nameHashNormalizedUtf8(std::string_view name, const NameNormalizer& normalizer,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
 {
     const auto normalized = normalizeUtf8Name(name, normalizer);
@@ -265,9 +259,7 @@ auto coinType(const core::UInt256& chainId) -> std::expected<core::UInt256, cryp
     return std::unexpected{crypto::Error::InvalidInput};
 }
 
-auto reverseNode(
-    const core::Address& account,
-    const core::UInt256& chainId,
+auto reverseNode(const core::Address& account, const core::UInt256& chainId,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
 {
     const auto coin = coinType(chainId);

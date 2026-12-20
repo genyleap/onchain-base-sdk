@@ -50,11 +50,7 @@ void require(bool condition)
 }
 
 template <typename Input, typename Operation>
-void measure(
-    std::string_view name,
-    const Input& input,
-    std::size_t iterations,
-    std::size_t expected,
+void measure(std::string_view name, const Input& input, std::size_t iterations, std::size_t expected,
     Operation operation)
 {
     std::array<double, sampleCount> samples{};
@@ -74,16 +70,8 @@ void measure(
         }
     }
     std::ranges::sort(samples);
-    std::println(
-        "{},{},{},{},{:.1f},{:.1f},{:.1f},{}",
-        name,
-        input.size(),
-        iterations,
-        sampleCount,
-        samples.front(),
-        samples[sampleCount / 2],
-        samples.back(),
-        checksum);
+    std::println("{},{},{},{},{:.1f},{:.1f},{:.1f},{}", name, input.size(), iterations, sampleCount,
+        samples.front(), samples[sampleCount / 2], samples.back(), checksum);
 }
 
 struct RecoveryInput final {
@@ -106,29 +94,25 @@ void measureCrypto()
         longText += " 123456789";
     }
     require(longText.size() == 139);
-    const auto hashWorkload =
-        [&](std::string_view name, std::string_view input, std::string_view expectedHex) {
-            const auto expected = core::Hash256::fromHex(expectedHex);
-            require(expected.has_value());
-            measure(name, input, 10000, 32, [&](std::string_view value) {
-                const auto result = keccak.digest(std::as_bytes(std::span{value}));
-                require(result && *result == *expected);
-                return result->bytes().size();
-            });
-        };
-    hashWorkload(
-        "keccak_3", abc, "0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45");
-    hashWorkload(
-        "keccak_139",
-        longText,
-        "0x1dcaebdfd9d624671c1816da0d8aeba875712c0c89e02502e8b65e160555e440");
+    const auto hashWorkload = [&](std::string_view name, std::string_view input,
+                                  std::string_view expectedHex) {
+        const auto expected = core::Hash256::fromHex(expectedHex);
+        require(expected.has_value());
+        measure(name, input, 10000, 32, [&](std::string_view value) {
+            const auto result = keccak.digest(std::as_bytes(std::span{value}));
+            require(result && *result == *expected);
+            return result->bytes().size();
+        });
+    };
+    hashWorkload("keccak_3", abc, "0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45");
+    hashWorkload("keccak_139", longText, "0x1dcaebdfd9d624671c1816da0d8aeba875712c0c89e02502e8b65e160555e440");
 
     // Reuse the public synthetic recovery vector from secp256k1_tests.cpp.
     // No private key, signature creation or signing path participates.
-    const auto x = core::Hash256::fromHex(
-        "0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798");
-    const auto y = core::Hash256::fromHex(
-        "0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8");
+    const auto x =
+        core::Hash256::fromHex("0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798");
+    const auto y =
+        core::Hash256::fromHex("0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8");
     require(x && y);
     const auto xBytes = x->bytes();
     const auto yBytes = y->bytes();
@@ -147,12 +131,11 @@ void measureCrypto()
     // Initialize provider self-test before recording warm-operation batches.
     const auto initial = recovery.recover(input.digest, input.signature);
     require(initial && initial->bytes() == generator);
-    measure(
-        "secp256k1_recover_verify", input, 1000, generator.size(), [&](const RecoveryInput& value) {
-            const auto result = recovery.recover(value.digest, value.signature);
-            require(result && result->bytes() == generator);
-            return result->bytes().size();
-        });
+    measure("secp256k1_recover_verify", input, 1000, generator.size(), [&](const RecoveryInput& value) {
+        const auto result = recovery.recover(value.digest, value.signature);
+        require(result && result->bytes() == generator);
+        return result->bytes().size();
+    });
     measure("evm_recover_address", input, 1000, 20, [&](const RecoveryInput& value) {
         const auto result = crypto::recoverAddress(recovery, keccak, value.digest, value.signature);
         require(result && *result == *address);
@@ -169,8 +152,7 @@ std::string stockPage(std::size_t count)
         }
         input += std::format(
             R"({{"contract_address":"0x{:040x}","symbol":"FIX{}","name":"Fixture Token","decimals":6,"total_supply":9007199254740993.123456,"multiplier":1.000000000000000001,"nav_price":1.234e-5}})",
-            i + 1,
-            i);
+            i + 1, i);
     }
     input += "]}";
     return input;
@@ -203,9 +185,7 @@ std::string logReply(std::size_t count)
         }
         input += std::format(
             R"({{"address":"0x0000000000000000000000000000000000000033","blockNumber":"0x123","blockHash":"0x{:064x}","transactionHash":"0x{:064x}","logIndex":"0x{:x}","removed":false,"data":"0x","topics":[]}})",
-            1,
-            i + 1,
-            i);
+            1, i + 1, i);
     }
     input += "]}";
     return input;
@@ -229,28 +209,22 @@ int main()
     const auto vaults = earnPage();
     constexpr std::string_view token{
         R"({"token":"synthetic-token","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"})"};
-    const auto wallet =
-        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const auto wallet = core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
     const verify::Policy policy{wallet, "fixture_action"};
 
     // Validate representative values and identity before timing.
     const auto checked = stocks::decodeCatalog(200, hundred);
-    require(
-        checked && checked->tokens.size() == 100 &&
-        checked->tokens.front().totalSupply == "9007199254740993.123456" &&
-        checked->tokens.back().symbol == "FIX99");
+    require(checked && checked->tokens.size() == 100 &&
+            checked->tokens.front().totalSupply == "9007199254740993.123456" &&
+            checked->tokens.back().symbol == "FIX99");
     const auto checkedCache = stocks::decodeProspectuses(200, cache);
-    require(
-        checkedCache && checkedCache->entries.size() == 498 &&
-        checkedCache->entries.back().ticker == "FIX497");
+    require(checkedCache && checkedCache->entries.size() == 498 &&
+            checkedCache->entries.back().ticker == "FIX497");
     const auto checkedVaults = earn::decodeCatalogObservation(200, vaults);
-    require(
-        checkedVaults && checkedVaults->vaults.size() == 2 &&
-        checkedVaults->vaults.front().metrics &&
-        checkedVaults->vaults.front().metrics->tvlUsd == "9007199254740993.123456");
+    require(checkedVaults && checkedVaults->vaults.size() == 2 && checkedVaults->vaults.front().metrics &&
+            checkedVaults->vaults.front().metrics->tvlUsd == "9007199254740993.123456");
 
-    std::println(
-        "workload,bytes,iterations,samples,min_ns_per_op,median_ns_per_op,max_ns_per_op,checksum");
+    std::println("workload,bytes,iterations,samples,min_ns_per_op,median_ns_per_op,max_ns_per_op,checksum");
     measureCrypto();
     constexpr std::string_view decimal{
         "115792089237316195423570985008687907853269984665640564039457584007913129639935"};
@@ -258,19 +232,14 @@ int main()
     require(maximum && maximum->toDecimal() == decimal);
     const auto quantity = maximum->toQuantity();
     require(quantity == "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
-    measure(
-        "uint256_decimal_max_roundtrip", decimal, 3000, decimal.size(), [](std::string_view input) {
-            const auto value = core::UInt256::fromDecimal(input);
-            require(value.has_value());
-            const auto output = value->toDecimal();
-            require(output == input);
-            return output.size();
-        });
-    measure(
-        "uint256_quantity_max_roundtrip",
-        std::string_view{quantity},
-        10000,
-        quantity.size(),
+    measure("uint256_decimal_max_roundtrip", decimal, 3000, decimal.size(), [](std::string_view input) {
+        const auto value = core::UInt256::fromDecimal(input);
+        require(value.has_value());
+        const auto output = value->toDecimal();
+        require(output == input);
+        return output.size();
+    });
+    measure("uint256_quantity_max_roundtrip", std::string_view{quantity}, 10000, quantity.size(),
         [](std::string_view input) {
             const auto value = core::UInt256::fromQuantity(input);
             require(value.has_value());
@@ -282,23 +251,18 @@ int main()
     constexpr std::array types{
         abi::Type::UInt256, abi::Type::Address, abi::Type::Bool, abi::Type::DynamicBytes};
     for (const std::size_t payloadSize : {std::size_t{32}, std::size_t{4096}}) {
-        const std::array<abi::Value, 4> values{
-            *maximum, wallet, true, abi::Bytes(payloadSize, 0x5a)};
+        const std::array<abi::Value, 4> values{*maximum, wallet, true, abi::Bytes(payloadSize, 0x5a)};
         const auto encoded = abi::encode(values);
         require(encoded && encoded->size() == 160 + payloadSize);
         const auto decoded = abi::decode(types, *encoded);
         require(decoded && std::ranges::equal(*decoded, values));
-        measure(
-            payloadSize == 32 ? "abi_decode_32" : "abi_decode_4096",
-            std::span<const std::uint8_t>{*encoded},
-            5000,
-            payloadSize,
+        measure(payloadSize == 32 ? "abi_decode_32" : "abi_decode_4096",
+            std::span<const std::uint8_t>{*encoded}, 5000, payloadSize,
             [&](std::span<const std::uint8_t> input) {
                 const auto result = abi::decode(types, input);
                 require(result && result->size() == values.size());
                 const auto* bytes = std::get_if<abi::Bytes>(&result->back());
-                require(
-                    bytes && !bytes->empty() && bytes->front() == 0x5a && bytes->back() == 0x5a);
+                require(bytes && !bytes->empty() && bytes->front() == 0x5a && bytes->back() == 0x5a);
                 return bytes->size();
             });
     }
@@ -318,12 +282,10 @@ int main()
         const auto decoded = rpc::decodeResponse(rpcId, input);
         const auto* error = decoded ? std::get_if<rpc::RemoteError>(&*decoded) : nullptr;
         require(
-            error && error->code == -32601 && error->message == "Not found" &&
-            error->data == expectedData);
+            error && error->code == -32601 && error->message == "Not found" && error->data == expectedData);
         return error->data->size();
     });
-    constexpr std::array fields{
-        rpc::ProjectionField{"logIndex", rpc::ProjectionKind::String},
+    constexpr std::array fields{rpc::ProjectionField{"logIndex", rpc::ProjectionKind::String},
         rpc::ProjectionField{"removed", rpc::ProjectionKind::Boolean},
         rpc::ProjectionField{"transactionHash", rpc::ProjectionKind::String}};
     const auto projectLogs = [&](std::string_view input) {
@@ -340,24 +302,17 @@ int main()
         require(checkedRows->size() == count);
         for (std::size_t i{}; i < count; ++i) {
             const auto& row = (*checkedRows)[i];
-            require(
-                row.size() == fields.size() &&
-                std::get<std::string>(row[0]) == std::format("0x{:x}", i) &&
-                !std::get<bool>(row[1]) &&
-                std::get<std::string>(row[2]) == std::format("0x{:064x}", i + 1));
+            require(row.size() == fields.size() &&
+                    std::get<std::string>(row[0]) == std::format("0x{:x}", i) && !std::get<bool>(row[1]) &&
+                    std::get<std::string>(row[2]) == std::format("0x{:064x}", i + 1));
         }
         const auto expectedLast = std::format("0x{:x}", count - 1);
-        measure(
-            count == 1 ? "rpc_log_one" : "rpc_logs_hundred",
-            logs,
-            count == 1 ? 1000 : 80,
-            count,
+        measure(count == 1 ? "rpc_log_one" : "rpc_logs_hundred", logs, count == 1 ? 1000 : 80, count,
             [&](std::string_view input) {
                 const auto rows = projectLogs(input);
-                require(
-                    rows->size() == count && std::get<std::string>(rows->front()[0]) == "0x0" &&
-                    std::get<std::string>(rows->back()[0]) == expectedLast &&
-                    !std::get<bool>(rows->back()[1]));
+                require(rows->size() == count && std::get<std::string>(rows->front()[0]) == "0x0" &&
+                        std::get<std::string>(rows->back()[0]) == expectedLast &&
+                        !std::get<bool>(rows->back()[1]));
                 return rows->size();
             });
     }

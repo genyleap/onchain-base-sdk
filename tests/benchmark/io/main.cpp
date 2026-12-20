@@ -79,7 +79,7 @@ struct TempDirectory final {
     auto operator=(const TempDirectory&) -> TempDirectory& = delete;
 };
 
-auto elapsed(Clock::time_point start, std::size_t operations) -> double
+double elapsed(Clock::time_point start, std::size_t operations)
 {
     return std::chrono::duration<double, std::nano>{Clock::now() - start}.count() /
            static_cast<double>(operations);
@@ -88,18 +88,11 @@ auto elapsed(Clock::time_point start, std::size_t operations) -> double
 void report(std::string_view workload, std::array<double, samples> timings)
 {
     std::ranges::sort(timings);
-    std::println(
-        "{},min/median/max_ns={:.1f}/{:.1f}/{:.1f}",
-        workload,
-        timings.front(),
-        timings[samples / 2],
+    std::println("{},min/median/max_ns={:.1f}/{:.1f}/{:.1f}", workload, timings.front(), timings[samples / 2],
         timings.back());
 }
 
-auto record(
-    const core::UInt256& chain,
-    const core::Address& sender,
-    std::uint64_t nonce,
+auto record(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce,
     const crypto::EthashKeccak& provider) -> signing::RecoveryRecord
 {
     signing::RecoveryRecord::Bytes bytes{};
@@ -169,20 +162,16 @@ void httpsBenchmark(const fs::path& certificate, std::size_t bytes)
         std::optional<transport::Result> result{};
         std::size_t calls{};
         const auto start = Clock::now();
-        auto client = transport::HttpsTransport::create(
-            {.address = "127.0.0.1",
-             .hostname = "localhost",
-             .target = "/rpc",
-             .port = server.port(),
-             .caFile = certificate.string()});
-        const auto request = transport::Request::create(
-            std::string{payload},
-            {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = 8192},
-            Clock::now());
+        auto client = transport::HttpsTransport::create({.address = "127.0.0.1",
+            .hostname = "localhost",
+            .target = "/rpc",
+            .port = server.port(),
+            .caFile = certificate.string()});
+        const auto request = transport::Request::create(std::string{payload},
+            {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = 8192}, Clock::now());
         require(client && request);
         require((*client)
-                    ->submit(
-                        *request,
+                    ->submit(*request,
                         [&](transport::Result value) noexcept {
                             ++calls;
                             result.emplace(std::move(value));
@@ -194,9 +183,8 @@ void httpsBenchmark(const fs::path& certificate, std::size_t bytes)
             server.poll();
             std::this_thread::yield();
         }
-        require(
-            calls == 1 && result && *result && **result == body && server.read &&
-            server.request.get().body() == payload && (*client)->idle());
+        require(calls == 1 && result && *result && **result == body && server.read &&
+                server.request.get().body() == payload && (*client)->idle());
         const auto duration = elapsed(start, 1);
         if (sample >= 2) {
             timings[sample - 2] = duration;

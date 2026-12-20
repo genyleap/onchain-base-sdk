@@ -28,8 +28,7 @@ auto encodeUint64(std::uint64_t value) -> std::expected<rlp::Bytes, rlp::Error>
 
 }
 
-auto prepare(const core::UInt256& expectedChainId, const Fields& fields)
-    -> std::expected<Preimage, Error>
+auto prepare(const core::UInt256& expectedChainId, const Fields& fields) -> std::expected<Preimage, Error>
 {
     const core::UInt256 zero{};
     if (expectedChainId == zero || fields.chainId == zero) {
@@ -50,16 +49,10 @@ auto prepare(const core::UInt256& expectedChainId, const Fields& fields)
 
     const auto destination =
         fields.destination ? rlp::encodeBytes(fields.destination->bytes()) : rlp::encodeBytes({});
-    std::array items{
-        rlp::encodeUnsigned(fields.chainId.bytes()),
-        encodeUint64(fields.nonce),
+    std::array items{rlp::encodeUnsigned(fields.chainId.bytes()), encodeUint64(fields.nonce),
         rlp::encodeUnsigned(fields.maxPriorityFeePerGas.bytes()),
-        rlp::encodeUnsigned(fields.maxFeePerGas.bytes()),
-        encodeUint64(fields.gasLimit),
-        destination,
-        rlp::encodeUnsigned(fields.value.bytes()),
-        rlp::encodeBytes(fields.calldata),
-        rlp::encodeList({})};
+        rlp::encodeUnsigned(fields.maxFeePerGas.bytes()), encodeUint64(fields.gasLimit), destination,
+        rlp::encodeUnsigned(fields.value.bytes()), rlp::encodeBytes(fields.calldata), rlp::encodeList({})};
     rlp::EncodedItems encoded;
     encoded.reserve(items.size());
     for (auto& item : items) {

@@ -29,31 +29,28 @@ auto hash(std::uint8_t value) -> core::Hash256
     return core::Hash256{bytes};
 }
 
-auto header(std::string_view height, std::uint8_t id, std::uint8_t parent,
-    std::string_view seconds, std::string_view extra = {}) -> std::string
+std::string header(std::string_view height, std::uint8_t id, std::uint8_t parent, std::string_view seconds,
+    std::string_view extra = {})
 {
     return R"({"number":")" + std::string{height} + R"(","hash":")" + hash(id).toHex() +
-        R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" +
-        std::string{seconds} + "\"" + std::string{extra} + "}";
+           R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{seconds} + "\"" +
+           std::string{extra} + "}";
 }
 
-auto timestamps() -> int
+int timestamps()
 {
-    const auto current = denim::decodeHeader(chain(),
-        {header("0x20", 2, 1, "0x2a", R"(,"timestampMs":"0xa4d8")")});
-    const auto historical = denim::decodeHeader(chain(),
-        {header("0x20", 2, 1, "0x2a")});
-    if (!current || current->timestampSeconds != 42 ||
-        current->timestampMilliseconds != 42200 ||
-        current->header.position.number != 32 ||
-        current->header.position.hash != hash(2) ||
-        !historical || historical->timestampMilliseconds) {
+    const auto current =
+        denim::decodeHeader(chain(), {header("0x20", 2, 1, "0x2a", R"(,"timestampMs":"0xa4d8")")});
+    const auto historical = denim::decodeHeader(chain(), {header("0x20", 2, 1, "0x2a")});
+    if (!current || current->timestampSeconds != 42 || current->timestampMilliseconds != 42200 ||
+        current->header.position.number != 32 || current->header.position.hash != hash(2) || !historical ||
+        historical->timestampMilliseconds) {
         return 1;
     }
-    for (const auto extra : {R"(,"timestampMs":"0xa4d9")", R"(,"timestampMs":"0xa8c0")",
-             R"(,"timestampMs":"0x0a4d8")", R"(,"timestampMs":"0x10000000000000000")",
-             R"(,"timestampMs":null)", R"(,"timestampMs":42200)",
-             R"(,"timestampMs":"0xa4d8","timestampMs":"0xa4d8")"}) {
+    for (const auto extra :
+        {R"(,"timestampMs":"0xa4d9")", R"(,"timestampMs":"0xa8c0")", R"(,"timestampMs":"0x0a4d8")",
+            R"(,"timestampMs":"0x10000000000000000")", R"(,"timestampMs":null)", R"(,"timestampMs":42200)",
+            R"(,"timestampMs":"0xa4d8","timestampMs":"0xa4d8")"}) {
         if (denim::decodeHeader(chain(), {header("0x20", 2, 1, "0x2a", extra)})) {
             return 2;
         }
@@ -73,14 +70,13 @@ auto timestamps() -> int
     return 0;
 }
 
-auto continuity() -> int
+int continuity()
 {
     const denim::TimedHeader first{{{chain(), 32, hash(2)}, hash(1)}, 42, 42800};
     const denim::TimedHeader second{{{chain(), 33, hash(3)}, hash(2)}, 43, 43000};
     const denim::TimedHeader third{{{chain(), 34, hash(4)}, hash(3)}, 43, 43200};
     auto cursor = events::BlockCursor::start(first.header);
-    if (!cursor || !denim::validateAdjacent(first, second) ||
-        !denim::validateAdjacent(second, third) ||
+    if (!cursor || !denim::validateAdjacent(first, second) || !denim::validateAdjacent(second, third) ||
         !cursor->observe(second.header) || !cursor->observe(third.header) ||
         cursor->observe(third.header) != events::Observation::Duplicate) {
         return 5;
@@ -100,8 +96,7 @@ auto continuity() -> int
     changed = second;
     changed.header.parentHash = hash(9);
     const auto fork = denim::validateAdjacent(first, changed);
-    if (fork || fork.error() != denim::Error::NonAdjacent ||
-        denim::validateAdjacent(first, third) ||
+    if (fork || fork.error() != denim::Error::NonAdjacent || denim::validateAdjacent(first, third) ||
         denim::validateAdjacent(third, second)) {
         return 8;
     }
@@ -115,17 +110,15 @@ auto continuity() -> int
     return 0;
 }
 
-auto requests() -> int
+int requests()
 {
     const auto heads = denim::subscribeHeads();
     const auto latest = denim::latestBlock();
     const auto block = denim::blockByHash(hash(1));
     if (heads.method != "eth_subscribe" || heads.params != R"(["newHeads"])" ||
-        latest.method != "eth_getBlockByNumber" || latest.params != R"(["latest",false])" ||
-        !block || block->method != "eth_getBlockByHash" ||
-        block->params != "[\"" + hash(1).toHex() + "\",false]" ||
-        denim::blockByHash(hash(0)) ||
-        !codec::encodeRequest({1}, heads.method, heads.params) ||
+        latest.method != "eth_getBlockByNumber" || latest.params != R"(["latest",false])" || !block ||
+        block->method != "eth_getBlockByHash" || block->params != "[\"" + hash(1).toHex() + "\",false]" ||
+        denim::blockByHash(hash(0)) || !codec::encodeRequest({1}, heads.method, heads.params) ||
         !codec::encodeRequest({2}, latest.method, latest.params) ||
         !codec::encodeRequest({3}, block->method, block->params)) {
         return 10;
@@ -143,7 +136,7 @@ auto requests() -> int
     return 0;
 }
 
-auto stream() -> int
+int stream()
 {
     const denim::TimedHeader first{{{chain(), 32, hash(2)}, hash(1)}, 42, 42800};
     const denim::TimedHeader second{{{chain(), 33, hash(3)}, hash(2)}, 43, 43000};
@@ -162,8 +155,7 @@ auto stream() -> int
         cursor->failure() != denim::StreamFailure{denim::Error::ConflictingTimestamp}) {
         return 16;
     }
-    if (cursor->rewind(first.header.position) != 1 ||
-        cursor->tip().timestampMilliseconds != 42800 ||
+    if (cursor->rewind(first.header.position) != 1 || cursor->tip().timestampMilliseconds != 42800 ||
         cursor->observe(second) != events::Observation::Advanced ||
         cursor->observe(third) != events::Observation::Advanced) {
         return 17;
@@ -179,8 +171,7 @@ auto stream() -> int
     bad.timestampMilliseconds = 43600;
     const auto cadence = cursor->observe(bad);
     if (cadence || cadence.error() != denim::StreamFailure{denim::Error::InvalidCadence} ||
-        cursor->tip().header != third.header ||
-        cursor->rewind(third.header.position) != 0) {
+        cursor->tip().header != third.header || cursor->rewind(third.header.position) != 0) {
         return 19;
     }
     const auto malformed = cursor->observe(codec::Success{"null"});
@@ -196,28 +187,27 @@ auto stream() -> int
     auto last = first;
     for (std::uint64_t i = 1; i <= 70; ++i) {
         const auto ms = 42800 + i * 200;
-        denim::TimedHeader next{{{chain(), 32 + i, hash(static_cast<std::uint8_t>(2 + i))},
-            last.header.position.hash}, ms / 1000, ms};
+        denim::TimedHeader next{
+            {{chain(), 32 + i, hash(static_cast<std::uint8_t>(2 + i))}, last.header.position.hash}, ms / 1000,
+            ms};
         if (rolling->observe(next) != events::Observation::Advanced) {
             return 22;
         }
         last = next;
     }
     const events::BlockPosition retained{chain(), 40, hash(10)};
-    if (rolling->rewind(retained) != 62 ||
-        rolling->tip().timestampMilliseconds != 44400 ||
+    if (rolling->rewind(retained) != 62 || rolling->tip().timestampMilliseconds != 44400 ||
         rolling->rewind(first.header.position)) {
         return 23;
     }
     return 0;
 }
 
-auto projection() -> int
+int projection()
 {
     const denim::TimedHeader block{{{chain(), 32, hash(2)}, hash(1)}, 42, 42800};
-    const auto transaction = R"({"hash":")" + hash(7).toHex() +
-        R"(","blockHash":")" + hash(2).toHex() +
-        R"(","blockNumber":"0x20","transactionIndex":"0x3"})";
+    const auto transaction = R"({"hash":")" + hash(7).toHex() + R"(","blockHash":")" + hash(2).toHex() +
+                             R"(","blockNumber":"0x20","transactionIndex":"0x3"})";
     const auto tx = denim::decodeTransaction(block, hash(7), {transaction});
     if (!tx || tx->transactionIndex != 3 || tx->block.timestampMilliseconds != 42800 ||
         tx->transactionHash != hash(7) || denim::decodeTransaction(block, hash(8), {transaction}) ||
@@ -230,22 +220,21 @@ auto projection() -> int
         return 25;
     }
     const auto log = [&](std::uint8_t txId, std::string_view index, bool removed) {
-        return R"({"blockHash":")" + hash(2).toHex() +
-            R"(","blockNumber":"0x20","transactionHash":")" + hash(txId).toHex() +
-            R"(","logIndex":")" + std::string{index} + R"(","removed":)" +
-            (removed ? "true}" : "false}");
+        return R"({"blockHash":")" + hash(2).toHex() + R"(","blockNumber":"0x20","transactionHash":")" +
+               hash(txId).toHex() + R"(","logIndex":")" + std::string{index} + R"(","removed":)" +
+               (removed ? "true}" : "false}");
     };
     const auto one = log(7, "0x0", false);
     const auto two = log(8, "0x1", false);
     const auto removed = log(7, "0x0", true);
     const auto value = denim::decodeLog(block, {removed});
     const auto batch = denim::decodeBlockLogs(block, {"[" + one + "," + two + "]"});
-    if (!value || !value->log.removed || value->block.timestampMilliseconds != 42800 ||
-        !batch || batch->size() != 2 || batch->back().log.position.logIndex != 1 ||
+    if (!value || !value->log.removed || value->block.timestampMilliseconds != 42800 || !batch ||
+        batch->size() != 2 || batch->back().log.position.logIndex != 1 ||
         batch->front().block.timestampMilliseconds != 42800 ||
         denim::decodeBlockLogs(block, {"[" + removed + "]"}) ||
-        denim::decodeBlockLogs(block, {"[" + two + "," + one + "]"}) ||
-        denim::decodeLog(other, {one}) || denim::decodeLog(block, {log(0, "0x0", false)})) {
+        denim::decodeBlockLogs(block, {"[" + two + "," + one + "]"}) || denim::decodeLog(other, {one}) ||
+        denim::decodeLog(block, {log(0, "0x0", false)})) {
         return 26;
     }
     auto historical = block;
@@ -260,7 +249,7 @@ auto projection() -> int
 
 }
 
-auto main(int argc, char** argv) -> int
+int main(int argc, char** argv)
 {
     if (argc != 2) {
         return 13;

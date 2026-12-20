@@ -54,8 +54,8 @@ std::string_view trimOws(std::string_view value) noexcept
     return value;
 }
 
-auto selectHeader(std::span<const Header> headers, std::string_view name,
-                  Error missing, Error duplicate) -> std::expected<std::string_view, Error>
+auto selectHeader(std::span<const Header> headers, std::string_view name, Error missing,
+    Error duplicate) -> std::expected<std::string_view, Error>
 {
     if (headers.size() > maximumHeaderCount) {
         return std::unexpected{Error::HeaderLimit};
@@ -85,8 +85,7 @@ auto selectHeader(std::span<const Header> headers, std::string_view name,
 }
 
 auto projectHeaders(const transport::http::Response& response,
-                    std::array<Header, maximumHeaderCount>& storage)
-    -> std::expected<std::span<const Header>, Error>
+    std::array<Header, maximumHeaderCount>& storage) -> std::expected<std::span<const Header>, Error>
 {
     const auto fields = response.fields();
     if (fields.size() > storage.size()) {
@@ -101,13 +100,13 @@ auto projectHeaders(const transport::http::Response& response,
 }
 
 auto decodeRequired(std::uint16_t status, std::span<const Header> headers,
-                    const Policy& policy) -> std::expected<Requirement, Failure>
+    const Policy& policy) -> std::expected<Requirement, Failure>
 {
     if (status != 402) {
         return std::unexpected{Failure{Error::UnexpectedStatus}};
     }
-    const auto required = selectHeader(headers, requiredName, Error::MissingPaymentRequired,
-                                       Error::DuplicatePaymentRequired);
+    const auto required =
+        selectHeader(headers, requiredName, Error::MissingPaymentRequired, Error::DuplicatePaymentRequired);
     if (!required) {
         return std::unexpected{Failure{required.error()}};
     }
@@ -122,8 +121,8 @@ auto decodeRequired(std::uint16_t status, std::span<const Header> headers,
     return std::move(*result);
 }
 
-auto decodeRequired(const transport::http::Response& response, const Policy& policy)
-    -> std::expected<Requirement, Failure>
+auto decodeRequired(
+    const transport::http::Response& response, const Policy& policy) -> std::expected<Requirement, Failure>
 {
     if (response.status() != 402) {
         return std::unexpected{Failure{Error::UnexpectedStatus}};
@@ -137,14 +136,13 @@ auto decodeRequired(const transport::http::Response& response, const Policy& pol
 }
 
 auto decodeResponse(std::uint16_t status, std::span<const Header> headers,
-                    const json::SettlementPolicy& policy)
-    -> std::expected<SettlementResponse, SettlementFailure>
+    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>
 {
     if (status < 200 || status > 599) {
         return std::unexpected{SettlementFailure{Error::UnexpectedStatus}};
     }
-    const auto selected = selectHeader(headers, responseName, Error::MissingPaymentResponse,
-                                       Error::DuplicatePaymentResponse);
+    const auto selected =
+        selectHeader(headers, responseName, Error::MissingPaymentResponse, Error::DuplicatePaymentResponse);
     if (!selected) {
         return std::unexpected{SettlementFailure{selected.error()}};
     }
@@ -160,8 +158,7 @@ auto decodeResponse(std::uint16_t status, std::span<const Header> headers,
 }
 
 auto decodeResponse(const transport::http::Response& response,
-                    const json::SettlementPolicy& policy)
-    -> std::expected<SettlementResponse, SettlementFailure>
+    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>
 {
     std::array<Header, maximumHeaderCount> storage{};
     const auto headers = projectHeaders(response, storage);

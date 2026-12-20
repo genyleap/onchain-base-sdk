@@ -21,8 +21,8 @@ void ensureSelfTest()
 
 }
 
-auto Secp256k1Recovery::recover(const core::Hash256& digest, const Signature& signature) const
-    -> std::expected<PublicKey, Error>
+auto Secp256k1Recovery::recover(
+    const core::Hash256& digest, const Signature& signature) const -> std::expected<PublicKey, Error>
 {
     ensureSelfTest();
 
@@ -49,8 +49,8 @@ auto Secp256k1Recovery::recover(const core::Hash256& digest, const Signature& si
 
     PublicKey::Bytes serialized{};
     auto size = serialized.size();
-    if (secp256k1_ec_pubkey_serialize(
-            context, serialized.data(), &size, &key, SECP256K1_EC_UNCOMPRESSED) != 1 ||
+    if (secp256k1_ec_pubkey_serialize(context, serialized.data(), &size, &key, SECP256K1_EC_UNCOMPRESSED) !=
+            1 ||
         size != serialized.size()) {
         return std::unexpected{Error::ProviderFailure};
     }

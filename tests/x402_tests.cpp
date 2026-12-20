@@ -23,8 +23,7 @@ constexpr std::string_view recipient{"0x209693Bc6afc0C5328bA36FaF03C514EF312287C
 
 auto fields() -> x402::RequirementFields
 {
-    return {
-        .version = 2,
+    return {.version = 2,
         .resource = resource,
         .scheme = "exact",
         .network = "eip155:84532",
@@ -38,8 +37,7 @@ auto fields() -> x402::RequirementFields
 
 auto policy() -> x402::Policy
 {
-    return {
-        .chainId = *core::UInt256::fromDecimal("84532"),
+    return {.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex(asset),
         .recipient = *core::Address::fromHex(recipient),
         .maximumAmount = *core::UInt256::fromDecimal("10000"),
@@ -49,8 +47,8 @@ auto policy() -> x402::Policy
         .domainVersion = "2"};
 }
 
-bool rejects(const x402::RequirementFields& input, x402::Error error,
-             const x402::Policy& constraints = policy())
+bool rejects(
+    const x402::RequirementFields& input, x402::Error error, const x402::Policy& constraints = policy())
 {
     const auto result = x402::validate(input, constraints);
     return !result && result.error() == error;
@@ -61,10 +59,9 @@ int profile()
     auto input = fields();
     auto constraints = policy();
     const auto result = x402::validate(input, constraints);
-    if (!result || result->chainId != constraints.chainId ||
-        result->asset != constraints.asset || result->recipient != constraints.recipient ||
-        result->amount != constraints.maximumAmount || result->maxTimeoutSeconds != 60 ||
-        result->resource != resource || result->domainName != "USDC" ||
+    if (!result || result->chainId != constraints.chainId || result->asset != constraints.asset ||
+        result->recipient != constraints.recipient || result->amount != constraints.maximumAmount ||
+        result->maxTimeoutSeconds != 60 || result->resource != resource || result->domainName != "USDC" ||
         result->domainVersion != "2") {
         return 1;
     }
@@ -185,8 +182,8 @@ int limits()
         return 1;
     }
     input = fields();
-    for (const auto timeout : {std::uint64_t{0}, std::uint64_t{61},
-                              std::numeric_limits<std::uint64_t>::max()}) {
+    for (const auto timeout :
+        {std::uint64_t{0}, std::uint64_t{61}, std::numeric_limits<std::uint64_t>::max()}) {
         input.maxTimeoutSeconds = timeout;
         if (!rejects(input, Error::InvalidTimeout)) {
             return 1;

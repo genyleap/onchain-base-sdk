@@ -54,7 +54,7 @@ struct Node final {
  * Input is borrowed only during the call; allocation failure may propagate.
  */
 [[nodiscard]] auto parse(std::string_view input, std::size_t depthLimit = maximumDepth,
-                         std::size_t nodeLimit = maximumNodes) -> std::expected<Node, Error>;
+    std::size_t nodeLimit = maximumNodes) -> std::expected<Node, Error>;
 
 /** @brief Borrow a named child from a live object, or return nullptr. */
 [[nodiscard]] const Node* field(const Node& node, std::string_view key);

@@ -33,11 +33,7 @@ enum class Error {
     InconsistentAncestry
 };
 
-using Failure = std::variant<
-    Error,
-    RegistryFailure,
-    evm::events::rpc::Failure,
-    onchain::rpc::client::Failure,
+using Failure = std::variant<Error, RegistryFailure, evm::events::rpc::Failure, onchain::rpc::client::Failure,
     onchain::rpc::codec::RemoteError>;
 
 enum class Phase {
@@ -75,14 +71,9 @@ struct CurrentRegistryPolicy final {
 class RegistryReadSession final {
 public:
     /** @brief Validate and copy all inputs except client before any RPC. */
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client,
-        std::uint16_t status,
-        std::string_view body,
-        const RegistryPolicy& policy,
-        const base::finality::Heads& heads,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>;
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, std::uint16_t status,
+        std::string_view body, const RegistryPolicy& policy, const base::finality::Heads& heads,
+        transport::Options options) -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>;
 
     /**
      * @brief Acquire finalized, safe and latest heads before the registry call.
@@ -92,20 +83,16 @@ public:
      * Non-adjacent ancestry and provider authenticity remain caller-owned.
      * A changed latest header at the final recheck fails closed.
      */
-    [[nodiscard]] static auto createCurrent(
-        onchain::rpc::client::Client& client,
-        std::uint16_t status,
-        std::string_view body,
-        const CurrentRegistryPolicy& policy,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>;
+    [[nodiscard]] static auto createCurrent(onchain::rpc::client::Client& client, std::uint16_t status,
+        std::string_view body, const CurrentRegistryPolicy& policy,
+        transport::Options options) -> std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure>;
 
     RegistryReadSession(const RegistryReadSession&) = delete;
     auto operator=(const RegistryReadSession&) -> RegistryReadSession& = delete;
 
     /** @brief Supply authoritative nondecreasing Unix seconds on every advance. */
-    [[nodiscard]] auto advance(std::uint64_t nowUnixSeconds)
-        -> std::expected<std::optional<RegistryObservation>, Failure>;
+    [[nodiscard]] auto advance(
+        std::uint64_t nowUnixSeconds) -> std::expected<std::optional<RegistryObservation>, Failure>;
 
     [[nodiscard]] auto phase() const noexcept -> Phase;
 
@@ -116,17 +103,11 @@ private:
 
     using Result = std::expected<std::optional<RegistryObservation>, Failure>;
 
-    RegistryReadSession(
-        onchain::rpc::client::Client& client,
-        std::uint16_t status,
-        std::string body,
-        RegistryPolicy policy,
-        base::finality::Heads heads,
-        std::optional<RegistryRead> read,
+    RegistryReadSession(onchain::rpc::client::Client& client, std::uint16_t status, std::string body,
+        RegistryPolicy policy, base::finality::Heads heads, std::optional<RegistryRead> read,
         transport::Options options) noexcept;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
-        -> Result;
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
 
     onchain::rpc::client::Client& m_client;
     std::uint16_t m_status;

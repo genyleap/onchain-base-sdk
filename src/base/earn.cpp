@@ -139,8 +139,8 @@ auto vaultOf(const json::Node& node) -> std::expected<Vault, Error>
     const auto address = addressOf(node, "vaultAddress");
     const auto asset = tokenOf(node, "asset");
     const auto share = tokenOf(node, "share");
-    if (!id || !validId(id->text) || !name || !printable(name->text, 128) || !network ||
-        !provider || !mode || !address || !asset || !share) {
+    if (!id || !validId(id->text) || !name || !printable(name->text, 128) || !network || !provider || !mode ||
+        !address || !asset || !share) {
         return std::unexpected{Error::InvalidSchema};
     }
     if (network->text != "base") {
@@ -150,21 +150,12 @@ auto vaultOf(const json::Node& node) -> std::expected<Vault, Error>
         return std::unexpected{Error::UnsupportedProvider};
     }
     const bool morpho = provider->text == "morpho";
-    if (mode->text != (morpho ? "synchronous" : "queued") ||
-        (morpho && *address != share->address) || asset->address == share->address) {
+    if (mode->text != (morpho ? "synchronous" : "queued") || (morpho && *address != share->address) ||
+        asset->address == share->address) {
         return std::unexpected{Error::InconsistentVault};
     }
-    Vault result{
-        id->text,
-        name->text,
-        morpho ? Provider::Morpho : Provider::Upshift,
-        morpho ? WithdrawalMode::Synchronous : WithdrawalMode::Queued,
-        *address,
-        *asset,
-        *share,
-        {},
-        {},
-        {}};
+    Vault result{id->text, name->text, morpho ? Provider::Morpho : Provider::Upshift,
+        morpho ? WithdrawalMode::Synchronous : WithdrawalMode::Queued, *address, *asset, *share, {}, {}, {}};
     if (!optionalFlag(node, "depositsPaused", result.depositsPaused) ||
         !optionalFlag(node, "withdrawalsPaused", result.withdrawalsPaused)) {
         return std::unexpected{Error::InvalidSchema};
@@ -182,10 +173,7 @@ auto vaultOf(const json::Node& node) -> std::expected<Vault, Error>
     return result;
 }
 
-bool optionalAmount(
-    const json::Node& node,
-    std::string_view key,
-    std::optional<core::UInt256>& result)
+bool optionalAmount(const json::Node& node, std::string_view key, std::optional<core::UInt256>& result)
 {
     const auto* value = json::field(node, key);
     if (!value) {
@@ -206,8 +194,8 @@ constexpr std::uint64_t maximumUnixSeconds{253402300799};
 
 auto utcTimestamp(std::string_view text) -> std::optional<std::int64_t>
 {
-    if (text.size() != 20 || text[4] != '-' || text[7] != '-' || text[10] != 'T' ||
-        text[13] != ':' || text[16] != ':' || text[19] != 'Z') {
+    if (text.size() != 20 || text[4] != '-' || text[7] != '-' || text[10] != 'T' || text[13] != ':' ||
+        text[16] != ':' || text[19] != 'Z') {
         return std::nullopt;
     }
     const auto read = [&](std::size_t offset, std::size_t size) -> int {
@@ -226,15 +214,13 @@ auto utcTimestamp(std::string_view text) -> std::optional<std::int64_t>
     const auto hour = read(11, 2);
     const auto minute = read(14, 2);
     const auto second = read(17, 2);
-    if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 ||
-        minute < 0 || minute > 59 || second < 0 || second > 59) {
+    if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 ||
+        minute > 59 || second < 0 || second > 59) {
         return std::nullopt;
     }
     namespace time = std::chrono;
     const time::year_month_day date{
-        time::year{year},
-        time::month{static_cast<unsigned>(month)},
-        time::day{static_cast<unsigned>(day)}};
+        time::year{year}, time::month{static_cast<unsigned>(month)}, time::day{static_cast<unsigned>(day)}};
     if (!date.ok()) {
         return std::nullopt;
     }
@@ -352,7 +338,7 @@ bool validVaultPolicy(const VaultPolicy& vault)
     return validId(vault.id) && vault.vault != zero && vault.asset != zero && vault.share != zero &&
            vault.asset != vault.share &&
            (vault.provider == Provider::Upshift ||
-            (vault.provider == Provider::Morpho && vault.vault == vault.share));
+               (vault.provider == Provider::Morpho && vault.vault == vault.share));
 }
 
 template <typename Read>
@@ -377,8 +363,8 @@ bool validPolicy(const core::Address& wallet, const VaultPolicy& vault)
     return wallet != core::Address{core::Address::Bytes{}} && validVaultPolicy(vault);
 }
 
-auto identity(const json::Node& node, const core::Address& wallet, std::string_view id)
-    -> std::expected<void, Error>
+auto identity(
+    const json::Node& node, const core::Address& wallet, std::string_view id) -> std::expected<void, Error>
 {
     const auto address = addressOf(node, "address");
     const auto* vault = fieldOf(node, "vaultId", json::Kind::String);
@@ -449,11 +435,7 @@ bool optionalRewards(const json::Node& node, std::optional<std::vector<Amount>>&
     return true;
 }
 
-bool assetAmount(
-    const json::Node& node,
-    std::string_view key,
-    const VaultPolicy& vault,
-    bool signedAmount,
+bool assetAmount(const json::Node& node, std::string_view key, const VaultPolicy& vault, bool signedAmount,
     std::optional<Amount>& result)
 {
     const auto* value = json::field(node, key);
@@ -461,16 +443,15 @@ bool assetAmount(
         return true;
     }
     auto amount = amountOf(*value, signedAmount);
-    if (!amount || amount->token.address != vault.asset ||
-        amount->token.decimals != vault.assetDecimals) {
+    if (!amount || amount->token.address != vault.asset || amount->token.decimals != vault.assetDecimals) {
         return false;
     }
     result = std::move(*amount);
     return true;
 }
 
-auto positionOf(const json::Node& node, const core::Address& wallet, const VaultPolicy& vault)
-    -> std::expected<Position, Error>
+auto positionOf(const json::Node& node, const core::Address& wallet,
+    const VaultPolicy& vault) -> std::expected<Position, Error>
 {
     if (const auto checked = identity(node, wallet, vault.id); !checked) {
         return std::unexpected{checked.error()};
@@ -485,9 +466,8 @@ auto positionOf(const json::Node& node, const core::Address& wallet, const Vault
         return std::unexpected{Error::VaultMismatch};
     }
     std::optional<core::UInt256> shares, assets, net;
-    if (!optionalAmount(node, "shares", shares) || !shares ||
-        !optionalAmount(node, "assets", assets) || !assets ||
-        !optionalAmount(node, "assetsAfterFee", net)) {
+    if (!optionalAmount(node, "shares", shares) || !shares || !optionalAmount(node, "assets", assets) ||
+        !assets || !optionalAmount(node, "assetsAfterFee", net)) {
         return std::unexpected{Error::InvalidSchema};
     }
     if (net && (vault.provider != Provider::Upshift || !assets->checkedSubtract(*net))) {
@@ -528,7 +508,7 @@ auto response(std::uint16_t status, std::string_view body) -> std::expected<json
     return std::move(*root);
 }
 
-auto periodName(Period period) -> std::string_view
+std::string_view periodName(Period period)
 {
     switch (period) {
     case Period::Lifetime:
@@ -545,8 +525,7 @@ auto periodName(Period period) -> std::string_view
 
 }
 
-auto decodeServiceError(std::uint16_t status, std::string_view body)
-    -> std::expected<ServiceError, Failure>
+auto decodeServiceError(std::uint16_t status, std::string_view body) -> std::expected<ServiceError, Failure>
 {
     const auto code = static_cast<ServiceErrorStatus>(status);
     switch (code) {
@@ -579,10 +558,7 @@ auto decodeServiceError(std::uint16_t status, std::string_view body)
     return ServiceError{code, type->text, message->text, correlation->text};
 }
 
-auto decodePosition(
-    std::uint16_t status,
-    std::string_view body,
-    const core::Address& wallet,
+auto decodePosition(std::uint16_t status, std::string_view body, const core::Address& wallet,
     const VaultPolicy& vault) -> std::expected<Position, Failure>
 {
     if (!validPolicy(wallet, vault)) {
@@ -599,10 +575,7 @@ auto decodePosition(
     return std::move(*result);
 }
 
-auto decodePositions(
-    std::uint16_t status,
-    std::string_view body,
-    const core::Address& wallet,
+auto decodePositions(std::uint16_t status, std::string_view body, const core::Address& wallet,
     std::span<const VaultPolicy> vaults) -> std::expected<Positions, Failure>
 {
     if (wallet == core::Address{core::Address::Bytes{}} || vaults.size() > 128) {
@@ -629,8 +602,7 @@ auto decodePositions(
     }
     Positions result{};
     if (const auto* next = json::field(*root, "nextPageToken")) {
-        if (next->kind != json::Kind::String ||
-            (!next->text.empty() && !printable(next->text, 1024))) {
+        if (next->kind != json::Kind::String || (!next->text.empty() && !printable(next->text, 1024))) {
             return std::unexpected{Failure{Error::InvalidSchema}};
         }
         result.nextPageToken = next->text;
@@ -677,10 +649,7 @@ auto observePosition(Position position) -> std::expected<PositionObservation, Fa
 
 }
 
-auto decodePositionObservation(
-    std::uint16_t status,
-    std::string_view body,
-    const core::Address& wallet,
+auto decodePositionObservation(std::uint16_t status, std::string_view body, const core::Address& wallet,
     const VaultPolicy& vault) -> std::expected<PositionObservation, Failure>
 {
     auto position = decodePosition(status, body, wallet, vault);
@@ -690,10 +659,7 @@ auto decodePositionObservation(
     return observePosition(std::move(*position));
 }
 
-auto decodePositionsObservation(
-    std::uint16_t status,
-    std::string_view body,
-    const core::Address& wallet,
+auto decodePositionsObservation(std::uint16_t status, std::string_view body, const core::Address& wallet,
     std::span<const VaultPolicy> vaults) -> std::expected<PositionsObservation, Failure>
 {
     auto page = decodePositions(status, body, wallet, vaults);
@@ -719,15 +685,15 @@ auto decodePositionsObservation(
     return result;
 }
 
-auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsPolicy& policy)
-    -> std::expected<Earnings, Failure>
+auto decodeEarnings(std::uint16_t status, std::string_view body,
+    const EarningsPolicy& policy) -> std::expected<Earnings, Failure>
 {
     const auto period = periodName(policy.period);
     if (!validPolicy(policy.wallet, policy.vault) || period.empty() ||
         (policy.period == Period::Custom
-             ? (!policy.start || !utcSecond(*policy.start) ||
-                (policy.end && (!utcSecond(*policy.end) || *policy.end <= *policy.start)))
-             : (policy.start.has_value() || policy.end.has_value()))) {
+                ? (!policy.start || !utcSecond(*policy.start) ||
+                      (policy.end && (!utcSecond(*policy.end) || *policy.end <= *policy.start)))
+                : (policy.start.has_value() || policy.end.has_value()))) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
     const auto root = response(status, body);
@@ -750,8 +716,7 @@ auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsP
     if (!assetAmount(*root, "returnToDate", policy.vault, true, result.returnToDate) ||
         !assetAmount(*root, "currentValue", policy.vault, false, result.currentValue) ||
         !optionalRewards(*root, result.claimableRewards) ||
-        !optionalTime(*root, "fetchedAt", result.fetchedAt) ||
-        (!*available && result.returnToDate)) {
+        !optionalTime(*root, "fetchedAt", result.fetchedAt) || (!*available && result.returnToDate)) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
     if (const auto* window = json::field(*root, "periodReturn")) {
@@ -759,12 +724,11 @@ auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsP
         const auto* start = fieldOf(*window, "start", json::Kind::String);
         const auto* end = fieldOf(*window, "end", json::Kind::String);
         if (policy.period == Period::Lifetime || !start || !end || !utcSecond(start->text) ||
-            !utcSecond(end->text) || start->text >= end->text ||
-            !optionalFlag(*window, "available", ready) || !ready) {
+            !utcSecond(end->text) || start->text >= end->text || !optionalFlag(*window, "available", ready) ||
+            !ready) {
             return std::unexpected{Failure{Error::InvalidSchema}};
         }
-        if ((policy.start && *policy.start != start->text) ||
-            (policy.end && *policy.end != end->text)) {
+        if ((policy.start && *policy.start != start->text) || (policy.end && *policy.end != end->text)) {
             return std::unexpected{Failure{Error::PeriodMismatch}};
         }
         PeriodReturn value{*ready, start->text, end->text, {}};
@@ -779,8 +743,8 @@ auto decodeEarnings(std::uint16_t status, std::string_view body, const EarningsP
 
 namespace {
 
-auto incentiveStatusOf(const json::Node& node, Provider provider)
-    -> std::expected<std::optional<IncentiveStatus>, Error>
+auto incentiveStatusOf(
+    const json::Node& node, Provider provider) -> std::expected<std::optional<IncentiveStatus>, Error>
 {
     const auto* incentives = json::field(node, "incentives");
     if (!incentives) {
@@ -791,9 +755,8 @@ auto incentiveStatusOf(const json::Node& node, Provider provider)
     }
     std::optional<bool> available, stale;
     const auto* campaigns = fieldOf(*incentives, "campaigns", json::Kind::Array);
-    if (incentives->kind != json::Kind::Object ||
-        !optionalFlag(*incentives, "available", available) || !available ||
-        !optionalFlag(*incentives, "stale", stale) || !stale || !campaigns) {
+    if (incentives->kind != json::Kind::Object || !optionalFlag(*incentives, "available", available) ||
+        !available || !optionalFlag(*incentives, "stale", stale) || !stale || !campaigns) {
         return std::unexpected{Error::InvalidSchema};
     }
     if (campaigns->children.size() > 128) {
@@ -802,22 +765,19 @@ auto incentiveStatusOf(const json::Node& node, Provider provider)
     return std::optional{IncentiveStatus{*available, *stale, campaigns->children.size()}};
 }
 
-auto detailsOf(const json::Node& node, const VaultPolicy& policy)
-    -> std::expected<VaultDetails, Failure>
+auto detailsOf(const json::Node& node, const VaultPolicy& policy) -> std::expected<VaultDetails, Failure>
 {
     auto vault = vaultOf(node);
     if (!vault) {
         return std::unexpected{Failure{vault.error()}};
     }
-    if (vault->id != policy.id || vault->provider != policy.provider ||
-        vault->address != policy.vault || vault->asset.address != policy.asset ||
-        vault->share.address != policy.share || vault->asset.decimals != policy.assetDecimals ||
-        vault->share.decimals != policy.shareDecimals) {
+    if (vault->id != policy.id || vault->provider != policy.provider || vault->address != policy.vault ||
+        vault->asset.address != policy.asset || vault->share.address != policy.share ||
+        vault->asset.decimals != policy.assetDecimals || vault->share.decimals != policy.shareDecimals) {
         return std::unexpected{Failure{Error::VaultMismatch}};
     }
     VaultDetails result{std::move(*vault), {}, {}, {}, {}};
-    if (!optionalMetrics(node, result.metrics) ||
-        !optionalAmount(node, "sharePrice", result.sharePrice) ||
+    if (!optionalMetrics(node, result.metrics) || !optionalAmount(node, "sharePrice", result.sharePrice) ||
         !optionalAmount(node, "totalAssets", result.totalAssets) ||
         !optionalAmount(node, "totalSupply", result.totalSupply)) {
         return std::unexpected{Failure{Error::InvalidSchema}};
@@ -830,8 +790,8 @@ auto detailsOf(const json::Node& node, const VaultPolicy& policy)
 
 }
 
-auto decodeVault(std::uint16_t status, std::string_view body, const VaultPolicy& policy)
-    -> std::expected<VaultDetails, Failure>
+auto decodeVault(std::uint16_t status, std::string_view body,
+    const VaultPolicy& policy) -> std::expected<VaultDetails, Failure>
 {
     if (status != 200) {
         return std::unexpected{Failure{Error::UnsupportedStatus}};
@@ -850,8 +810,8 @@ auto decodeVault(std::uint16_t status, std::string_view body, const VaultPolicy&
     return detailsOf(*node, policy);
 }
 
-auto assessMetricsAge(const std::optional<Metrics>& metrics, const MetricAgePolicy& policy)
-    -> std::expected<MetricsAge, MetricAgeError>
+auto assessMetricsAge(const std::optional<Metrics>& metrics,
+    const MetricAgePolicy& policy) -> std::expected<MetricsAge, MetricAgeError>
 {
     if (policy.nowUnixSeconds > maximumUnixSeconds) {
         return std::unexpected{MetricAgeError::InvalidReferenceTime};
@@ -861,8 +821,7 @@ auto assessMetricsAge(const std::optional<Metrics>& metrics, const MetricAgePoli
         return MetricsAge{unavailable, unavailable, unavailable};
     }
 
-    const auto assess = [&](bool hasValue,
-                            const std::optional<std::string>& timestamp,
+    const auto assess = [&](bool hasValue, const std::optional<std::string>& timestamp,
                             std::uint64_t maximumAge) -> std::expected<MetricAge, MetricAgeError> {
         const auto parsed = timestamp ? utcTimestamp(*timestamp) : std::nullopt;
         if (timestamp && !parsed) {
@@ -880,36 +839,28 @@ auto assessMetricsAge(const std::optional<Metrics>& metrics, const MetricAgePoli
         }
         // Both timestamps are bounded to four-digit calendar years.
         const auto age = static_cast<std::uint64_t>(now - *parsed);
-        return MetricAge{
-            age <= maximumAge ? MetricAgeState::WithinAgeLimit : MetricAgeState::Stale, age};
+        return MetricAge{age <= maximumAge ? MetricAgeState::WithinAgeLimit : MetricAgeState::Stale, age};
     };
     const auto& apy = metrics->apy;
     const std::optional<std::string> missingTimestamp{};
-    const auto apyAge = assess(
-        apy && (apy->oneHour || apy->oneDay || apy->sevenDay || apy->thirtyDay),
-        apy ? apy->updatedAt : missingTimestamp,
-        policy.maximumApyAgeSeconds);
-    const auto tvlAge = assess(
-        metrics->tvlUsd || metrics->tvlUnderlying,
-        metrics->tvlUpdatedAt,
-        policy.maximumTvlAgeSeconds);
+    const auto apyAge = assess(apy && (apy->oneHour || apy->oneDay || apy->sevenDay || apy->thirtyDay),
+        apy ? apy->updatedAt : missingTimestamp, policy.maximumApyAgeSeconds);
+    const auto tvlAge =
+        assess(metrics->tvlUsd || metrics->tvlUnderlying, metrics->tvlUpdatedAt, policy.maximumTvlAgeSeconds);
     if (!apyAge || !tvlAge) {
         return std::unexpected{MetricAgeError::InvalidTimestamp};
     }
     return MetricsAge{
-        *apyAge,
-        metrics->tvlUsd ? *tvlAge : unavailable,
-        metrics->tvlUnderlying ? *tvlAge : unavailable};
+        *apyAge, metrics->tvlUsd ? *tvlAge : unavailable, metrics->tvlUnderlying ? *tvlAge : unavailable};
 }
 
-auto prepareVaultRead(const VaultPolicy& policy, const base::finality::BlockPosition& block)
-    -> std::expected<VaultReadPlan, VaultReadFailure>
+auto prepareVaultRead(const VaultPolicy& policy,
+    const base::finality::BlockPosition& block) -> std::expected<VaultReadPlan, VaultReadFailure>
 {
     namespace abi = encoding::abi;
     namespace contract = evm::contract;
     namespace erc20 = contract::erc20;
-    if (!validVaultPolicy(policy) || policy.provider != Provider::Morpho ||
-        policy.shareDecimals > 77) {
+    if (!validVaultPolicy(policy) || policy.provider != Provider::Morpho || policy.shareDecimals > 77) {
         return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
     }
     if (block.chainId != *core::UInt256::fromQuantity("0x2105") ||
@@ -918,8 +869,7 @@ auto prepareVaultRead(const VaultPolicy& policy, const base::finality::BlockPosi
     }
     const contract::Target vault{block.chainId, policy.vault};
     const contract::Target asset{block.chainId, policy.asset};
-    const auto wholeShare =
-        core::UInt256::fromDecimal("1" + std::string(policy.shareDecimals, '0'));
+    const auto wholeShare = core::UInt256::fromDecimal("1" + std::string(policy.shareDecimals, '0'));
     if (!wholeShare) {
         return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
     }
@@ -947,20 +897,15 @@ auto prepareVaultRead(const VaultPolicy& policy, const base::finality::BlockPosi
             return std::unexpected{VaultReadFailure{call->error()}};
         }
     }
-    return VaultReadPlan{
-        {{VaultReadMethod::Asset, *assetCall, block},
-         {VaultReadMethod::AssetDecimals, *assetDecimals, block},
-         {VaultReadMethod::ShareDecimals, *shareDecimals, block},
-         {VaultReadMethod::TotalAssets, *totalAssets, block},
-         {VaultReadMethod::TotalSupply, *supply, block},
-         {VaultReadMethod::ConvertWholeShare, *convert, block}}};
+    return VaultReadPlan{{{VaultReadMethod::Asset, *assetCall, block},
+        {VaultReadMethod::AssetDecimals, *assetDecimals, block},
+        {VaultReadMethod::ShareDecimals, *shareDecimals, block},
+        {VaultReadMethod::TotalAssets, *totalAssets, block}, {VaultReadMethod::TotalSupply, *supply, block},
+        {VaultReadMethod::ConvertWholeShare, *convert, block}}};
 }
 
-auto confirmVaultRead(
-    const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const VaultReadReply> replies)
-    -> std::expected<VaultChainObservation, VaultReadFailure>
+auto confirmVaultRead(const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const VaultReadReply> replies) -> std::expected<VaultChainObservation, VaultReadFailure>
 {
     namespace abi = encoding::abi;
     namespace erc20 = evm::contract::erc20;
@@ -1004,20 +949,10 @@ auto confirmVaultRead(
         }
     }
     return VaultChainObservation{
-        block,
-        policy.vault,
-        policy.asset,
-        *assetDecimals,
-        *shareDecimals,
-        *assets,
-        *supply,
-        *conversion};
+        block, policy.vault, policy.asset, *assetDecimals, *shareDecimals, *assets, *supply, *conversion};
 }
 
-auto compareVaultRead(
-    std::uint16_t status,
-    std::string_view body,
-    const VaultPolicy& policy,
+auto compareVaultRead(std::uint16_t status, std::string_view body, const VaultPolicy& policy,
     const base::finality::BlockPosition& block,
     std::span<const VaultReadReply> replies) -> std::expected<VaultComparison, VaultReadFailure>
 {
@@ -1035,13 +970,13 @@ auto compareVaultRead(
     return VaultComparison{std::move(*reported), *observed, assets, supply, price};
 }
 
-auto prepareQueueRead(const VaultPolicy& policy, const base::finality::BlockPosition& block)
-    -> std::expected<QueueReadPlan, VaultReadFailure>
+auto prepareQueueRead(const VaultPolicy& policy,
+    const base::finality::BlockPosition& block) -> std::expected<QueueReadPlan, VaultReadFailure>
 {
     namespace contract = evm::contract;
     namespace erc20 = contract::erc20;
-    if (!validVaultPolicy(policy) || policy.provider != Provider::Upshift ||
-        policy.vault == policy.share || policy.vault == policy.asset) {
+    if (!validVaultPolicy(policy) || policy.provider != Provider::Upshift || policy.vault == policy.share ||
+        policy.vault == policy.asset) {
         return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
     }
     if (block.chainId != *core::UInt256::fromQuantity("0x2105") ||
@@ -1065,21 +1000,16 @@ auto prepareQueueRead(const VaultPolicy& policy, const base::finality::BlockPosi
         return std::unexpected{
             VaultReadFailure{!assetDecimals ? assetDecimals.error() : shareDecimals.error()}};
     }
-    return QueueReadPlan{
-        {{QueueReadMethod::Asset, *asset, block},
-         {QueueReadMethod::Share, *share, block},
-         {QueueReadMethod::AssetDecimals, *assetDecimals, block},
-         {QueueReadMethod::ShareDecimals, *shareDecimals, block},
-         {QueueReadMethod::DepositsPaused, *deposits, block},
-         {QueueReadMethod::WithdrawalsPaused, *withdrawals, block},
-         {QueueReadMethod::LagDuration, *lag, block}}};
+    return QueueReadPlan{{{QueueReadMethod::Asset, *asset, block}, {QueueReadMethod::Share, *share, block},
+        {QueueReadMethod::AssetDecimals, *assetDecimals, block},
+        {QueueReadMethod::ShareDecimals, *shareDecimals, block},
+        {QueueReadMethod::DepositsPaused, *deposits, block},
+        {QueueReadMethod::WithdrawalsPaused, *withdrawals, block},
+        {QueueReadMethod::LagDuration, *lag, block}}};
 }
 
-auto confirmQueueRead(
-    const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const QueueReadReply> replies)
-    -> std::expected<QueueChainObservation, VaultReadFailure>
+auto confirmQueueRead(const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const QueueReadReply> replies) -> std::expected<QueueChainObservation, VaultReadFailure>
 {
     namespace abi = encoding::abi;
     namespace erc20 = evm::contract::erc20;
@@ -1125,22 +1055,11 @@ auto confirmQueueRead(
     if (!lag) {
         return std::unexpected{VaultReadFailure{lag.error()}};
     }
-    return QueueChainObservation{
-        block,
-        policy.vault,
-        policy.asset,
-        policy.share,
-        *assetDecimals,
-        *shareDecimals,
-        std::get<bool>(deposits->front()),
-        std::get<bool>(withdrawals->front()),
-        *lag};
+    return QueueChainObservation{block, policy.vault, policy.asset, policy.share, *assetDecimals,
+        *shareDecimals, std::get<bool>(deposits->front()), std::get<bool>(withdrawals->front()), *lag};
 }
 
-auto compareQueueRead(
-    std::uint16_t status,
-    std::string_view body,
-    const VaultPolicy& policy,
+auto compareQueueRead(std::uint16_t status, std::string_view body, const VaultPolicy& policy,
     const base::finality::BlockPosition& block,
     std::span<const QueueReadReply> replies) -> std::expected<QueueComparison, VaultReadFailure>
 {
@@ -1153,14 +1072,13 @@ auto compareQueueRead(
         return std::unexpected{VaultReadFailure{reported.error()}};
     }
     const auto deposits = compareValue(reported->vault.depositsPaused, observed->depositsPaused);
-    const auto withdrawals =
-        compareValue(reported->vault.withdrawalsPaused, observed->withdrawalsPaused);
+    const auto withdrawals = compareValue(reported->vault.withdrawalsPaused, observed->withdrawalsPaused);
     const auto lag = compareValue(reported->vault.redemptionLagSeconds, observed->lagSeconds);
     return QueueComparison{std::move(*reported), *observed, deposits, withdrawals, lag};
 }
 
-auto decodeVaultObservation(std::uint16_t status, std::string_view body, const VaultPolicy& policy)
-    -> std::expected<VaultObservation, Failure>
+auto decodeVaultObservation(std::uint16_t status, std::string_view body,
+    const VaultPolicy& policy) -> std::expected<VaultObservation, Failure>
 {
     const auto root = response(status, body);
     if (!root) {
@@ -1183,12 +1101,9 @@ auto decodeVaultObservation(std::uint16_t status, std::string_view body, const V
     return result;
 }
 
-auto projectQueuedClaimDate(
-    const VaultPolicy& vault,
-    std::uint64_t minedUnixSeconds,
+auto projectQueuedClaimDate(const VaultPolicy& vault, std::uint64_t minedUnixSeconds,
     const core::UInt256& lagSeconds,
-    std::optional<std::string_view> estimatedDate)
-    -> std::expected<ClaimDateProjection, ClaimDateError>
+    std::optional<std::string_view> estimatedDate) -> std::expected<ClaimDateProjection, ClaimDateError>
 {
     if (!validVaultPolicy(vault) || vault.provider != Provider::Upshift) {
         return std::unexpected{ClaimDateError::InvalidPolicy};
@@ -1216,19 +1131,16 @@ auto projectQueuedClaimDate(
     const auto instant =
         time::sys_seconds{time::seconds{static_cast<time::seconds::rep>(minedUnixSeconds + lag)}};
     const time::year_month_day date{time::floor<time::days>(instant)};
-    auto candidate = std::format(
-        "{:04}-{:02}-{:02}",
-        static_cast<int>(date.year()),
-        static_cast<unsigned>(date.month()),
-        static_cast<unsigned>(date.day()));
+    auto candidate = std::format("{:04}-{:02}-{:02}", static_cast<int>(date.year()),
+        static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()));
     const auto comparison = !estimatedDate                ? ValueComparison::Unavailable
                             : *estimatedDate == candidate ? ValueComparison::Equal
                                                           : ValueComparison::Different;
     return ClaimDateProjection{std::move(candidate), comparison};
 }
 
-auto decodeRedemption(std::uint16_t status, std::string_view body, const RedemptionPolicy& policy)
-    -> std::expected<Redemption, Failure>
+auto decodeRedemption(std::uint16_t status, std::string_view body,
+    const RedemptionPolicy& policy) -> std::expected<Redemption, Failure>
 {
     const auto validDate = [](std::string_view date) {
         return date.size() == 10 && utcSecond(std::string{date} + "T00:00:00Z");
@@ -1253,9 +1165,8 @@ auto decodeRedemption(std::uint16_t status, std::string_view body, const Redempt
     }
     std::optional<core::UInt256> shares, assets, net, difference;
     std::optional<bool> claimable;
-    if (!optionalAmount(*root, "shares", shares) || !shares ||
-        !optionalAmount(*root, "assets", assets) || !assets ||
-        !optionalAmount(*root, "assetsAfterFee", net) ||
+    if (!optionalAmount(*root, "shares", shares) || !shares || !optionalAmount(*root, "assets", assets) ||
+        !assets || !optionalAmount(*root, "assetsAfterFee", net) ||
         !optionalFlag(*root, "claimable", claimable) || !claimable) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
@@ -1276,24 +1187,15 @@ auto decodeRedemption(std::uint16_t status, std::string_view body, const Redempt
     if (!*claimable && !problem) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
-    return Redemption{
-        std::string{policy.vault.id},
-        policy.wallet,
-        date->text,
-        *shares,
-        *assets,
-        net,
-        difference,
-        *claimable,
-        std::move(problem)};
+    return Redemption{std::string{policy.vault.id}, policy.wallet, date->text, *shares, *assets, net,
+        difference, *claimable, std::move(problem)};
 }
 
 namespace {
 
 /** @brief Shared bounded discovery projection, with one parse per response. */
 template <typename Page, typename Project>
-auto catalogOf(std::uint16_t status, std::string_view body, Project project)
-    -> std::expected<Page, Failure>
+auto catalogOf(std::uint16_t status, std::string_view body, Project project) -> std::expected<Page, Failure>
 {
     const auto root = response(status, body);
     if (!root) {
@@ -1308,8 +1210,7 @@ auto catalogOf(std::uint16_t status, std::string_view body, Project project)
     }
     Page result{};
     if (const auto* next = json::field(*root, "nextPageToken")) {
-        if (next->kind != json::Kind::String ||
-            (!next->text.empty() && !printable(next->text, 1024))) {
+        if (next->kind != json::Kind::String || (!next->text.empty() && !printable(next->text, 1024))) {
             return std::unexpected{Failure{Error::InvalidSchema}};
         }
         result.nextPageToken = next->text;
@@ -1341,19 +1242,16 @@ auto catalogOf(std::uint16_t status, std::string_view body, Project project)
 
 auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>
 {
-    return catalogOf<Catalog>(
-        status, body, [](const json::Node&, Vault vault) -> std::expected<Vault, Error> {
-            return vault;
-        });
+    return catalogOf<Catalog>(status, body, [](const json::Node&, Vault vault) -> std::expected<Vault, Error> {
+        return vault;
+    });
 }
 
-auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
-    -> std::expected<CatalogObservation, Failure>
+auto decodeCatalogObservation(
+    std::uint16_t status, std::string_view body) -> std::expected<CatalogObservation, Failure>
 {
     return catalogOf<CatalogObservation>(
-        status,
-        body,
-        [](const json::Node& node, Vault vault) -> std::expected<CatalogEntry, Error> {
+        status, body, [](const json::Node& node, Vault vault) -> std::expected<CatalogEntry, Error> {
             CatalogEntry entry{std::move(vault), {}, {}};
             if (!optionalMetrics(node, entry.metrics)) {
                 return std::unexpected{Error::InvalidSchema};
@@ -1373,7 +1271,7 @@ constexpr std::size_t maximumBatchCalls{16};
 
 constexpr std::size_t maximumCallDataSize{16 * 1024};
 
-auto hexNibble(char c) noexcept -> int
+int hexNibble(char c) noexcept
 {
     if (c >= '0' && c <= '9') {
         return c - '0';
@@ -1389,19 +1287,17 @@ auto hexNibble(char c) noexcept -> int
 
 bool validCallData(std::string_view data)
 {
-    return data.starts_with("0x") && data.size() >= 10 &&
-           data.size() <= 2 + 2 * maximumCallDataSize && data.size() % 2 == 0 &&
-           std::ranges::all_of(data.substr(2), [](char c) {
+    return data.starts_with("0x") && data.size() >= 10 && data.size() <= 2 + 2 * maximumCallDataSize &&
+           data.size() % 2 == 0 && std::ranges::all_of(data.substr(2), [](char c) {
                return hexNibble(c) >= 0;
            });
 }
 
 bool equalCallData(std::string_view a, std::string_view b)
 {
-    return a.size() == b.size() &&
-           std::ranges::equal(a.substr(2), b.substr(2), [](char left, char right) {
-               return hexNibble(left) == hexNibble(right);
-           });
+    return a.size() == b.size() && std::ranges::equal(a.substr(2), b.substr(2), [](char left, char right) {
+        return hexNibble(left) == hexNibble(right);
+    });
 }
 
 bool onlyKeys(const json::Node& node, std::span<const std::string_view> keys)
@@ -1445,8 +1341,8 @@ bool validBatchPolicy(const BatchPolicy& policy)
 
 }
 
-auto inspectUnsignedBatch(std::uint16_t status, std::string_view body, const BatchPolicy& policy)
-    -> std::expected<BatchObservation, Failure>
+auto inspectUnsignedBatch(std::uint16_t status, std::string_view body,
+    const BatchPolicy& policy) -> std::expected<BatchObservation, Failure>
 {
     if (!validBatchPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1456,13 +1352,7 @@ auto inspectUnsignedBatch(std::uint16_t status, std::string_view body, const Bat
         return std::unexpected{root.error()};
     }
     constexpr std::array<std::string_view, 7> batchKeys{
-        "version",
-        "from",
-        "chainId",
-        "calls",
-        "atomicRequired",
-        "capabilities",
-        "estimatedClaimDate"};
+        "version", "from", "chainId", "calls", "atomicRequired", "capabilities", "estimatedClaimDate"};
     if (!onlyKeys(*root, batchKeys)) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
@@ -1527,8 +1417,8 @@ auto inspectUnsignedBatch(std::uint16_t status, std::string_view body, const Bat
     return result;
 }
 
-auto CatalogReadRequest::correlate(std::uint16_t status, std::string_view body) const
-    -> std::expected<CatalogObservation, Failure>
+auto CatalogReadRequest::correlate(
+    std::uint16_t status, std::string_view body) const -> std::expected<CatalogObservation, Failure>
 {
     return decodeCatalogObservation(status, body);
 }
@@ -1537,13 +1427,13 @@ namespace {
 
 constexpr std::string_view lendTarget{"/earn/v1/lend"};
 
-auto vaultTarget(std::string_view id) -> std::string
+std::string vaultTarget(std::string_view id)
 {
     return std::string{lendTarget} + "/vaults/" + std::string{id};
 }
 
 /** @brief Encode the colon separators of an already validated UTC timestamp. */
-auto timestampQuery(std::string_view value) -> std::string
+std::string timestampQuery(std::string_view value)
 {
     std::string result;
     for (const auto c : value) {
@@ -1568,8 +1458,8 @@ auto readResult(std::expected<T, Failure> decoded) -> std::expected<ReadResult, 
 }
 
 ReadRequest::OwnedVault::OwnedVault(const VaultPolicy& policy)
-    : id{policy.id}, provider{policy.provider}, vault{policy.vault}, asset{policy.asset},
-      share{policy.share}, assetDecimals{policy.assetDecimals}, shareDecimals(policy.shareDecimals)
+    : id{policy.id}, provider{policy.provider}, vault{policy.vault}, asset{policy.asset}, share{policy.share},
+      assetDecimals{policy.assetDecimals}, shareDecimals(policy.shareDecimals)
 {
 }
 
@@ -1597,18 +1487,16 @@ auto ReadRequest::vault(const VaultPolicy& policy) -> std::expected<ReadRequest,
     return result;
 }
 
-auto ReadRequest::positions(const core::Address& wallet, std::span<const VaultPolicy> vaults)
-    -> std::expected<ReadRequest, Failure>
+auto ReadRequest::positions(
+    const core::Address& wallet, std::span<const VaultPolicy> vaults) -> std::expected<ReadRequest, Failure>
 {
     if (wallet == core::Address{core::Address::Bytes{}} || vaults.size() > 128) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
-    ReadRequest result{
-        Kind::Positions, std::string{lendTarget} + "/positions?address=" + wallet.toHex()};
+    ReadRequest result{Kind::Positions, std::string{lendTarget} + "/positions?address=" + wallet.toHex()};
     result.m_wallet = wallet;
     for (const auto& vault : vaults) {
-        if (!validVaultPolicy(vault) ||
-            std::ranges::any_of(result.m_vaults, [&](const OwnedVault& prior) {
+        if (!validVaultPolicy(vault) || std::ranges::any_of(result.m_vaults, [&](const OwnedVault& prior) {
                 return prior.id == vault.id;
             })) {
             return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1618,8 +1506,8 @@ auto ReadRequest::positions(const core::Address& wallet, std::span<const VaultPo
     return result;
 }
 
-auto ReadRequest::position(const core::Address& wallet, const VaultPolicy& vault)
-    -> std::expected<ReadRequest, Failure>
+auto ReadRequest::position(
+    const core::Address& wallet, const VaultPolicy& vault) -> std::expected<ReadRequest, Failure>
 {
     if (!validPolicy(wallet, vault)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1635,9 +1523,9 @@ auto ReadRequest::earnings(const EarningsPolicy& policy) -> std::expected<ReadRe
     const auto period = periodName(policy.period);
     if (!validPolicy(policy.wallet, policy.vault) || period.empty() ||
         (policy.period == Period::Custom
-             ? (!policy.start || !utcSecond(*policy.start) ||
-                (policy.end && (!utcSecond(*policy.end) || *policy.end <= *policy.start)))
-             : (policy.start.has_value() || policy.end.has_value()))) {
+                ? (!policy.start || !utcSecond(*policy.start) ||
+                      (policy.end && (!utcSecond(*policy.end) || *policy.end <= *policy.start)))
+                : (policy.start.has_value() || policy.end.has_value()))) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
     auto target = vaultTarget(policy.vault.id) + "/earnings/" + policy.wallet.toHex() +
@@ -1667,23 +1555,22 @@ auto ReadRequest::redemption(const RedemptionPolicy& policy) -> std::expected<Re
         policy.claimDate.size() != 10 || !utcSecond(std::string{policy.claimDate} + "T00:00:00Z")) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
-    ReadRequest result{
-        Kind::Redemption,
-        std::string{lendTarget} + "/redemptions?address=" + policy.wallet.toHex() + "&vaultId=" +
-            std::string{policy.vault.id} + "&claimDate=" + std::string{policy.claimDate}};
+    ReadRequest result{Kind::Redemption,
+        std::string{lendTarget} + "/redemptions?address=" + policy.wallet.toHex() +
+            "&vaultId=" + std::string{policy.vault.id} + "&claimDate=" + std::string{policy.claimDate}};
     result.m_wallet = policy.wallet;
     result.m_vaults.emplace_back(policy.vault);
     result.m_claimDate = policy.claimDate;
     return result;
 }
 
-auto ReadRequest::target() const& noexcept -> std::string_view
+std::string_view ReadRequest::target() const& noexcept
 {
     return m_target;
 }
 
-auto ReadRequest::correlate(std::uint16_t status, std::string_view body) const
-    -> std::expected<ReadResult, Failure>
+auto ReadRequest::correlate(
+    std::uint16_t status, std::string_view body) const -> std::expected<ReadResult, Failure>
 {
     switch (m_kind) {
     case Kind::Catalog:
@@ -1701,13 +1588,8 @@ auto ReadRequest::correlate(std::uint16_t status, std::string_view body) const
     case Kind::Position:
         return readResult(decodePosition(status, body, *m_wallet, m_vaults.front().view()));
     case Kind::Earnings:
-        return readResult(decodeEarnings(
-            status,
-            body,
-            EarningsPolicy{
-                *m_wallet,
-                m_vaults.front().view(),
-                m_period,
+        return readResult(decodeEarnings(status, body,
+            EarningsPolicy{*m_wallet, m_vaults.front().view(), m_period,
                 m_start ? std::optional<std::string_view>{*m_start} : std::nullopt,
                 m_end ? std::optional<std::string_view>{*m_end} : std::nullopt}));
     case Kind::Redemption:
@@ -1721,8 +1603,8 @@ PositionReadRequest::PositionReadRequest(ReadRequest request) : m_request(std::m
 {
 }
 
-auto PositionReadRequest::position(const core::Address& wallet, const VaultPolicy& vault)
-    -> std::expected<PositionReadRequest, Failure>
+auto PositionReadRequest::position(
+    const core::Address& wallet, const VaultPolicy& vault) -> std::expected<PositionReadRequest, Failure>
 {
     auto request = ReadRequest::position(wallet, vault);
     if (!request) {
@@ -1731,8 +1613,7 @@ auto PositionReadRequest::position(const core::Address& wallet, const VaultPolic
     return PositionReadRequest{std::move(*request)};
 }
 
-auto PositionReadRequest::positions(
-    const core::Address& wallet,
+auto PositionReadRequest::positions(const core::Address& wallet,
     std::span<const VaultPolicy> vaults) -> std::expected<PositionReadRequest, Failure>
 {
     auto request = ReadRequest::positions(wallet, vaults);
@@ -1742,17 +1623,17 @@ auto PositionReadRequest::positions(
     return PositionReadRequest{std::move(*request)};
 }
 
-auto PositionReadRequest::target() const& noexcept -> std::string_view
+std::string_view PositionReadRequest::target() const& noexcept
 {
     return m_request.target();
 }
 
-auto PositionReadRequest::correlate(std::uint16_t status, std::string_view body) const
-    -> std::expected<PositionReadResult, Failure>
+auto PositionReadRequest::correlate(
+    std::uint16_t status, std::string_view body) const -> std::expected<PositionReadResult, Failure>
 {
     if (m_request.m_kind == ReadRequest::Kind::Position) {
-        auto decoded = decodePositionObservation(
-            status, body, *m_request.m_wallet, m_request.m_vaults.front().view());
+        auto decoded =
+            decodePositionObservation(status, body, *m_request.m_wallet, m_request.m_vaults.front().view());
         if (!decoded) {
             return std::unexpected{decoded.error()};
         }

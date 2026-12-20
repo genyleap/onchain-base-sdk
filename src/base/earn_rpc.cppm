@@ -33,12 +33,8 @@ enum class Error {
     InconsistentPosition
 };
 
-using Failure = std::variant<
-    Error,
-    VaultReadFailure,
-    evm::events::rpc::Failure,
-    onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError>;
+using Failure = std::variant<Error, VaultReadFailure, evm::events::rpc::Failure,
+    onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
 
 /** @brief Gross share conversion at the same observed block as the vault data. */
 struct PositionChainObservation final {
@@ -56,13 +52,8 @@ struct PositionComparison final {
     ValueComparison grossAssets;
 };
 
-using Observation = std::variant<
-    VaultChainObservation,
-    VaultComparison,
-    PositionChainObservation,
-    PositionComparison,
-    QueueChainObservation,
-    QueueComparison>;
+using Observation = std::variant<VaultChainObservation, VaultComparison, PositionChainObservation,
+    PositionComparison, QueueChainObservation, QueueComparison>;
 
 enum class Phase {
     Ready,
@@ -91,60 +82,36 @@ enum class Phase {
  */
 class VaultReadSession final {
 public:
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client,
-        const VaultPolicy& policy,
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, const VaultPolicy& policy,
         const base::finality::BlockPosition& block,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+        transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
 
     /** @brief Validate the associated API response before any I/O, then compare at completion. */
-    [[nodiscard]] static auto createComparison(
-        onchain::rpc::client::Client& client,
-        std::uint16_t status,
-        std::string_view body,
-        const VaultPolicy& policy,
-        const base::finality::BlockPosition& block,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+    [[nodiscard]] static auto createComparison(onchain::rpc::client::Client& client, std::uint16_t status,
+        std::string_view body, const VaultPolicy& policy, const base::finality::BlockPosition& block,
+        transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
 
     /** @brief Acquire same-block vault data and the selected wallet's gross position. */
-    [[nodiscard]] static auto createPosition(
-        onchain::rpc::client::Client& client,
-        const core::Address& wallet,
-        const VaultPolicy& policy,
-        const base::finality::BlockPosition& block,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+    [[nodiscard]] static auto createPosition(onchain::rpc::client::Client& client,
+        const core::Address& wallet, const VaultPolicy& policy, const base::finality::BlockPosition& block,
+        transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
 
     /** @brief Validate and own a reported position, then compare gross amounts. */
-    [[nodiscard]] static auto createPositionComparison(
-        onchain::rpc::client::Client& client,
-        std::uint16_t status,
-        std::string_view body,
-        const core::Address& wallet,
-        const VaultPolicy& policy,
+    [[nodiscard]] static auto createPositionComparison(onchain::rpc::client::Client& client,
+        std::uint16_t status, std::string_view body, const core::Address& wallet, const VaultPolicy& policy,
         const base::finality::BlockPosition& block,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+        transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
 
     /** @brief Acquire seven queue configuration values at a selected block. */
-    [[nodiscard]] static auto createQueue(
-        onchain::rpc::client::Client& client,
-        const VaultPolicy& policy,
+    [[nodiscard]] static auto createQueue(onchain::rpc::client::Client& client, const VaultPolicy& policy,
         const base::finality::BlockPosition& block,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+        transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
 
     /** @brief Validate and own the associated Get Vault response before I/O. */
-    [[nodiscard]] static auto createQueueComparison(
-        onchain::rpc::client::Client& client,
-        std::uint16_t status,
-        std::string_view body,
-        const VaultPolicy& policy,
+    [[nodiscard]] static auto createQueueComparison(onchain::rpc::client::Client& client,
+        std::uint16_t status, std::string_view body, const VaultPolicy& policy,
         const base::finality::BlockPosition& block,
-        transport::Options options)
-        -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
+        transport::Options options) -> std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure>;
 
     VaultReadSession(const VaultReadSession&) = delete;
     auto operator=(const VaultReadSession&) -> VaultReadSession& = delete;
@@ -161,16 +128,12 @@ private:
 
     using Plan = std::variant<VaultReadPlan, QueueReadPlan>;
 
-    VaultReadSession(
-        onchain::rpc::client::Client& client,
-        const VaultPolicy& policy,
-        Plan plan,
+    VaultReadSession(onchain::rpc::client::Client& client, const VaultPolicy& policy, Plan plan,
         transport::Options options);
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
-        -> Result;
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
     [[nodiscard]] auto selectedBlock() const noexcept -> const base::finality::BlockPosition&;
-    [[nodiscard]] auto readCount() const noexcept -> std::size_t;
+    [[nodiscard]] std::size_t readCount() const noexcept;
     [[nodiscard]] auto finishQueue(const QueueReadPlan& plan) -> Result;
     [[nodiscard]] auto readHeader(Phase next) -> Result;
     [[nodiscard]] auto readCall() -> Result;

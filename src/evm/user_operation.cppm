@@ -29,17 +29,15 @@ enum class Error {
 using GasPair = std::array<std::uint8_t, 32>;
 
 /** @brief Pack two unsigned quantities; reject either value above 128 bits. */
-[[nodiscard]] auto packGasPair(const core::UInt256& high, const core::UInt256& low)
-    -> std::expected<GasPair, Error>;
+[[nodiscard]] auto packGasPair(
+    const core::UInt256& high, const core::UInt256& low) -> std::expected<GasPair, Error>;
 
 /** @brief Build v0.7 initCode from explicit factory and borrowed factory calldata. */
-[[nodiscard]] auto packFactory(const core::Address& factory, std::span<const std::uint8_t> data)
-    -> std::expected<std::vector<std::uint8_t>, Error>;
+[[nodiscard]] auto packFactory(const core::Address& factory,
+    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>;
 
 /** @brief Build v0.7 paymasterAndData; no sponsorship or deployment proof is implied. */
-[[nodiscard]] auto packPaymaster(
-    const core::Address& paymaster,
-    const core::UInt256& verificationGas,
+[[nodiscard]] auto packPaymaster(const core::Address& paymaster, const core::UInt256& verificationGas,
     const core::UInt256& postOpGas,
     std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>;
 
@@ -70,9 +68,7 @@ using Failure = std::variant<Error, crypto::Error>;
  * to 128 KiB. This is not simulation, account verification, signing authority,
  * sponsorship approval, or support for v0.8/v0.9 typed-data hashing.
  */
-[[nodiscard]] auto hashV07(
-    const UnsignedV07& operation,
-    const core::Address& entryPoint,
+[[nodiscard]] auto hashV07(const UnsignedV07& operation, const core::Address& entryPoint,
     const core::UInt256& chainId,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
 
@@ -80,8 +76,8 @@ using Failure = std::variant<Error, crypto::Error>;
  * @brief Build canonical 20-byte EIP-7702 marker followed by optional initialization data.
  * @note Does not create, sign, or verify an EIP-7702 authorization.
  */
-[[nodiscard]] auto packDelegatedInitCode(std::span<const std::uint8_t> data)
-    -> std::expected<std::vector<std::uint8_t>, Error>;
+[[nodiscard]] auto packDelegatedInitCode(
+    std::span<const std::uint8_t> data) -> std::expected<std::vector<std::uint8_t>, Error>;
 
 /**
  * @brief Compute EntryPoint v0.8 EIP-712 userOpHash.
@@ -90,11 +86,8 @@ using Failure = std::variant<Error, crypto::Error>;
  * @note Nonempty initCode must have at least 20 bytes. No chain/delegate lookup,
  * authorization or signing is performed. All paymaster bytes are committed.
  */
-[[nodiscard]] auto hashV08(
-    const PackedOperation& operation,
-    const core::Address& entryPoint,
-    const core::UInt256& chainId,
-    const std::optional<core::Address>& delegate,
+[[nodiscard]] auto hashV08(const PackedOperation& operation, const core::Address& entryPoint,
+    const core::UInt256& chainId, const std::optional<core::Address>& delegate,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
 
 /**
@@ -104,11 +97,8 @@ using Failure = std::variant<Error, crypto::Error>;
  * Reject malformed suffix lengths before calling the provider. No sponsor
  * signature verification, sponsorship approval or dispatch.
  */
-[[nodiscard]] auto hashV09(
-    const PackedOperation& operation,
-    const core::Address& entryPoint,
-    const core::UInt256& chainId,
-    const std::optional<core::Address>& delegate,
+[[nodiscard]] auto hashV09(const PackedOperation& operation, const core::Address& entryPoint,
+    const core::UInt256& chainId, const std::optional<core::Address>& delegate,
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
 
 }

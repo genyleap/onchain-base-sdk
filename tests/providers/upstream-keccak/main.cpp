@@ -63,14 +63,9 @@ int main()
             const auto input = std::span{buffer}.subspan(offset, vector.size);
             const auto actual = provider.digest(std::as_bytes(input));
             if (!actual || !matches(actual->bytes(), vector.hash256) ||
-                !matches(
-                    representation<32>(ethash_keccak256(input.data(), input.size())),
-                    vector.hash256) ||
-                !matches(
-                    representation<64>(ethash_keccak512(input.data(), input.size())),
-                    vector.hash512)) {
-                std::fprintf(
-                    stderr, "Vector mismatch at length %zu offset %zu\n", vector.size, offset);
+                !matches(representation<32>(ethash_keccak256(input.data(), input.size())), vector.hash256) ||
+                !matches(representation<64>(ethash_keccak512(input.data(), input.size())), vector.hash512)) {
+                std::fprintf(stderr, "Vector mismatch at length %zu offset %zu\n", vector.size, offset);
                 return 1;
             }
             checks += 3;
@@ -91,8 +86,6 @@ int main()
     }
     checks += 2;
     std::printf(
-        "PASS: %zu checks, %zu upstream vector pairs, eight alignment offsets\n",
-        checks,
-        vectors.size());
+        "PASS: %zu checks, %zu upstream vector pairs, eight alignment offsets\n", checks, vectors.size());
     return 0;
 }

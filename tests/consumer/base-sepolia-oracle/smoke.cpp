@@ -45,15 +45,14 @@ auto quantity(std::string_view text) -> UInt256
 auto wire() -> std::expected<tx::Preimage, tx::Error>
 {
     const auto chain = quantity("0x14a34");
-    return tx::prepare(chain, {
-        .chainId = chain,
-        .nonce = 0,
-        .maxPriorityFeePerGas = quantity("0x1"),
-        .maxFeePerGas = quantity("0x3b9aca00"),
-        .gasLimit = 21000,
-        .destination = onchain::core::Address{onchain::core::Address::Bytes{}},
-        .value = {},
-        .calldata = {}});
+    return tx::prepare(chain, {.chainId = chain,
+                                  .nonce = 0,
+                                  .maxPriorityFeePerGas = quantity("0x1"),
+                                  .maxFeePerGas = quantity("0x3b9aca00"),
+                                  .gasLimit = 21000,
+                                  .destination = onchain::core::Address{onchain::core::Address::Bytes{}},
+                                  .value = {},
+                                  .calldata = {}});
 }
 
 auto header(const codec::Success& reply) -> std::optional<read::Block>
@@ -71,13 +70,13 @@ auto header(const codec::Success& reply) -> std::optional<read::Block>
     return read::Block{*number, *hash};
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend,
-           std::string_view method, std::string_view params, Clock::time_point deadline)
-    -> std::optional<codec::Success>
+auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
+    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    if (!client.submit(method, params, {.deadline = deadline},
-            [reply](rpc::Result result) noexcept { reply->emplace(std::move(result)); })) {
+    if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        })) {
         return std::nullopt;
     }
     while (Clock::now() < deadline && (!*reply || !backend.idle())) {
@@ -97,12 +96,11 @@ auto query(rpc::Client& client, transport::HttpsTransport& backend,
     return std::nullopt;
 }
 
-auto observe(rpc::Client& client, transport::HttpsTransport& backend,
-             const read::Block& block, const read::Query& request, Clock::time_point deadline)
-    -> std::optional<read::Observation>
+auto observe(rpc::Client& client, transport::HttpsTransport& backend, const read::Block& block,
+    const read::Query& request, Clock::time_point deadline) -> std::optional<read::Observation>
 {
-    auto session = read::ReadSession::create(client, quantity("0x14a34"),
-        oracle::Profile::Isthmus, block, request, {.deadline = deadline});
+    auto session = read::ReadSession::create(
+        client, quantity("0x14a34"), oracle::Profile::Isthmus, block, request, {.deadline = deadline});
     if (!session) {
         std::println(stderr, "oracle preparation failed");
         return std::nullopt;
@@ -134,7 +132,8 @@ int offline()
     if (!bytes || bytes->empty() || bytes->front() != 2) {
         return 1;
     }
-    const auto block = header({R"({"number":"0x1","hash":"0x0000000000000000000000000000000000000000000000000000000000000001"})"});
+    const auto block = header(
+        {R"({"number":"0x1","hash":"0x0000000000000000000000000000000000000000000000000000000000000001"})"});
     const auto bad = header({R"({"number":"0x01","hash":"0x00"})"});
     const auto prepared = oracle::getL1Fee(quantity("0x14a34"), oracle::Profile::Isthmus, *bytes);
     return block && !bad && prepared && prepared->target.chainId == quantity("0x14a34") ? 0 : 2;
@@ -168,8 +167,12 @@ int live()
         size >>= 8u;
     }
     const auto l1 = observe(client, **backend, *block, read::L1Fee{*bytes}, deadline);
-    const auto bound = l1 ? observe(client, **backend, *block, read::L1UpperBound{UInt256{sizeBytes}}, deadline) : std::nullopt;
-    const auto op = bound ? observe(client, **backend, *block, read::OperatorFee{quantity("0x5208")}, deadline) : std::nullopt;
+    const auto bound =
+        l1 ? observe(client, **backend, *block, read::L1UpperBound{UInt256{sizeBytes}}, deadline)
+           : std::nullopt;
+    const auto op = bound
+                        ? observe(client, **backend, *block, read::OperatorFee{quantity("0x5208")}, deadline)
+                        : std::nullopt;
     if (!l1 || !bound || !op) {
         return 7;
     }
@@ -182,7 +185,8 @@ int live()
     if (!total) {
         return 9;
     }
-    std::println("chain=84532 block={} hash={} unsignedBytes={} l1Wei={} sizeEstimateWei={} operatorWei={} illustrativeTotalWei={} repeated=verified",
+    std::println(
+        "chain=84532 block={} hash={} unsignedBytes={} l1Wei={} sizeEstimateWei={} operatorWei={} illustrativeTotalWei={} repeated=verified",
         block->number.toQuantity(), block->hash.toHex(), bytes->size(), l1->fee.toQuantity(),
         bound->fee.toQuantity(), op->fee.toQuantity(), total->totalFee.toQuantity());
     return 0;

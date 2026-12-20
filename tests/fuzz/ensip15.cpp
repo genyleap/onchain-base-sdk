@@ -68,8 +68,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (size > 4096) {
         return 0;
     }
-    const auto input = size == 0 ? std::string_view{}
-                                 : std::string_view{reinterpret_cast<const char*>(data), size};
+    const auto input =
+        size == 0 ? std::string_view{} : std::string_view{reinterpret_cast<const char*>(data), size};
     checkCanonical(input);
     checkName(input);
     return 0;

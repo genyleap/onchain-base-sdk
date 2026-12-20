@@ -24,29 +24,29 @@ using core::UInt256;
 constexpr Address zeroAddress{Address::Bytes{}};
 constexpr Hash256 zeroNonce{Hash256::Bytes{}};
 
-auto revalidate(const Requirement& requirement, const x402::Policy& policy)
-    -> std::expected<Requirement, x402::Error>
+auto revalidate(
+    const Requirement& requirement, const x402::Policy& policy) -> std::expected<Requirement, x402::Error>
 {
     // Delegate all requirement constraints to the canonical validator.
     const auto asset = requirement.asset.toHex();
     const auto recipient = requirement.recipient.toHex();
     const auto amount = requirement.amount.toDecimal();
-    const std::string_view network = requirement.chainId == *UInt256::fromDecimal("8453")
-        ? "eip155:8453" : requirement.chainId == *UInt256::fromDecimal("84532")
-        ? "eip155:84532" : "";
-    return x402::validate({
-        .version = 2,
-        .resource = requirement.resource,
-        .scheme = "exact",
-        .network = network,
-        .amount = amount,
-        .asset = asset,
-        .payTo = recipient,
-        .maxTimeoutSeconds = requirement.maxTimeoutSeconds,
-        .assetTransferMethod = "eip3009",
-        .paymentFlow = "authorization",
-        .domainName = requirement.domainName,
-        .domainVersion = requirement.domainVersion}, policy);
+    const std::string_view network = requirement.chainId == *UInt256::fromDecimal("8453")    ? "eip155:8453"
+                                     : requirement.chainId == *UInt256::fromDecimal("84532") ? "eip155:84532"
+                                                                                             : "";
+    return x402::validate({.version = 2,
+                              .resource = requirement.resource,
+                              .scheme = "exact",
+                              .network = network,
+                              .amount = amount,
+                              .asset = asset,
+                              .payTo = recipient,
+                              .maxTimeoutSeconds = requirement.maxTimeoutSeconds,
+                              .assetTransferMethod = "eip3009",
+                              .paymentFlow = "authorization",
+                              .domainName = requirement.domainName,
+                              .domainVersion = requirement.domainVersion},
+        policy);
 }
 
 }
@@ -57,8 +57,7 @@ PreparedAuthorization::PreparedAuthorization(Requirement requirement, Fields fie
 }
 
 auto PreparedAuthorization::capture(const Requirement& requirement, const Fields& fields,
-                                    const Policy& policy)
-    -> std::expected<PreparedAuthorization, Failure>
+    const Policy& policy) -> std::expected<PreparedAuthorization, Failure>
 {
     if (policy.expectedPayer == zeroAddress || policy.nowUnixSeconds == 0 ||
         policy.maximumBackdateSeconds == 0) {

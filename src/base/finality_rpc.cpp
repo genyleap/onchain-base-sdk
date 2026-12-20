@@ -32,7 +32,7 @@ namespace client = onchain::rpc::client;
 namespace codec = onchain::rpc::codec;
 namespace events = evm::events;
 
-auto heightParams(std::uint64_t number) -> std::string
+std::string heightParams(std::uint64_t number)
 {
     std::array<char, 16> digits{};
     const auto converted = std::to_chars(digits.data(), digits.data() + digits.size(), number, 16);
@@ -50,14 +50,12 @@ bool consistent(const events::BlockHeader& older, const events::BlockHeader& new
     if (older.position.number > newer.position.number) {
         return false;
     }
-    return newer.position.number - older.position.number != 1 ||
-           newer.parentHash == older.position.hash;
+    return newer.position.number - older.position.number != 1 || newer.parentHash == older.position.hash;
 }
 
 }
 
-ReadSession::ReadSession(client::Client& client, BlockPosition candidate,
-                         transport::Options options) noexcept
+ReadSession::ReadSession(client::Client& client, BlockPosition candidate, transport::Options options) noexcept
     : m_client{client}, m_candidate{candidate}, m_options{options}
 {
 }
@@ -81,8 +79,8 @@ auto ReadSession::dispatch(std::string_view method, std::string_view params, Pha
 
 auto ReadSession::recheck() -> Result
 {
-    return dispatch("eth_getBlockByNumber", heightParams(m_heads[m_recheck]->position.number),
-                    Phase::RecheckPending);
+    return dispatch(
+        "eth_getBlockByNumber", heightParams(m_heads[m_recheck]->position.number), Phase::RecheckPending);
 }
 
 auto ReadSession::finish() -> Result
@@ -119,14 +117,13 @@ auto ReadSession::advance() -> Result
     if (!result) {
         return std::unexpected{Failure{std::move(result.error())}};
     }
-    const auto stop = m_options.cancellation.stop_requested()
-                          ? std::optional{transport::Error::Cancelled}
-                          : transport::Clock::now() >= m_options.deadline
-                                ? std::optional{transport::Error::DeadlineExceeded}
-                                : std::nullopt;
+    const auto stop = m_options.cancellation.stop_requested() ? std::optional{transport::Error::Cancelled}
+                      : transport::Clock::now() >= m_options.deadline
+                          ? std::optional{transport::Error::DeadlineExceeded}
+                          : std::nullopt;
     if (stop) {
-        return std::unexpected{Failure{client::Failure{
-            .cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{
+            Failure{client::Failure{.cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
     }
     if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
         return std::unexpected{Failure{std::move(*remote)}};
@@ -171,8 +168,7 @@ auto ReadSession::advance() -> Result
             atHead = atHead || head->position.number == m_candidate.number;
         }
         if (!atHead && m_candidate.number < heads.unsafe.number) {
-            return dispatch("eth_getBlockByNumber", heightParams(m_candidate.number),
-                            Phase::CandidatePending);
+            return dispatch("eth_getBlockByNumber", heightParams(m_candidate.number), Phase::CandidatePending);
         }
         return recheck();
     }
@@ -199,8 +195,8 @@ auto ReadSession::advance() -> Result
             return recheck();
         }
         if (m_canonical) {
-            return dispatch("eth_getBlockByNumber", heightParams(m_candidate.number),
-                            Phase::CandidateRecheckPending);
+            return dispatch(
+                "eth_getBlockByNumber", heightParams(m_candidate.number), Phase::CandidateRecheckPending);
         }
         return finish();
     }

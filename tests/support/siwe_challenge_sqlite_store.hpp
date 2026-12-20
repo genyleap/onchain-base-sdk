@@ -29,9 +29,8 @@ auto prepare(sqlite3* db, const char* sql) -> Statement
 auto integer(sqlite3* db, const char* sql) -> sqlite3_int64
 {
     const auto statement = prepare(db, sql);
-    require(
-        sqlite3_step(statement.get()) == SQLITE_ROW &&
-        sqlite3_column_type(statement.get(), 0) == SQLITE_INTEGER);
+    require(sqlite3_step(statement.get()) == SQLITE_ROW &&
+            sqlite3_column_type(statement.get(), 0) == SQLITE_INTEGER);
     const auto value = sqlite3_column_int64(statement.get(), 0);
     require(sqlite3_step(statement.get()) == SQLITE_DONE);
     return value;
@@ -39,10 +38,8 @@ auto integer(sqlite3* db, const char* sql) -> sqlite3_int64
 
 void bind(sqlite3_stmt* statement, int index, std::string_view value)
 {
-    require(
-        sqlite3_bind_text64(
-            statement, index, value.data(), value.size(), SQLITE_TRANSIENT, SQLITE_UTF8) ==
-        SQLITE_OK);
+    require(sqlite3_bind_text64(
+                statement, index, value.data(), value.size(), SQLITE_TRANSIENT, SQLITE_UTF8) == SQLITE_OK);
 }
 
 void bind(sqlite3_stmt* statement, int index, time::sys_seconds value)
@@ -53,20 +50,16 @@ void bind(sqlite3_stmt* statement, int index, time::sys_seconds value)
 auto open(const char* path, sqlite3_int64 applicationId = 1329743187) -> Database
 {
     sqlite3* raw{};
-    const auto code =
-        sqlite3_open_v2(path, &raw, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nullptr);
+    const auto code = sqlite3_open_v2(path, &raw, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nullptr);
     Database db{raw, sqlite3_close_v2};
     require(code == SQLITE_OK && db != nullptr);
     require(sqlite3_busy_timeout(db.get(), 1500) == SQLITE_OK);
-    require(
-        integer(db.get(), "PRAGMA application_id") == applicationId &&
-        integer(db.get(), "PRAGMA user_version") == 1);
+    require(integer(db.get(), "PRAGMA application_id") == applicationId &&
+            integer(db.get(), "PRAGMA user_version") == 1);
     execute(db.get(), "PRAGMA synchronous=FULL");
     require(integer(db.get(), "PRAGMA synchronous") == 2);
     const auto mode = prepare(db.get(), "PRAGMA journal_mode");
-    require(
-        sqlite3_step(mode.get()) == SQLITE_ROW &&
-        sqlite3_column_type(mode.get(), 0) == SQLITE_TEXT);
+    require(sqlite3_step(mode.get()) == SQLITE_ROW && sqlite3_column_type(mode.get(), 0) == SQLITE_TEXT);
     const auto* name = sqlite3_column_text(mode.get(), 0);
     require(name != nullptr && std::string_view{reinterpret_cast<const char*>(name)} == "delete");
     require(sqlite3_step(mode.get()) == SQLITE_DONE);
@@ -75,10 +68,7 @@ auto open(const char* path, sqlite3_int64 applicationId = 1329743187) -> Databas
 
 /** @brief Execute a fixture transaction with an optional additional atomic effect. */
 template <typename Effect>
-auto consumeTransaction(
-    const char* path,
-    std::string_view mode,
-    const challenge::Request& request,
+auto consumeTransaction(const char* path, std::string_view mode, const challenge::Request& request,
     Effect effect) noexcept -> Outcome
 {
     bool commitAttempted{};
@@ -111,10 +101,10 @@ auto consumeTransaction(
         require((consumed == 0 || consumed == 1) && sqlite3_step(selected.get()) == SQLITE_DONE);
         // Independently controlled historical fixture clock, read in the
         // transaction. No system or production clock is modified.
-        const auto now = policy().now + (mode == "expired"           ? time::seconds{240}
-                                         : mode == "clock-rollback"  ? time::seconds{-1}
-                                         : mode == "session-expired" ? time::seconds{180}
-                                                                     : time::seconds{0});
+        const auto now = policy().now + (mode == "expired"              ? time::seconds{240}
+                                            : mode == "clock-rollback"  ? time::seconds{-1}
+                                            : mode == "session-expired" ? time::seconds{180}
+                                                                        : time::seconds{0});
         if (now < request.checkedAt || now < request.issuedAt || now >= request.expiresAt) {
             return Outcome::Expired;
         }
@@ -122,8 +112,7 @@ auto consumeTransaction(
             return Outcome::AlreadyConsumed;
         }
         const auto update = prepare(
-            db.get(),
-            "UPDATE challenge SET consumed=1 WHERE relying_party=?1 AND nonce=?2 AND consumed=0");
+            db.get(), "UPDATE challenge SET consumed=1 WHERE relying_party=?1 AND nonce=?2 AND consumed=0");
         bind(update.get(), 1, request.scope.relyingParty.toHex());
         bind(update.get(), 2, request.nonce);
         require(sqlite3_step(update.get()) == SQLITE_DONE && sqlite3_changes(db.get()) == 1);

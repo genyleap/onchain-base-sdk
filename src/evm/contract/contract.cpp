@@ -14,9 +14,7 @@ import onchain.encoding.abi;
 
 namespace onchain::evm::contract {
 
-auto bindCall(
-    Target target,
-    const std::array<std::uint8_t, 4>& selector,
+auto bindCall(Target target, const std::array<std::uint8_t, 4>& selector,
     std::span<const std::uint8_t> parameters) -> std::expected<Call, Error>
 {
     if (target.chainId == core::UInt256{}) {

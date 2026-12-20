@@ -66,8 +66,8 @@ enum class Error {
  * @return Owning values or a typed failure; rejects gaps, aliases and nonzero padding.
  * @note Input spans are borrowed only for this call. Allocation failures may propagate.
  */
-[[nodiscard]] auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded)
-    -> std::expected<Values, Error>;
+[[nodiscard]] auto decode(
+    std::span<const Type> types, std::span<const std::uint8_t> encoded) -> std::expected<Values, Error>;
 
 /** @brief Schema-driven elementary ABI types. */
 enum class ScalarKind {
@@ -99,9 +99,7 @@ struct ScalarType final {
  * @note Values are exact scaled integers (SignedWord or UInt256), not floating point.
  */
 [[nodiscard]] auto makeFixedPointType(
-    ScalarKind kind,
-    std::uint16_t bits,
-    std::uint16_t decimals) noexcept -> std::expected<ScalarType, Error>;
+    ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept -> std::expected<ScalarType, Error>;
 
 /** @brief Validate the kind/width combination without inspecting a value. */
 [[nodiscard]] bool isValidScalarType(ScalarType type) noexcept;
@@ -114,8 +112,7 @@ struct SignedWord final {
 };
 
 /** @brief Owning scalar value; fixed and dynamic bytes are distinguished by schema. */
-using ScalarValue =
-    std::variant<core::UInt256, SignedWord, core::Address, bool, Bytes, std::string>;
+using ScalarValue = std::variant<core::UInt256, SignedWord, core::Address, bool, Bytes, std::string>;
 
 /** @brief Owning ordered scalar values. */
 using ScalarValues = std::vector<ScalarValue>;
@@ -126,16 +123,14 @@ using ScalarValues = std::vector<ScalarValue>;
  * Allocation failures may propagate. The legacy encode/decode API remains unchanged.
  */
 [[nodiscard]] auto encodeScalars(
-    std::span<const ScalarType> types,
-    std::span<const ScalarValue> values) -> std::expected<Bytes, Error>;
+    std::span<const ScalarType> types, std::span<const ScalarValue> values) -> std::expected<Bytes, Error>;
 
 /**
  * @brief Decode a strict canonical scalar tuple with explicit widths and UTF-8 validation.
  * @return Owning values; signed values are sign-extended to 256 bits.
  * @note Inputs are borrowed only for this call. Allocation failures may propagate.
  */
-[[nodiscard]] auto decodeScalars(
-    std::span<const ScalarType> types,
+[[nodiscard]] auto decodeScalars(std::span<const ScalarType> types,
     std::span<const std::uint8_t> encoded) -> std::expected<ScalarValues, Error>;
 
 }

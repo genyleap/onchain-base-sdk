@@ -39,8 +39,7 @@ using onchain::test::https::Fixture;
 
 HttpsEndpoint endpoint(const Fixture& fixture)
 {
-    return {
-        .address = "127.0.0.1",
+    return {.address = "127.0.0.1",
         .hostname = "localhost",
         .target = "/rpc",
         .port = fixture.port(),
@@ -83,11 +82,10 @@ bool failed(const Observation& observation, Error error, Delivery delivery)
 
 auto request(std::size_t limit = 1024, std::stop_token cancellation = {})
 {
-    return transport::Request::create(
-        R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})",
+    return transport::Request::create(R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})",
         {.deadline = Clock::now() + std::chrono::seconds{5},
-         .cancellation = cancellation,
-         .replyLimit = limit},
+            .cancellation = cancellation,
+            .replyLimit = limit},
         Clock::now());
 }
 
@@ -105,9 +103,9 @@ int successTest(const std::filesystem::path& certificate)
         (*client)->matchesEndpoint("localhost.", server.port(), "/rpc") ||
         (*client)->matchesEndpoint("localhost", 0, "/rpc") ||
         (*client)->matchesEndpoint("localhost", server.port(), "/RPC") ||
-        (*client)->matchesEndpoint("localhost", server.port(), "/rpc?other=1") ||
-        !(*client)->idle() || server.read || observation.calls != 0 ||
-        !value || !(*client)->submit(*value, observation.callback()) ||
+        (*client)->matchesEndpoint("localhost", server.port(), "/rpc?other=1") || !(*client)->idle() ||
+        server.read || observation.calls != 0 || !value ||
+        !(*client)->submit(*value, observation.callback()) ||
         (*client)->submit(*value, observation.callback()) || observation.calls != 0 ||
         !pump(server, **client, observation)) {
         return 2;
@@ -118,8 +116,7 @@ int successTest(const std::filesystem::path& certificate)
                    **observation.result == "null" && (*client)->idle() && server.read &&
                    incoming.method() == http::verb::post && incoming.target() == "/rpc" &&
                    incoming.body() == value->payload() &&
-                   incoming[http::field::host] ==
-                       "localhost:" + std::to_string(endpoint(server).port)
+                   incoming[http::field::host] == "localhost:" + std::to_string(endpoint(server).port)
                ? 0
                : 3;
 }
@@ -134,30 +131,16 @@ int limitsTest(const std::filesystem::path& certificate)
     };
 
     const Case cases[]{
-        {"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nabcde",
-         4,
-         Error::SizeLimit,
-         Delivery::Unknown},
-        {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabcde\r\n0\r\n\r\n",
-         4,
-         Error::SizeLimit,
-         Delivery::Unknown},
-        {"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 4\r\n\r\nnull",
-         4,
-         Error::RateLimited,
-         Delivery::ReplyReceived},
-        {"HTTP/1.1 302 Found\r\nLocation: https://example.invalid/\r\nContent-Length: 4\r\n\r\nnull",
-         4,
-         Error::RemoteRejected,
-         Delivery::ReplyReceived},
-        {"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 4\r\n\r\nnull",
-         4,
-         Error::InvalidReply,
-         Delivery::ReplyReceived},
-        {"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nnull",
-         4,
-         Error::InvalidReply,
-         Delivery::Unknown},
+        {"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nabcde", 4, Error::SizeLimit, Delivery::Unknown},
+        {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabcde\r\n0\r\n\r\n", 4, Error::SizeLimit,
+            Delivery::Unknown},
+        {"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 4\r\n\r\nnull", 4, Error::RateLimited,
+            Delivery::ReplyReceived},
+        {"HTTP/1.1 302 Found\r\nLocation: https://example.invalid/\r\nContent-Length: 4\r\n\r\nnull", 4,
+            Error::RemoteRejected, Delivery::ReplyReceived},
+        {"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 4\r\n\r\nnull", 4, Error::InvalidReply,
+            Delivery::ReplyReceived},
+        {"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nnull", 4, Error::InvalidReply, Delivery::Unknown},
     };
     for (const auto& item : cases) {
         Observation observation{};
@@ -168,10 +151,9 @@ int limitsTest(const std::filesystem::path& certificate)
         auto client = HttpsTransport::create(endpoint(server));
         auto value = request(item.limit);
         if (!client || !value || !(*client)->submit(*value, observation.callback()) ||
-            !pump(server, **client, observation) ||
-            !failed(observation, item.error, item.delivery) || !(*client)->idle()) {
-            std::fprintf(
-                stderr, "Limit fixture failed (expected error %d)\n", static_cast<int>(item.error));
+            !pump(server, **client, observation) || !failed(observation, item.error, item.delivery) ||
+            !(*client)->idle()) {
+            std::fprintf(stderr, "Limit fixture failed (expected error %d)\n", static_cast<int>(item.error));
             return 11;
         }
     }
@@ -219,8 +201,7 @@ int trustTest(const std::filesystem::path& certificate)
     invalid.target = "/rpc?policy=other";
     return (*resolved)->matchesEndpoint("localhost", 443, "/rpc?policy=example") &&
                    !(*resolved)->matchesEndpoint("localhost", 443, invalid.target) &&
-                   !(*resolved)->matchesEndpoint("localhost", 443, "/rpc") &&
-                   (*resolved)->idle()
+                   !(*resolved)->matchesEndpoint("localhost", 443, "/rpc") && (*resolved)->idle()
                ? 0
                : 25;
 }
@@ -237,15 +218,15 @@ int controlsTest(const std::filesystem::path& certificate)
     auto value = request(1024, stop.get_token());
     if (!client || !value || !(*client)->submit(*value, observation.callback()) ||
         !pump(server, **client, observation, true) || !stop.request_stop() ||
-        !pump(server, **client, observation) ||
-        !failed(observation, Error::Cancelled, Delivery::Unknown) || !(*client)->idle()) {
+        !pump(server, **client, observation) || !failed(observation, Error::Cancelled, Delivery::Unknown) ||
+        !(*client)->idle()) {
         return 31;
     }
 
     Observation late{};
     const auto now = Clock::now();
-    auto expired = transport::Request::create(
-        "request", {.deadline = now + std::chrono::milliseconds{20}}, now);
+    auto expired =
+        transport::Request::create("request", {.deadline = now + std::chrono::milliseconds{20}}, now);
     if (!expired || !(*client)->submit(std::move(*expired), late.callback())) {
         return 32;
     }
@@ -262,8 +243,7 @@ int lifecycleTest(const std::filesystem::path& certificate)
         Fixture server{"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnu", certificate, true};
         auto client = HttpsTransport::create(endpoint(server));
         auto value = request();
-        if (!server.good || !client || !value ||
-            !(*client)->submit(*value, observation.callback()) ||
+        if (!server.good || !client || !value || !(*client)->submit(*value, observation.callback()) ||
             !pump(server, **client, observation) ||
             !failed(observation, Error::InvalidReply, Delivery::Unknown) || !(*client)->idle()) {
             return 40;
@@ -283,8 +263,7 @@ int lifecycleTest(const std::filesystem::path& certificate)
         (*client)->poll();
         (*client)->poll();
         if (!failed(cancelled, Error::Cancelled, Delivery::NotSent) || !(*client)->idle() ||
-            !(*client)->submit(*value, destroyed.callback()) ||
-            !pump(server, **client, destroyed, true)) {
+            !(*client)->submit(*value, destroyed.callback()) || !pump(server, **client, destroyed, true)) {
             return 42;
         }
         client->reset();
@@ -299,10 +278,8 @@ int lifecycleTest(const std::filesystem::path& certificate)
         Fixture server{"", certificate};
         auto client = HttpsTransport::create(endpoint(server));
         const auto now = Clock::now();
-        auto value =
-            transport::Request::create("request", {.deadline = now + std::chrono::seconds{2}}, now);
-        if (!server.good || !client || !value ||
-            !(*client)->submit(*value, observation.callback()) ||
+        auto value = transport::Request::create("request", {.deadline = now + std::chrono::seconds{2}}, now);
+        if (!server.good || !client || !value || !(*client)->submit(*value, observation.callback()) ||
             !pump(server, **client, observation, true) || !pump(server, **client, observation) ||
             !failed(observation, Error::DeadlineExceeded, Delivery::Unknown)) {
             return 44;
@@ -328,8 +305,7 @@ int dnsTest(const std::filesystem::path& certificate)
     }
     auto client = HttpsTransport::createResolved(route);
     auto value = request();
-    if (!client || !value || !(*client)->submit(*value, cancelled.callback()) ||
-        cancelled.calls != 0) {
+    if (!client || !value || !(*client)->submit(*value, cancelled.callback()) || cancelled.calls != 0) {
         return 53;
     }
 
@@ -349,10 +325,9 @@ int dnsTest(const std::filesystem::path& certificate)
         !(*client)->submit(*value, received.callback()) || !pump(server, **client, received)) {
         return 55;
     }
-    return received.calls == 1 && received.result && *received.result &&
-                   **received.result == "null" && server.read && (*client)->idle() &&
-                   server.request.get()[http::field::host] ==
-                       "localhost:" + std::to_string(server.port())
+    return received.calls == 1 && received.result && *received.result && **received.result == "null" &&
+                   server.read && (*client)->idle() &&
+                   server.request.get()[http::field::host] == "localhost:" + std::to_string(server.port())
                ? 0
                : 56;
 }
@@ -372,27 +347,19 @@ struct HttpObservation final {
 
 auto origin(const Fixture& fixture) -> transport::HttpsOrigin
 {
-    return {
-        .address = "127.0.0.1",
+    return {.address = "127.0.0.1",
         .hostname = "localhost",
         .port = fixture.port(),
         .caFile = fixture.publicCertificate.string()};
 }
 
 auto httpRequest(
-    exchange::Method method = exchange::Method::Get,
-    std::stop_token stop = {},
-    std::size_t limit = 1024)
+    exchange::Method method = exchange::Method::Get, std::stop_token stop = {}, std::size_t limit = 1024)
 {
     const exchange::FieldView fields[]{{"X-Test", "fixture"}};
-    return exchange::Request::create(
-        method,
-        "/premium?unit=1",
-        fields,
+    return exchange::Request::create(method, "/premium?unit=1", fields,
         method == exchange::Method::Post ? "data" : "",
-        {.deadline = Clock::now() + std::chrono::seconds{5},
-         .cancellation = stop,
-         .replyLimit = limit},
+        {.deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop, .replyLimit = limit},
         Clock::now());
 }
 
@@ -400,17 +367,14 @@ int httpStatusTest(const std::filesystem::path& certificate)
 {
     for (const auto method : {exchange::Method::Get, exchange::Method::Post}) {
         HttpObservation observation{};
-        Fixture server{
-            "HTTP/1.1 402 Payment Required\r\nPayment-Required: first\r\n"
-            "X-Other: value\r\npayment-required: second\r\nContent-Length: 0\r\n\r\n",
+        Fixture server{"HTTP/1.1 402 Payment Required\r\nPayment-Required: first\r\n"
+                       "X-Other: value\r\npayment-required: second\r\nContent-Length: 0\r\n\r\n",
             certificate};
         auto client = transport::HttpsHttpTransport::create(origin(server));
         auto value = httpRequest(method);
-        if (!server.good || !client || !value ||
-            !(*client)->submit(*value, observation.callback()) ||
-            (*client)->submit(*value, observation.callback()) ||
-            !pump(server, **client, observation) || !observation.result || !*observation.result ||
-            observation.calls != 1 || !(*client)->idle()) {
+        if (!server.good || !client || !value || !(*client)->submit(*value, observation.callback()) ||
+            (*client)->submit(*value, observation.callback()) || !pump(server, **client, observation) ||
+            !observation.result || !*observation.result || observation.calls != 1 || !(*client)->idle()) {
             return 60;
         }
         const auto& response = **observation.result;
@@ -425,8 +389,7 @@ int httpStatusTest(const std::filesystem::path& certificate)
         }
         const auto& incoming = server.request.get();
         if (response.status() != 402 || !response.body().empty() || count != 2 ||
-            incoming.method() !=
-                (method == exchange::Method::Get ? http::verb::get : http::verb::post) ||
+            incoming.method() != (method == exchange::Method::Get ? http::verb::get : http::verb::post) ||
             incoming.target() != "/premium?unit=1" || incoming["X-Test"] != "fixture" ||
             incoming.body() != value->body()) {
             return 62;
@@ -437,9 +400,8 @@ int httpStatusTest(const std::filesystem::path& certificate)
     auto client = transport::HttpsHttpTransport::create(origin(server));
     auto value = httpRequest();
     return server.good && client && value && (*client)->submit(*value, observation.callback()) &&
-                   pump(server, **client, observation) && observation.result &&
-                   *observation.result && (**observation.result).status() == 429 &&
-                   (**observation.result).body() == "slow"
+                   pump(server, **client, observation) && observation.result && *observation.result &&
+                   (**observation.result).status() == 429 && (**observation.result).body() == "slow"
                ? 0
                : 63;
 }
@@ -459,8 +421,7 @@ int httpRejectionsTest(const std::filesystem::path& certificate)
         Fixture server{std::string{reply}, certificate};
         auto client = transport::HttpsHttpTransport::create(origin(server));
         auto value = httpRequest();
-        if (!server.good || !client || !value ||
-            !(*client)->submit(*value, observation.callback()) ||
+        if (!server.good || !client || !value || !(*client)->submit(*value, observation.callback()) ||
             !pump(server, **client, observation) || observation.calls != 1 || !observation.result ||
             *observation.result || observation.result->error().code != Error::InvalidReply ||
             !(*client)->idle()) {
@@ -472,8 +433,8 @@ int httpRejectionsTest(const std::filesystem::path& certificate)
     auto client = transport::HttpsHttpTransport::create(origin(server));
     auto value = httpRequest(exchange::Method::Get, {}, 4);
     return server.good && client && value && (*client)->submit(*value, observation.callback()) &&
-                   pump(server, **client, observation) && observation.result &&
-                   !*observation.result && observation.result->error().code == Error::SizeLimit
+                   pump(server, **client, observation) && observation.result && !*observation.result &&
+                   observation.result->error().code == Error::SizeLimit
                ? 0
                : 71;
 }
@@ -482,15 +443,13 @@ int httpChunkedTest(const std::filesystem::path& certificate)
 {
     for (const auto method : {exchange::Method::Get, exchange::Method::Post}) {
         HttpObservation observation{};
-        Fixture server{
-            "HTTP/1.1 200 OK\r\nTransfer-Encoding: Chunked\r\n"
-            "X-Test: first\r\nx-test: second\r\n\r\n"
-            "2\r\nab\r\n3\r\ncde\r\n0\r\n\r\n",
+        Fixture server{"HTTP/1.1 200 OK\r\nTransfer-Encoding: Chunked\r\n"
+                       "X-Test: first\r\nx-test: second\r\n\r\n"
+                       "2\r\nab\r\n3\r\ncde\r\n0\r\n\r\n",
             certificate};
         auto client = transport::HttpsHttpTransport::create(origin(server));
         auto value = httpRequest(method, {}, 5);
-        if (!server.good || !client || !value ||
-            !(*client)->submit(*value, observation.callback()) ||
+        if (!server.good || !client || !value || !(*client)->submit(*value, observation.callback()) ||
             !pump(server, **client, observation) || observation.calls != 1 || !observation.result ||
             !*observation.result || !(*client)->idle()) {
             return 72;
@@ -505,8 +464,7 @@ int httpChunkedTest(const std::filesystem::path& certificate)
         Fixture server{std::move(reply), certificate};
         auto client = transport::HttpsHttpTransport::create(origin(server));
         auto request = httpRequest(exchange::Method::Get, {}, limit);
-        if (!server.good || !client || !request ||
-            !(*client)->submit(*request, observation.callback()) ||
+        if (!server.good || !client || !request || !(*client)->submit(*request, observation.callback()) ||
             !pump(server, **client, observation) || observation.calls != 1 || !observation.result ||
             !(*client)->idle()) {
             return false;
@@ -517,21 +475,14 @@ int httpChunkedTest(const std::filesystem::path& certificate)
         return *observation.result && (**observation.result).status() == 402 &&
                (**observation.result).body().empty();
     };
-    return check(
-               "HTTP/1.1 402 Payment Required\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
-               1,
-               {}) &&
+    return check("HTTP/1.1 402 Payment Required\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", 1, {}) &&
                    check(
                        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n",
-                       4,
-                       Error::SizeLimit) &&
+                       4, Error::SizeLimit) &&
                    check(
                        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\nX-Test: value\r\n\r\n",
-                       4,
-                       Error::InvalidReply) &&
-                   check(
-                       "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\ninvalid\r\n",
-                       4,
+                       4, Error::InvalidReply) &&
+                   check("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\ninvalid\r\n", 4,
                        Error::InvalidReply)
                ? 0
                : 74;
@@ -558,12 +509,9 @@ int httpControlsTest(const std::filesystem::path& certificate)
     route.hostname = "wrong.invalid";
     auto wrong = transport::HttpsHttpTransport::create(route);
     auto request = httpRequest();
-    return wrongServer.good && wrong && request &&
-                   (*wrong)->submit(*request, wrongHost.callback()) &&
-                   pump(wrongServer, **wrong, wrongHost) && wrongHost.result &&
-                   !*wrongHost.result &&
-                   wrongHost.result->error() ==
-                       transport::Failure{Error::TlsFailure, Delivery::NotSent} &&
+    return wrongServer.good && wrong && request && (*wrong)->submit(*request, wrongHost.callback()) &&
+                   pump(wrongServer, **wrong, wrongHost) && wrongHost.result && !*wrongHost.result &&
+                   wrongHost.result->error() == transport::Failure{Error::TlsFailure, Delivery::NotSent} &&
                    !wrongServer.read
                ? 0
                : 81;

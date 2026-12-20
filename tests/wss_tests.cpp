@@ -33,8 +33,7 @@ using onchain::test::wss::Fixture;
 
 WssEndpoint endpoint(const Fixture& server)
 {
-    return {
-        .address = "127.0.0.1",
+    return {.address = "127.0.0.1",
         .hostname = "localhost",
         .target = "/rpc",
         .port = server.port(),
@@ -54,11 +53,7 @@ struct Observation final {
     }
 };
 
-bool pump(
-    Fixture& server,
-    WssTransport& client,
-    const Observation& observation,
-    bool untilRead = false)
+bool pump(Fixture& server, WssTransport& client, const Observation& observation, bool untilRead = false)
 {
     const auto end = Clock::now() + std::chrono::seconds{3};
     while (Clock::now() < end) {
@@ -81,9 +76,7 @@ bool failed(const Observation& observation, Error error, Delivery delivery)
 auto request(std::size_t limit = 1024)
 {
     return transport::Request::create(
-        "request",
-        {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit},
-        Clock::now());
+        "request", {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit}, Clock::now());
 }
 
 int success(const std::filesystem::path& path)
@@ -92,10 +85,8 @@ int success(const std::filesystem::path& path)
     Fixture server{"reply", path};
     auto client = WssTransport::create(endpoint(server));
     auto value = request();
-    const auto invalid = transport::Request::create(
-        std::string(1, static_cast<char>(0xff)),
-        {.deadline = Clock::now() + std::chrono::seconds{5}},
-        Clock::now());
+    const auto invalid = transport::Request::create(std::string(1, static_cast<char>(0xff)),
+        {.deadline = Clock::now() + std::chrono::seconds{5}}, Clock::now());
     if (!client || !invalid) {
         return 9;
     }
@@ -109,9 +100,8 @@ int success(const std::filesystem::path& path)
         return 10;
     }
     (*client)->poll();
-    return observed.calls == 1 && observed.result && *observed.result &&
-                   **observed.result == "reply" && (*client)->idle() && server.read &&
-                   server.receivedText && server.received == "request"
+    return observed.calls == 1 && observed.result && *observed.result && **observed.result == "reply" &&
+                   (*client)->idle() && server.read && server.receivedText && server.received == "request"
                ? 0
                : 11;
 }
@@ -125,24 +115,14 @@ int limits(const std::filesystem::path& path)
         auto value = request(4);
         if (!server.good || !client || !value || !(*client)->submit(*value, observed.callback()) ||
             !pump(server, **client, observed) ||
-            !failed(
-                observed,
-                binary ? Error::InvalidReply : Error::SizeLimit,
+            !failed(observed, binary ? Error::InvalidReply : Error::SizeLimit,
                 binary ? Delivery::ReplyReceived : Delivery::Unknown)) {
             if (observed.result && !*observed.result) {
                 const auto error = observed.result->error();
-                std::fprintf(
-                    stderr,
-                    "binary=%d error=%d delivery=%d calls=%zu\\n",
-                    static_cast<int>(binary),
-                    static_cast<int>(error.code),
-                    static_cast<int>(error.delivery),
-                    observed.calls);
+                std::fprintf(stderr, "binary=%d error=%d delivery=%d calls=%zu\\n", static_cast<int>(binary),
+                    static_cast<int>(error.code), static_cast<int>(error.delivery), observed.calls);
             } else {
-                std::fprintf(
-                    stderr,
-                    "binary=%d missing failure calls=%zu\\n",
-                    static_cast<int>(binary),
+                std::fprintf(stderr, "binary=%d missing failure calls=%zu\\n", static_cast<int>(binary),
                     observed.calls);
             }
             return 20;
@@ -165,8 +145,8 @@ int trust(const std::filesystem::path& path)
         auto client = WssTransport::create(route);
         auto value = request();
         if (!server.good || !client || !value || !(*client)->submit(*value, observed.callback()) ||
-            !pump(server, **client, observed) ||
-            !failed(observed, Error::TlsFailure, Delivery::NotSent) || server.read) {
+            !pump(server, **client, observed) || !failed(observed, Error::TlsFailure, Delivery::NotSent) ||
+            server.read) {
             return 30;
         }
     }
@@ -257,9 +237,8 @@ int sessionTest(const std::filesystem::path& path)
         payload.clear();
         if (!pumpSession(server, **session) || !sent.succeeded() ||
             (*session)->state() != SessionState::Open ||
-            !(*session)->receive(controls(), received.callback()) ||
-            !pumpSession(server, **session) || received.calls != 1 || !received.result ||
-            !*received.result || **received.result != message ||
+            !(*session)->receive(controls(), received.callback()) || !pumpSession(server, **session) ||
+            received.calls != 1 || !received.result || !*received.result || **received.result != message ||
             (*session)->state() != SessionState::Open) {
             return 52;
         }
@@ -284,11 +263,9 @@ int sessionFailureTest(const std::filesystem::path& path)
         auto session = WssSession::create(endpoint(server));
         if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
             !pumpSession(server, **session) || !opened.succeeded() ||
-            !(*session)->send("request", controls(), sent.callback()) ||
-            !pumpSession(server, **session) || !sent.succeeded() ||
-            !(*session)->receive(controls(4), received.callback()) ||
-            !pumpSession(server, **session) ||
-            !failed(received, Error::SizeLimit, Delivery::Unknown) ||
+            !(*session)->send("request", controls(), sent.callback()) || !pumpSession(server, **session) ||
+            !sent.succeeded() || !(*session)->receive(controls(4), received.callback()) ||
+            !pumpSession(server, **session) || !failed(received, Error::SizeLimit, Delivery::Unknown) ||
             (*session)->state() != SessionState::Failed ||
             (*session)->receive(controls(), received.callback())) {
             return 60;
@@ -321,9 +298,8 @@ int sessionFailureTest(const std::filesystem::path& path)
         auto session = WssSession::create(endpoint(server));
         if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
             !pumpSession(server, **session) || !opened.succeeded() ||
-            !(*session)->send("request", controls(), sent.callback()) ||
-            !pumpSession(server, **session) || !sent.succeeded() ||
-            !(*session)->receive(controls(), received.callback())) {
+            !(*session)->send("request", controls(), sent.callback()) || !pumpSession(server, **session) ||
+            !sent.succeeded() || !(*session)->receive(controls(), received.callback())) {
             return 63;
         }
         (*session)->poll();
@@ -343,10 +319,9 @@ int sessionPeerTest(const std::filesystem::path& path)
     auto session = WssSession::create(endpoint(server));
     if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
         !pumpSession(server, **session) || !opened.succeeded() ||
-        !(*session)->send("request", controls(), sent.callback()) ||
-        !pumpSession(server, **session) || !sent.succeeded() ||
-        !(*session)->receive(controls(), received.callback()) || !pumpSession(server, **session) ||
-        !failed(received, Error::PeerClosed, Delivery::Unknown) ||
+        !(*session)->send("request", controls(), sent.callback()) || !pumpSession(server, **session) ||
+        !sent.succeeded() || !(*session)->receive(controls(), received.callback()) ||
+        !pumpSession(server, **session) || !failed(received, Error::PeerClosed, Delivery::Unknown) ||
         (*session)->state() != SessionState::Closed) {
         return 70;
     }
@@ -372,8 +347,7 @@ int sessionTrustTest(const std::filesystem::path& path)
         }
         auto session = WssSession::create(route);
         if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
-            !pumpSession(server, **session) ||
-            !statusFailed(opened, Error::TlsFailure, Delivery::NotSent) ||
+            !pumpSession(server, **session) || !statusFailed(opened, Error::TlsFailure, Delivery::NotSent) ||
             (*session)->state() != SessionState::Failed || server.read ||
             (*session)->connect(controls(), opened.callback())) {
             return 80;
@@ -407,8 +381,7 @@ int sessionControlsTest(const std::filesystem::path& path)
         (*session)->poll();
         (*session)->poll();
         stop.request_stop();
-        if (!pumpSession(server, **session) ||
-            !statusFailed(opened, Error::Cancelled, Delivery::NotSent) ||
+        if (!pumpSession(server, **session) || !statusFailed(opened, Error::Cancelled, Delivery::NotSent) ||
             (*session)->state() != SessionState::Failed || server.read) {
             return 92;
         }
@@ -429,8 +402,7 @@ int sessionControlsTest(const std::filesystem::path& path)
             return 94;
         }
         stop.request_stop();
-        if (!pumpSession(server, **session) ||
-            !statusFailed(sent, Error::Cancelled, Delivery::NotSent) ||
+        if (!pumpSession(server, **session) || !statusFailed(sent, Error::Cancelled, Delivery::NotSent) ||
             (*session)->state() != SessionState::Failed || server.read) {
             return 95;
         }
@@ -443,8 +415,8 @@ int sessionControlsTest(const std::filesystem::path& path)
         auto session = WssSession::create(endpoint(server));
         if (!server.good || !session || !(*session)->connect(controls(), opened.callback()) ||
             !pumpSession(server, **session) || !opened.succeeded() ||
-            !(*session)->send("request", controls(), sent.callback()) ||
-            !pumpSession(server, **session) || !sent.succeeded()) {
+            !(*session)->send("request", controls(), sent.callback()) || !pumpSession(server, **session) ||
+            !sent.succeeded()) {
             return 96;
         }
         std::stop_source stop{};
@@ -463,8 +435,7 @@ int sessionControlsTest(const std::filesystem::path& path)
             std::this_thread::sleep_until(options.deadline);
         }
         if (!pumpSession(server, **session) ||
-            !failed(
-                received, cancel ? Error::Cancelled : Error::DeadlineExceeded, Delivery::Unknown) ||
+            !failed(received, cancel ? Error::Cancelled : Error::DeadlineExceeded, Delivery::Unknown) ||
             (*session)->state() != SessionState::Failed) {
             return 98;
         }
@@ -509,9 +480,7 @@ int sessionFramesTest(const std::filesystem::path& path)
         return 110;
     }
     bool chained{};
-    if (!(*session)->send(
-            "request",
-            controls(),
+    if (!(*session)->send("request", controls(),
             [&](transport::SessionStatus result) noexcept {
                 ++sent.calls;
                 sent.result.emplace(std::move(result));
@@ -534,8 +503,7 @@ int sessionFramesTest(const std::filesystem::path& path)
         return 112;
     }
     if (!(*session)->close(controls(), closed.callback()) || !pumpSession(server, **session) ||
-        !closed.succeeded() || !server.pongReceived ||
-        (*session)->state() != SessionState::Closed) {
+        !closed.succeeded() || !server.pongReceived || (*session)->state() != SessionState::Closed) {
         return 113;
     }
     return 0;

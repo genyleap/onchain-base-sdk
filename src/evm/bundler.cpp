@@ -34,8 +34,7 @@ constexpr std::size_t maxEntryPoints = 32;
 constexpr core::Address zeroAddress{core::Address::Bytes{}};
 constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
 
-auto textField(const json::Node& object, std::string_view key)
-    -> std::expected<std::string_view, Error>
+auto textField(const json::Node& object, std::string_view key) -> std::expected<std::string_view, Error>
 {
     const auto* node = json::field(object, key);
     if (!node || node->kind != json::Kind::String) {
@@ -44,8 +43,7 @@ auto textField(const json::Node& object, std::string_view key)
     return node->text;
 }
 
-auto addressField(const json::Node& object, std::string_view key)
-    -> std::expected<core::Address, Error>
+auto addressField(const json::Node& object, std::string_view key) -> std::expected<core::Address, Error>
 {
     const auto text = textField(object, key);
     if (!text) {
@@ -58,8 +56,7 @@ auto addressField(const json::Node& object, std::string_view key)
     return *address;
 }
 
-auto hashField(const json::Node& object, std::string_view key)
-    -> std::expected<core::Hash256, Error>
+auto hashField(const json::Node& object, std::string_view key) -> std::expected<core::Hash256, Error>
 {
     const auto text = textField(object, key);
     if (!text) {
@@ -72,8 +69,7 @@ auto hashField(const json::Node& object, std::string_view key)
     return *hash;
 }
 
-auto quantityField(const json::Node& object, std::string_view key)
-    -> std::expected<core::UInt256, Error>
+auto quantityField(const json::Node& object, std::string_view key) -> std::expected<core::UInt256, Error>
 {
     const auto text = textField(object, key);
     if (!text) {
@@ -86,8 +82,7 @@ auto quantityField(const json::Node& object, std::string_view key)
     return *quantity;
 }
 
-auto paymasterField(const json::Node& object)
-    -> std::expected<std::optional<core::Address>, Error>
+auto paymasterField(const json::Node& object) -> std::expected<std::optional<core::Address>, Error>
 {
     const auto* node = json::field(object, "paymaster");
     if (!node || node->kind == json::Kind::Null) {
@@ -114,7 +109,7 @@ constexpr std::size_t gasSize = 16;
 constexpr std::size_t paymasterPrefix = addressSize + 2 * gasSize;
 constexpr core::Address::Bytes delegationMarker{0x77, 0x02};
 
-auto validVersion(Version version) -> bool
+bool validVersion(Version version)
 {
     switch (version) {
     case Version::V07:
@@ -139,7 +134,7 @@ auto gasQuantity(std::span<const std::uint8_t, gasSize> input) -> core::UInt256
     return core::UInt256{bytes};
 }
 
-auto hexBytes(std::span<const std::uint8_t> bytes) -> std::string
+std::string hexBytes(std::span<const std::uint8_t> bytes)
 {
     constexpr std::string_view alphabet{"0123456789abcdef"};
     std::string result{"0x"};
@@ -189,7 +184,7 @@ auto parseData(std::string_view text) -> std::expected<std::vector<std::uint8_t>
 }
 
 // All values supplied here are internally encoded hex; keys are fixed literals.
-auto appendField(std::string& body, std::string_view key, std::string_view value) -> void
+void appendField(std::string& body, std::string_view key, std::string_view value)
 {
     if (body.size() != 1) {
         body += ',';
@@ -207,13 +202,11 @@ auto wireOperation(const Domain& domain, const operation::PackedOperation& input
     if (!validVersion(domain.version)) {
         return std::unexpected{Error::UnsupportedVersion};
     }
-    if (domain.chainId == core::UInt256{} || domain.entryPoint == zeroAddress ||
-        input.sender == zeroAddress) {
+    if (domain.chainId == core::UInt256{} || domain.entryPoint == zeroAddress || input.sender == zeroAddress) {
         return std::unexpected{Error::InvalidIdentity};
     }
     if (input.initCode.size() > maxData || input.callData.size() > maxData ||
-        input.paymasterAndData.size() > maxData ||
-        (signature && signature->size() > maxSignature)) {
+        input.paymasterAndData.size() > maxData || (signature && signature->size() > maxSignature)) {
         return std::unexpected{Error::SizeLimit};
     }
     if (!operation::packGasPair(input.verificationGasLimit, input.callGasLimit) ||
@@ -233,8 +226,7 @@ auto wireOperation(const Domain& domain, const operation::PackedOperation& input
             (factory.bytes() == delegationMarker && domain.version == Version::V07)) {
             return std::unexpected{Error::InvalidOperation};
         }
-        appendField(body, "factory", factory.bytes() == delegationMarker
-            ? "0x7702" : factory.toHex());
+        appendField(body, "factory", factory.bytes() == delegationMarker ? "0x7702" : factory.toHex());
         appendField(body, "factoryData", hexBytes(input.initCode.subspan(addressSize)));
     }
     appendField(body, "callData", hexBytes(input.callData));
@@ -314,17 +306,17 @@ auto encodePackedOperationTuple(const operation::PackedOperation& input,
     return tuple;
 }
 
-auto encodeHandleOpsCalldata(std::span<const std::uint8_t> operationTuple,
-    const core::Address& beneficiary, const std::array<std::uint8_t, 4>& selector,
+auto encodeHandleOpsCalldata(std::span<const std::uint8_t> operationTuple, const core::Address& beneficiary,
+    const std::array<std::uint8_t, 4>& selector,
     std::span<const std::uint8_t> sentinelTuple) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     constexpr std::size_t wordSize = 32;
-    if (operationTuple.empty() || sentinelTuple.empty() ||
-        operationTuple.size() % wordSize != 0 || sentinelTuple.size() % wordSize != 0) {
+    if (operationTuple.empty() || sentinelTuple.empty() || operationTuple.size() % wordSize != 0 ||
+        sentinelTuple.size() % wordSize != 0) {
         return std::unexpected{Error::InvalidOperation};
     }
     const auto appendWord = [](std::vector<std::uint8_t>& output,
-        const std::array<std::uint8_t, wordSize>& word) {
+                                const std::array<std::uint8_t, wordSize>& word) {
         output.insert(output.end(), word.begin(), word.end());
     };
     std::vector<std::uint8_t> array;
@@ -352,10 +344,9 @@ auto encodeHandleOpsCalldata(std::span<const std::uint8_t> operationTuple,
     return calldata;
 }
 
-auto encodeSimulateHandleOpCalldata(std::span<const std::uint8_t> operationTuple,
-    const core::Address& target, std::span<const std::uint8_t> targetCallData,
-    const std::array<std::uint8_t, 4>& selector)
-    -> std::expected<std::vector<std::uint8_t>, Error>
+auto encodeSimulateHandleOpCalldata(std::span<const std::uint8_t> operationTuple, const core::Address& target,
+    std::span<const std::uint8_t> targetCallData,
+    const std::array<std::uint8_t, 4>& selector) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     constexpr std::size_t wordSize = 32;
     if (operationTuple.empty() || operationTuple.size() % wordSize != 0 ||
@@ -407,36 +398,33 @@ auto aggregatorFailureSentinel() -> core::Address
     return core::Address{bytes};
 }
 
-auto sameDomain(const Domain& left, const Domain& right) -> bool
+bool sameDomain(const Domain& left, const Domain& right)
 {
     return left.chainId == right.chainId && left.entryPoint == right.entryPoint &&
            left.version == right.version;
 }
 
-auto validBlock(const Domain& domain, const BlockObservation& block) -> bool
+bool validBlock(const Domain& domain, const BlockObservation& block)
 {
     return block.chainId == domain.chainId && block.hash != zeroHash;
 }
 
-auto validAggregatorObservation(const AggregatorObservation& observation) -> bool
+bool validAggregatorObservation(const AggregatorObservation& observation)
 {
-    return validVersion(observation.domain.version) &&
-           observation.domain.chainId != core::UInt256{} &&
+    return validVersion(observation.domain.version) && observation.domain.chainId != core::UInt256{} &&
            observation.domain.entryPoint != zeroAddress &&
-           validBlock(observation.domain, observation.block) &&
-           observation.aggregator != zeroAddress &&
-           observation.aggregator != aggregatorFailureSentinel() &&
-           observation.runtimeCodeHash != zeroHash;
+           validBlock(observation.domain, observation.block) && observation.aggregator != zeroAddress &&
+           observation.aggregator != aggregatorFailureSentinel() && observation.runtimeCodeHash != zeroHash;
 }
 
-auto sameAggregator(const AggregatorObservation& left, const AggregatorObservation& right) -> bool
+bool sameAggregator(const AggregatorObservation& left, const AggregatorObservation& right)
 {
     return sameDomain(left.domain, right.domain) && left.block == right.block &&
            left.aggregator == right.aggregator && left.runtimeCodeHash == right.runtimeCodeHash;
 }
 
-auto parseHexBytes(std::string_view text, std::size_t maximum)
-    -> std::expected<std::vector<std::uint8_t>, Error>
+auto parseHexBytes(
+    std::string_view text, std::size_t maximum) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     if (text.size() < 2 || !text.starts_with("0x") || (text.size() - 2) % 2 != 0) {
         return std::unexpected{Error::InvalidResult};
@@ -458,8 +446,7 @@ auto parseHexBytes(std::string_view text, std::size_t maximum)
     return result;
 }
 
-auto abiSizeAt(std::span<const std::uint8_t> bytes, std::size_t offset)
-    -> std::expected<std::size_t, Error>
+auto abiSizeAt(std::span<const std::uint8_t> bytes, std::size_t offset) -> std::expected<std::size_t, Error>
 {
     if (offset > bytes.size() || bytes.size() - offset < abiWordSize) {
         return std::unexpected{Error::InvalidResult};
@@ -488,8 +475,7 @@ auto paddedAbiSize(std::size_t size) -> std::expected<std::size_t, Error>
     return ((size + abiWordSize - 1) / abiWordSize) * abiWordSize;
 }
 
-auto packedOperationLayout(std::span<const std::uint8_t> tuple)
-    -> std::expected<PackedOperationLayout, Error>
+auto packedOperationLayout(std::span<const std::uint8_t> tuple) -> std::expected<PackedOperationLayout, Error>
 {
     if (tuple.size() < packedOperationHeadSize || tuple.size() > rpc::codec::maximumMessageSize ||
         tuple.size() % abiWordSize != 0) {
@@ -518,10 +504,9 @@ auto packedOperationLayout(std::span<const std::uint8_t> tuple)
             return std::unexpected{padded ? Error::InvalidOperation : padded.error()};
         }
         const auto paddingOffset = *offset + abiWordSize + *length;
-        if (!std::ranges::all_of(
-                tuple.subspan(paddingOffset, *padded - *length), [](std::uint8_t byte) {
-                    return byte == 0;
-                })) {
+        if (!std::ranges::all_of(tuple.subspan(paddingOffset, *padded - *length), [](std::uint8_t byte) {
+                return byte == 0;
+            })) {
             return std::unexpected{Error::InvalidOperation};
         }
         offsets[index] = *offset;
@@ -534,8 +519,7 @@ auto packedOperationLayout(std::span<const std::uint8_t> tuple)
     return PackedOperationLayout{offsets[2], lengths[2], offsets[3], lengths[3]};
 }
 
-auto validatePackedOperationIdentity(
-    std::span<const std::uint8_t> tuple,
+auto validatePackedOperationIdentity(std::span<const std::uint8_t> tuple,
     const ReceiptIdentity& identity) -> std::expected<PackedOperationLayout, Error>
 {
     if (identity.chainId == core::UInt256{} || identity.userOpHash == zeroHash ||
@@ -548,8 +532,7 @@ auto validatePackedOperationIdentity(
         return std::unexpected{layout.error()};
     }
     const auto senderWord = tuple.first<abiWordSize>();
-    if (!std::ranges::all_of(
-            senderWord.first<12>(),
+    if (!std::ranges::all_of(senderWord.first<12>(),
             [](std::uint8_t byte) {
                 return byte == 0;
             }) ||
@@ -557,8 +540,7 @@ auto validatePackedOperationIdentity(
         !std::ranges::equal(tuple.subspan(abiWordSize, abiWordSize), identity.nonce.bytes())) {
         return std::unexpected{Error::IdentityMismatch};
     }
-    const auto paymasterData =
-        tuple.subspan(layout->paymasterOffset + abiWordSize, layout->paymasterLength);
+    const auto paymasterData = tuple.subspan(layout->paymasterOffset + abiWordSize, layout->paymasterLength);
     if (identity.paymaster) {
         if (paymasterData.size() < paymasterPrefix ||
             !std::ranges::equal(paymasterData.first<addressSize>(), identity.paymaster->bytes())) {
@@ -570,8 +552,7 @@ auto validatePackedOperationIdentity(
     return *layout;
 }
 
-auto replacePackedOperationSignature(
-    std::span<const std::uint8_t> tuple,
+auto replacePackedOperationSignature(std::span<const std::uint8_t> tuple,
     std::span<const std::uint8_t> signature) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     if (signature.size() > maxSignature) {
@@ -589,9 +570,7 @@ auto replacePackedOperationSignature(
     std::vector<std::uint8_t> result;
     result.reserve(layout->signatureOffset + abiWordSize + *padded);
     result.insert(
-        result.end(),
-        tuple.begin(),
-        tuple.begin() + static_cast<std::ptrdiff_t>(layout->signatureOffset));
+        result.end(), tuple.begin(), tuple.begin() + static_cast<std::ptrdiff_t>(layout->signatureOffset));
     const auto length = abiSizeWord(signature.size());
     result.insert(result.end(), length.begin(), length.end());
     result.insert(result.end(), signature.begin(), signature.end());
@@ -599,8 +578,7 @@ auto replacePackedOperationSignature(
     return result;
 }
 
-auto encodeDynamicTupleArray(
-    std::span<const std::vector<std::uint8_t>> tuples,
+auto encodeDynamicTupleArray(std::span<const std::vector<std::uint8_t>> tuples,
     std::size_t maximumCount) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     if (tuples.empty() || tuples.size() > maximumCount) {
@@ -633,12 +611,10 @@ auto encodeDynamicTupleArray(
     return result;
 }
 
-auto validateAggregatorOperations(
-    std::span<const AggregatorUserOpSignature> operations,
+auto validateAggregatorOperations(std::span<const AggregatorUserOpSignature> operations,
     const AggregatorObservation& aggregator) -> std::expected<void, Error>;
 
-auto encodePackedOperationArray(
-    std::span<const AggregatorUserOpSignature> operations,
+auto encodePackedOperationArray(std::span<const AggregatorUserOpSignature> operations,
     const AggregatorObservation& aggregator) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     const auto valid = validateAggregatorOperations(operations, aggregator);
@@ -648,8 +624,7 @@ auto encodePackedOperationArray(
     std::vector<std::vector<std::uint8_t>> tuples;
     tuples.reserve(operations.size());
     for (const auto& operation : operations) {
-        const auto tuple =
-            replacePackedOperationSignature(operation.encodedOperation, operation.signature);
+        const auto tuple = replacePackedOperationSignature(operation.encodedOperation, operation.signature);
         if (!tuple) {
             return std::unexpected{tuple.error()};
         }
@@ -658,8 +633,8 @@ auto encodePackedOperationArray(
     return encodeDynamicTupleArray(tuples, maxAggregatorOperations);
 }
 
-auto encodeDynamicBytes(std::vector<std::uint8_t>& output, std::span<const std::uint8_t> bytes)
-    -> std::expected<void, Error>
+auto encodeDynamicBytes(
+    std::vector<std::uint8_t>& output, std::span<const std::uint8_t> bytes) -> std::expected<void, Error>
 {
     const auto padded = paddedAbiSize(bytes.size());
     if (!padded || output.size() > rpc::codec::maximumMessageSize ||
@@ -673,14 +648,11 @@ auto encodeDynamicBytes(std::vector<std::uint8_t>& output, std::span<const std::
     return {};
 }
 
-auto encodeOperationGroupTuple(
-    std::span<const std::uint8_t> operations,
-    const core::Address& aggregator,
+auto encodeOperationGroupTuple(std::span<const std::uint8_t> operations, const core::Address& aggregator,
     std::span<const std::uint8_t> signature) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     constexpr std::size_t headSize = 3 * abiWordSize;
-    if (signature.size() > maxSignature ||
-        operations.size() > rpc::codec::maximumMessageSize - headSize) {
+    if (signature.size() > maxSignature || operations.size() > rpc::codec::maximumMessageSize - headSize) {
         return std::unexpected{Error::SizeLimit};
     }
     std::vector<std::uint8_t> tuple(headSize);
@@ -690,8 +662,7 @@ auto encodeOperationGroupTuple(
     std::ranges::copy(aggregator.bytes(), aggregatorWord.begin() + 12);
     std::ranges::copy(aggregatorWord, tuple.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
     const auto signatureOffset = abiSizeWord(headSize + operations.size());
-    std::ranges::copy(
-        signatureOffset, tuple.begin() + static_cast<std::ptrdiff_t>(2 * abiWordSize));
+    std::ranges::copy(signatureOffset, tuple.begin() + static_cast<std::ptrdiff_t>(2 * abiWordSize));
     tuple.insert(tuple.end(), operations.begin(), operations.end());
     const auto appended = encodeDynamicBytes(tuple, signature);
     if (!appended) {
@@ -700,8 +671,8 @@ auto encodeOperationGroupTuple(
     return tuple;
 }
 
-auto encodeAggregatorGroupTuple(const AggregatorGroupSignature& group)
-    -> std::expected<std::vector<std::uint8_t>, Error>
+auto encodeAggregatorGroupTuple(
+    const AggregatorGroupSignature& group) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     if (!validAggregatorObservation(group.aggregator)) {
         return std::unexpected{Error::InvalidIdentity};
@@ -716,10 +687,8 @@ auto encodeAggregatorGroupTuple(const AggregatorGroupSignature& group)
     return encodeOperationGroupTuple(*operations, group.aggregator.aggregator, group.signature);
 }
 
-auto encodeHandleAggregatedOpsArguments(
-    std::span<const AggregatorValidationEvidence> groups,
-    const core::Address& beneficiary,
-    std::span<const ExecutionSimulationPlan> ordinaryOperations = {})
+auto encodeHandleAggregatedOpsArguments(std::span<const AggregatorValidationEvidence> groups,
+    const core::Address& beneficiary, std::span<const ExecutionSimulationPlan> ordinaryOperations = {})
     -> std::expected<std::vector<std::uint8_t>, Error>
 {
     if (groups.empty() || groups.size() > maxAggregatorGroups || beneficiary == zeroAddress) {
@@ -743,13 +712,11 @@ auto encodeHandleAggregatedOpsArguments(
     }
     std::ranges::sort(ordered, [](const auto* left, const auto* right) {
         return std::ranges::lexicographical_compare(
-            left->group().aggregator.aggregator.bytes(),
-            right->group().aggregator.aggregator.bytes());
+            left->group().aggregator.aggregator.bytes(), right->group().aggregator.aggregator.bytes());
     });
     for (const auto* evidence : ordered) {
         const auto& group = evidence->group();
-        if (!validAggregatorObservation(group.aggregator) ||
-            group.signature.size() > maxSignature ||
+        if (!validAggregatorObservation(group.aggregator) || group.signature.size() > maxSignature ||
             (domain && !sameDomain(*domain, group.aggregator.domain)) ||
             (block && *block != group.aggregator.block) ||
             std::ranges::find(aggregators, group.aggregator.aggregator) != aggregators.end()) {
@@ -777,14 +744,12 @@ auto encodeHandleAggregatedOpsArguments(
         ordinaryTuples.reserve(ordinaryOperations.size());
         std::size_t ordinarySize = abiWordSize * (1 + ordinaryOperations.size());
         for (const auto& operation : ordinaryOperations) {
-            if (!operation.intact() || !sameDomain(*domain, operation.domain) ||
-                *block != operation.block ||
+            if (!operation.intact() || !sameDomain(*domain, operation.domain) || *block != operation.block ||
                 !validatePackedOperationIdentity(operation.encodedOperation, operation.identity) ||
                 std::ranges::find(hashes, operation.identity.userOpHash) != hashes.end()) {
                 return std::unexpected{Error::IdentityMismatch};
             }
-            if (operation.encodedOperation.size() >
-                rpc::codec::maximumMessageSize - ordinarySize) {
+            if (operation.encodedOperation.size() > rpc::codec::maximumMessageSize - ordinarySize) {
                 return std::unexpected{Error::SizeLimit};
             }
             ordinarySize += operation.encodedOperation.size();
@@ -811,8 +776,7 @@ auto encodeHandleAggregatedOpsArguments(
     std::ranges::copy(arrayOffset, arguments.begin());
     std::array<std::uint8_t, abiWordSize> beneficiaryWord{};
     std::ranges::copy(beneficiary.bytes(), beneficiaryWord.begin() + 12);
-    std::ranges::copy(
-        beneficiaryWord, arguments.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
+    std::ranges::copy(beneficiaryWord, arguments.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
     arguments.insert(arguments.end(), array->begin(), array->end());
     if (arguments.size() > rpc::codec::maximumMessageSize) {
         return std::unexpected{Error::SizeLimit};
@@ -820,26 +784,24 @@ auto encodeHandleAggregatedOpsArguments(
     return arguments;
 }
 
-auto ethCallParams(
-    const core::Address& caller,
-    const core::Address& target,
+auto ethCallParams(const core::Address& caller, const core::Address& target,
     std::span<const std::uint8_t> calldata,
     const BlockObservation& block) -> std::expected<std::string, Error>
 {
     if (caller == zeroAddress || target == zeroAddress || block.hash == zeroHash) {
         return std::unexpected{Error::InvalidIdentity};
     }
-    auto params = "[{\"from\":\"" + caller.toHex() + "\",\"to\":\"" + target.toHex() +
-                  "\",\"data\":\"" + hexBytes(calldata) + "\"},{\"blockHash\":\"" +
-                  block.hash.toHex() + "\",\"requireCanonical\":true}]";
+    auto params = "[{\"from\":\"" + caller.toHex() + "\",\"to\":\"" + target.toHex() + "\",\"data\":\"" +
+                  hexBytes(calldata) + "\"},{\"blockHash\":\"" + block.hash.toHex() +
+                  "\",\"requireCanonical\":true}]";
     if (params.size() > rpc::codec::maximumMessageSize) {
         return std::unexpected{Error::SizeLimit};
     }
     return params;
 }
 
-auto functionSelector(std::string_view signature, const crypto::KeccakProvider& keccak)
-    -> std::expected<std::array<std::uint8_t, 4>, crypto::Error>
+auto functionSelector(std::string_view signature,
+    const crypto::KeccakProvider& keccak) -> std::expected<std::array<std::uint8_t, 4>, crypto::Error>
 {
     const auto input = std::as_bytes(std::span<const char>{signature.data(), signature.size()});
     const auto digest = keccak.digest(input);
@@ -852,8 +814,7 @@ auto functionSelector(std::string_view signature, const crypto::KeccakProvider& 
     return selector;
 }
 
-auto withSelector(
-    const std::array<std::uint8_t, 4>& selector,
+auto withSelector(const std::array<std::uint8_t, 4>& selector,
     std::span<const std::uint8_t> arguments) -> std::expected<std::vector<std::uint8_t>, Error>
 {
     if (arguments.size() > rpc::codec::maximumMessageSize - selector.size()) {
@@ -866,8 +827,8 @@ auto withSelector(
     return calldata;
 }
 
-auto decodeDynamicBytesResult(const rpc::codec::Reply& reply, std::size_t maximum)
-    -> std::expected<std::vector<std::uint8_t>, Failure>
+auto decodeDynamicBytesResult(
+    const rpc::codec::Reply& reply, std::size_t maximum) -> std::expected<std::vector<std::uint8_t>, Failure>
 {
     const auto* success = std::get_if<rpc::codec::Success>(&reply);
     if (!success) {
@@ -901,23 +862,19 @@ auto decodeDynamicBytesResult(const rpc::codec::Reply& reply, std::size_t maximu
     }
     const auto dataOffset = 2 * abiWordSize;
     if (!std::ranges::all_of(
-            std::span{*bytes}.subspan(dataOffset + *length, *padded - *length),
-            [](std::uint8_t byte) {
+            std::span{*bytes}.subspan(dataOffset + *length, *padded - *length), [](std::uint8_t byte) {
                 return byte == 0;
             })) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     std::vector<std::uint8_t> decoded;
     decoded.reserve(*length);
-    decoded.insert(
-        decoded.end(),
-        bytes->begin() + static_cast<std::ptrdiff_t>(dataOffset),
+    decoded.insert(decoded.end(), bytes->begin() + static_cast<std::ptrdiff_t>(dataOffset),
         bytes->begin() + static_cast<std::ptrdiff_t>(dataOffset + *length));
     return decoded;
 }
 
-auto validateAggregatorOperations(
-    std::span<const AggregatorUserOpSignature> operations,
+auto validateAggregatorOperations(std::span<const AggregatorUserOpSignature> operations,
     const AggregatorObservation& aggregator) -> std::expected<void, Error>
 {
     if (!validAggregatorObservation(aggregator)) {
@@ -941,8 +898,7 @@ auto validateAggregatorOperations(
             operation.identity.userOpHash == zeroHash || operation.identity.sender == zeroAddress) {
             return std::unexpected{Error::IdentityMismatch};
         }
-        const auto layout =
-            validatePackedOperationIdentity(operation.encodedOperation, operation.identity);
+        const auto layout = validatePackedOperationIdentity(operation.encodedOperation, operation.identity);
         if (!layout) {
             return std::unexpected{layout.error()};
         }
@@ -960,8 +916,8 @@ auto validateAggregatorOperations(
     return {};
 }
 
-auto optionalGas(const json::Node& root, std::string_view key)
-    -> std::expected<std::optional<core::UInt256>, Error>
+auto optionalGas(
+    const json::Node& root, std::string_view key) -> std::expected<std::optional<core::UInt256>, Error>
 {
     if (!json::field(root, key)) {
         return std::nullopt;
@@ -988,8 +944,8 @@ auto receiptRequest(const core::Hash256& hash) -> std::expected<ReadRequest, Err
     return ReadRequest{"eth_getUserOperationReceipt", "[\"" + hash.toHex() + "\"]"};
 }
 
-auto decodeSupportedEntryPoints(const rpc::codec::Success& result)
-    -> std::expected<std::vector<core::Address>, Failure>
+auto decodeSupportedEntryPoints(
+    const rpc::codec::Success& result) -> std::expected<std::vector<core::Address>, Failure>
 {
     const auto root = json::parse(result.json);
     if (!root) {
@@ -1019,8 +975,8 @@ auto decodeSupportedEntryPoints(const rpc::codec::Success& result)
     return addresses;
 }
 
-auto decodeReceipt(const ReceiptIdentity& expected, const rpc::codec::Success& result)
-    -> std::expected<std::optional<Receipt>, Failure>
+auto decodeReceipt(const ReceiptIdentity& expected,
+    const rpc::codec::Success& result) -> std::expected<std::optional<Receipt>, Failure>
 {
     if (expected.chainId == core::UInt256{} || expected.userOpHash == zeroHash ||
         expected.entryPoint == zeroAddress || expected.sender == zeroAddress ||
@@ -1057,9 +1013,8 @@ auto decodeReceipt(const ReceiptIdentity& expected, const rpc::codec::Success& r
     if (!paymaster) {
         return std::unexpected{Failure{paymaster.error()}};
     }
-    if (*hash != expected.userOpHash || *entry != expected.entryPoint ||
-        *sender != expected.sender || *nonce != expected.nonce ||
-        *paymaster != expected.paymaster) {
+    if (*hash != expected.userOpHash || *entry != expected.entryPoint || *sender != expected.sender ||
+        *nonce != expected.nonce || *paymaster != expected.paymaster) {
         return std::unexpected{Failure{Error::IdentityMismatch}};
     }
     const auto cost = quantityField(*root, "actualGasCost");
@@ -1072,8 +1027,7 @@ auto decodeReceipt(const ReceiptIdentity& expected, const rpc::codec::Success& r
     }
     const auto* success = json::field(*root, "success");
     const auto* receipt = json::field(*root, "receipt");
-    if (!success || success->kind != json::Kind::Bool ||
-        !receipt || receipt->kind != json::Kind::Object) {
+    if (!success || success->kind != json::Kind::Bool || !receipt || receipt->kind != json::Kind::Object) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     const auto transactionHash = hashField(*receipt, "transactionHash");
@@ -1092,8 +1046,7 @@ auto decodeReceipt(const ReceiptIdentity& expected, const rpc::codec::Success& r
     if (!status || *status != core::UInt256::fromQuantity("0x1").value()) {
         return std::unexpected{Failure{Error::InvalidBundleStatus}};
     }
-    return Receipt{expected, *cost, *gas, success->text == "true", *transactionHash,
-        *blockHash, *height};
+    return Receipt{expected, *cost, *gas, success->text == "true", *transactionHash, *blockHash, *height};
 }
 
 auto estimateRequest(const Domain& domain, const operation::PackedOperation& input,
@@ -1103,13 +1056,13 @@ auto estimateRequest(const Domain& domain, const operation::PackedOperation& inp
     if (!body) {
         return std::unexpected{body.error()};
     }
-    return EstimateRequest{{"eth_estimateUserOperationGas",
-        "[" + *body + ",\"" + domain.entryPoint.toHex() + "\"]"},
+    return EstimateRequest{
+        {"eth_estimateUserOperationGas", "[" + *body + ",\"" + domain.entryPoint.toHex() + "\"]"},
         !input.paymasterAndData.empty()};
 }
 
-auto decodeEstimate(const EstimateRequest& request, const rpc::codec::Success& result)
-    -> std::expected<GasEstimate, Failure>
+auto decodeEstimate(
+    const EstimateRequest& request, const rpc::codec::Success& result) -> std::expected<GasEstimate, Failure>
 {
     if (request.request.method != "eth_estimateUserOperationGas") {
         return std::unexpected{Failure{Error::InvalidOperation}};
@@ -1126,20 +1079,18 @@ auto decodeEstimate(const EstimateRequest& request, const rpc::codec::Success& r
     const auto call = quantityField(*root, "callGasLimit");
     const auto sponsor = optionalGas(*root, "paymasterVerificationGasLimit");
     const auto post = optionalGas(*root, "paymasterPostOpGasLimit");
-    if (!pre || !verification || !call || !sponsor || !post ||
-        !operation::packGasPair(*verification, *call)) {
+    if (!pre || !verification || !call || !sponsor || !post || !operation::packGasPair(*verification, *call)) {
         return std::unexpected{Failure{Error::InvalidQuantity}};
     }
-    if (sponsor->has_value() != request.sponsored ||
-        (!request.sponsored && post->has_value())) {
+    if (sponsor->has_value() != request.sponsored || (!request.sponsored && post->has_value())) {
         return std::unexpected{Failure{Error::InvalidSponsorData}};
     }
     return GasEstimate{*pre, *verification, *call, *sponsor, *post};
 }
 
-auto sponsorRequest(const Domain& domain, const operation::PackedOperation& input,
-    SponsorStage stage, const core::Address& expectedPaymaster, std::string_view context)
-    -> std::expected<SponsorRequest, Failure>
+auto sponsorRequest(const Domain& domain, const operation::PackedOperation& input, SponsorStage stage,
+    const core::Address& expectedPaymaster,
+    std::string_view context) -> std::expected<SponsorRequest, Failure>
 {
     if (stage != SponsorStage::Stub && stage != SponsorStage::Final) {
         return std::unexpected{Failure{Error::InvalidOperation}};
@@ -1151,8 +1102,7 @@ auto sponsorRequest(const Domain& domain, const operation::PackedOperation& inpu
     if (!body) {
         return std::unexpected{Failure{body.error()}};
     }
-    if ((!input.paymasterAndData.empty() &&
-            prefixAddress(input.paymasterAndData) != expectedPaymaster) ||
+    if ((!input.paymasterAndData.empty() && prefixAddress(input.paymasterAndData) != expectedPaymaster) ||
         (stage == SponsorStage::Final && input.paymasterAndData.empty())) {
         return std::unexpected{Failure{Error::SponsorMismatch}};
     }
@@ -1166,20 +1116,19 @@ auto sponsorRequest(const Domain& domain, const operation::PackedOperation& inpu
     if (parsed->kind != json::Kind::Object) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
-    return SponsorRequest{stage == SponsorStage::Stub
-        ? "pm_getPaymasterStubData" : "pm_getPaymasterData",
-        "[" + *body + ",\"" + domain.entryPoint.toHex() + "\",\"" +
-        domain.chainId.toQuantity() + "\"," + std::string{context} + "]",
+    return SponsorRequest{stage == SponsorStage::Stub ? "pm_getPaymasterStubData" : "pm_getPaymasterData",
+        "[" + *body + ",\"" + domain.entryPoint.toHex() + "\",\"" + domain.chainId.toQuantity() + "\"," +
+            std::string{context} + "]",
         stage, expectedPaymaster};
 }
 
-auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& result)
-    -> std::expected<SponsorData, Failure>
+auto decodeSponsor(
+    const SponsorRequest& request, const rpc::codec::Success& result) -> std::expected<SponsorData, Failure>
 {
     if (request.expectedPaymaster == zeroAddress ||
         (request.stage != SponsorStage::Stub && request.stage != SponsorStage::Final) ||
-        request.method != (request.stage == SponsorStage::Stub
-            ? "pm_getPaymasterStubData" : "pm_getPaymasterData")) {
+        request.method !=
+            (request.stage == SponsorStage::Stub ? "pm_getPaymasterStubData" : "pm_getPaymasterData")) {
         return std::unexpected{Failure{Error::InvalidOperation}};
     }
     const auto root = json::parse(result.json);
@@ -1214,7 +1163,7 @@ auto decodeSponsor(const SponsorRequest& request, const rpc::codec::Success& res
     }
     const auto* final = json::field(*root, "isFinal");
     if (final && (final->kind != json::Kind::Bool ||
-            (request.stage == SponsorStage::Final && final->text != "true"))) {
+                     (request.stage == SponsorStage::Final && final->text != "true"))) {
         return std::unexpected{Failure{Error::InvalidSponsorData}};
     }
     return SponsorData{*paymaster, std::move(*data), *verification, *post,
@@ -1225,8 +1174,8 @@ auto applySponsorResponse(const Domain& domain, const operation::PackedOperation
     const SponsorRequest& request, const rpc::codec::Success& result,
     std::string_view expectedContext) -> std::expected<std::vector<std::uint8_t>, Failure>
 {
-    const auto expected = sponsorRequest(domain, input, request.stage,
-        request.expectedPaymaster, expectedContext);
+    const auto expected =
+        sponsorRequest(domain, input, request.stage, request.expectedPaymaster, expectedContext);
     if (!expected) {
         return std::unexpected{expected.error()};
     }
@@ -1246,8 +1195,7 @@ auto applySponsorResponse(const Domain& domain, const operation::PackedOperation
             prefixAddress(input.paymasterAndData) != request.expectedPaymaster) {
             return std::unexpected{Failure{Error::SponsorMismatch}};
         }
-        const auto existingVerification =
-            gasQuantity(input.paymasterAndData.subspan<addressSize, gasSize>());
+        const auto existingVerification = gasQuantity(input.paymasterAndData.subspan<addressSize, gasSize>());
         const auto existingPostOp =
             gasQuantity(input.paymasterAndData.subspan<addressSize + gasSize, gasSize>());
         if (!sponsor->verificationGasLimit) {
@@ -1257,17 +1205,16 @@ auto applySponsorResponse(const Domain& domain, const operation::PackedOperation
             postOpGas = existingPostOp;
         }
     }
-    const auto packed = operation::packPaymaster(request.expectedPaymaster,
-        verificationGas, postOpGas, sponsor->data);
+    const auto packed =
+        operation::packPaymaster(request.expectedPaymaster, verificationGas, postOpGas, sponsor->data);
     if (!packed) {
         return std::unexpected{Failure{Error::InvalidSponsorData}};
     }
     return *packed;
 }
 
-auto lookupRequest(const Domain& domain, const core::Hash256& hash,
-    const operation::PackedOperation& input, std::span<const std::uint8_t> signature)
-    -> std::expected<LookupPlan, Error>
+auto lookupRequest(const Domain& domain, const core::Hash256& hash, const operation::PackedOperation& input,
+    std::span<const std::uint8_t> signature) -> std::expected<LookupPlan, Error>
 {
     if (hash == zeroHash) {
         return std::unexpected{Error::InvalidIdentity};
@@ -1290,76 +1237,67 @@ auto lookupRequest(const Domain& domain, const core::Hash256& hash,
             paymaster = candidate;
         }
     }
-    const ReceiptIdentity identity{domain.chainId, hash, domain.entryPoint,
-        input.sender, input.nonce, paymaster};
-    return LookupPlan{{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"},
-        domain, hash, std::move(*body), identity, std::move(*encodedOperation)};
+    const ReceiptIdentity identity{
+        domain.chainId, hash, domain.entryPoint, input.sender, input.nonce, paymaster};
+    return LookupPlan{{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"}, domain, hash,
+        std::move(*body), identity, std::move(*encodedOperation)};
 }
 
-auto entryPointSimulationRequest(const LookupPlan& signedOperation,
-    const BlockObservation& block, const core::Address& simulationCaller,
-    const core::Address& beneficiary, const core::UInt256& gasLimit,
-    const crypto::KeccakProvider& keccak)
-    -> std::expected<SimulationPlan, PreparationFailure>
+auto entryPointSimulationRequest(const LookupPlan& signedOperation, const BlockObservation& block,
+    const core::Address& simulationCaller, const core::Address& beneficiary, const core::UInt256& gasLimit,
+    const crypto::KeccakProvider& keccak) -> std::expected<SimulationPlan, PreparationFailure>
 {
-    if (!validVersion(signedOperation.domain.version) ||
-        signedOperation.domain.chainId == core::UInt256{} ||
-        signedOperation.domain.entryPoint == zeroAddress ||
-        signedOperation.userOpHash == zeroHash ||
+    if (!validVersion(signedOperation.domain.version) || signedOperation.domain.chainId == core::UInt256{} ||
+        signedOperation.domain.entryPoint == zeroAddress || signedOperation.userOpHash == zeroHash ||
         signedOperation.request.method != "eth_getUserOperationByHash" ||
         signedOperation.request.params != "[\"" + signedOperation.userOpHash.toHex() + "\"]" ||
-        signedOperation.encodedOperation.empty() ||
-        block.chainId != signedOperation.domain.chainId || block.hash == zeroHash ||
-        simulationCaller == zeroAddress || beneficiary == zeroAddress || gasLimit == core::UInt256{}) {
+        signedOperation.encodedOperation.empty() || block.chainId != signedOperation.domain.chainId ||
+        block.hash == zeroHash || simulationCaller == zeroAddress || beneficiary == zeroAddress ||
+        gasLimit == core::UInt256{}) {
         return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
     }
 
     constexpr std::string_view handleOpsSignature{
         "handleOps((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address)"};
     constexpr std::string_view failedOpSignature{"FailedOp(uint256,string)"};
-    const auto handleHash = keccak.digest(
-        std::as_bytes(std::span{handleOpsSignature.data(), handleOpsSignature.size()}));
-    const auto failedHash = keccak.digest(
-        std::as_bytes(std::span{failedOpSignature.data(), failedOpSignature.size()}));
+    const auto handleHash =
+        keccak.digest(std::as_bytes(std::span{handleOpsSignature.data(), handleOpsSignature.size()}));
+    const auto failedHash =
+        keccak.digest(std::as_bytes(std::span{failedOpSignature.data(), failedOpSignature.size()}));
     if (!handleHash || !failedHash) {
-        return std::unexpected{PreparationFailure{!handleHash
-            ? crypto::Error{handleHash.error()} : crypto::Error{failedHash.error()}}};
+        return std::unexpected{PreparationFailure{
+            !handleHash ? crypto::Error{handleHash.error()} : crypto::Error{failedHash.error()}}};
     }
     std::array<std::uint8_t, 4> handleSelector{};
     std::array<std::uint8_t, 4> failedSelector{};
     const auto handleBytes = handleHash->bytes();
     const auto failedBytes = failedHash->bytes();
-    std::ranges::copy(std::span<const std::uint8_t, 32>{handleBytes}.first<4>(),
-        handleSelector.begin());
-    std::ranges::copy(std::span<const std::uint8_t, 32>{failedBytes}.first<4>(),
-        failedSelector.begin());
+    std::ranges::copy(std::span<const std::uint8_t, 32>{handleBytes}.first<4>(), handleSelector.begin());
+    std::ranges::copy(std::span<const std::uint8_t, 32>{failedBytes}.first<4>(), failedSelector.begin());
 
-    const operation::PackedOperation sentinel{
-        zeroAddress, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+    const operation::PackedOperation sentinel{zeroAddress, {}, {}, {}, {}, {}, {}, {}, {}, {}};
     const auto sentinelTuple = encodePackedOperationTuple(sentinel, {});
     if (!sentinelTuple) {
         return std::unexpected{PreparationFailure{sentinelTuple.error()}};
     }
-    const auto calldata = encodeHandleOpsCalldata(signedOperation.encodedOperation,
-        beneficiary, handleSelector, *sentinelTuple);
+    const auto calldata = encodeHandleOpsCalldata(
+        signedOperation.encodedOperation, beneficiary, handleSelector, *sentinelTuple);
     if (!calldata) {
         return std::unexpected{PreparationFailure{calldata.error()}};
     }
-    const auto params = "[{\"from\":\"" + simulationCaller.toHex() +
-        "\",\"to\":\"" + signedOperation.domain.entryPoint.toHex() +
-        "\",\"gas\":\"" + gasLimit.toQuantity() +
-        "\",\"data\":\"" + hexBytes(*calldata) +
-        "\"},{\"blockHash\":\"" + block.hash.toHex() +
-        "\",\"requireCanonical\":true}]";
+    const auto params = "[{\"from\":\"" + simulationCaller.toHex() + "\",\"to\":\"" +
+                        signedOperation.domain.entryPoint.toHex() + "\",\"gas\":\"" + gasLimit.toQuantity() +
+                        "\",\"data\":\"" + hexBytes(*calldata) + "\"},{\"blockHash\":\"" +
+                        block.hash.toHex() + "\",\"requireCanonical\":true}]";
     if (params.size() > rpc::codec::maximumMessageSize) {
         return std::unexpected{PreparationFailure{Error::SizeLimit}};
     }
-    return SimulationPlan{{"eth_call", params}, signedOperation.domain,
-        signedOperation.userOpHash, block, simulationCaller, beneficiary, gasLimit, failedSelector};
+    return SimulationPlan{{"eth_call", params}, signedOperation.domain, signedOperation.userOpHash, block,
+        simulationCaller, beneficiary, gasLimit, failedSelector};
 }
 
-auto decodeEntryPointSimulation(const SimulationPlan& plan, const rpc::codec::Reply& reply)
-    -> std::expected<SimulationOutcome, Failure>
+auto decodeEntryPointSimulation(
+    const SimulationPlan& plan, const rpc::codec::Reply& reply) -> std::expected<SimulationOutcome, Failure>
 {
     if (!validVersion(plan.domain.version) || plan.domain.chainId == core::UInt256{} ||
         plan.domain.entryPoint == zeroAddress || plan.userOpHash == zeroHash ||
@@ -1412,12 +1350,14 @@ auto decodeEntryPointSimulation(const SimulationPlan& plan, const rpc::codec::Re
     constexpr std::size_t reasonLengthWord = reasonOffsetWord + wordSize;
     constexpr std::size_t reasonBytesOffset = reasonLengthWord + wordSize;
     if (revert->size() < reasonBytesOffset ||
-        !std::ranges::equal(std::span{*revert}.subspan(reasonOffsetWord, wordSize),
-            abiSizeWord(wordSize * 2))) {
+        !std::ranges::equal(
+            std::span{*revert}.subspan(reasonOffsetWord, wordSize), abiSizeWord(wordSize * 2))) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
-    if (!std::ranges::all_of(std::span{*revert}.subspan(reasonLengthWord, wordSize).first<24>(),
-            [](std::uint8_t byte) { return byte == 0; })) {
+    if (!std::ranges::all_of(
+            std::span{*revert}.subspan(reasonLengthWord, wordSize).first<24>(), [](std::uint8_t byte) {
+                return byte == 0;
+            })) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     std::uint64_t reasonLength{};
@@ -1429,28 +1369,29 @@ auto decodeEntryPointSimulation(const SimulationPlan& plan, const rpc::codec::Re
     }
     const auto paddedLength = ((reasonLength + wordSize - 1) / wordSize) * wordSize;
     if (revert->size() != reasonBytesOffset + paddedLength ||
-        !std::ranges::all_of(std::span{*revert}.subspan(reasonBytesOffset + reasonLength),
-            [](std::uint8_t byte) { return byte == 0; })) {
+        !std::ranges::all_of(
+            std::span{*revert}.subspan(reasonBytesOffset + reasonLength), [](std::uint8_t byte) {
+                return byte == 0;
+            })) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
-    if (!std::ranges::all_of(std::span{*revert}.subspan(selectorSize, 31),
-            [](std::uint8_t byte) { return byte == 0; })) {
+    if (!std::ranges::all_of(std::span{*revert}.subspan(selectorSize, 31), [](std::uint8_t byte) {
+            return byte == 0;
+        })) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     const auto operationIndex = (*revert)[selectorSize + 31];
-    const std::string_view reason{
-        reinterpret_cast<const char*>(revert->data() + reasonBytesOffset),
+    const std::string_view reason{reinterpret_cast<const char*>(revert->data() + reasonBytesOffset),
         static_cast<std::size_t>(reasonLength)};
-    return operationIndex == 1 && reason == "AA20 account not deployed"
-        ? SimulationOutcome::Succeeded : SimulationOutcome::Reverted;
+    return operationIndex == 1 && reason == "AA20 account not deployed" ? SimulationOutcome::Succeeded
+                                                                        : SimulationOutcome::Reverted;
 }
 
 auto decodeValidationData(const core::UInt256& value) noexcept -> ValidationData
 {
     const auto bytes = value.bytes();
     core::Address::Bytes aggregatorBytes{};
-    std::ranges::copy(std::span<const std::uint8_t, 32>{bytes}.subspan(12, 20),
-        aggregatorBytes.begin());
+    std::ranges::copy(std::span<const std::uint8_t, 32>{bytes}.subspan(12, 20), aggregatorBytes.begin());
     const core::Address aggregator{aggregatorBytes};
     std::uint64_t validAfter{};
     std::uint64_t validUntil{};
@@ -1466,13 +1407,12 @@ auto decodeValidationData(const core::UInt256& value) noexcept -> ValidationData
     core::Address::Bytes failedBytes{};
     failedBytes.back() = 1;
     const bool signatureFailed = aggregator == core::Address{failedBytes};
-    return ValidationData{aggregator, validAfter, validUntil, signatureFailed,
-        aggregator != zeroAddress && !signatureFailed};
+    return ValidationData{
+        aggregator, validAfter, validUntil, signatureFailed, aggregator != zeroAddress && !signatureFailed};
 }
 
-auto validationDataWithinRange(Version version,
-    const core::UInt256& value, std::uint64_t blockTimestamp,
-    const core::UInt256& blockNumber) noexcept -> bool
+bool validationDataWithinRange(Version version, const core::UInt256& value, std::uint64_t blockTimestamp,
+    const core::UInt256& blockNumber) noexcept
 {
     if (!validVersion(version)) {
         return false;
@@ -1483,8 +1423,7 @@ auto validationDataWithinRange(Version version,
     const auto validation = decodeValidationData(value);
     constexpr std::uint64_t blockRangeFlag{std::uint64_t{1} << 47U};
     constexpr std::uint64_t blockRangeMask{blockRangeFlag - 1U};
-    if (version == Version::V09 &&
-        (validation.validAfter & blockRangeFlag) != 0 &&
+    if (version == Version::V09 && (validation.validAfter & blockRangeFlag) != 0 &&
         (validation.validUntil & blockRangeFlag) != 0) {
         const auto bytes = blockNumber.bytes();
         const auto span = std::span{bytes};
@@ -1506,23 +1445,18 @@ auto validationDataWithinRange(Version version,
     return blockTimestamp > validation.validAfter && blockTimestamp <= validation.validUntil;
 }
 
-auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
-    const BlockObservation& block, const core::Address& simulationCaller,
-    const core::UInt256& gasLimit, const core::Address& target,
-    std::span<const std::uint8_t> targetCallData,
-    const EntryPointSimulationArtifact& artifact, const crypto::KeccakProvider& keccak)
-    -> std::expected<ExecutionSimulationPlan, PreparationFailure>
+auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation, const BlockObservation& block,
+    const core::Address& simulationCaller, const core::UInt256& gasLimit, const core::Address& target,
+    std::span<const std::uint8_t> targetCallData, const EntryPointSimulationArtifact& artifact,
+    const crypto::KeccakProvider& keccak) -> std::expected<ExecutionSimulationPlan, PreparationFailure>
 {
-    if (!validVersion(signedOperation.domain.version) ||
-        signedOperation.domain.version != artifact.version ||
+    if (!validVersion(signedOperation.domain.version) || signedOperation.domain.version != artifact.version ||
         signedOperation.domain.chainId == core::UInt256{} ||
-        signedOperation.domain.entryPoint == zeroAddress ||
-        signedOperation.userOpHash == zeroHash ||
+        signedOperation.domain.entryPoint == zeroAddress || signedOperation.userOpHash == zeroHash ||
         signedOperation.request.method != "eth_getUserOperationByHash" ||
         signedOperation.request.params != "[\"" + signedOperation.userOpHash.toHex() + "\"]" ||
-        signedOperation.encodedOperation.empty() ||
-        block.chainId != signedOperation.domain.chainId || block.hash == zeroHash ||
-        simulationCaller == zeroAddress || gasLimit == core::UInt256{} ||
+        signedOperation.encodedOperation.empty() || block.chainId != signedOperation.domain.chainId ||
+        block.hash == zeroHash || simulationCaller == zeroAddress || gasLimit == core::UInt256{} ||
         artifact.expectedRuntimeCodeHash == zeroHash || artifact.runtimeCode.empty() ||
         artifact.runtimeCode.size() > 24'576 || signedOperation.expectedOperationJson.empty() ||
         signedOperation.identity.chainId != signedOperation.domain.chainId ||
@@ -1550,30 +1484,27 @@ auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
         "simulateHandleOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),address,bytes)"};
     constexpr std::string_view eventSignature{
         "UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)"};
-    const auto selectorHash =
-        keccak.digest(std::as_bytes(std::span{signature.data(), signature.size()}));
+    const auto selectorHash = keccak.digest(std::as_bytes(std::span{signature.data(), signature.size()}));
     const auto eventHash =
         keccak.digest(std::as_bytes(std::span{eventSignature.data(), eventSignature.size()}));
     if (!selectorHash || !eventHash) {
-        return std::unexpected{PreparationFailure{
-            crypto::Error{!selectorHash ? selectorHash.error() : eventHash.error()}}};
+        return std::unexpected{
+            PreparationFailure{crypto::Error{!selectorHash ? selectorHash.error() : eventHash.error()}}};
     }
     const auto selectorBytes = selectorHash->bytes();
     std::array<std::uint8_t, 4> selector{};
-    std::ranges::copy(
-        std::span<const std::uint8_t, 32>{selectorBytes}.first<4>(), selector.begin());
-    const auto calldata = encodeSimulateHandleOpCalldata(
-        signedOperation.encodedOperation, target, targetCallData, selector);
+    std::ranges::copy(std::span<const std::uint8_t, 32>{selectorBytes}.first<4>(), selector.begin());
+    const auto calldata =
+        encodeSimulateHandleOpCalldata(signedOperation.encodedOperation, target, targetCallData, selector);
     if (!calldata) {
         return std::unexpected{PreparationFailure{calldata.error()}};
     }
     const auto callObject = "{\"from\":\"" + simulationCaller.toHex() + "\",\"to\":\"" +
                             signedOperation.domain.entryPoint.toHex() + "\",\"gas\":\"" +
                             gasLimit.toQuantity() + "\",\"data\":\"" + hexBytes(*calldata) + "\"}";
-    const auto blockObject =
-        "{\"blockHash\":\"" + block.hash.toHex() + "\",\"requireCanonical\":true}";
-    const auto stateOverride = "{\"" + signedOperation.domain.entryPoint.toHex() +
-                               "\":{\"code\":\"" + hexBytes(artifact.runtimeCode) + "\"}}";
+    const auto blockObject = "{\"blockHash\":\"" + block.hash.toHex() + "\",\"requireCanonical\":true}";
+    const auto stateOverride = "{\"" + signedOperation.domain.entryPoint.toHex() + "\":{\"code\":\"" +
+                               hexBytes(artifact.runtimeCode) + "\"}}";
     const auto params = "[" + callObject + "," + blockObject + "," + stateOverride + "]";
     const auto traceParams = "[" + callObject + "," + blockObject +
                              ",{\"tracer\":\"callTracer\",\"tracerConfig\":{\"withLog\":true},"
@@ -1583,24 +1514,14 @@ auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation,
         traceParams.size() > rpc::codec::maximumMessageSize) {
         return std::unexpected{PreparationFailure{Error::SizeLimit}};
     }
-    return ExecutionSimulationPlan{
-        {"eth_call", params},
-        {"debug_traceCall", traceParams},
-        signedOperation.domain,
-        signedOperation.userOpHash,
-        identity,
-        block,
-        simulationCaller,
-        target,
-        *codeHash,
-        *eventHash,
-        gasLimit,
+    return ExecutionSimulationPlan{{"eth_call", params}, {"debug_traceCall", traceParams},
+        signedOperation.domain, signedOperation.userOpHash, identity, block, simulationCaller, target,
+        *codeHash, *eventHash, gasLimit,
         std::vector<std::uint8_t>{targetCallData.begin(), targetCallData.end()},
         signedOperation.encodedOperation};
 }
 
-auto decodeEntryPointExecutionSimulation(
-    const ExecutionSimulationPlan& plan,
+auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<ExecutionSimulationResult, Failure>
 {
     if (!plan.intact()) {
@@ -1608,14 +1529,13 @@ auto decodeEntryPointExecutionSimulation(
     }
     if (!validVersion(plan.domain.version) || plan.domain.chainId == core::UInt256{} ||
         plan.domain.entryPoint == zeroAddress || plan.userOpHash == zeroHash ||
-        plan.identity.chainId != plan.domain.chainId ||
-        plan.identity.entryPoint != plan.domain.entryPoint ||
+        plan.identity.chainId != plan.domain.chainId || plan.identity.entryPoint != plan.domain.entryPoint ||
         plan.identity.userOpHash != plan.userOpHash || plan.identity.sender == zeroAddress ||
         plan.block.chainId != plan.domain.chainId || plan.block.hash == zeroHash ||
         plan.simulationCaller == zeroAddress || plan.simulationCodeHash == zeroHash ||
         plan.userOperationEventTopic == zeroHash || plan.gasLimit == core::UInt256{} ||
-        (plan.target == zeroAddress && !plan.targetCallData.empty()) ||
-        plan.request.method != "eth_call" || plan.traceRequest.method != "debug_traceCall" ||
+        (plan.target == zeroAddress && !plan.targetCallData.empty()) || plan.request.method != "eth_call" ||
+        plan.traceRequest.method != "debug_traceCall" ||
         !validatePackedOperationIdentity(plan.encodedOperation, plan.identity)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
@@ -1652,16 +1572,14 @@ auto decodeEntryPointExecutionSimulation(
         return core::UInt256{word};
     };
     const auto boolWord = std::span{*bytes}.subspan(tupleOffset + 4 * wordSize, wordSize);
-    if (!std::ranges::all_of(
-            boolWord.first<31>(),
+    if (!std::ranges::all_of(boolWord.first<31>(),
             [](std::uint8_t byte) {
                 return byte == 0;
             }) ||
         boolWord.back() > 1 ||
-        !std::ranges::all_of(
-            std::span{*bytes}.subspan(resultLengthWord, 24), [](std::uint8_t byte) {
-                return byte == 0;
-            })) {
+        !std::ranges::all_of(std::span{*bytes}.subspan(resultLengthWord, 24), [](std::uint8_t byte) {
+            return byte == 0;
+        })) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     std::uint64_t resultLength{};
@@ -1683,7 +1601,7 @@ auto decodeEntryPointExecutionSimulation(
     std::vector<std::uint8_t> targetResult;
     targetResult.reserve(static_cast<std::size_t>(resultLength));
     for (const auto byte :
-         std::span{*bytes}.subspan(resultBytesOffset, static_cast<std::size_t>(resultLength))) {
+        std::span{*bytes}.subspan(resultBytesOffset, static_cast<std::size_t>(resultLength))) {
         targetResult.push_back(byte);
     }
     if (plan.target == zeroAddress && (targetSuccess || !targetResult.empty())) {
@@ -1691,22 +1609,14 @@ auto decodeEntryPointExecutionSimulation(
     }
     const auto accountValidationData = readUInt(tupleOffset + 2 * wordSize);
     const auto paymasterValidationData = readUInt(tupleOffset + 3 * wordSize);
-    return ExecutionSimulationResult{
-        readUInt(tupleOffset),
-        readUInt(tupleOffset + wordSize),
-        accountValidationData,
-        paymasterValidationData,
-        decodeValidationData(accountValidationData),
-        decodeValidationData(paymasterValidationData),
-        targetSuccess,
-        std::move(targetResult),
-        plan.target != zeroAddress,
-        plan.identity,
-        plan.block};
+    return ExecutionSimulationResult{readUInt(tupleOffset), readUInt(tupleOffset + wordSize),
+        accountValidationData, paymasterValidationData, decodeValidationData(accountValidationData),
+        decodeValidationData(paymasterValidationData), targetSuccess, std::move(targetResult),
+        plan.target != zeroAddress, plan.identity, plan.block};
 }
 
-auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
-    const rpc::codec::Reply& reply, const BlockObservation& authenticatedBlock,
+auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan, const rpc::codec::Reply& reply,
+    const BlockObservation& authenticatedBlock,
     std::uint64_t blockTimestamp) -> std::expected<ExecutionSimulationResult, Failure>
 {
     auto result = decodeEntryPointExecutionSimulation(plan, reply);
@@ -1716,17 +1626,16 @@ auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
     if (result->block != authenticatedBlock) {
         return std::unexpected{Failure{Error::BlockChanged}};
     }
-    if (!validationDataWithinRange(plan.domain.version, result->accountValidationData,
-            blockTimestamp, authenticatedBlock.number) ||
-        !validationDataWithinRange(plan.domain.version, result->paymasterValidationData,
-            blockTimestamp, authenticatedBlock.number)) {
+    if (!validationDataWithinRange(
+            plan.domain.version, result->accountValidationData, blockTimestamp, authenticatedBlock.number) ||
+        !validationDataWithinRange(plan.domain.version, result->paymasterValidationData, blockTimestamp,
+            authenticatedBlock.number)) {
         return std::unexpected{Failure{Error::InvalidValidityRange}};
     }
     return std::move(*result);
 }
 
-auto decodeEntryPointExecutionTrace(
-    const ExecutionSimulationPlan& plan,
+auto decodeEntryPointExecutionTrace(const ExecutionSimulationPlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<ExecutionTraceResult, Failure>
 {
     if (!plan.intact()) {
@@ -1734,8 +1643,7 @@ auto decodeEntryPointExecutionTrace(
     }
     if (!validVersion(plan.domain.version) || plan.domain.chainId == core::UInt256{} ||
         plan.domain.entryPoint == zeroAddress || plan.userOpHash == zeroHash ||
-        plan.identity.chainId != plan.domain.chainId ||
-        plan.identity.entryPoint != plan.domain.entryPoint ||
+        plan.identity.chainId != plan.domain.chainId || plan.identity.entryPoint != plan.domain.entryPoint ||
         plan.identity.userOpHash != plan.userOpHash || plan.identity.sender == zeroAddress ||
         plan.block.chainId != plan.domain.chainId || plan.block.hash == zeroHash ||
         plan.simulationCaller == zeroAddress || plan.simulationCodeHash == zeroHash ||
@@ -1758,8 +1666,7 @@ auto decodeEntryPointExecutionTrace(
     }
     const auto traceFrom = addressField(*root, "from");
     const auto traceTo = addressField(*root, "to");
-    if (!traceFrom || !traceTo || *traceFrom != plan.simulationCaller ||
-        *traceTo != plan.domain.entryPoint) {
+    if (!traceFrom || !traceTo || *traceFrom != plan.simulationCaller || *traceTo != plan.domain.entryPoint) {
         return std::unexpected{Failure{Error::IdentityMismatch}};
     }
     const auto* traceError = json::field(*root, "error");
@@ -1780,8 +1687,7 @@ auto decodeEntryPointExecutionTrace(
         std::ranges::copy(address.bytes(), word.begin() + 12);
         return core::Hash256{word};
     };
-    const auto expectedPaymaster = topicForAddress(
-        plan.identity.paymaster.value_or(zeroAddress));
+    const auto expectedPaymaster = topicForAddress(plan.identity.paymaster.value_or(zeroAddress));
     std::optional<ExecutionTraceResult> observed;
     bool duplicate{};
     const auto visit = [&](const json::Node& frame) -> void {
@@ -1798,9 +1704,9 @@ auto decodeEntryPointExecutionTrace(
                 const auto logAddress = addressField(log, "address");
                 const auto* topics = json::field(log, "topics");
                 const auto* data = json::field(log, "data");
-                if (!logAddress || *logAddress != plan.domain.entryPoint ||
-                    !topics || topics->kind != json::Kind::Array || topics->children.size() != 4 ||
-                    !data || data->kind != json::Kind::String) {
+                if (!logAddress || *logAddress != plan.domain.entryPoint || !topics ||
+                    topics->kind != json::Kind::Array || topics->children.size() != 4 || !data ||
+                    data->kind != json::Kind::String) {
                     continue;
                 }
                 std::array<core::Hash256, 4> decodedTopics{zeroHash, zeroHash, zeroHash, zeroHash};
@@ -1837,23 +1743,24 @@ auto decodeEntryPointExecutionTrace(
                 const auto successWord = std::span{*eventData}.subspan(32, 32);
                 if (nonce != plan.identity.nonce ||
                     !std::ranges::all_of(successWord.first<31>(),
-                        [](std::uint8_t byte) { return byte == 0; }) ||
+                        [](std::uint8_t byte) {
+                            return byte == 0;
+                        }) ||
                     successWord.back() > 1) {
                     duplicate = true;
                     continue;
                 }
                 const auto readUInt = [&eventData](std::size_t offset) {
                     core::UInt256::Bytes word{};
-                    std::ranges::copy(std::span{*eventData}.subspan(offset, word.size()),
-                        word.begin());
+                    std::ranges::copy(std::span{*eventData}.subspan(offset, word.size()), word.begin());
                     return core::UInt256{word};
                 };
                 if (observed) {
                     duplicate = true;
                     continue;
                 }
-                observed = ExecutionTraceResult{plan.identity, successWord.back() == 1,
-                    readUInt(64), readUInt(96)};
+                observed =
+                    ExecutionTraceResult{plan.identity, successWord.back() == 1, readUInt(64), readUInt(96)};
             }
         }
     };
@@ -1891,16 +1798,13 @@ auto decodeEntryPointExecutionTrace(
     return *observed;
 }
 
-auto aggregatorCodeReadRequest(
-    const Domain& domain,
-    const BlockObservation& block,
+auto aggregatorCodeReadRequest(const Domain& domain, const BlockObservation& block,
     const core::Address& aggregator,
     const core::Hash256& expectedRuntimeCodeHash) -> std::expected<AggregatorCodeReadPlan, Error>
 {
     if (!validVersion(domain.version) || domain.chainId == core::UInt256{} ||
-        domain.entryPoint == zeroAddress || !validBlock(domain, block) ||
-        aggregator == zeroAddress || aggregator == aggregatorFailureSentinel() ||
-        expectedRuntimeCodeHash == zeroHash) {
+        domain.entryPoint == zeroAddress || !validBlock(domain, block) || aggregator == zeroAddress ||
+        aggregator == aggregatorFailureSentinel() || expectedRuntimeCodeHash == zeroHash) {
         return std::unexpected{Error::InvalidIdentity};
     }
     const auto params = "[\"" + aggregator.toHex() + "\",{\"blockHash\":\"" + block.hash.toHex() +
@@ -1912,9 +1816,7 @@ auto aggregatorCodeReadRequest(
     return AggregatorCodeReadPlan{expected, {"eth_getCode", params}};
 }
 
-auto decodeAggregatorCodeRead(
-    const AggregatorCodeReadPlan& plan,
-    const rpc::codec::Success& code,
+auto decodeAggregatorCodeRead(const AggregatorCodeReadPlan& plan, const rpc::codec::Success& code,
     const crypto::KeccakProvider& keccak) -> std::expected<AggregatorObservation, CodeFailure>
 {
     if (!validAggregatorObservation(plan.expected) || plan.request.method != "eth_getCode") {
@@ -1949,8 +1851,7 @@ auto decodeAggregatorCodeRead(
     return plan.expected;
 }
 
-auto aggregatorStakeReadRequest(
-    const AggregatorObservation& aggregator, const core::Address& caller,
+auto aggregatorStakeReadRequest(const AggregatorObservation& aggregator, const core::Address& caller,
     const crypto::KeccakProvider& keccak) -> std::expected<AggregatorStakeReadPlan, Failure>
 {
     if (!validAggregatorObservation(aggregator) || caller == zeroAddress) {
@@ -1966,24 +1867,21 @@ auto aggregatorStakeReadRequest(
     if (!calldata) {
         return std::unexpected{Failure{calldata.error()}};
     }
-    const auto params =
-        ethCallParams(caller, aggregator.domain.entryPoint, *calldata, aggregator.block);
+    const auto params = ethCallParams(caller, aggregator.domain.entryPoint, *calldata, aggregator.block);
     if (!params) {
         return std::unexpected{Failure{params.error()}};
     }
     return AggregatorStakeReadPlan{aggregator, caller, {"eth_call", *params}};
 }
 
-auto decodeAggregatorStakeRead(
-    const AggregatorStakeReadPlan& plan, const rpc::codec::Reply& reply,
+auto decodeAggregatorStakeRead(const AggregatorStakeReadPlan& plan, const rpc::codec::Reply& reply,
     const crypto::KeccakProvider& keccak) -> std::expected<AggregatorStakeObservation, Failure>
 {
     const auto expected = aggregatorStakeReadRequest(plan.expected, plan.caller, keccak);
     if (!expected) {
         return std::unexpected{expected.error()};
     }
-    if (expected->request.method != plan.request.method ||
-        expected->request.params != plan.request.params) {
+    if (expected->request.method != plan.request.method || expected->request.params != plan.request.params) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
     const auto* success = std::get_if<rpc::codec::Success>(&reply);
@@ -2007,15 +1905,16 @@ auto decodeAggregatorStakeRead(
     }
     const auto data = std::span{*bytes};
     const auto isZero = [](auto prefix) {
-        return std::ranges::all_of(prefix, [](std::uint8_t byte) { return byte == 0; });
+        return std::ranges::all_of(prefix, [](std::uint8_t byte) {
+            return byte == 0;
+        });
     };
     const auto staked = data.subspan(abiWordSize, abiWordSize);
     const auto stake = data.subspan(2 * abiWordSize, abiWordSize);
     const auto delay = data.subspan(3 * abiWordSize, abiWordSize);
     const auto withdrawal = data.subspan(4 * abiWordSize, abiWordSize);
-    if (!isZero(staked.first<31>()) || staked.back() > 1 ||
-        !isZero(stake.first<18>()) || !isZero(delay.first<28>()) ||
-        !isZero(withdrawal.first<26>())) {
+    if (!isZero(staked.first<31>()) || staked.back() > 1 || !isZero(stake.first<18>()) ||
+        !isZero(delay.first<28>()) || !isZero(withdrawal.first<26>())) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     core::UInt256::Bytes depositBytes{};
@@ -2030,36 +1929,31 @@ auto decodeAggregatorStakeRead(
     for (const auto byte : withdrawal.last<6>()) {
         withdrawalTime = (withdrawalTime << 8U) | byte;
     }
-    return AggregatorStakeObservation{plan.expected, core::UInt256{depositBytes},
-        staked.back() == 1, core::UInt256{stakeBytes}, delaySeconds, withdrawalTime};
+    return AggregatorStakeObservation{plan.expected, core::UInt256{depositBytes}, staked.back() == 1,
+        core::UInt256{stakeBytes}, delaySeconds, withdrawalTime};
 }
 
-auto checkAggregatorStake(
-    const AggregatorStakeObservation& observation, const AggregatorObservation& allowed,
-    const core::UInt256& minimumStake, std::uint32_t minimumDelaySec)
-    -> std::expected<void, Error>
+auto checkAggregatorStake(const AggregatorStakeObservation& observation, const AggregatorObservation& allowed,
+    const core::UInt256& minimumStake, std::uint32_t minimumDelaySec) -> std::expected<void, Error>
 {
-    if (!validAggregatorObservation(allowed) ||
-        !sameAggregator(observation.aggregator, allowed)) {
+    if (!validAggregatorObservation(allowed) || !sameAggregator(observation.aggregator, allowed)) {
         return std::unexpected{Error::InvalidIdentity};
     }
     if (minimumStake == core::UInt256{} || minimumDelaySec == 0) {
         return std::unexpected{Error::InvalidOperation};
     }
     if (!observation.staked || observation.withdrawTime != 0 ||
-        observation.unstakeDelaySec < minimumDelaySec ||
-        !observation.stake.checkedSubtract(minimumStake)) {
+        observation.unstakeDelaySec < minimumDelaySec || !observation.stake.checkedSubtract(minimumStake)) {
         return std::unexpected{Error::NotApproved};
     }
     return {};
 }
 
-auto checkAggregatorReputation(
-    const AggregatorReputationObservation& observation, const AggregatorObservation& allowed,
+auto checkAggregatorReputation(const AggregatorReputationObservation& observation,
+    const AggregatorObservation& allowed,
     const core::Hash256& trustedSource) noexcept -> std::expected<void, Error>
 {
-    if (!validAggregatorObservation(allowed) ||
-        !sameAggregator(observation.aggregator, allowed) ||
+    if (!validAggregatorObservation(allowed) || !sameAggregator(observation.aggregator, allowed) ||
         trustedSource == zeroHash || observation.source != trustedSource) {
         return std::unexpected{Error::InvalidIdentity};
     }
@@ -2069,41 +1963,32 @@ auto checkAggregatorReputation(
     return {};
 }
 
-auto aggregatorUserOpSignatureRequest(
-    const ExecutionSimulationPlan& simulation,
-    const ExecutionSimulationResult& result,
-    const AggregatorObservation& aggregator,
+auto aggregatorUserOpSignatureRequest(const ExecutionSimulationPlan& simulation,
+    const ExecutionSimulationResult& result, const AggregatorObservation& aggregator,
     const core::Address& caller,
-    const crypto::KeccakProvider& keccak)
-    -> std::expected<AggregatorUserOpSignaturePlan, PreparationFailure>
+    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorUserOpSignaturePlan, PreparationFailure>
 {
     if (!simulation.intact()) {
         return std::unexpected{PreparationFailure{Error::SnapshotMismatch}};
     }
-    if (!validAggregatorObservation(aggregator) ||
-        !sameDomain(simulation.domain, aggregator.domain) || simulation.block != aggregator.block ||
-        simulation.identity.chainId != simulation.domain.chainId ||
+    if (!validAggregatorObservation(aggregator) || !sameDomain(simulation.domain, aggregator.domain) ||
+        simulation.block != aggregator.block || simulation.identity.chainId != simulation.domain.chainId ||
         simulation.identity.entryPoint != simulation.domain.entryPoint ||
-        simulation.identity.userOpHash != simulation.userOpHash ||
-        simulation.userOpHash == zeroHash || simulation.simulationCaller == zeroAddress ||
-        simulation.request.method != "eth_call" ||
-        simulation.traceRequest.method != "debug_traceCall" ||
-        result.identity != simulation.identity || result.block != simulation.block ||
-        caller == zeroAddress) {
+        simulation.identity.userOpHash != simulation.userOpHash || simulation.userOpHash == zeroHash ||
+        simulation.simulationCaller == zeroAddress || simulation.request.method != "eth_call" ||
+        simulation.traceRequest.method != "debug_traceCall" || result.identity != simulation.identity ||
+        result.block != simulation.block || caller == zeroAddress) {
         return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
     }
-    const auto layout =
-        validatePackedOperationIdentity(simulation.encodedOperation, simulation.identity);
+    const auto layout = validatePackedOperationIdentity(simulation.encodedOperation, simulation.identity);
     if (!layout || layout->signatureLength == 0) {
-        return std::unexpected{
-            PreparationFailure{layout ? Error::InvalidSignature : layout.error()}};
+        return std::unexpected{PreparationFailure{layout ? Error::InvalidSignature : layout.error()}};
     }
     const auto accountValidation = decodeValidationData(result.accountValidationData);
     const auto paymasterValidation = decodeValidationData(result.paymasterValidationData);
     const auto sameValidation = [](const ValidationData& left, const ValidationData& right) {
         return left.aggregator == right.aggregator && left.validAfter == right.validAfter &&
-               left.validUntil == right.validUntil &&
-               left.signatureFailed == right.signatureFailed &&
+               left.validUntil == right.validUntil && left.signatureFailed == right.signatureFailed &&
                left.requiresAggregator == right.requiresAggregator;
     };
     if (!sameValidation(accountValidation, result.accountValidation) ||
@@ -2128,8 +2013,7 @@ auto aggregatorUserOpSignatureRequest(
     std::vector<std::uint8_t> arguments;
     const auto operationOffset = abiSizeWord(abiWordSize);
     arguments.insert(arguments.end(), operationOffset.begin(), operationOffset.end());
-    arguments.insert(
-        arguments.end(), simulation.encodedOperation.begin(), simulation.encodedOperation.end());
+    arguments.insert(arguments.end(), simulation.encodedOperation.begin(), simulation.encodedOperation.end());
     const auto calldata = withSelector(*selector, arguments);
     if (!calldata) {
         return std::unexpected{PreparationFailure{calldata.error()}};
@@ -2138,23 +2022,17 @@ auto aggregatorUserOpSignatureRequest(
     if (!params) {
         return std::unexpected{PreparationFailure{params.error()}};
     }
-    return AggregatorUserOpSignaturePlan{
-        aggregator,
-        simulation.identity,
-        simulation.encodedOperation,
-        caller,
-        *calldata,
-        {"eth_call", *params}};
+    return AggregatorUserOpSignaturePlan{aggregator, simulation.identity, simulation.encodedOperation, caller,
+        *calldata, {"eth_call", *params}};
 }
 
-auto decodeAggregatorUserOpSignature(
-    const AggregatorUserOpSignaturePlan& plan,
+auto decodeAggregatorUserOpSignature(const AggregatorUserOpSignaturePlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>
 {
     if (!validAggregatorObservation(plan.aggregator) ||
         plan.identity.chainId != plan.aggregator.domain.chainId ||
-        plan.identity.entryPoint != plan.aggregator.domain.entryPoint ||
-        plan.caller == zeroAddress || plan.request.method != "eth_call") {
+        plan.identity.entryPoint != plan.aggregator.domain.entryPoint || plan.caller == zeroAddress ||
+        plan.request.method != "eth_call") {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     const auto layout = validatePackedOperationIdentity(plan.encodedOperation, plan.identity);
@@ -2162,14 +2040,12 @@ auto decodeAggregatorUserOpSignature(
         return std::unexpected{Failure{layout ? Error::InvalidSignature : layout.error()}};
     }
     if (plan.calldata.size() != 4 + abiWordSize + plan.encodedOperation.size() ||
-        !std::ranges::equal(
-            std::span{plan.calldata}.subspan(4, abiWordSize), abiSizeWord(abiWordSize)) ||
-        !std::ranges::equal(
-            std::span{plan.calldata}.subspan(4 + abiWordSize), plan.encodedOperation)) {
+        !std::ranges::equal(std::span{plan.calldata}.subspan(4, abiWordSize), abiSizeWord(abiWordSize)) ||
+        !std::ranges::equal(std::span{plan.calldata}.subspan(4 + abiWordSize), plan.encodedOperation)) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
-    const auto params = ethCallParams(
-        plan.caller, plan.aggregator.aggregator, plan.calldata, plan.aggregator.block);
+    const auto params =
+        ethCallParams(plan.caller, plan.aggregator.aggregator, plan.calldata, plan.aggregator.block);
     if (!params || *params != plan.request.params) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
@@ -2177,16 +2053,12 @@ auto decodeAggregatorUserOpSignature(
     if (!signature) {
         return std::unexpected{signature.error()};
     }
-    return AggregatorUserOpSignature{
-        plan.aggregator, plan.identity, plan.encodedOperation, *signature, false};
+    return AggregatorUserOpSignature{plan.aggregator, plan.identity, plan.encodedOperation, *signature, false};
 }
 
-auto aggregatorReplacementExecutionSimulationRequest(
-    const ExecutionSimulationPlan& originalSimulation,
-    const AggregatorUserOpSignature& signature,
-    const EntryPointSimulationArtifact& artifact,
-    const crypto::KeccakProvider& keccak)
-    -> std::expected<ExecutionSimulationPlan, PreparationFailure>
+auto aggregatorReplacementExecutionSimulationRequest(const ExecutionSimulationPlan& originalSimulation,
+    const AggregatorUserOpSignature& signature, const EntryPointSimulationArtifact& artifact,
+    const crypto::KeccakProvider& keccak) -> std::expected<ExecutionSimulationPlan, PreparationFailure>
 {
     if (!originalSimulation.intact()) {
         return std::unexpected{PreparationFailure{Error::SnapshotMismatch}};
@@ -2199,16 +2071,14 @@ auto aggregatorReplacementExecutionSimulationRequest(
         originalSimulation.userOpHash != originalSimulation.identity.userOpHash ||
         originalSimulation.domain.version != artifact.version ||
         originalSimulation.simulationCaller == zeroAddress ||
-        originalSimulation.gasLimit == core::UInt256{} ||
-        originalSimulation.simulationCodeHash == zeroHash ||
+        originalSimulation.gasLimit == core::UInt256{} || originalSimulation.simulationCodeHash == zeroHash ||
         originalSimulation.userOperationEventTopic == zeroHash ||
         originalSimulation.request.method != "eth_call" ||
         originalSimulation.traceRequest.method != "debug_traceCall" ||
         artifact.expectedRuntimeCodeHash != originalSimulation.simulationCodeHash ||
         artifact.runtimeCode.empty() || artifact.runtimeCode.size() > maxRuntimeCodeSize ||
         (originalSimulation.target == zeroAddress && !originalSimulation.targetCallData.empty()) ||
-        !validatePackedOperationIdentity(
-            originalSimulation.encodedOperation, originalSimulation.identity)) {
+        !validatePackedOperationIdentity(originalSimulation.encodedOperation, originalSimulation.identity)) {
         return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
     }
 
@@ -2237,21 +2107,18 @@ auto aggregatorReplacementExecutionSimulationRequest(
         return std::unexpected{PreparationFailure{selector.error()}};
     }
     const auto calldata = encodeSimulateHandleOpCalldata(
-        *replacementOperation,
-        originalSimulation.target,
-        originalSimulation.targetCallData,
-        *selector);
+        *replacementOperation, originalSimulation.target, originalSimulation.targetCallData, *selector);
     if (!calldata) {
         return std::unexpected{PreparationFailure{calldata.error()}};
     }
-    const auto callObject = "{\"from\":\"" + originalSimulation.simulationCaller.toHex() +
-                            "\",\"to\":\"" + originalSimulation.domain.entryPoint.toHex() +
-                            "\",\"gas\":\"" + originalSimulation.gasLimit.toQuantity() +
-                            "\",\"data\":\"" + hexBytes(*calldata) + "\"}";
-    const auto blockObject = "{\"blockHash\":\"" + originalSimulation.block.hash.toHex() +
-                             "\",\"requireCanonical\":true}";
-    const auto stateOverride = "{\"" + originalSimulation.domain.entryPoint.toHex() +
-                               "\":{\"code\":\"" + hexBytes(artifact.runtimeCode) + "\"}}";
+    const auto callObject = "{\"from\":\"" + originalSimulation.simulationCaller.toHex() + "\",\"to\":\"" +
+                            originalSimulation.domain.entryPoint.toHex() + "\",\"gas\":\"" +
+                            originalSimulation.gasLimit.toQuantity() + "\",\"data\":\"" +
+                            hexBytes(*calldata) + "\"}";
+    const auto blockObject =
+        "{\"blockHash\":\"" + originalSimulation.block.hash.toHex() + "\",\"requireCanonical\":true}";
+    const auto stateOverride = "{\"" + originalSimulation.domain.entryPoint.toHex() + "\":{\"code\":\"" +
+                               hexBytes(artifact.runtimeCode) + "\"}}";
     const auto params = "[" + callObject + "," + blockObject + "," + stateOverride + "]";
     const auto traceParams = "[" + callObject + "," + blockObject +
                              ",{\"tracer\":\"callTracer\",\"tracerConfig\":{\"withLog\":true},"
@@ -2261,26 +2128,15 @@ auto aggregatorReplacementExecutionSimulationRequest(
         traceParams.size() > rpc::codec::maximumMessageSize) {
         return std::unexpected{PreparationFailure{Error::SizeLimit}};
     }
-    return ExecutionSimulationPlan{
-        {"eth_call", params},
-        {"debug_traceCall", traceParams},
-        originalSimulation.domain,
-        originalSimulation.userOpHash,
-        originalSimulation.identity,
-        originalSimulation.block,
-        originalSimulation.simulationCaller,
-        originalSimulation.target,
-        originalSimulation.simulationCodeHash,
-        originalSimulation.userOperationEventTopic,
-        originalSimulation.gasLimit,
-        originalSimulation.targetCallData,
-        *replacementOperation};
+    return ExecutionSimulationPlan{{"eth_call", params}, {"debug_traceCall", traceParams},
+        originalSimulation.domain, originalSimulation.userOpHash, originalSimulation.identity,
+        originalSimulation.block, originalSimulation.simulationCaller, originalSimulation.target,
+        originalSimulation.simulationCodeHash, originalSimulation.userOperationEventTopic,
+        originalSimulation.gasLimit, originalSimulation.targetCallData, *replacementOperation};
 }
 
-auto decodeAggregatorReplacementExecutionSimulation(
-    const ExecutionSimulationPlan& originalSimulation,
-    const ExecutionSimulationResult& originalResult,
-    const AggregatorUserOpSignature& signature,
+auto decodeAggregatorReplacementExecutionSimulation(const ExecutionSimulationPlan& originalSimulation,
+    const ExecutionSimulationResult& originalResult, const AggregatorUserOpSignature& signature,
     const ExecutionSimulationPlan& replacementSimulation,
     const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>
 {
@@ -2301,8 +2157,7 @@ auto decodeAggregatorReplacementExecutionSimulation(
         originalSimulation.simulationCaller != replacementSimulation.simulationCaller ||
         originalSimulation.target != replacementSimulation.target ||
         originalSimulation.simulationCodeHash != replacementSimulation.simulationCodeHash ||
-        originalSimulation.userOperationEventTopic !=
-            replacementSimulation.userOperationEventTopic ||
+        originalSimulation.userOperationEventTopic != replacementSimulation.userOperationEventTopic ||
         originalSimulation.gasLimit != replacementSimulation.gasLimit ||
         originalSimulation.targetCallData != replacementSimulation.targetCallData ||
         replacementSimulation.request.method != "eth_call" ||
@@ -2315,8 +2170,7 @@ auto decodeAggregatorReplacementExecutionSimulation(
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
 
-    const auto replacementResult =
-        decodeEntryPointExecutionSimulation(replacementSimulation, reply);
+    const auto replacementResult = decodeEntryPointExecutionSimulation(replacementSimulation, reply);
     if (!replacementResult) {
         return std::unexpected{replacementResult.error()};
     }
@@ -2330,8 +2184,7 @@ auto decodeAggregatorReplacementExecutionSimulation(
     const auto paymasterValidation = decodeValidationData(originalResult.paymasterValidationData);
     const auto sameValidation = [](const ValidationData& left, const ValidationData& right) {
         return left.aggregator == right.aggregator && left.validAfter == right.validAfter &&
-               left.validUntil == right.validUntil &&
-               left.signatureFailed == right.signatureFailed &&
+               left.validUntil == right.validUntil && left.signatureFailed == right.signatureFailed &&
                left.requiresAggregator == right.requiresAggregator;
     };
     if (!sameValidation(accountValidation, originalResult.accountValidation) ||
@@ -2347,17 +2200,11 @@ auto decodeAggregatorReplacementExecutionSimulation(
         return std::unexpected{Failure{Error::InvalidOperation}};
     }
     return AggregatorUserOpSignature{
-        signature.aggregator,
-        signature.identity,
-        signature.encodedOperation,
-        signature.signature,
-        true};
+        signature.aggregator, signature.identity, signature.encodedOperation, signature.signature, true};
 }
 
-auto aggregatorAggregateSignaturesRequest(
-    std::span<const AggregatorUserOpSignature> operations,
-    const AggregatorObservation& aggregator,
-    const core::Address& caller,
+auto aggregatorAggregateSignaturesRequest(std::span<const AggregatorUserOpSignature> operations,
+    const AggregatorObservation& aggregator, const core::Address& caller,
     const crypto::KeccakProvider& keccak) -> std::expected<AggregatorGroupPlan, PreparationFailure>
 {
     if (caller == zeroAddress) {
@@ -2394,8 +2241,7 @@ auto aggregatorAggregateSignaturesRequest(
         aggregator, caller, std::move(ownedOperations), *calldata, {"eth_call", *params}};
 }
 
-auto decodeAggregatorAggregateSignatures(
-    const AggregatorGroupPlan& plan,
+auto decodeAggregatorAggregateSignatures(const AggregatorGroupPlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<AggregatorGroupSignature, Failure>
 {
     if (plan.caller == zeroAddress || plan.request.method != "eth_call") {
@@ -2413,12 +2259,11 @@ auto decodeAggregatorAggregateSignatures(
     const auto arrayOffset = abiSizeWord(abiWordSize);
     arguments.insert(arguments.end(), arrayOffset.begin(), arrayOffset.end());
     arguments.insert(arguments.end(), operationArray->begin(), operationArray->end());
-    if (plan.calldata.size() < 4 ||
-        !std::ranges::equal(std::span{plan.calldata}.subspan(4), arguments)) {
+    if (plan.calldata.size() < 4 || !std::ranges::equal(std::span{plan.calldata}.subspan(4), arguments)) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
-    const auto params = ethCallParams(
-        plan.caller, plan.aggregator.aggregator, plan.calldata, plan.aggregator.block);
+    const auto params =
+        ethCallParams(plan.caller, plan.aggregator.aggregator, plan.calldata, plan.aggregator.block);
     if (!params || *params != plan.request.params) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
@@ -2429,11 +2274,8 @@ auto decodeAggregatorAggregateSignatures(
     return AggregatorGroupSignature{plan.aggregator, plan.operations, *signature};
 }
 
-auto aggregatorValidateSignaturesRequest(
-    const AggregatorGroupSignature& group,
-    const core::Address& caller,
-    const crypto::KeccakProvider& keccak)
-    -> std::expected<AggregatorValidationPlan, PreparationFailure>
+auto aggregatorValidateSignaturesRequest(const AggregatorGroupSignature& group, const core::Address& caller,
+    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorValidationPlan, PreparationFailure>
 {
     if (caller == zeroAddress || group.signature.size() > maxSignature) {
         return std::unexpected{PreparationFailure{
@@ -2455,8 +2297,7 @@ auto aggregatorValidateSignaturesRequest(
     const auto arrayOffset = abiSizeWord(headSize);
     const auto signatureOffset = abiSizeWord(headSize + operationArray->size());
     std::ranges::copy(arrayOffset, arguments.begin());
-    std::ranges::copy(
-        signatureOffset, arguments.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
+    std::ranges::copy(signatureOffset, arguments.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
     arguments.insert(arguments.end(), operationArray->begin(), operationArray->end());
     const auto appended = encodeDynamicBytes(arguments, group.signature);
     if (!appended) {
@@ -2472,16 +2313,14 @@ auto aggregatorValidateSignaturesRequest(
     if (!calldata) {
         return std::unexpected{PreparationFailure{calldata.error()}};
     }
-    const auto params =
-        ethCallParams(caller, group.aggregator.aggregator, *calldata, group.aggregator.block);
+    const auto params = ethCallParams(caller, group.aggregator.aggregator, *calldata, group.aggregator.block);
     if (!params) {
         return std::unexpected{PreparationFailure{params.error()}};
     }
     return AggregatorValidationPlan{group, caller, *calldata, {"eth_call", *params}};
 }
 
-auto decodeAggregatorValidation(
-    const AggregatorValidationPlan& plan,
+auto decodeAggregatorValidation(const AggregatorValidationPlan& plan,
     const rpc::codec::Reply& reply) -> std::expected<AggregatorValidationEvidence, Failure>
 {
     if (plan.caller == zeroAddress || plan.request.method != "eth_call" ||
@@ -2492,8 +2331,7 @@ auto decodeAggregatorValidation(
     if (!valid) {
         return std::unexpected{Failure{valid.error()}};
     }
-    const auto operationArray =
-        encodePackedOperationArray(plan.group.operations, plan.group.aggregator);
+    const auto operationArray = encodePackedOperationArray(plan.group.operations, plan.group.aggregator);
     if (!operationArray) {
         return std::unexpected{Failure{operationArray.error()}};
     }
@@ -2502,15 +2340,13 @@ auto decodeAggregatorValidation(
     const auto arrayOffset = abiSizeWord(headSize);
     const auto signatureOffset = abiSizeWord(headSize + operationArray->size());
     std::ranges::copy(arrayOffset, arguments.begin());
-    std::ranges::copy(
-        signatureOffset, arguments.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
+    std::ranges::copy(signatureOffset, arguments.begin() + static_cast<std::ptrdiff_t>(abiWordSize));
     arguments.insert(arguments.end(), operationArray->begin(), operationArray->end());
     const auto appended = encodeDynamicBytes(arguments, plan.group.signature);
     if (!appended) {
         return std::unexpected{Failure{appended.error()}};
     }
-    if (plan.calldata.size() < 4 ||
-        !std::ranges::equal(std::span{plan.calldata}.subspan(4), arguments)) {
+    if (plan.calldata.size() < 4 || !std::ranges::equal(std::span{plan.calldata}.subspan(4), arguments)) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
     const auto params = ethCallParams(
@@ -2532,11 +2368,9 @@ auto decodeAggregatorValidation(
     return AggregatorValidationEvidence{plan.group};
 }
 
-auto handleAggregatedOpsCalldata(
-    std::span<const AggregatorValidationEvidence> groups,
+auto handleAggregatedOpsCalldata(std::span<const AggregatorValidationEvidence> groups,
     const core::Address& beneficiary,
-    const crypto::KeccakProvider& keccak)
-    -> std::expected<std::vector<std::uint8_t>, PreparationFailure>
+    const crypto::KeccakProvider& keccak) -> std::expected<std::vector<std::uint8_t>, PreparationFailure>
 {
     const auto arguments = encodeHandleAggregatedOpsArguments(groups, beneficiary);
     if (!arguments) {
@@ -2555,20 +2389,15 @@ auto handleAggregatedOpsCalldata(
     return *calldata;
 }
 
-auto handleMixedAggregatedOpsCalldata(
-    std::span<const AggregatorValidationEvidence> groups,
+auto handleMixedAggregatedOpsCalldata(std::span<const AggregatorValidationEvidence> groups,
     std::span<const ExecutionSimulationPlan> ordinaryOperations,
-    std::span<const rpc::codec::Reply> ordinaryReplies,
-    const core::Address& beneficiary,
-    const crypto::KeccakProvider& keccak)
-    -> std::expected<std::vector<std::uint8_t>, Failure>
+    std::span<const rpc::codec::Reply> ordinaryReplies, const core::Address& beneficiary,
+    const crypto::KeccakProvider& keccak) -> std::expected<std::vector<std::uint8_t>, Failure>
 {
-    if (groups.empty() || ordinaryOperations.empty() ||
-        ordinaryOperations.size() != ordinaryReplies.size()) {
+    if (groups.empty() || ordinaryOperations.empty() || ordinaryOperations.size() != ordinaryReplies.size()) {
         return std::unexpected{Failure{Error::InvalidOperation}};
     }
-    if (groups.size() >= maxAggregatorGroups ||
-        ordinaryOperations.size() > maxAggregatorOperations) {
+    if (groups.size() >= maxAggregatorGroups || ordinaryOperations.size() > maxAggregatorOperations) {
         return std::unexpected{Failure{Error::SizeLimit}};
     }
     for (std::size_t index{}; index < ordinaryOperations.size(); ++index) {
@@ -2577,10 +2406,8 @@ auto handleMixedAggregatedOpsCalldata(
         if (!result) {
             return std::unexpected{result.error()};
         }
-        if (result->accountValidation.signatureFailed ||
-            result->accountValidation.requiresAggregator ||
-            result->paymasterValidation.signatureFailed ||
-            result->paymasterValidation.requiresAggregator) {
+        if (result->accountValidation.signatureFailed || result->accountValidation.requiresAggregator ||
+            result->paymasterValidation.signatureFailed || result->paymasterValidation.requiresAggregator) {
             return std::unexpected{Failure{Error::InvalidSignature}};
         }
     }
@@ -2601,8 +2428,8 @@ auto handleMixedAggregatedOpsCalldata(
     return std::move(*calldata);
 }
 
-auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)
-    -> std::expected<std::optional<LookupObservation>, Failure>
+auto decodeLookup(const LookupPlan& plan,
+    const rpc::codec::Success& result) -> std::expected<std::optional<LookupObservation>, Failure>
 {
     if (!validVersion(plan.domain.version) || plan.domain.chainId == core::UInt256{} ||
         plan.domain.entryPoint == zeroAddress || plan.userOpHash == zeroHash ||
@@ -2611,8 +2438,7 @@ auto decodeLookup(const LookupPlan& plan, const rpc::codec::Success& result)
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     const auto expected = json::parse(plan.expectedOperationJson);
-    if (!expected || expected->kind != json::Kind::Object ||
-        !json::field(*expected, "signature")) {
+    if (!expected || expected->kind != json::Kind::Object || !json::field(*expected, "signature")) {
         return std::unexpected{Failure{Error::InvalidOperation}};
     }
     const auto root = json::parse(result.json);
@@ -2695,8 +2521,8 @@ auto reconcileRecovery(const LookupPlan& plan, const rpc::codec::Success& lookup
     if (!signatureBytes || signatureBytes->empty() || signatureBytes->size() > maxSignature) {
         return std::unexpected{Failure{Error::InvalidSignature}};
     }
-    const ReceiptIdentity identity{plan.domain.chainId, plan.userOpHash,
-        plan.domain.entryPoint, *sender, *nonce, *paymaster};
+    const ReceiptIdentity identity{
+        plan.domain.chainId, plan.userOpHash, plan.domain.entryPoint, *sender, *nonce, *paymaster};
     auto receipt = decodeReceipt(identity, receiptResult);
     if (!receipt) {
         return std::unexpected{receipt.error()};
@@ -2705,22 +2531,20 @@ auto reconcileRecovery(const LookupPlan& plan, const rpc::codec::Success& lookup
         const auto& inclusion = (*lookup)->inclusion;
         const auto& observed = **receipt;
         if (!inclusion || inclusion->transactionHash != observed.transactionHash ||
-            inclusion->blockHash != observed.blockHash ||
-            inclusion->blockNumber != observed.blockNumber) {
+            inclusion->blockHash != observed.blockHash || inclusion->blockNumber != observed.blockNumber) {
             return std::unexpected{Failure{Error::IdentityMismatch}};
         }
     }
     return RecoveryObservation{std::move(*lookup), std::move(*receipt)};
 }
 
-PreparedOperation::PreparedOperation(std::shared_ptr<const State> state) noexcept
-    : m_state{std::move(state)}
+PreparedOperation::PreparedOperation(std::shared_ptr<const State> state) noexcept : m_state{std::move(state)}
 {
 }
 
 auto PreparedOperation::capture(const Domain& domain, const operation::PackedOperation& input,
-    const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider)
-    -> std::expected<PreparedOperation, PreparationFailure>
+    const std::optional<core::Address>& delegate,
+    const crypto::KeccakProvider& provider) -> std::expected<PreparedOperation, PreparationFailure>
 {
     auto json = wireOperation(domain, input, std::nullopt);
     if (!json) {
@@ -2742,20 +2566,22 @@ auto PreparedOperation::capture(const Domain& domain, const operation::PackedOpe
             std::unexpected{operation::Failure{operation::Error::InvalidIdentity}}};
     }();
     if (!hash) {
-        return std::unexpected{std::visit([](auto error) -> PreparationFailure {
-            return error;
-        }, hash.error())};
+        return std::unexpected{std::visit(
+            [](auto error) -> PreparationFailure {
+                return error;
+            },
+            hash.error())};
     }
     if (*hash == zeroHash) {
         return std::unexpected{PreparationFailure{Error::InvalidIdentity}};
     }
     // wireOperation already validates the nonempty paymaster prefix and address.
-    const auto paymaster = input.paymasterAndData.empty() ? std::nullopt :
-        std::optional{prefixAddress(input.paymasterAndData)};
-    const ReceiptIdentity identity{domain.chainId, *hash, domain.entryPoint,
-        input.sender, input.nonce, paymaster};
-    return PreparedOperation{std::make_shared<const State>(
-        State{domain, identity, delegate, std::move(*json)})};
+    const auto paymaster =
+        input.paymasterAndData.empty() ? std::nullopt : std::optional{prefixAddress(input.paymasterAndData)};
+    const ReceiptIdentity identity{
+        domain.chainId, *hash, domain.entryPoint, input.sender, input.nonce, paymaster};
+    return PreparedOperation{
+        std::make_shared<const State>(State{domain, identity, delegate, std::move(*json)})};
 }
 
 auto PreparedOperation::domain() const noexcept -> Domain
@@ -2778,7 +2604,7 @@ auto PreparedOperation::delegate() const noexcept -> std::optional<core::Address
     return m_state->delegate;
 }
 
-auto PreparedOperation::unsignedJson() const -> std::string
+std::string PreparedOperation::unsignedJson() const
 {
     return m_state->json;
 }
@@ -2788,8 +2614,8 @@ bool PreparedOperation::sameCapture(const PreparedOperation& other) const noexce
     return m_state == other.m_state;
 }
 
-auto reviewSponsorBudget(const PreparedOperation& prepared,
-    const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>
+auto reviewSponsorBudget(
+    const PreparedOperation& prepared, const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>
 {
     const auto domain = prepared.domain();
     const auto identity = prepared.receiptIdentity();
@@ -2799,8 +2625,7 @@ auto reviewSponsorBudget(const PreparedOperation& prepared,
         budget.maximumDeclaredGasCost == zero) {
         return std::unexpected{Failure{Error::InvalidBudget}};
     }
-    if (domain.chainId != budget.domain.chainId ||
-        domain.entryPoint != budget.domain.entryPoint ||
+    if (domain.chainId != budget.domain.chainId || domain.entryPoint != budget.domain.entryPoint ||
         domain.version != budget.domain.version || identity.sender != budget.sender ||
         identity.paymaster != budget.paymaster) {
         return std::unexpected{Failure{Error::SponsorMismatch}};
@@ -2810,9 +2635,8 @@ auto reviewSponsorBudget(const PreparedOperation& prepared,
     if (!snapshot) {
         return std::unexpected{Failure{snapshot.error()}};
     }
-    constexpr std::array<std::string_view, 5> gasFields{
-        "verificationGasLimit", "callGasLimit", "preVerificationGas",
-        "paymasterVerificationGasLimit", "paymasterPostOpGasLimit"};
+    constexpr std::array<std::string_view, 5> gasFields{"verificationGasLimit", "callGasLimit",
+        "preVerificationGas", "paymasterVerificationGasLimit", "paymasterPostOpGasLimit"};
     core::UInt256 declaredGas{};
     for (const auto field : gasFields) {
         const auto gas = quantityField(*snapshot, field);
@@ -2864,19 +2688,16 @@ auto reviewSponsorBudget(const PreparedOperation& prepared,
     return SponsorExposure{declaredGas, *fee, cost};
 }
 
-auto reviewFinalSponsor(const PreparedOperation& requested,
-    const PreparedOperation& candidate, const SponsorRequest& request,
-    const rpc::codec::Success& result, std::string_view expectedContext,
+auto reviewFinalSponsor(const PreparedOperation& requested, const PreparedOperation& candidate,
+    const SponsorRequest& request, const rpc::codec::Success& result, std::string_view expectedContext,
     const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>
 {
     const auto domain = requested.domain();
     const auto candidateDomain = candidate.domain();
     const auto identity = requested.receiptIdentity();
     if (!identity.paymaster || request.stage != SponsorStage::Final ||
-        request.expectedPaymaster != *identity.paymaster ||
-        candidateDomain.chainId != domain.chainId ||
-        candidateDomain.entryPoint != domain.entryPoint ||
-        candidateDomain.version != domain.version ||
+        request.expectedPaymaster != *identity.paymaster || candidateDomain.chainId != domain.chainId ||
+        candidateDomain.entryPoint != domain.entryPoint || candidateDomain.version != domain.version ||
         candidate.delegate() != requested.delegate()) {
         return std::unexpected{Failure{Error::SponsorMismatch}};
     }
@@ -2891,8 +2712,8 @@ auto reviewFinalSponsor(const PreparedOperation& requested,
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     const auto originalJson = requested.unsignedJson();
-    const auto expectedParams = "[" + originalJson + ",\"" + domain.entryPoint.toHex() +
-        "\",\"" + domain.chainId.toQuantity() + "\"," + std::string{expectedContext} + "]";
+    const auto expectedParams = "[" + originalJson + ",\"" + domain.entryPoint.toHex() + "\",\"" +
+                                domain.chainId.toQuantity() + "\"," + std::string{expectedContext} + "]";
     if (request.method != "pm_getPaymasterData" || request.params != expectedParams) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
@@ -2902,14 +2723,13 @@ auto reviewFinalSponsor(const PreparedOperation& requested,
     }
     const auto before = json::parse(originalJson);
     const auto after = json::parse(candidate.unsignedJson());
-    if (!before || !after || before->kind != json::Kind::Object ||
-        after->kind != json::Kind::Object || before->children.size() != after->children.size()) {
+    if (!before || !after || before->kind != json::Kind::Object || after->kind != json::Kind::Object ||
+        before->children.size() != after->children.size()) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
     }
     for (const auto& field : before->children) {
         const auto* actual = json::field(*after, field.key);
-        if (!actual || actual->kind != json::Kind::String ||
-            field.kind != json::Kind::String ||
+        if (!actual || actual->kind != json::Kind::String || field.kind != json::Kind::String ||
             (field.key != "paymasterData" && field.text != actual->text)) {
             return std::unexpected{Failure{Error::SnapshotMismatch}};
         }
@@ -2925,8 +2745,9 @@ auto reviewFinalSponsor(const PreparedOperation& requested,
     return reviewSponsorBudget(candidate, budget);
 }
 
-SimulationEvidence::SimulationEvidence(const PreparedOperation& prepared,
-    const BlockObservation& block) noexcept : m_prepared{prepared}, m_block{block}
+SimulationEvidence::SimulationEvidence(
+    const PreparedOperation& prepared, const BlockObservation& block) noexcept
+    : m_prepared{prepared}, m_block{block}
 {
 }
 
@@ -2942,13 +2763,11 @@ auto SimulationEvidence::record(const PreparedOperation& prepared, const BlockOb
     return SimulationEvidence{prepared, block};
 }
 
-auto SimulationEvidence::record(const PreparedOperation& prepared,
-    const SimulationPlan& plan, const rpc::codec::Reply& reply)
-    -> std::expected<SimulationEvidence, Failure>
+auto SimulationEvidence::record(const PreparedOperation& prepared, const SimulationPlan& plan,
+    const rpc::codec::Reply& reply) -> std::expected<SimulationEvidence, Failure>
 {
     const auto domain = prepared.domain();
-    if (plan.domain.chainId != domain.chainId ||
-        plan.domain.entryPoint != domain.entryPoint ||
+    if (plan.domain.chainId != domain.chainId || plan.domain.entryPoint != domain.entryPoint ||
         plan.domain.version != domain.version || plan.userOpHash != prepared.digest() ||
         plan.block.chainId != domain.chainId || plan.block.hash == zeroHash) {
         return std::unexpected{Failure{Error::IdentityMismatch}};
@@ -2973,13 +2792,12 @@ auto SimulationEvidence::block() const noexcept -> BlockObservation
     return m_block;
 }
 
-ApprovedOperation::ApprovedOperation(const SimulationEvidence& evidence) noexcept
-    : m_evidence{evidence}
+ApprovedOperation::ApprovedOperation(const SimulationEvidence& evidence) noexcept : m_evidence{evidence}
 {
 }
 
-auto ApprovedOperation::approve(const PreparedOperation& reviewed,
-    const SimulationEvidence& evidence, const BlockObservation& current,
+auto ApprovedOperation::approve(const PreparedOperation& reviewed, const SimulationEvidence& evidence,
+    const BlockObservation& current,
     ApprovalDecision decision) noexcept -> std::expected<ApprovedOperation, Error>
 {
     if (!reviewed.sameCapture(evidence.prepared())) {
@@ -3004,8 +2822,8 @@ auto ApprovedOperation::block() const noexcept -> BlockObservation
     return m_evidence.block();
 }
 
-auto ApprovedOperation::checkCurrent(const BlockObservation& current) const noexcept
-    -> std::expected<void, Error>
+auto ApprovedOperation::checkCurrent(
+    const BlockObservation& current) const noexcept -> std::expected<void, Error>
 {
     if (current != block()) {
         return std::unexpected{Error::BlockChanged};
@@ -3013,18 +2831,15 @@ auto ApprovedOperation::checkCurrent(const BlockObservation& current) const noex
     return {};
 }
 
-auto directOwnerReadRequest(const PreparedOperation& prepared,
-    const BlockObservation& block, const core::Address& expectedOwner)
-    -> std::expected<DirectOwnerReadPlan, Failure>
+auto directOwnerReadRequest(const PreparedOperation& prepared, const BlockObservation& block,
+    const core::Address& expectedOwner) -> std::expected<DirectOwnerReadPlan, Failure>
 {
     const auto domain = prepared.domain();
     const auto identity = prepared.receiptIdentity();
-    if ((domain.version != Version::V08 && domain.version != Version::V09) ||
-        prepared.delegate()) {
+    if ((domain.version != Version::V08 && domain.version != Version::V09) || prepared.delegate()) {
         return std::unexpected{Failure{Error::UnsupportedVersion}};
     }
-    if (block.chainId != domain.chainId || block.hash == zeroHash ||
-        expectedOwner == zeroAddress) {
+    if (block.chainId != domain.chainId || block.hash == zeroHash || expectedOwner == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidObservation}};
     }
     const auto snapshot = json::parse(prepared.unsignedJson());
@@ -3035,37 +2850,32 @@ auto directOwnerReadRequest(const PreparedOperation& prepared,
         return std::unexpected{Failure{Error::InvalidOperation}};
     }
     const auto call = [&block](const core::Address& target, std::string data) -> ReadRequest {
-        return {"eth_call", "[{\"to\":\"" + target.toHex() + "\",\"data\":\"" +
-            data + "\"},{\"blockHash\":\"" + block.hash.toHex() +
-            "\",\"requireCanonical\":true}]"};
+        return {"eth_call", "[{\"to\":\"" + target.toHex() + "\",\"data\":\"" + data +
+                                "\"},{\"blockHash\":\"" + block.hash.toHex() +
+                                "\",\"requireCanonical\":true}]"};
     };
     core::UInt256::Bytes key{};
     const auto nonce = identity.nonce.bytes();
     std::ranges::copy(std::span{nonce}.first<24>(), key.begin() + 8);
     core::UInt256::Bytes sender{};
     std::ranges::copy(identity.sender.bytes(), sender.begin() + 12);
-    return DirectOwnerReadPlan{
-        {domain, block, identity.sender, expectedOwner}, identity.nonce,
-        call(identity.sender, "0x8da5cb5b"),
-        call(identity.sender, "0xb0d691fe"),
-        call(domain.entryPoint, "0x35567e1a" + hexBytes(sender).substr(2) +
-            hexBytes(key).substr(2))};
+    return DirectOwnerReadPlan{{domain, block, identity.sender, expectedOwner}, identity.nonce,
+        call(identity.sender, "0x8da5cb5b"), call(identity.sender, "0xb0d691fe"),
+        call(domain.entryPoint, "0x35567e1a" + hexBytes(sender).substr(2) + hexBytes(key).substr(2))};
 }
 
-auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
-    const rpc::codec::Success& owner, const rpc::codec::Success& entryPoint,
+auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan, const rpc::codec::Success& owner,
+    const rpc::codec::Success& entryPoint,
     const rpc::codec::Success& keyedNonce) -> std::expected<DirectOwnerObservation, Failure>
 {
     const auto& expected = plan.expected;
     if ((expected.domain.version != Version::V08 && expected.domain.version != Version::V09) ||
-        expected.domain.chainId == core::UInt256{} ||
-        expected.block.chainId != expected.domain.chainId || expected.block.hash == zeroHash ||
-        expected.domain.entryPoint == zeroAddress || expected.account == zeroAddress ||
-        expected.owner == zeroAddress) {
+        expected.domain.chainId == core::UInt256{} || expected.block.chainId != expected.domain.chainId ||
+        expected.block.hash == zeroHash || expected.domain.entryPoint == zeroAddress ||
+        expected.account == zeroAddress || expected.owner == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidObservation}};
     }
-    const auto word = [](const rpc::codec::Success& result)
-        -> std::expected<core::Hash256::Bytes, Failure> {
+    const auto word = [](const rpc::codec::Success& result) -> std::expected<core::Hash256::Bytes, Failure> {
         const auto decoded = json::parse(result.json);
         if (!decoded) {
             return std::unexpected{Failure{decoded.error()}};
@@ -3080,7 +2890,7 @@ auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
         return bytes->bytes();
     };
     const auto matchesAddress = [&word](const rpc::codec::Success& result,
-        const core::Address& address) -> std::expected<void, Failure> {
+                                    const core::Address& address) -> std::expected<void, Failure> {
         const auto actual = word(result);
         if (!actual) {
             return std::unexpected{actual.error()};
@@ -3109,30 +2919,24 @@ auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
 }
 
 auto directOwnerCodeReadRequest(const DirectOwnerObservation& observation,
-    const core::Hash256& expectedRuntimeCodeHash)
-    -> std::expected<DirectOwnerCodeReadPlan, Failure>
+    const core::Hash256& expectedRuntimeCodeHash) -> std::expected<DirectOwnerCodeReadPlan, Failure>
 {
     if (observation.domain.chainId == core::UInt256{} ||
-        observation.block.chainId != observation.domain.chainId ||
-        observation.block.hash == zeroHash || observation.domain.entryPoint == zeroAddress ||
-        observation.account == zeroAddress || observation.owner == zeroAddress ||
-        expectedRuntimeCodeHash == zeroHash ||
-        (observation.runtimeCodeHash != zeroHash &&
-            observation.runtimeCodeHash != expectedRuntimeCodeHash)) {
+        observation.block.chainId != observation.domain.chainId || observation.block.hash == zeroHash ||
+        observation.domain.entryPoint == zeroAddress || observation.account == zeroAddress ||
+        observation.owner == zeroAddress || expectedRuntimeCodeHash == zeroHash ||
+        (observation.runtimeCodeHash != zeroHash && observation.runtimeCodeHash != expectedRuntimeCodeHash)) {
         return std::unexpected{Failure{Error::InvalidObservation}};
     }
     return DirectOwnerCodeReadPlan{observation, expectedRuntimeCodeHash,
-        {"eth_getCode", "[\"" + observation.account.toHex() +
-            "\",{\"blockHash\":\"" + observation.block.hash.toHex() +
-            "\",\"requireCanonical\":true}]"}};
+        {"eth_getCode", "[\"" + observation.account.toHex() + "\",{\"blockHash\":\"" +
+                            observation.block.hash.toHex() + "\",\"requireCanonical\":true}]"}};
 }
 
-auto decodeDirectOwnerCodeRead(const DirectOwnerCodeReadPlan& plan,
-    const rpc::codec::Success& code, const crypto::KeccakProvider& keccak)
-    -> std::expected<DirectOwnerObservation, CodeFailure>
+auto decodeDirectOwnerCodeRead(const DirectOwnerCodeReadPlan& plan, const rpc::codec::Success& code,
+    const crypto::KeccakProvider& keccak) -> std::expected<DirectOwnerObservation, CodeFailure>
 {
-    const auto expected = directOwnerCodeReadRequest(plan.expected,
-        plan.expectedRuntimeCodeHash);
+    const auto expected = directOwnerCodeReadRequest(plan.expected, plan.expectedRuntimeCodeHash);
     if (!expected || expected->request.method != plan.request.method ||
         expected->request.params != plan.request.params) {
         return std::unexpected{CodeFailure{Error::InvalidObservation}};
@@ -3171,8 +2975,7 @@ DirectOwnerVerifier::DirectOwnerVerifier(DirectOwnerObservation observation,
 }
 
 auto DirectOwnerVerifier::verify(const ApprovedOperation& approved,
-    std::span<const std::uint8_t> signature) const
-    -> std::expected<void, SignatureProviderError>
+    std::span<const std::uint8_t> signature) const -> std::expected<void, SignatureProviderError>
 {
     const auto prepared = approved.prepared();
     const auto domain = prepared.domain();
@@ -3196,13 +2999,13 @@ auto DirectOwnerVerifier::verify(const ApprovedOperation& approved,
     if (signature.size() != 65 || (signature.back() != 27 && signature.back() != 28)) {
         return std::unexpected{SignatureProviderError::Rejected};
     }
-    const auto canonical = crypto::Signature::fromCompact(signature.first<64>(),
-        static_cast<std::uint8_t>(signature.back() - 27));
+    const auto canonical = crypto::Signature::fromCompact(
+        signature.first<64>(), static_cast<std::uint8_t>(signature.back() - 27));
     if (!canonical) {
         return std::unexpected{SignatureProviderError::Rejected};
     }
-    const auto recovered = crypto::recoverAddress(m_recovery.get(), m_keccak.get(),
-        prepared.digest(), *canonical);
+    const auto recovered =
+        crypto::recoverAddress(m_recovery.get(), m_keccak.get(), prepared.digest(), *canonical);
     if (!recovered) {
         switch (recovered.error()) {
         case crypto::Error::ProviderUnavailable:
@@ -3228,8 +3031,7 @@ SignedOperation::SignedOperation(const ApprovedOperation& approved, std::string 
 }
 
 auto SignedOperation::request(const ApprovedOperation& approved, const BlockObservation& current,
-    AccountSigner& signer, const AccountVerifier& verifier)
-    -> std::expected<SignedOperation, SigningFailure>
+    AccountSigner& signer, const AccountVerifier& verifier) -> std::expected<SignedOperation, SigningFailure>
 {
     const auto check = approved.checkCurrent(current);
     if (!check) {
@@ -3253,8 +3055,8 @@ auto SignedOperation::request(const ApprovedOperation& approved, const BlockObse
     return SignedOperation{approved, std::move(json)};
 }
 
-auto SignedOperation::submission(const BlockObservation& current) const
-    -> std::expected<SubmissionRequest, Error>
+auto SignedOperation::submission(
+    const BlockObservation& current) const -> std::expected<SubmissionRequest, Error>
 {
     const auto checked = m_approved.checkCurrent(current);
     if (!checked) {
@@ -3262,16 +3064,15 @@ auto SignedOperation::submission(const BlockObservation& current) const
     }
     const auto prepared = m_approved.prepared();
     return SubmissionRequest{"eth_sendUserOperation",
-        "[" + m_signedJson + ",\"" + prepared.domain().entryPoint.toHex() + "\"]",
-        prepared.digest()};
+        "[" + m_signedJson + ",\"" + prepared.domain().entryPoint.toHex() + "\"]", prepared.digest()};
 }
 
 auto SignedOperation::lookup() const -> LookupPlan
 {
     const auto prepared = m_approved.prepared();
     const auto hash = prepared.digest();
-    return {{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"},
-        prepared.domain(), hash, m_signedJson, prepared.receiptIdentity(), {}};
+    return {{"eth_getUserOperationByHash", "[\"" + hash.toHex() + "\"]"}, prepared.domain(), hash,
+        m_signedJson, prepared.receiptIdentity(), {}};
 }
 
 auto SignedOperation::receiptIdentity() const noexcept -> ReceiptIdentity
@@ -3279,8 +3080,8 @@ auto SignedOperation::receiptIdentity() const noexcept -> ReceiptIdentity
     return m_approved.prepared().receiptIdentity();
 }
 
-auto decodeSubmission(const SubmissionRequest& request, const rpc::codec::Success& result)
-    -> std::expected<core::Hash256, Failure>
+auto decodeSubmission(const SubmissionRequest& request,
+    const rpc::codec::Success& result) -> std::expected<core::Hash256, Failure>
 {
     if (request.method != "eth_sendUserOperation" || request.expectedHash == zeroHash) {
         return std::unexpected{Failure{Error::InvalidOperation}};

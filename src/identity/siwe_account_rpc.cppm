@@ -42,12 +42,8 @@ enum class Error {
     ChangedHead
 };
 
-using Failure = std::variant<
-    Error,
-    base::finality::Error,
-    evm::events::rpc::Failure,
-    onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError>;
+using Failure = std::variant<Error, base::finality::Error, evm::events::rpc::Failure,
+    onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
 
 enum class Phase {
     Ready,
@@ -73,10 +69,7 @@ enum class Phase {
  */
 class ReadSession final {
 public:
-    ReadSession(
-        onchain::rpc::client::Client& client,
-        core::UInt256 chain,
-        core::Address address,
+    ReadSession(onchain::rpc::client::Client& client, core::UInt256 chain, core::Address address,
         transport::Options options) noexcept;
     ReadSession(const ReadSession&) = delete;
     auto operator=(const ReadSession&) -> ReadSession& = delete;
@@ -90,8 +83,7 @@ private:
     };
 
     using Result = std::expected<std::optional<Evidence>, Failure>;
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
-        -> Result;
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
 
     onchain::rpc::client::Client& m_client;
     core::UInt256 m_chain;

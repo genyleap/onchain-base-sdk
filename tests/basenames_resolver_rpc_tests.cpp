@@ -59,8 +59,8 @@ auto block() -> rpc::Block
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -88,22 +88,19 @@ public:
     std::optional<transport::Completion> pending;
 };
 
-auto response(std::uint64_t id, std::string_view value) -> std::string
+std::string response(std::uint64_t id, std::string_view value)
 {
-    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
-           std::string{value} + "}";
+    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-auto header(Hash256 value, std::string_view number = "0xa") -> std::string
+std::string header(Hash256 value, std::string_view number = "0xa")
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + value.toHex() + R"("})";
 }
 
 auto controls(std::stop_token cancellation = {}) -> transport::Options
 {
-    return {
-        .deadline = transport::Clock::now() + std::chrono::seconds{30},
-        .cancellation = cancellation};
+    return {.deadline = transport::Clock::now() + std::chrono::seconds{30}, .cancellation = cancellation};
 }
 
 bool pending(const std::expected<std::optional<rpc::Observation>, rpc::ReadFailure>& result)
@@ -112,8 +109,7 @@ bool pending(const std::expected<std::optional<rpc::Observation>, rpc::ReadFailu
 }
 
 bool failed(
-    const std::expected<std::optional<rpc::Observation>, rpc::ReadFailure>& result,
-    rpc::Error expected)
+    const std::expected<std::optional<rpc::Observation>, rpc::ReadFailure>& result, rpc::Error expected)
 {
     if (result) {
         return false;
@@ -124,8 +120,7 @@ bool failed(
 
 auto target() -> onchain::evm::contract::Target
 {
-    return {
-        quantity("0x14a34"),
+    return {quantity("0x14a34"),
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000033").value()};
 }
 
@@ -133,17 +128,14 @@ int reads()
 {
     const std::array methods{
         rpc::Method::RegistryResolver, rpc::Method::ForwardAddress, rpc::Method::ReverseName};
-    const std::array<std::string, 3> data{
-        "0x" + std::string(62, '0') + "33",
-        "0x" + std::string(62, '0') + "20" + std::string(62, '0') + "14" + std::string(38, '0') +
-            "33" + std::string(24, '0'),
-        "0x" + std::string(62, '0') + "20" + std::string(62, '0') + "01" + "61" +
-            std::string(62, '0')};
+    const std::array<std::string, 3> data{"0x" + std::string(62, '0') + "33",
+        "0x" + std::string(62, '0') + "20" + std::string(62, '0') + "14" + std::string(38, '0') + "33" +
+            std::string(24, '0'),
+        "0x" + std::string(62, '0') + "20" + std::string(62, '0') + "01" + "61" + std::string(62, '0')};
     for (std::size_t i{}; i < methods.size(); ++i) {
         ScriptedTransport io;
         client::Client endpoint{io};
-        auto made =
-            rpc::ReadSession::create(endpoint, target(), hash(5), methods[i], block(), controls());
+        auto made = rpc::ReadSession::create(endpoint, target(), hash(5), methods[i], block(), controls());
         if (!made) {
             return 1;
         }
@@ -159,8 +151,7 @@ int reads()
             (**result).block.number != quantity("0xa") ||
             (**result).call.target.chainId != target().chainId ||
             (**result).call.target.address != target().address || (**result).record.index() != i ||
-            session.advance() || session.phase() != rpc::Phase::Complete ||
-            io.requests.size() != 3) {
+            session.advance() || session.phase() != rpc::Phase::Complete || io.requests.size() != 3) {
             return 3;
         }
         const auto& record = (**result).record;
@@ -174,14 +165,11 @@ int reads()
         if (i == 1) {
             calldata += std::string(56, '0') + "80014a34";
         }
-        const auto callRequest = codec::encodeRequest(
-            {2},
-            "eth_call",
-            R"([{"to":")" + target().address.toHex() + R"(","data":")" + calldata +
-                R"("},{"blockHash":")" + hash(2).toHex() + R"(","requireCanonical":true}])");
+        const auto callRequest = codec::encodeRequest({2}, "eth_call",
+            R"([{"to":")" + target().address.toHex() + R"(","data":")" + calldata + R"("},{"blockHash":")" +
+                hash(2).toHex() + R"(","requireCanonical":true}])");
         const auto chainRequest = codec::encodeRequest({1}, "eth_chainId", "[]");
-        const auto headerRequest =
-            codec::encodeRequest({3}, "eth_getBlockByNumber", R"(["0xa",false])");
+        const auto headerRequest = codec::encodeRequest({3}, "eth_getBlockByNumber", R"(["0xa",false])");
         if (!callRequest || !chainRequest || !headerRequest ||
             io.requests != std::vector<std::string>{*chainRequest, *callRequest, *headerRequest}) {
             return 5;
@@ -201,18 +189,14 @@ int failures()
             return 10;
         }
         auto& session = **made;
-        if (!pending(session.advance()) || !io.finish(response(
-                                               1,
-                                               mode == 0   ? R"("0x1")"
-                                               : mode == 1 ? "null"
-                                                           : R"("0x14a34")"))) {
+        if (!pending(session.advance()) || !io.finish(response(1, mode == 0   ? R"("0x1")"
+                                                                  : mode == 1 ? "null"
+                                                                              : R"("0x14a34")"))) {
             return 11;
         }
         auto result = session.advance();
         if (mode == 0 || mode == 1) {
-            if (!failed(
-                    result,
-                    mode == 0 ? rpc::Error::ChainMismatch : rpc::Error::InvalidChainReply) ||
+            if (!failed(result, mode == 0 ? rpc::Error::ChainMismatch : rpc::Error::InvalidChainReply) ||
                 io.requests.size() != 1) {
                 return 12;
             }
@@ -231,8 +215,7 @@ int failures()
                     return 14;
                 }
             } else if (mode == 3) {
-                if (result || !std::get_if<codec::RemoteError>(&result.error()) ||
-                    io.requests.size() != 2) {
+                if (result || !std::get_if<codec::RemoteError>(&result.error()) || io.requests.size() != 2) {
                     return 15;
                 }
             } else {
@@ -260,8 +243,8 @@ int failures()
 /** @brief Deterministic test-only provider; not a cryptographic implementation. */
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<Hash256, onchain::crypto::Error> override
+    [[nodiscard]] auto digest(
+        std::span<const std::byte> bytes) const -> std::expected<Hash256, onchain::crypto::Error> override
     {
         if (fail) {
             return std::unexpected{onchain::crypto::Error::ProviderFailure};
@@ -284,8 +267,7 @@ public:
 /** @brief Narrow synthetic normalization fixture; not an ENSIP-15 implementation. */
 class FixtureNormalizer final : public onchain::identity::basenames::NameNormalizer {
 public:
-    auto normalize(std::string_view name) const
-        -> std::expected<std::string, onchain::crypto::Error> override
+    auto normalize(std::string_view name) const -> std::expected<std::string, onchain::crypto::Error> override
     {
         ++calls;
         if (fail) {
@@ -312,87 +294,46 @@ int confirmation(bool extended = false, bool utf8 = false)
     const auto registry = target();
     const auto account =
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
-    const auto reverseTarget = onchain::evm::contract::Target{
-        registry.chainId,
+    const auto reverseTarget = onchain::evm::contract::Target{registry.chainId,
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000055").value()};
-    const auto forwardTarget = onchain::evm::contract::Target{
-        registry.chainId,
+    const auto forwardTarget = onchain::evm::contract::Target{registry.chainId,
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value()};
     const auto reverse = names::reverseNode(account, registry.chainId, provider).value();
     FixtureNormalizer normalizer;
     const std::string candidate = utf8       ? "\xc3\xa9.basetest.eth"
                                   : extended ? "_fixture-name.basetest.eth"
                                              : "fixture.basetest.eth";
-    const auto forward = (utf8 ? names::nameHashNormalizedUtf8(candidate, normalizer, provider)
+    const auto forward = (utf8       ? names::nameHashNormalizedUtf8(candidate, normalizer, provider)
                           : extended ? names::nameHashExtendedAscii(candidate, provider)
                                      : names::nameHash(candidate, provider))
                              .value();
-    const auto confirm = [&](auto selectedRegistry,
-                             const auto& selectedAccount,
-                             auto selectedBlock,
-                             const auto& reverseRegistry,
-                             const auto& reverseName,
-                             const auto& forwardRegistry,
-                             const auto& forwardAddress,
+    const auto confirm = [&](auto selectedRegistry, const auto& selectedAccount, auto selectedBlock,
+                             const auto& reverseRegistry, const auto& reverseName,
+                             const auto& forwardRegistry, const auto& forwardAddress,
                              const auto& hashProvider) {
         if (utf8) {
-            return rpc::confirmPrimaryNameNormalizedUtf8(
-                selectedRegistry,
-                selectedAccount,
-                selectedBlock,
-                reverseRegistry,
-                reverseName,
-                forwardRegistry,
-                forwardAddress,
-                normalizer,
-                hashProvider);
+            return rpc::confirmPrimaryNameNormalizedUtf8(selectedRegistry, selectedAccount, selectedBlock,
+                reverseRegistry, reverseName, forwardRegistry, forwardAddress, normalizer, hashProvider);
         }
-        const auto ascii =
-            extended ? rpc::confirmPrimaryNameExtendedAscii : rpc::confirmPrimaryName;
-        return ascii(
-            selectedRegistry,
-            selectedAccount,
-            selectedBlock,
-            reverseRegistry,
-            reverseName,
-            forwardRegistry,
-            forwardAddress,
-            hashProvider);
+        const auto ascii = extended ? rpc::confirmPrimaryNameExtendedAscii : rpc::confirmPrimaryName;
+        return ascii(selectedRegistry, selectedAccount, selectedBlock, reverseRegistry, reverseName,
+            forwardRegistry, forwardAddress, hashProvider);
     };
     if (reverse == forward) {
         return 30;
     }
     const std::array<rpc::Observation, 4> valid{
-        rpc::Observation{
-            resolver::getResolver(registry, reverse).value(),
-            reverse,
-            block(),
+        rpc::Observation{resolver::getResolver(registry, reverse).value(), reverse, block(),
             rpc::RegistryRecord{reverseTarget.address}},
         rpc::Observation{
-            resolver::getName(reverseTarget, reverse).value(),
-            reverse,
-            block(),
-            rpc::NameRecord{candidate}},
-        rpc::Observation{
-            resolver::getResolver(registry, forward).value(),
-            forward,
-            block(),
+            resolver::getName(reverseTarget, reverse).value(), reverse, block(), rpc::NameRecord{candidate}},
+        rpc::Observation{resolver::getResolver(registry, forward).value(), forward, block(),
             rpc::RegistryRecord{forwardTarget.address}},
-        rpc::Observation{
-            resolver::getAddress(forwardTarget, forward).value(),
-            forward,
-            block(),
+        rpc::Observation{resolver::getAddress(forwardTarget, forward).value(), forward, block(),
             rpc::AddressRecord{account}}};
     const auto check = [&](const std::array<rpc::Observation, 4>& observations) {
-        return confirm(
-            registry,
-            account,
-            block(),
-            observations[0],
-            observations[1],
-            observations[2],
-            observations[3],
-            provider);
+        return confirm(registry, account, block(), observations[0], observations[1], observations[2],
+            observations[3], provider);
     };
     const auto result = check(valid);
     if (!result || result->account != account || result->registry.address != registry.address ||
@@ -403,17 +344,15 @@ int confirmation(bool extended = false, bool utf8 = false)
     if (extended) {
         const auto strict = rpc::confirmPrimaryName(
             registry, account, block(), valid[0], valid[1], valid[2], valid[3], provider);
-        if (strict ||
-            strict.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+        if (strict || strict.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
             return 40;
         }
         for (const auto invalid :
-             {"xn--fixture.basetest.eth", "fixture_.basetest.eth", "_Fixture-name.basetest.eth"}) {
+            {"xn--fixture.basetest.eth", "fixture_.basetest.eth", "_Fixture-name.basetest.eth"}) {
             auto rejected = valid;
             rejected[1].record = rpc::NameRecord{invalid};
             const auto failure = check(rejected);
-            if (failure ||
-                failure.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+            if (failure || failure.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
                 return 41;
             }
         }
@@ -428,16 +367,16 @@ int confirmation(bool extended = false, bool utf8 = false)
         for (const auto ascii : {rpc::confirmPrimaryName, rpc::confirmPrimaryNameExtendedAscii}) {
             const auto rejected =
                 ascii(registry, account, block(), valid[0], valid[1], valid[2], valid[3], provider);
-            if (rejected || rejected.error() !=
-                                rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+            if (rejected ||
+                rejected.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
                 return 43;
             }
         }
         auto changed = valid;
         changed[1].record = rpc::NameRecord{"e\xcc\x81.basetest.eth"};
         const auto noncanonical = check(changed);
-        if (noncanonical || noncanonical.error() !=
-                                rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+        if (noncanonical ||
+            noncanonical.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
             return 44;
         }
         changed[1].record = rpc::NameRecord{"\xed\xa0\x80.basetest.eth"};
@@ -451,8 +390,8 @@ int confirmation(bool extended = false, bool utf8 = false)
         normalizer.fail = true;
         const auto failed = check(valid);
         normalizer.fail = false;
-        if (failed || failed.error() !=
-                          rpc::ConfirmationFailure{onchain::crypto::Error::ProviderUnavailable}) {
+        if (failed ||
+            failed.error() != rpc::ConfirmationFailure{onchain::crypto::Error::ProviderUnavailable}) {
             return 46;
         }
         auto owned = valid;
@@ -486,8 +425,8 @@ int confirmation(bool extended = false, bool utf8 = false)
                 break;
             }
             const auto rejected = check(wrong);
-            if (rejected || rejected.error() != rpc::ConfirmationFailure{
-                                                    rpc::ConfirmationError::ObservationMismatch}) {
+            if (rejected ||
+                rejected.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::ObservationMismatch}) {
                 return 32;
             }
         }
@@ -512,16 +451,15 @@ int confirmation(bool extended = false, bool utf8 = false)
         wrongKind[i].record = i == 1 ? rpc::Record{rpc::AddressRecord{account}}
                                      : rpc::Record{rpc::NameRecord{"fixture.basetest.eth"}};
         const auto rejected = check(wrongKind);
-        if (rejected || rejected.error() !=
-                            rpc::ConfirmationFailure{rpc::ConfirmationError::ObservationMismatch}) {
+        if (rejected ||
+            rejected.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::ObservationMismatch}) {
             return 34;
         }
     }
     auto wrong = valid;
     wrong[3].record = rpc::AddressRecord{registry.address};
     const auto mismatch = check(wrong);
-    if (mismatch ||
-        mismatch.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::AddressMismatch}) {
+    if (mismatch || mismatch.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::AddressMismatch}) {
         return 35;
     }
     wrong = valid;
@@ -531,38 +469,20 @@ int confirmation(bool extended = false, bool utf8 = false)
     }
     wrong[1].record = rpc::NameRecord{"INVALID"};
     const auto badName = check(wrong);
-    if (badName ||
-        badName.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
+    if (badName || badName.error() != rpc::ConfirmationFailure{onchain::crypto::Error::InvalidInput}) {
         return 37;
     }
-    const auto zeroAccount = confirm(
-        registry,
-        onchain::core::Address{onchain::core::Address::Bytes{}},
-        block(),
-        valid[0],
-        valid[1],
-        valid[2],
-        valid[3],
-        provider);
-    const auto zeroBlock = confirm(
-        registry,
-        account,
-        rpc::Block{block().number, Hash256{Hash256::Bytes{}}},
-        valid[0],
-        valid[1],
-        valid[2],
-        valid[3],
-        provider);
-    if (zeroAccount ||
-        zeroAccount.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::ZeroAccount} ||
-        zeroBlock ||
-        zeroBlock.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::InvalidBlock}) {
+    const auto zeroAccount = confirm(registry, onchain::core::Address{onchain::core::Address::Bytes{}},
+        block(), valid[0], valid[1], valid[2], valid[3], provider);
+    const auto zeroBlock = confirm(registry, account, rpc::Block{block().number, Hash256{Hash256::Bytes{}}},
+        valid[0], valid[1], valid[2], valid[3], provider);
+    if (zeroAccount || zeroAccount.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::ZeroAccount} ||
+        zeroBlock || zeroBlock.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::InvalidBlock}) {
         return 38;
     }
     provider.fail = true;
     const auto failed = check(valid);
-    return !failed && failed.error() ==
-                          rpc::ConfirmationFailure{onchain::crypto::Error::ProviderFailure}
+    return !failed && failed.error() == rpc::ConfirmationFailure{onchain::crypto::Error::ProviderFailure}
                ? 0
                : 39;
 }
@@ -573,8 +493,7 @@ int primarySession(bool native = false)
     using Error = rpc::PrimaryReadError;
     using Phase = rpc::PrimaryReadPhase;
     const auto isConfirmationFailure = [](const auto& result, rpc::ConfirmationFailure expected) {
-        const auto* error =
-            result ? nullptr : std::get_if<rpc::ConfirmationFailure>(&result.error());
+        const auto* error = result ? nullptr : std::get_if<rpc::ConfirmationFailure>(&result.error());
         return error && *error == expected;
     };
     const auto isLocalFailure = [](const auto& result, Error expected) {
@@ -590,9 +509,7 @@ int primarySession(bool native = false)
         native ? static_cast<const names::NameNormalizer&>(nativeNormalizer)
                : static_cast<const names::NameNormalizer&>(fixture);
     const std::array<rpc::PrimaryNameProfile, 3> profiles{
-        rpc::AsciiNameProfile::Alphanumeric,
-        rpc::AsciiNameProfile::Extended,
-        std::cref(normalizer)};
+        rpc::AsciiNameProfile::Alphanumeric, rpc::AsciiNameProfile::Extended, std::cref(normalizer)};
     const std::array<std::string_view, 3> candidates{
         "fixture.basetest.eth", "_fixture-name.basetest.eth", "\xc3\xa9.basetest.eth"};
     const auto word = [](std::size_t value) {
@@ -618,14 +535,8 @@ int primarySession(bool native = false)
         client::Client endpoint{io};
         std::stop_source stop;
         const auto profileIndex = mode < 3 ? mode : (native && mode == 4 ? 2u : 0u);
-        auto session = rpc::PrimaryNameSession::create(
-            endpoint,
-            target(),
-            account,
-            block(),
-            controls(stop.get_token()),
-            profiles[profileIndex],
-            provider);
+        auto session = rpc::PrimaryNameSession::create(endpoint, target(), account, block(),
+            controls(stop.get_token()), profiles[profileIndex], provider);
         if (!session || !io.requests.empty() || (*session)->phase() != Phase::ReverseRegistry) {
             return 50;
         }
@@ -633,26 +544,20 @@ int primarySession(bool native = false)
             const auto result = (*session)->advance();
             return result && !*result;
         };
-        const auto candidate = mode == 4 ? (native ? std::string_view{"e\xcc\x81.basetest.eth"}
-                                                   : std::string_view{"INVALID"})
-                                         : candidates[profileIndex];
-        const std::array<std::string, 4> records{
-            "0x" + std::string(62, '0') + (mode == 3 ? "00" : "55"),
-            nameData(candidate),
-            "0x" + std::string(62, '0') + "66",
+        const auto candidate =
+            mode == 4 ? (native ? std::string_view{"e\xcc\x81.basetest.eth"} : std::string_view{"INVALID"})
+                      : candidates[profileIndex];
+        const std::array<std::string, 4> records{"0x" + std::string(62, '0') + (mode == 3 ? "00" : "55"),
+            nameData(candidate), "0x" + std::string(62, '0') + "66",
             "0x" + word(32) + word(20) + std::string(38, '0') + (mode == 6 ? "45" : "44") +
                 std::string(24, '0')};
         const std::array phases{
-            Phase::ReverseRegistry,
-            Phase::ReverseName,
-            Phase::ForwardRegistry,
-            Phase::ForwardAddress};
+            Phase::ReverseRegistry, Phase::ReverseName, Phase::ForwardRegistry, Phase::ForwardAddress};
         std::uint64_t id{1};
         for (std::size_t stage{}; stage < 4; ++stage) {
             if ((*session)->phase() != phases[stage] || !pendingStep() || !pendingStep() ||
-                io.requests.size() != id || !io.finish(response(id++, R"("0x14a34")")) ||
-                !pendingStep() || !io.finish(response(id++, "\"" + records[stage] + "\"")) ||
-                !pendingStep() ||
+                io.requests.size() != id || !io.finish(response(id++, R"("0x14a34")")) || !pendingStep() ||
+                !io.finish(response(id++, "\"" + records[stage] + "\"")) || !pendingStep() ||
                 !io.finish(response(id++, header(mode == 5 && stage == 3 ? hash(9) : hash(2))))) {
                 return 51;
             }
@@ -678,8 +583,7 @@ int primarySession(bool native = false)
                 }
                 const auto* local = std::get_if<rpc::Error>(error);
                 const auto* cancelled = std::get_if<client::Failure>(error);
-                const auto* cause =
-                    cancelled ? std::get_if<transport::Error>(&cancelled->cause) : nullptr;
+                const auto* cause = cancelled ? std::get_if<transport::Error>(&cancelled->cause) : nullptr;
                 if ((mode == 5 && (!local || *local != rpc::Error::NoncanonicalBlock)) ||
                     (mode == 7 && (!cause || *cause != transport::Error::Cancelled))) {
                     return 55;
@@ -689,9 +593,8 @@ int primarySession(bool native = false)
                     return 56;
                 }
             } else if (stage == 3) {
-                if (!result || !*result || (**result).name != candidate ||
-                    (**result).account != account || (**result).block.hash != block().hash ||
-                    (*session)->phase() != Phase::Complete) {
+                if (!result || !*result || (**result).name != candidate || (**result).account != account ||
+                    (**result).block.hash != block().hash || (*session)->phase() != Phase::Complete) {
                     return 57;
                 }
             } else {
@@ -702,8 +605,8 @@ int primarySession(bool native = false)
             }
             const auto count = io.requests.size();
             const auto terminal = (*session)->advance();
-            if (!isLocalFailure(terminal, Error::InvalidState) || io.requests.size() != count ||
-                io.pending || (mode >= 3 && (*session)->phase() != Phase::Failed)) {
+            if (!isLocalFailure(terminal, Error::InvalidState) || io.requests.size() != count || io.pending ||
+                (mode >= 3 && (*session)->phase() != Phase::Failed)) {
                 return 59;
             }
             break;
@@ -711,17 +614,14 @@ int primarySession(bool native = false)
         if (mode < 3) {
             const auto reverse = names::reverseNode(account, target().chainId, provider).value();
             const auto forward =
-                (mode == 0   ? names::nameHash(candidate, provider)
-                 : mode == 1 ? names::nameHashExtendedAscii(candidate, provider)
-                             : names::nameHashNormalizedUtf8(candidate, normalizer, provider))
+                (mode == 0      ? names::nameHash(candidate, provider)
+                    : mode == 1 ? names::nameHashExtendedAscii(candidate, provider)
+                                : names::nameHashNormalizedUtf8(candidate, normalizer, provider))
                     .value();
             const std::array nodes{reverse, reverse, forward, forward};
-            const std::array<std::string_view, 4> selectors{
-                "0178b8bf", "691f3431", "0178b8bf", "f1cb7e06"};
-            const std::array destinations{
-                target().address.toHex(),
-                std::string{"0x0000000000000000000000000000000000000055"},
-                target().address.toHex(),
+            const std::array<std::string_view, 4> selectors{"0178b8bf", "691f3431", "0178b8bf", "f1cb7e06"};
+            const std::array destinations{target().address.toHex(),
+                std::string{"0x0000000000000000000000000000000000000055"}, target().address.toHex(),
                 std::string{"0x0000000000000000000000000000000000000066"}};
             if (io.requests.size() != 12) {
                 return 60;
@@ -731,12 +631,9 @@ int primarySession(bool native = false)
                 if (i == 3) {
                     data += std::string(56, '0') + "80014a34";
                 }
-                const auto call = codec::encodeRequest(
-                    {3 * i + 2},
-                    "eth_call",
-                    R"([{"to":")" + destinations[i] + R"(","data":")" + data +
-                        R"("},{"blockHash":")" + block().hash.toHex() +
-                        R"(","requireCanonical":true}])");
+                const auto call = codec::encodeRequest({3 * i + 2}, "eth_call",
+                    R"([{"to":")" + destinations[i] + R"(","data":")" + data + R"("},{"blockHash":")" +
+                        block().hash.toHex() + R"(","requireCanonical":true}])");
                 const auto chain = codec::encodeRequest({3 * i + 1}, "eth_chainId", "[]");
                 const auto recheck =
                     codec::encodeRequest({3 * i + 3}, "eth_getBlockByNumber", R"(["0xa",false])");
@@ -750,13 +647,7 @@ int primarySession(bool native = false)
     ScriptedTransport io;
     client::Client endpoint{io};
     const auto invalid = rpc::PrimaryNameSession::create(
-        endpoint,
-        target(),
-        account,
-        block(),
-        controls(),
-        static_cast<rpc::AsciiNameProfile>(99),
-        provider);
+        endpoint, target(), account, block(), controls(), static_cast<rpc::AsciiNameProfile>(99), provider);
     if (!isLocalFailure(invalid, Error::InvalidProfile)) {
         return 62;
     }
@@ -766,8 +657,7 @@ int primarySession(bool native = false)
         return 63;
     }
     abandoned->reset();
-    return io.finish(response(1, R"("0x14a34")")) && !io.pending && io.requests.size() == 1 ? 0
-                                                                                            : 64;
+    return io.finish(response(1, R"("0x14a34")")) && !io.pending && io.requests.size() == 1 ? 0 : 64;
 }
 
 int registrarRead()
@@ -777,8 +667,7 @@ int registrarRead()
     for (int mode{}; mode < 5; ++mode) {
         ScriptedTransport io;
         client::Client endpoint{io};
-        auto made =
-            rpc::RegistrarNameSession::create(endpoint, target(), account, block(), controls());
+        auto made = rpc::RegistrarNameSession::create(endpoint, target(), account, block(), controls());
         if (!made || !io.requests.empty()) {
             return 70;
         }
@@ -791,11 +680,9 @@ int registrarRead()
             return 71;
         }
         const auto calldata = "0x4ec3bd23" + std::string(24, '0') + account.toHex().substr(2);
-        const auto expected = codec::encodeRequest(
-            {2},
-            "eth_call",
-            R"([{"to":")" + target().address.toHex() + R"(","data":")" + calldata +
-                R"("},{"blockHash":")" + hash(2).toHex() + R"(","requireCanonical":true}])");
+        const auto expected = codec::encodeRequest({2}, "eth_call",
+            R"([{"to":")" + target().address.toHex() + R"(","data":")" + calldata + R"("},{"blockHash":")" +
+                hash(2).toHex() + R"(","requireCanonical":true}])");
         if (!expected || io.requests.size() != 2 || io.requests[1] != *expected) {
             return 72;
         }
@@ -803,8 +690,7 @@ int registrarRead()
                           (mode == 1 ? "00" : "01" + std::string{"61"} + std::string(62, '0'));
         if (mode == 4) {
             made->reset();
-            if (!io.finish(response(2, "\"" + data + "\"")) || io.pending ||
-                io.requests.size() != 2) {
+            if (!io.finish(response(2, "\"" + data + "\"")) || io.pending || io.requests.size() != 2) {
                 return 73;
             }
             continue;
@@ -833,20 +719,17 @@ int registrarRead()
             continue;
         }
         if (!step || !*step || (**step).account != account || (**step).block.hash != block().hash ||
-            (**step).block.number != block().number ||
-            (**step).call.target.address != target().address ||
+            (**step).block.number != block().number || (**step).call.target.address != target().address ||
             (**step).call.target.chainId != target().chainId ||
             (**step).name != (mode == 1 ? std::nullopt : std::optional<std::string>{"a"}) ||
-            session.phase() != rpc::Phase::Complete || session.advance() ||
-            io.requests.size() != 3) {
+            session.phase() != rpc::Phase::Complete || session.advance() || io.requests.size() != 3) {
             return 78;
         }
     }
     ScriptedTransport io;
     client::Client endpoint{io};
     const onchain::core::Address zero{onchain::core::Address::Bytes{}};
-    const auto invalid =
-        rpc::RegistrarNameSession::create(endpoint, target(), zero, block(), controls());
+    const auto invalid = rpc::RegistrarNameSession::create(endpoint, target(), zero, block(), controls());
     const auto invalidBlock = rpc::RegistrarNameSession::create(
         endpoint, target(), account, {block().number, Hash256{Hash256::Bytes{}}}, controls());
     return !invalid && !invalidBlock && io.requests.empty() ? 0 : 79;
@@ -858,39 +741,28 @@ int registrarConfirmation()
     const auto registry = target();
     const auto account =
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
-    const auto registrar = onchain::evm::contract::Target{
-        registry.chainId,
+    const auto registrar = onchain::evm::contract::Target{registry.chainId,
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000055").value()};
-    const auto forwardTarget = onchain::evm::contract::Target{
-        registry.chainId,
+    const auto forwardTarget = onchain::evm::contract::Target{registry.chainId,
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value()};
     FixtureHash provider;
     FixtureNormalizer normalizer;
     const std::array<rpc::PrimaryNameProfile, 3> profiles{
-        rpc::AsciiNameProfile::Alphanumeric,
-        rpc::AsciiNameProfile::Extended,
-        std::cref(normalizer)};
+        rpc::AsciiNameProfile::Alphanumeric, rpc::AsciiNameProfile::Extended, std::cref(normalizer)};
     const std::array<std::string, 3> namesToCheck{
         "fixture.basetest.eth", "_fixture-name.basetest.eth", "\xc3\xa9.basetest.eth"};
     for (std::size_t i{}; i < profiles.size(); ++i) {
         const auto& candidate = namesToCheck[i];
-        const auto node =
-            (i == 0   ? names::nameHash(candidate, provider)
-             : i == 1 ? names::nameHashExtendedAscii(candidate, provider)
-                      : names::nameHashNormalizedUtf8(candidate, normalizer, provider))
-                .value();
+        const auto node = (i == 0   ? names::nameHash(candidate, provider)
+                           : i == 1 ? names::nameHashExtendedAscii(candidate, provider)
+                                    : names::nameHashNormalizedUtf8(candidate, normalizer, provider))
+                              .value();
         const rpc::RegistrarNameObservation reverse{
             resolver::getRegistrarName(registrar, account).value(), account, block(), candidate};
-        const rpc::Observation forwardRegistry{
-            resolver::getResolver(registry, node).value(),
-            node,
-            block(),
+        const rpc::Observation forwardRegistry{resolver::getResolver(registry, node).value(), node, block(),
             rpc::RegistryRecord{forwardTarget.address}};
         const rpc::Observation forwardAddress{
-            resolver::getAddress(forwardTarget, node).value(),
-            node,
-            block(),
-            rpc::AddressRecord{account}};
+            resolver::getAddress(forwardTarget, node).value(), node, block(), rpc::AddressRecord{account}};
         const auto confirm = [&](const auto& r, const auto& f, const auto& a) {
             return rpc::confirmRegistrarPrimaryName(
                 registrar, registry, account, block(), r, f, a, profiles[i], provider);
@@ -898,46 +770,31 @@ int registrarConfirmation()
         const auto valid = confirm(reverse, forwardRegistry, forwardAddress);
         if (!valid || valid->registrar.address != registrar.address ||
             valid->registrar.chainId != registrar.chainId || valid->primary.account != account ||
-            valid->primary.name != candidate ||
-            valid->primary.registry.address != registry.address) {
+            valid->primary.name != candidate || valid->primary.registry.address != registry.address) {
             return 80;
         }
-        const auto rejects =
-            [&](const auto& r, const auto& f, const auto& a, rpc::ConfirmationError error) {
-                const auto result = confirm(r, f, a);
-                return !result && result.error() == rpc::ConfirmationFailure{error};
-            };
+        const auto rejects = [&](const auto& r, const auto& f, const auto& a, rpc::ConfirmationError error) {
+            const auto result = confirm(r, f, a);
+            return !result && result.error() == rpc::ConfirmationFailure{error};
+        };
         auto changed = reverse;
         changed.account = registrar.address;
-        if (!rejects(
-                changed,
-                forwardRegistry,
-                forwardAddress,
-                rpc::ConfirmationError::ObservationMismatch)) {
+        if (!rejects(changed, forwardRegistry, forwardAddress, rpc::ConfirmationError::ObservationMismatch)) {
             return 81;
         }
         changed = reverse;
         changed.call.calldata.back() ^= 1;
-        if (!rejects(
-                changed,
-                forwardRegistry,
-                forwardAddress,
-                rpc::ConfirmationError::ObservationMismatch)) {
+        if (!rejects(changed, forwardRegistry, forwardAddress, rpc::ConfirmationError::ObservationMismatch)) {
             return 82;
         }
         changed = reverse;
         changed.block.hash = hash(9);
-        if (!rejects(
-                changed,
-                forwardRegistry,
-                forwardAddress,
-                rpc::ConfirmationError::ObservationMismatch)) {
+        if (!rejects(changed, forwardRegistry, forwardAddress, rpc::ConfirmationError::ObservationMismatch)) {
             return 83;
         }
         changed = reverse;
         changed.name.reset();
-        if (!rejects(
-                changed, forwardRegistry, forwardAddress, rpc::ConfirmationError::MissingName)) {
+        if (!rejects(changed, forwardRegistry, forwardAddress, rpc::ConfirmationError::MissingName)) {
             return 84;
         }
         auto wrong = forwardAddress;
@@ -947,22 +804,14 @@ int registrarConfirmation()
         }
         wrong = forwardAddress;
         wrong.block.hash = hash(9);
-        if (!rejects(
-                reverse, forwardRegistry, wrong, rpc::ConfirmationError::ObservationMismatch)) {
+        if (!rejects(reverse, forwardRegistry, wrong, rpc::ConfirmationError::ObservationMismatch)) {
             return 86;
         }
-        const auto wrongChain = rpc::confirmRegistrarPrimaryName(
-            registrar,
-            {quantity("0x2105"), registry.address},
-            account,
-            block(),
-            reverse,
-            forwardRegistry,
-            forwardAddress,
-            profiles[i],
-            provider);
-        if (wrongChain || wrongChain.error() != rpc::ConfirmationFailure{
-                                                    rpc::ConfirmationError::ObservationMismatch}) {
+        const auto wrongChain =
+            rpc::confirmRegistrarPrimaryName(registrar, {quantity("0x2105"), registry.address}, account,
+                block(), reverse, forwardRegistry, forwardAddress, profiles[i], provider);
+        if (wrongChain ||
+            wrongChain.error() != rpc::ConfirmationFailure{rpc::ConfirmationError::ObservationMismatch}) {
             return 87;
         }
     }
@@ -975,8 +824,7 @@ int registrarPrimarySession(bool native = false)
     using Phase = rpc::PrimaryReadPhase;
     const auto account =
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
-    const auto registrar = onchain::evm::contract::Target{
-        target().chainId,
+    const auto registrar = onchain::evm::contract::Target{target().chainId,
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000055").value()};
     const auto resolverAddress =
         onchain::core::Address::fromHex("0x0000000000000000000000000000000000000066").value();
@@ -987,9 +835,7 @@ int registrarPrimarySession(bool native = false)
         native ? static_cast<const names::NameNormalizer&>(nativeNormalizer)
                : static_cast<const names::NameNormalizer&>(fixture);
     const std::array<rpc::PrimaryNameProfile, 3> profiles{
-        rpc::AsciiNameProfile::Alphanumeric,
-        rpc::AsciiNameProfile::Extended,
-        std::cref(normalizer)};
+        rpc::AsciiNameProfile::Alphanumeric, rpc::AsciiNameProfile::Extended, std::cref(normalizer)};
     const std::array<std::string_view, 3> candidates{
         "fixture.basetest.eth", "_fixture-name.basetest.eth", "\xc3\xa9.basetest.eth"};
     const auto word = [](std::size_t value) {
@@ -1011,8 +857,7 @@ int registrarPrimarySession(bool native = false)
         return result;
     };
     const auto confirmationFailure = [](const auto& result, rpc::ConfirmationFailure expected) {
-        const auto* error =
-            result ? nullptr : std::get_if<rpc::ConfirmationFailure>(&result.error());
+        const auto* error = result ? nullptr : std::get_if<rpc::ConfirmationFailure>(&result.error());
         return error && *error == expected;
     };
     const auto localFailure = [](const auto& result, rpc::PrimaryReadError expected) {
@@ -1024,15 +869,8 @@ int registrarPrimarySession(bool native = false)
         client::Client endpoint{io};
         std::stop_source stop;
         const auto profileIndex = mode < 3 ? mode : (native && mode == 4 ? 2u : 0u);
-        auto made = rpc::RegistrarPrimaryNameSession::create(
-            endpoint,
-            registrar,
-            target(),
-            account,
-            block(),
-            controls(stop.get_token()),
-            profiles[profileIndex],
-            provider);
+        auto made = rpc::RegistrarPrimaryNameSession::create(endpoint, registrar, target(), account, block(),
+            controls(stop.get_token()), profiles[profileIndex], provider);
         if (!made || !io.requests.empty() || (*made)->phase() != Phase::ReverseName) {
             return 110;
         }
@@ -1041,22 +879,19 @@ int registrarPrimarySession(bool native = false)
             const auto step = session.advance();
             return step && !*step;
         };
-        const auto candidate = mode == 3   ? std::string_view{}
-                               : mode == 4 ? (native ? std::string_view{"e\xcc\x81.basetest.eth"}
-                                                     : std::string_view{"INVALID"})
-                                           : candidates[profileIndex];
-        const std::array records{
-            nameData(candidate),
-            "0x" + std::string(62, '0') + (mode == 5 ? "00" : "66"),
+        const auto candidate =
+            mode == 3   ? std::string_view{}
+            : mode == 4 ? (native ? std::string_view{"e\xcc\x81.basetest.eth"} : std::string_view{"INVALID"})
+                        : candidates[profileIndex];
+        const std::array records{nameData(candidate), "0x" + std::string(62, '0') + (mode == 5 ? "00" : "66"),
             "0x" + word(32) + word(20) + std::string(38, '0') + (mode == 6 ? "45" : "44") +
                 std::string(24, '0')};
         const std::array phases{Phase::ReverseName, Phase::ForwardRegistry, Phase::ForwardAddress};
         std::uint64_t id{1};
         for (std::size_t stage{}; stage < phases.size(); ++stage) {
             if (session.phase() != phases[stage] || !pendingStep() || !pendingStep() ||
-                io.requests.size() != id || !io.finish(response(id++, R"("0x14a34")")) ||
-                !pendingStep() || !io.finish(response(id++, "\"" + records[stage] + "\"")) ||
-                !pendingStep() ||
+                io.requests.size() != id || !io.finish(response(id++, R"("0x14a34")")) || !pendingStep() ||
+                !io.finish(response(id++, "\"" + records[stage] + "\"")) || !pendingStep() ||
                 !io.finish(response(id++, header(mode == 7 && stage == 2 ? hash(9) : hash(2))))) {
                 return 111;
             }
@@ -1086,8 +921,7 @@ int registrarPrimarySession(bool native = false)
                 const auto* failure = step ? nullptr : std::get_if<rpc::ReadFailure>(&step.error());
                 const auto* local = failure ? std::get_if<rpc::Error>(failure) : nullptr;
                 const auto* cancelled = failure ? std::get_if<client::Failure>(failure) : nullptr;
-                const auto* cause =
-                    cancelled ? std::get_if<transport::Error>(&cancelled->cause) : nullptr;
+                const auto* cause = cancelled ? std::get_if<transport::Error>(&cancelled->cause) : nullptr;
                 if ((mode == 7 && (!local || *local != rpc::Error::NoncanonicalBlock)) ||
                     (mode == 8 && (!cause || *cause != transport::Error::Cancelled))) {
                     return 116;
@@ -1098,8 +932,7 @@ int registrarPrimarySession(bool native = false)
                 }
             } else if (stage == 2) {
                 if (!step || !*step || (**step).primary.name != candidate ||
-                    (**step).primary.account != account ||
-                    (**step).primary.block.hash != block().hash ||
+                    (**step).primary.account != account || (**step).primary.block.hash != block().hash ||
                     (**step).primary.block.number != block().number ||
                     (**step).registrar.address != registrar.address ||
                     (**step).primary.registry.address != target().address ||
@@ -1121,13 +954,11 @@ int registrarPrimarySession(bool native = false)
             break;
         }
         if (mode < 3) {
-            const auto node =
-                (mode == 0   ? names::nameHash(candidate, provider)
-                 : mode == 1 ? names::nameHashExtendedAscii(candidate, provider)
-                             : names::nameHashNormalizedUtf8(candidate, normalizer, provider))
-                    .value();
-            const std::array data{
-                "0x4ec3bd23" + std::string(24, '0') + account.toHex().substr(2),
+            const auto node = (mode == 0   ? names::nameHash(candidate, provider)
+                               : mode == 1 ? names::nameHashExtendedAscii(candidate, provider)
+                                           : names::nameHashNormalizedUtf8(candidate, normalizer, provider))
+                                  .value();
+            const std::array data{"0x4ec3bd23" + std::string(24, '0') + account.toHex().substr(2),
                 "0x0178b8bf" + node.toHex().substr(2),
                 "0xf1cb7e06" + node.toHex().substr(2) + std::string(56, '0') + "80014a34"};
             const std::array destinations{
@@ -1136,12 +967,9 @@ int registrarPrimarySession(bool native = false)
                 return 121;
             }
             for (std::size_t i{}; i < data.size(); ++i) {
-                const auto call = codec::encodeRequest(
-                    {3 * i + 2},
-                    "eth_call",
-                    R"([{"to":")" + destinations[i] + R"(","data":")" + data[i] +
-                        R"("},{"blockHash":")" + block().hash.toHex() +
-                        R"(","requireCanonical":true}])");
+                const auto call = codec::encodeRequest({3 * i + 2}, "eth_call",
+                    R"([{"to":")" + destinations[i] + R"(","data":")" + data[i] + R"("},{"blockHash":")" +
+                        block().hash.toHex() + R"(","requireCanonical":true}])");
                 const auto chain = codec::encodeRequest({3 * i + 1}, "eth_chainId", "[]");
                 const auto recheck =
                     codec::encodeRequest({3 * i + 3}, "eth_getBlockByNumber", R"(["0xa",false])");
@@ -1154,33 +982,13 @@ int registrarPrimarySession(bool native = false)
     }
     ScriptedTransport io;
     client::Client endpoint{io};
-    const auto invalid = rpc::RegistrarPrimaryNameSession::create(
-        endpoint,
-        registrar,
-        target(),
-        account,
-        block(),
-        controls(),
-        static_cast<rpc::AsciiNameProfile>(99),
-        provider);
-    const auto wrongChain = rpc::RegistrarPrimaryNameSession::create(
-        endpoint,
-        registrar,
-        {quantity("0x2105"), target().address},
-        account,
-        block(),
-        controls(),
-        profiles[0],
-        provider);
-    const auto zeroRegistry = rpc::RegistrarPrimaryNameSession::create(
-        endpoint,
-        registrar,
-        {target().chainId, onchain::core::Address{onchain::core::Address::Bytes{}}},
-        account,
-        block(),
-        controls(),
-        profiles[0],
-        provider);
+    const auto invalid = rpc::RegistrarPrimaryNameSession::create(endpoint, registrar, target(), account,
+        block(), controls(), static_cast<rpc::AsciiNameProfile>(99), provider);
+    const auto wrongChain = rpc::RegistrarPrimaryNameSession::create(endpoint, registrar,
+        {quantity("0x2105"), target().address}, account, block(), controls(), profiles[0], provider);
+    const auto zeroRegistry = rpc::RegistrarPrimaryNameSession::create(endpoint, registrar,
+        {target().chainId, onchain::core::Address{onchain::core::Address::Bytes{}}}, account, block(),
+        controls(), profiles[0], provider);
     if (!localFailure(invalid, rpc::PrimaryReadError::InvalidProfile) ||
         !confirmationFailure(wrongChain, rpc::ConfirmationError::ObservationMismatch) ||
         !confirmationFailure(zeroRegistry, resolver::Failure{resolver::Error::ZeroDestination}) ||
@@ -1193,8 +1001,7 @@ int registrarPrimarySession(bool native = false)
         return 124;
     }
     abandoned->reset();
-    return io.finish(response(1, R"("0x14a34")")) && !io.pending && io.requests.size() == 1 ? 0
-                                                                                            : 125;
+    return io.finish(response(1, R"("0x14a34")")) && !io.pending && io.requests.size() == 1 ? 0 : 125;
 }
 
 int cancellation()
@@ -1203,12 +1010,7 @@ int cancellation()
     client::Client endpoint{io};
     std::stop_source stop;
     auto made = rpc::ReadSession::create(
-        endpoint,
-        target(),
-        hash(5),
-        rpc::Method::RegistryResolver,
-        block(),
-        controls(stop.get_token()));
+        endpoint, target(), hash(5), rpc::Method::RegistryResolver, block(), controls(stop.get_token()));
     if (!made || !pending((*made)->advance()) || !io.finish(response(1, R"("0x14a34")"))) {
         return 20;
     }

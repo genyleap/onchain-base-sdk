@@ -62,12 +62,11 @@ struct Fixture final {
                     }
                     read = true;
                     if (!reply.empty()) {
-                        net::async_write(
-                            stream, net::buffer(reply), [this](error_code, std::size_t) {
-                                if (closeAfterReply) {
-                                    closeSocket();
-                                }
-                            });
+                        net::async_write(stream, net::buffer(reply), [this](error_code, std::size_t) {
+                            if (closeAfterReply) {
+                                closeSocket();
+                            }
+                        });
                     }
                 });
             });

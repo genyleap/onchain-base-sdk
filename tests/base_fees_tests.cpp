@@ -17,10 +17,10 @@ auto quantity(std::string_view text) -> UInt256
     return UInt256::fromQuantity(text).value();
 }
 
-auto composition() -> int
+int composition()
 {
-    const auto result = fees::compose({
-        quantity("0x5208"), quantity("0x3b9aca00"), quantity("0x1234"), quantity("0x56")});
+    const auto result =
+        fees::compose({quantity("0x5208"), quantity("0x3b9aca00"), quantity("0x1234"), quantity("0x56")});
     if (!result || result->l2ExecutionFee != quantity("0x1319718a5000") ||
         result->l1DataFee != quantity("0x1234") || result->operatorFee != quantity("0x56") ||
         result->totalFee != quantity("0x1319718a628a")) {
@@ -33,7 +33,7 @@ auto composition() -> int
     return 0;
 }
 
-auto boundaries() -> int
+int boundaries()
 {
     UInt256::Bytes full{};
     full.fill(0xff);
@@ -43,35 +43,34 @@ auto boundaries() -> int
     const auto exact = fees::compose({maximum, one, {}, {}});
     const auto reverse = fees::compose({one, maximum, {}, {}});
     const auto zero = fees::compose({maximum, {}, maximum, {}});
-    if (!exact || exact->totalFee != maximum || !reverse || reverse->totalFee != maximum ||
-        !zero || zero->totalFee != maximum || zero->l2ExecutionFee != UInt256{}) {
+    if (!exact || exact->totalFee != maximum || !reverse || reverse->totalFee != maximum || !zero ||
+        zero->totalFee != maximum || zero->l2ExecutionFee != UInt256{}) {
         return 3;
     }
     const auto overflow = fees::compose({maximum, two, {}, {}});
     const auto both = fees::compose({maximum, maximum, {}, {}});
-    if (overflow || overflow.error() != fees::Error::ExecutionFeeOverflow ||
-        both || both.error() != fees::Error::ExecutionFeeOverflow) {
+    if (overflow || overflow.error() != fees::Error::ExecutionFeeOverflow || both ||
+        both.error() != fees::Error::ExecutionFeeOverflow) {
         return 4;
     }
     const auto l1Overflow = fees::compose({maximum, one, one, {}});
     const auto operatorOverflow = fees::compose({maximum, one, {}, one});
     const auto sumOverflow = fees::compose({{}, {}, maximum, one});
-    if (l1Overflow || l1Overflow.error() != fees::Error::TotalFeeOverflow ||
-        operatorOverflow || operatorOverflow.error() != fees::Error::TotalFeeOverflow ||
-        sumOverflow || sumOverflow.error() != fees::Error::TotalFeeOverflow) {
+    if (l1Overflow || l1Overflow.error() != fees::Error::TotalFeeOverflow || operatorOverflow ||
+        operatorOverflow.error() != fees::Error::TotalFeeOverflow || sumOverflow ||
+        sumOverflow.error() != fees::Error::TotalFeeOverflow) {
         return 5;
     }
-    const auto wide = fees::compose({
-        quantity("0xffffffffffffffffffffffffffffffff"),
+    const auto wide = fees::compose({quantity("0xffffffffffffffffffffffffffffffff"),
         quantity("0xffffffffffffffffffffffffffffffff"), {}, {}});
-    if (!wide || wide->totalFee != quantity(
-            "0xfffffffffffffffffffffffffffffffe00000000000000000000000000000001")) {
+    if (!wide ||
+        wide->totalFee != quantity("0xfffffffffffffffffffffffffffffffe00000000000000000000000000000001")) {
         return 6;
     }
     return 0;
 }
 
-auto operatorFormulas() -> int
+int operatorFormulas()
 {
     using fees::OperatorFormula;
     const fees::OperatorInputs sample{21001, 1234567, 99};
@@ -93,9 +92,8 @@ auto operatorFormulas() -> int
     if (below != UInt256{} || exact != quantity("0x1") || above != quantity("0x1")) {
         return 9;
     }
-    const fees::OperatorInputs max{
-        std::numeric_limits<std::uint64_t>::max(), std::numeric_limits<std::uint32_t>::max(),
-        std::numeric_limits<std::uint64_t>::max()};
+    const fees::OperatorInputs max{std::numeric_limits<std::uint64_t>::max(),
+        std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint64_t>::max()};
     if (fees::operatorFee(OperatorFormula::Isthmus, max) != quantity("0x10c7f7a0a5269595ee12") ||
         fees::operatorFee(OperatorFormula::Jovian, max) != quantity("0x63ffffff9cffffff9c00000063")) {
         return 10;

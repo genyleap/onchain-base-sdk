@@ -362,8 +362,7 @@ bool validWhole(std::span<const Point> input)
     for (auto cp : input) {
         const auto* entry = findPoint(std::span<const Whole>{wholeMasks}, cp);
         if (entry) {
-            candidates =
-                candidates ? intersect(*candidates, entry->alternatives) : entry->alternatives;
+            candidates = candidates ? intersect(*candidates, entry->alternatives) : entry->alternatives;
             if (emptyMask(*candidates)) {
                 return true;
             }
@@ -472,8 +471,7 @@ auto normalizeLabel(std::span<const Point> input) -> std::expected<Points, Error
 
 class RawNormalizer final : public NameNormalizer {
 public:
-    [[nodiscard]] auto normalize(std::string_view name) const
-        -> std::expected<std::string, Error> override
+    [[nodiscard]] auto normalize(std::string_view name) const -> std::expected<std::string, Error> override
     {
         return normalizeRawEns(name);
     }
@@ -517,8 +515,7 @@ auto normalizeRawEns(std::string_view name) -> std::expected<std::string, Error>
     }
 }
 
-auto NativeEnsNormalizer::normalize(std::string_view name) const
-    -> std::expected<std::string, crypto::Error>
+auto NativeEnsNormalizer::normalize(std::string_view name) const -> std::expected<std::string, crypto::Error>
 {
     const RawNormalizer raw;
     return normalizeUtf8Name(name, raw);

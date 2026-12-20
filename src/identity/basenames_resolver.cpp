@@ -35,8 +35,7 @@ constexpr Selector nameSelector{0x69, 0x1f, 0x34, 0x31};
 
 constexpr Selector registrarNameSelector{0x4e, 0xc3, 0xbd, 0x23};
 
-auto prepare(contract::Target target, const Selector& selector, const core::Hash256& node)
-    -> PreparedCall
+auto prepare(contract::Target target, const Selector& selector, const core::Hash256& node) -> PreparedCall
 {
     const auto coin = basenames::coinType(target.chainId);
     if (!coin) {
@@ -46,8 +45,7 @@ auto prepare(contract::Target target, const Selector& selector, const core::Hash
         return std::unexpected{Failure{Error::ZeroDestination}};
     }
     const std::array<abi::Value, 2> values{node.bytes(), *coin};
-    const auto parameters =
-        abi::encode(std::span{values}.first(selector == addressSelector ? 2 : 1));
+    const auto parameters = abi::encode(std::span{values}.first(selector == addressSelector ? 2 : 1));
     if (!parameters) {
         return std::unexpected{Failure{parameters.error()}};
     }
@@ -98,8 +96,8 @@ auto getRegistrarName(contract::Target registrar, const core::Address& account) 
     return std::move(*call);
 }
 
-auto decodeResolver(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::optional<core::Address>, Failure>
+auto decodeResolver(
+    std::span<const std::uint8_t> bytes) -> std::expected<std::optional<core::Address>, Failure>
 {
     const std::array schema{abi::Type::Address};
     const auto result = abi::decode(schema, bytes);
@@ -113,8 +111,7 @@ auto decodeResolver(std::span<const std::uint8_t> bytes)
     return std::optional{address};
 }
 
-auto decodeAddress(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::optional<core::Address>, Failure>
+auto decodeAddress(std::span<const std::uint8_t> bytes) -> std::expected<std::optional<core::Address>, Failure>
 {
     if (bytes.size() > 96) {
         return std::unexpected{Failure{Error::SizeLimit}};
@@ -139,8 +136,7 @@ auto decodeAddress(std::span<const std::uint8_t> bytes)
     return std::optional{core::Address{address}};
 }
 
-auto decodeName(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::optional<std::string>, Failure>
+auto decodeName(std::span<const std::uint8_t> bytes) -> std::expected<std::optional<std::string>, Failure>
 {
     constexpr auto maximumEncodedSize = 64 + ((maximumNameRecordSize + 31) / 32) * 32;
     if (bytes.size() > maximumEncodedSize) {

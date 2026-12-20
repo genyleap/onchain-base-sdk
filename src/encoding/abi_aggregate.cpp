@@ -29,8 +29,8 @@ struct Decoded final {
     std::size_t consumed{};
 };
 
-[[nodiscard]] auto checkedSize(std::size_t first, std::size_t second) noexcept
-    -> std::expected<std::size_t, Error>
+[[nodiscard]] auto checkedSize(
+    std::size_t first, std::size_t second) noexcept -> std::expected<std::size_t, Error>
 {
     if (first > maximumEncodedSize || second > maximumEncodedSize - first) {
         return std::unexpected{Error::SizeLimit};
@@ -52,23 +52,21 @@ struct Decoded final {
     return layout.dynamic ? wordSize : layout.staticSize;
 }
 
-[[nodiscard]] auto makeLayout(const Schema& schema, std::size_t depth, std::size_t& count)
-    -> std::expected<Layout, Error>
+[[nodiscard]] auto makeLayout(
+    const Schema& schema, std::size_t depth, std::size_t& count) -> std::expected<Layout, Error>
 {
-    if (depth >= maximumDepth || !takeNode(count) ||
-        schema.children.size() > maximumNodes - count) {
+    if (depth >= maximumDepth || !takeNode(count) || schema.children.size() > maximumNodes - count) {
         return std::unexpected{Error::SizeLimit};
     }
 
     Layout layout{.schema = &schema};
     switch (schema.kind) {
     case Kind::Scalar:
-        if (schema.count != 0 || !schema.children.empty() ||
-            !abi::isValidScalarType(schema.scalar)) {
+        if (schema.count != 0 || !schema.children.empty() || !abi::isValidScalarType(schema.scalar)) {
             return std::unexpected{Error::InvalidType};
         }
-        layout.dynamic = schema.scalar.kind == ScalarKind::DynamicBytes ||
-                         schema.scalar.kind == ScalarKind::String;
+        layout.dynamic =
+            schema.scalar.kind == ScalarKind::DynamicBytes || schema.scalar.kind == ScalarKind::String;
         layout.staticSize = layout.dynamic ? 0 : wordSize;
         return layout;
     case Kind::Tuple:
@@ -130,8 +128,8 @@ struct Decoded final {
     return layout.schema->kind == Kind::Tuple ? layout.children[index] : layout.children.front();
 }
 
-[[nodiscard]] auto sequenceHeadSize(const Layout& layout, std::size_t count)
-    -> std::expected<std::size_t, Error>
+[[nodiscard]] auto sequenceHeadSize(
+    const Layout& layout, std::size_t count) -> std::expected<std::size_t, Error>
 {
     std::size_t size{};
     for (std::size_t index{}; index < count; ++index) {
@@ -154,8 +152,7 @@ void appendSize(Bytes& output, std::size_t size)
     output.insert(output.end(), word.begin(), word.end());
 }
 
-[[nodiscard]] auto readSize(std::span<const std::uint8_t> encoded)
-    -> std::expected<std::size_t, Error>
+[[nodiscard]] auto readSize(std::span<const std::uint8_t> encoded) -> std::expected<std::size_t, Error>
 {
     if (encoded.size() < wordSize) {
         return std::unexpected{Error::Truncated};
@@ -170,18 +167,14 @@ void appendSize(Bytes& output, std::size_t size)
     return size;
 }
 
-[[nodiscard]] auto encodeNode(const Layout& layout, const Node& value, std::size_t& used)
-    -> std::expected<Bytes, Error>;
+[[nodiscard]] auto encodeNode(
+    const Layout& layout, const Node& value, std::size_t& used) -> std::expected<Bytes, Error>;
 
-[[nodiscard]] auto decodeNode(
-    const Layout& layout,
-    std::span<const std::uint8_t> encoded,
+[[nodiscard]] auto decodeNode(const Layout& layout, std::span<const std::uint8_t> encoded,
     std::size_t& used) -> std::expected<Decoded, Error>;
 
 [[nodiscard]] auto encodeSequence(
-    const Layout& layout,
-    const Node::Children& children,
-    std::size_t& used) -> std::expected<Bytes, Error>
+    const Layout& layout, const Node::Children& children, std::size_t& used) -> std::expected<Bytes, Error>
 {
     const auto count = children.size();
     if (count > maximumNodes - used) {
@@ -219,8 +212,8 @@ void appendSize(Bytes& output, std::size_t size)
     return head;
 }
 
-[[nodiscard]] auto encodeNode(const Layout& layout, const Node& value, std::size_t& used)
-    -> std::expected<Bytes, Error>
+[[nodiscard]] auto encodeNode(
+    const Layout& layout, const Node& value, std::size_t& used) -> std::expected<Bytes, Error>
 {
     if (!takeNode(used)) {
         return std::unexpected{Error::SizeLimit};
@@ -237,8 +230,7 @@ void appendSize(Bytes& output, std::size_t size)
         }
         if (layout.dynamic) {
             // Single dynamic scalar tuple has exactly one 32-byte offset head.
-            return Bytes(
-                wire->begin() + static_cast<Bytes::difference_type>(wordSize), wire->end());
+            return Bytes(wire->begin() + static_cast<Bytes::difference_type>(wordSize), wire->end());
         }
         return wire;
     }
@@ -268,11 +260,8 @@ void appendSize(Bytes& output, std::size_t size)
     return wire;
 }
 
-[[nodiscard]] auto decodeSequence(
-    const Layout& layout,
-    std::size_t count,
-    std::span<const std::uint8_t> encoded,
-    std::size_t& used) -> std::expected<Decoded, Error>
+[[nodiscard]] auto decodeSequence(const Layout& layout, std::size_t count,
+    std::span<const std::uint8_t> encoded, std::size_t& used) -> std::expected<Decoded, Error>
 {
     if (count > maximumNodes - used) {
         return std::unexpected{Error::SizeLimit};
@@ -324,9 +313,7 @@ void appendSize(Bytes& output, std::size_t size)
     return Decoded{.value = Node{std::move(children)}, .consumed = tailCursor};
 }
 
-[[nodiscard]] auto decodeNode(
-    const Layout& layout,
-    std::span<const std::uint8_t> encoded,
+[[nodiscard]] auto decodeNode(const Layout& layout, std::span<const std::uint8_t> encoded,
     std::size_t& used) -> std::expected<Decoded, Error>
 {
     if (!takeNode(used)) {
@@ -381,8 +368,7 @@ void appendSize(Bytes& output, std::size_t size)
         decoded->consumed += wordSize;
         return decoded;
     }
-    const auto count =
-        layout.schema->kind == Kind::Tuple ? layout.children.size() : layout.schema->count;
+    const auto count = layout.schema->kind == Kind::Tuple ? layout.children.size() : layout.schema->count;
     return decodeSequence(layout, count, encoded, used);
 }
 
@@ -402,8 +388,7 @@ auto encode(const Schema& schema, const Node& value) -> std::expected<Bytes, Err
     return encodeNode(*layout, value, used);
 }
 
-auto decode(const Schema& schema, std::span<const std::uint8_t> encoded)
-    -> std::expected<Node, Error>
+auto decode(const Schema& schema, std::span<const std::uint8_t> encoded) -> std::expected<Node, Error>
 {
     if (encoded.size() > maximumEncodedSize) {
         return std::unexpected{Error::SizeLimit};

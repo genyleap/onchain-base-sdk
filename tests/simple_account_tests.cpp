@@ -27,7 +27,7 @@ auto quantity(std::string_view text) -> core::UInt256
     return core::UInt256::fromQuantity(text).value();
 }
 
-auto vectors() -> int
+int vectors()
 {
     const Target target{quantity("0x2105"), address(1)};
     constexpr std::array<std::uint8_t, 3> data{0x12, 0x34, 0x00};
@@ -44,8 +44,8 @@ auto vectors() -> int
     expected[131] = 3;
     expected[132] = 0x12;
     expected[133] = 0x34;
-    if (!call || call->target.address != target.address ||
-        call->target.chainId != target.chainId || call->calldata != expected) {
+    if (!call || call->target.address != target.address || call->target.chainId != target.chainId ||
+        call->calldata != expected) {
         return 1;
     }
     const auto create = account::createAccount(target, address(2), quantity("0x1234"));
@@ -72,22 +72,20 @@ auto vectors() -> int
         return 4;
     }
     result.front() = 1;
-    if (account::decodeAddress(result) ||
-        account::decodeAddress(std::array<std::uint8_t, 32>{}) ||
+    if (account::decodeAddress(result) || account::decodeAddress(std::array<std::uint8_t, 32>{}) ||
         account::decodeAddress(data)) {
         return 5;
     }
     return 0;
 }
 
-auto limits() -> int
+int limits()
 {
     const Target target{quantity("0x2105"), address(1)};
     const std::vector<std::uint8_t> bound(130912);
     const auto valid = account::execute(target, address(2), {}, bound);
     const std::vector<std::uint8_t> above(bound.size() + 1);
-    if (!valid || valid->calldata.size() != 131044 ||
-        account::execute(target, address(2), {}, above) ||
+    if (!valid || valid->calldata.size() != 131044 || account::execute(target, address(2), {}, above) ||
         account::execute(target, address(0), {}, {}) ||
         account::execute({{}, address(1)}, address(2), {}, {}) ||
         account::createAccount({target.chainId, address(0)}, address(2), {}) ||
@@ -99,7 +97,7 @@ auto limits() -> int
 
 }
 
-auto main(int argc, char** argv) -> int
+int main(int argc, char** argv)
 {
     if (argc != 2) {
         return 7;

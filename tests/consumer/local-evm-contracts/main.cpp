@@ -24,7 +24,7 @@ namespace contract = onchain::evm::contract;
 namespace erc721 = onchain::evm::contract::erc721;
 namespace erc1155 = onchain::evm::contract::erc1155;
 
-auto exchange(std::string_view request) -> std::optional<std::string>
+std::optional<std::string> exchange(std::string_view request)
 {
     std::println("{}", request);
     if (std::fflush(stdout) != 0) {
@@ -46,7 +46,7 @@ auto exchange(std::string_view request) -> std::optional<std::string>
 }
 
 template <typename Bytes>
-auto toHex(const Bytes& bytes) -> std::string
+std::string toHex(const Bytes& bytes)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     std::string result{"0x"};
@@ -88,10 +88,8 @@ auto fromHex(std::string_view text) -> std::optional<std::vector<std::uint8_t>>
     return bytes;
 }
 
-auto install(
-    std::array<std::uint8_t, 4> selector,
-    std::size_t calldataSize,
-    const std::vector<std::uint8_t>& response) -> bool
+bool install(
+    std::array<std::uint8_t, 4> selector, std::size_t calldataSize, const std::vector<std::uint8_t>& response)
 {
     const auto request =
         "SET " + toHex(selector) + " " + std::to_string(calldataSize) + " " + toHex(response);
@@ -138,8 +136,7 @@ auto textResult(std::string_view text) -> std::vector<std::uint8_t>
     return result;
 }
 
-auto amountsResult(const core::UInt256& first, const core::UInt256& second)
-    -> std::vector<std::uint8_t>
+auto amountsResult(const core::UInt256& first, const core::UInt256& second) -> std::vector<std::uint8_t>
 {
     std::vector<std::uint8_t> result(128, 0);
     result[31] = 32;
@@ -151,11 +148,10 @@ auto amountsResult(const core::UInt256& first, const core::UInt256& second)
     return result;
 }
 
-auto runErc721(const contract::Target& token) -> int
+int runErc721(const contract::Target& token)
 {
     const auto owner = core::Address::fromHex("0x0000000000000000000000000000000000000002");
-    const auto operatorAddress =
-        core::Address::fromHex("0x0000000000000000000000000000000000000003");
+    const auto operatorAddress = core::Address::fromHex("0x0000000000000000000000000000000000000003");
     const auto tokenId = core::UInt256::fromQuantity("0x1234");
     const auto balance = core::UInt256::fromQuantity("0x2a");
     const auto approved = core::UInt256::fromQuantity("0x1");
@@ -172,9 +168,8 @@ auto runErc721(const contract::Target& token) -> int
     }
     const auto balanceBytes = execute(balanceCall);
     const auto decodedBalance =
-        balanceBytes
-            ? erc721::decodeAmount(*balanceBytes)
-            : std::expected<core::UInt256, abi::Error>{std::unexpected{abi::Error::Truncated}};
+        balanceBytes ? erc721::decodeAmount(*balanceBytes)
+                     : std::expected<core::UInt256, abi::Error>{std::unexpected{abi::Error::Truncated}};
     if (!decodedBalance || *decodedBalance != *balance) {
         return 12;
     }
@@ -188,9 +183,8 @@ auto runErc721(const contract::Target& token) -> int
     }
     const auto ownerBytes = execute(ownerCall);
     const auto decodedOwner =
-        ownerBytes
-            ? erc721::decodeAddress(*ownerBytes)
-            : std::expected<core::Address, abi::Error>{std::unexpected{abi::Error::Truncated}};
+        ownerBytes ? erc721::decodeAddress(*ownerBytes)
+                   : std::expected<core::Address, abi::Error>{std::unexpected{abi::Error::Truncated}};
     if (!decodedOwner || *decodedOwner != *owner) {
         return 14;
     }
@@ -199,8 +193,7 @@ auto runErc721(const contract::Target& token) -> int
         std::uint8_t{0xe9}, std::uint8_t{0x85}, std::uint8_t{0xe9}, std::uint8_t{0xc5}};
     const auto approvalCall = erc721::isApprovedForAll(token, *owner, *operatorAddress);
     const auto trueWord = amountWord(*approved);
-    if (!approvalCall ||
-        !install(approvalSelector, approvalCall->calldata.size(), bytesOf(trueWord))) {
+    if (!approvalCall || !install(approvalSelector, approvalCall->calldata.size(), bytesOf(trueWord))) {
         return 15;
     }
     const auto approvalBytes = execute(approvalCall);
@@ -241,8 +234,7 @@ auto runErc721(const contract::Target& token) -> int
     const std::array interfaceSelector{
         std::uint8_t{0x01}, std::uint8_t{0xff}, std::uint8_t{0xc9}, std::uint8_t{0xa7}};
     const auto interfaceCall = erc721::supportsInterface(token, interfaceId);
-    if (!interfaceCall ||
-        !install(interfaceSelector, interfaceCall->calldata.size(), bytesOf(trueWord))) {
+    if (!interfaceCall || !install(interfaceSelector, interfaceCall->calldata.size(), bytesOf(trueWord))) {
         return 21;
     }
     const auto interfaceBytes = execute(interfaceCall);
@@ -252,7 +244,7 @@ auto runErc721(const contract::Target& token) -> int
     return decodedInterface && *decodedInterface ? 0 : 22;
 }
 
-auto runErc1155(const contract::Target& token) -> int
+int runErc1155(const contract::Target& token)
 {
     const auto owner = core::Address::fromHex("0x0000000000000000000000000000000000000002");
     const auto recipient = core::Address::fromHex("0x0000000000000000000000000000000000000003");
@@ -268,15 +260,13 @@ auto runErc1155(const contract::Target& token) -> int
         std::uint8_t{0x00}, std::uint8_t{0xfd}, std::uint8_t{0xd5}, std::uint8_t{0x8e}};
     const auto balanceCall = erc1155::balanceOf(token, *owner, *id);
     const auto firstWord = amountWord(*first);
-    if (!balanceCall ||
-        !install(balanceSelector, balanceCall->calldata.size(), bytesOf(firstWord))) {
+    if (!balanceCall || !install(balanceSelector, balanceCall->calldata.size(), bytesOf(firstWord))) {
         return 31;
     }
     const auto balanceBytes = execute(balanceCall);
     const auto decodedBalance =
-        balanceBytes
-            ? erc1155::decodeAmount(*balanceBytes)
-            : std::expected<core::UInt256, abi::Error>{std::unexpected{abi::Error::Truncated}};
+        balanceBytes ? erc1155::decodeAmount(*balanceBytes)
+                     : std::expected<core::UInt256, abi::Error>{std::unexpected{abi::Error::Truncated}};
     if (!decodedBalance || *decodedBalance != *first) {
         return 32;
     }
@@ -286,8 +276,7 @@ auto runErc1155(const contract::Target& token) -> int
     const std::array owners{*owner, *recipient};
     const std::array ids{*id, *id};
     const auto batchCall = erc1155::balanceOfBatch(token, owners, ids);
-    if (!batchCall ||
-        !install(batchSelector, batchCall->calldata.size(), amountsResult(*first, *second))) {
+    if (!batchCall || !install(batchSelector, batchCall->calldata.size(), amountsResult(*first, *second))) {
         return 33;
     }
     const auto batchBytes = execute(batchCall);

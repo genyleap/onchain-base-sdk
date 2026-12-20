@@ -46,9 +46,8 @@ auto hash(std::uint8_t last) -> core::Hash256
 
 auto policy() -> stocks::SupplyReadPolicy
 {
-    return {
-        {core::UInt256::fromQuantity("0x2105").value(),
-         core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()},
+    return {{core::UInt256::fromQuantity("0x2105").value(),
+                core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()},
         6};
 }
 
@@ -64,8 +63,8 @@ auto options(std::stop_token stop = {}) -> transport::Options
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (m_pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -95,19 +94,18 @@ private:
     std::optional<transport::Completion> m_pending;
 };
 
-auto response(std::size_t id, std::string_view value) -> std::string
+std::string response(std::size_t id, std::string_view value)
 {
-    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
-           std::string{value} + "}";
+    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-auto header(std::uint8_t parent = 41) -> std::string
+std::string header(std::uint8_t parent = 41)
 {
-    return R"({"number":"0x2a","hash":")" + hash(42).toHex() + R"(","parentHash":")" +
-           hash(parent).toHex() + R"(","timestamp":"0x65dfc000"})";
+    return R"({"number":"0x2a","hash":")" + hash(42).toHex() + R"(","parentHash":")" + hash(parent).toHex() +
+           R"(","timestamp":"0x65dfc000"})";
 }
 
-auto word(std::string_view amount) -> std::string
+std::string word(std::string_view amount)
 {
     return "\"" + core::Hash256{core::UInt256::fromDecimal(amount).value().bytes()}.toHex() + "\"";
 }
@@ -117,11 +115,11 @@ auto replies() -> std::array<std::string, 5>
     return {R"("0x2105")", header(), word("6"), word("9007199254740993123456"), header()};
 }
 
-auto callParams(std::size_t index) -> std::string
+std::string callParams(std::size_t index)
 {
     return R"([{"to":"0x00000000000000000000000000000000000000ab","data":"0x)" +
-           std::string{index == 0 ? "313ce567" : "18160ddd"} + R"("},{"blockHash":")" +
-           hash(42).toHex() + R"(","requireCanonical":true}])";
+           std::string{index == 0 ? "313ce567" : "18160ddd"} + R"("},{"blockHash":")" + hash(42).toHex() +
+           R"(","requireCanonical":true}])";
 }
 
 bool pending(const Result& value)
@@ -131,8 +129,7 @@ bool pending(const Result& value)
 
 bool failed(const Result& value, rpc::Error error)
 {
-    return !value && std::get_if<rpc::Error>(&value.error()) &&
-           std::get<rpc::Error>(value.error()) == error;
+    return !value && std::get_if<rpc::Error>(&value.error()) && std::get<rpc::Error>(value.error()) == error;
 }
 
 int reads(bool comparison, bool equal = true)
@@ -141,10 +138,9 @@ int reads(bool comparison, bool equal = true)
     client::Client endpoint{io};
     std::string body{equal ? "9007199254740993.123456" : "9007199254740993.123455"};
     auto selected = policy();
-    auto session = comparison
-                       ? rpc::SupplyReadSession::createComparison(
-                             endpoint, 200, body, selected, block(), options())
-                       : rpc::SupplyReadSession::create(endpoint, selected, block(), options());
+    auto session = comparison ? rpc::SupplyReadSession::createComparison(
+                                    endpoint, 200, body, selected, block(), options())
+                              : rpc::SupplyReadSession::create(endpoint, selected, block(), options());
     if (!session || !io.requests.empty()) {
         return 1;
     }
@@ -154,16 +150,13 @@ int reads(bool comparison, bool equal = true)
     auto result = read.advance();
     const auto values = replies();
     for (std::size_t i{}; i < values.size(); ++i) {
-        const auto method = i == 0               ? "eth_chainId"
-                            : (i == 1 || i == 4) ? "eth_getBlockByNumber"
-                                                 : "eth_call";
+        const auto method = i == 0 ? "eth_chainId" : (i == 1 || i == 4) ? "eth_getBlockByNumber" : "eth_call";
         const auto params = i == 0               ? std::string{"[]"}
                             : (i == 1 || i == 4) ? std::string{R"(["0x2a",false])"}
                                                  : callParams(i - 2);
         const auto expected = codec::encodeRequest({i + 1}, method, params);
-        if (!expected || !pending(result) || !pending(read.advance()) ||
-            io.requests.size() != i + 1 || io.requests.back() != *expected ||
-            !io.finish(response(i + 1, values[i]))) {
+        if (!expected || !pending(result) || !pending(read.advance()) || io.requests.size() != i + 1 ||
+            io.requests.back() != *expected || !io.finish(response(i + 1, values[i]))) {
             return 2;
         }
         result = read.advance();
@@ -242,8 +235,7 @@ int failures()
         }
         if (mode == 4) {
             const auto* error = std::get_if<stocks::SupplyReadFailure>(&result.error());
-            if (!error ||
-                *error != stocks::SupplyReadFailure{stocks::SupplyReadError::DecimalsMismatch}) {
+            if (!error || *error != stocks::SupplyReadFailure{stocks::SupplyReadError::DecimalsMismatch}) {
                 return 13;
             }
         } else if (mode == 5) {
@@ -256,12 +248,11 @@ int failures()
     }
     ScriptedTransport io;
     client::Client endpoint{io};
-    const auto invalid = rpc::SupplyReadSession::createComparison(
-        endpoint, 200, "0.0000001", policy(), block(), options());
+    const auto invalid =
+        rpc::SupplyReadSession::createComparison(endpoint, 200, "0.0000001", policy(), block(), options());
     return !invalid &&
                    invalid.error() ==
-                       stocks::SupplyReadFailure{
-                           stocks::SupplyConversionError::FractionalAtomicUnit} &&
+                       stocks::SupplyReadFailure{stocks::SupplyConversionError::FractionalAtomicUnit} &&
                    io.requests.empty()
                ? 0
                : 16;
@@ -272,8 +263,8 @@ int lifecycle()
     ScriptedTransport io;
     client::Client endpoint{io};
     std::stop_source cancellation;
-    auto session = rpc::SupplyReadSession::create(
-        endpoint, policy(), block(), options(cancellation.get_token()));
+    auto session =
+        rpc::SupplyReadSession::create(endpoint, policy(), block(), options(cancellation.get_token()));
     if (!session || !pending((*session)->advance())) {
         return 20;
     }

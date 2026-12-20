@@ -50,8 +50,7 @@ constexpr std::string_view resources{"\nResources:\n- urn:verify:provider:x"
                                      "\n- urn:verify:provider:x:followers:gte:100"
                                      "\n- urn:verify:action:fixture_action"};
 
-constexpr std::array traits{
-    verify::Trait{"verified", verify::Operation::Equal, "true"},
+constexpr std::array traits{verify::Trait{"verified", verify::Operation::Equal, "true"},
     verify::Trait{"followers", verify::Operation::GreaterEqual, "100"}};
 
 int run(const char* path, std::string_view mode)
@@ -63,8 +62,7 @@ int run(const char* path, std::string_view mode)
     if (mode == "race" && std::getchar() != 'g') {
         return 90;
     }
-    const auto signature =
-        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature = crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 91;
     }
@@ -72,8 +70,7 @@ int run(const char* path, std::string_view mode)
     const Recovery recovery{};
     const verify::RequestPolicy current{policy(), verify::Provider::X, "fixture_action", traits};
     const auto message = std::string{fixture} + std::string{resources};
-    const auto verified =
-        verify::VerifiedRequest::verify(message, current, *signature, keccak, recovery);
+    const auto verified = verify::VerifiedRequest::verify(message, current, *signature, keccak, recovery);
     if (!verified) {
         return 92;
     }
@@ -109,10 +106,8 @@ int run(const char* path, std::string_view mode)
         const auto result = verify::PreparedRequest::prepare(*verified, current, scope, store);
         return result ? (result->body().empty() ? 97 : 0) : exitFailure(result.error());
     }
-    const finality::Heads heads{
-        {current.identity.chainId, 42, hash(1)},
-        {current.identity.chainId, 40, hash(2)},
-        {current.identity.chainId, 38, hash(3)}};
+    const finality::Heads heads{{current.identity.chainId, 42, hash(1)},
+        {current.identity.chainId, 40, hash(2)}, {current.identity.chainId, 38, hash(3)}};
     account::Observation observation{
         current.identity.account, heads.unsafe, current.identity.now - time::seconds{10}, "0x"};
     if (mode == "nonempty-code") {
@@ -125,8 +120,7 @@ int run(const char* path, std::string_view mode)
     const auto prepared = verify::prepareCheckedRequest(
         *verified, current, observation, heads, time::seconds{10}, scope, store);
     if (prepared) {
-        return !prepared->request.body().empty() &&
-                       prepared->account.account == current.identity.account &&
+        return !prepared->request.body().empty() && prepared->account.account == current.identity.account &&
                        prepared->account.block == heads.unsafe &&
                        prepared->account.blockTime == observation.blockTime &&
                        prepared->account.checkedAt == current.identity.now &&
@@ -140,8 +134,8 @@ int run(const char* path, std::string_view mode)
     const auto& failure = std::get<account::Failure>(prepared.error());
     const auto* error = std::get_if<account::Error>(&failure);
     return error && ((mode == "nonempty-code" && *error == account::Error::NonemptyOrInvalidCode) ||
-                     (mode == "stale-account" && *error == account::Error::StaleObservation) ||
-                     (mode == "wrong-head" && *error == account::Error::NotCurrentHead))
+                        (mode == "stale-account" && *error == account::Error::StaleObservation) ||
+                        (mode == "wrong-head" && *error == account::Error::NotCurrentHead))
                ? 15
                : 97;
 }

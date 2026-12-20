@@ -29,8 +29,8 @@ enum class Error {
     ChangedCandidate
 };
 
-using Failure = std::variant<Error, finality::Error, evm::events::rpc::Failure,
-    onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
+using Failure = std::variant<Error, finality::Error, evm::events::rpc::Failure, onchain::rpc::client::Failure,
+    onchain::rpc::codec::RemoteError>;
 
 struct Observation final {
     Heads heads;
@@ -62,8 +62,8 @@ enum class Phase {
  */
 class ReadSession final {
 public:
-    ReadSession(onchain::rpc::client::Client& client, BlockPosition candidate,
-                transport::Options options) noexcept;
+    ReadSession(
+        onchain::rpc::client::Client& client, BlockPosition candidate, transport::Options options) noexcept;
 
     ReadSession(const ReadSession&) = delete;
     auto operator=(const ReadSession&) -> ReadSession& = delete;
@@ -77,8 +77,7 @@ private:
     };
 
     using Result = std::expected<std::optional<Observation>, Failure>;
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
-        -> Result;
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
     [[nodiscard]] auto recheck() -> Result;
     [[nodiscard]] auto finish() -> Result;
 

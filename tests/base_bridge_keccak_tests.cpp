@@ -26,12 +26,11 @@ auto address(std::uint8_t value) -> core::Address
     return core::Address{bytes};
 }
 
-
 // Captured, read-only EIP-1186 witness at Base block 70635884.
 // State root and block hash matched between two public providers.
 // The code digest and output tuple digest were checked with Foundry.
 // The portal identity below is a fixture: this is not L1 game qualification.
-auto observedProof(const onchain::crypto::EthashKeccak& provider) -> int
+int observedProof(const onchain::crypto::EthashKeccak& provider)
 {
     constexpr std::array<std::string_view, 9> accountHex{
         "f90211a002cc1a6d8c1e3c257bdc0e45a60e7c4f316ac438e43184a2fdc09af77f39047aa00f60fc07a2bd45d562d62d"
@@ -191,9 +190,12 @@ auto observedProof(const onchain::crypto::EthashKeccak& provider) -> int
     };
     const auto accountProof = decode(accountHex);
     auto storageProof = decode(storageHex);
-    const auto hash = [](std::string_view text) { return core::Hash256::fromHex(text).value(); };
+    const auto hash = [](std::string_view text) {
+        return core::Hash256::fromHex(text).value();
+    };
     const bridge::PortalRoute route{
-        {core::UInt256::fromDecimal("8453").value(), core::Address::fromHex("0x4200000000000000000000000000000000000016").value()},
+        {core::UInt256::fromDecimal("8453").value(),
+            core::Address::fromHex("0x4200000000000000000000000000000000000016").value()},
         {core::UInt256::fromDecimal("1").value(), address(5)}};
     const bridge::OutputRootProof root{core::Hash256{core::Hash256::Bytes{}},
         hash("0x16a511f6c02433e74a0dd2e2f862e1000d939f7a6bcaa6d0d9ca2d72da7812c9"),
@@ -202,23 +204,22 @@ auto observedProof(const onchain::crypto::EthashKeccak& provider) -> int
     const auto commitment = hash("0x61a7edd14402257f45cfa743d4840946a33c62eb62056eaa22cfd87e7e88799a");
     const auto codeHash = hash("0x1f958654ab06a152993e7a0ae7b6dbb0d4b19265cc9337b8789fe1353bd9dc35");
     const auto withdrawal = hash("0x8de7d1d4f977cc6809f5eb134e1ad77f89dcf8361cad8cfbc803e60ffb6de3c1");
-    if (!bridge::verifySentMessageV0(route, withdrawal, root, commitment, codeHash,
-            accountProof, storageProof, provider)) {
+    if (!bridge::verifySentMessageV0(
+            route, withdrawal, root, commitment, codeHash, accountProof, storageProof, provider)) {
         return 14;
     }
     storageProof.back().back() ^= 1U;
-    if (bridge::verifySentMessageV0(route, withdrawal, root, commitment, codeHash,
-            accountProof, storageProof, provider)) {
+    if (bridge::verifySentMessageV0(
+            route, withdrawal, root, commitment, codeHash, accountProof, storageProof, provider)) {
         return 15;
     }
     // Reconcile the same historical source receipt with observed L2/L1 flags.
     // Read-only flag compatibility is not an assertion of Portal 6.0.1 ABI
     // equivalence to the pinned v1.8 proof/finalization profile.
-    const bridge::PortalRoute deployedRoute{route.passer,
-        {core::UInt256::fromDecimal("1").value(),
-            core::Address::fromHex("0x49048044D57e1C92A77f79988d21Fa8fAF74E97e").value()}};
-    const std::array eventTopics{
-        hash("0x02a52367d10742d8032712c1bb8e0144ff1ec5ffda1ed7d70bb05a2744955054"),
+    const bridge::PortalRoute deployedRoute{
+        route.passer, {core::UInt256::fromDecimal("1").value(),
+                          core::Address::fromHex("0x49048044D57e1C92A77f79988d21Fa8fAF74E97e").value()}};
+    const std::array eventTopics{hash("0x02a52367d10742d8032712c1bb8e0144ff1ec5ffda1ed7d70bb05a2744955054"),
         hash("0x0001000000000000000000000000000000000000000000000000000000020e7e"),
         hash("0x0000000000000000000000004200000000000000000000000000000000000007"),
         hash("0x000000000000000000000000866e82a600a1414e583f7f13623f1ac5d58b0afa")};
@@ -242,23 +243,26 @@ auto observedProof(const onchain::crypto::EthashKeccak& provider) -> int
         "0000000000000000000000000000000000000000000000000000000000000000"};
     const auto decodedWire = decode(wire);
     const onchain::evm::events::LogPosition eventPosition{
-        {deployedRoute.passer.chainId, 70205880, hash("0xcb946c567d65719002f0cdd3d65e4fb9c6dd497f72ea97e01fcd7a6ca71f1330")},
+        {deployedRoute.passer.chainId, 70205880,
+            hash("0xcb946c567d65719002f0cdd3d65e4fb9c6dd497f72ea97e01fcd7a6ca71f1330")},
         hash("0x51faad8271a96e9dbd4ae227fa580628dedce92fd12ed7d844784b393613ae8d"), 15};
-    const auto event = bridge::decodeMessagePassed(deployedRoute, eventPosition,
-        deployedRoute.passer.address, false, eventTopics, decodedWire[0], provider);
+    const auto event = bridge::decodeMessagePassed(deployedRoute, eventPosition, deployedRoute.passer.address,
+        false, eventTopics, decodedWire[0], provider);
     const auto sent = bridge::decodeFlag(decodedWire[1]);
     const auto finalized = bridge::decodeFlag(decodedWire[2]);
     if (!event || event->hash != withdrawal || !sent || !*sent || !finalized || *finalized) {
         return 16;
     }
     const bridge::FlagObservation source{deployedRoute.passer,
-        {deployedRoute.passer.chainId, 70635884, hash("0x57b48d62be8c23ad1b5859a52137cc1f19f6c55e9afd30b0c1703d0752cd2b47")},
+        {deployedRoute.passer.chainId, 70635884,
+            hash("0x57b48d62be8c23ad1b5859a52137cc1f19f6c55e9afd30b0c1703d0752cd2b47")},
         withdrawal, *sent};
     const bridge::FlagObservation destination{deployedRoute.portal,
-        {deployedRoute.portal.chainId, 26634063, hash("0xa9356d72a61f60275bee667ebb55c7e70e823494be49e303773b8eb0fb8d238c")},
+        {deployedRoute.portal.chainId, 26634063,
+            hash("0xa9356d72a61f60275bee667ebb55c7e70e823494be49e303773b8eb0fb8d238c")},
         withdrawal, *finalized};
-    if (bridge::reconcileWithdrawal(deployedRoute, *event, source, destination,
-            address(0), {}, provider) != bridge::WithdrawalStatus::Sent) {
+    if (bridge::reconcileWithdrawal(deployedRoute, *event, source, destination, address(0), {}, provider) !=
+        bridge::WithdrawalStatus::Sent) {
         return 17;
     }
     return 0;
@@ -266,16 +270,15 @@ auto observedProof(const onchain::crypto::EthashKeccak& provider) -> int
 
 }
 
-auto main() -> int
+int main()
 {
     constexpr std::array<std::uint8_t, 3> data{0x12, 0x00, 0xab};
-    const bridge::Withdrawal fields{core::UInt256::fromDecimal("7").value(),
-        address(2), address(3), core::UInt256::fromDecimal("9").value(),
-        core::UInt256::fromDecimal("100000").value(), data};
+    const bridge::Withdrawal fields{core::UInt256::fromDecimal("7").value(), address(2), address(3),
+        core::UInt256::fromDecimal("9").value(), core::UInt256::fromDecimal("100000").value(), data};
     const onchain::crypto::EthashKeccak provider;
     const auto actual = bridge::hashWithdrawal(fields, provider);
-    const auto expected = core::Hash256::fromHex(
-        "0x8a89ba2d43106a3597172270f4eb3f3b299ac97d33c73cfe50f753f4974f4332");
+    const auto expected =
+        core::Hash256::fromHex("0x8a89ba2d43106a3597172270f4eb3f3b299ac97d33c73cfe50f753f4974f4332");
     if (!actual || !expected || *actual != *expected) {
         return 1;
     }
@@ -292,8 +295,8 @@ auto main() -> int
     };
     const bridge::OutputRootProof root{marker(0), marker(1), marker(2), marker(3)};
     const auto output = bridge::hashOutputRootV0(root, provider);
-    const auto expectedRoot = core::Hash256::fromHex(
-        "0xfa846ba062c4f02c422636c114d4c22c219e0d7f9db2db9621eb6f655ac8a51f");
+    const auto expectedRoot =
+        core::Hash256::fromHex("0xfa846ba062c4f02c422636c114d4c22c219e0d7f9db2db9621eb6f655ac8a51f");
     if (!output || !expectedRoot || *output != *expectedRoot) {
         return 3;
     }
@@ -303,8 +306,7 @@ auto main() -> int
     const auto hash = [&provider](std::span<const std::uint8_t> bytes) {
         return provider.digest(std::as_bytes(bytes)).value();
     };
-    const bridge::PortalRoute route{
-        {core::UInt256::fromDecimal("8453").value(), address(4)},
+    const bridge::PortalRoute route{{core::UInt256::fromDecimal("8453").value(), address(4)},
         {core::UInt256::fromDecimal("1").value(), address(5)}};
     std::array<std::uint8_t, 64> mapping{};
     std::ranges::copy(actual->bytes(), mapping.begin());
@@ -333,36 +335,34 @@ auto main() -> int
     const auto commitment = bridge::hashOutputRootV0(proofRoot, provider).value();
     const std::array accountProof{accountLeaf};
     const std::array storageProof{storageLeaf};
-    if (!bridge::verifySentMessageV0(route, *actual, proofRoot, commitment, codeHash,
-            accountProof, storageProof, provider)) {
+    if (!bridge::verifySentMessageV0(
+            route, *actual, proofRoot, commitment, codeHash, accountProof, storageProof, provider)) {
         return 4;
     }
-    const auto verify = [&](const core::Hash256& withdrawal,
-        const core::Hash256& expectedCode, std::span<const std::vector<std::uint8_t>> storage) {
-        return bridge::verifySentMessageV0(route, withdrawal, proofRoot, commitment, expectedCode,
-            accountProof, storage, provider);
+    const auto verify = [&](const core::Hash256& withdrawal, const core::Hash256& expectedCode,
+                            std::span<const std::vector<std::uint8_t>> storage) {
+        return bridge::verifySentMessageV0(
+            route, withdrawal, proofRoot, commitment, expectedCode, accountProof, storage, provider);
     };
     auto corrupted = storageProof;
     corrupted.front().back() = 0x02;
     const std::array extra{storageLeaf, storageLeaf};
-    if (verify(*different, codeHash, storageProof) ||
-        verify(*actual, marker(8), storageProof) ||
-        verify(*actual, codeHash, corrupted) ||
-        verify(*actual, codeHash, extra) ||
+    if (verify(*different, codeHash, storageProof) || verify(*actual, marker(8), storageProof) ||
+        verify(*actual, codeHash, corrupted) || verify(*actual, codeHash, extra) ||
         verify(*actual, codeHash, {}) ||
-        bridge::verifySentMessageV0(route, *actual, proofRoot, marker(9), codeHash,
-            accountProof, storageProof, provider)) {
+        bridge::verifySentMessageV0(
+            route, *actual, proofRoot, marker(9), codeHash, accountProof, storageProof, provider)) {
         return 5;
     }
     // Even an internally consistent trie must not accept a non-true value.
     const auto changedStorageRoot = hash(corrupted.front());
     const auto changedAccountLeaf = accountLeafFor(changedStorageRoot);
-    const bridge::OutputRootProof changedRoot{marker(0), hash(changedAccountLeaf),
-        changedStorageRoot, marker(7)};
+    const bridge::OutputRootProof changedRoot{
+        marker(0), hash(changedAccountLeaf), changedStorageRoot, marker(7)};
     const auto changedCommitment = bridge::hashOutputRootV0(changedRoot, provider).value();
     const std::array changedAccountProof{changedAccountLeaf};
-    if (bridge::verifySentMessageV0(route, *actual, changedRoot, changedCommitment,
-            codeHash, changedAccountProof, corrupted, provider)) {
+    if (bridge::verifySentMessageV0(route, *actual, changedRoot, changedCommitment, codeHash,
+            changedAccountProof, corrupted, provider)) {
         return 6;
     }
     // A long extension with an embedded branch and two embedded leaves.
@@ -385,16 +385,16 @@ auto main() -> int
     extension.insert(extension.end(), branch.begin(), branch.end());
     const auto embeddedRoot = hash(extension);
     const auto embeddedAccountLeaf = accountLeafFor(embeddedRoot);
-    const bridge::OutputRootProof embeddedOutput{marker(0), hash(embeddedAccountLeaf),
-        embeddedRoot, marker(7)};
+    const bridge::OutputRootProof embeddedOutput{
+        marker(0), hash(embeddedAccountLeaf), embeddedRoot, marker(7)};
     const auto embeddedCommitment = bridge::hashOutputRootV0(embeddedOutput, provider).value();
     const std::array embeddedAccountProof{embeddedAccountLeaf};
     const std::array inlineProof{extension};
     const std::array expandedProof{extension, branch, inlineLeaf};
-    if (!bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment,
-            codeHash, embeddedAccountProof, inlineProof, provider) ||
-        !bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment,
-            codeHash, embeddedAccountProof, expandedProof, provider)) {
+    if (!bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment, codeHash,
+            embeddedAccountProof, inlineProof, provider) ||
+        !bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment, codeHash,
+            embeddedAccountProof, expandedProof, provider)) {
         return 7;
     }
 
@@ -418,29 +418,28 @@ auto main() -> int
     linkedBranch.push_back(0x80);
     const auto linkedRoot = hash(linkedBranch);
     const auto linkedAccountLeaf = accountLeafFor(linkedRoot);
-    const bridge::OutputRootProof linkedOutput{marker(0), hash(linkedAccountLeaf),
-        linkedRoot, marker(7)};
+    const bridge::OutputRootProof linkedOutput{marker(0), hash(linkedAccountLeaf), linkedRoot, marker(7)};
     const auto linkedCommitment = bridge::hashOutputRootV0(linkedOutput, provider).value();
     const std::array linkedAccountProof{linkedAccountLeaf};
     const std::array linkedProof{linkedBranch, linkedLeaf};
     const std::array incompleteProof{linkedBranch};
-    if (!bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment,
-            codeHash, linkedAccountProof, linkedProof, provider) ||
-        bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment,
-            codeHash, linkedAccountProof, incompleteProof, provider)) {
+    if (!bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment, codeHash,
+            linkedAccountProof, linkedProof, provider) ||
+        bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment, codeHash,
+            linkedAccountProof, incompleteProof, provider)) {
         return 8;
     }
 
     // Reference topic independently derived by Foundry cast keccak.
-    const auto topic = core::Hash256::fromHex(
-        "0x02a52367d10742d8032712c1bb8e0144ff1ec5ffda1ed7d70bb05a2744955054").value();
+    const auto topic =
+        core::Hash256::fromHex("0x02a52367d10742d8032712c1bb8e0144ff1ec5ffda1ed7d70bb05a2744955054").value();
     const auto addressWord = [](const core::Address& value) {
         core::Hash256::Bytes bytes{};
         std::ranges::copy(value.bytes(), bytes.begin() + 12);
         return core::Hash256{bytes};
     };
-    const std::array topics{topic, core::Hash256{fields.nonce.bytes()},
-        addressWord(fields.sender), addressWord(fields.target)};
+    const std::array topics{
+        topic, core::Hash256{fields.nonce.bytes()}, addressWord(fields.sender), addressWord(fields.target)};
     std::vector<std::uint8_t> eventData(192);
     eventData[31] = 9;
     eventData[61] = 1;
@@ -450,10 +449,9 @@ auto main() -> int
     std::ranges::copy(actual->bytes(), eventData.begin() + 96);
     eventData[159] = 3;
     std::ranges::copy(data, eventData.begin() + 160);
-    const onchain::evm::events::LogPosition position{
-        {route.passer.chainId, 10, marker(10)}, marker(11), 0};
-    const auto observed = bridge::decodeMessagePassed(route, position, route.passer.address,
-        false, topics, eventData, provider);
+    const onchain::evm::events::LogPosition position{{route.passer.chainId, 10, marker(10)}, marker(11), 0};
+    const auto observed = bridge::decodeMessagePassed(
+        route, position, route.passer.address, false, topics, eventData, provider);
     if (!observed || observed->hash != *actual || observed->position != position ||
         observed->nonce != fields.nonce || observed->sender != fields.sender ||
         observed->target != fields.target || observed->value != fields.value ||
@@ -464,30 +462,27 @@ auto main() -> int
     badTopics[2] = marker(2); // Nonzero high address padding.
     auto badData = eventData;
     badData[96] ^= 1U;
-    if (bridge::decodeMessagePassed(route, position, route.passer.address,
-            true, topics, eventData, provider) ||
-        bridge::decodeMessagePassed(route, position, address(9),
-            false, topics, eventData, provider) ||
-        bridge::decodeMessagePassed(route, position, route.passer.address,
-            false, badTopics, eventData, provider) ||
-        bridge::decodeMessagePassed(route, position, route.passer.address,
-            false, topics, badData, provider)) {
+    if (bridge::decodeMessagePassed(
+            route, position, route.passer.address, true, topics, eventData, provider) ||
+        bridge::decodeMessagePassed(route, position, address(9), false, topics, eventData, provider) ||
+        bridge::decodeMessagePassed(
+            route, position, route.passer.address, false, badTopics, eventData, provider) ||
+        bridge::decodeMessagePassed(route, position, route.passer.address, false, topics, badData, provider)) {
         return 10;
     }
     const bridge::FlagObservation sent{route.passer, position.block, *actual, true};
-    bridge::FlagObservation finalized{route.portal,
-        {route.portal.chainId, 12, marker(12)}, *actual, false};
+    bridge::FlagObservation finalized{route.portal, {route.portal.chainId, 12, marker(12)}, *actual, false};
     const auto submitter = address(8);
     const bridge::ReadinessObservation ready{route.portal, finalized.block, *actual, submitter};
-    if (bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, {}, provider)
-            != bridge::WithdrawalStatus::Sent ||
-        bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, ready, provider)
-            != bridge::WithdrawalStatus::ReadyAtObservation) {
+    if (bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, {}, provider) !=
+            bridge::WithdrawalStatus::Sent ||
+        bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, ready, provider) !=
+            bridge::WithdrawalStatus::ReadyAtObservation) {
         return 11;
     }
     finalized.value = true;
-    if (bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, {}, provider)
-            != bridge::WithdrawalStatus::FinalizedFlag ||
+    if (bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, {}, provider) !=
+            bridge::WithdrawalStatus::FinalizedFlag ||
         bridge::reconcileWithdrawal(route, *observed, sent, finalized, submitter, ready, provider)) {
         return 12;
     }

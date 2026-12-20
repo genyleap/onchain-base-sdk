@@ -34,12 +34,9 @@ using core::Hash256;
 using core::UInt256;
 
 constexpr std::array headerFields{
-    std::string_view{"number"},
-    std::string_view{"hash"},
-    std::string_view{"parentHash"}};
+    std::string_view{"number"}, std::string_view{"hash"}, std::string_view{"parentHash"}};
 
-constexpr std::array logFields{
-    codec::ProjectionField{"blockNumber", codec::ProjectionKind::String},
+constexpr std::array logFields{codec::ProjectionField{"blockNumber", codec::ProjectionKind::String},
     codec::ProjectionField{"blockHash", codec::ProjectionKind::String},
     codec::ProjectionField{"transactionHash", codec::ProjectionKind::String},
     codec::ProjectionField{"logIndex", codec::ProjectionKind::String},
@@ -65,8 +62,8 @@ constexpr std::array logFields{
 }
 
 // Only called with rows produced by the fixed, exact-type projection above.
-[[nodiscard]] auto parseLog(const UInt256& chain, const codec::ProjectedRow& row)
-    -> std::expected<LogObservation, Failure>
+[[nodiscard]] auto parseLog(
+    const UInt256& chain, const codec::ProjectedRow& row) -> std::expected<LogObservation, Failure>
 {
     const auto number = quantity64(std::get<std::string>(row[0]));
     const auto block = Hash256::fromHex(std::get<std::string>(row[1]));
@@ -75,15 +72,13 @@ constexpr std::array logFields{
     if (!number || !block || !transaction || !index) {
         return std::unexpected{Failure{Error::InvalidLog}};
     }
-    return LogObservation{
-        .position = LogPosition{BlockPosition{chain, *number, *block}, *transaction, *index},
+    return LogObservation{.position = LogPosition{BlockPosition{chain, *number, *block}, *transaction, *index},
         .removed = std::get<bool>(row[4])};
 }
 
 }
 
-auto decodeHeader(const UInt256& chain, const codec::Success& result)
-    -> std::expected<BlockHeader, Failure>
+auto decodeHeader(const UInt256& chain, const codec::Success& result) -> std::expected<BlockHeader, Failure>
 {
     if (chain == UInt256{}) {
         return std::unexpected{Failure{Error::InvalidChain}};
@@ -101,8 +96,7 @@ auto decodeHeader(const UInt256& chain, const codec::Success& result)
     return BlockHeader{BlockPosition{chain, *number, *hash}, *parent};
 }
 
-auto decodeLog(const UInt256& chain, const codec::Success& result)
-    -> std::expected<LogObservation, Failure>
+auto decodeLog(const UInt256& chain, const codec::Success& result) -> std::expected<LogObservation, Failure>
 {
     if (chain == UInt256{}) {
         return std::unexpected{Failure{Error::InvalidChain}};
@@ -114,8 +108,8 @@ auto decodeLog(const UInt256& chain, const codec::Success& result)
     return parseLog(chain, *row);
 }
 
-auto decodeBlockLogs(const BlockPosition& block, const codec::Success& result)
-    -> std::expected<std::vector<LogPosition>, Failure>
+auto decodeBlockLogs(const BlockPosition& block,
+    const codec::Success& result) -> std::expected<std::vector<LogPosition>, Failure>
 {
     if (block.chainId == UInt256{}) {
         return std::unexpected{Failure{Error::InvalidChain}};
@@ -148,17 +142,14 @@ auto decodeBlockLogs(const BlockPosition& block, const codec::Success& result)
     return logs;
 }
 
-BlockReadSession::BlockReadSession(
-    client::Client& client,
-    const core::UInt256& chain,
-    const core::Hash256& blockHash,
-    transport::Options options) noexcept
+BlockReadSession::BlockReadSession(client::Client& client, const core::UInt256& chain,
+    const core::Hash256& blockHash, transport::Options options) noexcept
     : m_client{client}, m_chain{chain}, m_blockHash{blockHash}, m_options{options}
 {
 }
 
-auto BlockReadSession::dispatch(std::string_view method, std::string_view params, ReadPhase next)
-    -> std::expected<void, ReadFailure>
+auto BlockReadSession::dispatch(
+    std::string_view method, std::string_view params, ReadPhase next) -> std::expected<void, ReadFailure>
 {
     m_phase = ReadPhase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -177,8 +168,8 @@ auto BlockReadSession::dispatch(std::string_view method, std::string_view params
 
 auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, ReadFailure>
 {
-    const auto send = [this](std::string_view method, std::string_view params, ReadPhase next)
-        -> std::expected<std::optional<BlockBatch>, ReadFailure> {
+    const auto send = [this](std::string_view method, std::string_view params,
+                          ReadPhase next) -> std::expected<std::optional<BlockBatch>, ReadFailure> {
         if (const auto accepted = dispatch(method, params, next); !accepted) {
             return std::unexpected{accepted.error()};
         }
@@ -212,8 +203,7 @@ auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, Rea
         if (!cause) {
             return std::nullopt;
         }
-        return ReadFailure{
-            client::Failure{.cause = *cause, .delivery = transport::Delivery::ReplyReceived}};
+        return ReadFailure{client::Failure{.cause = *cause, .delivery = transport::Delivery::ReplyReceived}};
     };
     if (const auto stopped = controls()) {
         return std::unexpected{*stopped};
@@ -236,10 +226,7 @@ auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, Rea
         if (*chain != m_chain) {
             return std::unexpected{ReadFailure{ReadError::ChainMismatch}};
         }
-        return send(
-            "eth_getBlockByHash",
-            "[\"" + m_blockHash.toHex() + "\",false]",
-            ReadPhase::HeaderPending);
+        return send("eth_getBlockByHash", "[\"" + m_blockHash.toHex() + "\",false]", ReadPhase::HeaderPending);
     }
     case ReadPhase::HeaderPending: {
         const auto header = decodeHeader(m_chain, success);
@@ -251,9 +238,7 @@ auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, Rea
         }
         m_header = *header;
         return send(
-            "eth_getLogs",
-            "[{\"blockHash\":\"" + m_blockHash.toHex() + "\"}]",
-            ReadPhase::LogsPending);
+            "eth_getLogs", "[{\"blockHash\":\"" + m_blockHash.toHex() + "\"}]", ReadPhase::LogsPending);
     }
     case ReadPhase::LogsPending: {
         auto logs = decodeBlockLogs(m_header->position, success);
@@ -262,8 +247,8 @@ auto BlockReadSession::advance() -> std::expected<std::optional<BlockBatch>, Rea
         }
         m_logs = std::move(*logs);
         std::array<char, 16> digits{};
-        const auto converted = std::to_chars(
-            digits.data(), digits.data() + digits.size(), m_header->position.number, 16);
+        const auto converted =
+            std::to_chars(digits.data(), digits.data() + digits.size(), m_header->position.number, 16);
         // A uint64 in base 16 has at most 16 digits.
         if (converted.ec != std::errc{}) {
             return std::unexpected{ReadFailure{ReadError::InvalidState}};

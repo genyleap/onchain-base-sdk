@@ -61,21 +61,17 @@ bool exchange(Fixture& server, Observation& observation, bool cancel = false)
     if (!server.good) {
         return false;
     }
-    auto backend = WssTransport::create(
-        {.address = "127.0.0.1",
-         .hostname = "localhost",
-         .target = "/rpc",
-         .port = server.port(),
-         .caFile = server.certificate.string()});
+    auto backend = WssTransport::create({.address = "127.0.0.1",
+        .hostname = "localhost",
+        .target = "/rpc",
+        .port = server.port(),
+        .caFile = server.certificate.string()});
     if (!backend) {
         return false;
     }
     rpc::Client client{**backend};
     const auto accepted = client.submit(
-        "eth_chainId",
-        "[]",
-        {.deadline = Clock::now() + std::chrono::seconds{5}},
-        observation.callback());
+        "eth_chainId", "[]", {.deadline = Clock::now() + std::chrono::seconds{5}}, observation.callback());
     if (!accepted || accepted->value != 1 || observation.calls != 0) {
         return false;
     }
@@ -113,22 +109,16 @@ int routedSession(const std::filesystem::path& certificate, bool unknown)
         unknown
             ? R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x99","result":null}})"
             : R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x01","result":{"number":"0x2"}}})";
-    Fixture server{
-        "",
-        certificate,
-        false,
-        true,
-        false,
+    Fixture server{"", certificate, false, true, false,
         {{R"({"jsonrpc":"2.0","id":"1","result":"0x01"})"},
-         {notification, R"({"jsonrpc":"2.0","id":"2","result":"0x14a34"})"}}};
+            {notification, R"({"jsonrpc":"2.0","id":"2","result":"0x14a34"})"}}};
     std::optional<transport::SessionStatus> status{};
     std::optional<transport::Result> received{};
-    auto session = transport::WssSession::create(
-        {.address = "127.0.0.1",
-         .hostname = "localhost",
-         .target = "/rpc",
-         .port = server.port(),
-         .caFile = server.certificate.string()});
+    auto session = transport::WssSession::create({.address = "127.0.0.1",
+        .hostname = "localhost",
+        .target = "/rpc",
+        .port = server.port(),
+        .caFile = server.certificate.string()});
     codec::SessionRouter router{};
     const auto options = [] {
         return transport::Options{.deadline = Clock::now() + std::chrono::seconds{5}};
@@ -149,8 +139,7 @@ int routedSession(const std::filesystem::path& certificate, bool unknown)
     };
     const auto receive = [&]() -> std::expected<codec::Inbound, codec::RoutingFailure> {
         received.reset();
-        if (!(*session)->receive(
-                options(),
+        if (!(*session)->receive(options(),
                 [&](transport::Result result) noexcept {
                     received.emplace(std::move(result));
                 }) ||
@@ -166,8 +155,7 @@ int routedSession(const std::filesystem::path& certificate, bool unknown)
         return message;
     };
     if (!server.good || !session || !(*session)->connect(options(), done) ||
-        !pumpSession(server, **session) || !status || !*status ||
-        !send("eth_subscribe", R"(["newHeads"])")) {
+        !pumpSession(server, **session) || !status || !*status || !send("eth_subscribe", R"(["newHeads"])")) {
         return 10;
     }
     const auto acknowledged = receive();
@@ -176,8 +164,8 @@ int routedSession(const std::filesystem::path& certificate, bool unknown)
     }
     const auto& reply = std::get<codec::Response>(*acknowledged).reply;
     if (!std::holds_alternative<codec::Success>(reply) ||
-        std::get<codec::Success>(reply).json != R"("0x01")" ||
-        !router.registerSubscription("0x01") || !send("eth_chainId", "[]")) {
+        std::get<codec::Success>(reply).json != R"("0x01")" || !router.registerSubscription("0x01") ||
+        !send("eth_chainId", "[]")) {
         return 12;
     }
     const auto event = receive();
@@ -199,14 +187,12 @@ int routedSession(const std::filesystem::path& certificate, bool unknown)
     const auto response = receive();
     if (!response || !std::holds_alternative<codec::Response>(*response) ||
         !std::holds_alternative<codec::Success>(std::get<codec::Response>(*response).reply) ||
-        std::get<codec::Success>(std::get<codec::Response>(*response).reply).json !=
-            R"("0x14a34")" ||
+        std::get<codec::Success>(std::get<codec::Response>(*response).reply).json != R"("0x14a34")" ||
         router.pending() || server.messages != 2) {
         return 15;
     }
     status.reset();
-    if (!(*session)->close(options(), done) || !pumpSession(server, **session) || !status ||
-        !*status) {
+    if (!(*session)->close(options(), done) || !pumpSession(server, **session) || !status || !*status) {
         return 16;
     }
     router.invalidate();
@@ -219,27 +205,20 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
         R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x01","result":{"number":"0x2"}}})"};
     const std::string second{
         R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x01","result":{"number":"0x3"}}})"};
-    Fixture server{
-        "",
-        certificate,
-        false,
-        true,
-        false,
+    Fixture server{"", certificate, false, true, false,
         {{R"({"jsonrpc":"2.0","id":"1","result":"0x01"})", first},
-         cancel ? std::vector<std::string>{}
-                : std::vector<std::string>{second, R"({"jsonrpc":"2.0","id":"2","result":true})"}}};
+            cancel ? std::vector<std::string>{}
+                   : std::vector<std::string>{second, R"({"jsonrpc":"2.0","id":"2","result":true})"}}};
     std::optional<transport::SessionStatus> status{};
     std::optional<transport::Result> received{};
-    auto session = transport::WssSession::create(
-        {.address = "127.0.0.1",
-         .hostname = "localhost",
-         .target = "/rpc",
-         .port = server.port(),
-         .caFile = server.certificate.string()});
+    auto session = transport::WssSession::create({.address = "127.0.0.1",
+        .hostname = "localhost",
+        .target = "/rpc",
+        .port = server.port(),
+        .caFile = server.certificate.string()});
     codec::SubscriptionSession lifecycle;
     const auto options = [](std::stop_token stop = {}) {
-        return transport::Options{
-            .deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop};
+        return transport::Options{.deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop};
     };
     const auto done = [&](transport::SessionStatus result) noexcept {
         status.emplace(std::move(result));
@@ -256,13 +235,11 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
     };
     const auto receive = [&] {
         received.reset();
-        if (!(*session)->receive(
-                options(),
+        if (!(*session)->receive(options(),
                 [&](transport::Result result) noexcept {
                     received.emplace(std::move(result));
                 }) ||
-            !pumpSession(server, **session) || !received || !*received ||
-            !lifecycle.receive(**received)) {
+            !pumpSession(server, **session) || !received || !*received || !lifecycle.receive(**received)) {
             lifecycle.abandon();
             (*session)->abort();
             return false;
@@ -272,19 +249,15 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
     if (!server.good || !session || !(*session)->connect(options(), done) ||
         !pumpSession(server, **session) || !status || !*status ||
         !send(lifecycle.subscribe(R"(["newHeads"])")) || !receive() ||
-        lifecycle.phase() != codec::SubscriptionPhase::Active || !receive() ||
-        lifecycle.queued() != 1 ||
-        server.received !=
-            R"({"jsonrpc":"2.0","id":"1","method":"eth_subscribe","params":["newHeads"]})" ||
-        !send(lifecycle.unsubscribe()) ||
-        lifecycle.phase() != codec::SubscriptionPhase::UnsubscribePending) {
+        lifecycle.phase() != codec::SubscriptionPhase::Active || !receive() || lifecycle.queued() != 1 ||
+        server.received != R"({"jsonrpc":"2.0","id":"1","method":"eth_subscribe","params":["newHeads"]})" ||
+        !send(lifecycle.unsubscribe()) || lifecycle.phase() != codec::SubscriptionPhase::UnsubscribePending) {
         return 20;
     }
     if (cancel) {
         std::stop_source stop;
         received.reset();
-        if (!(*session)->receive(
-                options(stop.get_token()),
+        if (!(*session)->receive(options(stop.get_token()),
                 [&](transport::Result result) noexcept {
                     received.emplace(std::move(result));
                 }) ||
@@ -304,8 +277,7 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
     }
     if (!receive() || lifecycle.queued() != 2 || !receive() ||
         lifecycle.phase() != codec::SubscriptionPhase::Closed || server.messages != 2 ||
-        server.received !=
-            R"({"jsonrpc":"2.0","id":"2","method":"eth_unsubscribe","params":["0x01"]})") {
+        server.received != R"({"jsonrpc":"2.0","id":"2","method":"eth_unsubscribe","params":["0x01"]})") {
         return 23;
     }
     const auto firstEvent = lifecycle.pop();
@@ -315,8 +287,8 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
         return 24;
     }
     status.reset();
-    if (!(*session)->close(options(), done) || !pumpSession(server, **session) || !status ||
-        !*status || (*session)->state() != transport::SessionState::Closed) {
+    if (!(*session)->close(options(), done) || !pumpSession(server, **session) || !status || !*status ||
+        (*session)->state() != transport::SessionState::Closed) {
         return 25;
     }
     return 0;
@@ -343,8 +315,7 @@ int main(int argc, char** argv)
     }
     if (test == "remote-error") {
         Fixture server{
-            R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"Missing"}})",
-            certificate};
+            R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"Missing"}})", certificate};
         return exchange(server, observation) && observation.result && *observation.result &&
                        std::holds_alternative<codec::RemoteError>(**observation.result) &&
                        std::get<codec::RemoteError>(**observation.result).code == -32601
@@ -354,8 +325,7 @@ int main(int argc, char** argv)
     if (test == "correlation") {
         Fixture server{R"({"jsonrpc":"2.0","id":"2","result":null})", certificate};
         return exchange(server, observation) &&
-                       failed(
-                           observation, codec::Error::CorrelationMismatch, Delivery::ReplyReceived)
+                       failed(observation, codec::Error::CorrelationMismatch, Delivery::ReplyReceived)
                    ? 0
                    : 4;
     }

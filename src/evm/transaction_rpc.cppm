@@ -33,10 +33,7 @@ enum class Error {
 };
 
 /** @brief Preserve transport/protocol, remote, and evidence-recording failures. */
-using Failure = std::variant<
-    Error,
-    onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError,
+using Failure = std::variant<Error, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError,
     signing::ApprovalError>;
 
 /** @brief Successful read-only call and its owning return data, not transaction validity. */
@@ -67,10 +64,8 @@ enum class State {
  */
 class SimulationSession final {
 public:
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client,
-        const signing::PreparedTransaction& prepared,
-        const signing::BlockObservation& block,
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client,
+        const signing::PreparedTransaction& prepared, const signing::BlockObservation& block,
         transport::Options options) -> std::expected<std::unique_ptr<SimulationSession>, Error>;
 
     SimulationSession(const SimulationSession&) = delete;
@@ -91,15 +86,11 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    SimulationSession(
-        onchain::rpc::client::Client& client,
-        const signing::PreparedTransaction& prepared,
-        const signing::BlockObservation& block,
-        transport::Options options,
-        std::string params) noexcept;
+    SimulationSession(onchain::rpc::client::Client& client, const signing::PreparedTransaction& prepared,
+        const signing::BlockObservation& block, transport::Options options, std::string params) noexcept;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, State next)
-        -> std::expected<void, Failure>;
+    [[nodiscard]] auto dispatch(
+        std::string_view method, std::string_view params, State next) -> std::expected<void, Failure>;
 
     onchain::rpc::client::Client& m_client;
     signing::PreparedTransaction m_prepared;
@@ -118,12 +109,8 @@ enum class SubmissionRpcError {
     InvalidAcknowledgement
 };
 
-using SubmissionRpcFailure = std::variant<
-    SubmissionRpcError,
-    onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError,
-    signing::SubmissionError,
-    signing::ApprovalError>;
+using SubmissionRpcFailure = std::variant<SubmissionRpcError, onchain::rpc::client::Failure,
+    onchain::rpc::codec::RemoteError, signing::SubmissionError, signing::ApprovalError>;
 
 enum class SubmissionPhase {
     Ready,
@@ -148,9 +135,7 @@ enum class SubmissionPhase {
  */
 class SubmissionSession final {
 public:
-    SubmissionSession(
-        onchain::rpc::client::Client& client,
-        signing::SubmissionTracker& tracker,
+    SubmissionSession(onchain::rpc::client::Client& client, signing::SubmissionTracker& tracker,
         transport::Options options) noexcept;
 
     ~SubmissionSession() noexcept;
@@ -165,9 +150,7 @@ public:
      * A matching acknowledgement is returned once, not evidence of inclusion.
      * Local allocation exceptions may propagate; no accepted operation is retried.
      */
-    [[nodiscard]] auto advance(
-        const signing::BlockObservation& current,
-        signing::SubmissionDecision decision)
+    [[nodiscard]] auto advance(const signing::BlockObservation& current, signing::SubmissionDecision decision)
         -> std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure>;
 
     [[nodiscard]] auto phase() const noexcept -> SubmissionPhase;
@@ -179,15 +162,14 @@ private:
 
     using Result = std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure>;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params)
-        -> std::expected<void, onchain::rpc::client::Failure>;
+    [[nodiscard]] auto dispatch(std::string_view method,
+        std::string_view params) -> std::expected<void, onchain::rpc::client::Failure>;
 
-    [[nodiscard]] auto settle(const signing::SubmissionEvidence& evidence) noexcept
-        -> std::expected<void, signing::SubmissionError>;
+    [[nodiscard]] auto settle(
+        const signing::SubmissionEvidence& evidence) noexcept -> std::expected<void, signing::SubmissionError>;
 
     [[nodiscard]] auto fail(
-        SubmissionRpcFailure failure,
-        const signing::SubmissionEvidence& evidence) -> Result;
+        SubmissionRpcFailure failure, const signing::SubmissionEvidence& evidence) -> Result;
 
     onchain::rpc::client::Client& m_client;
     signing::SubmissionTracker& m_tracker;
@@ -210,26 +192,20 @@ using JournaledSubmissionFailure = std::variant<SubmissionRpcFailure, signing::J
  */
 class JournaledSubmissionSession final {
 public:
-    JournaledSubmissionSession(
-        onchain::rpc::client::Client& client,
-        signing::SubmissionTracker& tracker,
-        signing::AttemptJournal& journal,
-        transport::Options options) noexcept;
+    JournaledSubmissionSession(onchain::rpc::client::Client& client, signing::SubmissionTracker& tracker,
+        signing::AttemptJournal& journal, transport::Options options) noexcept;
 
     JournaledSubmissionSession(const JournaledSubmissionSession&) = delete;
     auto operator=(const JournaledSubmissionSession&) -> JournaledSubmissionSession& = delete;
 
     /** @brief Require explicit authorization and reserve before delegating to SubmissionSession. */
-    [[nodiscard]] auto advance(
-        signing::BlockObservation current,
-        signing::SubmissionDecision decision)
+    [[nodiscard]] auto advance(signing::BlockObservation current, signing::SubmissionDecision decision)
         -> std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
 
     [[nodiscard]] auto phase() const noexcept -> SubmissionPhase;
 
 private:
-    using Result =
-        std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
+    using Result = std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
 
     signing::SubmissionTracker& m_tracker;
     signing::AttemptJournal& m_journal;
@@ -253,11 +229,8 @@ enum class ObservationError {
     NonceMismatch
 };
 
-using ObservationFailure = std::variant<
-    ObservationError,
-    onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError,
-    onchain::rpc::codec::Error>;
+using ObservationFailure = std::variant<ObservationError, onchain::rpc::client::Failure,
+    onchain::rpc::codec::RemoteError, onchain::rpc::codec::Error>;
 
 /**
  * @brief Provider-attested observations, not proof of absence, finality or retry safety.
@@ -295,8 +268,7 @@ using ReconciliationFailure = std::variant<ObservationError, signing::Submission
  * the tracker state. No network, retry, allocation or retained borrowed values.
  * Serialize with the tracker; do not call while a submission session owns it.
  */
-[[nodiscard]] auto applyReconciliation(
-    signing::SubmissionTracker& tracker,
+[[nodiscard]] auto applyReconciliation(signing::SubmissionTracker& tracker,
     const ReconciliationObservation& observation,
     const std::optional<signing::BlockObservation>& replacement = std::nullopt) noexcept
     -> std::expected<ReconciliationAssessment, ReconciliationFailure>;
@@ -322,11 +294,8 @@ enum class ObservationPhase {
  */
 class ReconciliationSession final {
 public:
-    ReconciliationSession(
-        onchain::rpc::client::Client& client,
-        const signing::SignedTransaction& transaction,
-        const signing::BlockObservation& nonceBlock,
-        transport::Options options) noexcept;
+    ReconciliationSession(onchain::rpc::client::Client& client, const signing::SignedTransaction& transaction,
+        const signing::BlockObservation& nonceBlock, transport::Options options) noexcept;
 
     ReconciliationSession(const ReconciliationSession&) = delete;
     auto operator=(const ReconciliationSession&) -> ReconciliationSession& = delete;
@@ -342,9 +311,7 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    [[nodiscard]] auto dispatch(
-        std::string_view method,
-        std::string_view params,
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
         ObservationPhase phase) -> std::expected<void, ObservationFailure>;
 
     onchain::rpc::client::Client& m_client;
@@ -365,11 +332,8 @@ private:
  */
 class RecoveryObservationSession final {
 public:
-    RecoveryObservationSession(
-        onchain::rpc::client::Client& client,
-        const signing::RecoveryRecord& record,
-        const signing::BlockObservation& nonceBlock,
-        transport::Options options) noexcept;
+    RecoveryObservationSession(onchain::rpc::client::Client& client, const signing::RecoveryRecord& record,
+        const signing::BlockObservation& nonceBlock, transport::Options options) noexcept;
 
     RecoveryObservationSession(const RecoveryObservationSession&) = delete;
     auto operator=(const RecoveryObservationSession&) -> RecoveryObservationSession& = delete;
@@ -384,9 +348,7 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    [[nodiscard]] auto dispatch(
-        std::string_view method,
-        std::string_view params,
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
         ObservationPhase phase) -> std::expected<void, ObservationFailure>;
 
     onchain::rpc::client::Client& m_client;

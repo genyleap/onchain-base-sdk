@@ -60,11 +60,8 @@ struct OnchainObservation final {
  * not establish origin, association, signer trust, eligibility or authorization.
  * Non-200 responses fail without interpreting undocumented error body shapes.
  */
-[[nodiscard]] auto inspectOnchainResponse(
-    std::uint16_t status,
-    std::string_view body,
-    const OnchainInspectionPolicy& policy)
-    -> std::expected<OnchainObservation, OnchainInspectionFailure>;
+[[nodiscard]] auto inspectOnchainResponse(std::uint16_t status, std::string_view body,
+    const OnchainInspectionPolicy& policy) -> std::expected<OnchainObservation, OnchainInspectionFailure>;
 
 /** @brief Independently selected registry, wallet, consumer and current block context. */
 struct RegistryPolicy final {
@@ -85,13 +82,8 @@ enum class RegistryError {
     Rejected
 };
 
-using RegistryFailure = std::variant<
-    OnchainInspectionFailure,
-    RegistryError,
-    crypto::Error,
-    encoding::abi::Error,
-    evm::contract::Error,
-    base::finality::Error>;
+using RegistryFailure = std::variant<OnchainInspectionFailure, RegistryError, crypto::Error,
+    encoding::abi::Error, evm::contract::Error, base::finality::Error>;
 
 /** @brief Owning read plan, not transaction or execution authority. */
 struct RegistryRead final {
@@ -125,9 +117,7 @@ struct RegistryObservation final {
  * with v=27/28 and valid response expiry. No RPC, signing or transaction.
  * Inputs borrowed synchronously; output owns calldata; allocation may throw.
  */
-[[nodiscard]] auto prepareRegistryRead(
-    std::uint16_t status,
-    std::string_view body,
+[[nodiscard]] auto prepareRegistryRead(std::uint16_t status, std::string_view body,
     const RegistryPolicy& policy,
     const base::finality::Heads& heads) -> std::expected<RegistryRead, RegistryFailure>;
 
@@ -140,11 +130,8 @@ struct RegistryObservation final {
  * authority; registry acceptance is historical and may change before execution.
  * No implicit I/O or retries. Do not log identity hashes or signature bytes.
  */
-[[nodiscard]] auto confirmRegistryRead(
-    std::uint16_t status,
-    std::string_view body,
-    const RegistryPolicy& policy,
-    const base::finality::Heads& heads,
+[[nodiscard]] auto confirmRegistryRead(std::uint16_t status, std::string_view body,
+    const RegistryPolicy& policy, const base::finality::Heads& heads,
     const RegistryReply& reply) -> std::expected<RegistryObservation, RegistryFailure>;
 
 /** @brief Documented single-provider request scope. */
@@ -206,8 +193,8 @@ using RequestFailure = std::variant<RequestError, siwe::Error>;
  * Caller must verify the complete original signature and consume replay
  * state before backend dispatch. No credentials, I/O or authorization.
  */
-[[nodiscard]] auto validateRequest(std::string_view input, const RequestPolicy& policy)
-    -> std::expected<siwe::Message, RequestFailure>;
+[[nodiscard]] auto validateRequest(
+    std::string_view input, const RequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>;
 
 /** @brief Local cryptographic verification failures. */
 enum class SignatureError {
@@ -231,8 +218,7 @@ struct OnchainRequestPolicy final {
  * address spelling; no optional fields or additional resources.
  * Returns exact original bytes; no signature verification or authorization.
  */
-[[nodiscard]] auto validateOnchainRequest(
-    std::string_view input,
+[[nodiscard]] auto validateOnchainRequest(std::string_view input,
     const OnchainRequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>;
 
 using OnchainPreparationFailure =
@@ -253,18 +239,11 @@ struct PreparedOnchainRequest final {
  * verification, service signer trust, attestation validation or authorization.
  * No body returned on any failure or uncertain commit; no automatic retry.
  */
-[[nodiscard]] auto prepareOnchainRequest(
-    std::string_view input,
-    const OnchainRequestPolicy& policy,
-    const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery,
-    const siwe::account::Observation& observation,
-    const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge,
-    const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store)
-    -> std::expected<PreparedOnchainRequest, OnchainPreparationFailure>;
+[[nodiscard]] auto prepareOnchainRequest(std::string_view input, const OnchainRequestPolicy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery, const siwe::account::Observation& observation,
+    const base::finality::Heads& heads, std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<PreparedOnchainRequest, OnchainPreparationFailure>;
 
 /**
  * @brief Owning EOA recovery result for an exact Verify message and policy.
@@ -275,13 +254,9 @@ struct PreparedOnchainRequest final {
 class VerifiedRequest final {
 public:
     /** @brief Validate all resources and verify ERC-55 and ERC-191 on original bytes. */
-    [[nodiscard]] static auto verify(
-        std::string_view input,
-        const RequestPolicy& policy,
-        const crypto::Signature& signature,
-        const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery)
-        -> std::expected<VerifiedRequest, SignatureFailure>;
+    [[nodiscard]] static auto verify(std::string_view input, const RequestPolicy& policy,
+        const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedRequest, SignatureFailure>;
 
     VerifiedRequest(const VerifiedRequest&) = default;
     auto operator=(const VerifiedRequest&) -> VerifiedRequest& = delete;
@@ -299,15 +274,11 @@ public:
     [[nodiscard]] auto provider() const noexcept -> Provider;
 
     /** @brief Return an owning copy of the matched action. */
-    [[nodiscard]] auto action() const -> std::string;
+    [[nodiscard]] std::string action() const;
 
 private:
-    VerifiedRequest(
-        siwe::Message message,
-        crypto::Signature signature,
-        core::Hash256 digest,
-        Provider provider,
-        std::string action);
+    VerifiedRequest(siwe::Message message, crypto::Signature signature, core::Hash256 digest,
+        Provider provider, std::string action);
 
     siwe::Message m_message;
     crypto::Signature m_signature;
@@ -328,9 +299,7 @@ using ConsumptionFailure = std::variant<RequestFailure, siwe::challenge::Error>;
  * No retry, token consumption, network dispatch or session/privilege issuance.
  * Success means only that the store reports a confirmed commit.
  */
-[[nodiscard]] auto consumeRequest(
-    const VerifiedRequest& verified,
-    const RequestPolicy& current,
+[[nodiscard]] auto consumeRequest(const VerifiedRequest& verified, const RequestPolicy& current,
     const siwe::challenge::Scope& scope,
     siwe::challenge::Store& store) -> std::expected<void, ConsumptionFailure>;
 
@@ -376,8 +345,8 @@ using Failure = std::variant<Error, encoding::json::Error>;
  * No credentials, logging, retry or redirect. Borrow input and policy only during
  * decoding; successful reports own text. Allocation exceptions may propagate.
  */
-[[nodiscard]] auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)
-    -> std::expected<Report, Failure>;
+[[nodiscard]] auto decodeResponse(
+    std::uint16_t status, std::string_view body, const Policy& policy) -> std::expected<Report, Failure>;
 
 /** @brief Borrowed service token claim; values are valid only during the store call. */
 struct TokenClaim final {
@@ -411,8 +380,7 @@ class TokenStore {
 public:
     virtual ~TokenStore() = default;
 
-    [[nodiscard]] virtual auto compareAndConsume(const TokenClaim& claim) noexcept
-        -> TokenOutcome = 0;
+    [[nodiscard]] virtual auto compareAndConsume(const TokenClaim& claim) noexcept -> TokenOutcome = 0;
 };
 
 /** @brief Local and store-side token consumption failures. */
@@ -440,9 +408,7 @@ public:
      * No credentials are accepted or retained. Allocation may throw before
      * consumption; only confirmed store success returns the prepared payload.
      */
-    [[nodiscard]] static auto prepare(
-        const VerifiedRequest& verified,
-        const RequestPolicy& current,
+    [[nodiscard]] static auto prepare(const VerifiedRequest& verified, const RequestPolicy& current,
         const siwe::challenge::Scope& scope,
         siwe::challenge::Store& store) -> std::expected<PreparedRequest, ConsumptionFailure>;
 
@@ -452,14 +418,14 @@ public:
     auto operator=(const PreparedRequest&) -> PreparedRequest& = delete;
 
     /** @brief Borrow exact JSON; valid until this object is moved or destroyed. */
-    [[nodiscard]] auto body() const noexcept -> std::string_view;
+    [[nodiscard]] std::string_view body() const noexcept;
 
     /** @brief Correlate a caller-associated response with the original wallet/action.
      * @note The service does not echo a nonce, provider or digest. This does not
      * authenticate the response or independently prove request/response association.
      */
-    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view response) const
-        -> std::expected<Report, Failure>;
+    [[nodiscard]] auto correlate(
+        std::uint16_t status, std::string_view response) const -> std::expected<Report, Failure>;
 
     /**
      * @brief Correlate a trusted backend response and attempt one token consume.
@@ -469,11 +435,8 @@ public:
      * No store call on local mismatch, malformed response or service rejection.
      * Success records a confirmed consume only, not reward or session issuance.
      */
-    [[nodiscard]] auto consumeToken(
-        std::uint16_t status,
-        std::string_view response,
-        const core::Hash256& application,
-        TokenStore& store) const -> std::expected<void, TokenFailure>;
+    [[nodiscard]] auto consumeToken(std::uint16_t status, std::string_view response,
+        const core::Hash256& application, TokenStore& store) const -> std::expected<void, TokenFailure>;
 
 private:
     PreparedRequest(std::string body, core::Address wallet, std::string action) noexcept;
@@ -502,14 +465,9 @@ struct CheckedPreparedRequest final {
  * No I/O except the explicit store invocation, credentials, session issuance,
  * automatic retries or service requests.
  */
-[[nodiscard]] auto prepareCheckedRequest(
-    const VerifiedRequest& verified,
-    const RequestPolicy& current,
-    const siwe::account::Observation& observation,
-    const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge,
-    const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store)
-    -> std::expected<CheckedPreparedRequest, CheckedPreparationFailure>;
+[[nodiscard]] auto prepareCheckedRequest(const VerifiedRequest& verified, const RequestPolicy& current,
+    const siwe::account::Observation& observation, const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<CheckedPreparedRequest, CheckedPreparationFailure>;
 
 }

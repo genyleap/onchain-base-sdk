@@ -61,8 +61,8 @@ auto hash(std::uint8_t marker) -> core::Hash256
 
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte>) const
-        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    auto digest(
+        std::span<const std::byte>) const -> std::expected<core::Hash256, onchain::crypto::Error> override
     {
         return hash(3);
     }
@@ -70,8 +70,8 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -84,15 +84,15 @@ public:
         return {};
     }
 
-    auto finish(std::uint64_t id, std::string_view value) -> bool
+    bool finish(std::uint64_t id, std::string_view value)
     {
         if (!pending) {
             return false;
         }
         auto completion = std::move(*pending);
         pending.reset();
-        completion(R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
-            std::string{value} + "}");
+        completion(
+            R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}");
         return true;
     }
 
@@ -102,17 +102,15 @@ public:
 
 auto controls(std::stop_token cancellation = {}) -> transport::Options
 {
-    return {.deadline = transport::Clock::now() + std::chrono::seconds{30},
-        .cancellation = cancellation};
+    return {.deadline = transport::Clock::now() + std::chrono::seconds{30}, .cancellation = cancellation};
 }
 
-auto header(core::Hash256 id) -> std::string
+std::string header(core::Hash256 id)
 {
-    return R"({"number":"0x63","hash":")" + id.toHex() +
-        R"(","timestamp":"0x3e8","baseFeePerGas":"0x6"})";
+    return R"({"number":"0x63","hash":")" + id.toHex() + R"(","timestamp":"0x3e8","baseFeePerGas":"0x6"})";
 }
 
-auto pending(const auto& result) -> bool
+bool pending(const auto& result)
 {
     return result && !*result;
 }
@@ -122,22 +120,22 @@ auto readFee(const oracle::rpc::Query& query, const signing::BlockObservation& b
 {
     ScriptedTransport io;
     client::Client endpoint{io};
-    auto made = oracle::rpc::ReadSession::create(endpoint, block.chainId,
-        oracle::Profile::Isthmus, {quantity("0x63"), block.hash}, query, controls());
+    auto made = oracle::rpc::ReadSession::create(
+        endpoint, block.chainId, oracle::Profile::Isthmus, {quantity("0x63"), block.hash}, query, controls());
     if (!made) {
         return std::nullopt;
     }
     auto& session = **made;
-    if (!pending(session.advance()) || !io.finish(1, R"("0x2105")") ||
-        !pending(session.advance()) || !io.finish(2, "\"" + hash(fee).toHex() + "\"") ||
-        !pending(session.advance()) || !io.finish(3, header(block.hash))) {
+    if (!pending(session.advance()) || !io.finish(1, R"("0x2105")") || !pending(session.advance()) ||
+        !io.finish(2, "\"" + hash(fee).toHex() + "\"") || !pending(session.advance()) ||
+        !io.finish(3, header(block.hash))) {
         return std::nullopt;
     }
     auto result = session.advance();
     return result ? std::move(*result) : std::nullopt;
 }
 
-auto run() -> int
+int run()
 {
     const signing::BlockObservation block{quantity("0x2105"), 99, hash(2)};
     const auto owner = address(4);
@@ -148,25 +146,22 @@ auto run() -> int
         return 1;
     }
     auto& session = **made;
-    if (!pending(session.advance()) || !pending(session.advance()) ||
-        !io.finish(1, R"("0x2105")") || !pending(session.advance()) ||
-        !io.finish(2, R"("0x100000")") || !pending(session.advance()) ||
-        !io.finish(3, R"("0x7")") || !pending(session.advance()) ||
-        !io.finish(4, header(block.hash))) {
+    if (!pending(session.advance()) || !pending(session.advance()) || !io.finish(1, R"("0x2105")") ||
+        !pending(session.advance()) || !io.finish(2, R"("0x100000")") || !pending(session.advance()) ||
+        !io.finish(3, R"("0x7")") || !pending(session.advance()) || !io.finish(4, header(block.hash))) {
         return 2;
     }
     const auto read = session.advance();
     if (!read || !*read || session.phase() != rpc::Phase::Complete || session.advance() ||
         (**read).block != block || (**read).sender != owner || (**read).nonce != 7 ||
-        (**read).balanceWei != quantity("0x100000") ||
-        (**read).timestampSeconds != 1000 || (**read).baseFeePerGas != quantity("0x6")) {
+        (**read).balanceWei != quantity("0x100000") || (**read).timestampSeconds != 1000 ||
+        (**read).baseFeePerGas != quantity("0x6")) {
         return 3;
     }
     const auto account = **read;
-    const auto params = "[\"" + owner.toHex() + R"(",{"blockHash":")" + block.hash.toHex() +
-        R"(","requireCanonical":true}])";
-    const std::array expected{
-        codec::encodeRequest({1}, "eth_chainId", "[]").value(),
+    const auto params =
+        "[\"" + owner.toHex() + R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}])";
+    const std::array expected{codec::encodeRequest({1}, "eth_chainId", "[]").value(),
         codec::encodeRequest({2}, "eth_getBalance", params).value(),
         codec::encodeRequest({3}, "eth_getTransactionCount", params).value(),
         codec::encodeRequest({4}, "eth_getBlockByNumber", R"(["0x63",false])").value()};
@@ -179,8 +174,7 @@ auto run() -> int
         client::Client ep{bad};
         const auto other = rpc::AccountReadSession::create(ep, block, owner, controls());
         if (!other || !pending((*other)->advance()) || !bad.finish(1, R"("0x2105")") ||
-            !pending((*other)->advance()) || !bad.finish(2, R"("0x1")") ||
-            !pending((*other)->advance()) ||
+            !pending((*other)->advance()) || !bad.finish(2, R"("0x1")") || !pending((*other)->advance()) ||
             !bad.finish(3, overflow ? R"("0x10000000000000000")" : R"("0x7")")) {
             return 5;
         }
@@ -192,12 +186,11 @@ auto run() -> int
         }
     }
     const onchain::evm::contract::Target target{block.chainId, address(9)};
-    const review::Terms terms{{target, {0x12, 0x34, 0x56, 0x78}}, owner,
-        quantity("0x64"), 7, 100000, quantity("0x2"), quantity("0xa"),
-        quantity("0x12c"), quantity("0xc8"), quantity("0xf4498"), 1100,
+    const review::Terms terms{{target, {0x12, 0x34, 0x56, 0x78}}, owner, quantity("0x64"), 7, 100000,
+        quantity("0x2"), quantity("0xa"), quantity("0x12c"), quantity("0xc8"), quantity("0xf4498"), 1100,
         {{address(1), owner, {}, quantity("0x5a")}}};
-    const tx::Fields fields{target.chainId, terms.nonce, terms.maxPriorityFeePerGas,
-        terms.maxFeePerGas, terms.gasLimit, target.address, terms.valueWei, terms.call.calldata};
+    const tx::Fields fields{target.chainId, terms.nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas,
+        terms.gasLimit, target.address, terms.valueWei, terms.call.calldata};
     const FixtureHash provider;
     const auto prepared = signing::PreparedTransaction::capture(block.chainId, fields, owner, provider);
     if (!prepared) {
@@ -255,14 +248,14 @@ auto run() -> int
     if (rpc::capture(wrongTerms, **simulated, account, *l1, *op, supplemental, 1000)) {
         return 17;
     }
-    const auto independentlyCaptured = signing::PreparedTransaction::capture(block.chainId, fields, owner, provider);
+    const auto independentlyCaptured =
+        signing::PreparedTransaction::capture(block.chainId, fields, owner, provider);
     if (!independentlyCaptured) {
         return 18;
     }
-    const auto evidence = signing::SimulationEvidence::record(*independentlyCaptured, block,
-        signing::SimulationOutcome::Succeeded);
-    if (!evidence || rpc::capture(terms, **simulated, account, *l1, *op,
-        {*evidence, 80000, effects}, 1000)) {
+    const auto evidence = signing::SimulationEvidence::record(
+        *independentlyCaptured, block, signing::SimulationOutcome::Succeeded);
+    if (!evidence || rpc::capture(terms, **simulated, account, *l1, *op, {*evidence, 80000, effects}, 1000)) {
         return 19;
     }
     return 0;
@@ -270,7 +263,7 @@ auto run() -> int
 
 }
 
-auto main() -> int
+int main()
 {
     return run();
 }

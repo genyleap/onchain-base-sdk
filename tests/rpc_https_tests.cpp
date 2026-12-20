@@ -68,19 +68,17 @@ bool failed(const Observation& observation, E error, Delivery delivery)
            std::get<E>(observation.result->error().cause) == error;
 }
 
-auto exchangeRequest(Fixture& server, Observation& observation, codec::RequestId id,
-    std::string_view method, std::string_view params, std::string_view expectedBody,
-    bool cancel = false) -> bool
+bool exchangeRequest(Fixture& server, Observation& observation, codec::RequestId id, std::string_view method,
+    std::string_view params, std::string_view expectedBody, bool cancel = false)
 {
     if (!server.good) {
         return false;
     }
-    auto backend = HttpsTransport::create(
-        {.address = "127.0.0.1",
-         .hostname = "localhost",
-         .target = "/rpc",
-         .port = server.port(),
-         .caFile = server.publicCertificate.string()});
+    auto backend = HttpsTransport::create({.address = "127.0.0.1",
+        .hostname = "localhost",
+        .target = "/rpc",
+        .port = server.port(),
+        .caFile = server.publicCertificate.string()});
     if (!backend || !(*backend)->matchesEndpoint("localhost", server.port(), "/rpc") ||
         (*backend)->matchesEndpoint("localhost", server.port(), "/unapproved") ||
         (*backend)->matchesEndpoint("wrong.invalid", server.port(), "/rpc")) {
@@ -88,10 +86,7 @@ auto exchangeRequest(Fixture& server, Observation& observation, codec::RequestId
     }
     rpc::Client client{**backend, id};
     const auto accepted = client.submit(
-        method,
-        params,
-        {.deadline = Clock::now() + std::chrono::seconds{5}},
-        observation.callback());
+        method, params, {.deadline = Clock::now() + std::chrono::seconds{5}}, observation.callback());
     if (!accepted || accepted->value != id.value || observation.calls != 0) {
         return false;
     }
@@ -109,15 +104,14 @@ auto exchangeRequest(Fixture& server, Observation& observation, codec::RequestId
            server.request.get().body() == expectedBody;
 }
 
-auto exchange(Fixture& server, Observation& observation, bool cancel = false) -> bool
+bool exchange(Fixture& server, Observation& observation, bool cancel = false)
 {
     return exchangeRequest(server, observation, {1}, "eth_chainId", "[]",
         R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})", cancel);
 }
 
-auto sponsorExchange(const bundler::SponsorRequest& request, codec::RequestId id,
-    std::string_view body, const std::filesystem::path& certificate, Observation& observed)
-    -> bool
+bool sponsorExchange(const bundler::SponsorRequest& request, codec::RequestId id, std::string_view body,
+    const std::filesystem::path& certificate, Observation& observed)
 {
     const auto expected = codec::encodeRequest(id, request.method, request.params);
     if (!expected) {
@@ -127,38 +121,34 @@ auto sponsorExchange(const bundler::SponsorRequest& request, codec::RequestId id
     return exchangeRequest(server, observed, id, request.method, request.params, *expected);
 }
 
-auto sponsorship(const std::filesystem::path& certificate) -> int
+int sponsorship(const std::filesystem::path& certificate)
 {
     const auto sender = core::Address::fromHex("0x0303030303030303030303030303030303030303").value();
-    const auto entryPoint =
-        core::Address::fromHex("0x0202020202020202020202020202020202020202").value();
-    const auto paymaster =
-        core::Address::fromHex("0x0404040404040404040404040404040404040404").value();
+    const auto entryPoint = core::Address::fromHex("0x0202020202020202020202020202020202020202").value();
+    const auto paymaster = core::Address::fromHex("0x0404040404040404040404040404040404040404").value();
     const auto quantity = [](std::string_view value) {
         return core::UInt256::fromQuantity(value).value();
     };
     constexpr std::array<std::uint8_t, 3> callData{0x12, 0x00, 0xab};
     constexpr std::string_view context{R"({"policyId":"loopback-fixture"})"};
-    const operation::PackedOperation input{sender, quantity("0x7"), {}, callData,
-        quantity("0x100"), quantity("0x200"), quantity("0x300"), quantity("0x1"),
-        quantity("0x2"), {}};
-    constexpr std::array versions{
-        bundler::Version::V07, bundler::Version::V08, bundler::Version::V09};
+    const operation::PackedOperation input{sender, quantity("0x7"), {}, callData, quantity("0x100"),
+        quantity("0x200"), quantity("0x300"), quantity("0x1"), quantity("0x2"), {}};
+    constexpr std::array versions{bundler::Version::V07, bundler::Version::V08, bundler::Version::V09};
     // Each exchange uses a separate trusted test certificate and loopback endpoint.
     // No remote service, real sponsor, account signature or transaction submission.
     for (const auto version : versions) {
         const bundler::Domain domain{quantity("0x2105"), entryPoint, version};
-        const auto stub = bundler::sponsorRequest(
-            domain, input, bundler::SponsorStage::Stub, paymaster, context);
+        const auto stub =
+            bundler::sponsorRequest(domain, input, bundler::SponsorStage::Stub, paymaster, context);
         if (!stub) {
             return 7;
         }
-        const auto stubBody = R"({"jsonrpc":"2.0","id":"1","result":{"paymaster":")" +
-            paymaster.toHex() +
+        const auto stubBody =
+            R"({"jsonrpc":"2.0","id":"1","result":{"paymaster":")" + paymaster.toHex() +
             R"(","paymasterData":"0x00ab","paymasterVerificationGasLimit":"0x11","paymasterPostOpGasLimit":"0x22"}})";
         Observation stubObservation{};
-        if (!sponsorExchange(*stub, {1}, stubBody, certificate, stubObservation) ||
-            !stubObservation.result || !*stubObservation.result) {
+        if (!sponsorExchange(*stub, {1}, stubBody, certificate, stubObservation) || !stubObservation.result ||
+            !*stubObservation.result) {
             return 8;
         }
         const auto* stubResult = std::get_if<codec::Success>(&**stubObservation.result);
@@ -167,20 +157,20 @@ auto sponsorship(const std::filesystem::path& certificate) -> int
         }
         const auto applied = bundler::applySponsorResponse(domain, input, *stub, *stubResult, context);
         constexpr std::array<std::uint8_t, 2> stubBytes{0x00, 0xab};
-        const auto expectedStub = operation::packPaymaster(
-            paymaster, quantity("0x11"), quantity("0x22"), stubBytes);
+        const auto expectedStub =
+            operation::packPaymaster(paymaster, quantity("0x11"), quantity("0x22"), stubBytes);
         if (!applied || !expectedStub || *applied != *expectedStub) {
             return 10;
         }
         auto sponsored = input;
         sponsored.paymasterAndData = *applied;
-        const auto final = bundler::sponsorRequest(
-            domain, sponsored, bundler::SponsorStage::Final, paymaster, context);
+        const auto final =
+            bundler::sponsorRequest(domain, sponsored, bundler::SponsorStage::Final, paymaster, context);
         if (!final) {
             return 11;
         }
-        const auto finalBody = R"({"jsonrpc":"2.0","id":"2","result":{"paymaster":")" +
-            paymaster.toHex() + R"(","paymasterData":"0x1234"}})";
+        const auto finalBody = R"({"jsonrpc":"2.0","id":"2","result":{"paymaster":")" + paymaster.toHex() +
+                               R"(","paymasterData":"0x1234"}})";
         Observation finalObservation{};
         if (!sponsorExchange(*final, {2}, finalBody, certificate, finalObservation) ||
             !finalObservation.result || !*finalObservation.result) {
@@ -190,11 +180,11 @@ auto sponsorship(const std::filesystem::path& certificate) -> int
         if (!finalResult) {
             return 13;
         }
-        const auto finalData = bundler::applySponsorResponse(
-            domain, sponsored, *final, *finalResult, context);
+        const auto finalData =
+            bundler::applySponsorResponse(domain, sponsored, *final, *finalResult, context);
         constexpr std::array<std::uint8_t, 2> finalBytes{0x12, 0x34};
-        const auto expectedFinal = operation::packPaymaster(
-            paymaster, quantity("0x11"), quantity("0x22"), finalBytes);
+        const auto expectedFinal =
+            operation::packPaymaster(paymaster, quantity("0x11"), quantity("0x22"), finalBytes);
         if (!finalData || !expectedFinal || *finalData != *expectedFinal) {
             return 14;
         }
@@ -206,16 +196,15 @@ auto sponsorship(const std::filesystem::path& certificate) -> int
         const auto wrongBody =
             R"({"jsonrpc":"2.0","id":"4","result":{"paymaster":"0x0505050505050505050505050505050505050505","paymasterData":"0x1234"}})";
         Observation wrongSponsor{};
-        if (!sponsorExchange(*final, {4}, wrongBody, certificate, wrongSponsor) ||
-            !wrongSponsor.result || !*wrongSponsor.result) {
+        if (!sponsorExchange(*final, {4}, wrongBody, certificate, wrongSponsor) || !wrongSponsor.result ||
+            !*wrongSponsor.result) {
             return 16;
         }
         const auto* wrongResult = std::get_if<codec::Success>(&**wrongSponsor.result);
         if (!wrongResult) {
             return 17;
         }
-        const auto rejected = bundler::applySponsorResponse(
-            domain, sponsored, *final, *wrongResult, context);
+        const auto rejected = bundler::applySponsorResponse(domain, sponsored, *final, *wrongResult, context);
         if (rejected || rejected.error() != bundler::Failure{bundler::Error::SponsorMismatch}) {
             return 18;
         }
@@ -247,8 +236,7 @@ int main(int argc, char** argv)
     }
     if (test == "remote-error") {
         Fixture server{
-            wire(R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"Missing"}})"),
-            certificate};
+            wire(R"({"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"Missing"}})"), certificate};
         return exchange(server, observation) && observation.result && *observation.result &&
                        std::holds_alternative<codec::RemoteError>(**observation.result) &&
                        std::get<codec::RemoteError>(**observation.result).code == -32601
@@ -258,8 +246,7 @@ int main(int argc, char** argv)
     if (test == "correlation") {
         Fixture server{wire(R"({"jsonrpc":"2.0","id":"2","result":null})"), certificate};
         return exchange(server, observation) &&
-                       failed(
-                           observation, codec::Error::CorrelationMismatch, Delivery::ReplyReceived)
+                       failed(observation, codec::Error::CorrelationMismatch, Delivery::ReplyReceived)
                    ? 0
                    : 4;
     }
@@ -271,8 +258,7 @@ int main(int argc, char** argv)
                    : 5;
     }
     if (test == "rate-limit") {
-        Fixture server{
-            "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 4\r\n\r\nnull", certificate};
+        Fixture server{"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 4\r\n\r\nnull", certificate};
         return exchange(server, observation) &&
                        failed(observation, transport::Error::RateLimited, Delivery::ReplyReceived)
                    ? 0

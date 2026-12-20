@@ -45,7 +45,7 @@ using Failure = std::variant<Error, encoding::base64::Error, json::Failure>;
  * authentication and trusted policy. No request, retry, signing or payment.
  */
 [[nodiscard]] auto decodeRequired(std::uint16_t status, std::span<const Header> headers,
-                                  const Policy& policy) -> std::expected<Requirement, Failure>;
+    const Policy& policy) -> std::expected<Requirement, Failure>;
 
 /** @brief Project an owning HTTP response through the same passive x402 validator.
  * @note Borrow the response and policy only during the call. Preserve every
@@ -53,8 +53,8 @@ using Failure = std::variant<Error, encoding::base64::Error, json::Failure>;
  * is implied by a Response object. The returned Requirement owns its data.
  * Allocation may throw while decoding the header.
  */
-[[nodiscard]] auto decodeRequired(const transport::http::Response& response,
-                                  const Policy& policy) -> std::expected<Requirement, Failure>;
+[[nodiscard]] auto decodeRequired(
+    const transport::http::Response& response, const Policy& policy) -> std::expected<Requirement, Failure>;
 
 /** @brief A remote settlement claim and its independent final HTTP status. */
 struct SettlementResponse final {
@@ -73,14 +73,12 @@ using SettlementFailure = std::variant<Error, encoding::base64::Error, json::Set
  * Inputs borrowed synchronously; the result owns all data. May allocate.
  */
 [[nodiscard]] auto decodeResponse(std::uint16_t status, std::span<const Header> headers,
-                                  const json::SettlementPolicy& policy)
-    -> std::expected<SettlementResponse, SettlementFailure>;
+    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>;
 
 /** @brief Project an owning HTTP response with all initial header occurrences.
  * @note Same passive semantics as the raw header overload.
  */
 [[nodiscard]] auto decodeResponse(const transport::http::Response& response,
-                                  const json::SettlementPolicy& policy)
-    -> std::expected<SettlementResponse, SettlementFailure>;
+    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>;
 
 }

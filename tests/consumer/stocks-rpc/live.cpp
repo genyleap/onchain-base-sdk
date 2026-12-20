@@ -45,14 +45,13 @@ using transport::Clock;
 /** @brief Fixed public AAPLc identity and independently published B20 precision. */
 auto policy() -> stocks::SupplyReadPolicy
 {
-    return {
-        {core::UInt256::fromDecimal("8453").value(),
-         core::Address::fromHex("0xb200000000000000000000c2e324d24d7eecd1fb").value()},
+    return {{core::UInt256::fromDecimal("8453").value(),
+                core::Address::fromHex("0xb200000000000000000000c2e324d24d7eecd1fb").value()},
         8};
 }
 
-auto fetchSupply(const stocks::SupplyReadPolicy& expected, Clock::time_point deadline)
-    -> std::optional<http::Response>
+auto fetchSupply(
+    const stocks::SupplyReadPolicy& expected, Clock::time_point deadline) -> std::optional<http::Response>
 {
     auto backend = transport::HttpsHttpTransport::createResolved({.hostname = "api.coinbase.com"});
     const auto plan = stocks::ReadRequest::supply(expected.token);
@@ -60,13 +59,8 @@ auto fetchSupply(const stocks::SupplyReadPolicy& expected, Clock::time_point dea
         return std::nullopt;
     }
     constexpr std::array fields{http::FieldView{"Accept", "application/json"}};
-    auto request = http::Request::create(
-        http::Method::Get,
-        plan->target(),
-        fields,
-        {},
-        {.deadline = deadline, .replyLimit = stocks::maximumCatalogSize},
-        Clock::now());
+    auto request = http::Request::create(http::Method::Get, plan->target(), fields, {},
+        {.deadline = deadline, .replyLimit = stocks::maximumCatalogSize}, Clock::now());
     if (!request) {
         return std::nullopt;
     }
@@ -92,8 +86,7 @@ auto fetchSupply(const stocks::SupplyReadPolicy& expected, Clock::time_point dea
         return std::nullopt;
     }
     if (!*observed->reply) {
-        std::println(
-            stderr, "Supply HTTP failure={}", static_cast<int>(observed->reply->error().code));
+        std::println(stderr, "Supply HTTP failure={}", static_cast<int>(observed->reply->error().code));
         return std::nullopt;
     }
     auto& reply = **observed->reply;
@@ -125,18 +118,13 @@ auto fetchSupply(const stocks::SupplyReadPolicy& expected, Clock::time_point dea
     return std::move(reply);
 }
 
-auto query(
-    rpc::Client& client,
-    transport::HttpsTransport& backend,
-    std::string_view method,
-    std::string_view params,
-    Clock::time_point deadline) -> std::optional<codec::Success>
+auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
+    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    if (!client.submit(
-            method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
-                reply->emplace(std::move(result));
-            })) {
+    if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        })) {
         return std::nullopt;
     }
     while (Clock::now() < deadline && (!*reply || !backend.idle())) {
@@ -166,17 +154,14 @@ int live()
     if (!reported) {
         return 1;
     }
-    const auto decoded =
-        stocks::decodeTotalSupply(reported->status(), reported->body(), expected.token);
+    const auto decoded = stocks::decodeTotalSupply(reported->status(), reported->body(), expected.token);
     if (!decoded) {
         return 2;
     }
     const auto atomic = stocks::toAtomicSupply(*decoded, expected.decimals);
     if (!atomic) {
         std::println(
-            stderr,
-            "Exact normalized-to-atomic conversion rejected: {}",
-            static_cast<int>(atomic.error()));
+            stderr, "Exact normalized-to-atomic conversion rejected: {}", static_cast<int>(atomic.error()));
         return 3;
     }
     auto backend = transport::HttpsTransport::createResolved({.hostname = "mainnet.base.org"});
@@ -188,8 +173,7 @@ int live()
     if (!identity || identity->json != R"("0x2105")") {
         return 5;
     }
-    const auto reply =
-        query(client, **backend, "eth_getBlockByNumber", R"(["finalized",false])", deadline);
+    const auto reply = query(client, **backend, "eth_getBlockByNumber", R"(["finalized",false])", deadline);
     if (!reply) {
         return 6;
     }
@@ -198,12 +182,7 @@ int live()
         return 7;
     }
     auto session = read::SupplyReadSession::createComparison(
-        client,
-        reported->status(),
-        reported->body(),
-        expected,
-        header->position,
-        {.deadline = deadline});
+        client, reported->status(), reported->body(), expected, header->position, {.deadline = deadline});
     if (!session) {
         std::println(stderr, "Supply comparison preparation failure={}", session.error().index());
         return 8;
@@ -224,21 +203,15 @@ int live()
                 if (!value || value->chain.block != header->position ||
                     value->chain.token.contract != expected.token.contract ||
                     value->chain.token.chainId != expected.token.chainId ||
-                    value->chain.decimals != expected.decimals ||
-                    value->reportedAtomic != *atomic ||
+                    value->chain.decimals != expected.decimals || value->reportedAtomic != *atomic ||
                     value->equal != (*atomic == value->chain.totalSupply) ||
                     (*session)->phase() != read::Phase::Complete || (*session)->advance()) {
                     return 10;
                 }
-                std::println(
-                    "AAPLc chain=8453 finalizedBlock={} hash={} decimals={}",
-                    header->position.number,
-                    header->position.hash.toHex(),
-                    value->chain.decimals);
-                std::println(
-                    "reportedAtomic={} chainAtomic={} comparison={} (no common API block anchor)",
-                    value->reportedAtomic.toDecimal(),
-                    value->chain.totalSupply.toDecimal(),
+                std::println("AAPLc chain=8453 finalizedBlock={} hash={} decimals={}",
+                    header->position.number, header->position.hash.toHex(), value->chain.decimals);
+                std::println("reportedAtomic={} chainAtomic={} comparison={} (no common API block anchor)",
+                    value->reportedAtomic.toDecimal(), value->chain.totalSupply.toDecimal(),
                     value->equal ? "equal" : "different");
                 return 0;
             }

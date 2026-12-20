@@ -31,45 +31,31 @@ using Failure = std::variant<Error, contract::Error, encoding::abi::Error>;
 /** @brief Owning passive ERC-1155 call or typed failure; no authorization or I/O. */
 using PreparedCall = std::expected<contract::Call, Failure>;
 
-[[nodiscard]] auto balanceOf(Target token, const core::Address& owner, const core::UInt256& id)
-    -> PreparedCall;
+[[nodiscard]] auto balanceOf(
+    Target token, const core::Address& owner, const core::UInt256& id) -> PreparedCall;
 [[nodiscard]] auto balanceOfBatch(
-    Target token,
-    std::span<const core::Address> owners,
-    std::span<const core::UInt256> ids) -> PreparedCall;
+    Target token, std::span<const core::Address> owners, std::span<const core::UInt256> ids) -> PreparedCall;
 [[nodiscard]] auto isApprovedForAll(
-    Target token,
-    const core::Address& owner,
-    const core::Address& operatorAddress) -> PreparedCall;
+    Target token, const core::Address& owner, const core::Address& operatorAddress) -> PreparedCall;
 [[nodiscard]] auto setApprovalForAll(
-    Target token,
-    const core::Address& operatorAddress,
-    bool approved) -> PreparedCall;
-[[nodiscard]] auto safeTransferFrom(
-    Target token,
-    const core::Address& from,
-    const core::Address& to,
-    const core::UInt256& id,
-    const core::UInt256& amount,
+    Target token, const core::Address& operatorAddress, bool approved) -> PreparedCall;
+[[nodiscard]] auto safeTransferFrom(Target token, const core::Address& from, const core::Address& to,
+    const core::UInt256& id, const core::UInt256& amount,
     std::span<const std::uint8_t> data = {}) -> PreparedCall;
-[[nodiscard]] auto safeBatchTransferFrom(
-    Target token,
-    const core::Address& from,
-    const core::Address& to,
-    std::span<const core::UInt256> ids,
-    std::span<const core::UInt256> amounts,
+[[nodiscard]] auto safeBatchTransferFrom(Target token, const core::Address& from, const core::Address& to,
+    std::span<const core::UInt256> ids, std::span<const core::UInt256> amounts,
     std::span<const std::uint8_t> data = {}) -> PreparedCall;
 [[nodiscard]] auto uri(Target token, const core::UInt256& id) -> PreparedCall;
-[[nodiscard]] auto supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceId)
-    -> PreparedCall;
+[[nodiscard]] auto supportsInterface(
+    Target token, std::span<const std::uint8_t, 4> interfaceId) -> PreparedCall;
 
-[[nodiscard]] auto decodeAmount(std::span<const std::uint8_t> bytes)
-    -> std::expected<core::UInt256, encoding::abi::Error>;
-[[nodiscard]] auto decodeAmounts(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::vector<core::UInt256>, encoding::abi::Error>;
-[[nodiscard]] auto decodeSuccess(std::span<const std::uint8_t> bytes)
-    -> std::expected<bool, encoding::abi::Error>;
-[[nodiscard]] auto decodeText(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::string, encoding::abi::Error>;
+[[nodiscard]] auto decodeAmount(
+    std::span<const std::uint8_t> bytes) -> std::expected<core::UInt256, encoding::abi::Error>;
+[[nodiscard]] auto decodeAmounts(
+    std::span<const std::uint8_t> bytes) -> std::expected<std::vector<core::UInt256>, encoding::abi::Error>;
+[[nodiscard]] auto decodeSuccess(
+    std::span<const std::uint8_t> bytes) -> std::expected<bool, encoding::abi::Error>;
+[[nodiscard]] auto decodeText(
+    std::span<const std::uint8_t> bytes) -> std::expected<std::string, encoding::abi::Error>;
 
 }

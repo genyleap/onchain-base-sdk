@@ -51,8 +51,7 @@ enum class Error {
  * @return Owning payload or a typed error; rejects trailing bytes and oversized input.
  * @note Allocation failure may propagate as an exception.
  */
-[[nodiscard]] auto decodeBytes(std::span<const std::uint8_t> encoded)
-    -> std::expected<Bytes, Error>;
+[[nodiscard]] auto decodeBytes(std::span<const std::uint8_t> encoded) -> std::expected<Bytes, Error>;
 
 /**
  * @brief Encode a list of complete canonical RLP items, validating all descendants.
@@ -65,21 +64,18 @@ enum class Error {
  * @brief Decode one complete canonical list, validating all descendants.
  * @return Owning encoded immediate children, including their item prefixes.
  */
-[[nodiscard]] auto decodeList(std::span<const std::uint8_t> encoded)
-    -> std::expected<EncodedItems, Error>;
+[[nodiscard]] auto decodeList(std::span<const std::uint8_t> encoded) -> std::expected<EncodedItems, Error>;
 
 /**
  * @brief Encode a big-endian unsigned integer of up to 32 input bytes.
  * @note Leading zero padding is removed; zero encodes as an empty string.
  */
-[[nodiscard]] auto encodeUnsigned(std::span<const std::uint8_t> bigEndian)
-    -> std::expected<Bytes, Error>;
+[[nodiscard]] auto encodeUnsigned(std::span<const std::uint8_t> bigEndian) -> std::expected<Bytes, Error>;
 
 /**
  * @brief Decode a canonical unsigned integer up to 256 bits.
  * @return Minimal big-endian bytes (empty for zero); rejects leading zeros.
  */
-[[nodiscard]] auto decodeUnsigned(std::span<const std::uint8_t> encoded)
-    -> std::expected<Bytes, Error>;
+[[nodiscard]] auto decodeUnsigned(std::span<const std::uint8_t> encoded) -> std::expected<Bytes, Error>;
 
 }

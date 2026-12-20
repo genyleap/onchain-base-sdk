@@ -22,19 +22,18 @@ constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
 Limits extractLimits(const Policy& policy) noexcept
 {
     return {.maximumAmount = policy.authorization.requirement.maximumAmount,
-            .maximumTimeoutSeconds = policy.authorization.requirement.maximumTimeoutSeconds,
-            .maximumBackdateSeconds = policy.authorization.maximumBackdateSeconds,
-            .maximumObservationAgeSeconds = policy.maximumObservationAgeSeconds};
+        .maximumTimeoutSeconds = policy.authorization.requirement.maximumTimeoutSeconds,
+        .maximumBackdateSeconds = policy.authorization.maximumBackdateSeconds,
+        .maximumObservationAgeSeconds = policy.maximumObservationAgeSeconds};
 }
 
-auto validate(const authorization::PreparedAuthorization& prepared,
-              const Observation& observation, const Policy& policy)
-    -> std::expected<void, Failure>
+auto validate(const authorization::PreparedAuthorization& prepared, const Observation& observation,
+    const Policy& policy) -> std::expected<void, Failure>
 {
     const auto requirement = prepared.requirement();
     const auto fields = prepared.fields();
-    const auto checked = authorization::PreparedAuthorization::capture(
-        requirement, fields, policy.authorization);
+    const auto checked =
+        authorization::PreparedAuthorization::capture(requirement, fields, policy.authorization);
     if (!checked) {
         return std::unexpected{Failure{checked.error()}};
     }
@@ -50,8 +49,7 @@ auto validate(const authorization::PreparedAuthorization& prepared,
         return std::unexpected{Failure{Error::NonceUnavailable}};
     }
     const auto now = policy.authorization.nowUnixSeconds;
-    if (observation.blockUnixSeconds > now ||
-        observation.blockUnixSeconds <= fields.validAfter ||
+    if (observation.blockUnixSeconds > now || observation.blockUnixSeconds <= fields.validAfter ||
         observation.blockUnixSeconds >= fields.validBefore) {
         return std::unexpected{Failure{Error::InvalidBlockTime}};
     }
@@ -63,17 +61,15 @@ auto validate(const authorization::PreparedAuthorization& prepared,
 
 }
 
-Review::Review(const authorization::PreparedAuthorization& prepared,
-               digest::AuthorizationDigest hashes, Observation observation,
-               Limits limits, std::uint64_t reviewedAt)
+Review::Review(const authorization::PreparedAuthorization& prepared, digest::AuthorizationDigest hashes,
+    Observation observation, Limits limits, std::uint64_t reviewedAt)
     : m_prepared(prepared), m_hashes(hashes), m_observation(observation), m_limits(limits),
       m_reviewedAt(reviewedAt)
 {
 }
 
-auto Review::capture(const authorization::PreparedAuthorization& prepared,
-                     const Observation& observation, const Policy& policy,
-                     const crypto::KeccakProvider& provider) -> std::expected<Review, Failure>
+auto Review::capture(const authorization::PreparedAuthorization& prepared, const Observation& observation,
+    const Policy& policy, const crypto::KeccakProvider& provider) -> std::expected<Review, Failure>
 {
     // Preserve the exact values before crossing the external provider boundary.
     const auto snapshot = prepared;
@@ -118,9 +114,8 @@ ApprovedAuthorization::ApprovedAuthorization(const Review& review, std::uint64_t
 {
 }
 
-auto ApprovedAuthorization::approve(const Review& review, const Observation& current,
-                                    const Policy& policy, Decision decision)
-    -> std::expected<ApprovedAuthorization, Failure>
+auto ApprovedAuthorization::approve(const Review& review, const Observation& current, const Policy& policy,
+    Decision decision) -> std::expected<ApprovedAuthorization, Failure>
 {
     if (decision != Decision::Approve) {
         return std::unexpected{Failure{Error::NotApproved}};
@@ -132,8 +127,8 @@ auto ApprovedAuthorization::approve(const Review& review, const Observation& cur
     return candidate;
 }
 
-auto ApprovedAuthorization::checkCurrent(const Observation& current, const Policy& policy) const
-    -> std::expected<void, Failure>
+auto ApprovedAuthorization::checkCurrent(
+    const Observation& current, const Policy& policy) const -> std::expected<void, Failure>
 {
     const auto now = policy.authorization.nowUnixSeconds;
     if (now < m_review.m_reviewedAt || now < m_approvedAt) {

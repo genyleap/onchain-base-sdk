@@ -38,13 +38,13 @@ auto chain() -> UInt256
     return UInt256::fromQuantity("0x14a34").value();
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend,
-           std::string_view method, std::string_view params, Clock::time_point deadline)
-    -> std::optional<codec::Success>
+auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
+    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    if (!client.submit(method, params, {.deadline = deadline},
-            [reply](rpc::Result result) noexcept { reply->emplace(std::move(result)); })) {
+    if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        })) {
         return std::nullopt;
     }
     while (Clock::now() < deadline && (!*reply || !backend.idle())) {
@@ -64,9 +64,8 @@ auto query(rpc::Client& client, transport::HttpsTransport& backend,
     return std::nullopt;
 }
 
-auto observe(rpc::Client& client, transport::HttpsTransport& backend,
-             const events::BlockPosition& candidate, Clock::time_point deadline)
-    -> std::optional<read::Observation>
+auto observe(rpc::Client& client, transport::HttpsTransport& backend, const events::BlockPosition& candidate,
+    Clock::time_point deadline) -> std::optional<read::Observation>
 {
     read::ReadSession session{client, candidate, {.deadline = deadline}};
     while (Clock::now() < deadline) {
@@ -107,7 +106,9 @@ int offline()
     const events::BlockPosition block{chain(), 1, Hash256{bytes}};
     const finality::Heads heads{block, block, block};
     return finality::classify(heads, block) == finality::Status::Finalized &&
-           finality::classify(heads, different(block)) == finality::Status::Noncanonical ? 0 : 1;
+                   finality::classify(heads, different(block)) == finality::Status::Noncanonical
+               ? 0
+               : 1;
 }
 
 int live()
@@ -142,12 +143,12 @@ int live()
         conflicting->candidate != mismatch || conflicting->canonicalAtHeight != historical) {
         return 7;
     }
-    std::println("chain=84532 historical={} hash={} finalized={} safe={} unsafe={} status=Finalized syntheticMismatch=Noncanonical",
+    std::println(
+        "chain=84532 historical={} hash={} finalized={} safe={} unsafe={} status=Finalized syntheticMismatch=Noncanonical",
         historical.number, historical.hash.toHex(), canonical->heads.finalized.number,
         canonical->heads.safe.number, canonical->heads.unsafe.number);
-    std::println("finalizedHash={} safeHash={} unsafeHash={}",
-        canonical->heads.finalized.hash.toHex(), canonical->heads.safe.hash.toHex(),
-        canonical->heads.unsafe.hash.toHex());
+    std::println("finalizedHash={} safeHash={} unsafeHash={}", canonical->heads.finalized.hash.toHex(),
+        canonical->heads.safe.hash.toHex(), canonical->heads.unsafe.hash.toHex());
     return 0;
 }
 

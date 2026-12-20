@@ -22,12 +22,15 @@ export namespace onchain::base::gas_price_oracle::rpc {
 struct L1Fee final {
     std::span<const std::uint8_t> unsignedTransaction;
 };
+
 struct L1UpperBound final {
     core::UInt256 unsignedSize;
 };
+
 struct OperatorFee final {
     core::UInt256 gas;
 };
+
 using Query = std::variant<L1Fee, L1UpperBound, OperatorFee>;
 
 /** @brief Caller-selected exact block identity; verified against provider at completion. */
@@ -52,8 +55,7 @@ enum class Error {
     NoncanonicalBlock
 };
 
-using ReadFailure = std::variant<
-    Error, gas_price_oracle::Failure, onchain::rpc::client::Failure,
+using ReadFailure = std::variant<Error, gas_price_oracle::Failure, onchain::rpc::client::Failure,
     onchain::rpc::codec::RemoteError, onchain::rpc::codec::Error>;
 
 enum class Phase {
@@ -73,10 +75,9 @@ enum class Phase {
  */
 class ReadSession final {
 public:
-    [[nodiscard]] static auto create(
-        onchain::rpc::client::Client& client, const core::UInt256& chain,
-        Profile profile, Block block, const Query& query, transport::Options options)
-        -> std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure>;
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, const core::UInt256& chain,
+        Profile profile, Block block, const Query& query,
+        transport::Options options) -> std::expected<std::unique_ptr<ReadSession>, gas_price_oracle::Failure>;
 
     ReadSession(const ReadSession&) = delete;
     auto operator=(const ReadSession&) -> ReadSession& = delete;
@@ -89,11 +90,11 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    ReadSession(onchain::rpc::client::Client& client, evm::contract::Call call,
-                Profile profile, Block block, transport::Options options) noexcept;
+    ReadSession(onchain::rpc::client::Client& client, evm::contract::Call call, Profile profile, Block block,
+        transport::Options options) noexcept;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
-        -> std::expected<std::optional<Observation>, ReadFailure>;
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
+        Phase next) -> std::expected<std::optional<Observation>, ReadFailure>;
 
     onchain::rpc::client::Client& m_client;
     evm::contract::Call m_call;

@@ -109,10 +109,7 @@ int live()
                            std::string_view params) -> std::expected<UInt256, SmokeError> {
         auto observation = std::make_shared<Observation>();
         const auto deadline = Clock::now() + std::chrono::seconds{15};
-        const auto accepted = client.submit(
-            method,
-            params,
-            {.deadline = deadline, .replyLimit = 4096},
+        const auto accepted = client.submit(method, params, {.deadline = deadline, .replyLimit = 4096},
             [observation](rpc::Result result) noexcept {
                 observation->reply.emplace(std::move(result));
             });
@@ -133,13 +130,8 @@ int live()
             const auto& failure = observation->reply->error();
             std::visit(
                 [&](auto cause) {
-                    std::println(
-                        stderr,
-                        "{} failure: category={} code={} delivery={}",
-                        method,
-                        failure.cause.index(),
-                        static_cast<int>(cause),
-                        static_cast<int>(failure.delivery));
+                    std::println(stderr, "{} failure: category={} code={} delivery={}", method,
+                        failure.cause.index(), static_cast<int>(cause), static_cast<int>(failure.delivery));
                 },
                 failure.cause);
             return std::unexpected{SmokeError::Completion};
@@ -151,12 +143,8 @@ int live()
         std::println(stderr, "Base Sepolia smoke failed: {}", static_cast<int>(snapshot.error()));
         return 3;
     }
-    std::println(
-        "endpoint=https://{} chainId={} address={} block=latest balanceWei={}",
-        hostname,
-        snapshot->chain.toQuantity(),
-        account,
-        snapshot->balance.toQuantity());
+    std::println("endpoint=https://{} chainId={} address={} block=latest balanceWei={}", hostname,
+        snapshot->chain.toQuantity(), account, snapshot->balance.toQuantity());
     return 0;
 }
 
@@ -180,8 +168,7 @@ int offline()
     }
     calls = 0;
     const auto result = readSnapshot(
-        [&](std::string_view method,
-            std::string_view params) -> std::expected<UInt256, SmokeError> {
+        [&](std::string_view method, std::string_view params) -> std::expected<UInt256, SmokeError> {
             ++calls;
             if (calls == 1 && method == "eth_chainId" && params == "[]") {
                 return quantity(codec::Success{"\"0x14a34\""});

@@ -34,8 +34,7 @@ constexpr Selector symbolSelector{0x95, 0xd8, 0x9b, 0x41};
 constexpr Selector tokenUriSelector{0xc8, 0x7b, 0x56, 0xdd};
 constexpr Selector supportsInterfaceSelector{0x01, 0xff, 0xc9, 0xa7};
 
-auto prepare(Target token, const Selector& selector, std::span<const abi::Value> values)
-    -> PreparedCall
+auto prepare(Target token, const Selector& selector, std::span<const abi::Value> values) -> PreparedCall
 {
     const auto parameters = abi::encode(values);
     if (!parameters) {
@@ -48,8 +47,7 @@ auto prepare(Target token, const Selector& selector, std::span<const abi::Value>
     return std::move(*call);
 }
 
-auto decodeScalar(std::span<const std::uint8_t> bytes, abi::Type type)
-    -> std::expected<abi::Value, abi::Error>
+auto decodeScalar(std::span<const std::uint8_t> bytes, abi::Type type) -> std::expected<abi::Value, abi::Error>
 {
     const std::array schema{type};
     auto result = abi::decode(schema, bytes);
@@ -80,61 +78,44 @@ auto getApproved(Target token, const core::UInt256& tokenId) -> PreparedCall
 }
 
 auto isApprovedForAll(
-    Target token,
-    const core::Address& owner,
-    const core::Address& operatorAddress) -> PreparedCall
+    Target token, const core::Address& owner, const core::Address& operatorAddress) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{operatorAddress}};
     return prepare(token, isApprovedForAllSelector, values);
 }
 
-auto transferFrom(
-    Target token,
-    const core::Address& owner,
-    const core::Address& recipient,
+auto transferFrom(Target token, const core::Address& owner, const core::Address& recipient,
     const core::UInt256& tokenId) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId}};
     return prepare(token, transferFromSelector, values);
 }
 
-auto safeTransferFrom(
-    Target token,
-    const core::Address& owner,
-    const core::Address& recipient,
+auto safeTransferFrom(Target token, const core::Address& owner, const core::Address& recipient,
     const core::UInt256& tokenId) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId}};
     return prepare(token, safeTransferFromSelector, values);
 }
 
-auto safeTransferFrom(
-    Target token,
-    const core::Address& owner,
-    const core::Address& recipient,
-    const core::UInt256& tokenId,
-    std::span<const std::uint8_t> data) -> PreparedCall
+auto safeTransferFrom(Target token, const core::Address& owner, const core::Address& recipient,
+    const core::UInt256& tokenId, std::span<const std::uint8_t> data) -> PreparedCall
 {
     if (data.size() > abi::maximumEncodedSize) {
         return std::unexpected{Failure{abi::Error::SizeLimit}};
     }
-    const std::array values{
-        abi::Value{owner},
-        abi::Value{recipient},
-        abi::Value{tokenId},
+    const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId},
         abi::Value{abi::Bytes(data.begin(), data.end())}};
     return prepare(token, safeTransferFromDataSelector, values);
 }
 
-auto approve(Target token, const core::Address& approved, const core::UInt256& tokenId)
-    -> PreparedCall
+auto approve(Target token, const core::Address& approved, const core::UInt256& tokenId) -> PreparedCall
 {
     const std::array values{abi::Value{approved}, abi::Value{tokenId}};
     return prepare(token, approveSelector, values);
 }
 
-auto setApprovalForAll(Target token, const core::Address& operatorAddress, bool approved)
-    -> PreparedCall
+auto setApprovalForAll(Target token, const core::Address& operatorAddress, bool approved) -> PreparedCall
 {
     const std::array values{abi::Value{operatorAddress}, abi::Value{approved}};
     return prepare(token, setApprovalForAllSelector, values);

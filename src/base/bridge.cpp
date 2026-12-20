@@ -50,19 +50,18 @@ constexpr std::uint32_t baseMainnet = 8453;
 constexpr std::uint32_t sepolia = 11155111;
 constexpr std::uint32_t baseSepolia = 84532;
 
-auto paired(const Route& route) -> bool
+bool paired(const Route& route)
 {
     const auto local = route.local.chainId;
     const auto remote = route.remote.chainId;
     return (local == number(ethereum) && remote == number(baseMainnet)) ||
-        (local == number(baseMainnet) && remote == number(ethereum)) ||
-        (local == number(sepolia) && remote == number(baseSepolia)) ||
-        (local == number(baseSepolia) && remote == number(sepolia));
+           (local == number(baseMainnet) && remote == number(ethereum)) ||
+           (local == number(sepolia) && remote == number(baseSepolia)) ||
+           (local == number(baseSepolia) && remote == number(sepolia));
 }
 
-auto validate(const Route& route, const core::Address& recipient,
-    const core::UInt256& amount, std::uint32_t minimumGas,
-    std::span<const std::uint8_t> extraData) -> std::expected<void, Failure>
+auto validate(const Route& route, const core::Address& recipient, const core::UInt256& amount,
+    std::uint32_t minimumGas, std::span<const std::uint8_t> extraData) -> std::expected<void, Failure>
 {
     if (!paired(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -94,12 +93,11 @@ auto prepare(contract::Target target, const Selector& selector,
     return std::move(*call);
 }
 
-auto flagCall(contract::Target target, const core::Hash256& hash,
-    const Selector& selector, bool l2) -> std::expected<contract::Call, Failure>
+auto flagCall(contract::Target target, const core::Hash256& hash, const Selector& selector,
+    bool l2) -> std::expected<contract::Call, Failure>
 {
-    const bool supported = l2
-        ? target.chainId == number(baseMainnet) || target.chainId == number(baseSepolia)
-        : target.chainId == number(ethereum) || target.chainId == number(sepolia);
+    const bool supported = l2 ? target.chainId == number(baseMainnet) || target.chainId == number(baseSepolia)
+                              : target.chainId == number(ethereum) || target.chainId == number(sepolia);
     if (!supported) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
     }
@@ -112,9 +110,8 @@ auto flagCall(contract::Target target, const core::Hash256& hash,
 
 }
 
-auto bridgeETHTo(const Route& route, const core::Address& recipient,
-    const core::UInt256& amount, std::uint32_t minimumGas,
-    std::span<const std::uint8_t> extraData) -> std::expected<Transfer, Failure>
+auto bridgeETHTo(const Route& route, const core::Address& recipient, const core::UInt256& amount,
+    std::uint32_t minimumGas, std::span<const std::uint8_t> extraData) -> std::expected<Transfer, Failure>
 {
     const auto checked = validate(route, recipient, amount, minimumGas, extraData);
     if (!checked) {
@@ -129,8 +126,8 @@ auto bridgeETHTo(const Route& route, const core::Address& recipient,
     return Transfer{std::move(*call), route.remote, amount};
 }
 
-auto bridgeERC20To(const Route& route, const TokenPair& tokens,
-    const core::Address& recipient, const core::UInt256& amount, std::uint32_t minimumGas,
+auto bridgeERC20To(const Route& route, const TokenPair& tokens, const core::Address& recipient,
+    const core::UInt256& amount, std::uint32_t minimumGas,
     std::span<const std::uint8_t> extraData) -> std::expected<Transfer, Failure>
 {
     const auto checked = validate(route, recipient, amount, minimumGas, extraData);
@@ -140,8 +137,8 @@ auto bridgeERC20To(const Route& route, const TokenPair& tokens,
     if (tokens.local == zeroAddress || tokens.remote == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
-    const std::array values{abi::Value{tokens.local}, abi::Value{tokens.remote},
-        abi::Value{recipient}, abi::Value{amount}, abi::Value{number(minimumGas)},
+    const std::array values{abi::Value{tokens.local}, abi::Value{tokens.remote}, abi::Value{recipient},
+        abi::Value{amount}, abi::Value{number(minimumGas)},
         abi::Value{abi::Bytes{extraData.begin(), extraData.end()}}};
     auto call = prepare(route.local, tokenSelector, values);
     if (!call) {
@@ -150,8 +147,8 @@ auto bridgeERC20To(const Route& route, const TokenPair& tokens,
     return Transfer{std::move(*call), route.remote, {}};
 }
 
-auto hashWithdrawal(const Withdrawal& withdrawal, const crypto::KeccakProvider& provider)
-    -> std::expected<core::Hash256, Failure>
+auto hashWithdrawal(const Withdrawal& withdrawal,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
 {
     if (withdrawal.data.size() > maximumWithdrawalData) {
         return std::unexpected{Failure{Error::SizeLimit}};
@@ -170,14 +167,13 @@ auto hashWithdrawal(const Withdrawal& withdrawal, const crypto::KeccakProvider& 
     return *hash;
 }
 
-auto sentMessages(contract::Target passer, const core::Hash256& hash)
-    -> std::expected<contract::Call, Failure>
+auto sentMessages(contract::Target passer, const core::Hash256& hash) -> std::expected<contract::Call, Failure>
 {
     return flagCall(passer, hash, sentSelector, true);
 }
 
-auto finalizedWithdrawals(contract::Target portal, const core::Hash256& hash)
-    -> std::expected<contract::Call, Failure>
+auto finalizedWithdrawals(
+    contract::Target portal, const core::Hash256& hash) -> std::expected<contract::Call, Failure>
 {
     return flagCall(portal, hash, finalizedSelector, false);
 }
@@ -196,16 +192,15 @@ namespace {
 
 namespace aggregate = abi::aggregate;
 
-auto portalRouteValid(const PortalRoute& route) -> bool
+bool portalRouteValid(const PortalRoute& route)
 {
     return paired({route.passer, route.portal}) &&
-        (route.passer.chainId == number(baseMainnet) || route.passer.chainId == number(baseSepolia)) &&
-        route.passer.address != zeroAddress && route.portal.address != zeroAddress;
+           (route.passer.chainId == number(baseMainnet) || route.passer.chainId == number(baseSepolia)) &&
+           route.passer.address != zeroAddress && route.portal.address != zeroAddress;
 }
 
-auto checkIdentity(const PortalRoute& route, const Withdrawal& withdrawal,
-    const core::Hash256& expected, const crypto::KeccakProvider& provider)
-    -> std::expected<void, Failure>
+auto checkIdentity(const PortalRoute& route, const Withdrawal& withdrawal, const core::Hash256& expected,
+    const crypto::KeccakProvider& provider) -> std::expected<void, Failure>
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -242,10 +237,9 @@ auto withdrawalSchema() -> aggregate::Schema
 
 auto withdrawalNode(const Withdrawal& withdrawal) -> aggregate::Node
 {
-    return {aggregate::Node::Children{
-        {abi::ScalarValue{withdrawal.nonce}}, {abi::ScalarValue{withdrawal.sender}},
-        {abi::ScalarValue{withdrawal.target}}, {abi::ScalarValue{withdrawal.value}},
-        {abi::ScalarValue{withdrawal.gasLimit}},
+    return {aggregate::Node::Children{{abi::ScalarValue{withdrawal.nonce}},
+        {abi::ScalarValue{withdrawal.sender}}, {abi::ScalarValue{withdrawal.target}},
+        {abi::ScalarValue{withdrawal.value}}, {abi::ScalarValue{withdrawal.gasLimit}},
         {abi::ScalarValue{abi::Bytes{withdrawal.data.begin(), withdrawal.data.end()}}}}};
 }
 
@@ -255,9 +249,8 @@ auto hashNode(const core::Hash256& hash) -> aggregate::Node
     return {abi::ScalarValue{abi::Bytes{bytes.begin(), bytes.end()}}};
 }
 
-auto aggregateCall(contract::Target target, const Selector& selector,
-    const aggregate::Schema& schema, const aggregate::Node& node)
-    -> std::expected<contract::Call, Failure>
+auto aggregateCall(contract::Target target, const Selector& selector, const aggregate::Schema& schema,
+    const aggregate::Node& node) -> std::expected<contract::Call, Failure>
 {
     const auto encoded = aggregate::encode(schema, node);
     if (!encoded) {
@@ -272,19 +265,16 @@ auto aggregateCall(contract::Target target, const Selector& selector,
 
 }
 
-auto decodeMessagePassed(const PortalRoute& route,
-    const evm::events::LogPosition& position, const core::Address& emitter,
-    bool removed, std::span<const core::Hash256> topics,
-    std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
-    -> std::expected<ObservedWithdrawal, Failure>
+auto decodeMessagePassed(const PortalRoute& route, const evm::events::LogPosition& position,
+    const core::Address& emitter, bool removed, std::span<const core::Hash256> topics,
+    std::span<const std::uint8_t> data,
+    const crypto::KeccakProvider& provider) -> std::expected<ObservedWithdrawal, Failure>
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
     }
-    if (removed || emitter != route.passer.address ||
-        position.block.chainId != route.passer.chainId ||
-        position.block.hash == zeroHash || position.transactionHash == zeroHash ||
-        topics.size() != 4) {
+    if (removed || emitter != route.passer.address || position.block.chainId != route.passer.chainId ||
+        position.block.hash == zeroHash || position.transactionHash == zeroHash || topics.size() != 4) {
         return std::unexpected{Failure{Error::InvalidObservation}};
     }
     // Four ABI head words plus a dynamic length word and bounded data.
@@ -302,8 +292,9 @@ auto decodeMessagePassed(const PortalRoute& route,
     }
     const auto topicAddress = [](const core::Hash256& topic) -> std::expected<core::Address, Failure> {
         const auto word = topic.bytes();
-        if (!std::ranges::all_of(std::span{word}.first<12>(),
-                [](std::uint8_t byte) { return byte == 0; })) {
+        if (!std::ranges::all_of(std::span{word}.first<12>(), [](std::uint8_t byte) {
+                return byte == 0;
+            })) {
             return std::unexpected{Failure{Error::InvalidObservation}};
         }
         core::Address::Bytes address{};
@@ -315,8 +306,8 @@ auto decodeMessagePassed(const PortalRoute& route,
     if (!sender || !target) {
         return std::unexpected{Failure{Error::InvalidObservation}};
     }
-    constexpr std::array types{abi::Type::UInt256, abi::Type::UInt256,
-        abi::Type::DynamicBytes, abi::Type::Bytes32};
+    constexpr std::array types{
+        abi::Type::UInt256, abi::Type::UInt256, abi::Type::DynamicBytes, abi::Type::Bytes32};
     auto decoded = abi::decode(types, data);
     if (!decoded) {
         return std::unexpected{Failure{decoded.error()}};
@@ -335,14 +326,13 @@ auto decodeMessagePassed(const PortalRoute& route,
     if (expected == zeroHash || *computed != expected) {
         return std::unexpected{Failure{Error::HashMismatch}};
     }
-    return ObservedWithdrawal{route.passer, position, expected, fields.nonce,
-        fields.sender, fields.target, fields.value, fields.gasLimit, std::move(payload)};
+    return ObservedWithdrawal{route.passer, position, expected, fields.nonce, fields.sender, fields.target,
+        fields.value, fields.gasLimit, std::move(payload)};
 }
 
-auto reconcileWithdrawal(const PortalRoute& route,
-    const ObservedWithdrawal& withdrawal, const FlagObservation& sent,
-    const FlagObservation& finalized, const core::Address& expectedProofSubmitter,
-    const std::optional<ReadinessObservation>& readiness,
+auto reconcileWithdrawal(const PortalRoute& route, const ObservedWithdrawal& withdrawal,
+    const FlagObservation& sent, const FlagObservation& finalized,
+    const core::Address& expectedProofSubmitter, const std::optional<ReadinessObservation>& readiness,
     const crypto::KeccakProvider& provider) -> std::expected<WithdrawalStatus, Failure>
 {
     if (!portalRouteValid(route)) {
@@ -351,12 +341,10 @@ auto reconcileWithdrawal(const PortalRoute& route,
     const auto matches = [](const contract::Target& actual, const contract::Target& expected) {
         return actual.chainId == expected.chainId && actual.address == expected.address;
     };
-    const auto validBlock = [](const evm::events::BlockPosition& block,
-        const contract::Target& target) {
+    const auto validBlock = [](const evm::events::BlockPosition& block, const contract::Target& target) {
         return block.chainId == target.chainId && block.hash != zeroHash;
     };
-    if (!matches(withdrawal.passer, route.passer) ||
-        !validBlock(withdrawal.position.block, route.passer) ||
+    if (!matches(withdrawal.passer, route.passer) || !validBlock(withdrawal.position.block, route.passer) ||
         withdrawal.position.transactionHash == zeroHash || withdrawal.hash == zeroHash ||
         !matches(sent.contract, route.passer) || !validBlock(sent.block, route.passer) ||
         !matches(finalized.contract, route.portal) || !validBlock(finalized.block, route.portal) ||
@@ -366,8 +354,8 @@ auto reconcileWithdrawal(const PortalRoute& route,
             sent.block.hash != withdrawal.position.block.hash)) {
         return std::unexpected{Failure{Error::ObservationMismatch}};
     }
-    const Withdrawal fields{withdrawal.nonce, withdrawal.sender, withdrawal.target,
-        withdrawal.value, withdrawal.gasLimit, withdrawal.data};
+    const Withdrawal fields{withdrawal.nonce, withdrawal.sender, withdrawal.target, withdrawal.value,
+        withdrawal.gasLimit, withdrawal.data};
     const auto computed = hashWithdrawal(fields, provider);
     if (!computed) {
         return std::unexpected{computed.error()};
@@ -380,10 +368,10 @@ auto reconcileWithdrawal(const PortalRoute& route,
     if (!sent.value) {
         return std::unexpected{Failure{Error::ObservationMismatch}};
     }
-    if (readiness && (!matches(readiness->portal, route.portal) ||
-            readiness->block != finalized.block || readiness->withdrawalHash != withdrawal.hash ||
-            expectedProofSubmitter == zeroAddress || readiness->proofSubmitter != expectedProofSubmitter ||
-            finalized.value)) {
+    if (readiness &&
+        (!matches(readiness->portal, route.portal) || readiness->block != finalized.block ||
+            readiness->withdrawalHash != withdrawal.hash || expectedProofSubmitter == zeroAddress ||
+            readiness->proofSubmitter != expectedProofSubmitter || finalized.value)) {
         return std::unexpected{Failure{Error::ObservationMismatch}};
     }
     if (finalized.value) {
@@ -392,8 +380,8 @@ auto reconcileWithdrawal(const PortalRoute& route,
     return readiness ? WithdrawalStatus::ReadyAtObservation : WithdrawalStatus::Sent;
 }
 
-auto hashOutputRootV0(const OutputRootProof& proof, const crypto::KeccakProvider& provider)
-    -> std::expected<core::Hash256, Failure>
+auto hashOutputRootV0(const OutputRootProof& proof,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
 {
     if (proof.version != zeroHash) {
         return std::unexpected{Failure{Error::UnsupportedOutputVersion}};
@@ -415,8 +403,8 @@ namespace {
 
 namespace rlp = encoding::rlp;
 
-auto proofDigest(std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
-    -> std::expected<core::Hash256, Failure>
+auto proofDigest(std::span<const std::uint8_t> data,
+    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
 {
     const auto digest = provider.digest(std::as_bytes(data));
     if (!digest) {
@@ -425,8 +413,8 @@ auto proofDigest(std::span<const std::uint8_t> data, const crypto::KeccakProvide
     return *digest;
 }
 
-auto boundProof(std::span<const std::vector<std::uint8_t>> nodes, std::size_t& remaining)
-    -> std::expected<void, Failure>
+auto boundProof(
+    std::span<const std::vector<std::uint8_t>> nodes, std::size_t& remaining) -> std::expected<void, Failure>
 {
     if (nodes.empty()) {
         return std::unexpected{Failure{Error::EmptyProof}};
@@ -450,8 +438,8 @@ auto boundProof(std::span<const std::vector<std::uint8_t>> nodes, std::size_t& r
 // or terminates; every supplied proof node must be consumed. Embedded nodes
 // may be represented inline alone or repeated verbatim in the ordered proof.
 auto trieValue(const core::Hash256& root, const core::Hash256& key,
-    std::span<const std::vector<std::uint8_t>> proof, const crypto::KeccakProvider& provider)
-    -> std::expected<rlp::Bytes, Failure>
+    std::span<const std::vector<std::uint8_t>> proof,
+    const crypto::KeccakProvider& provider) -> std::expected<rlp::Bytes, Failure>
 {
     const auto rootDigest = proofDigest(proof.front(), provider);
     if (!rootDigest) {
@@ -473,8 +461,8 @@ auto trieValue(const core::Hash256& root, const core::Hash256& key,
     const auto descend = [&](const rlp::Bytes& child) -> std::expected<rlp::Bytes, Failure> {
         const auto reference = rlp::decodeBytes(child);
         if (reference) {
-            if (reference->size() != core::Hash256::Bytes{}.size() ||
-                consumed == proof.size() || proof[consumed].size() < 32) {
+            if (reference->size() != core::Hash256::Bytes{}.size() || consumed == proof.size() ||
+                proof[consumed].size() < 32) {
                 return std::unexpected{Failure{Error::InvalidProof}};
             }
             const auto actual = proofDigest(proof[consumed], provider);
@@ -524,8 +512,7 @@ auto trieValue(const core::Hash256& root, const core::Hash256& key,
         const auto flags = static_cast<std::uint8_t>(compact->front() >> 4U);
         const bool odd = (flags & 1U) != 0;
         const bool leaf = (flags & 2U) != 0;
-        if (flags > 3 || (!odd && (compact->front() & 0x0fU) != 0) ||
-            compact->size() > 33) {
+        if (flags > 3 || (!odd && (compact->front() & 0x0fU) != 0) || compact->size() > 33) {
             return std::unexpected{Failure{Error::InvalidProof}};
         }
         const std::size_t length = 2 * (compact->size() - 1) + (odd ? 1U : 0U);
@@ -567,17 +554,16 @@ auto trieValue(const core::Hash256& root, const core::Hash256& key,
 
 auto verifySentMessageV0(const PortalRoute& route, const core::Hash256& withdrawalHash,
     const OutputRootProof& outputRoot, const core::Hash256& expectedOutputRoot,
-    const core::Hash256& expectedCodeHash,
-    std::span<const std::vector<std::uint8_t>> accountProof,
+    const core::Hash256& expectedCodeHash, std::span<const std::vector<std::uint8_t>> accountProof,
     std::span<const std::vector<std::uint8_t>> storageProof,
     const crypto::KeccakProvider& provider) -> std::expected<void, Failure>
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
     }
-    if (withdrawalHash == zeroHash || expectedOutputRoot == zeroHash ||
-        expectedCodeHash == zeroHash || outputRoot.stateRoot == zeroHash ||
-        outputRoot.messagePasserStorageRoot == zeroHash || outputRoot.latestBlockHash == zeroHash) {
+    if (withdrawalHash == zeroHash || expectedOutputRoot == zeroHash || expectedCodeHash == zeroHash ||
+        outputRoot.stateRoot == zeroHash || outputRoot.messagePasserStorageRoot == zeroHash ||
+        outputRoot.latestBlockHash == zeroHash) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     std::size_t remaining = maximumProofBytes;
@@ -602,8 +588,8 @@ auto verifySentMessageV0(const PortalRoute& route, const core::Hash256& withdraw
         return std::unexpected{account.error()};
     }
     const auto fields = rlp::decodeList(*account);
-    if (!fields || fields->size() != 4 ||
-        !rlp::decodeUnsigned((*fields)[0]) || !rlp::decodeUnsigned((*fields)[1])) {
+    if (!fields || fields->size() != 4 || !rlp::decodeUnsigned((*fields)[0]) ||
+        !rlp::decodeUnsigned((*fields)[1])) {
         return std::unexpected{Failure{Error::InvalidProof}};
     }
     const auto storageRoot = rlp::decodeBytes((*fields)[2]);
@@ -671,19 +657,19 @@ auto proveWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
         return std::unexpected{Failure{Error::HashMismatch}};
     }
     const auto word = scalar(abi::ScalarKind::FixedBytes, 32);
-    const auto schema = tuple({withdrawalSchema(), scalar(abi::ScalarKind::Unsigned, 256),
-        tuple({word, word, word, word}),
-        {.kind = aggregate::Kind::DynamicArray, .children = {scalar(abi::ScalarKind::DynamicBytes)}}});
+    const auto schema =
+        tuple({withdrawalSchema(), scalar(abi::ScalarKind::Unsigned, 256), tuple({word, word, word, word}),
+            {.kind = aggregate::Kind::DynamicArray, .children = {scalar(abi::ScalarKind::DynamicBytes)}}});
     aggregate::Node::Children nodes;
     nodes.reserve(proofNodes.size());
     for (const auto& node : proofNodes) {
         nodes.push_back({abi::ScalarValue{abi::Bytes{node.begin(), node.end()}}});
     }
-    const aggregate::Node value{aggregate::Node::Children{withdrawalNode(withdrawal),
-        {abi::ScalarValue{disputeGameIndex}},
-        {aggregate::Node::Children{hashNode(outputRoot.version), hashNode(outputRoot.stateRoot),
-            hashNode(outputRoot.messagePasserStorageRoot), hashNode(outputRoot.latestBlockHash)}},
-        {std::move(nodes)}}};
+    const aggregate::Node value{
+        aggregate::Node::Children{withdrawalNode(withdrawal), {abi::ScalarValue{disputeGameIndex}},
+            {aggregate::Node::Children{hashNode(outputRoot.version), hashNode(outputRoot.stateRoot),
+                hashNode(outputRoot.messagePasserStorageRoot), hashNode(outputRoot.latestBlockHash)}},
+            {std::move(nodes)}}};
     return aggregateCall(route.portal, {0x48, 0x70, 0x49, 0x6f}, schema, value);
 }
 
@@ -699,8 +685,8 @@ auto finalizeWithdrawalV180(const PortalRoute& route, const Withdrawal& withdraw
         return std::unexpected{checked.error()};
     }
     const auto schema = tuple({withdrawalSchema(), scalar(abi::ScalarKind::Address)});
-    const aggregate::Node value{aggregate::Node::Children{
-        withdrawalNode(withdrawal), {abi::ScalarValue{proofSubmitter}}}};
+    const aggregate::Node value{
+        aggregate::Node::Children{withdrawalNode(withdrawal), {abi::ScalarValue{proofSubmitter}}}};
     return aggregateCall(route.portal, {0x43, 0xca, 0x1c, 0x50}, schema, value);
 }
 

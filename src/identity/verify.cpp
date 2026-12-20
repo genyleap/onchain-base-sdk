@@ -40,14 +40,13 @@ bool validAction(std::string_view action)
 {
     return !action.empty() && action.size() <= maximumActionSize &&
            std::ranges::all_of(action, [](char value) {
-               return (value >= 'a' && value <= 'z') || (value >= '0' && value <= '9') ||
-                      value == '_';
+               return (value >= 'a' && value <= 'z') || (value >= '0' && value <= '9') || value == '_';
            });
 }
 
 constexpr std::size_t maximumTraits{8};
 
-auto providerName(Provider provider) -> std::string_view
+std::string_view providerName(Provider provider)
 {
     switch (provider) {
     case Provider::X:
@@ -62,7 +61,7 @@ auto providerName(Provider provider) -> std::string_view
     return {};
 }
 
-auto operationName(Operation operation) -> std::string_view
+std::string_view operationName(Operation operation)
 {
     switch (operation) {
     case Operation::Equal:
@@ -84,11 +83,10 @@ auto operationName(Operation operation) -> std::string_view
 bool validTextTrait(std::string_view value)
 {
     constexpr std::size_t maximumTextSize{128};
-    return !value.empty() && value.size() <= maximumTextSize &&
-           std::ranges::all_of(value, [](char c) {
-               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-                      c == '-' || c == '.' || c == '_' || c == '~';
-           });
+    return !value.empty() && value.size() <= maximumTextSize && std::ranges::all_of(value, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+               c == '.' || c == '_' || c == '~';
+    });
 }
 
 bool validVerificationType(const Trait& trait)
@@ -124,38 +122,35 @@ bool validVerificationType(const Trait& trait)
 bool validTrait(Provider provider, const Trait& trait)
 {
     const bool boolean = (provider == Provider::X && trait.name == "verified") ||
-                         (provider == Provider::Coinbase && (trait.name == "coinbase_one_active" ||
-                                                             trait.name == "coinbase_one_billed"));
+                         (provider == Provider::Coinbase &&
+                             (trait.name == "coinbase_one_active" || trait.name == "coinbase_one_billed"));
     if (boolean) {
-        return trait.operation == Operation::Equal &&
-               (trait.value == "true" || trait.value == "false");
+        return trait.operation == Operation::Equal && (trait.value == "true" || trait.value == "false");
     }
     if (provider == Provider::X && trait.name == "verified_type") {
         return validVerificationType(trait);
     }
     const bool text =
-        (provider == Provider::Instagram &&
-         (trait.name == "username" || trait.name == "instagram_id")) ||
+        (provider == Provider::Instagram && (trait.name == "username" || trait.name == "instagram_id")) ||
         (provider == Provider::TikTok &&
-         (trait.name == "open_id" || trait.name == "union_id" || trait.name == "display_name"));
+            (trait.name == "open_id" || trait.name == "union_id" || trait.name == "display_name"));
     if (text) {
         return trait.operation == Operation::Equal && validTextTrait(trait.value);
     }
-    const bool integer = (provider == Provider::X && trait.name == "followers") ||
-                         (provider == Provider::Instagram && trait.name == "followers_count") ||
-                         (provider == Provider::TikTok &&
-                          (trait.name == "follower_count" || trait.name == "following_count" ||
-                           trait.name == "likes_count" || trait.name == "video_count"));
+    const bool integer =
+        (provider == Provider::X && trait.name == "followers") ||
+        (provider == Provider::Instagram && trait.name == "followers_count") ||
+        (provider == Provider::TikTok && (trait.name == "follower_count" || trait.name == "following_count" ||
+                                             trait.name == "likes_count" || trait.name == "video_count"));
     return integer && trait.operation != Operation::In && !operationName(trait.operation).empty() &&
            trait.value.size() <= 20 && core::UInt256::fromDecimal(trait.value).has_value();
 }
 
 bool validToken(std::string_view token)
 {
-    return !token.empty() && token.size() <= maximumTokenSize &&
-           std::ranges::all_of(token, [](char value) {
-               return value >= '!' && value <= '~';
-           });
+    return !token.empty() && token.size() <= maximumTokenSize && std::ranges::all_of(token, [](char value) {
+        return value >= '!' && value <= '~';
+    });
 }
 
 auto stringField(const json::Node& object, std::string_view key) -> const json::Node*
@@ -184,7 +179,7 @@ void appendJsonString(std::string& output, std::string_view value)
     output += '"';
 }
 
-auto signatureHex(const crypto::Signature& signature) -> std::string
+std::string signatureHex(const crypto::Signature& signature)
 {
     constexpr std::string_view hex{"0123456789abcdef"};
     std::string result{"0x"};
@@ -210,16 +205,13 @@ struct ParsedOnchain final {
     std::array<std::uint8_t, 65> signature;
 };
 
-auto parseOnchain(
-    std::uint16_t status,
-    std::string_view body,
+auto parseOnchain(std::uint16_t status, std::string_view body,
     const OnchainInspectionPolicy& policy) -> std::expected<ParsedOnchain, OnchainInspectionFailure>
 {
     using E = OnchainInspectionError;
     constexpr std::uint64_t maximumExpiration{(std::uint64_t{1} << 40) - 1};
-    if (policy.chainId != 84532 || policy.nowUnixSeconds == 0 ||
-        policy.nowUnixSeconds > maximumExpiration || policy.maximumRemainingSeconds == 0 ||
-        policy.maximumRemainingSeconds > 3600) {
+    if (policy.chainId != 84532 || policy.nowUnixSeconds == 0 || policy.nowUnixSeconds > maximumExpiration ||
+        policy.maximumRemainingSeconds == 0 || policy.maximumRemainingSeconds > 3600) {
         return std::unexpected{OnchainInspectionFailure{E::InvalidPolicy}};
     }
     if (body.size() > maximumResponseSize) {
@@ -238,19 +230,16 @@ auto parseOnchain(
     const auto hex = [](std::string_view value, std::size_t bytes) {
         return value.size() == 2 + bytes * 2 && value.starts_with("0x") &&
                std::ranges::all_of(value.substr(2), [](char c) {
-                   return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
-                          (c >= 'A' && c <= 'F');
+                   return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
                });
     };
     if (object->kind != json::Kind::Object || object->children.size() != 3 || !identity ||
         !hex(identity->text, 32) ||
-        std::ranges::all_of(
-            std::string_view{identity->text}.substr(2),
+        std::ranges::all_of(std::string_view{identity->text}.substr(2),
             [](char c) {
                 return c == '0';
             }) ||
-        !signature || !hex(signature->text, 65) || !expiration ||
-        expiration->kind != json::Kind::Number) {
+        !signature || !hex(signature->text, 65) || !expiration || expiration->kind != json::Kind::Number) {
         return std::unexpected{OnchainInspectionFailure{E::InvalidSchema}};
     }
     std::uint64_t seconds{};
@@ -277,8 +266,7 @@ auto parseOnchain(
         bytes[i] = static_cast<std::uint8_t>(
             nibble(signature->text[2 + i * 2]) * 16 + nibble(signature->text[3 + i * 2]));
     }
-    return ParsedOnchain{
-        {seconds, remaining}, core::Hash256::fromHex(identity->text).value(), bytes};
+    return ParsedOnchain{{seconds, remaining}, core::Hash256::fromHex(identity->text).value(), bytes};
 }
 
 struct CheckedRegistry final {
@@ -287,10 +275,7 @@ struct CheckedRegistry final {
     base::finality::Status finality;
 };
 
-auto checkedRegistry(
-    std::uint16_t status,
-    std::string_view body,
-    const RegistryPolicy& policy,
+auto checkedRegistry(std::uint16_t status, std::string_view body, const RegistryPolicy& policy,
     const base::finality::Heads& heads) -> std::expected<CheckedRegistry, RegistryFailure>
 {
     namespace abi = encoding::abi;
@@ -327,10 +312,7 @@ auto checkedRegistry(
         return std::unexpected{RegistryFailure{canonical.error()}};
     }
     constexpr crypto::Selector selector{0x8a, 0xa4, 0xa4, 0xbc};
-    const std::array<abi::Value, 5> values{
-        policy.consumer,
-        policy.wallet,
-        attestation->identityHash.bytes(),
+    const std::array<abi::Value, 5> values{policy.consumer, policy.wallet, attestation->identityHash.bytes(),
         *core::UInt256::fromDecimal(std::to_string(attestation->observation.expiration)),
         abi::Bytes{attestation->signature.begin(), attestation->signature.end()}};
     const auto parameters = abi::encode(values);
@@ -346,11 +328,8 @@ auto checkedRegistry(
 
 }
 
-auto inspectOnchainResponse(
-    std::uint16_t status,
-    std::string_view body,
-    const OnchainInspectionPolicy& policy)
-    -> std::expected<OnchainObservation, OnchainInspectionFailure>
+auto inspectOnchainResponse(std::uint16_t status, std::string_view body,
+    const OnchainInspectionPolicy& policy) -> std::expected<OnchainObservation, OnchainInspectionFailure>
 {
     const auto parsed = parseOnchain(status, body, policy);
     if (!parsed) {
@@ -359,10 +338,7 @@ auto inspectOnchainResponse(
     return parsed->observation;
 }
 
-auto prepareRegistryRead(
-    std::uint16_t status,
-    std::string_view body,
-    const RegistryPolicy& policy,
+auto prepareRegistryRead(std::uint16_t status, std::string_view body, const RegistryPolicy& policy,
     const base::finality::Heads& heads) -> std::expected<RegistryRead, RegistryFailure>
 {
     auto checked = checkedRegistry(status, body, policy, heads);
@@ -372,10 +348,7 @@ auto prepareRegistryRead(
     return std::move(checked->read);
 }
 
-auto confirmRegistryRead(
-    std::uint16_t status,
-    std::string_view body,
-    const RegistryPolicy& policy,
+auto confirmRegistryRead(std::uint16_t status, std::string_view body, const RegistryPolicy& policy,
     const base::finality::Heads& heads,
     const RegistryReply& reply) -> std::expected<RegistryObservation, RegistryFailure>
 {
@@ -399,18 +372,13 @@ auto confirmRegistryRead(
     if (!std::get<bool>(decoded->front())) {
         return std::unexpected{RegistryFailure{RegistryError::Rejected}};
     }
-    return RegistryObservation{
-        policy.registry,
-        policy.consumer,
-        policy.wallet,
-        checked->attestation.identityHash,
-        policy.block,
-        checked->finality,
+    return RegistryObservation{policy.registry, policy.consumer, policy.wallet,
+        checked->attestation.identityHash, policy.block, checked->finality,
         checked->attestation.observation.expiration};
 }
 
-auto validateRequest(std::string_view input, const RequestPolicy& policy)
-    -> std::expected<siwe::Message, RequestFailure>
+auto validateRequest(
+    std::string_view input, const RequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>
 {
     if (input.size() > siwe::maximumMessageSize) {
         return std::unexpected{RequestFailure{RequestError::SizeLimit}};
@@ -489,9 +457,7 @@ auto validateRequest(std::string_view input, const RequestPolicy& policy)
 
 namespace {
 
-auto verifyOriginal(
-    const siwe::Message& message,
-    const crypto::Signature& signature,
+auto verifyOriginal(const siwe::Message& message, const crypto::Signature& signature,
     const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery) -> std::expected<core::Hash256, SignatureFailure>
 {
@@ -533,22 +499,15 @@ auto verifyOriginal(
 
 }
 
-VerifiedRequest::VerifiedRequest(
-    siwe::Message message,
-    crypto::Signature signature,
-    core::Hash256 digest,
-    Provider provider,
-    std::string action)
+VerifiedRequest::VerifiedRequest(siwe::Message message, crypto::Signature signature, core::Hash256 digest,
+    Provider provider, std::string action)
     : m_message{std::move(message)}, m_signature{signature}, m_digest{digest}, m_provider{provider},
       m_action(std::move(action))
 {
 }
 
-auto VerifiedRequest::verify(
-    std::string_view input,
-    const RequestPolicy& policy,
-    const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak,
+auto VerifiedRequest::verify(std::string_view input, const RequestPolicy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedRequest, SignatureFailure>
 {
     auto message = validateRequest(input, policy);
@@ -583,17 +542,14 @@ auto VerifiedRequest::provider() const noexcept -> Provider
     return m_provider;
 }
 
-auto VerifiedRequest::action() const -> std::string
+std::string VerifiedRequest::action() const
 {
     return m_action;
 }
 
 namespace {
 
-auto consumeOriginal(
-    const siwe::Message& message,
-    const siwe::Policy& identity,
-    const core::Hash256& digest,
+auto consumeOriginal(const siwe::Message& message, const siwe::Policy& identity, const core::Hash256& digest,
     const siwe::challenge::Scope& scope,
     siwe::challenge::Store& store) -> std::expected<void, siwe::challenge::Error>
 {
@@ -602,18 +558,8 @@ auto consumeOriginal(
     if (scope.relyingParty == zero || scope.session == zero) {
         return std::unexpected{challenge::Error::InvalidScope};
     }
-    const challenge::Request request{
-        scope,
-        message.account,
-        message.chainId,
-        identity.domain,
-        identity.uri,
-        identity.nonce,
-        message.text,
-        digest,
-        message.issuedAt,
-        message.expiresAt,
-        identity.now};
+    const challenge::Request request{scope, message.account, message.chainId, identity.domain, identity.uri,
+        identity.nonce, message.text, digest, message.issuedAt, message.expiresAt, identity.now};
     switch (store.compareAndConsume(request)) {
     case challenge::Outcome::Consumed:
         return {};
@@ -633,9 +579,7 @@ auto consumeOriginal(
 
 }
 
-auto consumeRequest(
-    const VerifiedRequest& verified,
-    const RequestPolicy& current,
+auto consumeRequest(const VerifiedRequest& verified, const RequestPolicy& current,
     const siwe::challenge::Scope& scope,
     siwe::challenge::Store& store) -> std::expected<void, ConsumptionFailure>
 {
@@ -650,23 +594,22 @@ auto consumeRequest(
     if (!checked) {
         return std::unexpected{ConsumptionFailure{checked.error()}};
     }
-    const auto consumed =
-        consumeOriginal(*checked, current.identity, verified.digest(), scope, store);
+    const auto consumed = consumeOriginal(*checked, current.identity, verified.digest(), scope, store);
     if (!consumed) {
         return std::unexpected{ConsumptionFailure{consumed.error()}};
     }
     return {};
 }
 
-auto validateOnchainRequest(std::string_view input, const OnchainRequestPolicy& policy)
-    -> std::expected<siwe::Message, RequestFailure>
+auto validateOnchainRequest(std::string_view input,
+    const OnchainRequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>
 {
     if (input.size() > siwe::maximumMessageSize) {
         return std::unexpected{RequestFailure{RequestError::SizeLimit}};
     }
     constexpr core::Address zero{core::Address::Bytes{}};
-    if (policy.identity.chainId != *core::UInt256::fromDecimal("84532") ||
-        policy.identity.account == zero || policy.consumer == zero) {
+    if (policy.identity.chainId != *core::UInt256::fromDecimal("84532") || policy.identity.account == zero ||
+        policy.consumer == zero) {
         return std::unexpected{RequestFailure{RequestError::InvalidPolicy}};
     }
     auto suffix = std::string{"\nResources:\n- eip155:84532:"};
@@ -675,10 +618,8 @@ auto validateOnchainRequest(std::string_view input, const OnchainRequestPolicy& 
         return std::unexpected{RequestFailure{RequestError::ResourceMismatch}};
     }
     constexpr std::string_view statement{"Claim eligibility for a Base Verify onchain benefit."};
-    const siwe::ExtendedPolicy prefixPolicy{
-        policy.identity, statement, std::nullopt, std::nullopt, {}};
-    auto message =
-        siwe::validateExtended(input.substr(0, input.size() - suffix.size()), prefixPolicy);
+    const siwe::ExtendedPolicy prefixPolicy{policy.identity, statement, std::nullopt, std::nullopt, {}};
+    auto message = siwe::validateExtended(input.substr(0, input.size() - suffix.size()), prefixPolicy);
     if (!message) {
         return std::unexpected{RequestFailure{message.error()}};
     }
@@ -686,18 +627,11 @@ auto validateOnchainRequest(std::string_view input, const OnchainRequestPolicy& 
     return std::move(*message);
 }
 
-auto prepareOnchainRequest(
-    std::string_view input,
-    const OnchainRequestPolicy& policy,
-    const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery,
-    const siwe::account::Observation& observation,
-    const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge,
-    const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store)
-    -> std::expected<PreparedOnchainRequest, OnchainPreparationFailure>
+auto prepareOnchainRequest(std::string_view input, const OnchainRequestPolicy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery, const siwe::account::Observation& observation,
+    const base::finality::Heads& heads, std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<PreparedOnchainRequest, OnchainPreparationFailure>
 {
     const auto message = validateOnchainRequest(input, policy);
     if (!message) {
@@ -725,8 +659,8 @@ auto prepareOnchainRequest(
     return prepared;
 }
 
-auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)
-    -> std::expected<Report, Failure>
+auto decodeResponse(
+    std::uint16_t status, std::string_view body, const Policy& policy) -> std::expected<Report, Failure>
 {
     if (!validAction(policy.action) || policy.wallet == core::Address{core::Address::Bytes{}}) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -748,8 +682,8 @@ auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& p
         const auto* wallet = stringField(*object, "wallet");
         const auto* action = stringField(*object, "action");
         const auto* token = stringField(*object, "token");
-        if (object->children.size() != 3 || !wallet || !action || !token ||
-            !validAction(action->text) || !validToken(token->text)) {
+        if (object->children.size() != 3 || !wallet || !action || !token || !validAction(action->text) ||
+            !validToken(token->text)) {
             return std::unexpected{Failure{Error::InvalidSchema}};
         }
         const auto address = core::Address::fromHex(wallet->text);
@@ -768,9 +702,9 @@ auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& p
         const auto* code = json::field(*object, "code");
         const auto* message = stringField(*object, "message");
         const auto* details = json::field(*object, "details");
-        if (object->children.size() == 3 && code && code->kind == json::Kind::Number &&
-            code->text == "9" && message && message->text == "verification_traits_not_satisfied" &&
-            details && details->kind == json::Kind::Array && details->children.empty()) {
+        if (object->children.size() == 3 && code && code->kind == json::Kind::Number && code->text == "9" &&
+            message && message->text == "verification_traits_not_satisfied" && details &&
+            details->kind == json::Kind::Array && details->children.empty()) {
             return Report{Rejection::TraitsNotSatisfied};
         }
     } else {
@@ -787,17 +721,12 @@ auto decodeResponse(std::uint16_t status, std::string_view body, const Policy& p
     return std::unexpected{Failure{Error::InvalidSchema}};
 }
 
-PreparedRequest::PreparedRequest(
-    std::string body,
-    core::Address wallet,
-    std::string action) noexcept
+PreparedRequest::PreparedRequest(std::string body, core::Address wallet, std::string action) noexcept
     : m_body{std::move(body)}, m_wallet{wallet}, m_action(std::move(action))
 {
 }
 
-auto PreparedRequest::prepare(
-    const VerifiedRequest& verified,
-    const RequestPolicy& current,
+auto PreparedRequest::prepare(const VerifiedRequest& verified, const RequestPolicy& current,
     const siwe::challenge::Scope& scope,
     siwe::challenge::Store& store) -> std::expected<PreparedRequest, ConsumptionFailure>
 {
@@ -814,15 +743,10 @@ auto PreparedRequest::prepare(
     return prepared;
 }
 
-auto prepareCheckedRequest(
-    const VerifiedRequest& verified,
-    const RequestPolicy& current,
-    const siwe::account::Observation& observation,
-    const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge,
-    const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store)
-    -> std::expected<CheckedPreparedRequest, CheckedPreparationFailure>
+auto prepareCheckedRequest(const VerifiedRequest& verified, const RequestPolicy& current,
+    const siwe::account::Observation& observation, const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope,
+    siwe::challenge::Store& store) -> std::expected<CheckedPreparedRequest, CheckedPreparationFailure>
 {
     const auto original = verified.message();
     const auto checked = validateRequest(original.text, current);
@@ -841,22 +765,19 @@ auto prepareCheckedRequest(
     return CheckedPreparedRequest{std::move(*prepared), *account};
 }
 
-auto PreparedRequest::body() const noexcept -> std::string_view
+std::string_view PreparedRequest::body() const noexcept
 {
     return m_body;
 }
 
-auto PreparedRequest::correlate(std::uint16_t status, std::string_view response) const
-    -> std::expected<Report, Failure>
+auto PreparedRequest::correlate(
+    std::uint16_t status, std::string_view response) const -> std::expected<Report, Failure>
 {
     return decodeResponse(status, response, Policy{m_wallet, m_action});
 }
 
-auto PreparedRequest::consumeToken(
-    std::uint16_t status,
-    std::string_view response,
-    const core::Hash256& application,
-    TokenStore& store) const -> std::expected<void, TokenFailure>
+auto PreparedRequest::consumeToken(std::uint16_t status, std::string_view response,
+    const core::Hash256& application, TokenStore& store) const -> std::expected<void, TokenFailure>
 {
     if (application == core::Hash256{core::Hash256::Bytes{}}) {
         return std::unexpected{TokenFailure{TokenError::InvalidApplication}};

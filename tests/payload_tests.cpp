@@ -38,8 +38,7 @@ auto hash(std::uint8_t value) -> core::Hash256
 // Synthetic provider for testing the approval contract only.
 class Provider final : public crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte>) const
-        -> std::expected<core::Hash256, crypto::Error> override
+    auto digest(std::span<const std::byte>) const -> std::expected<core::Hash256, crypto::Error> override
     {
         ++calls;
         if (fail) {
@@ -54,19 +53,19 @@ public:
 
 auto policy() -> approval::Policy
 {
-    return {.authorization = {
-        .requirement = {
-            .chainId = *core::UInt256::fromDecimal("84532"),
-            .asset = *core::Address::fromHex("0x0000000000000000000000000000000000000011"),
-            .recipient = *core::Address::fromHex("0x0000000000000000000000000000000000000022"),
-            .maximumAmount = *core::UInt256::fromDecimal("100"),
-            .maximumTimeoutSeconds = 60,
-            .resource = "https://example.invalid/fixture",
-            .domainName = "Fixture",
-            .domainVersion = "1"},
-        .expectedPayer = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),
-        .nowUnixSeconds = 1000,
-        .maximumBackdateSeconds = 40},
+    return {
+        .authorization = {.requirement = {.chainId = *core::UInt256::fromDecimal("84532"),
+                              .asset = *core::Address::fromHex("0x0000000000000000000000000000000000000011"),
+                              .recipient =
+                                  *core::Address::fromHex("0x0000000000000000000000000000000000000022"),
+                              .maximumAmount = *core::UInt256::fromDecimal("100"),
+                              .maximumTimeoutSeconds = 60,
+                              .resource = "https://example.invalid/fixture",
+                              .domainName = "Fixture",
+                              .domainVersion = "1"},
+            .expectedPayer = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),
+            .nowUnixSeconds = 1000,
+            .maximumBackdateSeconds = 40},
         .maximumObservationAgeSeconds = 10};
 }
 
@@ -74,29 +73,34 @@ auto prepared() -> std::expected<auth::PreparedAuthorization, auth::Failure>
 {
     const auto p = policy().authorization;
     const auto& r = p.requirement;
-    return auth::PreparedAuthorization::capture({
-        .chainId = r.chainId, .asset = r.asset, .recipient = r.recipient,
-        .amount = r.maximumAmount, .maxTimeoutSeconds = r.maximumTimeoutSeconds,
-        .resource = std::string{r.resource}, .domainName = std::string{r.domainName},
-        .domainVersion = std::string{r.domainVersion}}, {
-        .payer = p.expectedPayer, .nonce = hash(1),
-        .validAfter = 980, .validBefore = 1060}, p);
+    return auth::PreparedAuthorization::capture({.chainId = r.chainId,
+                                                    .asset = r.asset,
+                                                    .recipient = r.recipient,
+                                                    .amount = r.maximumAmount,
+                                                    .maxTimeoutSeconds = r.maximumTimeoutSeconds,
+                                                    .resource = std::string{r.resource},
+                                                    .domainName = std::string{r.domainName},
+                                                    .domainVersion = std::string{r.domainVersion}},
+        {.payer = p.expectedPayer, .nonce = hash(1), .validAfter = 980, .validBefore = 1060}, p);
 }
 
 auto observation() -> approval::Observation
 {
     const auto p = policy().authorization;
     return {.chainId = p.requirement.chainId,
-            .blockNumber = 42, .blockHash = hash(2), .blockUnixSeconds = 998,
-            .asset = p.requirement.asset, .payer = p.expectedPayer,
-            .nonce = hash(1), .domainSeparator = hash(7),
-            .nonceState = approval::NonceState::Unused};
+        .blockNumber = 42,
+        .blockHash = hash(2),
+        .blockUnixSeconds = 998,
+        .asset = p.requirement.asset,
+        .payer = p.expectedPayer,
+        .nonce = hash(1),
+        .domainSeparator = hash(7),
+        .nonceState = approval::NonceState::Unused};
 }
 
 class VerificationHash final : public crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, crypto::Error> override
+    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
     {
         ++calls;
         if (calls == failAt) {
@@ -118,12 +122,12 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    auto recover(const core::Hash256& value, const crypto::Signature& signature) const
-        -> std::expected<crypto::PublicKey, crypto::Error> override
+    auto recover(const core::Hash256& value,
+        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
     {
         ++calls;
-        if (fail || value != hash(7) || signature.parity() != 1 ||
-            signature.bytes()[31] != 1 || signature.bytes()[63] != 2) {
+        if (fail || value != hash(7) || signature.parity() != 1 || signature.bytes()[31] != 1 ||
+            signature.bytes()[63] != 2) {
             return std::unexpected{crypto::Error::InvalidSignature};
         }
         // Test double only; not a curve-validated key.
@@ -136,8 +140,7 @@ public:
     bool fail{};
 };
 
-
-auto fixture() -> std::string
+std::string fixture()
 {
     return R"({"x402Version":2,"resource":{"url":"https://example.invalid/fixture"},"accepted":{"scheme":"exact","network":"eip155:84532","amount":"100","asset":"0x0000000000000000000000000000000000000011","payTo":"0x0000000000000000000000000000000000000022","maxTimeoutSeconds":60,"extra":{"name":"Fixture","version":"1"}},"payload":{"signature":"0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000021c","authorization":{"from":"0x0000000000000000000000000000000000000033","to":"0x0000000000000000000000000000000000000022","value":"100","validAfter":"980","validBefore":"1060","nonce":"0x0101010101010101010101010101010101010101010101010101010101010101"}}})";
 }
@@ -155,8 +158,8 @@ int run(std::string_view scenario)
     if (!review) {
         return 2;
     }
-    const auto approved = approval::ApprovedAuthorization::approve(
-        *review, observed, constraints, approval::Decision::Approve);
+    const auto approved =
+        approval::ApprovedAuthorization::approve(*review, observed, constraints, approval::Decision::Approve);
     crypto::Signature::Bytes compact{};
     compact[31] = 1;
     compact[63] = 2;
@@ -183,8 +186,8 @@ int run(std::string_view scenario)
         }
         changed.replace(pos, 4, "021b");
         const auto mismatch = payload::validate(changed, *verified, observed, constraints);
-        if (mismatch || mismatch.error() != payload::Failure{
-                wire::PayloadFailure{wire::PayloadError::SignatureMismatch}}) {
+        if (mismatch || mismatch.error() !=
+                            payload::Failure{wire::PayloadFailure{wire::PayloadError::SignatureMismatch}}) {
             return 7;
         }
         changed = json;
@@ -194,29 +197,32 @@ int run(std::string_view scenario)
         }
         changed.replace(amount, std::string_view{R"("amount":"100")"}.size(), R"("amount":"99")");
         const auto different = payload::validate(changed, *verified, observed, constraints);
-        return !different && different.error() == payload::Failure{
-            wire::PayloadFailure{wire::PayloadError::RequirementMismatch}} ? 0 : 9;
+        return !different && different.error() == payload::Failure{wire::PayloadFailure{
+                                                      wire::PayloadError::RequirementMismatch}}
+                   ? 0
+                   : 9;
     }
     if (scenario == "current") {
         auto changed = observed;
         ++changed.blockNumber;
         const auto rejected = payload::validate(json, *verified, changed, constraints);
-        if (rejected || rejected.error() != payload::Failure{
-                approval::Failure{approval::Error::ObservationChanged}}) {
+        if (rejected ||
+            rejected.error() != payload::Failure{approval::Failure{approval::Error::ObservationChanged}}) {
             return 10;
         }
         auto p = constraints;
         p.authorization.nowUnixSeconds = 1009;
         const auto stale = payload::validate(json, *verified, observed, p);
-        if (stale || stale.error() != payload::Failure{
-                approval::Failure{approval::Error::StaleObservation}}) {
+        if (stale || stale.error() != payload::Failure{approval::Failure{approval::Error::StaleObservation}}) {
             return 11;
         }
         p = constraints;
         p.authorization.requirement.maximumAmount = *core::UInt256::fromDecimal("101");
         const auto relaxed = payload::validate(json, *verified, observed, p);
-        return !relaxed && relaxed.error() == payload::Failure{
-            approval::Failure{approval::Error::PolicyChanged}} ? 0 : 12;
+        return !relaxed &&
+                       relaxed.error() == payload::Failure{approval::Failure{approval::Error::PolicyChanged}}
+                   ? 0
+                   : 12;
     }
     return 13;
 }

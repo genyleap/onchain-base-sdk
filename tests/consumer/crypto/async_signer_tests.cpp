@@ -33,10 +33,11 @@ static_assert(!std::is_move_constructible_v<signing::AsyncSession>);
 
 class BadDigest final : public crypto::KeccakProvider {
 public:
-    explicit BadDigest(bool throws) noexcept : m_throws{throws} {}
+    explicit BadDigest(bool throws) noexcept : m_throws{throws}
+    {
+    }
 
-    auto digest(std::span<const std::byte>) const
-        -> std::expected<core::Hash256, crypto::Error> override
+    auto digest(std::span<const std::byte>) const -> std::expected<core::Hash256, crypto::Error> override
     {
         if (m_throws) {
             throw std::runtime_error{"fixture digest exception"};
@@ -50,7 +51,7 @@ private:
 
 using Result = std::expected<signing::VerifiedSignature, signing::AsyncFailure>;
 
-template<typename T, typename Error>
+template <typename T, typename Error>
 bool failed(const std::expected<T, signing::AsyncFailure>& result, Error expected)
 {
     if (result) {
@@ -71,9 +72,9 @@ int run(std::string_view test)
     const crypto::EthashKeccak keccak{};
     const crypto::Secp256k1Recovery recovery{};
     const auto chain = core::UInt256::fromQuantity("0x1");
-    const auto sender = core::Address::fromHex(
-        test == "wrong-signer" ? "0x0000000000000000000000000000000000000001"
-                               : "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf");
+    const auto sender =
+        core::Address::fromHex(test == "wrong-signer" ? "0x0000000000000000000000000000000000000001"
+                                                      : "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf");
     if (!chain || !sender) {
         return 1;
     }
@@ -85,8 +86,8 @@ int run(std::string_view test)
     if (!prepared) {
         return 2;
     }
-    const auto evidence = signing::SimulationEvidence::record(
-        *prepared, block, signing::SimulationOutcome::Succeeded);
+    const auto evidence =
+        signing::SimulationEvidence::record(*prepared, block, signing::SimulationOutcome::Succeeded);
     if (!evidence) {
         return 3;
     }
@@ -98,11 +99,11 @@ int run(std::string_view test)
     const signing::AttemptId id{{1}};
     const signing::AttemptId other{{2}};
     signing::AsyncSession session{*approved, test == "null-id" ? signing::AttemptId{} : id};
-    const std::vector<std::uint8_t> compact{
-        0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b, 0x07,
-        0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98,
-        0x4a, 0xce, 0xbb, 0x98, 0xef, 0x49, 0x13, 0x92, 0x93, 0x78, 0x53, 0x55, 0x42, 0xc6, 0xf8, 0xab,
-        0xcb, 0x44, 0xd3, 0x59, 0x1b, 0xfc, 0x50, 0xbf, 0xeb, 0x88, 0x9c, 0xea, 0x1d, 0xe0, 0xa3, 0x69};
+    const std::vector<std::uint8_t> compact{0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62,
+        0x95, 0xce, 0x87, 0x0b, 0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b,
+        0x16, 0xf8, 0x17, 0x98, 0x4a, 0xce, 0xbb, 0x98, 0xef, 0x49, 0x13, 0x92, 0x93, 0x78, 0x53, 0x55, 0x42,
+        0xc6, 0xf8, 0xab, 0xcb, 0x44, 0xd3, 0x59, 0x1b, 0xfc, 0x50, 0xbf, 0xeb, 0x88, 0x9c, 0xea, 0x1d, 0xe0,
+        0xa3, 0x69};
     signing::AsyncReply reply{.id = id, .result = signing::SignerReply{.compact = compact, .parity = 0}};
     if (session.phase() != AsyncPhase::Ready) {
         return 5;
@@ -110,13 +111,14 @@ int run(std::string_view test)
     if (test == "cancel-before") {
         session.cancel();
         return session.phase() == AsyncPhase::CancelledBeforeDispatch &&
-               failed(session.begin(block, keccak), AsyncError::InvalidState) &&
-               failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState)
-            ? 0 : 6;
+                       failed(session.begin(block, keccak), AsyncError::InvalidState) &&
+                       failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState)
+                   ? 0
+                   : 6;
     }
     if (test == "early-reply" &&
         (!failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState) ||
-         session.phase() != AsyncPhase::Ready)) {
+            session.phase() != AsyncPhase::Ready)) {
         return 7;
     }
     auto stale = block;
@@ -125,12 +127,14 @@ int run(std::string_view test)
         const BadDigest bad{false};
         const auto request = session.begin(test == "stale-before" ? stale : block,
             test == "digest-before" ? static_cast<const crypto::KeccakProvider&>(bad) : keccak);
-        const bool correct = test == "stale-before"
-            ? failed(request, signing::ApprovalError::BlockChanged)
-            : test == "null-id" ? failed(request, AsyncError::InvalidRequestId)
-                                : failed(request, signing::SignatureVerificationError::DigestMismatch);
+        const bool correct = test == "stale-before" ? failed(request, signing::ApprovalError::BlockChanged)
+                             : test == "null-id"
+                                 ? failed(request, AsyncError::InvalidRequestId)
+                                 : failed(request, signing::SignatureVerificationError::DigestMismatch);
         return correct && session.phase() == AsyncPhase::NotDispatched &&
-               failed(session.begin(block, keccak), AsyncError::InvalidState) ? 0 : 8;
+                       failed(session.begin(block, keccak), AsyncError::InvalidState)
+                   ? 0
+                   : 8;
     }
     if (test == "exception-before") {
         const BadDigest bad{true};
@@ -139,7 +143,9 @@ int run(std::string_view test)
             return request ? 9 : 10;
         } catch (const std::runtime_error&) {
             return session.phase() == AsyncPhase::NotDispatched &&
-                   failed(session.begin(block, keccak), AsyncError::InvalidState) ? 0 : 11;
+                           failed(session.begin(block, keccak), AsyncError::InvalidState)
+                       ? 0
+                       : 11;
         }
     }
     auto request = session.begin(block, keccak);
@@ -157,8 +163,10 @@ int run(std::string_view test)
         session.cancel();
         session.cancel();
         return session.phase() == AsyncPhase::RequiresReconciliation &&
-               failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState) &&
-               failed(session.begin(block, keccak), AsyncError::InvalidState) ? 0 : 13;
+                       failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState) &&
+                       failed(session.begin(block, keccak), AsyncError::InvalidState)
+                   ? 0
+                   : 13;
     }
     if (test == "exception-after") {
         const BadDigest bad{true};
@@ -167,8 +175,9 @@ int run(std::string_view test)
             return result ? 14 : 15;
         } catch (const std::runtime_error&) {
             return session.phase() == AsyncPhase::RequiresReconciliation &&
-                   failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState)
-                ? 0 : 16;
+                           failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState)
+                       ? 0
+                       : 16;
         }
     }
     if (test == "wrong-id") {
@@ -184,10 +193,8 @@ int run(std::string_view test)
     }
     const BadDigest bad{false};
     // Delivery is a separate caller action; no framework or executor is required.
-    const std::optional<Result> result{session.complete(reply,
-        test == "stale-after" ? stale : block,
-        test == "digest-after" ? static_cast<const crypto::KeccakProvider&>(bad) : keccak,
-        recovery)};
+    const std::optional<Result> result{session.complete(reply, test == "stale-after" ? stale : block,
+        test == "digest-after" ? static_cast<const crypto::KeccakProvider&>(bad) : keccak, recovery)};
     if (!result || !failed(session.complete(reply, block, keccak, recovery), AsyncError::InvalidState) ||
         !failed(session.begin(block, keccak), AsyncError::InvalidState)) {
         return 17;
@@ -199,24 +206,24 @@ int run(std::string_view test)
             return 18;
         }
         const auto envelope = signing::SignedTransaction::assemble(**result, keccak);
-        const auto hash = core::Hash256::fromHex(
-            "0x927cbb060347db26c7ec07073f613e42e0aaa3c105b6ccfcc0f24bacfffe37e1");
+        const auto hash =
+            core::Hash256::fromHex("0x927cbb060347db26c7ec07073f613e42e0aaa3c105b6ccfcc0f24bacfffe37e1");
         return envelope && hash && envelope->hash().value == *hash ? 0 : 19;
     }
     if (test == "rejected") {
-        return session.phase() == AsyncPhase::Rejected && failed(*result, SignerError::Rejected)
-            ? 0 : 20;
+        return session.phase() == AsyncPhase::Rejected && failed(*result, SignerError::Rejected) ? 0 : 20;
     }
     if (session.phase() != AsyncPhase::RequiresReconciliation) {
         return 21;
     }
-    const bool correct = test == "wrong-id" ? failed(*result, AsyncError::CorrelationMismatch)
-        : test == "stale-after" ? failed(*result, signing::ApprovalError::BlockChanged)
+    const bool correct =
+        test == "wrong-id"       ? failed(*result, AsyncError::CorrelationMismatch)
+        : test == "stale-after"  ? failed(*result, signing::ApprovalError::BlockChanged)
         : test == "wrong-signer" ? failed(*result, signing::SignatureVerificationError::SignerMismatch)
         : test == "digest-after" ? failed(*result, signing::SignatureVerificationError::DigestMismatch)
-        : test == "unavailable" ? failed(*result, SignerError::Unavailable)
-        : test == "unknown" ? failed(*result, SignerError::UnknownOutcome)
-        : test == "malformed" && failed(*result, SignerError::Failed);
+        : test == "unavailable"  ? failed(*result, SignerError::Unavailable)
+        : test == "unknown"      ? failed(*result, SignerError::UnknownOutcome)
+                                 : test == "malformed" && failed(*result, SignerError::Failed);
     return correct ? 0 : 22;
 }
 

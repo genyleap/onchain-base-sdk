@@ -33,19 +33,13 @@ public:
      * @note Inputs and trusted providers are borrowed synchronously.
      * Provider and allocation exceptions may propagate. No signing or I/O.
      */
-    [[nodiscard]] static auto verify(
-        std::string_view input,
-        const siwe::Policy& policy,
-        const crypto::Signature& signature,
-        const crypto::KeccakProvider& keccak,
+    [[nodiscard]] static auto verify(std::string_view input, const siwe::Policy& policy,
+        const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
         const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>;
 
     /** @brief Same signature verification over the complete extended SIWE bytes. */
-    [[nodiscard]] static auto verifyExtended(
-        std::string_view input,
-        const siwe::ExtendedPolicy& policy,
-        const crypto::Signature& signature,
-        const crypto::KeccakProvider& keccak,
+    [[nodiscard]] static auto verifyExtended(std::string_view input, const siwe::ExtendedPolicy& policy,
+        const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
         const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>;
 
     VerifiedMessage(const VerifiedMessage&) = default;

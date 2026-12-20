@@ -30,13 +30,8 @@ namespace contract = onchain::evm::contract;
 
 namespace transport = onchain::transport;
 
-auto observe(
-    onchain::rpc::client::Client& client,
-    onchain::test::local_evm::Bridge& bridge,
-    contract::Target target,
-    const core::Hash256& node,
-    rpc::Method method,
-    rpc::Block block,
+auto observe(onchain::rpc::client::Client& client, onchain::test::local_evm::Bridge& bridge,
+    contract::Target target, const core::Hash256& node, rpc::Method method, rpc::Block block,
     transport::Options options) -> std::optional<rpc::Observation>
 {
     auto session = rpc::ReadSession::create(client, target, node, method, block, options);
@@ -70,17 +65,9 @@ int registrarRun(char** argv, std::string_view mode)
     const onchain::crypto::EthashKeccak provider;
     onchain::test::local_evm::Bridge bridge;
     onchain::rpc::client::Client client{bridge};
-    const transport::Options options{
-        .deadline = transport::Clock::now() + std::chrono::seconds{90}};
-    auto session = rpc::RegistrarPrimaryNameSession::create(
-        client,
-        {chain, *registrar},
-        {chain, *registry},
-        *account,
-        {*number, *hash},
-        options,
-        rpc::AsciiNameProfile::Alphanumeric,
-        provider);
+    const transport::Options options{.deadline = transport::Clock::now() + std::chrono::seconds{90}};
+    auto session = rpc::RegistrarPrimaryNameSession::create(client, {chain, *registrar}, {chain, *registry},
+        *account, {*number, *hash}, options, rpc::AsciiNameProfile::Alphanumeric, provider);
     if (!session) {
         return 18;
     }
@@ -88,12 +75,10 @@ int registrarRun(char** argv, std::string_view mode)
         auto result = (*session)->advance();
         if (!result) {
             const auto* error = std::get_if<rpc::ConfirmationFailure>(&result.error());
-            const auto expected = mode == "registrar-absent"
-                                      ? rpc::ConfirmationError::MissingName
-                                      : rpc::ConfirmationError::AddressMismatch;
+            const auto expected = mode == "registrar-absent" ? rpc::ConfirmationError::MissingName
+                                                             : rpc::ConfirmationError::AddressMismatch;
             return mode != "registrar" && error && *error == rpc::ConfirmationFailure{expected} &&
-                           (*session)->phase() == rpc::PrimaryReadPhase::Failed &&
-                           !(*session)->advance()
+                           (*session)->phase() == rpc::PrimaryReadPhase::Failed && !(*session)->advance()
                        ? 0
                        : 19;
         }
@@ -103,11 +88,9 @@ int registrarRun(char** argv, std::string_view mode)
             return mode == "registrar" && confirmed.registrar.chainId == chain &&
                            confirmed.registrar.address == *registrar &&
                            primary.name == "fixture.basetest.eth" && primary.account == *account &&
-                           primary.registry.address == *registry &&
-                           primary.registry.chainId == chain && primary.block.hash == *hash &&
-                           primary.block.number == *number &&
-                           (*session)->phase() == rpc::PrimaryReadPhase::Complete &&
-                           !(*session)->advance()
+                           primary.registry.address == *registry && primary.registry.chainId == chain &&
+                           primary.block.hash == *hash && primary.block.number == *number &&
+                           (*session)->phase() == rpc::PrimaryReadPhase::Complete && !(*session)->advance()
                        ? 0
                        : 20;
         }
@@ -135,17 +118,10 @@ int run(char** argv, bool composed)
     }
     onchain::test::local_evm::Bridge bridge;
     onchain::rpc::client::Client client{bridge};
-    const transport::Options options{
-        .deadline = transport::Clock::now() + std::chrono::seconds{90}};
+    const transport::Options options{.deadline = transport::Clock::now() + std::chrono::seconds{90}};
     if (composed) {
         auto session = rpc::PrimaryNameSession::create(
-            client,
-            registry,
-            *account,
-            block,
-            options,
-            rpc::AsciiNameProfile::Alphanumeric,
-            provider);
+            client, registry, *account, block, options, rpc::AsciiNameProfile::Alphanumeric, provider);
         if (!session) {
             return 13;
         }
@@ -180,13 +156,7 @@ int run(char** argv, bool composed)
         return 4;
     }
     const auto reverseName = observe(
-        client,
-        bridge,
-        {chain, *reverseRecord->address},
-        *reverse,
-        rpc::Method::ReverseName,
-        block,
-        options);
+        client, bridge, {chain, *reverseRecord->address}, *reverse, rpc::Method::ReverseName, block, options);
     if (!reverseName) {
         return 5;
     }
@@ -207,26 +177,13 @@ int run(char** argv, bool composed)
     if (!forwardRecord || !forwardRecord->address) {
         return 9;
     }
-    const auto forwardAddress = observe(
-        client,
-        bridge,
-        {chain, *forwardRecord->address},
-        *forward,
-        rpc::Method::ForwardAddress,
-        block,
-        options);
+    const auto forwardAddress = observe(client, bridge, {chain, *forwardRecord->address}, *forward,
+        rpc::Method::ForwardAddress, block, options);
     if (!forwardAddress) {
         return 10;
     }
-    const auto result = rpc::confirmPrimaryName(
-        registry,
-        *account,
-        block,
-        *reverseRegistry,
-        *reverseName,
-        *forwardRegistry,
-        *forwardAddress,
-        provider);
+    const auto result = rpc::confirmPrimaryName(registry, *account, block, *reverseRegistry, *reverseName,
+        *forwardRegistry, *forwardAddress, provider);
     return result && result->name == "fixture.basetest.eth" && result->account == *account &&
                    result->block.hash == *hash && result->block.number == *number
                ? 0

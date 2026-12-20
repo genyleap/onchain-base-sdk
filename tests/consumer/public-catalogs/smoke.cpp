@@ -46,28 +46,18 @@ void describe(const Failure& failure)
         [](const auto& error) {
             using T = std::remove_cvref_t<decltype(error)>;
             if constexpr (std::is_same_v<T, transport::Failure>) {
-                std::println(
-                    stderr,
-                    "transport code={} delivery={}",
-                    static_cast<int>(error.code),
+                std::println(stderr, "transport code={} delivery={}", static_cast<int>(error.code),
                     static_cast<int>(error.delivery));
             } else if constexpr (std::is_same_v<T, bridge::Error>) {
                 std::println(stderr, "local error={}", static_cast<int>(error));
             } else if constexpr (std::is_enum_v<std::remove_cvref_t<decltype(error.failure)>>) {
                 std::println(
-                    stderr,
-                    "service status={} code={}",
-                    error.status,
-                    static_cast<int>(error.failure));
+                    stderr, "service status={} code={}", error.status, static_cast<int>(error.failure));
             } else {
                 std::visit(
                     [&](auto cause) {
-                        std::println(
-                            stderr,
-                            "service status={} category={} code={}",
-                            error.status,
-                            error.failure.index(),
-                            static_cast<int>(cause));
+                        std::println(stderr, "service status={} category={} code={}", error.status,
+                            error.failure.index(), static_cast<int>(cause));
                     },
                     error.failure);
             }
@@ -79,8 +69,7 @@ void describe(const Failure& failure)
 template <typename Result, typename Plan, typename Inspect>
 int read(std::string_view hostname, Plan plan, Inspect inspect)
 {
-    auto client =
-        transport::HttpsHttpTransport::createResolved({.hostname = std::string{hostname}});
+    auto client = transport::HttpsHttpTransport::createResolved({.hostname = std::string{hostname}});
     if (!client) {
         std::println(stderr, "factory error={}", static_cast<int>(client.error()));
         return 1;
@@ -93,11 +82,7 @@ int read(std::string_view hostname, Plan plan, Inspect inspect)
 
     auto observation = std::make_shared<Observation>();
     const auto deadline = Clock::now() + std::chrono::seconds{15};
-    const auto accepted = bound::submit(
-        **client,
-        std::move(plan),
-        {.deadline = deadline},
-        Clock::now(),
+    const auto accepted = bound::submit(**client, std::move(plan), {.deadline = deadline}, Clock::now(),
         [observation](Result value) noexcept {
             ++observation->calls;
             observation->result.emplace(std::move(value));
@@ -127,9 +112,7 @@ int earnCatalog()
 {
     return read<bridge::CatalogResult>(
         "api.base.org", earn::CatalogReadRequest{}, [](const earn::CatalogObservation& catalog) {
-            std::println(
-                "Earn catalog: records={} continuation={}",
-                catalog.vaults.size(),
+            std::println("Earn catalog: records={} continuation={}", catalog.vaults.size(),
                 catalog.nextPageToken && !catalog.nextPageToken->empty());
             return 0;
         });
@@ -141,18 +124,15 @@ int stocksCatalog()
     if (!plan) {
         return 5;
     }
-    return read<bridge::StocksResult>(
-        "api.coinbase.com", *plan, [](const stocks::ReadResult& result) {
-            const auto* catalog = std::get_if<stocks::Catalog>(&result);
-            if (!catalog) {
-                return 6;
-            }
-            std::println(
-                "Stocks catalog: records={} continuation={}",
-                catalog->tokens.size(),
-                catalog->nextPageToken && !catalog->nextPageToken->empty());
-            return 0;
-        });
+    return read<bridge::StocksResult>("api.coinbase.com", *plan, [](const stocks::ReadResult& result) {
+        const auto* catalog = std::get_if<stocks::Catalog>(&result);
+        if (!catalog) {
+            return 6;
+        }
+        std::println("Stocks catalog: records={} continuation={}", catalog->tokens.size(),
+            catalog->nextPageToken && !catalog->nextPageToken->empty());
+        return 0;
+    });
 }
 
 template <typename Value>
@@ -181,26 +161,19 @@ int earnDetail()
             }
             const auto& vault = catalog.vaults.front().vault;
             // Same-service discovery is a correlation seed, not deployment evidence.
-            const earn::VaultPolicy policy{
-                vault.id,
-                vault.provider,
-                vault.address,
-                vault.asset.address,
-                vault.share.address,
-                vault.asset.decimals,
-                vault.share.decimals};
+            const earn::VaultPolicy policy{vault.id, vault.provider, vault.address, vault.asset.address,
+                vault.share.address, vault.asset.decimals, vault.share.decimals};
             const auto plan = earn::ReadRequest::vault(policy);
             if (!plan) {
                 return 12;
             }
-            return read<bridge::EarnResult>(
-                "api.base.org", *plan, [](const earn::ReadResult& reply) {
-                    if (!std::holds_alternative<earn::VaultObservation>(reply)) {
-                        return 13;
-                    }
-                    std::println("Earn catalog/detail correlation observed");
-                    return 0;
-                });
+            return read<bridge::EarnResult>("api.base.org", *plan, [](const earn::ReadResult& reply) {
+                if (!std::holds_alternative<earn::VaultObservation>(reply)) {
+                    return 13;
+                }
+                std::println("Earn catalog/detail correlation observed");
+                return 0;
+            });
         });
 }
 
@@ -210,27 +183,15 @@ int earnDetail()
 int earnPositionRead(std::string_view service)
 {
     namespace core = onchain::core;
-    const auto wallet =
-        core::Address::fromHex("0x742d35Cc6634C0532925a3b844Bc454e4438f44e").value();
-    const auto morphoShare =
-        core::Address::fromHex("0x0c7bca9e3dd98396ffff130e5e03097e3701e815").value();
+    const auto wallet = core::Address::fromHex("0x742d35Cc6634C0532925a3b844Bc454e4438f44e").value();
+    const auto morphoShare = core::Address::fromHex("0x0c7bca9e3dd98396ffff130e5e03097e3701e815").value();
     const std::array vaults{
-        earn::VaultPolicy{
-            "01a23de5-1ff9-7bbd-af0d-f534e0ea628b",
-            earn::Provider::Morpho,
-            morphoShare,
-            core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value(),
-            morphoShare,
-            6,
-            18},
-        earn::VaultPolicy{
-            "8d068ba8-072e-421c-b553-6cf989cefeec",
-            earn::Provider::Upshift,
+        earn::VaultPolicy{"01a23de5-1ff9-7bbd-af0d-f534e0ea628b", earn::Provider::Morpho, morphoShare,
+            core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value(), morphoShare, 6, 18},
+        earn::VaultPolicy{"8d068ba8-072e-421c-b553-6cf989cefeec", earn::Provider::Upshift,
             core::Address::fromHex("0x2c4198361f5af870ec2be0fffe243610cde7f84b").value(),
             core::Address::fromHex("0xcb585250f852c6c6bf90434ab21a00f02833a4af").value(),
-            core::Address::fromHex("0xf7cf01e5d58b3f1ba228920978c47b5b79b67bf4").value(),
-            6,
-            6}};
+            core::Address::fromHex("0xf7cf01e5d58b3f1ba228920978c47b5b79b67bf4").value(), 6, 6}};
     if (service == "earn-positions") {
         auto plan = earn::PositionReadRequest::positions(wallet, vaults);
         if (!plan) {
@@ -246,33 +207,30 @@ int earnPositionRead(std::string_view service)
             });
     }
     if (service == "earn-earnings") {
-        auto plan =
-            earn::ReadRequest::earnings({wallet, vaults.front(), earn::Period::SevenDays, {}, {}});
+        auto plan = earn::ReadRequest::earnings({wallet, vaults.front(), earn::Period::SevenDays, {}, {}});
         if (!plan) {
             return 32;
         }
-        return read<bridge::EarnResult>(
-            "api.base.org", std::move(*plan), [](const earn::ReadResult& reply) {
-                if (!std::holds_alternative<earn::Earnings>(reply)) {
-                    return 33;
-                }
-                std::println("Public documented earnings schema and policy correlation observed");
-                return 0;
-            });
+        return read<bridge::EarnResult>("api.base.org", std::move(*plan), [](const earn::ReadResult& reply) {
+            if (!std::holds_alternative<earn::Earnings>(reply)) {
+                return 33;
+            }
+            std::println("Public documented earnings schema and policy correlation observed");
+            return 0;
+        });
     }
     if (service == "earn-redemption") {
         auto plan = earn::ReadRequest::redemption({wallet, vaults.back(), "2026-10-05"});
         if (!plan) {
             return 36;
         }
-        return read<bridge::EarnResult>(
-            "api.base.org", std::move(*plan), [](const earn::ReadResult& reply) {
-                if (!std::holds_alternative<earn::Redemption>(reply)) {
-                    return 37;
-                }
-                std::println("Public documented redemption schema and date correlation observed");
-                return 0;
-            });
+        return read<bridge::EarnResult>("api.base.org", std::move(*plan), [](const earn::ReadResult& reply) {
+            if (!std::holds_alternative<earn::Redemption>(reply)) {
+                return 37;
+            }
+            std::println("Public documented redemption schema and date correlation observed");
+            return 0;
+        });
     }
     const auto& vault = service == "earn-position-morpho" ? vaults.front() : vaults.back();
     auto plan = earn::PositionReadRequest::position(wallet, vault);
@@ -325,8 +283,7 @@ int stocksDetail(std::string_view service)
                     if (std::holds_alternative<stocks::AssetRedirect>(result)) {
                         std::println("Asset reference reported (not followed)");
                     } else {
-                        std::println(
-                            "Asset unavailable outcome={}",
+                        std::println("Asset unavailable outcome={}",
                             static_cast<int>(std::get<stocks::AssetUnavailable>(result)));
                     }
                     return 0;
@@ -340,29 +297,27 @@ int stocksPage()
     if (!plan) {
         return 17;
     }
-    return read<bridge::StocksResult>(
-        "api.coinbase.com", *plan, [&plan](const stocks::ReadResult& reply) {
-            const auto* first = std::get_if<stocks::Catalog>(&reply);
-            if (!first || first->tokens.size() != 1 || !first->nextPageToken ||
-                first->nextPageToken->empty()) {
-                return 18;
-            }
-            const auto next = plan->nextPage(*first->nextPageToken);
-            if (!next) {
-                return 19;
-            }
-            return read<bridge::StocksResult>(
-                "api.coinbase.com", *next, [first](const stocks::ReadResult& result) {
-                    const auto* second = std::get_if<stocks::Catalog>(&result);
-                    if (!second || second->tokens.size() != 1 ||
-                        second->tokens.front().contract == first->tokens.front().contract ||
-                        second->nextPageToken == first->nextPageToken) {
-                        return 20;
-                    }
-                    std::println("Stocks two distinct pages observed; no further traversal");
-                    return 0;
-                });
-        });
+    return read<bridge::StocksResult>("api.coinbase.com", *plan, [&plan](const stocks::ReadResult& reply) {
+        const auto* first = std::get_if<stocks::Catalog>(&reply);
+        if (!first || first->tokens.size() != 1 || !first->nextPageToken || first->nextPageToken->empty()) {
+            return 18;
+        }
+        const auto next = plan->nextPage(*first->nextPageToken);
+        if (!next) {
+            return 19;
+        }
+        return read<bridge::StocksResult>(
+            "api.coinbase.com", *next, [first](const stocks::ReadResult& result) {
+                const auto* second = std::get_if<stocks::Catalog>(&result);
+                if (!second || second->tokens.size() != 1 ||
+                    second->tokens.front().contract == first->tokens.front().contract ||
+                    second->nextPageToken == first->nextPageToken) {
+                    return 20;
+                }
+                std::println("Stocks two distinct pages observed; no further traversal");
+                return 0;
+            });
+    });
 }
 
 /** @brief Two-page public fixture uses raw owning replies to exercise sequence decoders. */
@@ -375,13 +330,8 @@ auto readPage(const stocks::ReadRequest& plan) -> std::optional<http::Response>
     }
     const auto deadline = Clock::now() + std::chrono::seconds{15};
     constexpr std::array fields{http::FieldView{"Accept", "application/json"}};
-    auto request = http::Request::create(
-        http::Method::Get,
-        plan.target(),
-        fields,
-        {},
-        {.deadline = deadline, .replyLimit = stocks::maximumCatalogSize},
-        Clock::now());
+    auto request = http::Request::create(http::Method::Get, plan.target(), fields, {},
+        {.deadline = deadline, .replyLimit = stocks::maximumCatalogSize}, Clock::now());
     if (!request) {
         std::println(stderr, "Page request rejected");
         return {};
@@ -393,11 +343,10 @@ auto readPage(const stocks::ReadRequest& plan) -> std::optional<http::Response>
     };
 
     auto observed = std::make_shared<Observation>();
-    const auto accepted =
-        (*client)->submit(std::move(*request), [observed](http::Result value) noexcept {
-            ++observed->calls;
-            observed->reply.emplace(std::move(value));
-        });
+    const auto accepted = (*client)->submit(std::move(*request), [observed](http::Result value) noexcept {
+        ++observed->calls;
+        observed->reply.emplace(std::move(value));
+    });
     if (!accepted) {
         std::println(stderr, "Page submission rejected");
         return {};
@@ -413,8 +362,7 @@ auto readPage(const stocks::ReadRequest& plan) -> std::optional<http::Response>
         return {};
     }
     if (!*observed->reply) {
-        std::println(
-            stderr, "Page transport code={}", static_cast<int>(observed->reply->error().code));
+        std::println(stderr, "Page transport code={}", static_cast<int>(observed->reply->error().code));
         return {};
     }
     auto& reply = **observed->reply;
@@ -450,9 +398,7 @@ auto readPage(const stocks::ReadRequest& plan) -> std::optional<http::Response>
 }
 
 template <typename Input, typename DecodePage, typename DecodeSequence>
-int sequenceRead(
-    std::expected<stocks::ReadRequest, stocks::Failure> plan,
-    DecodePage decodePage,
+int sequenceRead(std::expected<stocks::ReadRequest, stocks::Failure> plan, DecodePage decodePage,
     DecodeSequence decodeSequence)
 {
     if (!plan) {
@@ -486,8 +432,7 @@ int sequenceRead(
     if (!second) {
         return 29;
     }
-    const std::array inputs{
-        Input{first->status(), first->body(), ""},
+    const std::array inputs{Input{first->status(), first->body(), ""},
         Input{second->status(), second->body(), *page->nextPageToken}};
     const auto combined = decodeSequence(inputs);
     if (!combined || combined->pageCount != 2) {
@@ -499,9 +444,7 @@ int sequenceRead(
         std::println(stderr, "Expected one record per page; observed total={}", count);
         return 31;
     }
-    std::println(
-        "Two-page sequence validated; records={} continuation={}",
-        count,
+    std::println("Two-page sequence validated; records={} continuation={}", count,
         combined->nextPageToken && !combined->nextPageToken->empty());
     return 0;
 }
@@ -519,9 +462,7 @@ int stocksSequence(bool actions)
             });
     }
     return sequenceRead<stocks::CatalogPageInput>(
-        stocks::ReadRequest::catalog(1, true),
-        stocks::decodeCatalog,
-        stocks::decodeCatalogSequence);
+        stocks::ReadRequest::catalog(1, true), stocks::decodeCatalog, stocks::decodeCatalogSequence);
 }
 
 /** @brief Exercise the installed origin-bound session with a two-page acquisition budget. */
@@ -573,8 +514,7 @@ int stocksSession(bool actions)
             }
             const auto terminal = (*session)->advance(Clock::now());
             if (terminal || !std::holds_alternative<bridge::SequenceError>(terminal.error()) ||
-                std::get<bridge::SequenceError>(terminal.error()) !=
-                    bridge::SequenceError::InvalidState) {
+                std::get<bridge::SequenceError>(terminal.error()) != bridge::SequenceError::InvalidState) {
                 std::println(stderr, "Completed session accepted another advance");
                 return 37;
             }
@@ -594,32 +534,28 @@ int stocksActionDetail()
     if (!plan) {
         return 21;
     }
-    return read<bridge::StocksResult>(
-        "api.coinbase.com", *plan, [](const stocks::ReadResult& reply) {
-            const auto* page = std::get_if<stocks::CorporateActions>(&reply);
-            if (!page || page->actions.size() != 1) {
-                std::println(stderr, "No single action available for detail correlation");
-                return 22;
+    return read<bridge::StocksResult>("api.coinbase.com", *plan, [](const stocks::ReadResult& reply) {
+        const auto* page = std::get_if<stocks::CorporateActions>(&reply);
+        if (!page || page->actions.size() != 1) {
+            std::println(stderr, "No single action available for detail correlation");
+            return 22;
+        }
+        const auto& action = page->actions.front();
+        const stocks::TokenPolicy token{onchain::core::UInt256::fromDecimal("8453").value(), action.contract};
+        const auto detail = stocks::ReadRequest::action({{token, action.symbol}, action.id});
+        if (!detail) {
+            return 23;
+        }
+        return read<bridge::StocksResult>("api.coinbase.com", *detail, [](const stocks::ReadResult& result) {
+            const auto* observation = std::get_if<stocks::CorporateActionDetails>(&result);
+            if (!observation || observation->announcements.empty()) {
+                return 24;
             }
-            const auto& action = page->actions.front();
-            const stocks::TokenPolicy token{
-                onchain::core::UInt256::fromDecimal("8453").value(), action.contract};
-            const auto detail = stocks::ReadRequest::action({{token, action.symbol}, action.id});
-            if (!detail) {
-                return 23;
-            }
-            return read<bridge::StocksResult>(
-                "api.coinbase.com", *detail, [](const stocks::ReadResult& result) {
-                    const auto* observation = std::get_if<stocks::CorporateActionDetails>(&result);
-                    if (!observation || observation->announcements.empty()) {
-                        return 24;
-                    }
-                    std::println(
-                        "Corporate action identity and history correlated; announcements={}",
-                        observation->announcements.size());
-                    return 0;
-                });
+            std::println("Corporate action identity and history correlated; announcements={}",
+                observation->announcements.size());
+            return 0;
         });
+    });
 }
 
 }
@@ -652,8 +588,7 @@ int main(int argc, char** argv)
         return earnDetail();
     }
     if (service == "earn-positions" || service == "earn-position-morpho" ||
-        service == "earn-position-upshift" || service == "earn-earnings" ||
-        service == "earn-redemption") {
+        service == "earn-position-upshift" || service == "earn-earnings" || service == "earn-redemption") {
         return earnPositionRead(service);
     }
     if (service == "stocks-protocol") {

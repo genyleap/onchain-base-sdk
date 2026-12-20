@@ -25,10 +25,10 @@ constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
 constexpr std::uint64_t millisecondsPerSecond{1000};
 constexpr std::uint64_t blockInterval{200};
 
-auto supported(const core::UInt256& chain) -> bool
+bool supported(const core::UInt256& chain)
 {
     return chain == core::UInt256::fromQuantity("0x2105").value() ||
-        chain == core::UInt256::fromQuantity("0x14a34").value();
+           chain == core::UInt256::fromQuantity("0x14a34").value();
 }
 
 auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
@@ -50,20 +50,20 @@ auto quantity64(std::string_view text) -> std::optional<std::uint64_t>
     return result;
 }
 
-auto validTime(const TimedHeader& header) noexcept -> bool
+bool validTime(const TimedHeader& header) noexcept
 {
     if (!header.timestampMilliseconds) {
         return true;
     }
     const auto milliseconds = *header.timestampMilliseconds;
     return milliseconds / millisecondsPerSecond == header.timestampSeconds &&
-        milliseconds % blockInterval == 0;
+           milliseconds % blockInterval == 0;
 }
 
 }
 
-auto decodeHeader(const core::UInt256& chain, const codec::Success& result)
-    -> std::expected<TimedHeader, Failure>
+auto decodeHeader(
+    const core::UInt256& chain, const codec::Success& result) -> std::expected<TimedHeader, Failure>
 {
     if (!supported(chain)) {
         return std::unexpected{Failure{Error::UnsupportedChain}};
@@ -104,17 +104,16 @@ auto decodeHeader(const core::UInt256& chain, const codec::Success& result)
     return observed;
 }
 
-auto validateAdjacent(const TimedHeader& parent, const TimedHeader& child)
-    noexcept -> std::expected<void, Error>
+auto validateAdjacent(
+    const TimedHeader& parent, const TimedHeader& child) noexcept -> std::expected<void, Error>
 {
     const auto& a = parent.header.position;
     const auto& b = child.header.position;
-    if (!supported(a.chainId) || a.chainId != b.chainId ||
-        a.hash == zeroHash || b.hash == zeroHash || a.hash == b.hash) {
+    if (!supported(a.chainId) || a.chainId != b.chainId || a.hash == zeroHash || b.hash == zeroHash ||
+        a.hash == b.hash) {
         return std::unexpected{Error::InvalidIdentity};
     }
-    if (b.number <= a.number || b.number - a.number != 1 ||
-        child.header.parentHash != a.hash) {
+    if (b.number <= a.number || b.number - a.number != 1 || child.header.parentHash != a.hash) {
         return std::unexpected{Error::NonAdjacent};
     }
     if (!validTime(parent) || !validTime(child)) {
@@ -151,14 +150,14 @@ auto blockByHash(const core::Hash256& hash) -> std::expected<Request, Error>
 
 namespace {
 
-auto validHeader(const TimedHeader& header) noexcept -> bool
+bool validHeader(const TimedHeader& header) noexcept
 {
     const auto& position = header.header.position;
     return supported(position.chainId) && position.hash != zeroHash &&
-        (position.number == 0 || header.header.parentHash != zeroHash);
+           (position.number == 0 || header.header.parentHash != zeroHash);
 }
 
-auto timeSlot(std::uint64_t height) noexcept -> std::size_t
+std::size_t timeSlot(std::uint64_t height) noexcept
 {
     return static_cast<std::size_t>(height % evm::events::maximumBlockHistory);
 }
@@ -171,8 +170,7 @@ TimedCursor::TimedCursor(const TimedHeader& anchor, evm::events::BlockCursor cur
     m_times[timeSlot(anchor.header.position.number)] = *anchor.timestampMilliseconds;
 }
 
-auto TimedCursor::start(const TimedHeader& anchor) noexcept
-    -> std::expected<TimedCursor, StreamFailure>
+auto TimedCursor::start(const TimedHeader& anchor) noexcept -> std::expected<TimedCursor, StreamFailure>
 {
     if (!validHeader(anchor)) {
         return std::unexpected{StreamFailure{Error::InvalidIdentity}};
@@ -190,15 +188,14 @@ auto TimedCursor::start(const TimedHeader& anchor) noexcept
     return TimedCursor{anchor, *cursor};
 }
 
-auto TimedCursor::fail(StreamFailure error) noexcept
-    -> std::expected<evm::events::Observation, StreamFailure>
+auto TimedCursor::fail(StreamFailure error) noexcept -> std::expected<evm::events::Observation, StreamFailure>
 {
     m_failure = error;
     return std::unexpected{error};
 }
 
-auto TimedCursor::observe(const TimedHeader& header) noexcept
-    -> std::expected<evm::events::Observation, StreamFailure>
+auto TimedCursor::observe(
+    const TimedHeader& header) noexcept -> std::expected<evm::events::Observation, StreamFailure>
 {
     if (m_failure) {
         return std::unexpected{StreamFailure{Error::RecoveryRequired}};
@@ -234,8 +231,8 @@ auto TimedCursor::observe(const TimedHeader& header) noexcept
     return *observed;
 }
 
-auto TimedCursor::observe(const codec::Success& result)
-    -> std::expected<evm::events::Observation, StreamFailure>
+auto TimedCursor::observe(
+    const codec::Success& result) -> std::expected<evm::events::Observation, StreamFailure>
 {
     if (m_failure) {
         return std::unexpected{StreamFailure{Error::RecoveryRequired}};
@@ -254,8 +251,8 @@ void TimedCursor::interrupt() noexcept
     }
 }
 
-auto TimedCursor::rewind(const evm::events::BlockPosition& ancestor) noexcept
-    -> std::expected<std::size_t, StreamFailure>
+auto TimedCursor::rewind(
+    const evm::events::BlockPosition& ancestor) noexcept -> std::expected<std::size_t, StreamFailure>
 {
     const auto removed = m_cursor.rewind(ancestor);
     if (!removed) {
@@ -308,8 +305,7 @@ auto decodeTransaction(const TimedHeader& block, const core::Hash256& expected,
     return TimedTransaction{block, *hash, *index};
 }
 
-auto decodeLog(const TimedHeader& block, const codec::Success& result)
-    -> std::expected<TimedLog, Failure>
+auto decodeLog(const TimedHeader& block, const codec::Success& result) -> std::expected<TimedLog, Failure>
 {
     if (!validHeader(block)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -330,8 +326,8 @@ auto decodeLog(const TimedHeader& block, const codec::Success& result)
     return TimedLog{block, *log};
 }
 
-auto decodeBlockLogs(const TimedHeader& block, const codec::Success& result)
-    -> std::expected<std::vector<TimedLog>, Failure>
+auto decodeBlockLogs(
+    const TimedHeader& block, const codec::Success& result) -> std::expected<std::vector<TimedLog>, Failure>
 {
     if (!validHeader(block)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};

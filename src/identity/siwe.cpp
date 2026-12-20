@@ -67,8 +67,8 @@ bool validUri(std::string_view value, std::string_view domain)
     }
     value.remove_prefix(domain.size());
     return value.starts_with('/') && std::ranges::all_of(value, [](char c) {
-               return alphanumeric(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~';
-           });
+        return alphanumeric(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~';
+    });
 }
 
 bool validNonce(std::string_view value)
@@ -76,8 +76,7 @@ bool validNonce(std::string_view value)
     return value.size() >= 8 && value.size() <= 128 && std::ranges::all_of(value, alphanumeric);
 }
 
-auto timestamp(std::string_view value)
-    -> std::optional<std::chrono::sys_time<std::chrono::milliseconds>>
+auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_time<std::chrono::milliseconds>>
 {
     // The admitted calendar ends in 9999. Require representations capable of
     // holding the entire positive Unix-epoch interval and its projection.
@@ -107,14 +106,12 @@ auto timestamp(std::string_view value)
     const auto minute = number(value.substr(14, 2));
     const auto second = number(value.substr(17, 2));
     const auto fraction = value.size() == 24 ? number(value.substr(20, 3)) : std::optional{0};
-    if (!year || !month || !day || !hour || !minute || !second || !fraction || *year < 1970 ||
-        *hour > 23 || *minute > 59 || *second > 59) {
+    if (!year || !month || !day || !hour || !minute || !second || !fraction || *year < 1970 || *hour > 23 ||
+        *minute > 59 || *second > 59) {
         return std::nullopt;
     }
     namespace time = std::chrono;
-    const time::year_month_day date{
-        time::year{*year},
-        time::month{static_cast<unsigned>(*month)},
+    const time::year_month_day date{time::year{*year}, time::month{static_cast<unsigned>(*month)},
         time::day{static_cast<unsigned>(*day)}};
     if (!date.ok()) {
         return std::nullopt;
@@ -123,9 +120,7 @@ auto timestamp(std::string_view value)
            time::minutes{*minute} + time::seconds{*second} + time::milliseconds{*fraction};
 }
 
-auto validateMessage(
-    std::string_view input,
-    const Policy& policy,
+auto validateMessage(std::string_view input, const Policy& policy,
     std::optional<std::chrono::sys_time<std::chrono::milliseconds>> notBefore = std::nullopt)
     -> std::expected<Message, Error>
 {
@@ -135,9 +130,9 @@ auto validateMessage(
     constexpr core::Address zero{core::Address::Bytes{}};
     if (policy.account == zero ||
         (policy.chainId != *core::UInt256::fromDecimal("8453") &&
-         policy.chainId != *core::UInt256::fromDecimal("84532")) ||
-        !validDomain(policy.domain) || !validUri(policy.uri, policy.domain) ||
-        !validNonce(policy.nonce) || policy.maximumLifetime <= std::chrono::seconds::zero() ||
+            policy.chainId != *core::UInt256::fromDecimal("84532")) ||
+        !validDomain(policy.domain) || !validUri(policy.uri, policy.domain) || !validNonce(policy.nonce) ||
+        policy.maximumLifetime <= std::chrono::seconds::zero() ||
         policy.maximumLifetime > std::chrono::hours{24}) {
         return std::unexpected{Error::InvalidPolicy};
     }
@@ -160,9 +155,8 @@ auto validateMessage(
     }
     constexpr std::string_view suffix{" wants you to sign in with your Ethereum account:"};
     if (!lines[0].ends_with(suffix) || !lines[2].empty() || !lines[4].starts_with("URI: ") ||
-        lines[5] != "Version: 1" || !lines[6].starts_with("Chain ID: ") ||
-        !lines[7].starts_with("Nonce: ") || !lines[8].starts_with("Issued At: ") ||
-        !lines[9].starts_with("Expiration Time: ")) {
+        lines[5] != "Version: 1" || !lines[6].starts_with("Chain ID: ") || !lines[7].starts_with("Nonce: ") ||
+        !lines[8].starts_with("Issued At: ") || !lines[9].starts_with("Expiration Time: ")) {
         return std::unexpected{Error::InvalidFormat};
     }
     auto origin = lines[0].substr(0, lines[0].size() - suffix.size());
@@ -203,7 +197,7 @@ auto validateMessage(
     if (effectiveIssued >= effectiveExpires || policy.now < effectiveIssued ||
         policy.now >= effectiveExpires || *expires - *issued > policy.maximumLifetime ||
         (notBefore && (*notBefore < *issued || *notBefore >= *expires ||
-                       policy.now < time::ceil<time::seconds>(*notBefore)))) {
+                          policy.now < time::ceil<time::seconds>(*notBefore)))) {
         return std::unexpected{Error::OutsideWindow};
     }
     return Message{*account, *chain, effectiveIssued, effectiveExpires, std::string{input}};
@@ -216,8 +210,7 @@ auto validate(std::string_view input, const Policy& policy) -> std::expected<Mes
     return validateMessage(input, policy);
 }
 
-auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
-    -> std::expected<Message, Error>
+auto validateExtended(std::string_view input, const ExtendedPolicy& policy) -> std::expected<Message, Error>
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{Error::SizeLimit};
@@ -232,7 +225,7 @@ auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
     };
     if (policy.statement.size() > 512 || !std::ranges::all_of(policy.statement, textCharacter) ||
         (policy.requestId && (policy.requestId->empty() || policy.requestId->size() > 128 ||
-                              !std::ranges::all_of(*policy.requestId, requestCharacter))) ||
+                                 !std::ranges::all_of(*policy.requestId, requestCharacter))) ||
         policy.resources.size() > 16) {
         return std::unexpected{Error::InvalidPolicy};
     }
@@ -261,8 +254,7 @@ auto validateExtended(std::string_view input, const ExtendedPolicy& policy)
             }
             const auto host = resource.substr(8, resource.substr(8).find('/'));
             if (!validDomain(host) || !validUri(resource, host) ||
-                std::ranges::find(policy.resources.first(i), resource) !=
-                    policy.resources.first(i).end()) {
+                std::ranges::find(policy.resources.first(i), resource) != policy.resources.first(i).end()) {
                 return std::unexpected{Error::InvalidPolicy};
             }
             if (suffix.size() + 3 + resource.size() > maximumMessageSize) {

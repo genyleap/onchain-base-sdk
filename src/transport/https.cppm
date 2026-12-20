@@ -43,8 +43,8 @@ enum class HttpsError {
 class HttpsTransport final : public Transport {
 public:
     /** @brief Validate endpoint, establish trust configuration; may allocate. */
-    [[nodiscard]] static auto create(HttpsEndpoint endpoint)
-        -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
+    [[nodiscard]] static auto create(
+        HttpsEndpoint endpoint) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
 
     /**
      * @brief Explicitly enable asynchronous system resolution of hostname.
@@ -53,8 +53,8 @@ public:
      * Cancellation completes on poll; another submission is refused until
      * an outstanding cancelled native lookup has drained.
      */
-    [[nodiscard]] static auto createResolved(HttpsEndpoint endpoint)
-        -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
+    [[nodiscard]] static auto createResolved(
+        HttpsEndpoint endpoint) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
 
     ~HttpsTransport() override;
     HttpsTransport(const HttpsTransport&) = delete;
@@ -70,12 +70,11 @@ public:
      * evidence. The caller selects the trust roots and must reject a mismatch
      * before dispatch. A match does not authenticate a service or grant approval.
      */
-    [[nodiscard]] auto matchesEndpoint(std::string_view hostname, std::uint16_t port,
-        std::string_view target) const noexcept -> bool;
+    [[nodiscard]] bool matchesEndpoint(
+        std::string_view hostname, std::uint16_t port, std::string_view target) const noexcept;
 
     /** @brief Accept at most one operation, with no blocking network I/O. */
-    [[nodiscard]] auto submit(Request request, Completion completion)
-        -> std::expected<void, Error> override;
+    [[nodiscard]] auto submit(Request request, Completion completion) -> std::expected<void, Error> override;
 
     /** @brief Progress pending I/O and invoke a terminal callback when ready. */
     void poll() noexcept;
@@ -88,8 +87,8 @@ public:
 
 private:
     struct Impl;
-    [[nodiscard]] static auto createImpl(HttpsEndpoint endpoint, bool resolve)
-        -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
+    [[nodiscard]] static auto createImpl(
+        HttpsEndpoint endpoint, bool resolve) -> std::expected<std::unique_ptr<HttpsTransport>, HttpsError>;
     explicit HttpsTransport(std::unique_ptr<Impl> impl) noexcept;
 
     std::unique_ptr<Impl> m_impl;
@@ -116,20 +115,20 @@ struct HttpsOrigin final {
 class HttpsHttpTransport final : public http::Transport {
 public:
     /** @brief Numeric routing address required; validate TLS identity. */
-    [[nodiscard]] static auto create(HttpsOrigin origin)
-        -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+    [[nodiscard]] static auto create(
+        HttpsOrigin origin) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
 
     /** @brief Explicitly opt into asynchronous system DNS; address must be empty. */
-    [[nodiscard]] static auto createResolved(HttpsOrigin origin)
-        -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+    [[nodiscard]] static auto createResolved(
+        HttpsOrigin origin) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
 
     ~HttpsHttpTransport() override;
     HttpsHttpTransport(const HttpsHttpTransport&) = delete;
     HttpsHttpTransport& operator=(const HttpsHttpTransport&) = delete;
 
     /** @brief Accept at most one operation, with no blocking network I/O. */
-    [[nodiscard]] auto submit(http::Request request, http::Completion completion)
-        -> std::expected<void, Error> override;
+    [[nodiscard]] auto submit(
+        http::Request request, http::Completion completion) -> std::expected<void, Error> override;
 
     /** @brief Match the immutable configured TLS DNS identity and destination port.
      * @note ASCII case-insensitive DNS comparison; not evidence of a completed handshake.
@@ -148,8 +147,8 @@ public:
 
 private:
     struct Impl;
-    [[nodiscard]] static auto createImpl(HttpsOrigin origin, bool resolve)
-        -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
+    [[nodiscard]] static auto createImpl(
+        HttpsOrigin origin, bool resolve) -> std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError>;
     explicit HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept;
 
     std::unique_ptr<Impl> m_impl;

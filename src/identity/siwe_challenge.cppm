@@ -19,7 +19,7 @@ export namespace onchain::identity::siwe::challenge {
 struct Scope final {
     core::Hash256 relyingParty;
     core::Hash256 session;
-    auto operator==(const Scope&) const -> bool = default;
+    bool operator==(const Scope&) const = default;
 };
 
 /** @brief Borrowed, synchronous compare-and-consume request.
@@ -83,19 +83,13 @@ using Failure = std::variant<siwe::Error, Error>;
  * Success records confirmed consumption only, not an authenticated session.
  * No implicit retry or store call on local validation failure.
  */
-[[nodiscard]] auto consume(
-    const verification::VerifiedMessage& verified,
-    const siwe::Policy& current,
-    const Scope& scope,
-    Store& store) -> std::expected<void, Failure>;
+[[nodiscard]] auto consume(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+    const Scope& scope, Store& store) -> std::expected<void, Failure>;
 
 /** @brief Consume only after revalidating every extended field under current policy.
  * @note Same store, exact signed bytes, scope, clock and no-retry contract as consume.
  */
-[[nodiscard]] auto consumeExtended(
-    const verification::VerifiedMessage& verified,
-    const siwe::ExtendedPolicy& current,
-    const Scope& scope,
-    Store& store) -> std::expected<void, Failure>;
+[[nodiscard]] auto consumeExtended(const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current, const Scope& scope, Store& store) -> std::expected<void, Failure>;
 
 }

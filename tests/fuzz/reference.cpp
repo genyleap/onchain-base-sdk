@@ -38,10 +38,9 @@ void checkEarn(std::string_view input)
         for (std::size_t i{}; i < plain->vaults.size(); ++i) {
             const auto& first = plain->vaults[i];
             const auto& second = enriched->vaults[i].vault;
-            require(
-                first.id == second.id && first.address == second.address &&
-                first.provider == second.provider && first.asset.address == second.asset.address &&
-                first.share.address == second.share.address);
+            require(first.id == second.id && first.address == second.address &&
+                    first.provider == second.provider && first.asset.address == second.asset.address &&
+                    first.share.address == second.share.address);
         }
     }
     require(!earn::decodeCatalogObservation(503, input));
@@ -73,14 +72,11 @@ void checkStocks(std::string_view input)
 
 void checkVerify(std::string_view input)
 {
-    const auto wallet =
-        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const auto wallet = core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
     const verify::Policy policy{wallet, "fixture_action"};
     if (const auto report = verify::decodeResponse(200, input, policy)) {
         const auto* token = std::get_if<verify::TokenReport>(&*report);
-        require(
-            token && token->wallet == wallet && token->action == policy.action &&
-            !token->token.empty());
+        require(token && token->wallet == wallet && token->action == policy.action && !token->token.empty());
         require(!verify::decodeResponse(200, input, {wallet, "other_action"}));
     }
     constexpr verify::OnchainInspectionPolicy context{84532, 1723497000, 600};
@@ -100,8 +96,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (size > 4096) {
         return 0;
     }
-    const auto input = size == 0 ? std::string_view{}
-                                 : std::string_view{reinterpret_cast<const char*>(data), size};
+    const auto input =
+        size == 0 ? std::string_view{} : std::string_view{reinterpret_cast<const char*>(data), size};
     checkEarn(input);
     checkStocks(input);
     checkVerify(input);

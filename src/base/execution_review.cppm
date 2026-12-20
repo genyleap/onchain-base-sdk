@@ -34,7 +34,7 @@ struct AssetEffect final {
     core::Address account;
     core::UInt256 grossDebit;
     core::UInt256 grossCredit;
-    [[nodiscard]] auto operator==(const AssetEffect&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const AssetEffect&) const noexcept = default;
 };
 
 /** @brief Explicit Base Mainnet/Sepolia type-2 call and economic budget.
@@ -100,10 +100,13 @@ enum class EffectError {
  * Other event types, allowances, NFT/debt and native effects not modeled.
  */
 [[nodiscard]] auto deriveEffects(const Terms& terms, std::span<const TransferLog> logs,
-    std::span<const AssetBalanceChange> balances)
-    -> std::expected<std::vector<AssetEffect>, EffectError>;
+    std::span<const AssetBalanceChange> balances) -> std::expected<std::vector<AssetEffect>, EffectError>;
 
-enum class SimulationOutcome { Unknown, Succeeded, Reverted };
+enum class SimulationOutcome {
+    Unknown,
+    Succeeded,
+    Reverted
+};
 
 /** @brief Caller-authenticated simulation and fee estimate of the exact preimage.
  * @note Effects must be complete for the reviewed ERC20 accounts; the SDK
@@ -148,7 +151,11 @@ enum class Error {
 };
 
 using Failure = std::variant<Error, fees::Error, evm::transaction::Error>;
-enum class Decision { Undecided, Approve, Reject };
+enum class Decision {
+    Undecided,
+    Approve,
+    Reject
+};
 
 /** @brief Passive unsigned preimage, with required sender and reviewed economics. */
 struct Approved final {
@@ -165,8 +172,8 @@ struct Approved final {
  */
 class Review final {
 public:
-    [[nodiscard]] static auto capture(const Terms& terms, const Observation& observed,
-        std::uint64_t now) -> std::expected<Review, Failure>;
+    [[nodiscard]] static auto capture(
+        const Terms& terms, const Observation& observed, std::uint64_t now) -> std::expected<Review, Failure>;
 
     Review(const Review&) = default;
     auto operator=(const Review&) -> Review& = delete;
@@ -193,7 +200,7 @@ struct AllowanceTransition final {
     core::UInt256 before;
     core::UInt256 after;
 
-    [[nodiscard]] auto operator==(const AllowanceTransition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const AllowanceTransition&) const noexcept = default;
 };
 
 /** @brief Existing NFT owner and optional token-specific approval. */
@@ -201,7 +208,7 @@ struct NftState final {
     core::Address owner;
     std::optional<core::Address> approved;
 
-    [[nodiscard]] auto operator==(const NftState&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const NftState&) const noexcept = default;
 };
 
 /** @brief Exact NFT state transition; absence means nonexistent token. */
@@ -211,7 +218,7 @@ struct NftTransition final {
     std::optional<NftState> before;
     std::optional<NftState> after;
 
-    [[nodiscard]] auto operator==(const NftTransition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const NftTransition&) const noexcept = default;
 };
 
 /** @brief Exact collection-wide operator state; this profile only permits
@@ -224,7 +231,7 @@ struct OperatorTransition final {
     bool before;
     bool after;
 
-    [[nodiscard]] auto operator==(const OperatorTransition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const OperatorTransition&) const noexcept = default;
 };
 
 /** @brief Aave V3 account risk projection in one authenticated oracle base
@@ -235,7 +242,7 @@ struct LendingRiskState final {
     core::UInt256 debtBase;
     core::UInt256 healthFactorWad;
 
-    [[nodiscard]] auto operator==(const LendingRiskState&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const LendingRiskState&) const noexcept = default;
 };
 
 /** @brief Exact Aave V3 account risk transition and explicit final bounds.
@@ -254,7 +261,7 @@ struct LendingTransition final {
     core::UInt256 minimumCollateralBase;
     core::UInt256 minimumHealthFactorWad;
 
-    [[nodiscard]] auto operator==(const LendingTransition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const LendingTransition&) const noexcept = default;
 };
 
 /** @brief Exact uint128 liquidity of a qualified V3/V4 position NFT.
@@ -268,7 +275,7 @@ struct PositionLiquidityTransition final {
     std::optional<core::UInt256> before;
     std::optional<core::UInt256> after;
 
-    [[nodiscard]] auto operator==(const PositionLiquidityTransition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const PositionLiquidityTransition&) const noexcept = default;
 };
 
 /** @brief Permit2 packed allowance state; amount is uint160 and time/nonce uint48. */
@@ -277,7 +284,7 @@ struct PermitAllowanceState final {
     std::uint64_t expirationSeconds;
     std::uint64_t nonce;
 
-    [[nodiscard]] auto operator==(const PermitAllowanceState&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const PermitAllowanceState&) const noexcept = default;
 };
 
 /** @brief Exact direct-owner Permit2 allowance transition and final authority bounds.
@@ -292,7 +299,7 @@ struct PermitAllowanceTransition final {
     PermitAllowanceState before;
     PermitAllowanceState after;
 
-    [[nodiscard]] auto operator==(const PermitAllowanceTransition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const PermitAllowanceTransition&) const noexcept = default;
 };
 
 /** @brief Exact Permit2 unordered nonce bitmap transition (uint248 word index).
@@ -305,13 +312,12 @@ struct PermitNonceBitmapTransition final {
     core::UInt256 before;
     core::UInt256 after;
 
-    [[nodiscard]] auto operator==(const PermitNonceBitmapTransition&) const noexcept -> bool = default;
+    [[nodiscard]] bool operator==(const PermitNonceBitmapTransition&) const noexcept = default;
 };
 
 /** @brief Closed set of supported persistent authority, ownership and risk changes. */
-using Obligation = std::variant<AllowanceTransition, NftTransition, OperatorTransition,
-    LendingTransition, PositionLiquidityTransition, PermitAllowanceTransition,
-    PermitNonceBitmapTransition>;
+using Obligation = std::variant<AllowanceTransition, NftTransition, OperatorTransition, LendingTransition,
+    PositionLiquidityTransition, PermitAllowanceTransition, PermitNonceBitmapTransition>;
 
 /** @brief Local resource bound on ordered persistent-state transitions. */
 inline constexpr std::size_t maximumObligations{32};

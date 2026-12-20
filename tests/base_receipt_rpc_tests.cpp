@@ -30,17 +30,16 @@ auto hash(std::uint8_t last) -> Hash256
     return Hash256{bytes};
 }
 
-auto json(std::string_view type = "0x2", std::string_view l1 = "0x1a0",
-          std::string_view status = "0x1", Hash256 transaction = hash(1)) -> std::string
+std::string json(std::string_view type = "0x2", std::string_view l1 = "0x1a0",
+    std::string_view status = "0x1", Hash256 transaction = hash(1))
 {
-    return R"({"transactionHash":")" + transaction.toHex() +
-        R"(","blockHash":")" + hash(2).toHex() +
-        R"(","blockNumber":"0xa","type":")" + std::string{type} +
-        R"(","gasUsed":"0x5208","effectiveGasPrice":"0x3b9aca00","l1Fee":")" +
-        std::string{l1} + R"(","status":")" + std::string{status} + R"(","logs":[]})";
+    return R"({"transactionHash":")" + transaction.toHex() + R"(","blockHash":")" + hash(2).toHex() +
+           R"(","blockNumber":"0xa","type":")" + std::string{type} +
+           R"(","gasUsed":"0x5208","effectiveGasPrice":"0x3b9aca00","l1Fee":")" + std::string{l1} +
+           R"(","status":")" + std::string{status} + R"(","logs":[]})";
 }
 
-template<class T, class E>
+template <class T, class E>
 bool fails(const std::expected<std::optional<T>, receipt::Failure>& result, E error)
 {
     if (result) {
@@ -66,8 +65,8 @@ int values()
         }
         const auto reverted = receipt::decodeFees(chain, hash(1), {json("0x2", "0x0", "0x0")});
         const auto absent = receipt::decodeFees(chain, hash(1), {"null"});
-        if (!reverted || !*reverted || (**reverted).succeeded || (**reverted).l1Fee != UInt256{} ||
-            !absent || *absent) {
+        if (!reverted || !*reverted || (**reverted).succeeded || (**reverted).l1Fee != UInt256{} || !absent ||
+            *absent) {
             return 3;
         }
     }
@@ -82,7 +81,8 @@ int invalid()
         !fails(receipt::decodeFees(chain, hash(9), {json()}), receipt::Error::TransactionMismatch) ||
         !fails(receipt::decodeFees(chain, hash(1), {json("0x7e")}), receipt::Error::UnsupportedType) ||
         !fails(receipt::decodeFees(chain, hash(1), {json("0x2", "0x01")}), receipt::Error::InvalidQuantity) ||
-        !fails(receipt::decodeFees(chain, hash(1), {json("0x2", "0x0", "0x2")}), receipt::Error::InvalidStatus)) {
+        !fails(receipt::decodeFees(chain, hash(1), {json("0x2", "0x0", "0x2")}),
+            receipt::Error::InvalidStatus)) {
         return 4;
     }
     auto missing = json();
@@ -109,50 +109,48 @@ int operatorParameters()
     const auto missing = decode("");
     const auto absent = receipt::decodeFeesWithOperatorParameters(chain, hash(1), {"null"});
     if (!missing || !*missing || (**missing).operatorParameters ||
-        (**missing).fees.transactionHash != hash(1) ||
-        (**missing).fees.gasUsed != quantity("0x5208") || !absent || *absent) {
+        (**missing).fees.transactionHash != hash(1) || (**missing).fees.gasUsed != quantity("0x5208") ||
+        !absent || *absent) {
         return 6;
     }
     const auto zero = decode(R"("operatorFeeScalar":"0x0","operatorFeeConstant":"0x0",)");
-    const auto maximum = decode(
-        R"("operatorFeeScalar":"0xffffffff","operatorFeeConstant":"0xffffffffffffffff",)");
-    if (!zero || !*zero || !(**zero).operatorParameters ||
-        (**zero).operatorParameters->scalar != 0 ||
-        (**zero).operatorParameters->constant != 0 ||
-        !maximum || !*maximum || !(**maximum).operatorParameters ||
+    const auto maximum =
+        decode(R"("operatorFeeScalar":"0xffffffff","operatorFeeConstant":"0xffffffffffffffff",)");
+    if (!zero || !*zero || !(**zero).operatorParameters || (**zero).operatorParameters->scalar != 0 ||
+        (**zero).operatorParameters->constant != 0 || !maximum || !*maximum ||
+        !(**maximum).operatorParameters ||
         (**maximum).operatorParameters->scalar != std::numeric_limits<std::uint32_t>::max() ||
         (**maximum).operatorParameters->constant != std::numeric_limits<std::uint64_t>::max()) {
         return 7;
     }
     for (const std::string_view partial :
-         {R"("operatorFeeScalar":"0x1",)", R"("operatorFeeConstant":"0x0",)"}) {
+        {R"("operatorFeeScalar":"0x1",)", R"("operatorFeeConstant":"0x0",)"}) {
         if (!fails(decode(partial), receipt::Error::IncompleteOperatorParameters)) {
             return 8;
         }
     }
     for (const std::string_view malformed :
-         {R"("operatorFeeScalar":"0x100000000","operatorFeeConstant":"0x0",)",
-          R"("operatorFeeScalar":"0x0","operatorFeeConstant":"0x10000000000000000",)",
-          R"("operatorFeeScalar":"0x01","operatorFeeConstant":"0x1",)",
-          R"("operatorFeeScalar":"0x1","operatorFeeConstant":"-1",)",
-          R"("operatorFeeScalar":"","operatorFeeConstant":"0x0",)"}) {
+        {R"("operatorFeeScalar":"0x100000000","operatorFeeConstant":"0x0",)",
+            R"("operatorFeeScalar":"0x0","operatorFeeConstant":"0x10000000000000000",)",
+            R"("operatorFeeScalar":"0x01","operatorFeeConstant":"0x1",)",
+            R"("operatorFeeScalar":"0x1","operatorFeeConstant":"-1",)",
+            R"("operatorFeeScalar":"","operatorFeeConstant":"0x0",)"}) {
         if (!fails(decode(malformed), receipt::Error::InvalidQuantity)) {
             return 9;
         }
     }
-    for (const std::string_view malformed :
-         {R"("operatorFeeScalar":null,"operatorFeeConstant":"0x0",)",
-          R"("operatorFeeScalar":"0x1","operatorFeeConstant":0,)"}) {
+    for (const std::string_view malformed : {R"("operatorFeeScalar":null,"operatorFeeConstant":"0x0",)",
+             R"("operatorFeeScalar":"0x1","operatorFeeConstant":0,)"}) {
         if (!fails(decode(malformed), codec::Error::InvalidResult)) {
             return 10;
         }
     }
-    if (!fails(decode(R"("operatorFeeScalar":"0x0","operatorFeeScalar":"0x1",)"),
-               codec::Error::DuplicateKey) ||
+    if (!fails(
+            decode(R"("operatorFeeScalar":"0x0","operatorFeeScalar":"0x1",)"), codec::Error::DuplicateKey) ||
         !fails(receipt::decodeFeesWithOperatorParameters(chain, hash(9), {json()}),
-               receipt::Error::TransactionMismatch) ||
+            receipt::Error::TransactionMismatch) ||
         !fails(receipt::decodeFeesWithOperatorParameters(chain, hash(1), {json("0x7e")}),
-               receipt::Error::UnsupportedType)) {
+            receipt::Error::UnsupportedType)) {
         return 11;
     }
     return 0;

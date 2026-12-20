@@ -22,8 +22,8 @@ public:
     {
     }
 
-    [[nodiscard]] auto sign(const signing::ApprovedTransaction&)
-        -> std::expected<crypto::Signature, signing::SignerError> override
+    [[nodiscard]] auto sign(
+        const signing::ApprovedTransaction&) -> std::expected<crypto::Signature, signing::SignerError> override
     {
         return m_signature;
     }
@@ -44,19 +44,17 @@ int main()
 
     const crypto::EthashKeccak keccak{};
     const crypto::Secp256k1Recovery recovery{};
-    constexpr crypto::Signature::Bytes compact{
-        0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce,
-        0x87, 0x0b, 0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2,
-        0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98, 0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb,
-        0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b, 0x07, 0x02, 0x9b, 0xfc, 0xdb,
-        0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98};
+    constexpr crypto::Signature::Bytes compact{0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0,
+        0x62, 0x95, 0xce, 0x87, 0x0b, 0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81,
+        0x5b, 0x16, 0xf8, 0x17, 0x98, 0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95,
+        0xce, 0x87, 0x0b, 0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16,
+        0xf8, 0x17, 0x98};
     const auto signature = crypto::Signature::fromCompact(compact, 0);
     const auto expected = Address::fromHex("0x7e5f4552091a69125d5dfcb7b8c2659029395bdf");
     if (!signature || !expected) {
         return 1;
     }
-    const auto actual =
-        crypto::recoverAddress(recovery, keccak, Hash256{Hash256::Bytes{}}, *signature);
+    const auto actual = crypto::recoverAddress(recovery, keccak, Hash256{Hash256::Bytes{}}, *signature);
     const auto selector = crypto::deriveFunctionSelector(keccak, "transfer(address,uint256)");
     if (!actual || *actual != *expected || !selector ||
         *selector != crypto::Selector{0xa9, 0x05, 0x9c, 0xbb}) {
@@ -76,10 +74,9 @@ int main()
     if (!prepared || prepared->signingDigest().value != *expectedDigest) {
         return 4;
     }
-    const signing::BlockObservation block{
-        .chainId = *chain, .number = 42, .hash = Hash256{Hash256::Bytes{}}};
-    const auto evidence = signing::SimulationEvidence::record(
-        *prepared, block, signing::SimulationOutcome::Succeeded);
+    const signing::BlockObservation block{.chainId = *chain, .number = 42, .hash = Hash256{Hash256::Bytes{}}};
+    const auto evidence =
+        signing::SimulationEvidence::record(*prepared, block, signing::SimulationOutcome::Succeeded);
     if (!evidence) {
         return 5;
     }
@@ -88,19 +85,17 @@ int main()
     if (!approved) {
         return 6;
     }
-    constexpr crypto::Signature::Bytes fixture{
-        0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce,
-        0x87, 0x0b, 0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2,
-        0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98, 0x4a, 0xce, 0xbb, 0x98, 0xef, 0x49, 0x13,
-        0x92, 0x93, 0x78, 0x53, 0x55, 0x42, 0xc6, 0xf8, 0xab, 0xcb, 0x44, 0xd3, 0x59,
-        0x1b, 0xfc, 0x50, 0xbf, 0xeb, 0x88, 0x9c, 0xea, 0x1d, 0xe0, 0xa3, 0x69};
+    constexpr crypto::Signature::Bytes fixture{0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0,
+        0x62, 0x95, 0xce, 0x87, 0x0b, 0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81,
+        0x5b, 0x16, 0xf8, 0x17, 0x98, 0x4a, 0xce, 0xbb, 0x98, 0xef, 0x49, 0x13, 0x92, 0x93, 0x78, 0x53, 0x55,
+        0x42, 0xc6, 0xf8, 0xab, 0xcb, 0x44, 0xd3, 0x59, 0x1b, 0xfc, 0x50, 0xbf, 0xeb, 0x88, 0x9c, 0xea, 0x1d,
+        0xe0, 0xa3, 0x69};
     const auto fixtureSignature = crypto::Signature::fromCompact(fixture, 0);
     if (!fixtureSignature) {
         return 7;
     }
     FixtureSigner signer{*fixtureSignature};
-    const auto verified =
-        signing::VerifiedSignature::request(*approved, block, signer, keccak, recovery);
+    const auto verified = signing::VerifiedSignature::request(*approved, block, signer, keccak, recovery);
     if (!verified || verified->signature() != *fixtureSignature ||
         !verified->approval().prepared().sameCapture(*prepared)) {
         return 8;
@@ -108,16 +103,15 @@ int main()
     const auto envelope = signing::SignedTransaction::assemble(*verified, keccak);
     const auto expectedHash =
         Hash256::fromHex("0x927cbb060347db26c7ec07073f613e42e0aaa3c105b6ccfcc0f24bacfffe37e1");
-    if (!envelope || !expectedHash || envelope->hash().value != *expectedHash ||
-        envelope->nonce() != 0 || envelope->wire().size() != 79) {
+    if (!envelope || !expectedHash || envelope->hash().value != *expectedHash || envelope->nonce() != 0 ||
+        envelope->wire().size() != 79) {
         return 9;
     }
     const auto record = signing::RecoveryRecord::capture(*envelope);
     const auto encoded = record.encode(keccak);
     const auto checksum =
         Hash256::fromHex("0x90edaf083f026fdd71919fabe4e90eb1835c274df8e4060ac780d5a563e31e61");
-    if (!encoded || !checksum ||
-        !std::ranges::equal(std::span{*encoded}.last<32>(), checksum->bytes())) {
+    if (!encoded || !checksum || !std::ranges::equal(std::span{*encoded}.last<32>(), checksum->bytes())) {
         return 10;
     }
     const auto decoded = signing::RecoveryRecord::decode(*encoded, keccak);

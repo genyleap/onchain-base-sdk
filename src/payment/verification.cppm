@@ -33,12 +33,10 @@ public:
      * Time is the supplied observation of time, not measured after the call.
      * Allocation and provider exceptions may propagate. No I/O or signing.
      */
-    [[nodiscard]] static auto verify(
-        const approval::ApprovedAuthorization& approved,
-        const approval::Observation& current, const approval::Policy& policy,
-        crypto::Signature signature, const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery)
-        -> std::expected<VerifiedAuthorization, Failure>;
+    [[nodiscard]] static auto verify(const approval::ApprovedAuthorization& approved,
+        const approval::Observation& current, const approval::Policy& policy, crypto::Signature signature,
+        const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedAuthorization, Failure>;
 
     VerifiedAuthorization(const VerifiedAuthorization&) = default;
     auto operator=(const VerifiedAuthorization&) -> VerifiedAuthorization& = delete;
@@ -50,8 +48,7 @@ public:
     [[nodiscard]] auto signature() const noexcept -> crypto::Signature;
 
 private:
-    VerifiedAuthorization(const approval::ApprovedAuthorization& approved,
-                          crypto::Signature signature);
+    VerifiedAuthorization(const approval::ApprovedAuthorization& approved, crypto::Signature signature);
 
     approval::ApprovedAuthorization m_approved;
     crypto::Signature m_signature;

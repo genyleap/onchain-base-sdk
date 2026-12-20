@@ -15,12 +15,8 @@ namespace onchain::identity::siwe::challenge {
 namespace {
 
 template <typename Validate>
-auto consumeImpl(
-    const verification::VerifiedMessage& verified,
-    const siwe::Policy& current,
-    const Scope& scope,
-    Store& store,
-    Validate validate) -> std::expected<void, Failure>
+auto consumeImpl(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+    const Scope& scope, Store& store, Validate validate) -> std::expected<void, Failure>
 {
     constexpr core::Hash256 zero{core::Hash256::Bytes{}};
     if (scope.relyingParty == zero || scope.session == zero) {
@@ -31,18 +27,8 @@ auto consumeImpl(
     if (!checked) {
         return std::unexpected{Failure{checked.error()}};
     }
-    const Request request{
-        scope,
-        checked->account,
-        checked->chainId,
-        current.domain,
-        current.uri,
-        current.nonce,
-        checked->text,
-        verified.digest(),
-        checked->issuedAt,
-        checked->expiresAt,
-        current.now};
+    const Request request{scope, checked->account, checked->chainId, current.domain, current.uri,
+        current.nonce, checked->text, verified.digest(), checked->issuedAt, checked->expiresAt, current.now};
     switch (store.compareAndConsume(request)) {
     case Outcome::Consumed:
         return {};
@@ -62,10 +48,7 @@ auto consumeImpl(
 
 }
 
-auto consume(
-    const verification::VerifiedMessage& verified,
-    const siwe::Policy& current,
-    const Scope& scope,
+auto consume(const verification::VerifiedMessage& verified, const siwe::Policy& current, const Scope& scope,
     Store& store) -> std::expected<void, Failure>
 {
     return consumeImpl(verified, current, scope, store, [&current](std::string_view text) {
@@ -73,11 +56,8 @@ auto consume(
     });
 }
 
-auto consumeExtended(
-    const verification::VerifiedMessage& verified,
-    const siwe::ExtendedPolicy& current,
-    const Scope& scope,
-    Store& store) -> std::expected<void, Failure>
+auto consumeExtended(const verification::VerifiedMessage& verified, const siwe::ExtendedPolicy& current,
+    const Scope& scope, Store& store) -> std::expected<void, Failure>
 {
     return consumeImpl(verified, current.identity, scope, store, [&current](std::string_view text) {
         return siwe::validateExtended(text, current);

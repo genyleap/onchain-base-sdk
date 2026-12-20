@@ -43,13 +43,13 @@ auto chain() -> UInt256
     return UInt256::fromQuantity("0x14a34").value();
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend,
-           std::string_view method, std::string_view params, Clock::time_point deadline)
-    -> std::optional<codec::Success>
+auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
+    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    if (!client.submit(method, params, {.deadline = deadline},
-            [reply](rpc::Result result) noexcept { reply->emplace(std::move(result)); })) {
+    if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        })) {
         return std::nullopt;
     }
     while (Clock::now() < deadline && (!*reply || !backend.idle())) {
@@ -113,9 +113,8 @@ auto abiWord64(const codec::Success& reply) -> std::optional<std::uint64_t>
     return word ? quantity64(UInt256{word->bytes()}) : std::nullopt;
 }
 
-auto observe(rpc::Client& client, transport::HttpsTransport& backend,
-             const Block& block, const UInt256& gas, Clock::time_point deadline)
-    -> std::optional<read::Observation>
+auto observe(rpc::Client& client, transport::HttpsTransport& backend, const Block& block, const UInt256& gas,
+    Clock::time_point deadline) -> std::optional<read::Observation>
 {
     auto session = read::ReadSession::create(client, chain(), oracle::Profile::Isthmus,
         {block.number, block.hash}, read::OperatorFee{gas}, {.deadline = deadline});
@@ -140,30 +139,28 @@ auto observe(rpc::Client& client, transport::HttpsTransport& backend,
     return std::nullopt;
 }
 
-auto readParameters(rpc::Client& client, transport::HttpsTransport& backend,
-                    const Block& block, Clock::time_point deadline)
-    -> std::optional<receipt::OperatorParameters>
+auto readParameters(rpc::Client& client, transport::HttpsTransport& backend, const Block& block,
+    Clock::time_point deadline) -> std::optional<receipt::OperatorParameters>
 {
     // L1Block getters; selectors are Keccak-256 of the canonical signatures.
-    const auto getter = [&client, &backend, &block, deadline](std::string_view selector) -> std::optional<std::uint64_t> {
+    const auto getter = [&client, &backend, &block, deadline](
+                            std::string_view selector) -> std::optional<std::uint64_t> {
         const auto params = R"([{"to":"0x4200000000000000000000000000000000000015","data":")" +
-            std::string{selector} + R"("},{"blockHash":")" + block.hash.toHex() +
-            R"(","requireCanonical":true}])";
+                            std::string{selector} + R"("},{"blockHash":")" + block.hash.toHex() +
+                            R"(","requireCanonical":true}])";
         const auto reply = query(client, backend, "eth_call", params, deadline);
         return reply ? abiWord64(*reply) : std::nullopt;
     };
-    const auto scalar = getter("0x4d5d9a2a"); // operatorFeeScalar()
+    const auto scalar = getter("0x4d5d9a2a");                           // operatorFeeScalar()
     const auto constant = scalar ? getter("0x16d3bc7f") : std::nullopt; // operatorFeeConstant()
     if (!scalar || !constant || *scalar > std::numeric_limits<std::uint32_t>::max()) {
         return std::nullopt;
     }
-    return receipt::OperatorParameters{
-        .scalar = static_cast<std::uint32_t>(*scalar), .constant = *constant};
+    return receipt::OperatorParameters{.scalar = static_cast<std::uint32_t>(*scalar), .constant = *constant};
 }
 
-auto compare(const receipt::ExtendedFeeObservation& sample,
-             const receipt::OperatorParameters& state, fees::OperatorFormula formula,
-             const read::Observation& observed) -> std::optional<fees::Breakdown>
+auto compare(const receipt::ExtendedFeeObservation& sample, const receipt::OperatorParameters& state,
+    fees::OperatorFormula formula, const read::Observation& observed) -> std::optional<fees::Breakdown>
 {
     const auto& fee = sample.fees;
     const auto expected = oracle::getOperatorFee(fee.chainId, oracle::Profile::Isthmus, fee.gasUsed);
@@ -210,16 +207,14 @@ int offline()
     if (!call) {
         return 12;
     }
-    receipt::ExtendedFeeObservation sample{
-        .fees = {chain(), hash, hash, gas, gas, UInt256{}, UInt256{}, true},
+    receipt::ExtendedFeeObservation sample{.fees = {chain(), hash, hash, gas, gas, UInt256{}, UInt256{}, true},
         .operatorParameters = receipt::OperatorParameters{2, 3}};
     const receipt::OperatorParameters state{2, 3};
     read::Observation observation{
         *call, oracle::Profile::Isthmus, {gas, hash}, UInt256::fromQuantity("0x401643").value()};
     // 21000 * 2 * 100 + 3 = 4200003 = 0x401643.
     const auto matched = compare(sample, state, fees::OperatorFormula::Jovian, observation);
-    if (!matched || matched->operatorFee != observation.fee ||
-        matched->totalFee != observation.fee ||
+    if (!matched || matched->operatorFee != observation.fee || matched->totalFee != observation.fee ||
         compare(sample, state, fees::OperatorFormula::Isthmus, observation) ||
         compare(sample, {2, 4}, fees::OperatorFormula::Jovian, observation)) {
         return 13;
@@ -286,7 +281,7 @@ int live()
     std::optional<Hash256> transaction;
     constexpr std::array indices{"0x0", "0x1", "0x2", "0x3", "0x4", "0x5", "0x6", "0x7"};
     constexpr std::array keys{std::string_view{"hash"}, std::string_view{"type"},
-                              std::string_view{"blockHash"}, std::string_view{"blockNumber"}};
+        std::string_view{"blockHash"}, std::string_view{"blockNumber"}};
     for (const auto index : indices) {
         const auto item = query(client, **backend, "eth_getTransactionByBlockHashAndIndex",
             "[\"" + block->hash.toHex() + "\",\"" + index + "\"]", deadline);
@@ -329,8 +324,7 @@ int live()
     // Explicit test-fixture formula, not inferred by SDK from missing receipt fields.
     constexpr auto formula = fees::OperatorFormula::Jovian;
     const auto state = readParameters(client, **backend, *block, deadline);
-    const auto observed = state ? observe(client, **backend, *block, fee.gasUsed, deadline)
-                                : std::nullopt;
+    const auto observed = state ? observe(client, **backend, *block, fee.gasUsed, deadline) : std::nullopt;
     const auto total = observed ? compare(**result, *state, formula, *observed) : std::nullopt;
     if (!total) {
         std::println(stderr, "Same-block operator parameter/oracle comparison failed");
@@ -342,11 +336,12 @@ int live()
     if (!confirmed || confirmed->hash != block->hash || confirmed->number != block->number) {
         return 10;
     }
-    std::println("chain=84532 block={} blockHash={} transaction={} gasUsed={} effectiveGasPriceWei={} l1FeeWei={} scalar={} constant={} receiptPair={} formula=Jovian operatorWei={} computedTotalWei={} success={} comparison=matched",
+    std::println(
+        "chain=84532 block={} blockHash={} transaction={} gasUsed={} effectiveGasPriceWei={} l1FeeWei={} scalar={} constant={} receiptPair={} formula=Jovian operatorWei={} computedTotalWei={} success={} comparison=matched",
         fee.blockNumber.toQuantity(), fee.blockHash.toHex(), fee.transactionHash.toHex(),
-        fee.gasUsed.toQuantity(), fee.effectiveGasPrice.toQuantity(), fee.l1Fee.toQuantity(),
-        state->scalar, state->constant, (**result).operatorParameters ? "present" : "absent",
-        observed->fee.toQuantity(), total->totalFee.toQuantity(), fee.succeeded);
+        fee.gasUsed.toQuantity(), fee.effectiveGasPrice.toQuantity(), fee.l1Fee.toQuantity(), state->scalar,
+        state->constant, (**result).operatorParameters ? "present" : "absent", observed->fee.toQuantity(),
+        total->totalFee.toQuantity(), fee.succeeded);
     return 0;
 }
 

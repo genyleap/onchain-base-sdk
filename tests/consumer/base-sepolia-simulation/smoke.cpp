@@ -57,8 +57,8 @@ enum class SmokeError {
     WrongChain
 };
 
-auto blockObservation(const codec::Reply& reply, const UInt256& chain)
-    -> std::expected<signing::BlockObservation, SmokeError>
+auto blockObservation(
+    const codec::Reply& reply, const UInt256& chain) -> std::expected<signing::BlockObservation, SmokeError>
 {
     const auto* success = std::get_if<codec::Success>(&reply);
     if (!success) {
@@ -97,8 +97,7 @@ auto blockObservation(const codec::Reply& reply, const UInt256& chain)
     return signing::BlockObservation{.chainId = chain, .number = exactHeight, .hash = *blockHash};
 }
 
-auto validateChain(const codec::Reply& reply, const UInt256& expected)
-    -> std::expected<void, SmokeError>
+auto validateChain(const codec::Reply& reply, const UInt256& expected) -> std::expected<void, SmokeError>
 {
     const auto* success = std::get_if<codec::Success>(&reply);
     if (!success) {
@@ -119,16 +118,12 @@ struct Observation final {
     std::optional<rpc::Result> reply;
 };
 
-auto query(
-    rpc::Client& client,
-    transport::HttpsTransport& backend,
-    std::string_view method,
-    std::string_view params,
-    Clock::time_point deadline) -> std::expected<codec::Reply, SmokeError>
+auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
+    std::string_view params, Clock::time_point deadline) -> std::expected<codec::Reply, SmokeError>
 {
     auto observation = std::make_shared<Observation>();
-    const auto accepted = client.submit(
-        method, params, {.deadline = deadline}, [observation](rpc::Result result) noexcept {
+    const auto accepted =
+        client.submit(method, params, {.deadline = deadline}, [observation](rpc::Result result) noexcept {
             observation->reply.emplace(std::move(result));
         });
     if (!accepted) {
@@ -201,23 +196,17 @@ int live()
             if (!result) {
                 std::println(stderr, "Simulation failed: category={}", result.error().index());
                 if (const auto* remote = std::get_if<codec::RemoteError>(&result.error())) {
-                    std::println(
-                        stderr, "RPC error code={} message={}", remote->code, remote->message);
+                    std::println(stderr, "RPC error code={} message={}", remote->code, remote->message);
                 }
                 return 8;
             }
             if (*result) {
                 if (!(**result).evidence.prepared().sameCapture(*prepared) ||
-                    (**result).evidence.block() != *block ||
-                    !std::ranges::equal((**result).output, input)) {
+                    (**result).evidence.block() != *block || !std::ranges::equal((**result).output, input)) {
                     return 9;
                 }
-                std::println(
-                    "endpoint=https://{} chainId={} block={} hash={} digest={} output=0x0012abff",
-                    hostname,
-                    chain->toQuantity(),
-                    block->number,
-                    block->hash.toHex(),
+                std::println("endpoint=https://{} chainId={} block={} hash={} digest={} output=0x0012abff",
+                    hostname, chain->toQuantity(), block->number, block->hash.toHex(),
                     prepared->signingDigest().value.toHex());
                 return 0;
             }
@@ -244,14 +233,11 @@ int offline()
         observed->chainId != *chain) {
         return 12;
     }
-    for (
-        const std::string_view invalid :
-        {"null",
-         "{}",
-         R"({"number":1,"hash":null})",
-         R"({"number":"0x10000000000000000","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
-         R"({"number":"0x01","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
-         R"({"number":"0x1","hash":"0x00"})"}) {
+    for (const std::string_view invalid :
+        {"null", "{}", R"({"number":1,"hash":null})",
+            R"({"number":"0x10000000000000000","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
+            R"({"number":"0x01","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
+            R"({"number":"0x1","hash":"0x00"})"}) {
         if (blockObservation(codec::Success{std::string{invalid}}, *chain)) {
             return 13;
         }

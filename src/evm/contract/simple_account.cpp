@@ -30,8 +30,7 @@ constexpr std::size_t abiWord = 32;
 // 4 selector bytes, three head words, one dynamic length word, word padding.
 constexpr std::size_t maxInnerData = ((maxCallData - 4) / abiWord - 4) * abiWord;
 
-auto prepare(Target target, const Selector& selector, std::span<const abi::Value> values)
-    -> PreparedCall
+auto prepare(Target target, const Selector& selector, std::span<const abi::Value> values) -> PreparedCall
 {
     const auto parameters = abi::encode(values);
     if (!parameters) {
@@ -44,7 +43,7 @@ auto prepare(Target target, const Selector& selector, std::span<const abi::Value
     return std::move(*call);
 }
 
-auto validTarget(Target target, const core::Address& related) -> bool
+bool validTarget(Target target, const core::Address& related)
 {
     return target.chainId != core::UInt256{} && target.address != zero && related != zero;
 }
@@ -60,13 +59,12 @@ auto execute(Target account, const core::Address& destination, const core::UInt2
     if (data.size() > maxInnerData) {
         return std::unexpected{Failure{Error::SizeLimit}};
     }
-    const std::array values{abi::Value{destination}, abi::Value{value},
-        abi::Value{abi::Bytes{data.begin(), data.end()}}};
+    const std::array values{
+        abi::Value{destination}, abi::Value{value}, abi::Value{abi::Bytes{data.begin(), data.end()}}};
     return prepare(account, executeSelector, values);
 }
 
-auto createAccount(Target factory, const core::Address& owner, const core::UInt256& salt)
-    -> PreparedCall
+auto createAccount(Target factory, const core::Address& owner, const core::UInt256& salt) -> PreparedCall
 {
     if (!validTarget(factory, owner)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -75,8 +73,7 @@ auto createAccount(Target factory, const core::Address& owner, const core::UInt2
     return prepare(factory, createSelector, values);
 }
 
-auto getAddress(Target factory, const core::Address& owner, const core::UInt256& salt)
-    -> PreparedCall
+auto getAddress(Target factory, const core::Address& owner, const core::UInt256& salt) -> PreparedCall
 {
     if (!validTarget(factory, owner)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};

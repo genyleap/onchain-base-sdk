@@ -125,8 +125,8 @@ public:
 
 private:
     TokenBuffer m_token{};
-    alignas(DWORD) std::
-        array<std::byte, sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE> m_acl{};
+    alignas(
+        DWORD) std::array<std::byte, sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE> m_acl{};
     SECURITY_DESCRIPTOR m_descriptor{};
     SECURITY_ATTRIBUTES m_attributes{sizeof(SECURITY_ATTRIBUTES), &m_descriptor, FALSE};
 };
@@ -140,18 +140,11 @@ bool privateAccess(HANDLE file) noexcept
     PSID owner{};
     PACL acl{};
     PSECURITY_DESCRIPTOR raw{};
-    const auto result = ::GetSecurityInfo(
-        file,
-        SE_FILE_OBJECT,
-        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-        &owner,
-        nullptr,
-        &acl,
-        nullptr,
-        &raw);
+    const auto result = ::GetSecurityInfo(file, SE_FILE_OBJECT,
+        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner, nullptr, &acl, nullptr, &raw);
     const std::unique_ptr<void, decltype([](void* value) {
-                              static_cast<void>(::LocalFree(value));
-                          })>
+        static_cast<void>(::LocalFree(value));
+    })>
         descriptor{raw};
     if (result != ERROR_SUCCESS || !raw || !owner || !acl || !::IsValidSid(owner) ||
         !::EqualSid(owner, token.user.User.Sid) || !::IsValidAcl(acl)) {
@@ -159,8 +152,8 @@ bool privateAccess(HANDLE file) noexcept
     }
     SECURITY_DESCRIPTOR_CONTROL control{};
     DWORD revision{};
-    if (!::GetSecurityDescriptorControl(raw, &control, &revision) ||
-        (control & SE_DACL_PROTECTED) == 0 || acl->AceCount == 0) {
+    if (!::GetSecurityDescriptorControl(raw, &control, &revision) || (control & SE_DACL_PROTECTED) == 0 ||
+        acl->AceCount == 0) {
         return false;
     }
     bool directAccess{};
@@ -230,8 +223,7 @@ bool privateRecord(const RecordFile& file) noexcept
 
 auto openDirectory(std::string_view directory) -> std::expected<DirectoryOwner, JournalError>
 {
-    if (directory.empty() || directory.size() > 32767 ||
-        directory.find('\0') != std::string_view::npos) {
+    if (directory.empty() || directory.size() > 32767 || directory.find('\0') != std::string_view::npos) {
         return std::unexpected{JournalError::Unavailable};
     }
     const auto length = static_cast<int>(directory.size());
@@ -241,41 +233,26 @@ auto openDirectory(std::string_view directory) -> std::expected<DirectoryOwner, 
         return std::unexpected{JournalError::Unavailable};
     }
     std::wstring wide(static_cast<std::size_t>(count), L'\0');
-    if (::MultiByteToWideChar(
-            CP_UTF8, MB_ERR_INVALID_CHARS, directory.data(), length, wide.data(), count) != count) {
+    if (::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, directory.data(), length, wide.data(), count) !=
+        count) {
         return std::unexpected{JournalError::Unavailable};
     }
-    Handle handle{::CreateFileW(
-        wide.c_str(),
-        FILE_READ_ATTRIBUTES | READ_CONTROL,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        nullptr,
-        OPEN_EXISTING,
-        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-        nullptr)};
+    Handle handle{
+        ::CreateFileW(wide.c_str(), FILE_READ_ATTRIBUTES | READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr)};
     if (!handle.valid() || !plainDiskObject(handle.get(), true)) {
         return std::unexpected{JournalError::Unavailable};
     }
     std::array<wchar_t, 16> filesystem{};
     DWORD flags{};
-    if (!::GetVolumeInformationByHandleW(
-            handle.get(),
-            nullptr,
-            0,
-            nullptr,
-            nullptr,
-            &flags,
-            filesystem.data(),
-            static_cast<DWORD>(filesystem.size())) ||
+    if (!::GetVolumeInformationByHandleW(handle.get(), nullptr, 0, nullptr, nullptr, &flags,
+            filesystem.data(), static_cast<DWORD>(filesystem.size())) ||
         std::wstring_view{filesystem.data()} != L"NTFS" || (flags & FILE_PERSISTENT_ACLS) == 0) {
         return std::unexpected{JournalError::Unavailable};
     }
     std::wstring path(32768, L'\0');
     const auto size = ::GetFinalPathNameByHandleW(
-        handle.get(),
-        path.data(),
-        static_cast<DWORD>(path.size()),
-        FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+        handle.get(), path.data(), static_cast<DWORD>(path.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
     if (size < 7 || size >= path.size()) {
         return std::unexpected{JournalError::Unavailable};
     }
@@ -300,8 +277,7 @@ static auto recordPath(DirectoryView directory, std::string_view name) -> std::w
     return path;
 }
 
-auto openNew(DirectoryView directory, std::string_view name)
-    -> std::expected<RecordOwner, JournalError>
+auto openNew(DirectoryView directory, std::string_view name) -> std::expected<RecordOwner, JournalError>
 {
     PrivateSecurity security;
     if (!security.prepare()) {
@@ -309,38 +285,25 @@ auto openNew(DirectoryView directory, std::string_view name)
     }
     const auto path = recordPath(directory, name);
     RecordOwner storage{new RecordFile{}};
-    Handle file{::CreateFileW(
-        path.c_str(),
-        GENERIC_WRITE | READ_CONTROL,
-        FILE_SHARE_READ,
-        security.attributes(),
-        CREATE_NEW,
-        FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_WRITE_THROUGH,
-        nullptr)};
+    Handle file{::CreateFileW(path.c_str(), GENERIC_WRITE | READ_CONTROL, FILE_SHARE_READ,
+        security.attributes(), CREATE_NEW, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_WRITE_THROUGH, nullptr)};
     if (!file.valid()) {
         const auto error = ::GetLastError();
-        return std::unexpected{
-            error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS
-                ? JournalError::AlreadyReserved
-                : JournalError::Unavailable};
+        return std::unexpected{error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS
+                                   ? JournalError::AlreadyReserved
+                                   : JournalError::Unavailable};
     }
     storage->handle = std::move(file);
     return storage;
 }
 
-auto openExisting(DirectoryView directory, std::string_view name)
-    -> std::expected<std::optional<RecordOwner>, JournalError>
+auto openExisting(
+    DirectoryView directory, std::string_view name) -> std::expected<std::optional<RecordOwner>, JournalError>
 {
     const auto path = recordPath(directory, name);
     RecordOwner storage{new RecordFile{}};
-    Handle file{::CreateFileW(
-        path.c_str(),
-        GENERIC_READ | READ_CONTROL,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        nullptr,
-        OPEN_EXISTING,
-        FILE_FLAG_OPEN_REPARSE_POINT,
-        nullptr)};
+    Handle file{::CreateFileW(path.c_str(), GENERIC_READ | READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr)};
     if (!file.valid()) {
         if (::GetLastError() == ERROR_FILE_NOT_FOUND) {
             return std::nullopt;
@@ -356,11 +319,7 @@ bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept
     while (!bytes.empty()) {
         DWORD written{};
         if (!::WriteFile(
-                file.handle.get(),
-                bytes.data(),
-                static_cast<DWORD>(bytes.size()),
-                &written,
-                nullptr) ||
+                file.handle.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) ||
             written == 0 || written > bytes.size()) {
             return false;
         }
@@ -369,18 +328,14 @@ bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept
     return true;
 }
 
-auto readRecord(RecordFile& file, std::span<std::uint8_t> bytes) noexcept
-    -> std::expected<std::size_t, JournalError>
+auto readRecord(
+    RecordFile& file, std::span<std::uint8_t> bytes) noexcept -> std::expected<std::size_t, JournalError>
 {
     std::size_t offset{};
     while (offset < bytes.size()) {
         DWORD count{};
-        if (!::ReadFile(
-                file.handle.get(),
-                bytes.data() + offset,
-                static_cast<DWORD>(bytes.size() - offset),
-                &count,
-                nullptr) ||
+        if (!::ReadFile(file.handle.get(), bytes.data() + offset, static_cast<DWORD>(bytes.size() - offset),
+                &count, nullptr) ||
             count > bytes.size() - offset) {
             return std::unexpected{JournalError::Unavailable};
         }
@@ -409,8 +364,8 @@ LinuxJournal::LinuxJournal(int directory, const crypto::KeccakProvider& provider
 
 LinuxJournal::~LinuxJournal() = default;
 
-auto LinuxJournal::open(std::string_view, const crypto::KeccakProvider&)
-    -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
+auto LinuxJournal::open(std::string_view,
+    const crypto::KeccakProvider&) -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
 {
     return std::unexpected{JournalError::Unavailable};
 }
@@ -420,8 +375,8 @@ auto LinuxJournal::reserve(const RecoveryRecord&) -> std::expected<void, Journal
     return std::unexpected{JournalError::Unavailable};
 }
 
-auto LinuxJournal::load(const core::UInt256&, const core::Address&, std::uint64_t) const
-    -> std::expected<std::optional<RecoveryRecord>, JournalError>
+auto LinuxJournal::load(const core::UInt256&, const core::Address&,
+    std::uint64_t) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
 {
     return std::unexpected{JournalError::Unavailable};
 }

@@ -12,9 +12,7 @@ namespace onchain::transport {
 
 namespace {
 
-[[nodiscard]] auto validate(
-    std::string_view payload,
-    const Options& options,
+[[nodiscard]] auto validate(std::string_view payload, const Options& options,
     Clock::time_point now) noexcept -> std::expected<void, Error>
 {
     if (options.cancellation.stop_requested()) {
@@ -42,8 +40,8 @@ Request::Request(std::string payload, Options options) noexcept
 {
 }
 
-auto Request::create(std::string_view payload, Options options, Clock::time_point now)
-    -> std::expected<Request, Error>
+auto Request::create(
+    std::string_view payload, Options options, Clock::time_point now) -> std::expected<Request, Error>
 {
     if (const auto valid = validate(payload, options, now); !valid) {
         return std::unexpected{valid.error()};
@@ -72,12 +70,10 @@ auto acceptReply(const Request& request, std::string_view payload, Clock::time_p
         return std::unexpected{Failure{.code = valid.error(), .delivery = Delivery::ReplyReceived}};
     }
     if (payload.empty()) {
-        return std::unexpected{
-            Failure{.code = Error::InvalidReply, .delivery = Delivery::ReplyReceived}};
+        return std::unexpected{Failure{.code = Error::InvalidReply, .delivery = Delivery::ReplyReceived}};
     }
     if (payload.size() > request.options().replyLimit) {
-        return std::unexpected{
-            Failure{.code = Error::SizeLimit, .delivery = Delivery::ReplyReceived}};
+        return std::unexpected{Failure{.code = Error::SizeLimit, .delivery = Delivery::ReplyReceived}};
     }
     return std::string{payload};
 }

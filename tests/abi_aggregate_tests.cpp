@@ -102,21 +102,17 @@ int testMixed()
     const auto two = unsignedValue(2);
     if (one != unsignedValue(1) || one == two || one == group({one}) ||
         group({one, two}) == group({two, one}) || group({one}) == group({one, two}) ||
-        group({group({one})}) != group({group({one})}) ||
-        group({group({one})}) == group({group({two})}) || stringValue("a") == byteValue({0x61})) {
+        group({group({one})}) != group({group({one})}) || group({group({one})}) == group({group({two})}) ||
+        stringValue("a") == byteValue({0x61})) {
         return 6;
     }
 
-    const auto schema = tuple(
-        {fixedArray(scalar(ScalarKind::Unsigned, 16), 2),
-         scalar(ScalarKind::String),
-         tuple({scalar(ScalarKind::Bool), scalar(ScalarKind::DynamicBytes)}),
-         dynamicArray(scalar(ScalarKind::Unsigned, 8))});
-    const auto value = group(
-        {group({unsignedValue(1), unsignedValue(256)}),
-         stringValue("abc"),
-         group({Node{abi::ScalarValue{true}}, byteValue({0xde, 0xad})}),
-         group({unsignedValue(1), unsignedValue(2), unsignedValue(3)})});
+    const auto schema = tuple({fixedArray(scalar(ScalarKind::Unsigned, 16), 2), scalar(ScalarKind::String),
+        tuple({scalar(ScalarKind::Bool), scalar(ScalarKind::DynamicBytes)}),
+        dynamicArray(scalar(ScalarKind::Unsigned, 8))});
+    const auto value = group({group({unsignedValue(1), unsignedValue(256)}), stringValue("abc"),
+        group({Node{abi::ScalarValue{true}}, byteValue({0xde, 0xad})}),
+        group({unsignedValue(1), unsignedValue(2), unsignedValue(3)})});
     abi::Bytes expected(480, 0);
     setWord(expected, 0, 1);
     setWord(expected, 32, 256);
@@ -188,8 +184,7 @@ int testArrays()
     fixedWire[128] = 0x61;
     if (!roundTrip(fixedSchema, value, fixedWire) ||
         !hasError(
-            aggregate::encode(fixedSchema, group({group({stringValue("a")})})),
-            abi::Error::InvalidType)) {
+            aggregate::encode(fixedSchema, group({group({stringValue("a")})})), abi::Error::InvalidType)) {
         return 12;
     }
     abi::Bytes emptyWire(64, 0);
@@ -199,9 +194,8 @@ int testArrays()
     }
     const auto nested =
         tuple({dynamicArray(tuple({scalar(ScalarKind::Unsigned, 8), scalar(ScalarKind::Bool)}))});
-    const auto nestedValue = group({group(
-        {group({unsignedValue(3), Node{abi::ScalarValue{false}}}),
-         group({unsignedValue(4), Node{abi::ScalarValue{true}}})})});
+    const auto nestedValue = group({group({group({unsignedValue(3), Node{abi::ScalarValue{false}}}),
+        group({unsignedValue(4), Node{abi::ScalarValue{true}}})})});
     abi::Bytes nestedWire(192, 0);
     setWord(nestedWire, 0, 32);
     setWord(nestedWire, 32, 2);
@@ -250,18 +244,15 @@ int testLimits()
     }
     const auto invalidSchema = tuple({dynamicArray(scalar(ScalarKind::Signed, 7))});
     if (!hasError(aggregate::encode(invalidSchema, group({group({})})), abi::Error::InvalidType) ||
-        !hasError(
-            aggregate::decode(tuple({fixedArray(emptyTuple, 0)}), {}), abi::Error::InvalidType) ||
-        !hasError(
-            aggregate::encode(tuple({scalar(ScalarKind::Bool)}), group({unsignedValue(1)})),
+        !hasError(aggregate::decode(tuple({fixedArray(emptyTuple, 0)}), {}), abi::Error::InvalidType) ||
+        !hasError(aggregate::encode(tuple({scalar(ScalarKind::Bool)}), group({unsignedValue(1)})),
             abi::Error::InvalidType)) {
         return 25;
     }
     const auto bytesSchema = tuple({scalar(ScalarKind::DynamicBytes)});
     const auto oversized = group({byteValue(abi::Bytes(abi::maximumEncodedSize, 0))});
     if (!hasError(aggregate::encode(bytesSchema, oversized), abi::Error::SizeLimit) ||
-        !hasError(
-            aggregate::decode(bytesSchema, abi::Bytes(abi::maximumEncodedSize + 1, 0)),
+        !hasError(aggregate::decode(bytesSchema, abi::Bytes(abi::maximumEncodedSize + 1, 0)),
             abi::Error::SizeLimit)) {
         return 26;
     }

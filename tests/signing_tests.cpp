@@ -35,8 +35,8 @@ public:
     {
     }
 
-    [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] auto digest(
+        std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
     {
         ++m_calls;
         constexpr std::array<unsigned char, 11> expected{
@@ -106,8 +106,8 @@ private:
 
 class TestRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] auto recover(const Hash256& digest, const crypto::Signature& signature) const
-        -> std::expected<crypto::PublicKey, crypto::Error> override
+    [[nodiscard]] auto recover(const Hash256& digest,
+        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
     {
         ++calls;
         Hash256::Bytes expected{};
@@ -127,8 +127,8 @@ public:
 
 class TestVerificationHash final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] auto digest(
+        std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
     {
         ++calls;
         if (fail) {
@@ -160,8 +160,7 @@ int main()
     const auto result = signing::deriveSigningDigest(*chain, fields, provider);
     Hash256::Bytes expected{};
     expected.back() = 0x42;
-    if (!result || result->value != Hash256{expected} || provider.calls() != 1 ||
-        !provider.matches()) {
+    if (!result || result->value != Hash256{expected} || provider.calls() != 1 || !provider.matches()) {
         return 2;
     }
 
@@ -188,12 +187,10 @@ int main()
     auto snapshotFields = fields;
     snapshotFields.calldata = data;
     const auto wire = tx::prepare(*chain, snapshotFields);
-    const auto captured =
-        signing::PreparedTransaction::capture(*chain, snapshotFields, signer, provider);
+    const auto captured = signing::PreparedTransaction::capture(*chain, snapshotFields, signer, provider);
     if (!wire || !captured || captured->preimage() != *wire || captured->chainId() != *chain ||
-        captured->expectedSigner() != signer ||
-        captured->signingDigest().value != Hash256{expected} || provider.calls() != 2 ||
-        !provider.matches()) {
+        captured->expectedSigner() != signer || captured->signingDigest().value != Hash256{expected} ||
+        provider.calls() != 2 || !provider.matches()) {
         return 5;
     }
     data[0] = 0;
@@ -207,16 +204,13 @@ int main()
         copied.signingDigest().value != Hash256{expected}) {
         return 6;
     }
-    const auto rejected =
-        signing::PreparedTransaction::capture(*wrongChain, fields, signer, provider);
+    const auto rejected = signing::PreparedTransaction::capture(*wrongChain, fields, signer, provider);
     if (rejected || rejected.error() != signing::DigestError{tx::Error::ChainMismatch} ||
         provider.calls() != 2) {
         return 7;
     }
-    const auto providerFailed =
-        signing::PreparedTransaction::capture(*chain, fields, signer, unavailable);
-    if (providerFailed ||
-        providerFailed.error() != signing::DigestError{crypto::Error::ProviderFailure} ||
+    const auto providerFailed = signing::PreparedTransaction::capture(*chain, fields, signer, unavailable);
+    if (providerFailed || providerFailed.error() != signing::DigestError{crypto::Error::ProviderFailure} ||
         unavailable.calls() != 2) {
         return 8;
     }
@@ -229,8 +223,7 @@ int main()
     static_assert(!std::is_default_constructible_v<SimulationEvidence>);
     static_assert(!std::is_default_constructible_v<ApprovedTransaction>);
     static_assert(!std::is_copy_assignable_v<ApprovedTransaction>);
-    const signing::BlockObservation block{
-        .chainId = *chain, .number = 42, .hash = Hash256{expected}};
+    const signing::BlockObservation block{.chainId = *chain, .number = 42, .hash = Hash256{expected}};
     auto wrongBlock = block;
     wrongBlock.chainId = *wrongChain;
     const auto wrongSimulation =
@@ -242,15 +235,12 @@ int main()
         unknown.error() != ApprovalError::SimulationUnsuccessful) {
         return 9;
     }
-    const auto evidence =
-        SimulationEvidence::record(*captured, block, SimulationOutcome::Succeeded);
+    const auto evidence = SimulationEvidence::record(*captured, block, SimulationOutcome::Succeeded);
     if (!evidence || !evidence->prepared().sameCapture(copied) || evidence->block() != block) {
         return 10;
     }
-    const auto approved =
-        ApprovedTransaction::approve(copied, *evidence, block, ApprovalDecision::Approve);
-    if (!approved || !approved->prepared().sameCapture(*captured) ||
-        !approved->checkCurrent(block)) {
+    const auto approved = ApprovedTransaction::approve(copied, *evidence, block, ApprovalDecision::Approve);
+    if (!approved || !approved->prepared().sameCapture(*captured) || !approved->checkCurrent(block)) {
         return 11;
     }
     for (const auto decision : {ApprovalDecision::Reject, ApprovalDecision::Undecided}) {
@@ -288,8 +278,7 @@ int main()
         }
     }
     const auto recaptured = signing::PreparedTransaction::capture(*chain, fields, signer, provider);
-    const auto otherEvidence =
-        SimulationEvidence::record(*different, block, SimulationOutcome::Succeeded);
+    const auto otherEvidence = SimulationEvidence::record(*different, block, SimulationOutcome::Succeeded);
     if (!recaptured || !otherEvidence || recaptured->preimage() != different->preimage() ||
         recaptured->sameCapture(*different)) {
         return 17;
@@ -337,17 +326,16 @@ int main()
             return 58;
         }
         cancelled.cancel();
-        if (cancelled.phase() != signing::AsyncPhase::RequiresReconciliation ||
-            cancelled.begin(block, hash)) {
+        if (cancelled.phase() != signing::AsyncPhase::RequiresReconciliation || cancelled.begin(block, hash)) {
             return 59;
         }
-        signing::CallbackSigner callback{[&](signing::SignerRequest input)
-            -> std::expected<signing::SignerReply, SignerError> {
-            if (input.preimage != captured->preimage() || input.sender != signer) {
-                return std::unexpected{SignerError::Rejected};
-            }
-            return signing::SignerReply{.compact = compact, .parity = 0};
-        }};
+        signing::CallbackSigner callback{
+            [&](signing::SignerRequest input) -> std::expected<signing::SignerReply, SignerError> {
+                if (input.preimage != captured->preimage() || input.sender != signer) {
+                    return std::unexpected{SignerError::Rejected};
+                }
+                return signing::SignerReply{.compact = compact, .parity = 0};
+            }};
         if (!VerifiedSignature::request(*approved, block, callback, hash, recover)) {
             return 60;
         }
@@ -366,8 +354,7 @@ int main()
     verificationHash.digestByte = 0x43;
     const auto changedDigest =
         VerifiedSignature::request(*approved, block, testSigner, verificationHash, recovery);
-    if (changedDigest ||
-        std::get_if<SignatureVerificationError>(&changedDigest.error()) == nullptr ||
+    if (changedDigest || std::get_if<SignatureVerificationError>(&changedDigest.error()) == nullptr ||
         std::get<SignatureVerificationError>(changedDigest.error()) !=
             SignatureVerificationError::DigestMismatch ||
         testSigner.calls != 0 || recovery.calls != 0) {
@@ -378,8 +365,7 @@ int main()
     const auto failedDigest =
         VerifiedSignature::request(*approved, block, testSigner, verificationHash, recovery);
     if (failedDigest || std::get_if<DigestProviderError>(&failedDigest.error()) == nullptr ||
-        std::get<DigestProviderError>(failedDigest.error()).cause !=
-            crypto::Error::ProviderFailure ||
+        std::get<DigestProviderError>(failedDigest.error()).cause != crypto::Error::ProviderFailure ||
         testSigner.calls != 0 || recovery.calls != 0) {
         return 21;
     }
@@ -396,10 +382,8 @@ int main()
     recovery.fail = true;
     const auto invalidRecovery =
         VerifiedSignature::request(*approved, block, testSigner, verificationHash, recovery);
-    if (invalidRecovery ||
-        std::get_if<RecoveryProviderError>(&invalidRecovery.error()) == nullptr ||
-        std::get<RecoveryProviderError>(invalidRecovery.error()).cause !=
-            crypto::Error::InvalidSignature ||
+    if (invalidRecovery || std::get_if<RecoveryProviderError>(&invalidRecovery.error()) == nullptr ||
+        std::get<RecoveryProviderError>(invalidRecovery.error()).cause != crypto::Error::InvalidSignature ||
         testSigner.calls != 2 || recovery.calls != 1) {
         return 23;
     }
@@ -428,27 +412,12 @@ int main()
     static_assert(!std::is_same_v<signing::TransactionHash, signing::SigningDigest>);
 
     const signing::SignedWire expectedWire{
-        0x02,
-        0xce,
-        0x01,
-        0x80,
-        0x80,
-        0x80,
-        0x01,
-        0x80,
-        0x80,
-        0x82,
-        0xab,
-        0xcd,
-        0xc0,
-        0x80,
-        0x01,
-        0x01};
+        0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
 
     class EnvelopeHash final : public crypto::KeccakProvider {
     public:
-        [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
-            -> std::expected<Hash256, crypto::Error> override
+        [[nodiscard]] auto digest(
+            std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
         {
             ++calls;
             if (calls == failAt) {
@@ -456,23 +425,8 @@ int main()
             }
             constexpr std::array<unsigned char, 13> unsignedBytes{
                 0x02, 0xcb, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0};
-            constexpr std::array<unsigned char, 16> signedBytes{
-                0x02,
-                0xce,
-                0x01,
-                0x80,
-                0x80,
-                0x80,
-                0x01,
-                0x80,
-                0x80,
-                0x82,
-                0xab,
-                0xcd,
-                0xc0,
-                0x80,
-                0x01,
-                0x01};
+            constexpr std::array<unsigned char, 16> signedBytes{0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01,
+                0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
             Hash256::Bytes hash{};
             if (std::ranges::equal(bytes, std::as_bytes(std::span{unsignedBytes}))) {
                 hash.back() = wrongDigest ? 0x44 : 0x42;
@@ -522,8 +476,7 @@ int main()
     secondFailure.failAt = 2;
     const auto invalidHash = SignedTransaction::assemble(*verified, secondFailure);
     if (invalidDigest || std::get_if<DigestProviderError>(&invalidDigest.error()) == nullptr ||
-        std::get<DigestProviderError>(invalidDigest.error()).cause !=
-            crypto::Error::ProviderFailure ||
+        std::get<DigestProviderError>(invalidDigest.error()).cause != crypto::Error::ProviderFailure ||
         invalidHash || std::get_if<EnvelopeHashError>(&invalidHash.error()) == nullptr ||
         std::get<EnvelopeHashError>(invalidHash.error()).cause != crypto::Error::ProviderFailure ||
         firstFailure.calls != 1 || secondFailure.calls != 2 || testSigner.calls != 4) {
@@ -541,8 +494,8 @@ int main()
     if (!maximumEvidence) {
         return 31;
     }
-    const auto maximumApproval = ApprovedTransaction::approve(
-        *maximumNonce, *maximumEvidence, block, ApprovalDecision::Approve);
+    const auto maximumApproval =
+        ApprovedTransaction::approve(*maximumNonce, *maximumEvidence, block, ApprovalDecision::Approve);
     if (!maximumApproval) {
         return 32;
     }
@@ -555,9 +508,8 @@ int main()
         return 33;
     }
     const auto oddEnvelope = SignedTransaction::assemble(*odd, verificationHash);
-    const signing::SignedWire oddWire{0x02, 0xd4, 0x01, 0x88, 0xff, 0xff, 0xff, 0xff,
-                                      0xff, 0xff, 0xff, 0xff, 0x80, 0x80, 0x01, 0x80,
-                                      0x80, 0x80, 0xc0, 0x01, 0x01, 0x01};
+    const signing::SignedWire oddWire{0x02, 0xd4, 0x01, 0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0xc0, 0x01, 0x01, 0x01};
     if (!oddEnvelope || oddEnvelope->nonce() != std::numeric_limits<std::uint64_t>::max() ||
         oddEnvelope->wire() != oddWire || oddSigner.calls != 1) {
         return 34;
@@ -576,8 +528,7 @@ int main()
     const auto staleSubmission = tracker.begin(nextBlock, SubmissionDecision::Authorize);
     if (deniedSubmission ||
         std::get<SubmissionError>(deniedSubmission.error()) != SubmissionError::NotAuthorized ||
-        staleSubmission ||
-        std::get<ApprovalError>(staleSubmission.error()) != ApprovalError::BlockChanged ||
+        staleSubmission || std::get<ApprovalError>(staleSubmission.error()) != ApprovalError::BlockChanged ||
         tracker.state() != SubmissionState::Ready) {
         return 35;
     }
@@ -602,11 +553,11 @@ int main()
     otherReceipt = receipt;
     otherReceipt.block.chainId = *wrongChain;
     const auto wrongReceiptChain = tracker.observeReceipt(otherReceipt);
-    if (wrongReceiptHash || wrongReceiptHash.error() != SubmissionError::HashMismatch ||
-        wrongReceiptChain || wrongReceiptChain.error() != SubmissionError::ChainMismatch ||
-        tracker.receipt() || tracker.state() != SubmissionState::Unknown ||
-        !tracker.observeReceipt(receipt) || !tracker.observeReceipt(receipt) ||
-        tracker.state() != SubmissionState::IncludedSuccess || !tracker.receipt()) {
+    if (wrongReceiptHash || wrongReceiptHash.error() != SubmissionError::HashMismatch || wrongReceiptChain ||
+        wrongReceiptChain.error() != SubmissionError::ChainMismatch || tracker.receipt() ||
+        tracker.state() != SubmissionState::Unknown || !tracker.observeReceipt(receipt) ||
+        !tracker.observeReceipt(receipt) || tracker.state() != SubmissionState::IncludedSuccess ||
+        !tracker.receipt()) {
         return 38;
     }
     auto replacement = nextBlock;
@@ -618,17 +569,15 @@ int main()
     const auto wrongHeight = tracker.observeReorg(block);
     if (conflict || conflict.error() != SubmissionError::ConflictingReceipt || unchangedBlock ||
         unchangedBlock.error() != SubmissionError::InvalidReorg || wrongHeight ||
-        wrongHeight.error() != SubmissionError::InvalidReorg ||
-        !tracker.observeReorg(replacement) || tracker.state() != SubmissionState::Reorged ||
-        tracker.receipt() || tracker.observeReceipt(receipt)) {
+        wrongHeight.error() != SubmissionError::InvalidReorg || !tracker.observeReorg(replacement) ||
+        tracker.state() != SubmissionState::Reorged || tracker.receipt() || tracker.observeReceipt(receipt)) {
         return 39;
     }
     competing.outcome = ReceiptOutcome::Reverted;
     if (!tracker.observeReceipt(competing) || tracker.state() != SubmissionState::IncludedRevert ||
         tracker.begin(block, SubmissionDecision::Authorize) ||
         tracker.transaction().hash().value != envelope->hash().value ||
-        tracker.transaction().nonce() != envelope->nonce() ||
-        tracker.transaction().wire() != expectedWire) {
+        tracker.transaction().nonce() != envelope->nonce() || tracker.transaction().wire() != expectedWire) {
         return 40;
     }
     SubmissionTracker acknowledged{*envelope};
@@ -638,10 +587,9 @@ int main()
         return 41;
     }
     SubmissionTracker notSent{*envelope};
-    if (!notSent.begin(block, SubmissionDecision::Authorize) ||
-        !notSent.recordDelivery(signing::NotSent{}) ||
-        notSent.state() != SubmissionState::NotSent ||
-        notSent.begin(block, SubmissionDecision::Authorize) || notSent.observeReceipt(receipt)) {
+    if (!notSent.begin(block, SubmissionDecision::Authorize) || !notSent.recordDelivery(signing::NotSent{}) ||
+        notSent.state() != SubmissionState::NotSent || notSent.begin(block, SubmissionDecision::Authorize) ||
+        notSent.observeReceipt(receipt)) {
         return 42;
     }
     SubmissionTracker unknownDelivery{*envelope};
@@ -666,17 +614,16 @@ int main()
     invalidReceipt.outcome = static_cast<ReceiptOutcome>(255);
     const auto invalidOutcome = acknowledged.observeReceipt(invalidReceipt);
     if (invalidOutcome || invalidOutcome.error() != SubmissionError::InvalidReceipt ||
-        acknowledged.state() != SubmissionState::Acknowledged ||
-        !acknowledged.observeReceipt(receipt)) {
+        acknowledged.state() != SubmissionState::Acknowledged || !acknowledged.observeReceipt(receipt)) {
         return 45;
     }
     auto wrongReorgChain = replacement;
     wrongReorgChain.chainId = *wrongChain;
     const auto invalidReorgChain = acknowledged.observeReorg(wrongReorgChain);
     if (invalidReorgChain || invalidReorgChain.error() != SubmissionError::ChainMismatch ||
-        acknowledged.state() != SubmissionState::IncludedSuccess ||
-        !acknowledged.observeReorg(replacement) || !acknowledged.observeReorg(nextBlock) ||
-        acknowledged.observeReceipt(competing) || !acknowledged.observeReceipt(receipt)) {
+        acknowledged.state() != SubmissionState::IncludedSuccess || !acknowledged.observeReorg(replacement) ||
+        !acknowledged.observeReorg(nextBlock) || acknowledged.observeReceipt(competing) ||
+        !acknowledged.observeReceipt(receipt)) {
         return 46;
     }
     using signing::RecoveryError;
@@ -688,8 +635,8 @@ int main()
     // The installed real-provider consumer separately checks a Keccak vector.
     class RecordChecksum final : public crypto::KeccakProvider {
     public:
-        [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
-            -> std::expected<Hash256, crypto::Error> override
+        [[nodiscard]] auto digest(
+            std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
         {
             ++calls;
             if (fail || bytes.size() != 97) {
@@ -713,12 +660,10 @@ int main()
     if (!encoded || identity.chainId != *chain || identity.sender != signer ||
         identity.nonce != std::numeric_limits<std::uint64_t>::max() ||
         identity.hash.value != oddEnvelope->hash().value ||
-        !std::ranges::equal(
-            std::span{*encoded}.first<5>(), std::array{0x4f, 0x42, 0x54, 0x58, 1}) ||
+        !std::ranges::equal(std::span{*encoded}.first<5>(), std::array{0x4f, 0x42, 0x54, 0x58, 1}) ||
         !std::ranges::equal(std::span{*encoded}.subspan<5, 32>(), chain->bytes()) ||
         !std::ranges::equal(std::span{*encoded}.subspan<37, 20>(), signer.bytes()) ||
-        !std::ranges::all_of(
-            std::span{*encoded}.subspan<57, 8>(),
+        !std::ranges::all_of(std::span{*encoded}.subspan<57, 8>(),
             [](auto byte) {
                 return byte == 0xff;
             }) ||
@@ -729,8 +674,7 @@ int main()
     if (!decoded || decoded->identity() != identity || decoded->encode(checksum) != encoded) {
         return 48;
     }
-    const auto rejectedRecord = [&](std::span<const std::uint8_t> bytes,
-                                    RecoveryError expectedError) {
+    const auto rejectedRecord = [&](std::span<const std::uint8_t> bytes, RecoveryError expectedError) {
         const auto result = RecoveryRecord::decode(bytes, checksum);
         return !result && std::holds_alternative<RecoveryError>(result.error()) &&
                std::get<RecoveryError>(result.error()) == expectedError;

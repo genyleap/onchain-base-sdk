@@ -67,14 +67,14 @@ bool isinSyntax(std::string_view text)
 
 bool timestamp(std::string_view text)
 {
-    if (text.size() < 20 || text.size() > 30 || text[4] != '-' || text[7] != '-' ||
-        text[10] != 'T' || text[13] != ':' || text[16] != ':' || text.back() != 'Z') {
+    if (text.size() < 20 || text.size() > 30 || text[4] != '-' || text[7] != '-' || text[10] != 'T' ||
+        text[13] != ':' || text[16] != ':' || text.back() != 'Z') {
         return false;
     }
     if (text.size() != 20 && (text.size() < 22 || text[19] != '.' ||
-                              !std::ranges::all_of(text.substr(20, text.size() - 21), [](char c) {
-                                  return c >= '0' && c <= '9';
-                              }))) {
+                                 !std::ranges::all_of(text.substr(20, text.size() - 21), [](char c) {
+                                     return c >= '0' && c <= '9';
+                                 }))) {
         return false;
     }
     const auto read = [&](std::size_t offset, std::size_t size) {
@@ -93,8 +93,8 @@ bool timestamp(std::string_view text)
     const auto h = read(11, 2);
     const auto min = read(14, 2);
     const auto sec = read(17, 2);
-    if (y < 1 || m < 1 || m > 12 || d < 1 || d > 31 || h < 0 || h > 23 || min < 0 || min > 59 ||
-        sec < 0 || sec > 59) {
+    if (y < 1 || m < 1 || m > 12 || d < 1 || d > 31 || h < 0 || h > 23 || min < 0 || min > 59 || sec < 0 ||
+        sec > 59) {
         return false;
     }
     namespace time = std::chrono;
@@ -105,10 +105,7 @@ bool timestamp(std::string_view text)
 
 template <typename Predicate>
 bool optionalString(
-    const json::Node& node,
-    std::string_view key,
-    std::optional<std::string>& result,
-    Predicate valid)
+    const json::Node& node, std::string_view key, std::optional<std::string>& result, Predicate valid)
 {
     const auto* value = json::field(node, key);
     if (!value) {
@@ -122,10 +119,7 @@ bool optionalString(
 }
 
 /** @brief Preserve the validated number lexeme without numeric conversion. */
-bool optionalNumber(
-    const json::Node& node,
-    std::string_view key,
-    std::optional<std::string>& result)
+bool optionalNumber(const json::Node& node, std::string_view key, std::optional<std::string>& result)
 {
     const auto* value = json::field(node, key);
     if (!value) {
@@ -157,8 +151,7 @@ auto stockOf(const json::Node& node) -> std::expected<Stock, Error>
     const auto* address = fieldOf(node, "contract_address", json::Kind::String);
     const auto* symbol = fieldOf(node, "symbol", json::Kind::String);
     const auto* name = fieldOf(node, "name", json::Kind::String);
-    if (!address || !symbol || !name || !printable(symbol->text, 32) ||
-        !printable(name->text, 160)) {
+    if (!address || !symbol || !name || !printable(symbol->text, 32) || !printable(name->text, 160)) {
         return std::unexpected{Error::InvalidSchema};
     }
     const auto contract = core::Address::fromHex(address->text);
@@ -189,8 +182,7 @@ auto stockOf(const json::Node& node) -> std::expected<Stock, Error>
         result.pausedFeatures.emplace();
         for (const auto& item : features->children) {
             const auto code = unsignedInteger(item);
-            if (!code ||
-                std::ranges::find(*result.pausedFeatures, *code) != result.pausedFeatures->end()) {
+            if (!code || std::ranges::find(*result.pausedFeatures, *code) != result.pausedFeatures->end()) {
                 return std::unexpected{Error::InvalidSchema};
             }
             result.pausedFeatures->push_back(*code);
@@ -243,9 +235,8 @@ bool validTicker(std::string_view ticker)
     const auto alnum = [](char c) {
         return (c >= '0' && c <= '9') || (upperAscii(c) >= 'A' && upperAscii(c) <= 'Z');
     };
-    return !ticker.empty() && ticker.size() <= 32 && alnum(ticker.front()) &&
-           alnum(ticker.back()) && ticker.find("..") == std::string_view::npos &&
-           std::ranges::all_of(ticker, [&](char c) {
+    return !ticker.empty() && ticker.size() <= 32 && alnum(ticker.front()) && alnum(ticker.back()) &&
+           ticker.find("..") == std::string_view::npos && std::ranges::all_of(ticker, [&](char c) {
                return alnum(c) || c == '.' || c == '-';
            });
 }
@@ -257,11 +248,7 @@ bool equalTicker(std::string_view left, std::string_view right)
     });
 }
 
-bool stableLink(
-    std::string_view url,
-    std::string_view route,
-    std::string_view ticker,
-    std::string_view suffix)
+bool stableLink(std::string_view url, std::string_view route, std::string_view ticker, std::string_view suffix)
 {
     if (!url.starts_with(catalogUrl)) {
         return false;
@@ -272,8 +259,7 @@ bool stableLink(
     }
     url.remove_prefix(route.size());
     return equalTicker(url, ticker) ||
-           (url.ends_with(suffix) &&
-            equalTicker(url.substr(0, url.size() - suffix.size()), ticker));
+           (url.ends_with(suffix) && equalTicker(url.substr(0, url.size() - suffix.size()), ticker));
 }
 
 bool documentPath(std::string_view url)
@@ -287,10 +273,9 @@ bool documentPath(std::string_view url)
     while (!url.empty()) {
         const auto slash = url.find('/');
         const auto segment = url.substr(0, slash);
-        if (segment.empty() || segment == "." || segment == ".." ||
-            !std::ranges::all_of(segment, [](char c) {
-                return (c >= '0' && c <= '9') || (upperAscii(c) >= 'A' && upperAscii(c) <= 'Z') ||
-                       c == '-' || c == '_' || c == '.';
+        if (segment.empty() || segment == "." || segment == ".." || !std::ranges::all_of(segment, [](char c) {
+                return (c >= '0' && c <= '9') || (upperAscii(c) >= 'A' && upperAscii(c) <= 'Z') || c == '-' ||
+                       c == '_' || c == '.';
             })) {
             return false;
         }
@@ -370,15 +355,8 @@ auto actionOf(const json::Node& node) -> std::expected<CorporateAction, Error>
     if (!applied && status->text != "CORPORATE_ACTION_STATUS_ANNOUNCED") {
         return std::unexpected{Error::InvalidSchema};
     }
-    CorporateAction result{
-        id->text,
-        uri->text,
-        *contract,
-        symbol->text,
-        description->text,
-        applied ? ActionStatus::Applied : ActionStatus::Announced,
-        announced->text,
-        {}};
+    CorporateAction result{id->text, uri->text, *contract, symbol->text, description->text,
+        applied ? ActionStatus::Applied : ActionStatus::Announced, announced->text, {}};
     if (!optionalString(node, "applied_at", result.appliedAt, timestamp)) {
         return std::unexpected{Error::InvalidSchema};
     }
@@ -418,11 +396,7 @@ auto blockOf(const json::Node& node) -> std::optional<std::uint64_t>
 }
 
 template <typename T, typename Parser>
-bool optionalParsed(
-    const json::Node& node,
-    std::string_view key,
-    std::optional<T>& result,
-    Parser parse)
+bool optionalParsed(const json::Node& node, std::string_view key, std::optional<T>& result, Parser parse)
 {
     const auto* value = json::field(node, key);
     if (!value) {
@@ -439,8 +413,8 @@ auto announcementOf(const json::Node& node) -> std::optional<Announcement>
     const auto* hash = json::field(node, "tx_hash");
     const auto* block = json::field(node, "block_number");
     const auto* time = fieldOf(node, "block_time", json::Kind::String);
-    if (!id || !printable(id->text, 256) || !description || !printable(description->text, 4096) ||
-        !hash || !block || !time || !timestamp(time->text)) {
+    if (!id || !printable(id->text, 256) || !description || !printable(description->text, 4096) || !hash ||
+        !block || !time || !timestamp(time->text)) {
         return {};
     }
     const auto transaction = hashOf(*hash);
@@ -453,9 +427,7 @@ auto announcementOf(const json::Node& node) -> std::optional<Announcement>
 
 }
 
-auto decodeCorporateActions(
-    std::uint16_t status,
-    std::string_view body,
+auto decodeCorporateActions(std::uint16_t status, std::string_view body,
     const std::optional<MetadataPolicy>& policy) -> std::expected<CorporateActions, Failure>
 {
     if (policy && !validMetadataPolicy(*policy)) {
@@ -499,8 +471,8 @@ auto decodeCorporateActions(
     return result;
 }
 
-auto decodeCorporateAction(std::uint16_t status, std::string_view body, const ActionPolicy& policy)
-    -> std::expected<CorporateActionDetails, Failure>
+auto decodeCorporateAction(std::uint16_t status, std::string_view body,
+    const ActionPolicy& policy) -> std::expected<CorporateActionDetails, Failure>
 {
     if (!validMetadataPolicy(policy.token) || !uuid(policy.id)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -529,7 +501,7 @@ auto decodeCorporateAction(std::uint16_t status, std::string_view body, const Ac
     }
     if (result.action.status == ActionStatus::Announced &&
         (result.multiplierBefore || result.multiplierAfter || result.executionTransaction ||
-         result.executionBlockNumber)) {
+            result.executionBlockNumber)) {
         return std::unexpected{Failure{Error::InconsistentAction}};
     }
     if (result.executionTransaction.has_value() != result.executionBlockNumber.has_value()) {
@@ -549,14 +521,12 @@ auto decodeCorporateAction(std::uint16_t status, std::string_view body, const Ac
         }
         if (result.announcements.empty()) {
             if (compareTime(entry->blockTime, result.action.announcedAt) != 0 ||
-                (result.announcementTransaction &&
-                 entry->transaction != *result.announcementTransaction)) {
+                (result.announcementTransaction && entry->transaction != *result.announcementTransaction)) {
                 return std::unexpected{Failure{Error::InconsistentAction}};
             }
         } else {
             const auto& prior = result.announcements.back();
-            if (compareTime(entry->blockTime, prior.blockTime) < 0 ||
-                entry->blockNumber < prior.blockNumber) {
+            if (compareTime(entry->blockTime, prior.blockTime) < 0 || entry->blockNumber < prior.blockNumber) {
                 return std::unexpected{Failure{Error::InconsistentAction}};
             }
         }
@@ -565,8 +535,8 @@ auto decodeCorporateAction(std::uint16_t status, std::string_view body, const Ac
     return result;
 }
 
-auto decodeMetadata(std::uint16_t status, std::string_view body, const MetadataPolicy& policy)
-    -> std::expected<Metadata, Failure>
+auto decodeMetadata(std::uint16_t status, std::string_view body,
+    const MetadataPolicy& policy) -> std::expected<Metadata, Failure>
 {
     if (!validTokenPolicy(policy.token) || !validTicker(policy.ticker)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -578,26 +548,19 @@ auto decodeMetadata(std::uint16_t status, std::string_view body, const MetadataP
     const auto contract = addressOf(*root, "contract_address");
     const auto* symbol = fieldOf(*root, "symbol", json::Kind::String);
     const auto* name = fieldOf(*root, "name", json::Kind::String);
-    if (!contract || !symbol || !validTicker(symbol->text) || !name ||
-        !printable(name->text, 160)) {
+    if (!contract || !symbol || !validTicker(symbol->text) || !name || !printable(name->text, 160)) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
     if (*contract != policy.token.contract || !equalTicker(symbol->text, policy.ticker)) {
         return std::unexpected{Failure{Error::TokenMismatch}};
     }
     Metadata result{policy.token, symbol->text, name->text, {}, {}, {}, {}};
-    if (!optionalString(
-            *root,
-            "description",
-            result.description,
+    if (!optionalString(*root, "description", result.description,
             [](std::string_view value) {
                 return descriptionText(value);
             }) ||
         !optionalString(*root, "adgm_isin", result.adgmIsin, isinSyntax) ||
-        !optionalString(
-            *root,
-            "image",
-            result.image,
+        !optionalString(*root, "image", result.image,
             [&](std::string_view value) {
                 return stableLink(value, "/images/", policy.ticker, ".png");
             }) ||
@@ -609,8 +572,7 @@ auto decodeMetadata(std::uint16_t status, std::string_view body, const MetadataP
     return result;
 }
 
-auto decodeProspectuses(std::uint16_t status, std::string_view body)
-    -> std::expected<Prospectuses, Failure>
+auto decodeProspectuses(std::uint16_t status, std::string_view body) -> std::expected<Prospectuses, Failure>
 {
     const auto root = response(status, body);
     if (!root) {
@@ -631,8 +593,7 @@ auto decodeProspectuses(std::uint16_t status, std::string_view body)
         const auto* ticker = fieldOf(row, "ticker", json::Kind::String);
         const auto* documents = fieldOf(row, "documents", json::Kind::Array);
         if (!ticker || !validTicker(ticker->text) ||
-            !std::ranges::all_of(
-                ticker->text,
+            !std::ranges::all_of(ticker->text,
                 [](char c) {
                     return c == upperAscii(c);
                 }) ||
@@ -661,10 +622,9 @@ auto decodeProspectuses(std::uint16_t status, std::string_view body)
             }
             const auto documentType =
                 type->text == "primary" ? DocumentType::Primary : DocumentType::Supplementary;
-            const auto prior =
-                std::ranges::find_if(entry.documents, [&](const ProspectusDocument& item) {
-                    return item.url == url->text;
-                });
+            const auto prior = std::ranges::find_if(entry.documents, [&](const ProspectusDocument& item) {
+                return item.url == url->text;
+            });
             if (prior != entry.documents.end()) {
                 if (prior->type != documentType || prior->approvalDate != date->text) {
                     return std::unexpected{Failure{Error::DuplicateDocument}};
@@ -678,9 +638,7 @@ auto decodeProspectuses(std::uint16_t status, std::string_view body)
     return result;
 }
 
-auto decodeProtocolContracts(
-    std::uint16_t status,
-    std::string_view body,
+auto decodeProtocolContracts(std::uint16_t status, std::string_view body,
     const core::UInt256& chainId) -> std::expected<ProtocolContracts, Failure>
 {
     if (chainId == core::UInt256{}) {
@@ -729,8 +687,8 @@ auto decodeProtocolContracts(
     return std::move(*selected);
 }
 
-auto decodeNavFeed(std::uint16_t status, std::string_view body, const TokenPolicy& policy)
-    -> std::expected<NavFeed, Failure>
+auto decodeNavFeed(
+    std::uint16_t status, std::string_view body, const TokenPolicy& policy) -> std::expected<NavFeed, Failure>
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -768,8 +726,8 @@ auto decodeNavFeed(std::uint16_t status, std::string_view body, const TokenPolic
     return result;
 }
 
-auto decodeTotalSupply(std::uint16_t status, std::string_view body, const TokenPolicy& policy)
-    -> std::expected<TotalSupply, Failure>
+auto decodeTotalSupply(std::uint16_t status, std::string_view body,
+    const TokenPolicy& policy) -> std::expected<TotalSupply, Failure>
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -784,8 +742,8 @@ auto decodeTotalSupply(std::uint16_t status, std::string_view body, const TokenP
     return TotalSupply{policy, root->text};
 }
 
-auto toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
-    -> std::expected<core::UInt256, SupplyConversionError>
+auto toAtomicSupply(
+    const TotalSupply& supply, std::uint8_t decimals) -> std::expected<core::UInt256, SupplyConversionError>
 {
     if (!validTokenPolicy(supply.token)) {
         return std::unexpected{SupplyConversionError::InvalidPolicy};
@@ -851,10 +809,9 @@ auto toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
     if (shift < 0) {
         const auto remove = static_cast<std::size_t>(-shift);
         if (remove >= digits.size() ||
-            !std::ranges::all_of(
-                std::string_view{digits}.substr(digits.size() - remove), [](char c) {
-                    return c == '0';
-                })) {
+            !std::ranges::all_of(std::string_view{digits}.substr(digits.size() - remove), [](char c) {
+                return c == '0';
+            })) {
             return std::unexpected{SupplyConversionError::FractionalAtomicUnit};
         }
         digits.resize(digits.size() - remove);
@@ -872,16 +829,15 @@ auto toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
     return *value;
 }
 
-auto prepareSupplyRead(const SupplyReadPolicy& policy, const base::finality::BlockPosition& block)
-    -> std::expected<SupplyReadPlan, SupplyReadFailure>
+auto prepareSupplyRead(const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block) -> std::expected<SupplyReadPlan, SupplyReadFailure>
 {
     namespace contract = evm::contract;
     namespace erc20 = contract::erc20;
     if (!validTokenPolicy(policy.token)) {
         return std::unexpected{SupplyReadFailure{SupplyReadError::InvalidPolicy}};
     }
-    if (block.chainId != policy.token.chainId ||
-        block.hash == core::Hash256{core::Hash256::Bytes{}}) {
+    if (block.chainId != policy.token.chainId || block.hash == core::Hash256{core::Hash256::Bytes{}}) {
         return std::unexpected{SupplyReadFailure{SupplyReadError::InvalidBlock}};
     }
     const contract::Target target{policy.token.chainId, policy.token.contract};
@@ -893,16 +849,12 @@ auto prepareSupplyRead(const SupplyReadPolicy& policy, const base::finality::Blo
     if (!supply) {
         return std::unexpected{SupplyReadFailure{supply.error()}};
     }
-    return SupplyReadPlan{
-        {{SupplyReadMethod::Decimals, std::move(*decimals), block},
-         {SupplyReadMethod::TotalSupply, std::move(*supply), block}}};
+    return SupplyReadPlan{{{SupplyReadMethod::Decimals, std::move(*decimals), block},
+        {SupplyReadMethod::TotalSupply, std::move(*supply), block}}};
 }
 
-auto confirmSupplyRead(
-    const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies)
-    -> std::expected<SupplyChainObservation, SupplyReadFailure>
+auto confirmSupplyRead(const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies) -> std::expected<SupplyChainObservation, SupplyReadFailure>
 {
     namespace erc20 = evm::contract::erc20;
     const auto plan = prepareSupplyRead(policy, block);
@@ -936,10 +888,7 @@ auto confirmSupplyRead(
     return SupplyChainObservation{policy.token, block, *decimals, *supply};
 }
 
-auto compareSupplyRead(
-    std::uint16_t status,
-    std::string_view body,
-    const SupplyReadPolicy& policy,
+auto compareSupplyRead(std::uint16_t status, std::string_view body, const SupplyReadPolicy& policy,
     const base::finality::BlockPosition& block,
     std::span<const SupplyReadReply> replies) -> std::expected<SupplyComparison, SupplyReadFailure>
 {
@@ -955,8 +904,7 @@ auto compareSupplyRead(
     if (!atomic) {
         return std::unexpected{SupplyReadFailure{atomic.error()}};
     }
-    return SupplyComparison{
-        std::move(*reported), *atomic, *observed, *atomic == observed->totalSupply};
+    return SupplyComparison{std::move(*reported), *atomic, *observed, *atomic == observed->totalSupply};
 }
 
 auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>
@@ -980,8 +928,7 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
     if (const auto* next = json::field(*root, "next_page_token")) {
-        if (next->kind != json::Kind::String ||
-            (!next->text.empty() && !printable(next->text, 1024))) {
+        if (next->kind != json::Kind::String || (!next->text.empty() && !printable(next->text, 1024))) {
             return std::unexpected{Failure{Error::InvalidSchema}};
         }
         result.nextPageToken = next->text;
@@ -1012,21 +959,10 @@ auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected
 
 namespace {
 
-template <
-    typename Sequence,
-    typename SequenceError,
-    typename Input,
-    typename Decode,
-    typename SequenceRows,
-    typename PageRows,
-    typename Identity>
-auto decodeSequence(
-    std::span<const Input> pages,
-    std::size_t pageLimit,
-    Decode decode,
-    SequenceRows sequenceRows,
-    PageRows pageRows,
-    Identity identity,
+template <typename Sequence, typename SequenceError, typename Input, typename Decode, typename SequenceRows,
+    typename PageRows, typename Identity>
+auto decodeSequence(std::span<const Input> pages, std::size_t pageLimit, Decode decode,
+    SequenceRows sequenceRows, PageRows pageRows, Identity identity,
     SequenceError duplicate) -> std::expected<Sequence, std::variant<Failure, SequenceError>>
 {
     using SequenceFailure = std::variant<Failure, SequenceError>;
@@ -1038,7 +974,7 @@ auto decodeSequence(
     for (const auto& page : pages) {
         if (result.pageCount == 0 ? !page.requestCursor.empty()
                                   : (!result.nextPageToken || result.nextPageToken->empty() ||
-                                     page.requestCursor != *result.nextPageToken)) {
+                                        page.requestCursor != *result.nextPageToken)) {
             return std::unexpected{SequenceFailure{SequenceError::CursorMismatch}};
         }
         auto decoded = decode(page.status, page.body);
@@ -1068,33 +1004,24 @@ auto decodeSequence(
 
 }
 
-auto decodeCatalogSequence(std::span<const CatalogPageInput> pages)
-    -> std::expected<CatalogSequence, CatalogSequenceFailure>
+auto decodeCatalogSequence(
+    std::span<const CatalogPageInput> pages) -> std::expected<CatalogSequence, CatalogSequenceFailure>
 {
-    return decodeSequence<CatalogSequence>(
-        pages,
-        maximumCatalogPages,
-        decodeCatalog,
-        &CatalogSequence::tokens,
-        &Catalog::tokens,
-        &Stock::contract,
+    return decodeSequence<CatalogSequence>(pages, maximumCatalogPages, decodeCatalog,
+        &CatalogSequence::tokens, &Catalog::tokens, &Stock::contract,
         CatalogSequenceError::DuplicateContract);
 }
 
 auto decodeCorporateActionSequence(
-    std::span<const CorporateActionPageInput> pages,
-    const std::optional<MetadataPolicy>& policy)
+    std::span<const CorporateActionPageInput> pages, const std::optional<MetadataPolicy>& policy)
     -> std::expected<CorporateActionSequence, CorporateActionSequenceFailure>
 {
     return decodeSequence<CorporateActionSequence>(
-        pages,
-        maximumCorporateActionPages,
+        pages, maximumCorporateActionPages,
         [&](std::uint16_t status, std::string_view body) {
             return decodeCorporateActions(status, body, policy);
         },
-        &CorporateActionSequence::actions,
-        &CorporateActions::actions,
-        &CorporateAction::id,
+        &CorporateActionSequence::actions, &CorporateActions::actions, &CorporateAction::id,
         CorporateActionSequenceError::DuplicateAction);
 }
 
@@ -1104,14 +1031,14 @@ constexpr std::string_view baseTarget{"/v1/tokenized-stocks"};
 
 constexpr std::size_t maximumReadTarget{2048};
 
-auto escapedCursor(std::string_view cursor) -> std::string
+std::string escapedCursor(std::string_view cursor)
 {
     constexpr std::string_view hex{"0123456789ABCDEF"};
     std::string result;
     result.reserve(cursor.size());
     for (const auto c : cursor) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-            c == '-' || c == '.' || c == '_' || c == '~') {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+            c == '.' || c == '_' || c == '~') {
             result += c;
         } else {
             const auto byte = static_cast<unsigned char>(c);
@@ -1139,8 +1066,8 @@ AssetReadRequest::AssetReadRequest(AssetKind kind, const MetadataPolicy& policy,
 {
 }
 
-auto AssetReadRequest::create(AssetKind kind, const MetadataPolicy& policy)
-    -> std::expected<AssetReadRequest, AssetError>
+auto AssetReadRequest::create(
+    AssetKind kind, const MetadataPolicy& policy) -> std::expected<AssetReadRequest, AssetError>
 {
     if (!validMetadataPolicy(policy)) {
         return std::unexpected{AssetError::InvalidPolicy};
@@ -1156,13 +1083,13 @@ auto AssetReadRequest::create(AssetKind kind, const MetadataPolicy& policy)
     return std::unexpected{AssetError::InvalidPolicy};
 }
 
-auto AssetReadRequest::target() const& noexcept -> std::string_view
+std::string_view AssetReadRequest::target() const& noexcept
 {
     return m_target;
 }
 
-auto AssetReadRequest::correlate(std::uint16_t status, std::span<const std::string_view> locations)
-    const -> std::expected<AssetObservation, AssetError>
+auto AssetReadRequest::correlate(std::uint16_t status,
+    std::span<const std::string_view> locations) const -> std::expected<AssetObservation, AssetError>
 {
     if (status == 302) {
         if (locations.size() != 1) {
@@ -1199,16 +1126,14 @@ ReadRequest::ReadRequest(Kind kind, std::string target)
 {
 }
 
-auto ReadRequest::catalog(std::uint16_t pageSize, bool includeZeroSupply)
-    -> std::expected<ReadRequest, Failure>
+auto ReadRequest::catalog(
+    std::uint16_t pageSize, bool includeZeroSupply) -> std::expected<ReadRequest, Failure>
 {
     if (pageSize == 0 || pageSize > maximumCatalogRecords) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
-    return ReadRequest{
-        Kind::Catalog,
-        std::string{baseTarget} + "?page_size=" + std::to_string(pageSize) +
-            "&include_zero_supply=" + (includeZeroSupply ? "true" : "false")};
+    return ReadRequest{Kind::Catalog, std::string{baseTarget} + "?page_size=" + std::to_string(pageSize) +
+                                          "&include_zero_supply=" + (includeZeroSupply ? "true" : "false")};
 }
 
 auto ReadRequest::protocol(const core::UInt256& chainId) -> std::expected<ReadRequest, Failure>
@@ -1236,8 +1161,7 @@ auto ReadRequest::supply(const TokenPolicy& policy) -> std::expected<ReadRequest
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
-    ReadRequest result{
-        Kind::Supply, std::string{baseTarget} + "/total-supply/" + policy.contract.toHex()};
+    ReadRequest result{Kind::Supply, std::string{baseTarget} + "/total-supply/" + policy.contract.toHex()};
     result.m_token = policy;
     return result;
 }
@@ -1247,8 +1171,7 @@ auto ReadRequest::metadata(const MetadataPolicy& policy) -> std::expected<ReadRe
     if (!validMetadataPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
-    ReadRequest result{
-        Kind::Metadata, std::string{baseTarget} + "/metadata/" + std::string{policy.ticker}};
+    ReadRequest result{Kind::Metadata, std::string{baseTarget} + "/metadata/" + std::string{policy.ticker}};
     result.m_token = policy.token;
     result.m_ticker = policy.ticker;
     return result;
@@ -1259,15 +1182,13 @@ auto ReadRequest::prospectuses() -> ReadRequest
     return ReadRequest{Kind::Prospectuses, std::string{baseTarget} + "/prospectuses"};
 }
 
-auto ReadRequest::actions(std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy)
-    -> std::expected<ReadRequest, Failure>
+auto ReadRequest::actions(std::uint16_t pageSize,
+    const std::optional<MetadataPolicy>& policy) -> std::expected<ReadRequest, Failure>
 {
-    if (pageSize == 0 || pageSize > maximumCatalogRecords ||
-        (policy && !validMetadataPolicy(*policy))) {
+    if (pageSize == 0 || pageSize > maximumCatalogRecords || (policy && !validMetadataPolicy(*policy))) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
-    auto target =
-        std::string{baseTarget} + "/corporate-actions?page_size=" + std::to_string(pageSize);
+    auto target = std::string{baseTarget} + "/corporate-actions?page_size=" + std::to_string(pageSize);
     if (policy) {
         target += "&ticker=";
         target += policy->ticker;
@@ -1285,15 +1206,14 @@ auto ReadRequest::action(const ActionPolicy& policy) -> std::expected<ReadReques
     if (!validMetadataPolicy(policy.token) || !uuid(policy.id)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
     }
-    ReadRequest result{
-        Kind::Action, std::string{baseTarget} + "/corporate-actions/" + std::string{policy.id}};
+    ReadRequest result{Kind::Action, std::string{baseTarget} + "/corporate-actions/" + std::string{policy.id}};
     result.m_token = policy.token.token;
     result.m_ticker = policy.token.ticker;
     result.m_id = policy.id;
     return result;
 }
 
-auto ReadRequest::target() const& noexcept -> std::string_view
+std::string_view ReadRequest::target() const& noexcept
 {
     return m_target;
 }
@@ -1312,8 +1232,8 @@ auto ReadRequest::nextPage(std::string_view cursor) const -> std::expected<ReadR
     return result;
 }
 
-auto ReadRequest::correlate(std::uint16_t status, std::string_view body) const
-    -> std::expected<ReadResult, Failure>
+auto ReadRequest::correlate(
+    std::uint16_t status, std::string_view body) const -> std::expected<ReadResult, Failure>
 {
     switch (m_kind) {
     case Kind::Catalog:
@@ -1330,12 +1250,10 @@ auto ReadRequest::correlate(std::uint16_t status, std::string_view body) const
         return readResult(decodeProspectuses(status, body));
     case Kind::Actions:
         return readResult(decodeCorporateActions(
-            status,
-            body,
-            m_token ? std::optional{MetadataPolicy{*m_token, m_ticker}} : std::nullopt));
+            status, body, m_token ? std::optional{MetadataPolicy{*m_token, m_ticker}} : std::nullopt));
     case Kind::Action:
-        return readResult(decodeCorporateAction(
-            status, body, ActionPolicy{MetadataPolicy{*m_token, m_ticker}, m_id}));
+        return readResult(
+            decodeCorporateAction(status, body, ActionPolicy{MetadataPolicy{*m_token, m_ticker}, m_id}));
     }
     return std::unexpected{Failure{Error::InvalidPolicy}};
 }

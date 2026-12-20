@@ -93,8 +93,7 @@ public:
      * @note Inputs are borrowed synchronously. Allocation/provider exceptions
      * may propagate. No I/O or signer invocation.
      */
-    [[nodiscard]] static auto capture(
-        const authorization::PreparedAuthorization& prepared,
+    [[nodiscard]] static auto capture(const authorization::PreparedAuthorization& prepared,
         const Observation& observation, const Policy& policy,
         const crypto::KeccakProvider& provider) -> std::expected<Review, Failure>;
 
@@ -116,9 +115,8 @@ public:
 private:
     friend class ApprovedAuthorization;
 
-    Review(const authorization::PreparedAuthorization& prepared,
-           digest::AuthorizationDigest hashes, Observation observation,
-           Limits limits, std::uint64_t reviewedAt);
+    Review(const authorization::PreparedAuthorization& prepared, digest::AuthorizationDigest hashes,
+        Observation observation, Limits limits, std::uint64_t reviewedAt);
 
     authorization::PreparedAuthorization m_prepared;
     digest::AuthorizationDigest m_hashes;
@@ -137,10 +135,8 @@ public:
     /** @brief Accept only explicit approval of this review under current policy.
      * @note Allocation may throw; no signer, network or settlement.
      */
-    [[nodiscard]] static auto approve(
-        const Review& review, const Observation& current,
-        const Policy& policy, Decision decision)
-        -> std::expected<ApprovedAuthorization, Failure>;
+    [[nodiscard]] static auto approve(const Review& review, const Observation& current, const Policy& policy,
+        Decision decision) -> std::expected<ApprovedAuthorization, Failure>;
 
     ApprovedAuthorization(const ApprovedAuthorization&) = default;
     auto operator=(const ApprovedAuthorization&) -> ApprovedAuthorization& = delete;
@@ -149,8 +145,8 @@ public:
      * @note No independent chain query; caller must supply fresh evidence.
      * Allocation may throw.
      */
-    [[nodiscard]] auto checkCurrent(const Observation& current, const Policy& policy) const
-        -> std::expected<void, Failure>;
+    [[nodiscard]] auto checkCurrent(
+        const Observation& current, const Policy& policy) const -> std::expected<void, Failure>;
 
     /** @brief Return a copy of the exact approved review. */
     [[nodiscard]] Review review() const;

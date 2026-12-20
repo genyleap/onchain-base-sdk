@@ -45,8 +45,7 @@ auto timestamp(const codec::Success& reply) -> std::expected<std::chrono::sys_se
     }
     const auto digits = std::string_view{fields->front()}.substr(2);
     std::int64_t seconds{};
-    const auto [end, ec] =
-        std::from_chars(digits.data(), digits.data() + digits.size(), seconds, 16);
+    const auto [end, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), seconds, 16);
     if (ec != std::errc{} || end != digits.data() + digits.size() || seconds <= 0) {
         return std::unexpected{Error::InvalidTimestamp};
     }
@@ -59,8 +58,7 @@ bool consistent(const events::BlockHeader& older, const events::BlockHeader& new
         return older == newer;
     }
     return older.position.number < newer.position.number &&
-           (newer.position.number - older.position.number != 1 ||
-            newer.parentHash == older.position.hash);
+           (newer.position.number - older.position.number != 1 || newer.parentHash == older.position.hash);
 }
 
 }
@@ -71,10 +69,7 @@ auto Evidence::observation() const noexcept -> account::Observation
 }
 
 ReadSession::ReadSession(
-    client::Client& client,
-    core::UInt256 chain,
-    core::Address address,
-    transport::Options options) noexcept
+    client::Client& client, core::UInt256 chain, core::Address address, transport::Options options) noexcept
     : m_client{client}, m_chain{chain}, m_address{address}, m_options(options)
 {
 }
@@ -121,14 +116,13 @@ auto ReadSession::advance() -> Result
     if (!result) {
         return std::unexpected{Failure{std::move(result.error())}};
     }
-    const auto stop = m_options.cancellation.stop_requested()
-                          ? std::optional{transport::Error::Cancelled}
+    const auto stop = m_options.cancellation.stop_requested() ? std::optional{transport::Error::Cancelled}
                       : transport::Clock::now() >= m_options.deadline
                           ? std::optional{transport::Error::DeadlineExceeded}
                           : std::nullopt;
     if (stop) {
-        return std::unexpected{Failure{
-            client::Failure{.cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{
+            Failure{client::Failure{.cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
     }
     if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
         return std::unexpected{Failure{std::move(*remote)}};
@@ -192,8 +186,7 @@ auto ReadSession::advance() -> Result
             return std::unexpected{Failure{Error::ChangedHead}};
         }
         m_phase = Phase::Complete;
-        return Evidence{
-            m_address, {header->position, m_heads[1]->position, m_heads[0]->position}, m_time};
+        return Evidence{m_address, {header->position, m_heads[1]->position, m_heads[0]->position}, m_time};
     }
     default:
         return std::unexpected{Failure{Error::InvalidState}};

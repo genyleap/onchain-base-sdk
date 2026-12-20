@@ -57,8 +57,8 @@ using onchain::core::UInt256;
 
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<Hash256, onchain::crypto::Error> override
+    [[nodiscard]] auto digest(
+        std::span<const std::byte> bytes) const -> std::expected<Hash256, onchain::crypto::Error> override
     {
         Hash256::Bytes hash{};
         if (bytes.size() == 97 || bytes.size() == 161) {
@@ -72,8 +72,8 @@ public:
 
 class FixtureSigner final : public signing::Signer {
 public:
-    [[nodiscard]] auto sign(const signing::ApprovedTransaction&)
-        -> std::expected<crypto::Signature, signing::SignerError> override
+    [[nodiscard]] auto sign(
+        const signing::ApprovedTransaction&) -> std::expected<crypto::Signature, signing::SignerError> override
     {
         ++calls;
         crypto::Signature::Bytes bytes{};
@@ -91,8 +91,8 @@ public:
 
 class FixtureRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] auto recover(const Hash256&, const crypto::Signature&) const
-        -> std::expected<crypto::PublicKey, crypto::Error> override
+    [[nodiscard]] auto recover(const Hash256&,
+        const crypto::Signature&) const -> std::expected<crypto::PublicKey, crypto::Error> override
     {
         crypto::PublicKey::Bytes bytes{};
         bytes.front() = 0x04;
@@ -102,8 +102,8 @@ public:
 
 class OperationHash final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(std::span<const std::byte>) const
-        -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] auto digest(
+        std::span<const std::byte>) const -> std::expected<Hash256, crypto::Error> override
     {
         Hash256::Bytes bytes{};
         bytes.fill(0x5a);
@@ -126,8 +126,8 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    [[nodiscard]] auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    [[nodiscard]] auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (reject || pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -163,7 +163,7 @@ public:
     std::optional<transport::Result> inlineReply;
 };
 
-auto response(std::uint64_t id, std::string_view value) -> std::string
+std::string response(std::uint64_t id, std::string_view value)
 {
     return std::string{R"({"jsonrpc":"2.0","id":")"} + std::to_string(id) + R"(","result":)" +
            std::string{value} + "}";
@@ -204,12 +204,10 @@ int recover(const signing::RecoveryRecord& record, const signing::BlockObservati
         return 20;
     }
     const auto result = session.advance();
-    if (!result || !*result || !(**result).receipt ||
-        (**result).hash.value != identity.hash.value || (**result).sender != identity.sender ||
-        (**result).transactionNonce != identity.nonce || (**result).accountNonce != 8 ||
-        (**result).receipt->block != block ||
-        (**result).receipt->outcome != signing::ReceiptOutcome::Succeeded ||
-        backend.requests.size() != 5 ||
+    if (!result || !*result || !(**result).receipt || (**result).hash.value != identity.hash.value ||
+        (**result).sender != identity.sender || (**result).transactionNonce != identity.nonce ||
+        (**result).accountNonce != 8 || (**result).receipt->block != block ||
+        (**result).receipt->outcome != signing::ReceiptOutcome::Succeeded || backend.requests.size() != 5 ||
         std::ranges::any_of(backend.requests, [](const auto& request) {
             return request.find("eth_send") != std::string::npos;
         })) {
@@ -244,8 +242,8 @@ int main()
     if (!prepared) {
         return 3;
     }
-    const auto evidence = signing::SimulationEvidence::record(
-        *prepared, block, signing::SimulationOutcome::Succeeded);
+    const auto evidence =
+        signing::SimulationEvidence::record(*prepared, block, signing::SimulationOutcome::Succeeded);
     if (!evidence) {
         return 4;
     }
@@ -254,8 +252,7 @@ int main()
     if (!approved) {
         return 5;
     }
-    const auto verified =
-        signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
+    const auto verified = signing::VerifiedSignature::request(*approved, block, signer, hash, recovery);
     if (!verified) {
         return 6;
     }
@@ -341,27 +338,26 @@ int main()
         return 30;
     }
     const bundler::Domain domain{*chain, entry, bundler::Version::V09};
-    const bundler::BlockObservation operationBlock{*chain,
-        UInt256::fromQuantity("0x2a").value(), *blockHash};
+    const bundler::BlockObservation operationBlock{*chain, UInt256::fromQuantity("0x2a").value(), *blockHash};
     const operation::PackedOperation input{account, nonce, {}, {}, {}, {}, {}, {}, {}, *sponsorData};
     const auto captured = bundler::PreparedOperation::capture(domain, input, {}, operationHash);
     if (!captured) {
         return 31;
     }
-    const auto simulated = bundler::SimulationEvidence::record(*captured, operationBlock,
-        bundler::SimulationOutcome::Succeeded);
+    const auto simulated =
+        bundler::SimulationEvidence::record(*captured, operationBlock, bundler::SimulationOutcome::Succeeded);
     if (!simulated) {
         return 32;
     }
-    const auto authorized = bundler::ApprovedOperation::approve(*captured, *simulated,
-        operationBlock, bundler::ApprovalDecision::Approve);
+    const auto authorized = bundler::ApprovedOperation::approve(
+        *captured, *simulated, operationBlock, bundler::ApprovalDecision::Approve);
     if (!authorized) {
         return 33;
     }
     const bundler::DirectOwnerVerifier verifier{
         {domain, operationBlock, account, owner}, std::cref(recovery), std::cref(operationHash)};
-    const auto signedOperation = bundler::SignedOperation::request(*authorized, operationBlock,
-        operationSigner, verifier);
+    const auto signedOperation =
+        bundler::SignedOperation::request(*authorized, operationBlock, operationSigner, verifier);
     if (!signedOperation) {
         return 34;
     }
@@ -372,8 +368,8 @@ int main()
         return 35;
     }
     const tx::journal::UserOperationRecord operationRecord{
-        {identity.chainId, identity.entryPoint, identity.sender, identity.nonce},
-        identity.userOpHash, identity.paymaster};
+        {identity.chainId, identity.entryPoint, identity.sender, identity.nonce}, identity.userOpHash,
+        identity.paymaster};
     if (!(*reopened)->reserve(operationRecord)) {
         return 36;
     }
@@ -386,13 +382,14 @@ int main()
         return 38;
     }
     const auto& saved = **recoveredOperation;
-    const bundler::ReceiptIdentity expected{saved.key.chainId, saved.userOpHash,
-        saved.key.entryPoint, saved.key.sender, saved.key.nonce, saved.paymaster};
+    const bundler::ReceiptIdentity expected{saved.key.chainId, saved.userOpHash, saved.key.entryPoint,
+        saved.key.sender, saved.key.nonce, saved.paymaster};
     const auto receiptPlan = bundler::receiptRequest(expected.userOpHash);
     const auto absent = bundler::decodeReceipt(expected, {"null"});
-    const auto receiptJson = R"({"userOpHash":")" + identity.userOpHash.toHex() +
-        R"(","entryPoint":")" + entry.toHex() + R"(","sender":")" + account.toHex() +
-        R"(","nonce":")" + nonce.toQuantity() + R"(","paymaster":")" + sponsor.toHex() +
+    const auto receiptJson =
+        R"({"userOpHash":")" + identity.userOpHash.toHex() + R"(","entryPoint":")" + entry.toHex() +
+        R"(","sender":")" + account.toHex() + R"(","nonce":")" + nonce.toQuantity() + R"(","paymaster":")" +
+        sponsor.toHex() +
         R"(","actualGasCost":"0x100","actualGasUsed":"0x80","success":true,"receipt":{"transactionHash":")" +
         blockHash->toHex() + R"(","blockHash":")" + blockHash->toHex() +
         R"(","blockNumber":"0x2a","status":"0x1"}})";
@@ -401,12 +398,11 @@ int main()
     conflictingIdentity.paymaster.reset();
     const auto conflicting = bundler::decodeReceipt(conflictingIdentity, {receiptJson});
     const auto duplicateReservation = (*recoveredJournal)->reserve(operationRecord);
-    if (!included || !*included || !(**included).succeeded ||
-        conflicting || conflicting.error() != bundler::Failure{bundler::Error::IdentityMismatch} ||
-        !receiptPlan || receiptPlan->method != "eth_getUserOperationReceipt" ||
-        receiptPlan->params != "[\"" + identity.userOpHash.toHex() + "\"]" ||
-        !absent || *absent || duplicateReservation ||
-        duplicateReservation.error() != signing::JournalError::AlreadyReserved) {
+    if (!included || !*included || !(**included).succeeded || conflicting ||
+        conflicting.error() != bundler::Failure{bundler::Error::IdentityMismatch} || !receiptPlan ||
+        receiptPlan->method != "eth_getUserOperationReceipt" ||
+        receiptPlan->params != "[\"" + identity.userOpHash.toHex() + "\"]" || !absent || *absent ||
+        duplicateReservation || duplicateReservation.error() != signing::JournalError::AlreadyReserved) {
         return 39;
     }
     return 0;

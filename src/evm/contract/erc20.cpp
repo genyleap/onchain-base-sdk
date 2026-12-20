@@ -39,8 +39,7 @@ constexpr Selector symbolSelector{0x95, 0xd8, 0x9b, 0x41};
 
 constexpr Selector decimalsSelector{0x31, 0x3c, 0xe5, 0x67};
 
-auto prepare(Target token, const Selector& selector, std::span<const abi::Value> values)
-    -> PreparedCall
+auto prepare(Target token, const Selector& selector, std::span<const abi::Value> values) -> PreparedCall
 {
     const auto parameters = abi::encode(values);
     if (!parameters) {
@@ -66,31 +65,25 @@ auto balanceOf(Target token, const core::Address& owner) -> PreparedCall
     return prepare(token, balanceOfSelector, values);
 }
 
-auto allowance(Target token, const core::Address& owner, const core::Address& spender)
-    -> PreparedCall
+auto allowance(Target token, const core::Address& owner, const core::Address& spender) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{spender}};
     return prepare(token, allowanceSelector, values);
 }
 
-auto transfer(Target token, const core::Address& recipient, const core::UInt256& amount)
-    -> PreparedCall
+auto transfer(Target token, const core::Address& recipient, const core::UInt256& amount) -> PreparedCall
 {
     const std::array values{abi::Value{recipient}, abi::Value{amount}};
     return prepare(token, transferSelector, values);
 }
 
-auto approve(Target token, const core::Address& spender, const core::UInt256& amount)
-    -> PreparedCall
+auto approve(Target token, const core::Address& spender, const core::UInt256& amount) -> PreparedCall
 {
     const std::array values{abi::Value{spender}, abi::Value{amount}};
     return prepare(token, approveSelector, values);
 }
 
-auto transferFrom(
-    Target token,
-    const core::Address& owner,
-    const core::Address& recipient,
+auto transferFrom(Target token, const core::Address& owner, const core::Address& recipient,
     const core::UInt256& amount) -> PreparedCall
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{amount}};

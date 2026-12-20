@@ -31,9 +31,7 @@ namespace core = onchain::core;
 
 auto policy() -> verify::Policy
 {
-    return {
-        core::Address::fromHex("0x0000000000000000000000000000000000000033").value(),
-        "fixture_action"};
+    return {core::Address::fromHex("0x0000000000000000000000000000000000000033").value(), "fixture_action"};
 }
 
 constexpr std::string_view success{
@@ -47,39 +45,30 @@ bool fails(std::uint16_t status, std::string_view body, verify::Error error)
 
 namespace siwe = onchain::identity::siwe;
 
-constexpr std::string_view prefix{
-    "example.invalid wants you to sign in with your Ethereum account:\n"
-    "0x0000000000000000000000000000000000000033\n\n\n"
-    "URI: https://example.invalid/login\n"
-    "Version: 1\n"
-    "Chain ID: 84532\n"
-    "Nonce: Fixture123\n"
-    "Issued At: 2024-02-29T00:00:00Z\n"
-    "Expiration Time: 2024-02-29T00:05:00Z"};
+constexpr std::string_view prefix{"example.invalid wants you to sign in with your Ethereum account:\n"
+                                  "0x0000000000000000000000000000000000000033\n\n\n"
+                                  "URI: https://example.invalid/login\n"
+                                  "Version: 1\n"
+                                  "Chain ID: 84532\n"
+                                  "Nonce: Fixture123\n"
+                                  "Issued At: 2024-02-29T00:00:00Z\n"
+                                  "Expiration Time: 2024-02-29T00:05:00Z"};
 
 constexpr std::string_view resources{"\nResources:\n- urn:verify:provider:x"
                                      "\n- urn:verify:provider:x:verified:eq:true"
                                      "\n- urn:verify:provider:x:followers:gte:100"
                                      "\n- urn:verify:action:fixture_action"};
 
-constexpr std::array traits{
-    verify::Trait{"verified", verify::Operation::Equal, "true"},
+constexpr std::array traits{verify::Trait{"verified", verify::Operation::Equal, "true"},
     verify::Trait{"followers", verify::Operation::GreaterEqual, "100"}};
 
 auto requestPolicy() -> verify::RequestPolicy
 {
     namespace time = std::chrono;
-    return {
-        {policy().wallet,
-         core::UInt256::fromDecimal("84532").value(),
-         "example.invalid",
-         "https://example.invalid/login",
-         "Fixture123",
-         time::sys_days{time::year{2024} / 2 / 29} + time::minutes{1},
-         time::minutes{5}},
-        verify::Provider::X,
-        "fixture_action",
-        traits};
+    return {{policy().wallet, core::UInt256::fromDecimal("84532").value(), "example.invalid",
+                "https://example.invalid/login", "Fixture123",
+                time::sys_days{time::year{2024} / 2 / 29} + time::minutes{1}, time::minutes{5}},
+        verify::Provider::X, "fixture_action", traits};
 }
 
 int resourceChecks()
@@ -103,8 +92,7 @@ int resourceChecks()
     auto expired = expected;
     expired.identity.now = result->expiresAt;
     const auto rejectedFraction = verify::validateRequest(millisecondInput, expired);
-    if (rejectedFraction ||
-        rejectedFraction.error() != verify::RequestFailure{siwe::Error::OutsideWindow}) {
+    if (rejectedFraction || rejectedFraction.error() != verify::RequestFailure{siwe::Error::OutsideWindow}) {
         return 30;
     }
     const auto reordered = std::string{prefix} + "\nResources:\n- urn:verify:action:fixture_action"
@@ -115,23 +103,14 @@ int resourceChecks()
         return 12;
     }
     for (const auto& extra :
-         {"\n- urn:verify:provider:x",
-          "\n- urn:verify:action:other",
-          "\n- urn:verify:provider:coinbase",
-          "\n- urn:unknown:resource",
-          "\n- urn:verify:provider:x:followers:gte:1",
-          "\n",
-          "\r"}) {
+        {"\n- urn:verify:provider:x", "\n- urn:verify:action:other", "\n- urn:verify:provider:coinbase",
+            "\n- urn:unknown:resource", "\n- urn:verify:provider:x:followers:gte:1", "\n", "\r"}) {
         if (verify::validateRequest(input + extra, expected)) {
             return 13;
         }
     }
-    for (const auto& replacement :
-         {"followers:gte:1",
-          "followers:gt:100",
-          "followers:gte:0100",
-          "followers:gte:1000",
-          "followers:gte:100%20"}) {
+    for (const auto& replacement : {"followers:gte:1", "followers:gt:100", "followers:gte:0100",
+             "followers:gte:1000", "followers:gte:100%20"}) {
         auto modified = input;
         const auto offset = modified.find("followers:gte:100");
         modified.replace(offset, std::string_view{"followers:gte:100"}.size(), replacement);
@@ -146,8 +125,7 @@ int resourceChecks()
     auto altered = input;
     altered.replace(altered.find("Fixture123"), 10, "Fixture124");
     const auto rejected = verify::validateRequest(altered, expected);
-    return !rejected && rejected.error() == verify::RequestFailure{siwe::Error::NonceMismatch} ? 0
-                                                                                               : 16;
+    return !rejected && rejected.error() == verify::RequestFailure{siwe::Error::NonceMismatch} ? 0 : 16;
 }
 
 int resourcePolicyChecks()
@@ -156,16 +134,14 @@ int resourcePolicyChecks()
     const auto input = std::string{prefix} + std::string{resources};
     const auto invalid = [&] {
         const auto result = verify::validateRequest(input, expected);
-        return !result &&
-               result.error() == verify::RequestFailure{verify::RequestError::InvalidPolicy};
+        return !result && result.error() == verify::RequestFailure{verify::RequestError::InvalidPolicy};
     };
-    for (const auto trait :
-         {verify::Trait{"verified", verify::Operation::Greater, "true"},
-          verify::Trait{"followers", verify::Operation::Equal, "01"},
-          verify::Trait{"followers", verify::Operation::Equal, "-1"},
-          verify::Trait{"followers", verify::Operation::Equal, "1:2"},
-          verify::Trait{"unknown", verify::Operation::Equal, "1"},
-          verify::Trait{"verified_type", verify::Operation::Equal, "unsupported"}}) {
+    for (const auto trait : {verify::Trait{"verified", verify::Operation::Greater, "true"},
+             verify::Trait{"followers", verify::Operation::Equal, "01"},
+             verify::Trait{"followers", verify::Operation::Equal, "-1"},
+             verify::Trait{"followers", verify::Operation::Equal, "1:2"},
+             verify::Trait{"unknown", verify::Operation::Equal, "1"},
+             verify::Trait{"verified_type", verify::Operation::Equal, "unsupported"}}) {
         const std::array list{trait};
         expected.traits = list;
         if (!invalid()) {
@@ -185,17 +161,13 @@ int resourcePolicyChecks()
     expected = requestPolicy();
     expected.traits = {};
     const auto minimal =
-        std::string{prefix} +
-        "\nResources:\n- urn:verify:provider:x\n- urn:verify:action:fixture_action";
+        std::string{prefix} + "\nResources:\n- urn:verify:provider:x\n- urn:verify:action:fixture_action";
     if (!verify::validateRequest(minimal, expected) || verify::validateRequest(input, expected)) {
         return 20;
     }
-    const auto oversized =
-        verify::validateRequest(std::string(siwe::maximumMessageSize + 1, 'x'), expected);
-    return !oversized &&
-                   oversized.error() == verify::RequestFailure{verify::RequestError::SizeLimit}
-               ? 0
-               : 21;
+    const auto oversized = verify::validateRequest(std::string(siwe::maximumMessageSize + 1, 'x'), expected);
+    return !oversized && oversized.error() == verify::RequestFailure{verify::RequestError::SizeLimit} ? 0
+                                                                                                      : 21;
 }
 
 int documentedTraitChecks()
@@ -224,37 +196,17 @@ int documentedTraitChecks()
     };
 
     constexpr std::array cases{
-        Case{
-            Provider::X, "x", {"verified_type", Operation::Equal, "blue"}, "verified_type:eq:blue"},
-        Case{
-            Provider::X,
-            "x",
-            {"verified_type", Operation::In, "blue,government,business,none"},
+        Case{Provider::X, "x", {"verified_type", Operation::Equal, "blue"}, "verified_type:eq:blue"},
+        Case{Provider::X, "x", {"verified_type", Operation::In, "blue,government,business,none"},
             "verified_type:in:blue,government,business,none"},
-        Case{
-            Provider::Instagram,
-            "instagram",
-            {"username", Operation::Equal, "Fixture.User_1"},
+        Case{Provider::Instagram, "instagram", {"username", Operation::Equal, "Fixture.User_1"},
             "username:eq:Fixture.User_1"},
-        Case{
-            Provider::Instagram,
-            "instagram",
-            {"instagram_id", Operation::Equal, "1234567890"},
+        Case{Provider::Instagram, "instagram", {"instagram_id", Operation::Equal, "1234567890"},
             "instagram_id:eq:1234567890"},
-        Case{
-            Provider::TikTok,
-            "tiktok",
-            {"open_id", Operation::Equal, "fixture-id"},
-            "open_id:eq:fixture-id"},
-        Case{
-            Provider::TikTok,
-            "tiktok",
-            {"union_id", Operation::Equal, "fixture_id"},
+        Case{Provider::TikTok, "tiktok", {"open_id", Operation::Equal, "fixture-id"}, "open_id:eq:fixture-id"},
+        Case{Provider::TikTok, "tiktok", {"union_id", Operation::Equal, "fixture_id"},
             "union_id:eq:fixture_id"},
-        Case{
-            Provider::TikTok,
-            "tiktok",
-            {"display_name", Operation::Equal, "Fixture"},
+        Case{Provider::TikTok, "tiktok", {"display_name", Operation::Equal, "Fixture"},
             "display_name:eq:Fixture"}};
     for (const auto& item : cases) {
         const std::array list{item.trait};
@@ -273,38 +225,28 @@ int documentedTraitChecks()
         }
     }
     expected.provider = Provider::X;
-    for (const auto& trait :
-         {Trait{"verified_type", Operation::In, "blue,blue"},
-          Trait{"verified_type", Operation::In, "blue,"},
-          Trait{"verified_type", Operation::In, ",blue"},
-          Trait{"verified_type", Operation::In, "blue,unknown"},
-          Trait{"verified_type", Operation::Equal, "blue,government"},
-          Trait{"verified_type", Operation::Greater, "blue"},
-          Trait{"followers", Operation::In, "100"},
-          Trait{"verified", Operation::In, "true"}}) {
+    for (const auto& trait : {Trait{"verified_type", Operation::In, "blue,blue"},
+             Trait{"verified_type", Operation::In, "blue,"}, Trait{"verified_type", Operation::In, ",blue"},
+             Trait{"verified_type", Operation::In, "blue,unknown"},
+             Trait{"verified_type", Operation::Equal, "blue,government"},
+             Trait{"verified_type", Operation::Greater, "blue"}, Trait{"followers", Operation::In, "100"},
+             Trait{"verified", Operation::In, "true"}}) {
         const std::array list{trait};
         expected.traits = list;
         const auto result = verify::validateRequest(prefix, expected);
-        if (result ||
-            result.error() != verify::RequestFailure{verify::RequestError::InvalidPolicy}) {
+        if (result || result.error() != verify::RequestFailure{verify::RequestError::InvalidPolicy}) {
             return 24;
         }
     }
     expected.provider = Provider::Instagram;
     const std::string tooLong(129, 'a');
     for (const auto value :
-         {std::string_view{},
-          std::string_view{"a:b"},
-          std::string_view{"a,b"},
-          std::string_view{"a%20b"},
-          std::string_view{"a b"},
-          std::string_view{"a\nb"},
-          std::string_view{tooLong}}) {
+        {std::string_view{}, std::string_view{"a:b"}, std::string_view{"a,b"}, std::string_view{"a%20b"},
+            std::string_view{"a b"}, std::string_view{"a\nb"}, std::string_view{tooLong}}) {
         const std::array list{Trait{"username", Operation::Equal, value}};
         expected.traits = list;
         const auto result = verify::validateRequest(prefix, expected);
-        if (result ||
-            result.error() != verify::RequestFailure{verify::RequestError::InvalidPolicy}) {
+        if (result || result.error() != verify::RequestFailure{verify::RequestError::InvalidPolicy}) {
             return 25;
         }
     }
@@ -317,11 +259,9 @@ int documentedTraitChecks()
     }
     expected.statement = "Verify your X account";
     auto withStatement = unsignedText;
-    withStatement.insert(
-        withStatement.find("\n\n\nURI:") + 2, std::string{expected.statement} + '\n');
+    withStatement.insert(withStatement.find("\n\n\nURI:") + 2, std::string{expected.statement} + '\n');
     const auto accepted = verify::validateRequest(withStatement, expected);
-    if (!accepted || accepted->text != withStatement ||
-        verify::validateRequest(unsignedText, expected)) {
+    if (!accepted || accepted->text != withStatement || verify::validateRequest(unsignedText, expected)) {
         return 27;
     }
     expected.statement = {};
@@ -338,8 +278,7 @@ namespace time = std::chrono;
 
 class Keccak final : public crypto::KeccakProvider {
 public:
-    auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<core::Hash256, crypto::Error> override
+    auto digest(std::span<const std::byte> bytes) const -> std::expected<core::Hash256, crypto::Error> override
     {
         inputs.emplace_back(bytes.begin(), bytes.end());
         if (inputs.size() == failAt || inputs.size() > 3) {
@@ -362,13 +301,12 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    auto recover(const core::Hash256& digest, const crypto::Signature& signature) const
-        -> std::expected<crypto::PublicKey, crypto::Error> override
+    auto recover(const core::Hash256& digest,
+        const crypto::Signature& signature) const -> std::expected<crypto::PublicKey, crypto::Error> override
     {
         ++calls;
         if (fail || digest.toHex() != fixtureDigest ||
-            signature.bytes() != fixtureBytes<64>(fixtureCompact) ||
-            signature.parity() != fixtureParity) {
+            signature.bytes() != fixtureBytes<64>(fixtureCompact) || signature.parity() != fixtureParity) {
             return std::unexpected{crypto::Error::InvalidSignature};
         }
         return crypto::PublicKey::fromUncompressed(fixtureBytes<65>(fixturePublicKey));
@@ -383,29 +321,21 @@ namespace challenge = siwe::challenge;
 /** @brief Synchronous test double; not a durable store or concurrent implementation. */
 class Store final : public challenge::Store {
 public:
-    Store(
-        challenge::Scope expectedScope,
-        core::Address expectedAccount,
-        core::UInt256 expectedChain,
-        std::string expectedMessage,
-        core::Hash256 expectedDigest,
-        time::sys_seconds expectedIssued,
-        time::sys_seconds expectedExpires,
-        time::sys_seconds expectedChecked)
+    Store(challenge::Scope expectedScope, core::Address expectedAccount, core::UInt256 expectedChain,
+        std::string expectedMessage, core::Hash256 expectedDigest, time::sys_seconds expectedIssued,
+        time::sys_seconds expectedExpires, time::sys_seconds expectedChecked)
         : scope(expectedScope), account(expectedAccount), chain(expectedChain),
           original(std::move(expectedMessage)), digest(expectedDigest), issued(expectedIssued),
           expires(expectedExpires), checkedAt(expectedChecked)
     {
     }
 
-    auto compareAndConsume(const challenge::Request& request) noexcept
-        -> challenge::Outcome override
+    auto compareAndConsume(const challenge::Request& request) noexcept -> challenge::Outcome override
     {
         ++calls;
-        matched = request.scope == scope && request.account == account &&
-                  request.chainId == chain && request.domain == "example.invalid" &&
-                  request.uri == "https://example.invalid/login" && request.nonce == "Fixture123" &&
-                  request.message == original && request.digest == digest &&
+        matched = request.scope == scope && request.account == account && request.chainId == chain &&
+                  request.domain == "example.invalid" && request.uri == "https://example.invalid/login" &&
+                  request.nonce == "Fixture123" && request.message == original && request.digest == digest &&
                   request.issuedAt == issued && request.expiresAt == expires &&
                   request.checkedAt == checkedAt;
         if (!matched) {
@@ -442,73 +372,59 @@ int consumption()
     const verify::RequestPolicy expected{policy(), verify::Provider::X, "fixture_action", traits};
     Keccak keccak;
     Recovery recovery;
-    const auto verified =
-        verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
+    const auto verified = verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
     if (!verified) {
         return 29;
     }
     const auto message = verified->message();
     const auto one =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001").value();
     const auto two =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002").value();
     const challenge::Scope scope{one, two};
-    Store store{
-        scope,
-        message.account,
-        message.chainId,
-        original,
-        verified->digest(),
-        message.issuedAt,
-        message.expiresAt,
-        expected.identity.now};
+    Store store{scope, message.account, message.chainId, original, verified->digest(), message.issuedAt,
+        message.expiresAt, expected.identity.now};
     auto current = expected;
     current.identity.now = message.expiresAt;
     const auto stale = verify::consumeRequest(*verified, current, scope, store);
     current = expected;
     current.action = "different_action";
     const auto changedPolicy = verify::consumeRequest(*verified, current, scope, store);
-    const auto invalidScope = verify::consumeRequest(
-        *verified, expected, {core::Hash256{core::Hash256::Bytes{}}, two}, store);
+    const auto invalidScope =
+        verify::consumeRequest(*verified, expected, {core::Hash256{core::Hash256::Bytes{}}, two}, store);
     if (stale ||
-        stale.error() !=
-            verify::ConsumptionFailure{verify::RequestFailure{siwe::Error::OutsideWindow}} ||
+        stale.error() != verify::ConsumptionFailure{verify::RequestFailure{siwe::Error::OutsideWindow}} ||
         changedPolicy ||
-        changedPolicy.error() != verify::ConsumptionFailure{verify::RequestFailure{
-                                     verify::RequestError::ResourceMismatch}} ||
-        invalidScope ||
-        invalidScope.error() != verify::ConsumptionFailure{challenge::Error::InvalidScope} ||
+        changedPolicy.error() !=
+            verify::ConsumptionFailure{verify::RequestFailure{verify::RequestError::ResourceMismatch}} ||
+        invalidScope || invalidScope.error() != verify::ConsumptionFailure{challenge::Error::InvalidScope} ||
         store.calls != 0) {
         return 30;
     }
-    for (const auto [outcome, error] : std::array{
-             std::pair{challenge::Outcome::MissingOrMismatch, challenge::Error::MissingOrMismatch},
-             std::pair{challenge::Outcome::Expired, challenge::Error::Expired},
-             std::pair{challenge::Outcome::Unavailable, challenge::Error::Unavailable},
-             std::pair{challenge::Outcome::Indeterminate, challenge::Error::Indeterminate},
-             std::pair{static_cast<challenge::Outcome>(99), challenge::Error::Indeterminate}}) {
+    for (const auto [outcome, error] :
+        std::array{std::pair{challenge::Outcome::MissingOrMismatch, challenge::Error::MissingOrMismatch},
+            std::pair{challenge::Outcome::Expired, challenge::Error::Expired},
+            std::pair{challenge::Outcome::Unavailable, challenge::Error::Unavailable},
+            std::pair{challenge::Outcome::Indeterminate, challenge::Error::Indeterminate},
+            std::pair{static_cast<challenge::Outcome>(99), challenge::Error::Indeterminate}}) {
         store.outcome = outcome;
         const auto before = store.calls;
         const auto rejected = verify::consumeRequest(*verified, expected, scope, store);
-        if (rejected || rejected.error() != verify::ConsumptionFailure{error} ||
-            store.calls != before + 1 || !store.matched || store.consumed) {
+        if (rejected || rejected.error() != verify::ConsumptionFailure{error} || store.calls != before + 1 ||
+            !store.matched || store.consumed) {
             return 31;
         }
     }
     store.outcome = challenge::Outcome::Consumed;
     const auto wrongScope = verify::consumeRequest(*verified, expected, {two, one}, store);
-    if (wrongScope ||
-        wrongScope.error() != verify::ConsumptionFailure{challenge::Error::MissingOrMismatch} ||
+    if (wrongScope || wrongScope.error() != verify::ConsumptionFailure{challenge::Error::MissingOrMismatch} ||
         store.consumed) {
         return 32;
     }
     const auto accepted = verify::consumeRequest(*verified, expected, scope, store);
     const auto repeated = verify::consumeRequest(*verified, expected, scope, store);
     return accepted && store.matched && store.consumed && !repeated &&
-                   repeated.error() ==
-                       verify::ConsumptionFailure{challenge::Error::AlreadyConsumed} &&
+                   repeated.error() == verify::ConsumptionFailure{challenge::Error::AlreadyConsumed} &&
                    store.calls == 8
                ? 0
                : 33;
@@ -517,8 +433,7 @@ int consumption()
 /** @brief Test-only token store; never used as a production persistence adapter. */
 class TokenStore final : public verify::TokenStore {
 public:
-    auto compareAndConsume(const verify::TokenClaim& claim) noexcept
-        -> verify::TokenOutcome override
+    auto compareAndConsume(const verify::TokenClaim& claim) noexcept -> verify::TokenOutcome override
     {
         ++calls;
         matched = claim.application == application && claim.wallet == wallet &&
@@ -541,40 +456,31 @@ public:
     bool consumed{};
 };
 
-int tokenChecks(
-    const verify::PreparedRequest& prepared,
-    std::string_view reply,
-    std::string_view wrongAction,
-    const core::Hash256& application,
-    const core::Address& wallet)
+int tokenChecks(const verify::PreparedRequest& prepared, std::string_view reply, std::string_view wrongAction,
+    const core::Hash256& application, const core::Address& wallet)
 {
     TokenStore store;
     store.application = application;
     store.wallet = wallet;
-    const auto zero =
-        prepared.consumeToken(200, reply, core::Hash256{core::Hash256::Bytes{}}, store);
+    const auto zero = prepared.consumeToken(200, reply, core::Hash256{core::Hash256::Bytes{}}, store);
     const auto wrong = prepared.consumeToken(200, success, application, store);
     const auto action = prepared.consumeToken(200, wrongAction, application, store);
     const auto malformed = prepared.consumeToken(200, "{}", application, store);
-    const auto rejected =
-        prepared.consumeToken(401, R"({"error":"unauthorized"})", application, store);
-    if (zero || zero.error() != verify::TokenFailure{verify::TokenError::InvalidApplication} ||
-        wrong ||
-        wrong.error() != verify::TokenFailure{verify::Failure{verify::Error::WalletMismatch}} ||
-        action ||
-        action.error() != verify::TokenFailure{verify::Failure{verify::Error::ActionMismatch}} ||
-        malformed ||
+    const auto rejected = prepared.consumeToken(401, R"({"error":"unauthorized"})", application, store);
+    if (zero || zero.error() != verify::TokenFailure{verify::TokenError::InvalidApplication} || wrong ||
+        wrong.error() != verify::TokenFailure{verify::Failure{verify::Error::WalletMismatch}} || action ||
+        action.error() != verify::TokenFailure{verify::Failure{verify::Error::ActionMismatch}} || malformed ||
         malformed.error() != verify::TokenFailure{verify::Failure{verify::Error::InvalidSchema}} ||
         rejected || rejected.error() != verify::TokenFailure{verify::Rejection::Unauthorized} ||
         store.calls != 0) {
         return 42;
     }
-    for (const auto [outcome, error] : std::array{
-             std::pair{verify::TokenOutcome::AlreadyConsumed, verify::TokenError::AlreadyConsumed},
-             std::pair{verify::TokenOutcome::Rejected, verify::TokenError::Rejected},
-             std::pair{verify::TokenOutcome::Unavailable, verify::TokenError::Unavailable},
-             std::pair{verify::TokenOutcome::Indeterminate, verify::TokenError::Indeterminate},
-             std::pair{static_cast<verify::TokenOutcome>(99), verify::TokenError::Indeterminate}}) {
+    for (const auto [outcome, error] :
+        std::array{std::pair{verify::TokenOutcome::AlreadyConsumed, verify::TokenError::AlreadyConsumed},
+            std::pair{verify::TokenOutcome::Rejected, verify::TokenError::Rejected},
+            std::pair{verify::TokenOutcome::Unavailable, verify::TokenError::Unavailable},
+            std::pair{verify::TokenOutcome::Indeterminate, verify::TokenError::Indeterminate},
+            std::pair{static_cast<verify::TokenOutcome>(99), verify::TokenError::Indeterminate}}) {
         TokenStore failing;
         failing.application = application;
         failing.wallet = wallet;
@@ -602,40 +508,28 @@ int backend(bool testToken = false)
     const verify::RequestPolicy expected{policy(), verify::Provider::X, "fixture_action", traits};
     Keccak keccak;
     Recovery recovery;
-    const auto verified =
-        verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
+    const auto verified = verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
     if (!verified) {
         return 34;
     }
     const auto message = verified->message();
     const auto one =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001").value();
     const auto two =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002").value();
     const challenge::Scope scope{one, two};
-    Store store{
-        scope,
-        message.account,
-        message.chainId,
-        original,
-        verified->digest(),
-        message.issuedAt,
-        message.expiresAt,
-        expected.identity.now};
+    Store store{scope, message.account, message.chainId, original, verified->digest(), message.issuedAt,
+        message.expiresAt, expected.identity.now};
     store.outcome = challenge::Outcome::Indeterminate;
     const auto uncertain = verify::PreparedRequest::prepare(*verified, expected, scope, store);
-    if (uncertain ||
-        uncertain.error() != verify::ConsumptionFailure{challenge::Error::Indeterminate} ||
+    if (uncertain || uncertain.error() != verify::ConsumptionFailure{challenge::Error::Indeterminate} ||
         store.calls != 1 || store.consumed) {
         return 35;
     }
     store.outcome = challenge::Outcome::Consumed;
     auto changedPolicy = expected;
     changedPolicy.action = "different_action";
-    if (verify::PreparedRequest::prepare(*verified, changedPolicy, scope, store) ||
-        store.calls != 1) {
+    if (verify::PreparedRequest::prepare(*verified, changedPolicy, scope, store) || store.calls != 1) {
         return 36;
     }
     auto prepared = verify::PreparedRequest::prepare(*verified, expected, scope, store);
@@ -672,14 +566,10 @@ int backend(bool testToken = false)
     const auto mismatched = prepared->correlate(200, wrongAction);
     const auto rejected = prepared->correlate(401, R"({"error":"unauthorized"})");
     const auto replay = verify::PreparedRequest::prepare(*verified, expected, scope, store);
-    return !wrong && wrong.error() == verify::Failure{verify::Error::WalletMismatch} &&
-                   !mismatched &&
-                   mismatched.error() == verify::Failure{verify::Error::ActionMismatch} &&
-                   rejected &&
-                   std::get<verify::Rejection>(*rejected) == verify::Rejection::Unauthorized &&
-                   !replay &&
-                   replay.error() ==
-                       verify::ConsumptionFailure{challenge::Error::AlreadyConsumed} &&
+    return !wrong && wrong.error() == verify::Failure{verify::Error::WalletMismatch} && !mismatched &&
+                   mismatched.error() == verify::Failure{verify::Error::ActionMismatch} && rejected &&
+                   std::get<verify::Rejection>(*rejected) == verify::Rejection::Unauthorized && !replay &&
+                   replay.error() == verify::ConsumptionFailure{challenge::Error::AlreadyConsumed} &&
                    store.calls == 3
                ? 0
                : 41;
@@ -692,11 +582,9 @@ int onchainPreparation()
     namespace json = onchain::encoding::json;
     const auto signature =
         crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity).value();
-    const auto consumer =
-        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const auto consumer = core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
     const verify::OnchainRequestPolicy expected{policy(), consumer};
-    auto original =
-        changed("\n\n\nURI", "\n\nClaim eligibility for a Base Verify onchain benefit.\n\nURI");
+    auto original = changed("\n\n\nURI", "\n\nClaim eligibility for a Base Verify onchain benefit.\n\nURI");
     original += "\nResources:\n- eip155:84532:";
     original += consumer.toHex();
     const auto message = verify::validateOnchainRequest(original, expected);
@@ -718,11 +606,8 @@ int onchainPreparation()
     if (verify::validateOnchainRequest(original, current)) {
         return 123;
     }
-    for (const auto& text : std::array{
-             std::string{fixture},
-             original + "\n- eip155:84532:" + consumer.toHex(),
-             original + "\n",
-             original + "\nResources:\n- eip155:84532:" + consumer.toHex(),
+    for (const auto& text : std::array{std::string{fixture}, original + "\n- eip155:84532:" + consumer.toHex(),
+             original + "\n", original + "\nResources:\n- eip155:84532:" + consumer.toHex(),
              std::string(siwe::maximumMessageSize + 1, 'x')}) {
         if (verify::validateOnchainRequest(text, expected)) {
             return 124;
@@ -743,28 +628,19 @@ int onchainPreparation()
         }
     }
     const auto one =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001").value();
     const auto two =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002").value();
     const auto three =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000003")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000003").value();
     auto scope = challenge::Scope{one, two};
     const finality::Heads heads{
         {message->chainId, 42, one}, {message->chainId, 40, two}, {message->chainId, 38, three}};
     const account::Observation initial{
         message->account, heads.unsafe, expected.identity.now - time::seconds{10}, "0x"};
     auto observation = initial;
-    Store store{
-        scope,
-        message->account,
-        message->chainId,
-        original,
-        core::Hash256::fromHex(fixtureDigest).value(),
-        message->issuedAt,
-        message->expiresAt,
+    Store store{scope, message->account, message->chainId, original,
+        core::Hash256::fromHex(fixtureDigest).value(), message->issuedAt, message->expiresAt,
         expected.identity.now};
     current = expected;
     const auto prepare = [&](std::string_view text, bool failRecovery = false) {
@@ -772,16 +648,7 @@ int onchainPreparation()
         Recovery recovery;
         recovery.fail = failRecovery;
         const auto result = verify::prepareOnchainRequest(
-            text,
-            current,
-            signature,
-            keccak,
-            recovery,
-            observation,
-            heads,
-            time::seconds{10},
-            scope,
-            store);
+            text, current, signature, keccak, recovery, observation, heads, time::seconds{10}, scope, store);
         if (result) {
             auto preimage = std::string{"\x19"
                                         "Ethereum Signed Message:\n"};
@@ -807,8 +674,8 @@ int onchainPreparation()
     observation.code = "0x01";
     const auto code = prepare(original);
     if (code ||
-        code.error() != verify::OnchainPreparationFailure{account::Failure{
-                            account::Error::NonemptyOrInvalidCode}} ||
+        code.error() !=
+            verify::OnchainPreparationFailure{account::Failure{account::Error::NonemptyOrInvalidCode}} ||
         store.calls != 0) {
         return 128;
     }
@@ -830,10 +697,9 @@ int onchainPreparation()
     }
     store.outcome = challenge::Outcome::Consumed;
     const auto prepared = prepare(original);
-    if (!prepared || prepared->consumer != consumer ||
-        prepared->account.account != message->account || prepared->account.block != heads.unsafe ||
-        prepared->account.checkedAt != expected.identity.now || !store.consumed ||
-        store.calls != 2) {
+    if (!prepared || prepared->consumer != consumer || prepared->account.account != message->account ||
+        prepared->account.block != heads.unsafe || prepared->account.checkedAt != expected.identity.now ||
+        !store.consumed || store.calls != 2) {
         return 131;
     }
     const auto parsed = json::parse(prepared->body);
@@ -845,8 +711,7 @@ int onchainPreparation()
     }
     const auto replay = prepare(original);
     return !replay &&
-                   replay.error() ==
-                       verify::OnchainPreparationFailure{challenge::Error::AlreadyConsumed} &&
+                   replay.error() == verify::OnchainPreparationFailure{challenge::Error::AlreadyConsumed} &&
                    store.calls == 3
                ? 0
                : 133;
@@ -863,48 +728,31 @@ int checkedBackend()
     const verify::RequestPolicy expected{policy(), verify::Provider::X, "fixture_action", traits};
     Keccak keccak;
     Recovery recovery;
-    const auto verified =
-        verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
+    const auto verified = verify::VerifiedRequest::verify(original, expected, signature, keccak, recovery);
     if (!verified) {
         return 100;
     }
     const auto message = verified->message();
     const auto one =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001").value();
     const auto two =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000002").value();
     const auto three =
-        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000003")
-            .value();
+        core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000003").value();
     const challenge::Scope scope{one, two};
     const finality::Heads heads{
         {message.chainId, 42, one}, {message.chainId, 40, two}, {message.chainId, 38, three}};
     const account::Observation initial{
         message.account, heads.unsafe, expected.identity.now - time::seconds{10}, "0x"};
-    Store store{
-        scope,
-        message.account,
-        message.chainId,
-        original,
-        verified->digest(),
-        message.issuedAt,
-        message.expiresAt,
-        expected.identity.now};
+    Store store{scope, message.account, message.chainId, original, verified->digest(), message.issuedAt,
+        message.expiresAt, expected.identity.now};
     auto current = expected;
     auto observation = initial;
     auto currentHeads = heads;
     const auto prepare = [&](time::seconds age = time::seconds{10},
                              std::optional<challenge::Scope> selectedScope = std::nullopt) {
         return verify::prepareCheckedRequest(
-            *verified,
-            current,
-            observation,
-            currentHeads,
-            age,
-            selectedScope.value_or(scope),
-            store);
+            *verified, current, observation, currentHeads, age, selectedScope.value_or(scope), store);
     };
     const auto rejects = [](const auto& result, account::Failure error) {
         return !result && result.error() == verify::CheckedPreparationFailure{error};
@@ -912,9 +760,8 @@ int checkedBackend()
     current.action = "different_action";
     const auto policyMismatch = prepare();
     if (policyMismatch ||
-        policyMismatch.error() !=
-            verify::CheckedPreparationFailure{verify::ConsumptionFailure{
-                verify::RequestFailure{verify::RequestError::ResourceMismatch}}} ||
+        policyMismatch.error() != verify::CheckedPreparationFailure{verify::ConsumptionFailure{
+                                      verify::RequestFailure{verify::RequestError::ResourceMismatch}}} ||
         store.calls != 0) {
         return 101;
     }
@@ -974,25 +821,23 @@ int checkedBackend()
         store.calls != 1 || store.consumed) {
         return 111;
     }
-    for (const auto [outcome, error] : std::array{
-             std::pair{challenge::Outcome::Expired, challenge::Error::Expired},
-             std::pair{challenge::Outcome::Unavailable, challenge::Error::Unavailable},
-             std::pair{challenge::Outcome::Indeterminate, challenge::Error::Indeterminate}}) {
+    for (const auto [outcome, error] :
+        std::array{std::pair{challenge::Outcome::Expired, challenge::Error::Expired},
+            std::pair{challenge::Outcome::Unavailable, challenge::Error::Unavailable},
+            std::pair{challenge::Outcome::Indeterminate, challenge::Error::Indeterminate}}) {
         store.outcome = outcome;
         const auto before = store.calls;
         const auto result = prepare();
         if (result ||
-            result.error() !=
-                verify::CheckedPreparationFailure{verify::ConsumptionFailure{error}} ||
+            result.error() != verify::CheckedPreparationFailure{verify::ConsumptionFailure{error}} ||
             store.calls != before + 1 || !store.matched || store.consumed) {
             return 112;
         }
     }
     store.outcome = challenge::Outcome::Consumed;
     auto prepared = prepare();
-    if (!prepared || !store.consumed || store.calls != 5 ||
-        prepared->account.account != message.account || prepared->account.block != heads.unsafe ||
-        prepared->account.blockTime != initial.blockTime ||
+    if (!prepared || !store.consumed || store.calls != 5 || prepared->account.account != message.account ||
+        prepared->account.block != heads.unsafe || prepared->account.blockTime != initial.blockTime ||
         prepared->account.checkedAt != expected.identity.now ||
         prepared->account.finality != finality::Status::Unsafe) {
         return 113;
@@ -1019,8 +864,7 @@ int checkedBackend()
     observation.blockTime = extreme.issuedAt;
     const auto extremeResult = account::inspectCurrentObservation(
         extreme, extreme.expiresAt - time::seconds{1}, observation, heads, time::hours{24});
-    if (extremeResult ||
-        extremeResult.error() != account::Failure{account::Error::StaleObservation}) {
+    if (extremeResult || extremeResult.error() != account::Failure{account::Error::StaleObservation}) {
         return 116;
     }
     return 0;
@@ -1038,15 +882,13 @@ int check()
     auto action = std::string{expected.action};
     auto borrowed = expected;
     borrowed.action = action;
-    const auto result =
-        verify::VerifiedRequest::verify(input, borrowed, signature, keccak, recovery);
+    const auto result = verify::VerifiedRequest::verify(input, borrowed, signature, keccak, recovery);
     input.clear();
     action.clear();
     if (!result || result->message().text != original ||
-        result->message().account != expected.identity.account ||
-        result->digest().toHex() != fixtureDigest || result->signature() != signature ||
-        result->provider() != expected.provider || result->action() != expected.action ||
-        keccak.inputs.size() != 3 || recovery.calls != 1) {
+        result->message().account != expected.identity.account || result->digest().toHex() != fixtureDigest ||
+        result->signature() != signature || result->provider() != expected.provider ||
+        result->action() != expected.action || keccak.inputs.size() != 3 || recovery.calls != 1) {
         return 22;
     }
     const auto preimage = std::string{"\x19"
@@ -1073,32 +915,24 @@ int check()
     Keccak rejectedHash;
     Recovery rejectedRecovery;
     const auto invalid = verify::VerifiedRequest::verify(
-        original + "\n- urn:verify:provider:x",
-        expected,
-        signature,
-        rejectedHash,
-        rejectedRecovery);
+        original + "\n- urn:verify:provider:x", expected, signature, rejectedHash, rejectedRecovery);
     if (invalid ||
-        invalid.error() != verify::SignatureFailure{verify::RequestFailure{
-                               verify::RequestError::ResourceMismatch}} ||
+        invalid.error() !=
+            verify::SignatureFailure{verify::RequestFailure{verify::RequestError::ResourceMismatch}} ||
         !rejectedHash.inputs.empty() || rejectedRecovery.calls != 0) {
         return 25;
     }
-    const auto wrongSpelling =
-        changed(fixtureAddress, fixtureLowerAddress) + std::string{resources};
-    const auto checksum = verify::VerifiedRequest::verify(
-        wrongSpelling, expected, signature, rejectedHash, rejectedRecovery);
-    if (checksum ||
-        checksum.error() != verify::SignatureFailure{verify::SignatureError::ChecksumMismatch} ||
+    const auto wrongSpelling = changed(fixtureAddress, fixtureLowerAddress) + std::string{resources};
+    const auto checksum =
+        verify::VerifiedRequest::verify(wrongSpelling, expected, signature, rejectedHash, rejectedRecovery);
+    if (checksum || checksum.error() != verify::SignatureFailure{verify::SignatureError::ChecksumMismatch} ||
         rejectedHash.inputs.size() != 1 || rejectedRecovery.calls != 0) {
         return 26;
     }
     Keccak other;
     other.wrongAccount = true;
-    const auto mismatch =
-        verify::VerifiedRequest::verify(original, expected, signature, other, recovery);
-    if (mismatch ||
-        mismatch.error() != verify::SignatureFailure{verify::SignatureError::AccountMismatch}) {
+    const auto mismatch = verify::VerifiedRequest::verify(original, expected, signature, other, recovery);
+    if (mismatch || mismatch.error() != verify::SignatureFailure{verify::SignatureError::AccountMismatch}) {
         return 27;
     }
     Keccak failedHash;
@@ -1106,8 +940,7 @@ int check()
     failedRecovery.fail = true;
     const auto failure =
         verify::VerifiedRequest::verify(original, expected, signature, failedHash, failedRecovery);
-    return !failure &&
-                   failure.error() == verify::SignatureFailure{crypto::Error::InvalidSignature} &&
+    return !failure && failure.error() == verify::SignatureFailure{crypto::Error::InvalidSignature} &&
                    failedHash.inputs.size() == 2
                ? 0
                : 28;
@@ -1121,24 +954,15 @@ int registryRead()
     namespace abi = onchain::encoding::abi;
     using E = verify::RegistryError;
     const auto chain = core::UInt256::fromDecimal("84532").value();
-    const auto registry =
-        core::Address::fromHex("0x0000000000000000000000000000000000000011").value();
-    const auto consumer =
-        core::Address::fromHex("0x0000000000000000000000000000000000000022").value();
-    const auto wallet =
-        core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+    const auto registry = core::Address::fromHex("0x0000000000000000000000000000000000000011").value();
+    const auto consumer = core::Address::fromHex("0x0000000000000000000000000000000000000022").value();
+    const auto wallet = core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
     const auto one = core::Hash256::fromHex("0x" + std::string(64, '1')).value();
     const auto two = core::Hash256::fromHex("0x" + std::string(64, '2')).value();
     const auto three = core::Hash256::fromHex("0x" + std::string(64, '3')).value();
     const finality::Heads heads{{chain, 42, one}, {chain, 40, two}, {chain, 38, three}};
     const verify::RegistryPolicy expected{
-        {84532, 1723497000, 600},
-        {chain, registry},
-        consumer,
-        wallet,
-        heads.unsafe,
-        1723496990,
-        10};
+        {84532, 1723497000, 600}, {chain, registry}, consumer, wallet, heads.unsafe, 1723496990, 10};
     // Synthetic attestation envelope: signature structure only, no real signer claim.
     const auto wireSignature = "0x" + std::string{signature_fixture::fixtureCompact} + "1c";
     const auto make = [&](std::string_view signature, std::string_view hash) {
@@ -1159,13 +983,11 @@ int registryRead()
     };
     if (!std::ranges::equal(std::span{data}.first(4), selector) ||
         !std::ranges::equal(word(0).last(20), consumer.bytes()) ||
-        !std::ranges::equal(word(1).last(20), wallet.bytes()) ||
-        !std::ranges::equal(word(2), one.bytes()) ||
+        !std::ranges::equal(word(1).last(20), wallet.bytes()) || !std::ranges::equal(word(2), one.bytes()) ||
         !std::ranges::equal(word(3), core::UInt256::fromDecimal("1723497600").value().bytes()) ||
         !std::ranges::equal(word(4), core::UInt256::fromDecimal("160").value().bytes()) ||
         !std::ranges::equal(word(5), core::UInt256::fromDecimal("65").value().bytes()) ||
-        !std::ranges::equal(
-            std::span{data}.subspan(196, 64),
+        !std::ranges::equal(std::span{data}.subspan(196, 64),
             signature_fixture::fixtureBytes<64>(signature_fixture::fixtureCompact)) ||
         data[260] != 28 || !std::ranges::all_of(std::span{data}.subspan(261), [](auto b) {
             return b == 0;
@@ -1174,10 +996,8 @@ int registryRead()
     }
     std::array<std::uint8_t, 32> reply{};
     reply.back() = 1;
-    const auto confirm = [&](const verify::RegistryRead& actual,
-                             const verify::RegistryPolicy& policy,
-                             const finality::Heads& currentHeads,
-                             std::span<const std::uint8_t> bytes) {
+    const auto confirm = [&](const verify::RegistryRead& actual, const verify::RegistryPolicy& policy,
+                             const finality::Heads& currentHeads, std::span<const std::uint8_t> bytes) {
         return verify::confirmRegistryRead(200, body, policy, currentHeads, {actual, bytes});
     };
     const auto rejects = [](const auto& result, verify::RegistryFailure error) {
@@ -1216,8 +1036,7 @@ int registryRead()
     }
     current = expected;
     current.response.nowUnixSeconds = 1723497600;
-    if (!rejects(
-            confirm(*read, current, heads, reply),
+    if (!rejects(confirm(*read, current, heads, reply),
             verify::OnchainInspectionFailure{verify::OnchainInspectionError::Expired})) {
         return 148;
     }
@@ -1237,13 +1056,11 @@ int registryRead()
     if (!rejects(confirm(*read, current, changed, reply), finality::Error::InconsistentHeads)) {
         return 151;
     }
-    if (!rejects(
-            verify::confirmRegistryRead(
-                200, make(wireSignature, two.toHex()), current, heads, {*read, reply}),
+    if (!rejects(verify::confirmRegistryRead(
+                     200, make(wireSignature, two.toHex()), current, heads, {*read, reply}),
             E::ObservationMismatch) ||
-        !rejects(
-            verify::prepareRegistryRead(
-                200, make(wireSignature.substr(0, 130) + "00", one.toHex()), current, heads),
+        !rejects(verify::prepareRegistryRead(
+                     200, make(wireSignature.substr(0, 130) + "00", one.toHex()), current, heads),
             onchain::crypto::Error::InvalidParity)) {
         return 152;
     }
@@ -1264,8 +1081,7 @@ int registryRead()
     }
     current = expected;
     current.registry.address = core::Address{core::Address::Bytes{}};
-    return rejects(verify::prepareRegistryRead(200, body, current, heads), E::InvalidPolicy) ? 0
-                                                                                             : 156;
+    return rejects(verify::prepareRegistryRead(200, body, current, heads), E::InvalidPolicy) ? 0 : 156;
 }
 
 int onchainInspection()
@@ -1273,9 +1089,7 @@ int onchainInspection()
     using E = verify::OnchainInspectionError;
     const verify::OnchainInspectionPolicy expected{84532, 1723497000, 600};
     // Inert byte patterns for syntax only, not a cryptographic signature fixture.
-    const auto make = [](std::string_view expiration,
-                         std::string_view identity,
-                         std::string_view signature) {
+    const auto make = [](std::string_view expiration, std::string_view identity, std::string_view signature) {
         return std::string{R"({"identityHash":")"} + std::string{identity} + R"(","expiration":)" +
                std::string{expiration} + R"(,"signature":")" + std::string{signature} + "\"}";
     };
@@ -1303,14 +1117,11 @@ int onchainInspection()
     const auto duplicate = body.substr(0, body.size() - 1) + R"(,"expiration":1723497600})";
     const auto repeated = verify::inspectOnchainResponse(200, duplicate, expected);
     const auto status = verify::inspectOnchainResponse(404, body, expected);
-    const auto mainnet =
-        verify::inspectOnchainResponse(200, body, {8453, expected.nowUnixSeconds, 600});
+    const auto mainnet = verify::inspectOnchainResponse(200, body, {8453, expected.nowUnixSeconds, 600});
     return bad(extra, E::InvalidSchema) && !repeated &&
                    repeated.error() ==
-                       verify::OnchainInspectionFailure{
-                           onchain::encoding::json::Error::DuplicateKey} &&
-                   !status &&
-                   status.error() == verify::OnchainInspectionFailure{E::UnsupportedStatus} &&
+                       verify::OnchainInspectionFailure{onchain::encoding::json::Error::DuplicateKey} &&
+                   !status && status.error() == verify::OnchainInspectionFailure{E::UnsupportedStatus} &&
                    !mainnet && mainnet.error() == verify::OnchainInspectionFailure{E::InvalidPolicy}
                ? 0
                : 42;
@@ -1361,19 +1172,13 @@ int run(std::string_view scenario)
             record.token != "synthetic-token") {
             return 2;
         }
-        const auto absent =
-            verify::decodeResponse(404, R"({"error":"verification_not_found"})", policy());
+        const auto absent = verify::decodeResponse(404, R"({"error":"verification_not_found"})", policy());
         const auto traits = verify::decodeResponse(
-            400,
-            R"({"code":9,"message":"verification_traits_not_satisfied","details":[]})",
-            policy());
-        const auto unauthorized =
-            verify::decodeResponse(401, R"({"error":"unauthorized"})", policy());
+            400, R"({"code":9,"message":"verification_traits_not_satisfied","details":[]})", policy());
+        const auto unauthorized = verify::decodeResponse(401, R"({"error":"unauthorized"})", policy());
         return absent && traits && unauthorized &&
-                       std::get<verify::Rejection>(*absent) ==
-                           verify::Rejection::VerificationNotFound &&
-                       std::get<verify::Rejection>(*traits) ==
-                           verify::Rejection::TraitsNotSatisfied &&
+                       std::get<verify::Rejection>(*absent) == verify::Rejection::VerificationNotFound &&
+                       std::get<verify::Rejection>(*traits) == verify::Rejection::TraitsNotSatisfied &&
                        std::get<verify::Rejection>(*unauthorized) == verify::Rejection::Unauthorized
                    ? 0
                    : 3;
@@ -1383,42 +1188,32 @@ int run(std::string_view scenario)
         expected.action = "other";
         const auto action = verify::decodeResponse(200, success, expected);
         expected = policy();
-        expected.wallet =
-            core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
+        expected.wallet = core::Address::fromHex("0x0000000000000000000000000000000000000044").value();
         const auto wallet = verify::decodeResponse(200, success, expected);
         expected.action = "";
         const auto invalid = verify::decodeResponse(200, success, expected);
-        return !action && action.error() == verify::Failure{verify::Error::ActionMismatch} &&
-                       !wallet &&
-                       wallet.error() == verify::Failure{verify::Error::WalletMismatch} &&
-                       !invalid && invalid.error() == verify::Failure{verify::Error::InvalidPolicy}
+        return !action && action.error() == verify::Failure{verify::Error::ActionMismatch} && !wallet &&
+                       wallet.error() == verify::Failure{verify::Error::WalletMismatch} && !invalid &&
+                       invalid.error() == verify::Failure{verify::Error::InvalidPolicy}
                    ? 0
                    : 4;
     }
     if (scenario == "malformed") {
-        for (
-            const auto body :
-            {"null",
-             "[]",
-             "{}",
-             R"({"token":42})",
-             R"({"token":"","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"})",
-             R"({"token":"a b","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"})"}) {
+        for (const auto body :
+            {"null", "[]", "{}", R"({"token":42})",
+                R"({"token":"","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"})",
+                R"({"token":"a b","action":"fixture_action","wallet":"0x0000000000000000000000000000000000000033"})"}) {
             if (!fails(200, body, verify::Error::InvalidSchema)) {
                 return 5;
             }
         }
-        const auto duplicate =
-            verify::decodeResponse(200, R"({"token":"a","token":"b"})", policy());
-        if (duplicate ||
-            duplicate.error() != verify::Failure{onchain::encoding::json::Error::DuplicateKey}) {
+        const auto duplicate = verify::decodeResponse(200, R"({"token":"a","token":"b"})", policy());
+        if (duplicate || duplicate.error() != verify::Failure{onchain::encoding::json::Error::DuplicateKey}) {
             return 6;
         }
         return fails(404, success, verify::Error::InvalidSchema) &&
                        fails(200, R"({"error":"unauthorized"})", verify::Error::InvalidSchema) &&
-                       fails(
-                           400,
-                           R"({"code":9,"message":"verification_traits_not_satisfied","details":[1]})",
+                       fails(400, R"({"code":9,"message":"verification_traits_not_satisfied","details":[1]})",
                            verify::Error::InvalidSchema) &&
                        fails(429, "{}", verify::Error::UnsupportedStatus) &&
                        fails(500, "{}", verify::Error::UnsupportedStatus)

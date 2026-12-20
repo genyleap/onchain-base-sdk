@@ -65,7 +65,7 @@ auto bytes(std::string_view value) -> std::optional<std::vector<std::uint8_t>>
     return result;
 }
 
-auto emit(const defi::PreparedCall& call) -> int
+int emit(const defi::PreparedCall& call)
 {
     if (!call) {
         return 1;
@@ -81,7 +81,7 @@ auto emit(const defi::PreparedCall& call) -> int
     return 0;
 }
 
-auto effects(int argc, char** argv) -> int
+int effects(int argc, char** argv)
 {
     constexpr int fixed{11};
     constexpr int fields{6};
@@ -97,29 +97,32 @@ auto effects(int argc, char** argv) -> int
     const auto after0 = number(argv[8]);
     const auto before1 = number(argv[9]);
     const auto after1 = number(argv[10]);
-    const review::Terms terms{{{number("84532"), owner}, {}}, owner, {}, 0, 0,
-        {}, {}, {}, {}, {}, 0, {{token0, owner, input, {}}, {token1, owner, {}, minimum}}};
+    const review::Terms terms{{{number("84532"), owner}, {}}, owner, {}, 0, 0, {}, {}, {}, {}, {}, 0,
+        {{token0, owner, input, {}}, {token1, owner, {}, minimum}}};
     const std::array balances{review::AssetBalanceChange{token0, owner, before0, after0},
         review::AssetBalanceChange{token1, owner, before1, after1}};
+
     struct OwnedLog final {
         std::uint64_t index;
         core::Address token;
         std::array<core::Hash256, 3> topics;
         std::vector<std::uint8_t> data;
     };
+
     std::vector<OwnedLog> owned;
     owned.reserve(static_cast<std::size_t>((argc - fixed) / fields));
     for (int i = fixed; i < argc; i += fields) {
         std::uint64_t index{};
         const std::string_view text{argv[i]};
         const auto parsed = std::from_chars(text.data(), text.data() + text.size(), index);
-        const auto data = bytes(argv[i+5]);
-        if (parsed.ec != std::errc{} || parsed.ptr != text.data()+text.size() || !data) {
+        const auto data = bytes(argv[i + 5]);
+        if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || !data) {
             return 2;
         }
-        owned.push_back({index, address(argv[i+1]),
-            {core::Hash256::fromHex(argv[i+2]).value(), core::Hash256::fromHex(argv[i+3]).value(),
-                core::Hash256::fromHex(argv[i+4]).value()}, *data});
+        owned.push_back({index, address(argv[i + 1]),
+            {core::Hash256::fromHex(argv[i + 2]).value(), core::Hash256::fromHex(argv[i + 3]).value(),
+                core::Hash256::fromHex(argv[i + 4]).value()},
+            *data});
     }
     std::vector<review::TransferLog> logs;
     logs.reserve(owned.size());
@@ -130,9 +133,8 @@ auto effects(int argc, char** argv) -> int
     if (!result || result->size() != 2) {
         return 3;
     }
-    std::println("{} {} {} {}", (*result)[0].grossDebit.toDecimal(),
-        (*result)[0].grossCredit.toDecimal(), (*result)[1].grossDebit.toDecimal(),
-        (*result)[1].grossCredit.toDecimal());
+    std::println("{} {} {} {}", (*result)[0].grossDebit.toDecimal(), (*result)[0].grossCredit.toDecimal(),
+        (*result)[1].grossDebit.toDecimal(), (*result)[1].grossCredit.toDecimal());
     return 0;
 }
 
@@ -145,8 +147,8 @@ public:
     {
     }
 
-    auto digest(std::span<const std::byte> key) const
-        -> std::expected<core::Hash256, onchain::crypto::Error> override
+    auto digest(
+        std::span<const std::byte> key) const -> std::expected<core::Hash256, onchain::crypto::Error> override
     {
         if (!std::ranges::equal(key, std::as_bytes(std::span{m_key}))) {
             return std::unexpected{onchain::crypto::Error::InvalidInput};
@@ -171,7 +173,7 @@ auto integer64(std::string_view text) -> std::optional<std::uint64_t>
 
 // Read-only historical fee inputs; the caller independently correlates the
 // receipt and oracle, and explicitly selects the applicable formula.
-auto feeReview(int argc, char** argv) -> int
+int feeReview(int argc, char** argv)
 {
     if (argc != 9) {
         return 2;
@@ -191,10 +193,8 @@ auto feeReview(int argc, char** argv) -> int
         *scalar > std::numeric_limits<std::uint32_t>::max()) {
         return 2;
     }
-    const auto formula = profile == "jovian" ? fees::OperatorFormula::Jovian
-                                            : fees::OperatorFormula::Isthmus;
-    const auto computed = fees::operatorFee(formula,
-        {*gas, static_cast<std::uint32_t>(*scalar), *constant});
+    const auto formula = profile == "jovian" ? fees::OperatorFormula::Jovian : fees::OperatorFormula::Isthmus;
+    const auto computed = fees::operatorFee(formula, {*gas, static_cast<std::uint32_t>(*scalar), *constant});
     if (!computed || *computed != *observedOperator) {
         return 3;
     }
@@ -202,14 +202,13 @@ auto feeReview(int argc, char** argv) -> int
     if (!result) {
         return 4;
     }
-    std::println("{} {} {} {}", result->l2ExecutionFee.toDecimal(),
-        result->l1DataFee.toDecimal(), result->operatorFee.toDecimal(),
-        result->totalFee.toDecimal());
+    std::println("{} {} {} {}", result->l2ExecutionFee.toDecimal(), result->l1DataFee.toDecimal(),
+        result->operatorFee.toDecimal(), result->totalFee.toDecimal());
     return 0;
 }
 
 // Retrospective simulation evidence from a network-disabled reference execution.
-auto lendingReview(int argc, char** argv) -> int
+int lendingReview(int argc, char** argv)
 {
     if (argc != 36) {
         return 2;
@@ -234,33 +233,29 @@ auto lendingReview(int argc, char** argv) -> int
     const auto expected = risk(23);
     const auto token0 = address(argv[26]);
     const auto token1 = address(argv[31]);
-    const review::Terms terms{{pool, *wire}, owner, {}, *nonce, *gasLimit,
-        number(argv[10]), number(argv[11]), {}, {}, number(argv[15]), *stamp + 60,
+    const review::Terms terms{{pool, *wire}, owner, {}, *nonce, *gasLimit, number(argv[10]), number(argv[11]),
+        {}, {}, number(argv[15]), *stamp + 60,
         {{token0, owner, number(argv[27]), number(argv[28])},
-         {token1, owner, number(argv[32]), number(argv[33])}}};
+            {token1, owner, number(argv[32]), number(argv[33])}}};
     namespace transaction = onchain::evm::transaction;
-    const auto preimage = transaction::prepare(pool.chainId, {pool.chainId, *nonce,
-        terms.maxPriorityFeePerGas, terms.maxFeePerGas, *gasLimit, pool.address, {},
-        *wire});
+    const auto preimage =
+        transaction::prepare(pool.chainId, {pool.chainId, *nonce, terms.maxPriorityFeePerGas,
+                                               terms.maxFeePerGas, *gasLimit, pool.address, {}, *wire});
     if (!preimage) {
         return 3;
     }
-    const review::Observation observed{pool.chainId, *block, *height, *stamp, owner,
-        *nonce, *preimage, review::SimulationOutcome::Succeeded, *gasUsed,
-        number(argv[13]), {}, {}, number(argv[14]),
+    const review::Observation observed{pool.chainId, *block, *height, *stamp, owner, *nonce, *preimage,
+        review::SimulationOutcome::Succeeded, *gasUsed, number(argv[13]), {}, {}, number(argv[14]),
         {{token0, owner, number(argv[29]), number(argv[30])},
-         {token1, owner, number(argv[34]), number(argv[35])}}};
-    const review::LendingTransition intent{pool.address, owner, oracle, number("100000000"),
-        risk(17), expected, expected.debtBase, expected.collateralBase,
-        number("1000000000000000000")};
+            {token1, owner, number(argv[34]), number(argv[35])}}};
+    const review::LendingTransition intent{pool.address, owner, oracle, number("100000000"), risk(17),
+        expected, expected.debtBase, expected.collateralBase, number("1000000000000000000")};
     auto actual = intent;
     actual.after = risk(20);
     const std::array intentions{review::Obligation{intent}};
     const std::array transitions{review::Obligation{actual}};
-    const review::ObligationEvidence evidence{pool.chainId, *block, *height,
-        owner, *preimage, transitions};
-    const auto captured = review::ObligationReview::capture(terms, observed, intentions,
-        evidence, *stamp);
+    const review::ObligationEvidence evidence{pool.chainId, *block, *height, owner, *preimage, transitions};
+    const auto captured = review::ObligationReview::capture(terms, observed, intentions, evidence, *stamp);
     if (!captured) {
         return 4;
     }
@@ -286,13 +281,13 @@ auto lendingReview(int argc, char** argv) -> int
         return 7;
     }
     const auto economics = approved->economics;
-    std::println("{} {}", economics.estimatedFees.totalFee.toDecimal(),
-        economics.budgetedDebitWei.toDecimal());
+    std::println(
+        "{} {}", economics.estimatedFees.totalFee.toDecimal(), economics.budgetedDebitWei.toDecimal());
     return 0;
 }
 
 // Retrospective NFT and liquidity evidence from the isolated reference fixture.
-auto positionReview(int argc, char** argv) -> int
+int positionReview(int argc, char** argv)
 {
     if (argc != 34) {
         return 2;
@@ -318,8 +313,7 @@ auto positionReview(int argc, char** argv) -> int
         if (account == zero) {
             return std::nullopt;
         }
-        return review::NftState{account, approved == zero
-                ? std::nullopt : std::optional{approved}};
+        return review::NftState{account, approved == zero ? std::nullopt : std::optional{approved}};
     };
     const auto before = state(17);
     const auto after = state(19);
@@ -328,36 +322,33 @@ auto positionReview(int argc, char** argv) -> int
     const auto expectedLiquidity = number(argv[23]);
     const auto token0 = address(argv[24]);
     const auto token1 = address(argv[29]);
-    const review::Terms terms{{collection, *wire}, owner, {}, *nonce, *gasLimit,
-        number(argv[9]), number(argv[10]), {}, {}, number(argv[14]), *stamp + 60,
+    const review::Terms terms{{collection, *wire}, owner, {}, *nonce, *gasLimit, number(argv[9]),
+        number(argv[10]), {}, {}, number(argv[14]), *stamp + 60,
         {{token0, owner, number(argv[25]), number(argv[26])},
-         {token1, owner, number(argv[30]), number(argv[31])}}};
+            {token1, owner, number(argv[30]), number(argv[31])}}};
     namespace transaction = onchain::evm::transaction;
-    const auto preimage = transaction::prepare(collection.chainId, {collection.chainId,
-        *nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas, *gasLimit,
-        collection.address, {}, *wire});
+    const auto preimage = transaction::prepare(
+        collection.chainId, {collection.chainId, *nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas,
+                                *gasLimit, collection.address, {}, *wire});
     if (!preimage) {
         return 3;
     }
-    const review::Observation observed{collection.chainId, *block, *height, *stamp,
-        owner, *nonce, *preimage, review::SimulationOutcome::Succeeded, *gasUsed,
-        number(argv[12]), {}, {}, number(argv[13]),
+    const review::Observation observed{collection.chainId, *block, *height, *stamp, owner, *nonce, *preimage,
+        review::SimulationOutcome::Succeeded, *gasUsed, number(argv[12]), {}, {}, number(argv[13]),
         {{token0, owner, number(argv[27]), number(argv[28])},
-         {token1, owner, number(argv[32]), number(argv[33])}}};
+            {token1, owner, number(argv[32]), number(argv[33])}}};
     const review::NftState expectedOwner{owner, {}};
-    const review::NftTransition nft{collection.address, tokenId,
-        before ? std::optional{expectedOwner} : std::nullopt, expectedOwner};
-    const review::PositionLiquidityTransition position{collection.address, tokenId,
-        oldLiquidity, expectedLiquidity};
+    const review::NftTransition nft{
+        collection.address, tokenId, before ? std::optional{expectedOwner} : std::nullopt, expectedOwner};
+    const review::PositionLiquidityTransition position{
+        collection.address, tokenId, oldLiquidity, expectedLiquidity};
     const std::array intent{review::Obligation{nft}, review::Obligation{position}};
-    const std::array actual{review::Obligation{review::NftTransition{
-        collection.address, tokenId, before, after}},
-        review::Obligation{review::PositionLiquidityTransition{collection.address,
-            tokenId, oldLiquidity, newLiquidity}}};
-    const review::ObligationEvidence evidence{collection.chainId, *block, *height,
-        owner, *preimage, actual};
-    const auto captured = review::ObligationReview::capture(terms, observed, intent,
-        evidence, *stamp);
+    const std::array actual{
+        review::Obligation{review::NftTransition{collection.address, tokenId, before, after}},
+        review::Obligation{
+            review::PositionLiquidityTransition{collection.address, tokenId, oldLiquidity, newLiquidity}}};
+    const review::ObligationEvidence evidence{collection.chainId, *block, *height, owner, *preimage, actual};
+    const auto captured = review::ObligationReview::capture(terms, observed, intent, evidence, *stamp);
     if (!captured) {
         return 4;
     }
@@ -383,7 +374,7 @@ auto positionReview(int argc, char** argv) -> int
 }
 
 // Retrospective finite authority changes in the isolated fixture.
-auto authorityReview(int argc, char** argv) -> int
+int authorityReview(int argc, char** argv)
 {
     if (argc != 28) {
         return 2;
@@ -411,16 +402,15 @@ auto authorityReview(int argc, char** argv) -> int
             if ((before != "0" && before != "1") || (after != "0" && after != "1")) {
                 return std::nullopt;
             }
-            return review::OperatorTransition{destination.address, owner, spender,
-                before == "1", after == "1"};
+            return review::OperatorTransition{
+                destination.address, owner, spender, before == "1", after == "1"};
         }
         if (kind == "erc20") {
-            return review::AllowanceTransition{token, owner, spender,
-                number(argv[19]), number(argv[index])};
+            return review::AllowanceTransition{token, owner, spender, number(argv[19]), number(argv[index])};
         }
         if (kind == "bitmap") {
-            return review::PermitNonceBitmapTransition{destination.address, owner,
-                number("1"), number(argv[19]), number(argv[index])};
+            return review::PermitNonceBitmapTransition{
+                destination.address, owner, number("1"), number(argv[19]), number(argv[index])};
         }
         if (kind != "permit") {
             return std::nullopt;
@@ -433,38 +423,35 @@ auto authorityReview(int argc, char** argv) -> int
             return std::nullopt;
         }
         return review::PermitAllowanceTransition{destination.address, owner, token, spender,
-            {number(argv[19]), *oldExpiration, *oldNonce},
-            {number(argv[index]), *expiration, *sequence}};
+            {number(argv[19]), *oldExpiration, *oldNonce}, {number(argv[index]), *expiration, *sequence}};
     };
     const auto expected = transition(22);
     const auto actual = transition(25);
     if (!expected || !actual) {
         return 2;
     }
-    const review::Terms terms{{destination, *wire}, owner, {}, *nonce, *gasLimit,
-        number(argv[11]), number(argv[12]), {}, {}, number(argv[16]), *stamp + 60,
-        {{token, owner, {}, {}}}};
+    const review::Terms terms{{destination, *wire}, owner, {}, *nonce, *gasLimit, number(argv[11]),
+        number(argv[12]), {}, {}, number(argv[16]), *stamp + 60, {{token, owner, {}, {}}}};
     namespace transaction = onchain::evm::transaction;
-    const auto preimage = transaction::prepare(destination.chainId, {destination.chainId,
-        *nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas, *gasLimit,
-        destination.address, {}, *wire});
+    const auto preimage = transaction::prepare(
+        destination.chainId, {destination.chainId, *nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas,
+                                 *gasLimit, destination.address, {}, *wire});
     if (!preimage) {
         return 3;
     }
-    const review::Observation observed{destination.chainId, *block, *height, *stamp,
-        owner, *nonce, *preimage, review::SimulationOutcome::Succeeded, *gasUsed,
-        number(argv[14]), {}, {}, number(argv[15]), {{token, owner, {}, {}}}};
+    const review::Observation observed{destination.chainId, *block, *height, *stamp, owner, *nonce, *preimage,
+        review::SimulationOutcome::Succeeded, *gasUsed, number(argv[14]), {}, {}, number(argv[15]),
+        {{token, owner, {}, {}}}};
     const std::array intent{*expected};
     const std::array transitions{*actual};
-    const review::ObligationEvidence evidence{destination.chainId, *block, *height,
-        owner, *preimage, transitions};
-    const auto captured = review::ObligationReview::capture(terms, observed, intent,
-        evidence, *stamp);
+    const review::ObligationEvidence evidence{
+        destination.chainId, *block, *height, owner, *preimage, transitions};
+    const auto captured = review::ObligationReview::capture(terms, observed, intent, evidence, *stamp);
     // A blanket NFT grant may exist in a reference fixture, but must never
     // be approved by this restricted economic review.
     if (kind == "operator" && std::string_view{argv[22]} == "1") {
-        if (captured || captured.error() !=
-            review::ObligationFailure{review::ObligationError::ForbiddenAuthority}) {
+        if (captured ||
+            captured.error() != review::ObligationFailure{review::ObligationError::ForbiddenAuthority}) {
             return 7;
         }
         std::println("FORBIDDEN_AUTHORITY");
@@ -493,7 +480,7 @@ auto authorityReview(int argc, char** argv) -> int
     return 0;
 }
 
-auto hookReview(int argc, char** argv, std::string_view mode) -> int
+int hookReview(int argc, char** argv, std::string_view mode)
 {
     if (argc != 18) {
         return 2;
@@ -510,8 +497,8 @@ auto hookReview(int argc, char** argv, std::string_view mode) -> int
     const auto slotWire = bytes(argv[13]);
     const auto key = bytes(argv[14]);
     const auto positionWire = bytes(argv[15]);
-    if (!height || !now || *now > std::numeric_limits<std::uint64_t>::max() - 60 || !slotWire ||
-        !key || key->size() != 160 || !positionWire) {
+    if (!height || !now || *now > std::numeric_limits<std::uint64_t>::max() - 60 || !slotWire || !key ||
+        key->size() != 160 || !positionWire) {
         return 2;
     }
     const auto slot = v4::decodeSlot0(*slotWire);
@@ -521,9 +508,8 @@ auto hookReview(int argc, char** argv, std::string_view mode) -> int
     const PoolFixtureHash provider{*key, id};
     if (mode == "hook-swap") {
         const v4::HookSwapTerms terms{destination, manager, pool, owner, code, true,
-            v3::Direction::ExactInput, number("10"), number("1"), number("1"), 500, *now+60};
-        const v4::HookObservation observation{destination, manager, id, code, block,
-            *height, *now, *slot};
+            v3::Direction::ExactInput, number("10"), number("1"), number("1"), 500, *now + 60};
+        const v4::HookObservation observation{destination, manager, id, code, block, *height, *now, *slot};
         const auto review = v4::HookSwapReview::capture(terms, observation, *now, provider);
         if (!review || review->prepare(observation, *now, v4::HookDecision::Reject)) {
             return 4;
@@ -537,9 +523,10 @@ auto hookReview(int argc, char** argv, std::string_view mode) -> int
     if (!mint && !increase && !decrease && mode != "hook-collect") {
         return 2;
     }
-    const auto action = mint ? v4::HookLiquidityAction::Mint :
-        increase ? v4::HookLiquidityAction::Increase :
-        decrease ? v4::HookLiquidityAction::Decrease : v4::HookLiquidityAction::Collect;
+    const auto action = mint       ? v4::HookLiquidityAction::Mint
+                        : increase ? v4::HookLiquidityAction::Increase
+                        : decrease ? v4::HookLiquidityAction::Decrease
+                                   : v4::HookLiquidityAction::Collect;
     const auto tokenId = number(argv[17]);
     std::optional<v4::HookPositionState> state;
     if (!mint) {
@@ -552,9 +539,12 @@ auto hookReview(int argc, char** argv, std::string_view mode) -> int
     const auto limit = number(mint ? "100" : increase ? "20" : decrease ? "1" : "0");
     const v4::HookLiquidityTerms terms{destination, manager, pool, owner, code, action,
         mint ? std::nullopt : std::optional{tokenId}, -10, 10,
-        number(mint ? "100000" : increase || decrease ? "10000" : "0"), limit, limit, *now+60};
-    const v4::HookLiquidityObservation observed{destination, manager, id, code,
-        block, *height, *now, *slot, state};
+        number(mint                   ? "100000"
+               : increase || decrease ? "10000"
+                                      : "0"),
+        limit, limit, *now + 60};
+    const v4::HookLiquidityObservation observed{
+        destination, manager, id, code, block, *height, *now, *slot, state};
     const auto review = v4::HookLiquidityReview::capture(terms, observed, *now, provider);
     if (!review || review->prepare(observed, *now, v4::HookDecision::Reject)) {
         return 7;
@@ -563,7 +553,7 @@ auto hookReview(int argc, char** argv, std::string_view mode) -> int
     return prepared && prepared->requiredSender == owner ? emit(prepared->call) : 8;
 }
 
-auto pathReview(int argc, char** argv, std::string_view mode) -> int
+int pathReview(int argc, char** argv, std::string_view mode)
 {
     // Two original hops, followed by zero to two (currency, slot, key, ID) groups.
     if (argc < 19 || argc > 27 || (argc - 19) % 4 != 0) {
@@ -604,8 +594,8 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
         if (currency0 != zero) {
             return 3;
         }
-        const auto prepared = v4::swapNativeInputPath(router, pools, direction, amount,
-            limit, prices, deadline, v4::NativeRefund::EntireContractBalanceToCaller);
+        const auto prepared = v4::swapNativeInputPath(router, pools, direction, amount, limit, prices,
+            deadline, v4::NativeRefund::EntireContractBalanceToCaller);
         if (!prepared) {
             return 3;
         }
@@ -615,12 +605,13 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
     const auto code = core::Hash256::fromHex(argv[9]).value();
     const auto block = core::Hash256::fromHex(argv[10]).value();
     const auto emptyHash = core::Hash256{core::Hash256::Bytes{}};
+
     class RouteHash final : public onchain::crypto::KeccakProvider {
     public:
-        explicit RouteHash(std::vector<PoolFixtureHash> fixtures)
-            : m_fixtures{std::move(fixtures)}
+        explicit RouteHash(std::vector<PoolFixtureHash> fixtures) : m_fixtures{std::move(fixtures)}
         {
         }
+
         auto digest(std::span<const std::byte> key) const
             -> std::expected<core::Hash256, onchain::crypto::Error> override
         {
@@ -631,9 +622,11 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
             }
             return std::unexpected{onchain::crypto::Error::InvalidInput};
         }
+
     private:
         std::vector<PoolFixtureHash> m_fixtures;
     };
+
     std::vector<PoolFixtureHash> fixtures;
     std::vector<v4::HookObservation> observed;
     std::vector<v4::HookPathHop> hops;
@@ -671,8 +664,8 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
         if (hopCount != 2) {
             return 2;
         }
-        const v4::HookSwapTerms terms{router, manager, pools.front(), owner, code, true, direction,
-            amount, limit, prices.front(), 500, deadline.expiresSeconds};
+        const v4::HookSwapTerms terms{router, manager, pools.front(), owner, code, true, direction, amount,
+            limit, prices.front(), 500, deadline.expiresSeconds};
         const auto reviewed = v4::HookSwapReview::capture(terms, observed.front(), *now, provider);
         if (!reviewed || reviewed->prepare(observed.front(), *now, v4::HookDecision::Reject)) {
             return 4;
@@ -683,8 +676,8 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
     if (!mode.starts_with("dynamic-path-")) {
         return 2;
     }
-    const v4::HookPathTerms terms{router, manager, owner, currency0, direction,
-        amount, limit, deadline.expiresSeconds, std::move(hops)};
+    const v4::HookPathTerms terms{router, manager, owner, currency0, direction, amount, limit,
+        deadline.expiresSeconds, std::move(hops)};
     const auto reviewed = v4::HookPathReview::capture(terms, observed, *now, provider);
     if (!reviewed || reviewed->prepare(observed, *now, v4::HookDecision::Reject)) {
         return 6;
@@ -703,7 +696,7 @@ auto pathReview(int argc, char** argv, std::string_view mode) -> int
     return prepared && prepared->requiredSender == owner ? emit(prepared->call) : 8;
 }
 
-auto run(int argc, char** argv) -> int
+int run(int argc, char** argv)
 {
     if (argc < 3) {
         return 2;
@@ -752,8 +745,8 @@ auto run(int argc, char** argv) -> int
     if (mode == "aave" && argc == 4) {
         return emit(aave::getUserAccountData(target(argv[2]), address(argv[3])));
     }
-    if ((mode == "aave-supply" || mode == "aave-withdraw" ||
-            mode == "aave-borrow" || mode == "aave-repay") && argc == 6) {
+    if ((mode == "aave-supply" || mode == "aave-withdraw" || mode == "aave-borrow" || mode == "aave-repay") &&
+        argc == 6) {
         const auto pool = target(argv[2], true);
         const auto asset = address(argv[3]);
         const auto owner = address(argv[4]);
@@ -786,22 +779,22 @@ auto run(int argc, char** argv) -> int
             now >= (std::uint64_t{1} << 48u) - 600) {
             return 2;
         }
-        return emit(v4::approve(target(argv[2], true), target(argv[3], true),
-            address(argv[4]), number(argv[5]), {now, now + 600}));
+        return emit(v4::approve(target(argv[2], true), target(argv[3], true), address(argv[4]),
+            number(argv[5]), {now, now + 600}));
     }
     if (mode == "revoke" && argc == 5) {
         return emit(v4::revokeAllowance(target(argv[2], true), target(argv[3], true), address(argv[4])));
     }
     if (mode == "invalidate" && argc == 5) {
-        return emit(v4::invalidatePermitNonce(target(argv[2], true), target(argv[3], true),
-            address(argv[4]), 0, 7));
+        return emit(
+            v4::invalidatePermitNonce(target(argv[2], true), target(argv[3], true), address(argv[4]), 0, 7));
     }
     if (mode == "invalidate-bit" && argc == 4) {
         return emit(v4::invalidateTransferNonce(target(argv[2], true), number(argv[3])));
     }
-    if ((mode == "v3-mint" || mode == "v3-increase" || mode == "v3-decrease" ||
-            mode == "v3-collect" || mode == "v3-swap" || mode == "v2-add" ||
-            mode == "v2-swap" || mode == "v2-remove") && argc == 7) {
+    if ((mode == "v3-mint" || mode == "v3-increase" || mode == "v3-decrease" || mode == "v3-collect" ||
+            mode == "v3-swap" || mode == "v2-add" || mode == "v2-swap" || mode == "v2-remove") &&
+        argc == 7) {
         const auto localTarget = target(argv[2], true);
         const auto token0 = address(argv[3]);
         const auto token1 = address(argv[4]);
@@ -822,30 +815,30 @@ auto run(int argc, char** argv) -> int
                 {number("100"), number("1")}, owner, deadline));
         }
         if (mode == "v3-increase") {
-            return emit(v3::increaseLiquidity(localTarget, id, {number("10"), number("1")},
-                {number("10"), number("1")}, deadline));
+            return emit(v3::increaseLiquidity(
+                localTarget, id, {number("10"), number("1")}, {number("10"), number("1")}, deadline));
         }
         if (mode == "v3-decrease") {
-            return emit(v3::decreaseLiquidity(localTarget, id, number("10000"),
-                number("1"), number("1"), deadline));
+            return emit(
+                v3::decreaseLiquidity(localTarget, id, number("10000"), number("1"), number("1"), deadline));
         }
         if (mode == "v3-collect") {
             return emit(v3::collect(localTarget, id, owner, number("100"), number("100")));
         }
         if (mode == "v3-swap") {
-            return emit(v3::swapRouter02(localTarget, tokens, fees, v3::Direction::ExactInput,
-                number("10"), number("1"), owner, deadline));
+            return emit(v3::swapRouter02(localTarget, tokens, fees, v3::Direction::ExactInput, number("10"),
+                number("1"), owner, deadline));
         }
         if (mode == "v2-add") {
-            return emit(v2::addLiquidity(localTarget, token0, token1,
-                {number("10000"), number("9000")}, {number("10000"), number("9000")}, owner, deadline));
+            return emit(v2::addLiquidity(localTarget, token0, token1, {number("10000"), number("9000")},
+                {number("10000"), number("9000")}, owner, deadline));
         }
         if (mode == "v2-swap") {
-            return emit(v2::swapExactTokensForTokens(localTarget, number("100"), number("1"),
-                tokens, owner, deadline));
+            return emit(v2::swapExactTokensForTokens(
+                localTarget, number("100"), number("1"), tokens, owner, deadline));
         }
-        return emit(v2::removeLiquidity(localTarget, token0, token1, number("1000"),
-            number("1"), number("1"), owner, deadline));
+        return emit(v2::removeLiquidity(
+            localTarget, token0, token1, number("1000"), number("1"), number("1"), owner, deadline));
     }
     if (mode == "v3-position" && argc == 4) {
         return emit(v3::positions(target(argv[2], true), number(argv[3])));
@@ -855,15 +848,16 @@ auto run(int argc, char** argv) -> int
         if (wire) {
             const auto value = v3::decodePosition(*wire, 10);
             if (value) {
-                std::println("{} {} {} {} {} {}", value->token0.toHex(), value->token1.toHex(),
-                    value->fee, value->tickLower, value->tickUpper, value->liquidity.toDecimal());
+                std::println("{} {} {} {} {} {}", value->token0.toHex(), value->token1.toHex(), value->fee,
+                    value->tickLower, value->tickUpper, value->liquidity.toDecimal());
                 return 0;
             }
         }
         return 4;
     }
-    if ((mode == "native-mint" || mode == "native-increase" ||
-            mode == "native-swap-in" || mode == "native-swap-out") && argc == 7) {
+    if ((mode == "native-mint" || mode == "native-increase" || mode == "native-swap-in" ||
+            mode == "native-swap-out") &&
+        argc == 7) {
         const v4::PoolKey pool{zero, address(argv[4]), 500, 10, zero};
         const auto localTarget = target(argv[2], true);
         const auto owner = address(argv[5]);
@@ -878,18 +872,18 @@ auto run(int argc, char** argv) -> int
         constexpr auto refund = v4::NativeRefund::EntireContractBalanceToCaller;
         const auto prepared = [&]() -> std::expected<v4::NativeCall, defi::Failure> {
             if (mode == "native-mint") {
-                return v4::mintNative(localTarget, pool, -10, 10, number("100000"),
-                    number("100"), number("100"), owner, deadline, refund);
+                return v4::mintNative(localTarget, pool, -10, 10, number("100000"), number("100"),
+                    number("100"), owner, deadline, refund);
             }
             if (mode == "native-increase") {
-                return v4::increaseNativeLiquidity(localTarget, pool, number("1"),
-                    number("10000"), number("20"), number("20"), deadline, refund);
+                return v4::increaseNativeLiquidity(localTarget, pool, number("1"), number("10000"),
+                    number("20"), number("20"), deadline, refund);
             }
             const bool exactOutput = mode == "native-swap-out";
             return v4::swapNativeInput(localTarget, pool,
                 exactOutput ? v3::Direction::ExactOutput : v3::Direction::ExactInput,
-                number(exactOutput ? "5" : "10"), number(exactOutput ? "20" : "1"),
-                number("1"), deadline, refund);
+                number(exactOutput ? "5" : "10"), number(exactOutput ? "20" : "1"), number("1"), deadline,
+                refund);
         }();
         if (!prepared) {
             return 1;
@@ -897,8 +891,9 @@ auto run(int argc, char** argv) -> int
         std::println("{}", prepared->value.toDecimal());
         return emit(prepared->call);
     }
-    if ((mode == "v4-mint" || mode == "v4-increase" || mode == "v4-decrease" ||
-            mode == "v4-collect" || mode == "v4-swap") && argc == 7) {
+    if ((mode == "v4-mint" || mode == "v4-increase" || mode == "v4-decrease" || mode == "v4-collect" ||
+            mode == "v4-swap") &&
+        argc == 7) {
         const v4::PoolKey localPool{address(argv[3]), address(argv[4]), 500, 10, zero};
         const auto localTarget = target(argv[2], true);
         const auto owner = address(argv[5]);
@@ -912,22 +907,22 @@ auto run(int argc, char** argv) -> int
         const defi::Deadline deadline{now, now + 600};
         const auto id = number("1");
         if (mode == "v4-mint") {
-            return emit(v4::mint(localTarget, localPool, -10, 10, number("100000"),
-                number("100"), number("100"), owner, deadline));
+            return emit(v4::mint(localTarget, localPool, -10, 10, number("100000"), number("100"),
+                number("100"), owner, deadline));
         }
         if (mode == "v4-increase") {
-            return emit(v4::increaseLiquidity(localTarget, localPool, id, number("10000"),
-                number("20"), number("20"), deadline));
+            return emit(v4::increaseLiquidity(
+                localTarget, localPool, id, number("10000"), number("20"), number("20"), deadline));
         }
         if (mode == "v4-decrease") {
-            return emit(v4::decreaseLiquidity(localTarget, localPool, id, number("10000"),
-                number("1"), number("1"), owner, deadline));
+            return emit(v4::decreaseLiquidity(
+                localTarget, localPool, id, number("10000"), number("1"), number("1"), owner, deadline));
         }
         if (mode == "v4-collect") {
             return emit(v4::collectFees(localTarget, localPool, id, owner, deadline));
         }
-        return emit(v4::swapExactInput(localTarget, localPool, true, number("10"),
-            number("1"), number("1"), deadline));
+        return emit(v4::swapExactInput(
+            localTarget, localPool, true, number("10"), number("1"), number("1"), deadline));
     }
     if (mode == "v4-liquidity" && argc == 4) {
         return emit(v4::getPositionLiquidity(target(argv[2], true), number(argv[3])));
@@ -956,9 +951,8 @@ auto run(int argc, char** argv) -> int
     } else if (mode == "decode-v3") {
         const auto result = v3::decodeQuote(*wire, 1);
         if (result) {
-            std::println("{} {} {} {}", result->amount.toDecimal(),
-                result->sqrtPricesX96.front().toDecimal(), result->initializedTicksCrossed.front(),
-                result->gasEstimate.toDecimal());
+            std::println("{} {} {} {}", result->amount.toDecimal(), result->sqrtPricesX96.front().toDecimal(),
+                result->initializedTicksCrossed.front(), result->gasEstimate.toDecimal());
             return 0;
         }
     } else if (mode == "decode-v4") {
@@ -970,8 +964,8 @@ auto run(int argc, char** argv) -> int
     } else if (mode == "decode-slot") {
         const auto result = v4::decodeSlot0(*wire);
         if (result) {
-            std::println("{} {} {} {}", result->sqrtPriceX96.toDecimal(), result->tick,
-                result->protocolFee, result->lpFee);
+            std::println("{} {} {} {}", result->sqrtPriceX96.toDecimal(), result->tick, result->protocolFee,
+                result->lpFee);
             return 0;
         }
     } else if (mode == "decode-aave") {
@@ -1007,7 +1001,7 @@ auto run(int argc, char** argv) -> int
 
 }
 
-auto main(int argc, char** argv) -> int
+int main(int argc, char** argv)
 {
     return run(argc, argv);
 }

@@ -20,12 +20,10 @@ VerifiedAuthorization::VerifiedAuthorization(
 {
 }
 
-auto VerifiedAuthorization::verify(
-    const approval::ApprovedAuthorization& approved,
-    const approval::Observation& current, const approval::Policy& policy,
-    crypto::Signature signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery)
-    -> std::expected<VerifiedAuthorization, Failure>
+auto VerifiedAuthorization::verify(const approval::ApprovedAuthorization& approved,
+    const approval::Observation& current, const approval::Policy& policy, crypto::Signature signature,
+    const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedAuthorization, Failure>
 {
     const auto snapshot = approved;
     if (const auto checked = snapshot.checkCurrent(current, policy); !checked) {
@@ -38,8 +36,8 @@ auto VerifiedAuthorization::verify(
     if (!hashes) {
         return std::unexpected{Failure{hashes.error()}};
     }
-    if (hashes->domainSeparator != expected.domainSeparator ||
-        hashes->structHash != expected.structHash || hashes->value != expected.value) {
+    if (hashes->domainSeparator != expected.domainSeparator || hashes->structHash != expected.structHash ||
+        hashes->value != expected.value) {
         return std::unexpected{Failure{Error::DigestMismatch}};
     }
     const auto payer = crypto::recoverAddress(recovery, keccak, hashes->value, signature);

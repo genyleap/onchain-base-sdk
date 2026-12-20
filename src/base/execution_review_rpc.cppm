@@ -45,10 +45,18 @@ enum class Error {
     FeeBudgetExceeded
 };
 
-using ReadFailure = std::variant<Error, onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError, onchain::rpc::codec::Error>;
+using ReadFailure = std::variant<Error, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError,
+    onchain::rpc::codec::Error>;
 
-enum class Phase { Ready, ChainPending, BalancePending, NoncePending, HeaderPending, Complete, Failed };
+enum class Phase {
+    Ready,
+    ChainPending,
+    BalancePending,
+    NoncePending,
+    HeaderPending,
+    Complete,
+    Failed
+};
 
 /** @brief Read-only account query with chain check, canonical hash-pinned
  * balance/nonce reads and final height/hash/header projection.
@@ -58,9 +66,9 @@ enum class Phase { Ready, ChainPending, BalancePending, NoncePending, HeaderPend
  */
 class AccountReadSession final {
 public:
-    [[nodiscard]] static auto create(onchain::rpc::client::Client& client,
-        signing::BlockObservation block, core::Address sender, transport::Options options)
-        -> std::expected<std::unique_ptr<AccountReadSession>, Error>;
+    [[nodiscard]] static auto create(onchain::rpc::client::Client& client, signing::BlockObservation block,
+        core::Address sender,
+        transport::Options options) -> std::expected<std::unique_ptr<AccountReadSession>, Error>;
 
     AccountReadSession(const AccountReadSession&) = delete;
     auto operator=(const AccountReadSession&) -> AccountReadSession& = delete;
@@ -76,8 +84,8 @@ private:
     AccountReadSession(onchain::rpc::client::Client& client, signing::BlockObservation block,
         core::Address sender, transport::Options options) noexcept;
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next)
-        -> std::expected<std::optional<AccountObservation>, ReadFailure>;
+    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
+        Phase next) -> std::expected<std::optional<AccountObservation>, ReadFailure>;
 
     onchain::rpc::client::Client& m_client;
     signing::BlockObservation m_block;

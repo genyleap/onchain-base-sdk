@@ -11,18 +11,17 @@ namespace onchain::encoding::base64 {
 
 namespace {
 
-constexpr std::string_view alphabet{
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"};
+constexpr std::string_view alphabet{"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"};
 
 constexpr unsigned invalidSymbol{64};
 
-constexpr auto symbol(char ch) noexcept -> unsigned
+constexpr unsigned symbol(char ch) noexcept
 {
     const auto index = alphabet.find(ch);
     return index == std::string_view::npos ? invalidSymbol : static_cast<unsigned>(index);
 }
 
-constexpr auto octet(char ch) noexcept -> unsigned
+constexpr unsigned octet(char ch) noexcept
 {
     return static_cast<unsigned char>(ch);
 }
@@ -49,11 +48,9 @@ auto encode(std::string_view bytes) -> std::expected<std::string, Error>
     return result;
 }
 
-auto decode(std::string_view encoded, std::size_t decodedLimit)
-    -> std::expected<std::string, Error>
+auto decode(std::string_view encoded, std::size_t decodedLimit) -> std::expected<std::string, Error>
 {
-    if (decodedLimit > maximumDecodedSize ||
-        encoded.size() > ((decodedLimit + 2) / 3) * 4) {
+    if (decodedLimit > maximumDecodedSize || encoded.size() > ((decodedLimit + 2) / 3) * 4) {
         return std::unexpected{Error::SizeLimit};
     }
     if (encoded.size() % 4 != 0) {
@@ -73,16 +70,15 @@ auto decode(std::string_view encoded, std::size_t decodedLimit)
         const bool last = encoded.size() - offset == 4;
         const bool padC = encoded[offset + 2] == '=';
         const bool padD = encoded[offset + 3] == '=';
-        if (encoded[offset] == '=' || encoded[offset + 1] == '=' ||
-            (!last && (padC || padD)) || (padC && !padD)) {
+        if (encoded[offset] == '=' || encoded[offset + 1] == '=' || (!last && (padC || padD)) ||
+            (padC && !padD)) {
             return std::unexpected{Error::InvalidPadding};
         }
         const auto a = symbol(encoded[offset]);
         const auto b = symbol(encoded[offset + 1]);
         const auto c = padC ? 0u : symbol(encoded[offset + 2]);
         const auto d = padD ? 0u : symbol(encoded[offset + 3]);
-        if (a == invalidSymbol || b == invalidSymbol ||
-            c == invalidSymbol || d == invalidSymbol) {
+        if (a == invalidSymbol || b == invalidSymbol || c == invalidSymbol || d == invalidSymbol) {
             return std::unexpected{Error::InvalidAlphabet};
         }
         if ((padC && (b & 15u) != 0) || (!padC && padD && (c & 3u) != 0)) {

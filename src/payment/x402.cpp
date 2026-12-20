@@ -28,10 +28,9 @@ constexpr Address zeroAddress{Address::Bytes{}};
 
 bool isBoundedText(std::string_view text, std::size_t maximum, char first)
 {
-    return !text.empty() && text.size() <= maximum &&
-           std::ranges::all_of(text, [first](char ch) {
-               return ch >= first && ch <= '~';
-           });
+    return !text.empty() && text.size() <= maximum && std::ranges::all_of(text, [first](char ch) {
+        return ch >= first && ch <= '~';
+    });
 }
 
 bool isResource(std::string_view text)
@@ -57,14 +56,12 @@ auto networkChain(std::string_view network) -> std::expected<UInt256, Error>
 
 }
 
-auto validate(const RequirementFields& fields, const Policy& policy)
-    -> std::expected<Requirement, Error>
+auto validate(const RequirementFields& fields, const Policy& policy) -> std::expected<Requirement, Error>
 {
     if ((policy.chainId != *UInt256::fromQuantity("0x2105") &&
-         policy.chainId != *UInt256::fromQuantity("0x14a34")) ||
-        policy.asset == zeroAddress || policy.recipient == zeroAddress ||
-        policy.maximumAmount == UInt256{} || policy.maximumTimeoutSeconds == 0 ||
-        !isResource(policy.resource) || !isDomain(policy.domainName) ||
+            policy.chainId != *UInt256::fromQuantity("0x14a34")) ||
+        policy.asset == zeroAddress || policy.recipient == zeroAddress || policy.maximumAmount == UInt256{} ||
+        policy.maximumTimeoutSeconds == 0 || !isResource(policy.resource) || !isDomain(policy.domainName) ||
         !isDomain(policy.domainVersion)) {
         return std::unexpected{Error::InvalidPolicy};
     }
@@ -112,16 +109,14 @@ auto validate(const RequirementFields& fields, const Policy& policy)
     if (amount->bytes() > policy.maximumAmount.bytes()) {
         return std::unexpected{Error::AmountExceedsLimit};
     }
-    if (fields.maxTimeoutSeconds == 0 ||
-        fields.maxTimeoutSeconds > policy.maximumTimeoutSeconds) {
+    if (fields.maxTimeoutSeconds == 0 || fields.maxTimeoutSeconds > policy.maximumTimeoutSeconds) {
         return std::unexpected{Error::InvalidTimeout};
     }
     if (!isDomain(fields.domainName) || !isDomain(fields.domainVersion) ||
         fields.domainName != policy.domainName || fields.domainVersion != policy.domainVersion) {
         return std::unexpected{Error::DomainMismatch};
     }
-    return Requirement{
-        .chainId = *chain,
+    return Requirement{.chainId = *chain,
         .asset = *asset,
         .recipient = *recipient,
         .amount = *amount,

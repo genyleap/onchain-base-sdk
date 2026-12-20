@@ -47,15 +47,13 @@ public:
     {
     }
 
-    auto compareAndConsume(const challenge::Request& request) noexcept
-        -> challenge::Outcome override
+    auto compareAndConsume(const challenge::Request& request) noexcept -> challenge::Outcome override
     {
         ++calls;
         matched = request.scope == expectedScope && request.account == m_expected.account &&
                   request.chainId == m_expected.chainId && request.domain == m_expected.domain &&
                   request.uri == m_expected.uri && request.nonce == m_expected.nonce &&
-                  request.message == m_message &&
-                  request.digest == *core::Hash256::fromHex(fixtureDigest) &&
+                  request.message == m_message && request.digest == *core::Hash256::fromHex(fixtureDigest) &&
                   request.issuedAt == m_expected.now - time::minutes{1} &&
                   request.expiresAt == m_expected.now + time::minutes{4} &&
                   request.checkedAt == m_expected.now;
@@ -74,28 +72,22 @@ private:
 /** @brief Check atomic boundary request correlation without simulating persistence. */
 class SessionProbe final : public account::SessionStore {
 public:
-    SessionProbe(
-        const siwe::Policy& expected,
-        account::SessionIntent intent,
-        const account::Observation& observation,
-        std::string_view text = fixture)
-        : challengeProbe{expected, text}, m_expected{expected}, m_intent{intent},
-          m_observation{observation}
+    SessionProbe(const siwe::Policy& expected, account::SessionIntent intent,
+        const account::Observation& observation, std::string_view text = fixture)
+        : challengeProbe{expected, text}, m_expected{expected}, m_intent{intent}, m_observation{observation}
     {
     }
 
-    auto compareAndEstablish(const account::SessionCommitRequest& request) noexcept
-        -> challenge::Outcome override
+    auto compareAndEstablish(
+        const account::SessionCommitRequest& request) noexcept -> challenge::Outcome override
     {
         const auto& record = request.record;
-        matched = record.relyingParty == expectedScope.relyingParty &&
-                  record.intent.id == m_intent.id &&
-                  record.intent.expiresAt == m_intent.expiresAt &&
-                  record.account.account == m_expected.account &&
-                  record.account.block == m_observation.block &&
-                  record.account.blockTime == m_observation.blockTime &&
-                  record.account.checkedAt == m_expected.now &&
-                  record.account.finality == finality::Status::Unsafe;
+        matched =
+            record.relyingParty == expectedScope.relyingParty && record.intent.id == m_intent.id &&
+            record.intent.expiresAt == m_intent.expiresAt && record.account.account == m_expected.account &&
+            record.account.block == m_observation.block &&
+            record.account.blockTime == m_observation.blockTime &&
+            record.account.checkedAt == m_expected.now && record.account.finality == finality::Status::Unsafe;
         if (!matched) {
             return challenge::Outcome::MissingOrMismatch;
         }
@@ -127,8 +119,7 @@ public:
         return state;
     }
 
-    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept
-        -> account::RevocationOutcome override
+    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept -> account::RevocationOutcome override
     {
         ++revocations;
         matched = lookup.relyingParty == expectedScope.relyingParty && lookup.id == hash(4) &&
@@ -152,15 +143,10 @@ int lifecycle()
     const account::SessionLookup lookup{
         expectedScope.relyingParty, hash(4), current.account, current.chainId, current.now};
     const account::SessionState initial{
-        {lookup.relyingParty,
-         {lookup.id, current.now + time::minutes{3}},
-         {lookup.account,
-          {lookup.chainId, 42, hash(1)},
-          current.now - time::seconds{10},
-          current.now - time::seconds{5},
-          finality::Status::Unsafe}},
-        current.now,
-        std::nullopt};
+        {lookup.relyingParty, {lookup.id, current.now + time::minutes{3}},
+            {lookup.account, {lookup.chainId, 42, hash(1)}, current.now - time::seconds{10},
+                current.now - time::seconds{5}, finality::Status::Unsafe}},
+        current.now, std::nullopt};
     LifecycleProbe store{initial};
     const auto rejects = [](const auto& result, SessionLifecycleError error) {
         return !result && result.error() == error;
@@ -184,8 +170,7 @@ int lifecycle()
         return 62;
     }
     store.state = std::nullopt;
-    if (!rejects(
-            account::inspectSession(lookup, store), SessionLifecycleError::MissingOrMismatch)) {
+    if (!rejects(account::inspectSession(lookup, store), SessionLifecycleError::MissingOrMismatch)) {
         return 63;
     }
     store.state = std::unexpected{account::SessionReadError::Unavailable};
@@ -258,17 +243,16 @@ int lifecycle()
     if (!account::revokeSession(lookup, store) || store.revocations != 1 || !store.matched) {
         return 69;
     }
-    for (const auto [outcome, error] : std::array{
-             std::pair{RevocationOutcome::AlreadyRevoked, SessionLifecycleError::AlreadyRevoked},
-             std::pair{
-                 RevocationOutcome::MissingOrMismatch, SessionLifecycleError::MissingOrMismatch},
-             std::pair{RevocationOutcome::Unavailable, SessionLifecycleError::Unavailable},
-             std::pair{RevocationOutcome::Indeterminate, SessionLifecycleError::Indeterminate},
-             std::pair{static_cast<RevocationOutcome>(99), SessionLifecycleError::Indeterminate}}) {
+    for (const auto [outcome, error] :
+        std::array{std::pair{RevocationOutcome::AlreadyRevoked, SessionLifecycleError::AlreadyRevoked},
+            std::pair{RevocationOutcome::MissingOrMismatch, SessionLifecycleError::MissingOrMismatch},
+            std::pair{RevocationOutcome::Unavailable, SessionLifecycleError::Unavailable},
+            std::pair{RevocationOutcome::Indeterminate, SessionLifecycleError::Indeterminate},
+            std::pair{static_cast<RevocationOutcome>(99), SessionLifecycleError::Indeterminate}}) {
         store.outcome = outcome;
         const auto before = store.revocations;
-        if (!rejects(account::revokeSession(lookup, store), error) ||
-            store.revocations != before + 1 || store.reads != reads || !store.matched) {
+        if (!rejects(account::revokeSession(lookup, store), error) || store.revocations != before + 1 ||
+            store.reads != reads || !store.matched) {
             return 70;
         }
     }
@@ -280,8 +264,7 @@ int run(std::string_view scenario)
     if (scenario == "session-lifecycle") {
         return lifecycle();
     }
-    const auto signature =
-        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature = crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 1;
     }
@@ -293,10 +276,8 @@ int run(std::string_view scenario)
     if (!verified) {
         return 2;
     }
-    const auto original = finality::Heads{
-        {current.chainId, 42, expectedScope.relyingParty},
-        {current.chainId, 40, expectedScope.session},
-        {current.chainId, 38, hash(3)}};
+    const auto original = finality::Heads{{current.chainId, 42, expectedScope.relyingParty},
+        {current.chainId, 40, expectedScope.session}, {current.chainId, 38, hash(3)}};
     auto heads = original;
     const auto initial =
         account::Observation{current.account, heads.unsafe, current.now - time::seconds{10}, "0x"};
@@ -306,15 +287,13 @@ int run(std::string_view scenario)
     const auto check = [&](time::seconds age = time::seconds{10}) {
         return account::check(*verified, current, observation, heads, age);
     };
-    const auto rejects = [](const std::expected<account::Result, Failure>& result,
-                            const Failure& error) {
+    const auto rejects = [](const std::expected<account::Result, Failure>& result, const Failure& error) {
         return !result && result.error() == error;
     };
 
     if (scenario == "extended-consumption") {
         const std::array<std::string_view, 1> resources{"https://example.invalid/terms"};
-        siwe::ExtendedPolicy extended{
-            current, "Accept terms", "2024-02-29T00:00:30Z", "request-1", resources};
+        siwe::ExtendedPolicy extended{current, "Accept terms", "2024-02-29T00:00:30Z", "request-1", resources};
         auto text = changed("\n\n\nURI", "\n\nAccept terms\n\nURI");
         text += "\nNot Before: 2024-02-29T00:00:30Z\nRequest ID: request-1"
                 "\nResources:\n- https://example.invalid/terms";
@@ -329,13 +308,7 @@ int run(std::string_view scenario)
         StoreProbe store{current, text};
         const auto consume = [&] {
             return account::checkAndConsumeExtended(
-                *signedMessage,
-                extended,
-                observation,
-                heads,
-                time::seconds{10},
-                expectedScope,
-                store);
+                *signedMessage, extended, observation, heads, time::seconds{10}, expectedScope, store);
         };
         extended.requestId = "other";
         if (consume() || store.calls != 0) {
@@ -348,13 +321,7 @@ int run(std::string_view scenario)
         }
         observation = initial;
         if (account::checkAndConsume(
-                *signedMessage,
-                current,
-                observation,
-                heads,
-                time::seconds{10},
-                expectedScope,
-                store) ||
+                *signedMessage, current, observation, heads, time::seconds{10}, expectedScope, store) ||
             store.calls != 0) {
             return 33;
         }
@@ -364,8 +331,7 @@ int run(std::string_view scenario)
         }
         store.outcome = challenge::Outcome::AlreadyConsumed;
         const auto repeated = consume();
-        const auto* failure =
-            repeated ? nullptr : std::get_if<challenge::Failure>(&repeated.error());
+        const auto* failure = repeated ? nullptr : std::get_if<challenge::Failure>(&repeated.error());
         return failure && *failure == challenge::Failure{challenge::Error::AlreadyConsumed} &&
                        store.calls == 2
                    ? 0
@@ -414,37 +380,26 @@ int run(std::string_view scenario)
         const auto committed = establish();
         if (!committed || committed->intent.id != validIntent.id ||
             committed->intent.expiresAt != validIntent.expiresAt ||
-            committed->relyingParty != scope.relyingParty ||
-            committed->account.block != initial.block || !store.matched ||
-            !store.challengeProbe.matched || store.challengeProbe.calls != 1) {
+            committed->relyingParty != scope.relyingParty || committed->account.block != initial.block ||
+            !store.matched || !store.challengeProbe.matched || store.challengeProbe.calls != 1) {
             return 46;
         }
-        const std::array outcomes{
-            challenge::Outcome::AlreadyConsumed,
-            challenge::Outcome::MissingOrMismatch,
-            challenge::Outcome::Expired,
-            challenge::Outcome::Unavailable,
-            challenge::Outcome::Indeterminate,
+        const std::array outcomes{challenge::Outcome::AlreadyConsumed, challenge::Outcome::MissingOrMismatch,
+            challenge::Outcome::Expired, challenge::Outcome::Unavailable, challenge::Outcome::Indeterminate,
             static_cast<challenge::Outcome>(99)};
-        const std::array errors{
-            challenge::Error::AlreadyConsumed,
-            challenge::Error::MissingOrMismatch,
-            challenge::Error::Expired,
-            challenge::Error::Unavailable,
-            challenge::Error::Indeterminate,
+        const std::array errors{challenge::Error::AlreadyConsumed, challenge::Error::MissingOrMismatch,
+            challenge::Error::Expired, challenge::Error::Unavailable, challenge::Error::Indeterminate,
             challenge::Error::Indeterminate};
         for (std::size_t i{}; i < outcomes.size(); ++i) {
             store.challengeProbe.outcome = outcomes[i];
             const auto failed = establish();
-            if (failed ||
-                failed.error() != account::SessionFailure{challenge::Failure{errors[i]}} ||
+            if (failed || failed.error() != account::SessionFailure{challenge::Failure{errors[i]}} ||
                 store.challengeProbe.calls != i + 2) {
                 return 47;
             }
         }
         const std::array<std::string_view, 1> resources{"https://example.invalid/terms"};
-        siwe::ExtendedPolicy extended{
-            current, "Accept terms", "2024-02-29T00:00:30Z", "request-1", resources};
+        siwe::ExtendedPolicy extended{current, "Accept terms", "2024-02-29T00:00:30Z", "request-1", resources};
         auto text = changed("\n\n\nURI", "\n\nAccept terms\n\nURI");
         text += "\nNot Before: 2024-02-29T00:00:30Z\nRequest ID: request-1"
                 "\nResources:\n- https://example.invalid/terms";
@@ -457,15 +412,8 @@ int run(std::string_view scenario)
         }
         SessionProbe extendedStore{current, validIntent, initial, text};
         const auto establishExtended = [&] {
-            return account::establishSessionExtended(
-                *signedMessage,
-                extended,
-                observation,
-                heads,
-                time::seconds{10},
-                scope,
-                validIntent,
-                extendedStore);
+            return account::establishSessionExtended(*signedMessage, extended, observation, heads,
+                time::seconds{10}, scope, validIntent, extendedStore);
         };
         extended.requestId = "other";
         const auto invalid = establishExtended();
@@ -483,8 +431,7 @@ int run(std::string_view scenario)
         StoreProbe store{current};
         auto scope = expectedScope;
         const auto consume = [&](time::seconds age = time::seconds{10}) {
-            return account::checkAndConsume(
-                *verified, current, observation, heads, age, scope, store);
+            return account::checkAndConsume(*verified, current, observation, heads, age, scope, store);
         };
         const auto rejectAccount = [&](const auto& result, Failure error) {
             const auto* actual = result ? nullptr : std::get_if<Failure>(&result.error());
@@ -523,27 +470,17 @@ int run(std::string_view scenario)
             result->finality != finality::Status::Unsafe || store.calls != 1 || !store.matched) {
             return 28;
         }
-        const std::array outcomes{
-            challenge::Outcome::AlreadyConsumed,
-            challenge::Outcome::MissingOrMismatch,
-            challenge::Outcome::Expired,
-            challenge::Outcome::Unavailable,
-            challenge::Outcome::Indeterminate,
+        const std::array outcomes{challenge::Outcome::AlreadyConsumed, challenge::Outcome::MissingOrMismatch,
+            challenge::Outcome::Expired, challenge::Outcome::Unavailable, challenge::Outcome::Indeterminate,
             static_cast<challenge::Outcome>(99)};
-        const std::array errors{
-            challenge::Error::AlreadyConsumed,
-            challenge::Error::MissingOrMismatch,
-            challenge::Error::Expired,
-            challenge::Error::Unavailable,
-            challenge::Error::Indeterminate,
+        const std::array errors{challenge::Error::AlreadyConsumed, challenge::Error::MissingOrMismatch,
+            challenge::Error::Expired, challenge::Error::Unavailable, challenge::Error::Indeterminate,
             challenge::Error::Indeterminate};
         for (std::size_t i{}; i < outcomes.size(); ++i) {
             store.outcome = outcomes[i];
             const auto rejected = consume();
-            const auto* error =
-                rejected ? nullptr : std::get_if<challenge::Failure>(&rejected.error());
-            if (!error || *error != challenge::Failure{errors[i]} || store.calls != i + 2 ||
-                !store.matched) {
+            const auto* error = rejected ? nullptr : std::get_if<challenge::Failure>(&rejected.error());
+            if (!error || *error != challenge::Failure{errors[i]} || store.calls != i + 2 || !store.matched) {
                 return 29;
             }
         }
@@ -627,13 +564,7 @@ int run(std::string_view scenario)
             return 18;
         }
         for (const std::string_view code :
-             {"",
-              "0x0",
-              "0x00",
-              "0X",
-              "0xgg",
-              "null",
-              "0xef01000000000000000000000000000000000000000022"}) {
+            {"", "0x0", "0x00", "0X", "0xgg", "null", "0xef01000000000000000000000000000000000000000022"}) {
             observation.code = code;
             if (!rejects(check(), Failure{Error::NonemptyOrInvalidCode})) {
                 return 19;

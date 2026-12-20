@@ -63,8 +63,7 @@ bool validHostname(std::string_view name)
         const auto label = name.substr(0, dot);
         if (label.empty() || label.size() > 63 || label.front() == '-' || label.back() == '-' ||
             !std::ranges::all_of(label, [](char c) {
-                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-                       c == '-';
+                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
             })) {
             return false;
         }
@@ -78,8 +77,8 @@ bool validHostname(std::string_view name)
 
 bool validTarget(std::string_view target)
 {
-    return !target.empty() && target.size() <= 2048 && target.front() == '/' &&
-           !target.starts_with("//") && std::ranges::all_of(target, [](char c) {
+    return !target.empty() && target.size() <= 2048 && target.front() == '/' && !target.starts_with("//") &&
+           std::ranges::all_of(target, [](char c) {
                return c >= 0x21 && c <= 0x7e && c != '#' && c != '\\';
            });
 }
@@ -122,8 +121,7 @@ bool validTarget(std::string_view target)
             }
             codePoint = (codePoint << 6u) | (continuation & 0x3fu);
         }
-        if (codePoint < minimum || codePoint > 0x10ffffu ||
-            (codePoint >= 0xd800u && codePoint <= 0xdfffu)) {
+        if (codePoint < minimum || codePoint > 0x10ffffu || (codePoint >= 0xd800u && codePoint <= 0xdfffu)) {
             return false;
         }
     }
@@ -142,11 +140,7 @@ struct Exchange final {
     bool pending{};
     std::optional<Result> result{};
 
-    Exchange(
-        net::io_context& io,
-        ssl::context& context,
-        const WssEndpoint& endpoint,
-        Request value,
+    Exchange(net::io_context& io, ssl::context& context, const WssEndpoint& endpoint, Request value,
         Completion callback)
         : request(std::move(value)), completion(std::move(callback)), stream(io, context),
           buffer(request.options().replyLimit + 1), host(endpoint.hostname), target(endpoint.target)
@@ -181,10 +175,8 @@ struct Exchange final {
             return;
         }
         if (error) {
-            fail(
-                error == ws::error::message_too_big || error == ws::error::buffer_overflow
-                    ? Error::SizeLimit
-                    : code);
+            fail(error == ws::error::message_too_big || error == ws::error::buffer_overflow ? Error::SizeLimit
+                                                                                            : code);
             return;
         }
         if (next == Stage::Done) {
@@ -201,8 +193,7 @@ struct Exchange final {
                 return;
             }
             try {
-                result.emplace(
-                    acceptReply(request, beast::buffers_to_string(buffer.data()), Clock::now()));
+                result.emplace(acceptReply(request, beast::buffers_to_string(buffer.data()), Clock::now()));
                 closeSocket();
             } catch (...) {
                 fail(Error::IoFailure);
@@ -215,16 +206,14 @@ struct Exchange final {
         pending = true;
         switch (stage) {
         case Stage::Connect:
-            stream.next_layer().next_layer().async_connect(
-                destination, [this](error_code error) noexcept {
-                    advance(error, Stage::Tls, Error::IoFailure);
-                });
+            stream.next_layer().next_layer().async_connect(destination, [this](error_code error) noexcept {
+                advance(error, Stage::Tls, Error::IoFailure);
+            });
             break;
         case Stage::Tls:
-            stream.next_layer().async_handshake(
-                ssl::stream_base::client, [this](error_code error) noexcept {
-                    advance(error, Stage::Upgrade, Error::TlsFailure);
-                });
+            stream.next_layer().async_handshake(ssl::stream_base::client, [this](error_code error) noexcept {
+                advance(error, Stage::Upgrade, Error::TlsFailure);
+            });
             break;
         case Stage::Upgrade:
             stream.async_handshake(host, target, [this](error_code error) noexcept {
@@ -233,8 +222,7 @@ struct Exchange final {
             break;
         case Stage::Write:
             delivery = Delivery::Unknown;
-            stream.async_write(
-                net::buffer(request.payload().data(), request.payload().size()),
+            stream.async_write(net::buffer(request.payload().data(), request.payload().size()),
                 [this](error_code error, std::size_t) noexcept {
                     advance(error, Stage::Read, Error::IoFailure);
                 });
@@ -242,9 +230,7 @@ struct Exchange final {
         case Stage::Read:
             // One sentinel byte permits a bounded, explicit size rejection before
             // the provider's protocol-error teardown can mask the original cause.
-            stream.async_read_some(
-                buffer,
-                request.options().replyLimit + 1 - buffer.size(),
+            stream.async_read_some(buffer, request.options().replyLimit + 1 - buffer.size(),
                 [this](error_code error, std::size_t) noexcept {
                     if (!error && !result && buffer.size() > request.options().replyLimit) {
                         pending = false;
@@ -254,10 +240,7 @@ struct Exchange final {
                         fail(Error::SizeLimit);
                         return;
                     }
-                    advance(
-                        error,
-                        stream.is_message_done() ? Stage::Done : Stage::Read,
-                        Error::InvalidReply);
+                    advance(error, stream.is_message_done() ? Stage::Done : Stage::Read, Error::InvalidReply);
                 });
             break;
         case Stage::Done:
@@ -295,8 +278,7 @@ WssTransport::~WssTransport()
     }
 }
 
-auto WssTransport::create(WssEndpoint endpoint)
-    -> std::expected<std::unique_ptr<WssTransport>, WssError>
+auto WssTransport::create(WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssTransport>, WssError>
 {
     if (endpoint.address.empty() || endpoint.address.size() > 64 ||
         endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||
@@ -484,10 +466,8 @@ struct WssSession::Impl final {
             return false;
         }
         if (error) {
-            fail(
-                error == ws::error::message_too_big || error == ws::error::buffer_overflow
-                    ? Error::SizeLimit
-                    : fallback);
+            fail(error == ws::error::message_too_big || error == ws::error::buffer_overflow ? Error::SizeLimit
+                                                                                            : fallback);
             return false;
         }
         if (const auto checked = checkOptions(operation->options); !checked) {
@@ -506,20 +486,18 @@ struct WssSession::Impl final {
     {
         switch (connectStage) {
         case Stage::Connect:
-            stream->next_layer().next_layer().async_connect(
-                destination, [this](error_code error) noexcept {
-                    if (validateProgress(error, Error::IoFailure)) {
-                        connectStage = Stage::Tls;
-                    }
-                });
+            stream->next_layer().next_layer().async_connect(destination, [this](error_code error) noexcept {
+                if (validateProgress(error, Error::IoFailure)) {
+                    connectStage = Stage::Tls;
+                }
+            });
             break;
         case Stage::Tls:
-            stream->next_layer().async_handshake(
-                ssl::stream_base::client, [this](error_code error) noexcept {
-                    if (validateProgress(error, Error::TlsFailure)) {
-                        connectStage = Stage::Upgrade;
-                    }
-                });
+            stream->next_layer().async_handshake(ssl::stream_base::client, [this](error_code error) noexcept {
+                if (validateProgress(error, Error::TlsFailure)) {
+                    connectStage = Stage::Upgrade;
+                }
+            });
             break;
         case Stage::Upgrade:
             stream->async_handshake(host, endpoint.target, [this](error_code error) noexcept {
@@ -553,9 +531,7 @@ struct WssSession::Impl final {
                 });
             break;
         case SessionOperation::Receive:
-            stream->async_read_some(
-                buffer,
-                operation->options.replyLimit + 1 - buffer.size(),
+            stream->async_read_some(buffer, operation->options.replyLimit + 1 - buffer.size(),
                 [this](error_code error, std::size_t) noexcept {
                     if (!error && !operation->result && stream->is_message_done()) {
                         operation->delivery = Delivery::ReplyReceived;
@@ -592,15 +568,11 @@ struct WssSession::Impl final {
         }
     }
 
-    auto accept(
-        SessionOperation kind,
-        Options options,
-        std::string payload,
+    auto accept(SessionOperation kind, Options options, std::string payload,
         std::variant<SessionCompletion, Completion> callback) -> std::expected<void, Error>
     {
         if (destroying || operation ||
-            state !=
-                (kind == SessionOperation::Connect ? SessionState::Idle : SessionState::Open)) {
+            state != (kind == SessionOperation::Connect ? SessionState::Idle : SessionState::Open)) {
             return std::unexpected{Error::Unavailable};
         }
         if (!std::visit(
@@ -659,8 +631,7 @@ WssSession::~WssSession()
     }
 }
 
-auto WssSession::create(WssEndpoint endpoint)
-    -> std::expected<std::unique_ptr<WssSession>, WssError>
+auto WssSession::create(WssEndpoint endpoint) -> std::expected<std::unique_ptr<WssSession>, WssError>
 {
     if (endpoint.address.empty() || endpoint.address.size() > 64 ||
         endpoint.address.find('\0') != std::string::npos || endpoint.port == 0 ||
@@ -705,14 +676,13 @@ auto WssSession::create(WssEndpoint endpoint)
     return std::unique_ptr<WssSession>(new WssSession(std::move(impl)));
 }
 
-auto WssSession::connect(Options options, SessionCompletion completion)
-    -> std::expected<void, Error>
+auto WssSession::connect(Options options, SessionCompletion completion) -> std::expected<void, Error>
 {
     return m_impl->accept(SessionOperation::Connect, options, {}, std::move(completion));
 }
 
-auto WssSession::send(std::string_view payload, Options options, SessionCompletion completion)
-    -> std::expected<void, Error>
+auto WssSession::send(
+    std::string_view payload, Options options, SessionCompletion completion) -> std::expected<void, Error>
 {
     if (payload.empty()) {
         return std::unexpected{Error::EmptyPayload};
@@ -723,8 +693,7 @@ auto WssSession::send(std::string_view payload, Options options, SessionCompleti
     if (!validUtf8(payload)) {
         return std::unexpected{Error::InvalidPayload};
     }
-    return m_impl->accept(
-        SessionOperation::Send, options, std::string{payload}, std::move(completion));
+    return m_impl->accept(SessionOperation::Send, options, std::string{payload}, std::move(completion));
 }
 
 auto WssSession::receive(Options options, Completion completion) -> std::expected<void, Error>

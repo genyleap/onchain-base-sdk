@@ -59,8 +59,8 @@ auto address(std::uint8_t last) -> core::Address
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -88,21 +88,17 @@ public:
     std::optional<transport::Completion> pending;
 };
 
-auto response(std::uint64_t id, std::string_view value) -> std::string
+std::string response(std::uint64_t id, std::string_view value)
 {
-    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
-           std::string{value} + "}";
+    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-auto header(
-    std::string_view number,
-    std::uint8_t last,
-    std::uint8_t parent,
-    std::string_view timestamp = "0x65dfc000") -> std::string
+std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent,
+    std::string_view timestamp = "0x65dfc000")
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + hash(last).toHex() +
-           R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" +
-           std::string{timestamp} + R"("})";
+           R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{timestamp} +
+           R"("})";
 }
 
 auto controls(std::stop_token cancellation = {}) -> transport::Options
@@ -134,12 +130,11 @@ auto heads() -> finality::Heads
 
 auto policy() -> verify::RegistryPolicy
 {
-    return {
-        {84532, 1000, 600}, {chain(), address(1)}, address(2), address(3), heads().unsafe, 990, 30};
+    return {{84532, 1000, 600}, {chain(), address(1)}, address(2), address(3), heads().unsafe, 990, 30};
 }
 
 /** @brief Synthetic scalar values for ABI testing, not a service signature. */
-auto body() -> std::string
+std::string body()
 {
     return R"({"identityHash":")" + hash(5).toHex() + R"(","expiration":1600,"signature":"0x)" +
            std::string(63, '0') + "1" + std::string(63, '0') + R"(11b"})";
@@ -147,14 +142,11 @@ auto body() -> std::string
 
 auto replies() -> std::array<std::string, 4>
 {
-    return {
-        R"("0x14a34")",
-        header("0xc", 12, 11, "0x3de"),
-        "\"" + hash(1).toHex() + "\"",
+    return {R"("0x14a34")", header("0xc", 12, 11, "0x3de"), "\"" + hash(1).toHex() + "\"",
         header("0xc", 12, 11, "0x3de")};
 }
 
-auto expectedCallParams() -> std::string
+std::string expectedCallParams()
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     const auto read = verify::prepareRegistryRead(200, body(), policy(), heads()).value();
@@ -171,8 +163,7 @@ int reads()
     ScriptedTransport io;
     client::Client endpoint{io};
     auto original = body();
-    auto created =
-        rpc::RegistryReadSession::create(endpoint, 200, original, policy(), heads(), controls());
+    auto created = rpc::RegistryReadSession::create(endpoint, 200, original, policy(), heads(), controls());
     if (!created || !io.requests.empty()) {
         return 1;
     }
@@ -183,18 +174,15 @@ int reads()
         "eth_chainId", "eth_getBlockByNumber", "eth_call", "eth_getBlockByNumber"};
     const std::array<std::string_view, 4> params{
         "[]", R"(["latest",false])", callParams, R"(["latest",false])"};
-    const std::array phases{
-        rpc::Phase::ChainPending,
-        rpc::Phase::HeadPending,
-        rpc::Phase::CallPending,
+    const std::array phases{rpc::Phase::ChainPending, rpc::Phase::HeadPending, rpc::Phase::CallPending,
         rpc::Phase::RecheckPending};
     auto result = session.advance(1000);
     const auto values = replies();
     for (std::size_t i{}; i < values.size(); ++i) {
         const auto request = codec::encodeRequest({i + 1}, methods[i], params[i]);
-        if (!request || !pending(result) || session.phase() != phases[i] ||
-            !pending(session.advance(1000)) || io.requests.size() != i + 1 ||
-            io.requests.back() != *request || !io.finish(response(i + 1, values[i]))) {
+        if (!request || !pending(result) || session.phase() != phases[i] || !pending(session.advance(1000)) ||
+            io.requests.size() != i + 1 || io.requests.back() != *request ||
+            !io.finish(response(i + 1, values[i]))) {
             return 2;
         }
         result = session.advance(i + 1 == values.size() ? 1001 : 1000);
@@ -214,44 +202,25 @@ int reads()
 auto currentPolicy() -> rpc::CurrentRegistryPolicy
 {
     const auto selected = policy();
-    return {
-        selected.response,
-        selected.registry,
-        selected.consumer,
-        selected.wallet,
+    return {selected.response, selected.registry, selected.consumer, selected.wallet,
         selected.maximumBlockAgeSeconds};
 }
 
 int currentReads()
 {
     const auto call = expectedCallParams();
-    const std::array<std::string_view, 6> methods{
-        "eth_chainId",
-        "eth_getBlockByNumber",
-        "eth_getBlockByNumber",
-        "eth_getBlockByNumber",
-        "eth_call",
-        "eth_getBlockByNumber"};
-    const std::array<std::string_view, 6> params{
-        "[]",
-        R"(["finalized",false])",
-        R"(["safe",false])",
-        R"(["latest",false])",
-        call,
-        R"(["latest",false])"};
-    const std::array phases{
-        rpc::Phase::ChainPending,
-        rpc::Phase::FinalizedPending,
-        rpc::Phase::SafePending,
-        rpc::Phase::HeadPending,
-        rpc::Phase::CallPending,
-        rpc::Phase::RecheckPending};
+    const std::array<std::string_view, 6> methods{"eth_chainId", "eth_getBlockByNumber",
+        "eth_getBlockByNumber", "eth_getBlockByNumber", "eth_call", "eth_getBlockByNumber"};
+    const std::array<std::string_view, 6> params{"[]", R"(["finalized",false])", R"(["safe",false])",
+        R"(["latest",false])", call, R"(["latest",false])"};
+    const std::array phases{rpc::Phase::ChainPending, rpc::Phase::FinalizedPending, rpc::Phase::SafePending,
+        rpc::Phase::HeadPending, rpc::Phase::CallPending, rpc::Phase::RecheckPending};
     for (int mode{}; mode < 9; ++mode) {
         ScriptedTransport io;
         client::Client endpoint{io};
         auto original = body();
-        auto created = rpc::RegistryReadSession::createCurrent(
-            endpoint, 200, original, currentPolicy(), controls());
+        auto created =
+            rpc::RegistryReadSession::createCurrent(endpoint, 200, original, currentPolicy(), controls());
         if (!created || !io.requests.empty()) {
             return 30;
         }
@@ -259,12 +228,7 @@ int currentReads()
         auto& session = **created;
         const auto previous = replies();
         std::array values{
-            previous[0],
-            header("0xa", 10, 9),
-            header("0xb", 11, 10),
-            previous[1],
-            previous[2],
-            previous[3]};
+            previous[0], header("0xa", 10, 9), header("0xb", 11, 10), previous[1], previous[2], previous[3]};
         std::size_t last{5};
         switch (mode) {
         case 1:
@@ -319,11 +283,9 @@ int currentReads()
             if (result || session.phase() != rpc::Phase::Failed ||
                 ((mode == 1 || mode == 2) && !fails(result, rpc::Error::InconsistentAncestry)) ||
                 ((mode == 3 || mode == 4) &&
-                 !fails(
-                     result, verify::RegistryFailure{verify::RegistryError::InvalidBlockTime})) ||
+                    !fails(result, verify::RegistryFailure{verify::RegistryError::InvalidBlockTime})) ||
                 (mode == 5 && !fails(result, rpc::Error::ChangedHead)) ||
-                (mode == 6 &&
-                 !fails(result, verify::RegistryFailure{verify::RegistryError::Rejected}))) {
+                (mode == 6 && !fails(result, verify::RegistryFailure{verify::RegistryError::Rejected}))) {
                 return 33;
             }
         }
@@ -349,8 +311,7 @@ int failures()
     for (int mode{}; mode < 10; ++mode) {
         ScriptedTransport io;
         client::Client endpoint{io};
-        auto created =
-            rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls());
+        auto created = rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls());
         if (!created) {
             return 10;
         }
@@ -403,20 +364,16 @@ int failures()
             }
             result = session.advance(mode == 9 && i == last ? 1021 : 1000);
         }
-        if (result || session.phase() != rpc::Phase::Failed || io.pending ||
-            io.requests.size() != last + 1 ||
+        if (result || session.phase() != rpc::Phase::Failed || io.pending || io.requests.size() != last + 1 ||
             !fails(session.advance(1000), rpc::Error::InvalidState)) {
             return 12;
         }
         if ((mode == 0 && !fails(result, rpc::Error::ChainMismatch)) ||
             (mode == 1 && !fails(result, rpc::Error::InvalidChainReply)) ||
-            ((mode == 2 || mode == 3 || mode == 6 || mode == 7) &&
-             !fails(result, rpc::Error::ChangedHead)) ||
-            (mode == 4 &&
-             !fails(result, verify::RegistryFailure{verify::RegistryError::Rejected})) ||
+            ((mode == 2 || mode == 3 || mode == 6 || mode == 7) && !fails(result, rpc::Error::ChangedHead)) ||
+            (mode == 4 && !fails(result, verify::RegistryFailure{verify::RegistryError::Rejected})) ||
             (mode == 5 && !fails(result, rpc::Error::InvalidResult)) ||
-            (mode == 9 &&
-             !fails(result, verify::RegistryFailure{verify::RegistryError::InvalidBlockTime}))) {
+            (mode == 9 && !fails(result, verify::RegistryFailure{verify::RegistryError::InvalidBlockTime}))) {
             return 13;
         }
         if (mode == 8) {
@@ -441,23 +398,20 @@ int lifecycle()
         return 20;
     }
     auto expired =
-        rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls())
-            .value();
+        rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls()).value();
     if (expired->advance(1600) || !io.requests.empty()) {
         return 21;
     }
     auto rollback =
-        rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls())
-            .value();
-    if (!pending(rollback->advance(1000)) ||
-        !fails(rollback->advance(999), rpc::Error::ClockRollback) ||
+        rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls()).value();
+    if (!pending(rollback->advance(1000)) || !fails(rollback->advance(999), rpc::Error::ClockRollback) ||
         !io.finish(response(1, R"("0x14a34")"))) {
         return 22;
     }
     std::stop_source stop;
-    auto cancelled = rpc::RegistryReadSession::create(
-                         endpoint, 200, body(), policy(), heads(), controls(stop.get_token()))
-                         .value();
+    auto cancelled =
+        rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls(stop.get_token()))
+            .value();
     if (!pending(cancelled->advance(1000))) {
         return 23;
     }
@@ -468,20 +422,17 @@ int lifecycle()
     const auto result = cancelled->advance(1000);
     const auto* failure = result ? nullptr : std::get_if<client::Failure>(&result.error());
     const auto* cause = failure ? std::get_if<transport::Error>(&failure->cause) : nullptr;
-    if (!cause || *cause != transport::Error::Cancelled ||
-        cancelled->phase() != rpc::Phase::Failed) {
+    if (!cause || *cause != transport::Error::Cancelled || cancelled->phase() != rpc::Phase::Failed) {
         return 25;
     }
     {
         auto abandoned =
-            rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls())
-                .value();
+            rpc::RegistryReadSession::create(endpoint, 200, body(), policy(), heads(), controls()).value();
         if (!pending(abandoned->advance(1000))) {
             return 26;
         }
     }
-    return io.finish(response(3, R"("0x14a34")")) && !io.pending && io.requests.size() == 3 ? 0
-                                                                                            : 27;
+    return io.finish(response(3, R"("0x14a34")")) && !io.pending && io.requests.size() == 3 ? 0 : 27;
 }
 
 }

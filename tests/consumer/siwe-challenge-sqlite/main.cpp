@@ -55,8 +55,8 @@ public:
     {
     }
 
-    auto compareAndEstablish(const account::SessionCommitRequest& request) noexcept
-        -> challenge::Outcome override
+    auto compareAndEstablish(
+        const account::SessionCommitRequest& request) noexcept -> challenge::Outcome override
     {
         return consumeTransaction(
             m_path, m_mode, request.challengeRequest, [&](sqlite3* db, time::sys_seconds now) {
@@ -65,8 +65,8 @@ public:
                 if (record.relyingParty != challenge.scope.relyingParty ||
                     record.account.account != challenge.account ||
                     record.account.block.chainId != challenge.chainId ||
-                    record.account.checkedAt != challenge.checkedAt ||
-                    record.intent.id == hash(0) || record.intent.id == challenge.scope.session ||
+                    record.account.checkedAt != challenge.checkedAt || record.intent.id == hash(0) ||
+                    record.intent.id == challenge.scope.session ||
                     record.intent.expiresAt > challenge.expiresAt ||
                     record.account.finality != finality::Status::Unsafe) {
                     return Outcome::MissingOrMismatch;
@@ -106,7 +106,7 @@ private:
 };
 
 /** @brief Read typed fields from the disposable fixture without retaining SQLite views. */
-auto columnText(sqlite3_stmt* statement, int column) -> std::string_view
+std::string_view columnText(sqlite3_stmt* statement, int column)
 {
     require(sqlite3_column_type(statement, column) == SQLITE_TEXT);
     const auto* value = sqlite3_column_text(statement, column);
@@ -121,8 +121,8 @@ auto columnTime(sqlite3_stmt* statement, int column) -> time::sys_seconds
     return time::sys_seconds{time::seconds{sqlite3_column_int64(statement, column)}};
 }
 
-auto loadSession(sqlite3* db, const account::SessionLookup& lookup, time::sys_seconds now)
-    -> std::optional<account::SessionState>
+auto loadSession(sqlite3* db, const account::SessionLookup& lookup,
+    time::sys_seconds now) -> std::optional<account::SessionState>
 {
     const auto query = prepare(db, R"(
         SELECT s.block_number,s.block_hash,s.block_time,s.checked_at,s.expires_at,
@@ -156,16 +156,10 @@ auto loadSession(sqlite3* db, const account::SessionLookup& lookup, time::sys_se
                                ? std::optional<time::sys_seconds>{}
                                : std::optional{columnTime(query.get(), 6)};
     require(sqlite3_step(query.get()) == SQLITE_DONE);
-    return account::SessionState{
-        {lookup.relyingParty,
-         {lookup.id, expiresAt},
-         {lookup.account,
-          {lookup.chainId, number, *blockHash},
-          blockTime,
-          checkedAt,
-          finality::Status::Unsafe}},
-        now,
-        revokedAt};
+    return account::SessionState{{lookup.relyingParty, {lookup.id, expiresAt},
+                                     {lookup.account, {lookup.chainId, number, *blockHash}, blockTime,
+                                         checkedAt, finality::Status::Unsafe}},
+        now, revokedAt};
 }
 
 class Lifecycle final : public account::SessionLifecycleStore {
@@ -186,8 +180,7 @@ public:
         }
     }
 
-    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept
-        -> account::RevocationOutcome override
+    auto compareAndRevoke(const account::SessionLookup& lookup) noexcept -> account::RevocationOutcome override
     {
         using enum account::RevocationOutcome;
         bool commitAttempted{};
@@ -209,8 +202,7 @@ public:
                 return AlreadyRevoked;
             }
             const auto insert = prepare(
-                db.get(),
-                "INSERT INTO revoked_session(relying_party,id,revoked_at) VALUES(?1,?2,?3)");
+                db.get(), "INSERT INTO revoked_session(relying_party,id,revoked_at) VALUES(?1,?2,?3)");
             bind(insert.get(), 1, lookup.relyingParty.toHex());
             bind(insert.get(), 2, lookup.id.toHex());
             bind(insert.get(), 3, now);
@@ -232,10 +224,10 @@ public:
 private:
     auto clock() const -> time::sys_seconds
     {
-        return policy().now +
-               (m_mode == "inspect-expired" || m_mode == "revoke-expired"     ? time::seconds{180}
-                : m_mode == "inspect-rollback" || m_mode == "revoke-rollback" ? time::seconds{-1}
-                                                                              : time::seconds{1});
+        return policy().now + (m_mode == "inspect-expired" || m_mode == "revoke-expired" ? time::seconds{180}
+                                  : m_mode == "inspect-rollback" || m_mode == "revoke-rollback"
+                                      ? time::seconds{-1}
+                                      : time::seconds{1});
     }
 
     const char* m_path;
@@ -255,8 +247,7 @@ int lifecycle(const char* path, std::string_view mode)
     } else if (mode.ends_with("-wrong-id")) {
         lookup.id = hash(9);
     } else if (mode.ends_with("-wrong-wallet")) {
-        lookup.account =
-            core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
+        lookup.account = core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
     } else if (mode.ends_with("-wrong-chain")) {
         lookup.chainId = core::UInt256::fromDecimal("8453").value();
     }
@@ -342,8 +333,7 @@ int run(const char* path, std::string_view mode)
     if (mode == "race" && std::getchar() != 'g') {
         return 90;
     }
-    const auto signature =
-        crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
+    const auto signature = crypto::Signature::fromCompact(fixtureBytes<64>(fixtureCompact), fixtureParity);
     if (!signature) {
         return 91;
     }
@@ -366,11 +356,8 @@ int run(const char* path, std::string_view mode)
         return challengeExit(challenge::consume(*verified, current, scope, store));
     }
     const finality::Heads heads{
-        {current.chainId, 42, hash(1)},
-        {current.chainId, 40, hash(2)},
-        {current.chainId, 38, hash(3)}};
-    account::Observation observation{
-        current.account, heads.unsafe, current.now - time::seconds{10}, "0x"};
+        {current.chainId, 42, hash(1)}, {current.chainId, 40, hash(2)}, {current.chainId, 38, hash(3)}};
+    account::Observation observation{current.account, heads.unsafe, current.now - time::seconds{10}, "0x"};
     if (mode == "nonempty-code") {
         observation.code = "0x01";
     } else if (mode == "stale-account") {
@@ -389,8 +376,7 @@ int run(const char* path, std::string_view mode)
         const auto committed = account::establishSession(
             *verified, current, observation, heads, time::seconds{10}, scope, intent, sessions);
         if (committed) {
-            return committed->relyingParty == scope.relyingParty &&
-                           committed->intent.id == intent.id &&
+            return committed->relyingParty == scope.relyingParty && committed->intent.id == intent.id &&
                            committed->intent.expiresAt == intent.expiresAt &&
                            committed->account.account == current.account &&
                            committed->account.block == heads.unsafe &&
@@ -405,26 +391,23 @@ int run(const char* path, std::string_view mode)
         }
         if (const auto* error = std::get_if<account::SessionError>(&committed.error())) {
             return ((mode == "invalid-id" && *error == account::SessionError::InvalidSessionId) ||
-                    (mode == "invalid-expiration" &&
-                     *error == account::SessionError::InvalidExpiration))
+                       (mode == "invalid-expiration" && *error == account::SessionError::InvalidExpiration))
                        ? 16
                        : 97;
         }
         const auto* failure = std::get_if<account::Failure>(&committed.error());
         const auto* error = failure ? std::get_if<account::Error>(failure) : nullptr;
-        return error && ((mode == "nonempty-code" &&
-                          *error == account::Error::NonemptyOrInvalidCode) ||
-                         (mode == "stale-account" && *error == account::Error::StaleObservation) ||
-                         (mode == "wrong-head" && *error == account::Error::NotCurrentHead))
+        return error && ((mode == "nonempty-code" && *error == account::Error::NonemptyOrInvalidCode) ||
+                            (mode == "stale-account" && *error == account::Error::StaleObservation) ||
+                            (mode == "wrong-head" && *error == account::Error::NotCurrentHead))
                    ? 15
                    : 97;
     }
-    const auto result = account::checkAndConsume(
-        *verified, current, observation, heads, time::seconds{10}, scope, store);
+    const auto result =
+        account::checkAndConsume(*verified, current, observation, heads, time::seconds{10}, scope, store);
     if (result) {
         return result->account == current.account && result->block == heads.unsafe &&
-                       result->blockTime == observation.blockTime &&
-                       result->checkedAt == current.now &&
+                       result->blockTime == observation.blockTime && result->checkedAt == current.now &&
                        result->finality == finality::Status::Unsafe
                    ? 0
                    : 98;
@@ -435,8 +418,8 @@ int run(const char* path, std::string_view mode)
     const auto& failure = std::get<account::Failure>(result.error());
     const auto* error = std::get_if<account::Error>(&failure);
     return error && ((mode == "nonempty-code" && *error == account::Error::NonemptyOrInvalidCode) ||
-                     (mode == "stale-account" && *error == account::Error::StaleObservation) ||
-                     (mode == "wrong-head" && *error == account::Error::NotCurrentHead))
+                        (mode == "stale-account" && *error == account::Error::StaleObservation) ||
+                        (mode == "wrong-head" && *error == account::Error::NotCurrentHead))
                ? 15
                : 97;
 }

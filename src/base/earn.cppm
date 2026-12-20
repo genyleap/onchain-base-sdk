@@ -23,8 +23,7 @@ import onchain.base.finality;
 export namespace onchain::base::earn {
 
 /** @brief Credential-free catalog endpoint; caller owns authenticated transport. */
-inline constexpr std::string_view catalogUrl{
-    "https://api.base.org/earn/v1/lend/vaults?network=base"};
+inline constexpr std::string_view catalogUrl{"https://api.base.org/earn/v1/lend/vaults?network=base"};
 
 inline constexpr std::size_t maximumCatalogSize{256 * 1024};
 
@@ -114,8 +113,8 @@ struct ServiceError final {
  * Input is borrowed synchronously; output owns its text. Allocation may throw.
  * Does not authenticate the reply, log, retry or authorize any financial action.
  */
-[[nodiscard]] auto decodeServiceError(std::uint16_t status, std::string_view body)
-    -> std::expected<ServiceError, Failure>;
+[[nodiscard]] auto decodeServiceError(
+    std::uint16_t status, std::string_view body) -> std::expected<ServiceError, Failure>;
 
 /** @brief Exact signed basis points, not a forecast or a floating-point percentage. */
 struct ApyWindow final {
@@ -183,8 +182,7 @@ struct MetricsAge final {
  * No clock I/O, numerical validation of manually constructed metric values,
  * authentication, freshness guarantee or investment recommendation.
  */
-[[nodiscard]] auto assessMetricsAge(
-    const std::optional<Metrics>& metrics,
+[[nodiscard]] auto assessMetricsAge(const std::optional<Metrics>& metrics,
     const MetricAgePolicy& policy) -> std::expected<MetricsAge, MetricAgeError>;
 
 /** @brief Caller-approved identity; not established by the service response. */
@@ -215,9 +213,7 @@ struct VaultDetails final {
  * No freshness, onchain provenance, fee, incentive or execution claim.
  * Input and policy are borrowed during the call; output owns all data.
  */
-[[nodiscard]] auto decodeVault(
-    std::uint16_t status,
-    std::string_view body,
+[[nodiscard]] auto decodeVault(std::uint16_t status, std::string_view body,
     const VaultPolicy& policy) -> std::expected<VaultDetails, Failure>;
 
 /** @brief Ordered, read-only ERC-4626 observation profile for Morpho vaults. */
@@ -239,12 +235,8 @@ enum class VaultReadError {
     ShareMismatch
 };
 
-using VaultReadFailure = std::variant<
-    VaultReadError,
-    Failure,
-    evm::contract::erc20::Failure,
-    encoding::abi::Error,
-    evm::contract::Error>;
+using VaultReadFailure = std::variant<VaultReadError, Failure, evm::contract::erc20::Failure,
+    encoding::abi::Error, evm::contract::Error>;
 
 /** @brief Exact call and block for one successful read; not an authorization. */
 struct VaultRead final {
@@ -280,8 +272,7 @@ struct VaultChainObservation final {
  * implicit RPC, contract discovery or transaction construction. Caller authenticates
  * deployment, provider and block. Borrow policy synchronously; plan owns calldata.
  */
-[[nodiscard]] auto prepareVaultRead(
-    const VaultPolicy& policy,
+[[nodiscard]] auto prepareVaultRead(const VaultPolicy& policy,
     const base::finality::BlockPosition& block) -> std::expected<VaultReadPlan, VaultReadFailure>;
 
 /**
@@ -290,11 +281,8 @@ struct VaultChainObservation final {
  * Reject asset or precision mismatches; no inference from missing or malformed data.
  * Conversion is convertToAssets(one whole share), not a redemption quote.
  */
-[[nodiscard]] auto confirmVaultRead(
-    const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const VaultReadReply> replies)
-    -> std::expected<VaultChainObservation, VaultReadFailure>;
+[[nodiscard]] auto confirmVaultRead(const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const VaultReadReply> replies) -> std::expected<VaultChainObservation, VaultReadFailure>;
 
 enum class ValueComparison {
     Unavailable,
@@ -318,10 +306,7 @@ struct VaultComparison final {
  * anchor: disagreement may be due to timing or semantics, not necessarily error.
  * No financial advice, approval, fee/slippage inference or execution authority.
  */
-[[nodiscard]] auto compareVaultRead(
-    std::uint16_t status,
-    std::string_view body,
-    const VaultPolicy& policy,
+[[nodiscard]] auto compareVaultRead(std::uint16_t status, std::string_view body, const VaultPolicy& policy,
     const base::finality::BlockPosition& block,
     std::span<const VaultReadReply> replies) -> std::expected<VaultComparison, VaultReadFailure>;
 
@@ -373,26 +358,19 @@ struct QueueComparison final {
 /** @brief Prepare seven reads for a separate-share Upshift EVM-2 vault on Base.
  * @note No I/O or contract discovery. Caller authenticates deployment and block.
  */
-[[nodiscard]] auto prepareQueueRead(
-    const VaultPolicy& policy,
+[[nodiscard]] auto prepareQueueRead(const VaultPolicy& policy,
     const base::finality::BlockPosition& block) -> std::expected<QueueReadPlan, VaultReadFailure>;
 
 /** @brief Correlate ordered successful reads, strict ABI and independent identity.
  * @note No proof of user eligibility, liquidity, queue maturity or claimability.
  */
-[[nodiscard]] auto confirmQueueRead(
-    const VaultPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const QueueReadReply> replies)
-    -> std::expected<QueueChainObservation, VaultReadFailure>;
+[[nodiscard]] auto confirmQueueRead(const VaultPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const QueueReadReply> replies) -> std::expected<QueueChainObservation, VaultReadFailure>;
 
 /** @brief Compare associated API pause flags and lag without assuming simultaneity.
  * @note Missing values remain unavailable. No fee, execution or authorization claim.
  */
-[[nodiscard]] auto compareQueueRead(
-    std::uint16_t status,
-    std::string_view body,
-    const VaultPolicy& policy,
+[[nodiscard]] auto compareQueueRead(std::uint16_t status, std::string_view body, const VaultPolicy& policy,
     const base::finality::BlockPosition& block,
     std::span<const QueueReadReply> replies) -> std::expected<QueueComparison, VaultReadFailure>;
 
@@ -424,17 +402,11 @@ struct Positions final {
 };
 
 /** @brief Exact single-vault position; identity is selected independently. */
-[[nodiscard]] auto decodePosition(
-    std::uint16_t status,
-    std::string_view body,
-    const core::Address& wallet,
+[[nodiscard]] auto decodePosition(std::uint16_t status, std::string_view body, const core::Address& wallet,
     const VaultPolicy& vault) -> std::expected<Position, Failure>;
 
 /** @brief One bounded page; every row must match an independently supplied vault. */
-[[nodiscard]] auto decodePositions(
-    std::uint16_t status,
-    std::string_view body,
-    const core::Address& wallet,
+[[nodiscard]] auto decodePositions(std::uint16_t status, std::string_view body, const core::Address& wallet,
     std::span<const VaultPolicy> vaults) -> std::expected<Positions, Failure>;
 
 /** @brief Owned position plus exact reported gross-minus-net atomic units.
@@ -455,20 +427,15 @@ struct PositionsObservation final {
 };
 
 /** @brief Existing position validation with an additive gross/net observation. */
-[[nodiscard]] auto decodePositionObservation(
-    std::uint16_t status,
-    std::string_view body,
-    const core::Address& wallet,
-    const VaultPolicy& vault) -> std::expected<PositionObservation, Failure>;
+[[nodiscard]] auto decodePositionObservation(std::uint16_t status, std::string_view body,
+    const core::Address& wallet, const VaultPolicy& vault) -> std::expected<PositionObservation, Failure>;
 
 /** @brief Validate one bounded page, then report unmatched expected vault IDs.
  * @note Preserve response order and policy order for missing IDs. No traversal,
  * total portfolio completeness, economic aggregation or financial effects.
  * Input is borrowed synchronously; output owns all data. Allocation may throw.
  */
-[[nodiscard]] auto decodePositionsObservation(
-    std::uint16_t status,
-    std::string_view body,
+[[nodiscard]] auto decodePositionsObservation(std::uint16_t status, std::string_view body,
     const core::Address& wallet,
     std::span<const VaultPolicy> vaults) -> std::expected<PositionsObservation, Failure>;
 
@@ -515,9 +482,7 @@ struct Earnings final {
  * Reward token identities are reported metadata, not independently approved assets.
  * Policy views are borrowed for the call; outputs own their data.
  */
-[[nodiscard]] auto decodeEarnings(
-    std::uint16_t status,
-    std::string_view body,
+[[nodiscard]] auto decodeEarnings(std::uint16_t status, std::string_view body,
     const EarningsPolicy& policy) -> std::expected<Earnings, Failure>;
 
 /** @brief Caller-selected UTC redemption date, not a locally inferred date. */
@@ -544,9 +509,7 @@ struct Redemption final {
  * @note Difference is gross minus net, not a fee schedule or guaranteed cost.
  * No claim execution, scheduling, onchain verification or freshness claim.
  */
-[[nodiscard]] auto decodeRedemption(
-    std::uint16_t status,
-    std::string_view body,
+[[nodiscard]] auto decodeRedemption(std::uint16_t status, std::string_view body,
     const RedemptionPolicy& policy) -> std::expected<Redemption, Failure>;
 
 enum class ClaimDateError {
@@ -571,12 +534,9 @@ struct ClaimDateProjection final {
  * maturity, actual contract rounding or claimability. Confirm the actual queue
  * record separately. No I/O or financial action. Output owns the date.
  */
-[[nodiscard]] auto projectQueuedClaimDate(
-    const VaultPolicy& vault,
-    std::uint64_t minedUnixSeconds,
+[[nodiscard]] auto projectQueuedClaimDate(const VaultPolicy& vault, std::uint64_t minedUnixSeconds,
     const core::UInt256& lagSeconds,
-    std::optional<std::string_view> estimatedDate = {})
-    -> std::expected<ClaimDateProjection, ClaimDateError>;
+    std::optional<std::string_view> estimatedDate = {}) -> std::expected<ClaimDateProjection, ClaimDateError>;
 
 /** @brief Reported incentive status; count only, not campaign eligibility. */
 struct IncentiveStatus final {
@@ -592,9 +552,7 @@ struct VaultObservation final {
 };
 
 /** @brief Decode details and documented incentive status, without campaign schema assumptions. */
-[[nodiscard]] auto decodeVaultObservation(
-    std::uint16_t status,
-    std::string_view body,
+[[nodiscard]] auto decodeVaultObservation(std::uint16_t status, std::string_view body,
     const VaultPolicy& policy) -> std::expected<VaultObservation, Failure>;
 
 /**
@@ -606,8 +564,8 @@ struct VaultObservation final {
  * transaction preparation or onchain authenticity/freshness verification.
  * Returned text is owned. Allocation exceptions may propagate.
  */
-[[nodiscard]] auto decodeCatalog(std::uint16_t status, std::string_view body)
-    -> std::expected<Catalog, Failure>;
+[[nodiscard]] auto decodeCatalog(
+    std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>;
 
 /** @brief One discovery row with optional reported metrics and incentive status. */
 struct CatalogEntry final {
@@ -629,8 +587,8 @@ struct CatalogObservation final {
  * not inferred. No freshness, onchain authenticity or financial action.
  * Existing Catalog and ReadResult layouts are unchanged. Allocation may throw.
  */
-[[nodiscard]] auto decodeCatalogObservation(std::uint16_t status, std::string_view body)
-    -> std::expected<CatalogObservation, Failure>;
+[[nodiscard]] auto decodeCatalogObservation(
+    std::uint16_t status, std::string_view body) -> std::expected<CatalogObservation, Failure>;
 
 enum class LendAction {
     Deposit,
@@ -673,27 +631,24 @@ struct BatchObservation final {
  * current chain state, wallet compatibility, authorization or execution safety.
  * No signing, transaction construction, submission, or network I/O.
  */
-[[nodiscard]] auto inspectUnsignedBatch(
-    std::uint16_t status,
-    std::string_view body,
+[[nodiscard]] auto inspectUnsignedBatch(std::uint16_t status, std::string_view body,
     const BatchPolicy& policy) -> std::expected<BatchObservation, Failure>;
 
 /** @brief Fixed, read-only enriched discovery plan; no borrowed input or pagination. */
 struct CatalogReadRequest final {
     static constexpr std::string_view origin{"https://api.base.org"};
 
-    [[nodiscard]] constexpr auto target() const noexcept -> std::string_view
+    [[nodiscard]] constexpr std::string_view target() const noexcept
     {
         return "/earn/v1/lend/vaults?network=base";
     }
 
-    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view body) const
-        -> std::expected<CatalogObservation, Failure>;
+    [[nodiscard]] auto correlate(
+        std::uint16_t status, std::string_view body) const -> std::expected<CatalogObservation, Failure>;
 };
 
 /** @brief Typed observation from one caller-associated Earn GET response. */
-using ReadResult =
-    std::variant<Catalog, VaultObservation, Positions, Position, Earnings, Redemption>;
+using ReadResult = std::variant<Catalog, VaultObservation, Positions, Position, Earnings, Redemption>;
 
 class PositionReadRequest;
 
@@ -708,25 +663,22 @@ public:
     static constexpr std::string_view origin{"https://api.base.org"};
 
     [[nodiscard]] static auto catalog() -> ReadRequest;
-    [[nodiscard]] static auto vault(const VaultPolicy& policy)
-        -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto positions(
-        const core::Address& wallet,
+    [[nodiscard]] static auto vault(const VaultPolicy& policy) -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto positions(const core::Address& wallet,
         std::span<const VaultPolicy> vaults) -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto position(const core::Address& wallet, const VaultPolicy& vault)
-        -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto earnings(const EarningsPolicy& policy)
-        -> std::expected<ReadRequest, Failure>;
-    [[nodiscard]] static auto redemption(const RedemptionPolicy& policy)
-        -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto position(
+        const core::Address& wallet, const VaultPolicy& vault) -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto earnings(const EarningsPolicy& policy) -> std::expected<ReadRequest, Failure>;
+    [[nodiscard]] static auto redemption(
+        const RedemptionPolicy& policy) -> std::expected<ReadRequest, Failure>;
 
     /** @brief Borrow the origin-form GET target until the plan is moved, assigned or destroyed. */
-    [[nodiscard]] auto target() const& noexcept -> std::string_view;
-    auto target() const&& -> std::string_view = delete;
+    [[nodiscard]] std::string_view target() const& noexcept;
+    std::string_view target() const&& = delete;
 
     /** @brief Select the existing decoder and owned expectations; not transport authentication. */
-    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view body) const
-        -> std::expected<ReadResult, Failure>;
+    [[nodiscard]] auto correlate(
+        std::uint16_t status, std::string_view body) const -> std::expected<ReadResult, Failure>;
 
 private:
     friend class PositionReadRequest;
@@ -779,19 +731,18 @@ class PositionReadRequest final {
 public:
     static constexpr std::string_view origin{ReadRequest::origin};
 
-    [[nodiscard]] static auto position(const core::Address& wallet, const VaultPolicy& vault)
-        -> std::expected<PositionReadRequest, Failure>;
-    [[nodiscard]] static auto positions(
-        const core::Address& wallet,
+    [[nodiscard]] static auto position(
+        const core::Address& wallet, const VaultPolicy& vault) -> std::expected<PositionReadRequest, Failure>;
+    [[nodiscard]] static auto positions(const core::Address& wallet,
         std::span<const VaultPolicy> vaults) -> std::expected<PositionReadRequest, Failure>;
 
     /** @brief Borrow target until assignment, move or destruction. */
-    [[nodiscard]] auto target() const& noexcept -> std::string_view;
-    auto target() const&& -> std::string_view = delete;
+    [[nodiscard]] std::string_view target() const& noexcept;
+    std::string_view target() const&& = delete;
 
     /** @brief Decode associated reply synchronously; result owns all data. */
-    [[nodiscard]] auto correlate(std::uint16_t status, std::string_view body) const
-        -> std::expected<PositionReadResult, Failure>;
+    [[nodiscard]] auto correlate(
+        std::uint16_t status, std::string_view body) const -> std::expected<PositionReadResult, Failure>;
 
 private:
     explicit PositionReadRequest(ReadRequest request);

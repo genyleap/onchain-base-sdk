@@ -60,9 +60,7 @@ struct Fixture final {
     {
         const auto split = message.size() / 2;
         stream.async_write_some(
-            false,
-            net::buffer(message.data(), split),
-            [this, index, split](error_code error, std::size_t) {
+            false, net::buffer(message.data(), split), [this, index, split](error_code error, std::size_t) {
                 if (error) {
                     return;
                 }
@@ -71,9 +69,7 @@ struct Fixture final {
                         return;
                     }
                     const auto& text = scriptedReplies[messages - 1][index];
-                    stream.async_write_some(
-                        true,
-                        net::buffer(text.data() + split, text.size() - split),
+                    stream.async_write_some(true, net::buffer(text.data() + split, text.size() - split),
                         [this, index](error_code tail, std::size_t) {
                             if (!tail) {
                                 writeScripted(index + 1);
@@ -152,18 +148,12 @@ struct Fixture final {
         });
     }
 
-    Fixture(
-        std::string response,
-        std::filesystem::path path,
-        bool sendBinary = false,
-        bool keepOpen = false,
-        bool closeAfterRead = false,
-        std::vector<std::vector<std::string>> script = {})
-        : reply(std::move(response)), certificate(std::move(path)), binary(sendBinary),
-          persistent(keepOpen), closeOnRead(closeAfterRead), scriptedReplies(std::move(script))
+    Fixture(std::string response, std::filesystem::path path, bool sendBinary = false, bool keepOpen = false,
+        bool closeAfterRead = false, std::vector<std::vector<std::string>> script = {})
+        : reply(std::move(response)), certificate(std::move(path)), binary(sendBinary), persistent(keepOpen),
+          closeOnRead(closeAfterRead), scriptedReplies(std::move(script))
     {
-        if (!onchain::test::configureTlsIdentity(
-                stream.next_layer().native_handle(), certificate)) {
+        if (!onchain::test::configureTlsIdentity(stream.next_layer().native_handle(), certificate)) {
             return;
         }
         good = true;

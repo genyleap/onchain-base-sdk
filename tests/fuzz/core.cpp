@@ -31,9 +31,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         return 0;
     }
     const std::span input{data, size};
-    const std::string_view text = input.empty()
-                                      ? std::string_view{}
-                                      : std::string_view{reinterpret_cast<const char*>(data), size};
+    const std::string_view text =
+        input.empty() ? std::string_view{} : std::string_view{reinterpret_cast<const char*>(data), size};
     if (const auto address = core::Address::fromHex(text)) {
         require(core::Address::fromHex(address->toHex()) == address);
     }
@@ -63,9 +62,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         const auto compact = input.subspan(1);
         if (const auto signature = crypto::Signature::fromCompact(compact, input.front())) {
             require(signature->parity() <= 1 && std::ranges::equal(signature->bytes(), compact));
-            require(
-                crypto::Signature::fromCompact(signature->bytes(), signature->parity()) ==
-                signature);
+            require(crypto::Signature::fromCompact(signature->bytes(), signature->parity()) == signature);
         }
     }
     if (const auto key = crypto::PublicKey::fromUncompressed(input)) {

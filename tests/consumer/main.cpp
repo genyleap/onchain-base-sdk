@@ -28,8 +28,7 @@ int main()
     }
     const auto encoded = rlp::encodeBytes({});
     const auto list = rlp::encodeList(rlp::EncodedItems{{0x80}, {0xc0}});
-    if (!value || value->toQuantity() != "0x100" || !encoded || *encoded != rlp::Bytes{0x80} ||
-        !list) {
+    if (!value || value->toQuantity() != "0x100" || !encoded || *encoded != rlp::Bytes{0x80} || !list) {
         return 1;
     }
     const auto decoded = rlp::decodeList(*list);
@@ -52,13 +51,9 @@ int main()
 
     using abi::ScalarType;
 
-    const std::array scalarTypes{
-        ScalarType{ScalarKind::Unsigned, 16},
-        ScalarType{ScalarKind::String, 0},
-        ScalarType{ScalarKind::Bool, 0},
-        ScalarType{ScalarKind::Address, 0}};
-    const auto address =
-        onchain::core::Address::fromHex("0x00000000000000000000000000000000000000ab");
+    const std::array scalarTypes{ScalarType{ScalarKind::Unsigned, 16}, ScalarType{ScalarKind::String, 0},
+        ScalarType{ScalarKind::Bool, 0}, ScalarType{ScalarKind::Address, 0}};
+    const auto address = onchain::core::Address::fromHex("0x00000000000000000000000000000000000000ab");
     if (!address) {
         return 1;
     }
@@ -74,11 +69,10 @@ int main()
 
     namespace aggregate = onchain::encoding::abi::aggregate;
 
-    const aggregate::Schema schema{
-        .kind = aggregate::Kind::Tuple,
+    const aggregate::Schema schema{.kind = aggregate::Kind::Tuple,
         .children = {
             {.kind = aggregate::Kind::DynamicArray,
-             .children = {{.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::Unsigned, 16}}}},
+                .children = {{.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::Unsigned, 16}}}},
             {.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::String, 0}}}};
     const aggregate::Node aggregateValue{aggregate::Node::Children{
         aggregate::Node{aggregate::Node::Children{aggregate::Node{abi::ScalarValue{*value}}}},

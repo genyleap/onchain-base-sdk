@@ -67,12 +67,12 @@ public:
     Descriptor(const Descriptor&) = delete;
     auto operator=(const Descriptor&) -> Descriptor& = delete;
 
-    [[nodiscard]] auto get() const noexcept -> int
+    [[nodiscard]] int get() const noexcept
     {
         return m_value;
     }
 
-    [[nodiscard]] auto release() noexcept -> int
+    [[nodiscard]] int release() noexcept
     {
         const auto value = m_value;
         m_value = -1;
@@ -175,7 +175,7 @@ auto openDirectory(std::string_view directory) -> std::expected<DirectoryOwner, 
 
 namespace {
 
-auto descriptor(DirectoryView directory) noexcept -> int
+int descriptor(DirectoryView directory) noexcept
 {
     return directory.directory ? directory.directory->descriptor.get() : directory.legacy;
 }
@@ -187,31 +187,26 @@ bool privateDirectory(DirectoryView directory) noexcept
     return privateDirectory(descriptor(directory));
 }
 
-auto openNew(DirectoryView directory, std::string_view name)
-    -> std::expected<RecordOwner, JournalError>
+auto openNew(DirectoryView directory, std::string_view name) -> std::expected<RecordOwner, JournalError>
 {
     const std::string path{name};
     RecordOwner storage{new RecordFile{}};
     Descriptor file{::openat(
-        descriptor(directory),
-        path.c_str(),
-        O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW,
-        0600)};
+        descriptor(directory), path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)};
     if (file.get() < 0) {
-        return std::unexpected{
-            errno == EEXIST ? JournalError::AlreadyReserved : JournalError::Unavailable};
+        return std::unexpected{errno == EEXIST ? JournalError::AlreadyReserved : JournalError::Unavailable};
     }
     storage->descriptor = std::move(file);
     return storage;
 }
 
-auto openExisting(DirectoryView directory, std::string_view name)
-    -> std::expected<std::optional<RecordOwner>, JournalError>
+auto openExisting(
+    DirectoryView directory, std::string_view name) -> std::expected<std::optional<RecordOwner>, JournalError>
 {
     const std::string path{name};
     RecordOwner storage{new RecordFile{}};
-    Descriptor file{::openat(
-        descriptor(directory), path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
+    Descriptor file{
+        ::openat(descriptor(directory), path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
     if (file.get() < 0) {
         if (errno == ENOENT) {
             return std::nullopt;
@@ -242,13 +237,12 @@ bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept
     return true;
 }
 
-auto readRecord(RecordFile& file, std::span<std::uint8_t> bytes) noexcept
-    -> std::expected<std::size_t, JournalError>
+auto readRecord(
+    RecordFile& file, std::span<std::uint8_t> bytes) noexcept -> std::expected<std::size_t, JournalError>
 {
     std::size_t offset{};
     while (offset < bytes.size()) {
-        const auto count =
-            ::read(file.descriptor.get(), bytes.data() + offset, bytes.size() - offset);
+        const auto count = ::read(file.descriptor.get(), bytes.data() + offset, bytes.size() - offset);
         if (count < 0 && errno == EINTR) {
             continue;
         }
@@ -267,8 +261,7 @@ bool commitRecord(DirectoryView directory, RecordFile& file) noexcept
 {
 #if defined(__APPLE__)
     return sync(file.descriptor.get()) && sync(descriptor(directory)) &&
-           ::fcntl(file.descriptor.get(), F_FULLFSYNC) == 0 &&
-           ::close(file.descriptor.release()) == 0;
+           ::fcntl(file.descriptor.get(), F_FULLFSYNC) == 0 && ::close(file.descriptor.release()) == 0;
 #else
     return sync(file.descriptor.get()) && ::close(file.descriptor.release()) == 0 &&
            sync(descriptor(directory));
@@ -287,8 +280,8 @@ LinuxJournal::~LinuxJournal()
     static_cast<void>(::close(m_directory));
 }
 
-auto LinuxJournal::open(std::string_view directory, const crypto::KeccakProvider& provider)
-    -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
+auto LinuxJournal::open(std::string_view directory,
+    const crypto::KeccakProvider& provider) -> std::expected<std::unique_ptr<LinuxJournal>, JournalError>
 {
     auto fd = backend::openDescriptor(directory);
     if (!fd) {
@@ -304,9 +297,7 @@ auto LinuxJournal::reserve(const RecoveryRecord& record) -> std::expected<void, 
     return backend::reserveRecord({nullptr, m_directory}, m_provider, record);
 }
 
-auto LinuxJournal::load(
-    const core::UInt256& chain,
-    const core::Address& sender,
+auto LinuxJournal::load(const core::UInt256& chain, const core::Address& sender,
     std::uint64_t nonce) const -> std::expected<std::optional<RecoveryRecord>, JournalError>
 {
     return backend::loadRecord({nullptr, m_directory}, m_provider, chain, sender, nonce);

@@ -20,8 +20,8 @@ export namespace onchain::identity::basenames::ensip15 {
  */
 class NativeEnsNormalizer final : public NameNormalizer {
 public:
-    [[nodiscard]] auto normalize(std::string_view name) const
-        -> std::expected<std::string, crypto::Error> override;
+    [[nodiscard]] auto normalize(
+        std::string_view name) const -> std::expected<std::string, crypto::Error> override;
 };
 
 /** @brief Raw ENS reference-profile normalization with a 128 KiB input/output limit.
@@ -29,14 +29,13 @@ public:
  * byte profile. Use the bounded class for resolver/namehash integration.
  * Returns owned bytes or typed errors; allocation exceptions may propagate.
  */
-[[nodiscard]] auto normalizeRawEns(std::string_view name)
-    -> std::expected<std::string, crypto::Error>;
+[[nodiscard]] auto normalizeRawEns(std::string_view name) -> std::expected<std::string, crypto::Error>;
 
 /** @brief Unicode 17 canonical NFC (compose=true) or NFD with a 128 KiB limit.
  * @note No ENS policy checks. Input borrowed synchronously; result owns bytes.
  * Intended for independent Unicode conformance; allocation exceptions may propagate.
  */
-[[nodiscard]] auto normalizeCanonical(std::string_view text, bool compose)
-    -> std::expected<std::string, crypto::Error>;
+[[nodiscard]] auto normalizeCanonical(
+    std::string_view text, bool compose) -> std::expected<std::string, crypto::Error>;
 
 }

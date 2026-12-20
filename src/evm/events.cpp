@@ -23,8 +23,7 @@ BlockCursor::BlockCursor(const BlockHeader& anchor) noexcept
     m_history.front() = anchor;
 }
 
-auto BlockCursor::start(const BlockHeader& anchor) noexcept
-    -> std::expected<BlockCursor, CursorError>
+auto BlockCursor::start(const BlockHeader& anchor) noexcept -> std::expected<BlockCursor, CursorError>
 {
     if (anchor.position.chainId == core::UInt256{}) {
         return std::unexpected{CursorError::InvalidChain};
@@ -32,8 +31,7 @@ auto BlockCursor::start(const BlockHeader& anchor) noexcept
     return BlockCursor{anchor};
 }
 
-auto BlockCursor::observe(const BlockHeader& header) noexcept
-    -> std::expected<Observation, CursorError>
+auto BlockCursor::observe(const BlockHeader& header) noexcept -> std::expected<Observation, CursorError>
 {
     if (m_failure) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -55,9 +53,8 @@ auto BlockCursor::observe(const BlockHeader& header) noexcept
             if (header == known) {
                 return Observation::Duplicate;
             }
-            return fail(
-                header.position.hash == known.position.hash ? CursorError::ConflictingHeader
-                                                            : CursorError::Fork);
+            return fail(header.position.hash == known.position.hash ? CursorError::ConflictingHeader
+                                                                    : CursorError::Fork);
         }
         if (header.position.hash == known.position.hash) {
             return fail(CursorError::ConflictingHeader);
@@ -82,8 +79,7 @@ auto BlockCursor::observe(const BlockHeader& header) noexcept
     return Observation::Advanced;
 }
 
-auto BlockCursor::rewind(const BlockPosition& ancestor) noexcept
-    -> std::expected<std::size_t, CursorError>
+auto BlockCursor::rewind(const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>
 {
     if (ancestor.chainId != m_history.front()->position.chainId) {
         return std::unexpected{CursorError::ChainMismatch};
@@ -121,7 +117,7 @@ auto BlockCursor::retainedHeader(std::uint64_t height) const noexcept -> std::op
     return m_history[static_cast<std::size_t>(height - first)];
 }
 
-auto BlockCursor::size() const noexcept -> std::size_t
+std::size_t BlockCursor::size() const noexcept
 {
     return m_size;
 }
@@ -133,8 +129,8 @@ auto BlockCursor::failure() const noexcept -> std::optional<CursorError>
 
 namespace {
 
-auto validateLogs(const BlockHeader& header, std::span<const LogPosition> logs) noexcept
-    -> std::expected<void, CursorError>
+auto validateLogs(
+    const BlockHeader& header, std::span<const LogPosition> logs) noexcept -> std::expected<void, CursorError>
 {
     if (logs.size() > maximumLogsPerBlock) {
         return std::unexpected{CursorError::LogLimit};
@@ -170,8 +166,8 @@ BlockLogCursor::BlockLogCursor(BlockLogCursor&& other) noexcept = default;
 
 auto BlockLogCursor::operator=(BlockLogCursor&& other) noexcept -> BlockLogCursor& = default;
 
-auto BlockLogCursor::start(const BlockHeader& anchor, std::span<const LogPosition> logs)
-    -> std::expected<BlockLogCursor, CursorError>
+auto BlockLogCursor::start(const BlockHeader& anchor,
+    std::span<const LogPosition> logs) -> std::expected<BlockLogCursor, CursorError>
 {
     const auto cursor = BlockCursor::start(anchor);
     if (!cursor) {
@@ -186,8 +182,8 @@ auto BlockLogCursor::start(const BlockHeader& anchor, std::span<const LogPositio
     return BlockLogCursor{std::move(state)};
 }
 
-auto BlockLogCursor::restore(const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
-    -> std::expected<BlockLogCursor, CursorError>
+auto BlockLogCursor::restore(const core::UInt256& chain,
+    std::span<const CheckpointBlock> blocks) -> std::expected<BlockLogCursor, CursorError>
 {
     if (chain == core::UInt256{}) {
         return std::unexpected{CursorError::InvalidChain};
@@ -243,8 +239,8 @@ auto BlockLogCursor::snapshot() const -> std::expected<std::vector<CheckpointBlo
     return blocks;
 }
 
-auto BlockLogCursor::observe(const BlockHeader& header, std::span<const LogPosition> logs)
-    -> std::expected<Observation, CursorError>
+auto BlockLogCursor::observe(
+    const BlockHeader& header, std::span<const LogPosition> logs) -> std::expected<Observation, CursorError>
 {
     if (!m_state || m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -267,8 +263,7 @@ auto BlockLogCursor::observe(const BlockHeader& header, std::span<const LogPosit
     }
     if (*observed == Observation::Duplicate) {
         // A retained duplicate is inside the contiguous 64-header window.
-        const auto index =
-            static_cast<std::size_t>(header.position.number - candidate.oldest().number);
+        const auto index = static_cast<std::size_t>(header.position.number - candidate.oldest().number);
         const auto& known = m_state->batches[index];
         if (known.size() != logs.size()) {
             return fail(CursorError::ConflictingLogs);
@@ -294,8 +289,7 @@ auto BlockLogCursor::observe(const BlockHeader& header, std::span<const LogPosit
     return Observation::Advanced;
 }
 
-auto BlockLogCursor::rewind(const BlockPosition& ancestor) noexcept
-    -> std::expected<std::size_t, CursorError>
+auto BlockLogCursor::rewind(const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>
 {
     if (!m_state) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -319,10 +313,8 @@ void BlockLogCursor::interrupt() noexcept
     }
 }
 
-auto BlockLogCursor::planRecovery(
-    std::uint64_t canonicalTipHeight,
-    std::span<const BlockHeader> descending) const noexcept
-    -> std::expected<RecoveryPlan, CursorError>
+auto BlockLogCursor::planRecovery(std::uint64_t canonicalTipHeight,
+    std::span<const BlockHeader> descending) const noexcept -> std::expected<RecoveryPlan, CursorError>
 {
     if (!m_state || !m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -363,8 +355,7 @@ auto BlockLogCursor::planRecovery(
         if (*known == header) {
             if (!result) {
                 result = RecoveryPlan{
-                    header.position,
-                    static_cast<std::size_t>(current.number - header.position.number)};
+                    header.position, static_cast<std::size_t>(current.number - header.position.number)};
             }
         } else if (result) {
             // Once a common header is found, every supplied earlier header
@@ -373,10 +364,9 @@ auto BlockLogCursor::planRecovery(
         }
     }
     if (!result) {
-        return std::unexpected{
-            descending.back().position.number == oldestHeight
-                ? CursorError::HistoryUnavailable
-                : CursorError::RecoveryPathIncomplete};
+        return std::unexpected{descending.back().position.number == oldestHeight
+                                   ? CursorError::HistoryUnavailable
+                                   : CursorError::RecoveryPathIncomplete};
     }
     return *result;
 }
@@ -418,7 +408,7 @@ void appendBytes(std::vector<std::uint8_t>& bytes, std::span<const std::uint8_t>
     bytes.insert(bytes.end(), value.begin(), value.end());
 }
 
-auto readInteger(std::span<const std::uint8_t> bytes) noexcept -> std::uint64_t
+std::uint64_t readInteger(std::span<const std::uint8_t> bytes) noexcept
 {
     std::uint64_t value{};
     for (const auto byte : bytes) {
@@ -437,9 +427,7 @@ auto readHash(std::span<const std::uint8_t, 32> bytes) noexcept -> core::Hash256
 }
 
 auto encodeCheckpoint(
-    const core::UInt256& chain,
-    const core::Hash256& stream,
-    std::span<const CheckpointBlock> blocks)
+    const core::UInt256& chain, const core::Hash256& stream, std::span<const CheckpointBlock> blocks)
     -> std::expected<std::vector<std::uint8_t>, CheckpointEncodingFailure>
 {
     // Reuse the existing canonical cursor validator rather than duplicating its rules.
@@ -472,9 +460,7 @@ auto encodeCheckpoint(
 }
 
 auto decodeCheckpoint(
-    const core::UInt256& chain,
-    const core::Hash256& stream,
-    std::span<const std::uint8_t> bytes)
+    const core::UInt256& chain, const core::Hash256& stream, std::span<const std::uint8_t> bytes)
     -> std::expected<std::vector<CheckpointBlock>, CheckpointEncodingFailure>
 {
     if (chain == core::UInt256{}) {
@@ -487,8 +473,7 @@ auto decodeCheckpoint(
         return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::InvalidHeader}};
     }
     if (bytes[4] != checkpointVersion) {
-        return std::unexpected{
-            CheckpointEncodingFailure{CheckpointEncodingError::UnsupportedVersion}};
+        return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::UnsupportedVersion}};
     }
     if (!std::ranges::equal(bytes.subspan<5, 32>(), chain.bytes())) {
         return std::unexpected{CheckpointEncodingFailure{CursorError::ChainMismatch}};
@@ -507,8 +492,7 @@ auto decodeCheckpoint(
         if (bytes.size() < checkpointBlockSize) {
             return std::unexpected{CheckpointEncodingFailure{CheckpointEncodingError::InvalidSize}};
         }
-        const BlockPosition position{
-            chain, readInteger(bytes.first<8>()), readHash(bytes.subspan<8, 32>())};
+        const BlockPosition position{chain, readInteger(bytes.first<8>()), readHash(bytes.subspan<8, 32>())};
         const BlockHeader header{position, readHash(bytes.subspan<40, 32>())};
         const auto logCount = readInteger(bytes.subspan<72, 2>());
         if (logCount > maximumLogsPerBlock) {
@@ -521,8 +505,7 @@ auto decodeCheckpoint(
         CheckpointBlock block{header, {}};
         block.logs.reserve(static_cast<std::size_t>(logCount));
         for (std::uint64_t logIndex{}; logIndex < logCount; ++logIndex) {
-            block.logs.push_back(
-                {position, readHash(bytes.first<32>()), readInteger(bytes.subspan<32, 8>())});
+            block.logs.push_back({position, readHash(bytes.first<32>()), readInteger(bytes.subspan<32, 8>())});
             bytes = bytes.subspan(checkpointLogSize);
         }
         blocks.push_back(std::move(block));
@@ -542,8 +525,8 @@ ReplayCommitter::ReplayCommitter(BlockLogCursor cursor, CheckpointStore& store) 
 {
 }
 
-auto ReplayCommitter::apply(const BlockHeader& header, std::span<const LogPosition> logs)
-    -> std::expected<Observation, ReplayFailure>
+auto ReplayCommitter::apply(
+    const BlockHeader& header, std::span<const LogPosition> logs) -> std::expected<Observation, ReplayFailure>
 {
     if (m_requiresReload) {
         return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};
@@ -572,8 +555,7 @@ void ReplayCommitter::interrupt() noexcept
     m_cursor.interrupt();
 }
 
-auto ReplayCommitter::recover(
-    std::uint64_t canonicalTipHeight,
+auto ReplayCommitter::recover(std::uint64_t canonicalTipHeight,
     std::span<const BlockHeader> descending) -> std::expected<std::size_t, ReplayFailure>
 {
     if (m_requiresReload) {
@@ -595,8 +577,8 @@ auto ReplayCommitter::recover(
     return *discarded;
 }
 
-auto ReplayCommitter::publish(CheckpointChange change, BlockLogCursor candidate)
-    -> std::expected<void, ReplayFailure>
+auto ReplayCommitter::publish(
+    CheckpointChange change, BlockLogCursor candidate) -> std::expected<void, ReplayFailure>
 {
     const auto before = m_cursor.snapshot();
     if (!before) {

@@ -47,8 +47,8 @@ using signing::RecoveryRecord;
 
 class Checksum final : public crypto::KeccakProvider {
 public:
-    [[nodiscard]] auto digest(std::span<const std::byte> bytes) const
-        -> std::expected<Hash256, crypto::Error> override
+    [[nodiscard]] auto digest(
+        std::span<const std::byte> bytes) const -> std::expected<Hash256, crypto::Error> override
     {
         if (fail) {
             return std::unexpected{crypto::Error::ProviderFailure};
@@ -73,11 +73,7 @@ struct TempDirectory final {
     }
 };
 
-auto record(
-    const UInt256& chain,
-    const Address& sender,
-    std::uint8_t nonce,
-    std::uint8_t hashByte,
+auto record(const UInt256& chain, const Address& sender, std::uint8_t nonce, std::uint8_t hashByte,
     const Checksum& checksum) -> std::optional<RecoveryRecord>
 {
     RecoveryRecord::Bytes bytes{};
@@ -98,12 +94,8 @@ auto record(
 
 // Fixed v1 interoperability fixture. The expected bytes and filename are
 // independent of the production serializer and native backend.
-int verifyPortableFormat(
-    FileJournal& journal,
-    const fs::path& directory,
-    const UInt256& chain,
-    const Address& sender,
-    const Checksum& checksum)
+int verifyPortableFormat(FileJournal& journal, const fs::path& directory, const UInt256& chain,
+    const Address& sender, const Checksum& checksum)
 {
     const auto original = record(chain, sender, 11, 0x77, checksum);
     const auto otherChain = UInt256::fromQuantity("0x14a35");
@@ -113,17 +105,15 @@ int verifyPortableFormat(
     }
     const auto chainRecord = record(*otherChain, sender, 11, 0x78, checksum);
     const auto senderRecord = record(chain, *otherSender, 11, 0x79, checksum);
-    if (!chainRecord || !senderRecord || !journal.reserve(*original) ||
-        !journal.reserve(*chainRecord) || !journal.reserve(*senderRecord)) {
+    if (!chainRecord || !senderRecord || !journal.reserve(*original) || !journal.reserve(*chainRecord) ||
+        !journal.reserve(*senderRecord)) {
         return 31;
     }
 
-    constexpr std::string_view prefix{
-        "v1-0000000000000000000000000000000000000000000000000000000000014a34-"};
+    constexpr std::string_view prefix{"v1-0000000000000000000000000000000000000000000000000000000000014a34-"};
     constexpr std::string_view senderName{"1111111111111111111111111111111111111111"};
     constexpr std::string_view nonceName{"-000000000000000b"};
-    const auto path =
-        directory / (std::string{prefix} + std::string{senderName} + std::string{nonceName});
+    const auto path = directory / (std::string{prefix} + std::string{senderName} + std::string{nonceName});
     std::array<std::uint8_t, 129> expected{};
     expected[0] = 0x4f;
     expected[1] = 0x42;
@@ -136,16 +126,14 @@ int verifyPortableFormat(
     std::fill_n(expected.begin() + 37, 20, std::uint8_t{0x11});
     expected[64] = 11;
     expected[96] = 0x77;
-    constexpr std::array<std::uint8_t, 32> digest{0x33, 0x42, 0x55, 0x12, 0x35, 0x11, 0x11, 0x11,
-                                                  0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
-                                                  0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
-                                                  0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr std::array<std::uint8_t, 32> digest{0x33, 0x42, 0x55, 0x12, 0x35, 0x11, 0x11, 0x11, 0x11, 0x11,
+        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00};
     std::ranges::copy(digest, expected.begin() + 97);
     {
         std::ifstream input{path, std::ios::binary};
         std::array<std::uint8_t, 129> actual{};
-        input.read(
-            reinterpret_cast<char*>(actual.data()), static_cast<std::streamsize>(actual.size()));
+        input.read(reinterpret_cast<char*>(actual.data()), static_cast<std::streamsize>(actual.size()));
         if (!input || actual != expected || input.peek() != std::char_traits<char>::eof()) {
             return 32;
         }
@@ -153,21 +141,18 @@ int verifyPortableFormat(
     const auto chainLoaded = journal.load(*otherChain, sender, 11);
     const auto senderLoaded = journal.load(chain, *otherSender, 11);
     if (!chainLoaded || !*chainLoaded || (**chainLoaded).identity() != chainRecord->identity() ||
-        !senderLoaded || !*senderLoaded ||
-        (**senderLoaded).identity() != senderRecord->identity()) {
+        !senderLoaded || !*senderLoaded || (**senderLoaded).identity() != senderRecord->identity()) {
         return 33;
     }
 
     // A valid record stored under another identity is not a valid reservation.
     // These writes are deliberately confined to disposable test fixtures.
-    const auto wrongPath =
-        directory /
-        (std::string{prefix} + "2222222222222222222222222222222222222222" + std::string{nonceName});
+    const auto wrongPath = directory / (std::string{prefix} + "2222222222222222222222222222222222222222" +
+                                           std::string{nonceName});
     {
         std::ofstream output{wrongPath, std::ios::binary | std::ios::trunc};
         output.write(
-            reinterpret_cast<const char*>(expected.data()),
-            static_cast<std::streamsize>(expected.size()));
+            reinterpret_cast<const char*>(expected.data()), static_cast<std::streamsize>(expected.size()));
         output.close();
         if (!output) {
             return 34;
@@ -197,8 +182,8 @@ int verifyPortableFormat(
     const auto entry = Address::fromHex("0x3333333333333333333333333333333333333333").value();
     const auto sponsor = Address::fromHex("0x4444444444444444444444444444444444444444").value();
     const auto nonce = UInt256::fromQuantity("0x10000000000000007").value();
-    const auto digestValue = Hash256::fromHex(
-        "0x5555555555555555555555555555555555555555555555555555555555555555").value();
+    const auto digestValue =
+        Hash256::fromHex("0x5555555555555555555555555555555555555555555555555555555555555555").value();
     const UserOperationKey key{chain, entry, sender, nonce};
     const UserOperationRecord operation{key, digestValue, sponsor};
     const auto unobserved = journal.load(key);
@@ -229,8 +214,8 @@ int verifyPortableFormat(
         return 42;
     }
     const auto utf8 = directory.u8string();
-    const auto reopened = FileJournal::open(
-        {reinterpret_cast<const char*>(utf8.data()), utf8.size()}, checksum);
+    const auto reopened =
+        FileJournal::open({reinterpret_cast<const char*>(utf8.data()), utf8.size()}, checksum);
     if (!reopened) {
         return 43;
     }
@@ -244,15 +229,13 @@ int verifyPortableFormat(
     const auto signedNonce = nonce.checkedAdd(UInt256::fromQuantity("0x1").value()).value();
     const UserOperationKey signedKey{chain, entry, sender, signedNonce};
     const UserOperationRecord signedIdentity{signedKey, digestValue, sponsor};
-    const auto signedJson = R"({"sender":")" + sender.toHex() +
-        R"(","nonce":")" + signedNonce.toQuantity() +
-        R"(","paymaster":")" + sponsor.toHex() +
-        R"(","signature":"0x010203"})";
+    const auto signedJson = R"({"sender":")" + sender.toHex() + R"(","nonce":")" + signedNonce.toQuantity() +
+                            R"(","paymaster":")" + sponsor.toHex() + R"(","signature":"0x010203"})";
     const SignedUserOperationRecord signedOperation{signedIdentity, signedJson};
     const auto signedMissing = journal.loadSigned(signedKey);
     const auto identityOnlySnapshot = journal.loadSigned(key);
-    if (!signedMissing || *signedMissing || !identityOnlySnapshot ||
-        *identityOnlySnapshot || !journal.reserve(signedOperation)) {
+    if (!signedMissing || *signedMissing || !identityOnlySnapshot || *identityOnlySnapshot ||
+        !journal.reserve(signedOperation)) {
         return 48;
     }
     const auto signedRecovered = (*reopened)->loadSigned(signedKey);
@@ -276,15 +259,15 @@ int verifyPortableFormat(
     alteredSigned.signedOperationJson[signatureOffset + 1] = '4';
     const auto duplicateSigned = journal.reserve(alteredSigned);
     const auto duplicateIdentity = journal.reserve(signedIdentity);
-    if (duplicateSigned || duplicateSigned.error() != JournalError::AlreadyReserved ||
-        duplicateIdentity || duplicateIdentity.error() != JournalError::AlreadyReserved) {
+    if (duplicateSigned || duplicateSigned.error() != JournalError::AlreadyReserved || duplicateIdentity ||
+        duplicateIdentity.error() != JournalError::AlreadyReserved) {
         return 51;
     }
-    const auto signedPath = directory /
-        ("uo1-0000000000000000000000000000000000000000000000000000000000014a34-"
-         "3333333333333333333333333333333333333333-"
-         "1111111111111111111111111111111111111111-"
-         "0000000000000000000000000000000000000000000000010000000000000008");
+    const auto signedPath =
+        directory / ("uo1-0000000000000000000000000000000000000000000000000000000000014a34-"
+                     "3333333333333333333333333333333333333333-"
+                     "1111111111111111111111111111111111111111-"
+                     "0000000000000000000000000000000000000000000000010000000000000008");
     {
         std::fstream output{signedPath, std::ios::binary | std::ios::in | std::ios::out};
         output.seekp(-1, std::ios::end);
@@ -296,24 +279,23 @@ int verifyPortableFormat(
     }
     const auto corruptedSigned = (*reopened)->loadSigned(signedKey);
     const auto reservedSigned = journal.reserve(signedOperation);
-    if (corruptedSigned || corruptedSigned.error() != JournalError::InvalidRecord ||
-        reservedSigned || reservedSigned.error() != JournalError::AlreadyReserved) {
+    if (corruptedSigned || corruptedSigned.error() != JournalError::InvalidRecord || reservedSigned ||
+        reservedSigned.error() != JournalError::AlreadyReserved) {
         return 53;
     }
     // Independent fixed-width path, including the high nonce word.
-    const auto operationPath = directory /
-        ("uo1-0000000000000000000000000000000000000000000000000000000000014a34-"
-         "3333333333333333333333333333333333333333-"
-         "1111111111111111111111111111111111111111-"
-         "0000000000000000000000000000000000000000000000010000000000000007");
+    const auto operationPath =
+        directory / ("uo1-0000000000000000000000000000000000000000000000000000000000014a34-"
+                     "3333333333333333333333333333333333333333-"
+                     "1111111111111111111111111111111111111111-"
+                     "0000000000000000000000000000000000000000000000010000000000000007");
     {
         std::ifstream input{operationPath, std::ios::binary};
         std::array<std::uint8_t, 193> stored{};
         input.read(reinterpret_cast<char*>(stored.data()), static_cast<std::streamsize>(stored.size()));
-        if (!input || input.peek() != std::char_traits<char>::eof() ||
-            stored[0] != 0x4f || stored[2] != 0x55 || stored[4] != 1 ||
-            stored[100] != 1 || stored[108] != 7 || stored[109] != 0x55 ||
-            stored[141] != 0x44) {
+        if (!input || input.peek() != std::char_traits<char>::eof() || stored[0] != 0x4f ||
+            stored[2] != 0x55 || stored[4] != 1 || stored[100] != 1 || stored[108] != 7 ||
+            stored[109] != 0x55 || stored[141] != 0x44) {
             return 45;
         }
     }
@@ -328,8 +310,8 @@ int verifyPortableFormat(
     }
     const auto corrupted = (*reopened)->load(key);
     const auto stillReserved = (*reopened)->reserve(operation);
-    if (corrupted || corrupted.error() != JournalError::InvalidRecord ||
-        stillReserved || stillReserved.error() != JournalError::AlreadyReserved) {
+    if (corrupted || corrupted.error() != JournalError::InvalidRecord || stillReserved ||
+        stillReserved.error() != JournalError::AlreadyReserved) {
         return 47;
     }
     return 0;
@@ -337,7 +319,7 @@ int verifyPortableFormat(
 
 #if defined(_WIN32)
 
-auto utf8Path(const fs::path& path) -> std::string
+std::string utf8Path(const fs::path& path)
 {
     const auto encoded = path.u8string();
     return {reinterpret_cast<const char*>(encoded.data()), encoded.size()};
@@ -409,21 +391,12 @@ public:
         if (length == 0 || length >= executable.size()) {
             return false;
         }
-        auto command = std::wstring{L"\""} + executable.data() + L"\" --child \"" +
-                       directory.native() + L"\" " + std::wstring{mode};
+        auto command = std::wstring{L"\""} + executable.data() + L"\" --child \"" + directory.native() +
+                       L"\" " + std::wstring{mode};
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
-        return ::CreateProcessW(
-                   executable.data(),
-                   command.data(),
-                   nullptr,
-                   nullptr,
-                   FALSE,
-                   CREATE_SUSPENDED,
-                   nullptr,
-                   nullptr,
-                   &startup,
-                   &m_info) != 0;
+        return ::CreateProcessW(executable.data(), command.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED,
+                   nullptr, nullptr, &startup, &m_info) != 0;
     }
 
     bool resume() const noexcept
@@ -431,7 +404,7 @@ public:
         return ::ResumeThread(m_info.hThread) != static_cast<DWORD>(-1);
     }
 
-    auto result() const noexcept -> int
+    int result() const noexcept
     {
         DWORD code{};
         if (::WaitForSingleObject(m_info.hProcess, 15000) != WAIT_OBJECT_0 ||
@@ -447,7 +420,7 @@ private:
 
 #else
 
-auto childResult(pid_t child) -> int
+int childResult(pid_t child)
 {
     int status{};
     if (child <= 0 || ::waitpid(child, &status, 0) != child || !WIFEXITED(status)) {
@@ -487,8 +460,7 @@ int main()
         return 4;
     }
     const auto symlink = temporary.path / "alias";
-    if (::symlink(directory.c_str(), symlink.c_str()) != 0 ||
-        FileJournal::open(symlink.string(), checksum) ||
+    if (::symlink(directory.c_str(), symlink.c_str()) != 0 || FileJournal::open(symlink.string(), checksum) ||
         FileJournal::open((temporary.path / "missing").string(), checksum)) {
         return 5;
     }
@@ -508,8 +480,8 @@ int main()
         checksum.fail = true;
         const auto rejected = (*opened)->reserve(*first);
         checksum.fail = false;
-        if (rejected || rejected.error() != JournalError::InvalidRecord ||
-            !fs::is_empty(directory) || !(*opened)->reserve(*first)) {
+        if (rejected || rejected.error() != JournalError::InvalidRecord || !fs::is_empty(directory) ||
+            !(*opened)->reserve(*first)) {
             return 9;
         }
         const auto duplicate = (*opened)->reserve(*conflict);
@@ -539,8 +511,7 @@ int main()
     }
     // The compatibility class must read the exact same on-disk format.
 #if defined(__linux__)
-    const auto legacy =
-        onchain::evm::transaction::journal::LinuxJournal::open(directory.string(), checksum);
+    const auto legacy = onchain::evm::transaction::journal::LinuxJournal::open(directory.string(), checksum);
     if (!legacy) {
         return 21;
     }
@@ -588,14 +559,12 @@ int main()
     static_cast<void>(::close(start[1]));
     const auto leftResult = childResult(left);
     const auto rightResult = childResult(right);
-    if (released != 2 ||
-        !((leftResult == 0 && rightResult == 1) || (leftResult == 1 && rightResult == 0))) {
+    if (released != 2 || !((leftResult == 0 && rightResult == 1) || (leftResult == 1 && rightResult == 0))) {
         return 16;
     }
     const auto winner = (*opened)->load(*chain, *sender, 10);
     if (!winner || !*winner ||
-        (**winner).identity() !=
-            (leftResult == 0 ? racing->identity() : racingConflict->identity())) {
+        (**winner).identity() != (leftResult == 0 ? racing->identity() : racingConflict->identity())) {
         return 17;
     }
     // Simulate an interrupted write by shortening an existing reservation.
@@ -667,9 +636,9 @@ int wmain(int argc, wchar_t** argv)
 
     fs::path root;
     for (unsigned attempt{}; attempt < 16; ++attempt) {
-        auto candidate = fs::temp_directory_path() /
-                         (L"onchain-journal-" + std::to_wstring(::GetCurrentProcessId()) + L"-" +
-                          std::to_wstring(attempt));
+        auto candidate =
+            fs::temp_directory_path() / (L"onchain-journal-" + std::to_wstring(::GetCurrentProcessId()) +
+                                            L"-" + std::to_wstring(attempt));
         if (createDirectory(candidate)) {
             root = std::move(candidate);
             break;
@@ -700,8 +669,8 @@ int wmain(int argc, wchar_t** argv)
         checksum.fail = true;
         const auto rejected = (*opened)->reserve(*first);
         checksum.fail = false;
-        if (rejected || rejected.error() != JournalError::InvalidRecord ||
-            !fs::is_empty(directory) || !(*opened)->reserve(*first)) {
+        if (rejected || rejected.error() != JournalError::InvalidRecord || !fs::is_empty(directory) ||
+            !(*opened)->reserve(*first)) {
             return 9;
         }
         const auto duplicate = (*opened)->reserve(*conflict);
@@ -736,8 +705,7 @@ int wmain(int argc, wchar_t** argv)
     }
     const auto winner = (*opened)->load(*chain, *sender, 10);
     if (!winner || !*winner ||
-        (**winner).identity() !=
-            (leftResult == 0 ? racing->identity() : racingConflict->identity())) {
+        (**winner).identity() != (leftResult == 0 ? racing->identity() : racingConflict->identity())) {
         return 17;
     }
 

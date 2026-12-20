@@ -18,16 +18,14 @@ namespace auth = x402::authorization;
 
 auto policy() -> auth::Policy
 {
-    return {
-        .requirement = {
-            .chainId = *core::UInt256::fromDecimal("84532"),
-            .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
-            .recipient = *core::Address::fromHex("0x209693Bc6afc0C5328bA36FaF03C514EF312287C"),
-            .maximumAmount = *core::UInt256::fromDecimal("10000"),
-            .maximumTimeoutSeconds = 60,
-            .resource = "https://api.example.com/premium-data",
-            .domainName = "USDC",
-            .domainVersion = "2"},
+    return {.requirement = {.chainId = *core::UInt256::fromDecimal("84532"),
+                .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
+                .recipient = *core::Address::fromHex("0x209693Bc6afc0C5328bA36FaF03C514EF312287C"),
+                .maximumAmount = *core::UInt256::fromDecimal("10000"),
+                .maximumTimeoutSeconds = 60,
+                .resource = "https://api.example.com/premium-data",
+                .domainName = "USDC",
+                .domainVersion = "2"},
         .expectedPayer = *core::Address::fromHex("0x0000000000000000000000000000000000000001"),
         .nowUnixSeconds = 1000,
         .maximumBackdateSeconds = 30};
@@ -36,8 +34,7 @@ auto policy() -> auth::Policy
 auto requirement() -> x402::Requirement
 {
     const auto constraints = policy().requirement;
-    return {
-        .chainId = constraints.chainId,
+    return {.chainId = constraints.chainId,
         .asset = constraints.asset,
         .recipient = constraints.recipient,
         .amount = constraints.maximumAmount,
@@ -49,17 +46,15 @@ auto requirement() -> x402::Requirement
 
 auto fields() -> auth::Fields
 {
-    return {
-        .payer = policy().expectedPayer,
-        .nonce = *core::Hash256::fromHex(
-            "0x0000000000000000000000000000000000000000000000000000000000000001"),
+    return {.payer = policy().expectedPayer,
+        .nonce = *core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001"),
         .validAfter = 970,
         .validBefore = 1060};
 }
 
 template <typename E>
-bool rejects(const x402::Requirement& input, const auth::Fields& value,
-             const auth::Policy& constraints, E error)
+bool rejects(
+    const x402::Requirement& input, const auth::Fields& value, const auth::Policy& constraints, E error)
 {
     const auto result = auth::PreparedAuthorization::capture(input, value, constraints);
     return !result && result.error() == auth::Failure{error};
@@ -81,10 +76,10 @@ int ownership()
     extracted.resource.clear();
     return prepared->requirement().resource == policy().requirement.resource &&
                    copy.requirement().amount == policy().requirement.maximumAmount &&
-                   copy.fields().nonce == fields().nonce &&
-                   copy.fields().payer == fields().payer &&
+                   copy.fields().nonce == fields().nonce && copy.fields().payer == fields().payer &&
                    copy.fields().validBefore == 1060 && copy.fields().validAfter == 970
-               ? 0 : 1;
+               ? 0
+               : 1;
 }
 
 int invalid()

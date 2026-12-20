@@ -58,7 +58,9 @@ auto narrow64(const core::UInt256& value) noexcept -> std::optional<std::uint64_
     const auto bytes = value.bytes();
     constexpr std::size_t width{8};
     const auto prefix = std::span{bytes}.first(bytes.size() - width);
-    if (std::ranges::any_of(prefix, [](std::uint8_t byte) { return byte != 0; })) {
+    if (std::ranges::any_of(prefix, [](std::uint8_t byte) {
+            return byte != 0;
+        })) {
         return std::nullopt;
     }
     std::uint64_t result{};
@@ -68,20 +70,19 @@ auto narrow64(const core::UInt256& value) noexcept -> std::optional<std::uint64_
     return result;
 }
 
-auto accountParams(const core::Address& sender, const core::Hash256& hash) -> std::string
+std::string accountParams(const core::Address& sender, const core::Hash256& hash)
 {
-    return "[\"" + sender.toHex() + R"(",{"blockHash":")" + hash.toHex() +
-        R"(","requireCanonical":true}])";
+    return "[\"" + sender.toHex() + R"(",{"blockHash":")" + hash.toHex() + R"(","requireCanonical":true}])";
 }
 
-auto sameOracle(const oracle::rpc::Observation& observed,
-    const oracle::PreparedCall& expected, const signing::BlockObservation& block) -> bool
+bool sameOracle(const oracle::rpc::Observation& observed, const oracle::PreparedCall& expected,
+    const signing::BlockObservation& block)
 {
     return expected && observed.profile == oracle::Profile::Isthmus &&
-        observed.call.target.chainId == expected->target.chainId &&
-        observed.call.target.address == expected->target.address &&
-        std::ranges::equal(observed.call.calldata, expected->calldata) &&
-        observed.block.hash == block.hash && observed.block.number == number(block.number);
+           observed.call.target.chainId == expected->target.chainId &&
+           observed.call.target.address == expected->target.address &&
+           std::ranges::equal(observed.call.calldata, expected->calldata) &&
+           observed.block.hash == block.hash && observed.block.number == number(block.number);
 }
 
 }
@@ -92,9 +93,8 @@ AccountReadSession::AccountReadSession(client::Client& client, signing::BlockObs
 {
 }
 
-auto AccountReadSession::create(client::Client& client, signing::BlockObservation block,
-    core::Address sender, transport::Options options)
-    -> std::expected<std::unique_ptr<AccountReadSession>, Error>
+auto AccountReadSession::create(client::Client& client, signing::BlockObservation block, core::Address sender,
+    transport::Options options) -> std::expected<std::unique_ptr<AccountReadSession>, Error>
 {
     if ((block.chainId != number(8453) && block.chainId != number(84532)) ||
         block.hash == core::Hash256{core::Hash256::Bytes{}} ||
@@ -104,14 +104,16 @@ auto AccountReadSession::create(client::Client& client, signing::BlockObservatio
     return std::unique_ptr<AccountReadSession>{new AccountReadSession{client, block, sender, options}};
 }
 
-auto AccountReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
-    -> std::expected<std::optional<AccountObservation>, ReadFailure>
+auto AccountReadSession::dispatch(std::string_view method, std::string_view params,
+    Phase next) -> std::expected<std::optional<AccountObservation>, ReadFailure>
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
     static_assert(std::is_nothrow_move_constructible_v<client::Result>);
-    const auto accepted = m_client.submit(method, params, m_options,
-        [pending](client::Result result) noexcept { pending->result.emplace(std::move(result)); });
+    const auto accepted =
+        m_client.submit(method, params, m_options, [pending](client::Result result) noexcept {
+            pending->result.emplace(std::move(result));
+        });
     if (!accepted) {
         return std::unexpected{ReadFailure{accepted.error()}};
     }
@@ -137,13 +139,13 @@ auto AccountReadSession::advance() -> std::expected<std::optional<AccountObserva
     if (!result) {
         return std::unexpected{ReadFailure{std::move(result.error())}};
     }
-    const auto stop = m_options.cancellation.stop_requested()
-        ? std::optional{transport::Error::Cancelled}
-        : transport::Clock::now() >= m_options.deadline
-            ? std::optional{transport::Error::DeadlineExceeded} : std::nullopt;
+    const auto stop = m_options.cancellation.stop_requested() ? std::optional{transport::Error::Cancelled}
+                      : transport::Clock::now() >= m_options.deadline
+                          ? std::optional{transport::Error::DeadlineExceeded}
+                          : std::nullopt;
     if (stop) {
-        return std::unexpected{ReadFailure{client::Failure{
-            .cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{
+            ReadFailure{client::Failure{.cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
     }
     if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
         return std::unexpected{ReadFailure{std::move(*remote)}};
@@ -172,8 +174,8 @@ auto AccountReadSession::advance() -> std::expected<std::optional<AccountObserva
             return std::unexpected{ReadFailure{Error::InvalidReply}};
         }
         m_nonce = *nonce;
-        return dispatch("eth_getBlockByNumber", "[\"" + number(m_block.number).toQuantity() +
-            "\",false]", Phase::HeaderPending);
+        return dispatch("eth_getBlockByNumber", "[\"" + number(m_block.number).toQuantity() + "\",false]",
+            Phase::HeaderPending);
     }
     case Phase::HeaderPending: {
         constexpr std::array keys{std::string_view{"number"}, std::string_view{"hash"},
@@ -201,12 +203,14 @@ auto AccountReadSession::advance() -> std::expected<std::optional<AccountObserva
     }
 }
 
-auto AccountReadSession::phase() const noexcept -> Phase { return m_phase; }
+auto AccountReadSession::phase() const noexcept -> Phase
+{
+    return m_phase;
+}
 
-auto capture(const Terms& terms, const txrpc::SimulationResult& simulated,
-    const AccountObservation& account, const oracle::rpc::Observation& l1,
-    const oracle::rpc::Observation& operatorFee, const SupplementalEvidence& supplemental,
-    std::uint64_t now) -> std::expected<Review, CaptureFailure>
+auto capture(const Terms& terms, const txrpc::SimulationResult& simulated, const AccountObservation& account,
+    const oracle::rpc::Observation& l1, const oracle::rpc::Observation& operatorFee,
+    const SupplementalEvidence& supplemental, std::uint64_t now) -> std::expected<Review, CaptureFailure>
 {
     const auto prepared = simulated.evidence.prepared();
     const auto block = simulated.evidence.block();
@@ -223,8 +227,8 @@ auto capture(const Terms& terms, const txrpc::SimulationResult& simulated,
     if (!l1Call) {
         return std::unexpected{CaptureFailure{l1Call.error()}};
     }
-    const auto operatorCall = oracle::getOperatorFee(block.chainId, oracle::Profile::Isthmus,
-        number(supplemental.estimatedGas));
+    const auto operatorCall =
+        oracle::getOperatorFee(block.chainId, oracle::Profile::Isthmus, number(supplemental.estimatedGas));
     if (!operatorCall) {
         return std::unexpected{CaptureFailure{operatorCall.error()}};
     }
@@ -236,16 +240,15 @@ auto capture(const Terms& terms, const txrpc::SimulationResult& simulated,
     if (!headroom) {
         return std::unexpected{CaptureFailure{Error::FeeBudgetExceeded}};
     }
-    const auto tip = headroom->checkedSubtract(terms.maxPriorityFeePerGas)
-        ? terms.maxPriorityFeePerGas : *headroom;
+    const auto tip =
+        headroom->checkedSubtract(terms.maxPriorityFeePerGas) ? terms.maxPriorityFeePerGas : *headroom;
     const auto effective = account.baseFeePerGas.checkedAdd(tip);
     if (!effective) {
         return std::unexpected{CaptureFailure{Error::FeeBudgetExceeded}};
     }
-    const Observation observation{block.chainId, block.hash, block.number,
-        account.timestampSeconds, account.sender, account.nonce, std::move(preimage),
-        SimulationOutcome::Succeeded, supplemental.estimatedGas, *effective,
-        l1.fee, operatorFee.fee, account.balanceWei,
+    const Observation observation{block.chainId, block.hash, block.number, account.timestampSeconds,
+        account.sender, account.nonce, std::move(preimage), SimulationOutcome::Succeeded,
+        supplemental.estimatedGas, *effective, l1.fee, operatorFee.fee, account.balanceWei,
         {supplemental.effects.begin(), supplemental.effects.end()}};
     auto review = Review::capture(terms, observation, now);
     if (!review) {

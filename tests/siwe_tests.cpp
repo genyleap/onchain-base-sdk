@@ -15,20 +15,18 @@ namespace siwe = onchain::identity::siwe;
 
 namespace time = std::chrono;
 
-constexpr std::string_view fixture{
-    "example.invalid wants you to sign in with your Ethereum account:\n"
-    "0x0000000000000000000000000000000000000033\n\n\n"
-    "URI: https://example.invalid/login\n"
-    "Version: 1\n"
-    "Chain ID: 84532\n"
-    "Nonce: Fixture123\n"
-    "Issued At: 2024-02-29T00:00:00Z\n"
-    "Expiration Time: 2024-02-29T00:05:00Z"};
+constexpr std::string_view fixture{"example.invalid wants you to sign in with your Ethereum account:\n"
+                                   "0x0000000000000000000000000000000000000033\n\n\n"
+                                   "URI: https://example.invalid/login\n"
+                                   "Version: 1\n"
+                                   "Chain ID: 84532\n"
+                                   "Nonce: Fixture123\n"
+                                   "Issued At: 2024-02-29T00:00:00Z\n"
+                                   "Expiration Time: 2024-02-29T00:05:00Z"};
 
 auto policy() -> siwe::Policy
 {
-    return {
-        .account = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),
+    return {.account = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),
         .chainId = *core::UInt256::fromDecimal("84532"),
         .domain = "example.invalid",
         .uri = "https://example.invalid/login",
@@ -37,7 +35,7 @@ auto policy() -> siwe::Policy
         .maximumLifetime = time::minutes{5}};
 }
 
-auto changed(std::string_view before, std::string_view after) -> std::string
+std::string changed(std::string_view before, std::string_view after)
 {
     std::string result{fixture};
     const auto position = result.find(before);
@@ -59,14 +57,9 @@ int run(std::string_view scenario)
     if (scenario == "extended") {
         constexpr std::array<std::string_view, 2> resources{
             "https://example.invalid/terms", "https://other.invalid/profile"};
-        siwe::ExtendedPolicy extended{
-            expected,
-            "Accept terms: https://example.invalid/terms",
-            "2024-02-29T00:00:30Z",
-            "request-1",
-            resources};
-        auto message =
-            changed("\n\n\nURI", "\n\nAccept terms: https://example.invalid/terms\n\nURI");
+        siwe::ExtendedPolicy extended{expected, "Accept terms: https://example.invalid/terms",
+            "2024-02-29T00:00:30Z", "request-1", resources};
+        auto message = changed("\n\n\nURI", "\n\nAccept terms: https://example.invalid/terms\n\nURI");
         message += "\nNot Before: 2024-02-29T00:00:30Z\nRequest ID: request-1"
                    "\nResources:\n- https://example.invalid/terms\n- https://other.invalid/profile";
         const auto original = message;
@@ -109,8 +102,7 @@ int run(std::string_view scenario)
         if (!rejectsExtended(original, siwe::Error::OptionalFieldMismatch)) {
             return 17;
         }
-        const std::array<std::string_view, 1> invalid{
-            "https://example.invalid@other.invalid/terms"};
+        const std::array<std::string_view, 1> invalid{"https://example.invalid@other.invalid/terms"};
         extended.resources = invalid;
         if (!rejectsExtended(original, siwe::Error::InvalidPolicy)) {
             return 18;
@@ -127,8 +119,7 @@ int run(std::string_view scenario)
         const auto result = siwe::validate(input, expected);
         input.clear();
         if (!result || result->text != fixture || result->account != expected.account ||
-            result->chainId != expected.chainId ||
-            result->expiresAt - result->issuedAt != time::minutes{5}) {
+            result->chainId != expected.chainId || result->expiresAt - result->issuedAt != time::minutes{5}) {
             return 1;
         }
         const auto explicitScheme = siwe::validate("https://" + std::string{fixture}, expected);
@@ -138,9 +129,7 @@ int run(std::string_view scenario)
     if (scenario == "identity") {
         using siwe::Error;
         if (!rejects(
-                changed("example.invalid wants", "other.invalid wants"),
-                Error::OriginMismatch,
-                expected) ||
+                changed("example.invalid wants", "other.invalid wants"), Error::OriginMismatch, expected) ||
             !rejects("http://" + std::string{fixture}, Error::OriginMismatch, expected) ||
             !rejects(changed("0000000033", "0000000034"), Error::AccountMismatch, expected) ||
             !rejects(changed("84532", "8453"), Error::ChainMismatch, expected) ||
@@ -154,8 +143,7 @@ int run(std::string_view scenario)
     }
     if (scenario == "time") {
         using siwe::Error;
-        if (!rejects(
-                changed("2024-02-29T00:00", "2023-02-29T00:00"), Error::InvalidTime, expected) ||
+        if (!rejects(changed("2024-02-29T00:00", "2023-02-29T00:00"), Error::InvalidTime, expected) ||
             !rejects(changed("00:00:00Z", "00:00:60Z"), Error::InvalidTime, expected) ||
             !rejects(changed("00:05:00Z", "00:00:00Z"), Error::InvalidTime, expected) ||
             !rejects(changed("00:05:00Z", "00:05:01Z"), Error::OutsideWindow, expected)) {
@@ -169,23 +157,15 @@ int run(std::string_view scenario)
         const auto input = fractional("00:00:00.123Z", "00:05:00.123Z");
         const auto accepted = siwe::validate(input, expected);
         const auto start = expected.now - time::minutes{1};
-        if (!accepted || accepted->text != input ||
-            accepted->issuedAt != start + time::seconds{1} ||
+        if (!accepted || accepted->text != input || accepted->issuedAt != start + time::seconds{1} ||
             accepted->expiresAt != start + time::minutes{5} ||
-            !rejects(
-                fractional("00:00:00.123Z", "00:05:00.124Z"), Error::OutsideWindow, expected) ||
-            !rejects(
-                fractional("00:00:00.001Z", "00:00:01.999Z"), Error::OutsideWindow, expected) ||
+            !rejects(fractional("00:00:00.123Z", "00:05:00.124Z"), Error::OutsideWindow, expected) ||
+            !rejects(fractional("00:00:00.001Z", "00:00:01.999Z"), Error::OutsideWindow, expected) ||
             !rejects(fractional("00:00:00.999Z", "00:00:00.001Z"), Error::InvalidTime, expected)) {
             return 21;
         }
-        for (const auto invalid :
-             {"00:00:00.Z",
-              "00:00:00.1Z",
-              "00:00:00.0000Z",
-              "00:00:00.0a0Z",
-              "00:00:00.000z",
-              "00:00:00+00:00"}) {
+        for (const auto invalid : {"00:00:00.Z", "00:00:00.1Z", "00:00:00.0000Z", "00:00:00.0a0Z",
+                 "00:00:00.000z", "00:00:00+00:00"}) {
             if (!rejects(fractional(invalid, "00:05:00.123Z"), Error::InvalidTime, expected)) {
                 return 22;
             }
@@ -223,8 +203,8 @@ int run(std::string_view scenario)
         }
         extended.identity = expected;
         extended.notBefore = "2024-02-29T00:00:00.122Z";
-        if (const auto rejected = siwe::validateExtended(
-                input + "\nNot Before: " + std::string{*extended.notBefore}, extended);
+        if (const auto rejected =
+                siwe::validateExtended(input + "\nNot Before: " + std::string{*extended.notBefore}, extended);
             rejected || rejected.error() != Error::OutsideWindow) {
             return 29;
         }
@@ -239,8 +219,7 @@ int run(std::string_view scenario)
         using siwe::Error;
         if (!rejects(std::string(siwe::maximumMessageSize + 1, 'x'), Error::SizeLimit, expected) ||
             !rejects(changed("Version: 1", "Version: 2"), Error::InvalidFormat, expected) ||
-            !rejects(
-                changed("\n\n\nURI", "\n\nStatement\n\nURI"), Error::InvalidFormat, expected) ||
+            !rejects(changed("\n\n\nURI", "\n\nStatement\n\nURI"), Error::InvalidFormat, expected) ||
             !rejects(std::string{fixture} + "\nResources:", Error::InvalidFormat, expected) ||
             !rejects(std::string{fixture} + "\n", Error::InvalidFormat, expected) ||
             !rejects(changed("Version: 1", "Version: 1\r"), Error::InvalidFormat, expected)) {

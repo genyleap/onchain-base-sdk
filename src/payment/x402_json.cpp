@@ -34,13 +34,12 @@ using tree::field;
 
 bool hasOnly(const Node& object, std::initializer_list<std::string_view> keys)
 {
-    return object.kind == Kind::Object &&
-           std::ranges::all_of(object.children, [keys](const Node& child) {
-               return std::ranges::find(keys, child.key) != keys.end();
-           });
+    return object.kind == Kind::Object && std::ranges::all_of(object.children, [keys](const Node& child) {
+        return std::ranges::find(keys, child.key) != keys.end();
+    });
 }
 
-auto text(const Node& object, std::string_view key) -> std::optional<std::string_view>
+std::optional<std::string_view> text(const Node& object, std::string_view key)
 {
     const auto* member = field(object, key);
     if (!member || member->kind != Kind::String) {
@@ -57,8 +56,7 @@ bool optionalText(const Node& object, std::string_view key)
 auto integer(const Node& object, std::string_view key) -> std::optional<std::uint64_t>
 {
     const auto* member = field(object, key);
-    if (!member || member->kind != Kind::Number || member->text.empty() ||
-        member->text.front() == '-') {
+    if (!member || member->kind != Kind::Number || member->text.empty() || member->text.front() == '-') {
         return std::nullopt;
     }
     std::uint64_t value{};
@@ -71,11 +69,10 @@ auto integer(const Node& object, std::string_view key) -> std::optional<std::uin
 }
 
 auto decodeOption(const Node& resource, const Node& option, std::uint32_t version,
-                  const Policy& policy) -> std::expected<Requirement, Failure>
+    const Policy& policy) -> std::expected<Requirement, Failure>
 {
     if (!hasOnly(resource, {"url", "description", "mimeType"}) ||
-        !hasOnly(option, {"scheme", "network", "amount", "asset", "payTo",
-                          "maxTimeoutSeconds", "extra"})) {
+        !hasOnly(option, {"scheme", "network", "amount", "asset", "payTo", "maxTimeoutSeconds", "extra"})) {
         return std::unexpected{Failure{Error::UnsupportedField}};
     }
     const auto url = text(resource, "url");
@@ -86,8 +83,8 @@ auto decodeOption(const Node& resource, const Node& option, std::uint32_t versio
     const auto recipient = text(option, "payTo");
     const auto timeout = integer(option, "maxTimeoutSeconds");
     const auto* extra = field(option, "extra");
-    if (!url || !scheme || !network || !amount || !asset || !recipient || !timeout ||
-        !extra || extra->kind != Kind::Object || !optionalText(resource, "description") ||
+    if (!url || !scheme || !network || !amount || !asset || !recipient || !timeout || !extra ||
+        extra->kind != Kind::Object || !optionalText(resource, "description") ||
         !optionalText(resource, "mimeType")) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
@@ -100,19 +97,18 @@ auto decodeOption(const Node& resource, const Node& option, std::uint32_t versio
         !optionalText(*extra, "paymentFlow")) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
-    const auto result = x402::validate(
-        {.version = version,
-         .resource = *url,
-         .scheme = *scheme,
-         .network = *network,
-         .amount = *amount,
-         .asset = *asset,
-         .payTo = *recipient,
-         .maxTimeoutSeconds = *timeout,
-         .assetTransferMethod = text(*extra, "assetTransferMethod"),
-         .paymentFlow = text(*extra, "paymentFlow"),
-         .domainName = *name,
-         .domainVersion = *domainVersion},
+    const auto result = x402::validate({.version = version,
+                                           .resource = *url,
+                                           .scheme = *scheme,
+                                           .network = *network,
+                                           .amount = *amount,
+                                           .asset = *asset,
+                                           .payTo = *recipient,
+                                           .maxTimeoutSeconds = *timeout,
+                                           .assetTransferMethod = text(*extra, "assetTransferMethod"),
+                                           .paymentFlow = text(*extra, "paymentFlow"),
+                                           .domainName = *name,
+                                           .domainVersion = *domainVersion},
         policy);
     if (!result) {
         return std::unexpected{Failure{result.error()}};
@@ -122,8 +118,7 @@ auto decodeOption(const Node& resource, const Node& option, std::uint32_t versio
 
 }
 
-auto decode(std::string_view input, const Policy& policy)
-    -> std::expected<Requirement, Failure>
+auto decode(std::string_view input, const Policy& policy) -> std::expected<Requirement, Failure>
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{Failure{Error::SizeLimit}};
@@ -141,9 +136,9 @@ auto decode(std::string_view input, const Policy& policy)
     const auto version = integer(*root, "x402Version");
     const auto* resource = field(*root, "resource");
     const auto* options = field(*root, "accepts");
-    if (!version || *version > std::numeric_limits<std::uint32_t>::max() ||
-        !resource || resource->kind != Kind::Object || !options ||
-        options->kind != Kind::Array || !optionalText(*root, "error")) {
+    if (!version || *version > std::numeric_limits<std::uint32_t>::max() || !resource ||
+        resource->kind != Kind::Object || !options || options->kind != Kind::Array ||
+        !optionalText(*root, "error")) {
         return std::unexpected{Failure{Error::InvalidSchema}};
     }
     if (const auto* extensions = field(*root, "extensions")) {
@@ -164,15 +159,15 @@ auto decode(std::string_view input, const Policy& policy)
     return decodeOption(*resource, option, static_cast<std::uint32_t>(*version), policy);
 }
 
-auto decodeSettlement(std::string_view input, const SettlementPolicy& policy)
-    -> std::expected<SettlementReport, SettlementFailure>
+auto decodeSettlement(std::string_view input,
+    const SettlementPolicy& policy) -> std::expected<SettlementReport, SettlementFailure>
 {
     constexpr core::Address zeroAddress{core::Address::Bytes{}};
     constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
     const auto mainnet = *core::UInt256::fromDecimal("8453");
     const auto sepolia = *core::UInt256::fromDecimal("84532");
-    if ((policy.chainId != mainnet && policy.chainId != sepolia) ||
-        policy.payer == zeroAddress || policy.amount == core::UInt256{}) {
+    if ((policy.chainId != mainnet && policy.chainId != sepolia) || policy.payer == zeroAddress ||
+        policy.amount == core::UInt256{}) {
         return std::unexpected{SettlementFailure{SettlementError::InvalidPolicy}};
     }
     if (input.size() > maximumMessageSize) {
@@ -185,8 +180,8 @@ auto decodeSettlement(std::string_view input, const SettlementPolicy& policy)
     if (root->kind != Kind::Object) {
         return std::unexpected{SettlementFailure{Error::InvalidSchema}};
     }
-    if (!hasOnly(*root, {"success", "network", "transaction", "payer", "amount",
-                         "errorReason", "errorMessage", "extensions"})) {
+    if (!hasOnly(*root, {"success", "network", "transaction", "payer", "amount", "errorReason",
+                            "errorMessage", "extensions"})) {
         return std::unexpected{SettlementFailure{Error::UnsupportedField}};
     }
     const auto* success = field(*root, "success");
@@ -211,25 +206,21 @@ auto decodeSettlement(std::string_view input, const SettlementPolicy& policy)
     const auto reason = text(*root, "errorReason");
     const auto message = text(*root, "errorMessage");
     const auto boundedText = [](std::string_view value, std::size_t limit) {
-        return !value.empty() && value.size() <= limit &&
-               std::ranges::all_of(value, [](unsigned char byte) {
-                   return byte >= 0x20 && byte != 0x7f;
-               });
+        return !value.empty() && value.size() <= limit && std::ranges::all_of(value, [](unsigned char byte) {
+            return byte >= 0x20 && byte != 0x7f;
+        });
     };
-    if ((reason && !boundedText(*reason, 128)) ||
-        (message && !boundedText(*message, 1024))) {
+    if ((reason && !boundedText(*reason, 128)) || (message && !boundedText(*message, 1024))) {
         return std::unexpected{SettlementFailure{Error::InvalidSchema}};
     }
     const auto succeeded = success->text == "true";
     const auto pending = reason == "settlement_pending";
-    if ((succeeded && (reason || message)) ||
-        ((succeeded || pending) && transaction->empty())) {
+    if ((succeeded && (reason || message)) || ((succeeded || pending) && transaction->empty())) {
         return std::unexpected{SettlementFailure{SettlementError::InconsistentStatus}};
     }
-    SettlementReport report{
-        .status = succeeded ? SettlementStatus::ReportedSuccess
-                            : pending ? SettlementStatus::Pending
-                                      : SettlementStatus::ReportedFailure,
+    SettlementReport report{.status = succeeded ? SettlementStatus::ReportedSuccess
+                                      : pending ? SettlementStatus::Pending
+                                                : SettlementStatus::ReportedFailure,
         .chainId = policy.chainId};
     if (!transaction->empty()) {
         const auto hash = core::Hash256::fromHex(*transaction);
@@ -267,8 +258,8 @@ auto decodeSettlement(std::string_view input, const SettlementPolicy& policy)
     return report;
 }
 
-auto validatePayload(std::string_view input, const PayloadExpectation& expected)
-    -> std::expected<void, PayloadFailure>
+auto validatePayload(
+    std::string_view input, const PayloadExpectation& expected) -> std::expected<void, PayloadFailure>
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{PayloadFailure{Failure{Error::SizeLimit}}};
@@ -281,11 +272,11 @@ auto validatePayload(std::string_view input, const PayloadExpectation& expected)
     }
     // The independent signature expectation is a wire value, not a signer.
     // Compare decoded r/s bytes and the explicit 27/28 recovery byte.
-    const auto signatureParts = [zeroHash](std::string_view value)
-        -> std::optional<std::array<core::Hash256, 2>> {
+    const auto signatureParts = [zeroHash](
+                                    std::string_view value) -> std::optional<std::array<core::Hash256, 2>> {
         if (value.size() != 132 || !value.starts_with("0x") ||
-            (value.substr(130) != "1b" && value.substr(130) != "1B" &&
-             value.substr(130) != "1c" && value.substr(130) != "1C")) {
+            (value.substr(130) != "1b" && value.substr(130) != "1B" && value.substr(130) != "1c" &&
+                value.substr(130) != "1C")) {
             return std::nullopt;
         }
         const auto r = core::Hash256::fromHex(value.substr(0, 66));
@@ -313,10 +304,9 @@ auto validatePayload(std::string_view input, const PayloadExpectation& expected)
     const auto* resource = field(*root, "resource");
     const auto* accepted = field(*root, "accepted");
     const auto* payload = field(*root, "payload");
-    if (!version || *version > std::numeric_limits<std::uint32_t>::max() ||
-        !resource || resource->kind != Kind::Object ||
-        !accepted || accepted->kind != Kind::Object ||
-        !payload || payload->kind != Kind::Object) {
+    if (!version || *version > std::numeric_limits<std::uint32_t>::max() || !resource ||
+        resource->kind != Kind::Object || !accepted || accepted->kind != Kind::Object || !payload ||
+        payload->kind != Kind::Object) {
         return std::unexpected{PayloadFailure{Failure{Error::InvalidSchema}}};
     }
     if (const auto* extensions = field(*root, "extensions")) {
@@ -327,8 +317,8 @@ auto validatePayload(std::string_view input, const PayloadExpectation& expected)
             return std::unexpected{PayloadFailure{Failure{Error::UnsupportedExtensions}}};
         }
     }
-    const auto requirement = decodeOption(*resource, *accepted,
-                                          static_cast<std::uint32_t>(*version), expected.requirement);
+    const auto requirement =
+        decodeOption(*resource, *accepted, static_cast<std::uint32_t>(*version), expected.requirement);
     if (!requirement) {
         return std::unexpected{PayloadFailure{requirement.error()}};
     }
@@ -365,9 +355,8 @@ auto validatePayload(std::string_view input, const PayloadExpectation& expected)
     if (!payer || !recipient || !amount || !parsedNonce || !validAfter || !validBefore) {
         return std::unexpected{PayloadFailure{PayloadError::InvalidAuthorization}};
     }
-    if (*payer != expected.payer || *recipient != requirement->recipient ||
-        *amount != requirement->amount || *parsedNonce != expected.nonce ||
-        *after != std::to_string(expected.validAfter) ||
+    if (*payer != expected.payer || *recipient != requirement->recipient || *amount != requirement->amount ||
+        *parsedNonce != expected.nonce || *after != std::to_string(expected.validAfter) ||
         *before != std::to_string(expected.validBefore)) {
         return std::unexpected{PayloadFailure{PayloadError::AuthorizationMismatch}};
     }
@@ -377,7 +366,7 @@ auto validatePayload(std::string_view input, const PayloadExpectation& expected)
     }
     if (*parts != *expectedSignature ||
         ((*signature)[131] == 'b' || (*signature)[131] == 'B') !=
-        (expected.signature[131] == 'b' || expected.signature[131] == 'B')) {
+            (expected.signature[131] == 'b' || expected.signature[131] == 'B')) {
         return std::unexpected{PayloadFailure{PayloadError::SignatureMismatch}};
     }
     return {};

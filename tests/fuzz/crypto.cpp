@@ -37,8 +37,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     if (size >= 65) {
         const crypto::Secp256k1Recovery recovery{};
-        const auto signature = crypto::Signature::fromCompact(
-            input.first(64), static_cast<std::uint8_t>(input[64] & 1u));
+        const auto signature =
+            crypto::Signature::fromCompact(input.first(64), static_cast<std::uint8_t>(input[64] & 1u));
         if (signature) {
             if (const auto key = recovery.recover(*hash, *signature)) {
                 const auto verified = crypto::verifyRecoveredKey(recovery, *hash, *signature, *key);

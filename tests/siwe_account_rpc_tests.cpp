@@ -56,8 +56,8 @@ auto address() -> core::Address
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -85,21 +85,17 @@ public:
     std::optional<transport::Completion> pending;
 };
 
-auto response(std::uint64_t id, std::string_view value) -> std::string
+std::string response(std::uint64_t id, std::string_view value)
 {
-    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" +
-           std::string{value} + "}";
+    return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-auto header(
-    std::string_view number,
-    std::uint8_t last,
-    std::uint8_t parent,
-    std::string_view timestamp = "0x65dfc000") -> std::string
+std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent,
+    std::string_view timestamp = "0x65dfc000")
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + hash(last).toHex() +
-           R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" +
-           std::string{timestamp} + R"("})";
+           R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{timestamp} +
+           R"("})";
 }
 
 auto controls(std::stop_token cancellation = {}) -> transport::Options
@@ -126,12 +122,7 @@ bool fails(const Result& result, E expected)
 
 auto replies() -> std::array<std::string, 6>
 {
-    return {
-        R"("0x14a34")",
-        header("0xa", 10, 9),
-        header("0xb", 11, 10),
-        header("0xc", 12, 11),
-        R"("0x")",
+    return {R"("0x14a34")", header("0xa", 10, 9), header("0xb", 11, 10), header("0xc", 12, 11), R"("0x")",
         header("0xc", 12, 11)};
 }
 
@@ -142,27 +133,12 @@ int reads()
     rpc::ReadSession session{endpoint, chain(), address(), controls()};
     const auto codeParams = R"([")" + address().toHex() + R"(",{"blockHash":")" + hash(12).toHex() +
                             R"(","requireCanonical":true}])";
-    const std::array<std::string_view, 6> methods{
-        "eth_chainId",
-        "eth_getBlockByNumber",
-        "eth_getBlockByNumber",
-        "eth_getBlockByNumber",
-        "eth_getCode",
-        "eth_getBlockByNumber"};
-    const std::array<std::string_view, 6> params{
-        "[]",
-        R"(["finalized",false])",
-        R"(["safe",false])",
-        R"(["latest",false])",
-        codeParams,
-        R"(["latest",false])"};
-    const std::array phases{
-        rpc::Phase::ChainPending,
-        rpc::Phase::FinalizedPending,
-        rpc::Phase::SafePending,
-        rpc::Phase::LatestPending,
-        rpc::Phase::CodePending,
-        rpc::Phase::RecheckPending};
+    const std::array<std::string_view, 6> methods{"eth_chainId", "eth_getBlockByNumber",
+        "eth_getBlockByNumber", "eth_getBlockByNumber", "eth_getCode", "eth_getBlockByNumber"};
+    const std::array<std::string_view, 6> params{"[]", R"(["finalized",false])", R"(["safe",false])",
+        R"(["latest",false])", codeParams, R"(["latest",false])"};
+    const std::array phases{rpc::Phase::ChainPending, rpc::Phase::FinalizedPending, rpc::Phase::SafePending,
+        rpc::Phase::LatestPending, rpc::Phase::CodePending, rpc::Phase::RecheckPending};
     if (!io.requests.empty() || session.phase() != rpc::Phase::Ready) {
         return 1;
     }
@@ -170,9 +146,9 @@ int reads()
     const auto values = replies();
     for (std::size_t i{}; i < values.size(); ++i) {
         const auto request = codec::encodeRequest({i + 1}, methods[i], params[i]);
-        if (!request || !pending(result) || session.phase() != phases[i] ||
-            !pending(session.advance()) || io.requests.size() != i + 1 ||
-            io.requests.back() != *request || !io.finish(response(i + 1, values[i]))) {
+        if (!request || !pending(result) || session.phase() != phases[i] || !pending(session.advance()) ||
+            io.requests.size() != i + 1 || io.requests.back() != *request ||
+            !io.finish(response(i + 1, values[i]))) {
             return 2;
         }
         result = session.advance();
@@ -182,8 +158,7 @@ int reads()
     }
     const auto evidence = **result;
     const auto observed = evidence.observation();
-    if (observed.account != address() ||
-        observed.block != finality::BlockPosition{chain(), 12, hash(12)} ||
+    if (observed.account != address() || observed.block != finality::BlockPosition{chain(), 12, hash(12)} ||
         evidence.heads.safe != finality::BlockPosition{chain(), 11, hash(11)} ||
         evidence.heads.finalized != finality::BlockPosition{chain(), 10, hash(10)} ||
         observed.blockTime.time_since_epoch().count() != 0x65dfc000 || observed.code != "0x" ||
@@ -254,8 +229,8 @@ int failures()
             }
             result = session.advance();
         }
-        if (result || session.phase() != rpc::Phase::Failed || io.requests.size() != last + 1 ||
-            io.pending || !fails(session.advance(), rpc::Error::InvalidState)) {
+        if (result || session.phase() != rpc::Phase::Failed || io.requests.size() != last + 1 || io.pending ||
+            !fails(session.advance(), rpc::Error::InvalidState)) {
             return 11;
         }
         if ((mode == 0 && !fails(result, rpc::Error::ChainMismatch)) ||
@@ -283,8 +258,7 @@ int lifecycle()
     ScriptedTransport io;
     client::Client endpoint{io};
     rpc::ReadSession invalidChain{endpoint, core::UInt256{}, address(), controls()};
-    rpc::ReadSession invalidAccount{
-        endpoint, chain(), core::Address{core::Address::Bytes{}}, controls()};
+    rpc::ReadSession invalidAccount{endpoint, chain(), core::Address{core::Address::Bytes{}}, controls()};
     if (!fails(invalidChain.advance(), finality::Error::UnsupportedChain) ||
         !fails(invalidAccount.advance(), rpc::Error::InvalidAccount) || !io.requests.empty()) {
         return 20;
@@ -311,8 +285,7 @@ int lifecycle()
             return 24;
         }
     }
-    return io.finish(response(2, R"("0x14a34")")) && !io.pending && io.requests.size() == 2 ? 0
-                                                                                            : 25;
+    return io.finish(response(2, R"("0x14a34")")) && !io.pending && io.requests.size() == 2 ? 0 : 25;
 }
 
 }

@@ -34,7 +34,7 @@ namespace codec = onchain::rpc::codec;
 
 namespace events = onchain::evm::events;
 
-auto stringResult(std::string_view json) -> std::optional<std::string_view>
+std::optional<std::string_view> stringResult(std::string_view json)
 {
     if (json.size() < 2 || json.front() != '"' || json.back() != '"') {
         return std::nullopt;
@@ -42,7 +42,7 @@ auto stringResult(std::string_view json) -> std::optional<std::string_view>
     return json.substr(1, json.size() - 2);
 }
 
-auto callParams(const SupplyRead& read) -> std::string
+std::string callParams(const SupplyRead& read)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     std::string params = R"([{"to":")" + read.call.target.address.toHex() + R"(","data":"0x)";
@@ -58,20 +58,14 @@ auto callParams(const SupplyRead& read) -> std::string
 
 /** @brief Own the validated plan and borrow the exclusive RPC client. */
 SupplyReadSession::SupplyReadSession(
-    client::Client& client,
-    SupplyReadPolicy policy,
-    SupplyReadPlan plan,
-    transport::Options options)
+    client::Client& client, SupplyReadPolicy policy, SupplyReadPlan plan, transport::Options options)
     : m_client{client}, m_policy{policy}, m_plan{std::move(plan)}, m_options(options)
 {
 }
 
-auto SupplyReadSession::create(
-    client::Client& client,
-    const SupplyReadPolicy& policy,
+auto SupplyReadSession::create(client::Client& client, const SupplyReadPolicy& policy,
     const base::finality::BlockPosition& block,
-    transport::Options options)
-    -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>
+    transport::Options options) -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>
 {
     auto plan = prepareSupplyRead(policy, block);
     if (!plan) {
@@ -81,14 +75,9 @@ auto SupplyReadSession::create(
         new SupplyReadSession{client, policy, std::move(*plan), options}};
 }
 
-auto SupplyReadSession::createComparison(
-    client::Client& client,
-    std::uint16_t status,
-    std::string_view body,
-    const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block,
-    transport::Options options)
-    -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>
+auto SupplyReadSession::createComparison(client::Client& client, std::uint16_t status, std::string_view body,
+    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+    transport::Options options) -> std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure>
 {
     auto session = create(client, policy, block, options);
     if (!session) {
@@ -106,8 +95,7 @@ auto SupplyReadSession::createComparison(
     return session;
 }
 
-auto SupplyReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
-    -> Result
+auto SupplyReadSession::dispatch(std::string_view method, std::string_view params, Phase next) -> Result
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -137,8 +125,7 @@ auto SupplyReadSession::readCall() -> Result
 
 auto SupplyReadSession::finish() -> Result
 {
-    const std::array replies{
-        SupplyReadReply{m_plan[0], m_words[0]}, SupplyReadReply{m_plan[1], m_words[1]}};
+    const std::array replies{SupplyReadReply{m_plan[0], m_words[0]}, SupplyReadReply{m_plan[1], m_words[1]}};
     const auto observed = confirmSupplyRead(m_policy, m_plan.front().block, replies);
     if (!observed) {
         return std::unexpected{Failure{observed.error()}};
@@ -170,14 +157,13 @@ auto SupplyReadSession::advance() -> Result
     if (!result) {
         return std::unexpected{Failure{std::move(result.error())}};
     }
-    const auto stop = m_options.cancellation.stop_requested()
-                          ? std::optional{transport::Error::Cancelled}
+    const auto stop = m_options.cancellation.stop_requested() ? std::optional{transport::Error::Cancelled}
                       : transport::Clock::now() >= m_options.deadline
                           ? std::optional{transport::Error::DeadlineExceeded}
                           : std::nullopt;
     if (stop) {
-        return std::unexpected{Failure{
-            client::Failure{.cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
+        return std::unexpected{
+            Failure{client::Failure{.cause = *stop, .delivery = transport::Delivery::ReplyReceived}}};
     }
     if (auto* remote = std::get_if<codec::RemoteError>(&*result)) {
         return std::unexpected{Failure{std::move(*remote)}};
@@ -205,8 +191,7 @@ auto SupplyReadSession::advance() -> Result
         if (!header) {
             return std::unexpected{Failure{header.error()}};
         }
-        if (header->position != block ||
-            (previous == Phase::RecheckPending && *header != *m_header)) {
+        if (header->position != block || (previous == Phase::RecheckPending && *header != *m_header)) {
             return std::unexpected{Failure{Error::ChangedBlock}};
         }
         if (previous == Phase::HeaderPending) {

@@ -82,8 +82,8 @@ void appendWord(Bytes& output, const Word& word)
     return std::unexpected{Error::InvalidType};
 }
 
-[[nodiscard]] auto decodeStatic(Type type, std::span<const std::uint8_t, wordSize> word)
-    -> std::expected<Value, Error>
+[[nodiscard]] auto decodeStatic(
+    Type type, std::span<const std::uint8_t, wordSize> word) -> std::expected<Value, Error>
 {
     switch (type) {
     case Type::UInt256: {
@@ -163,8 +163,7 @@ auto encode(std::span<const Value> values) -> std::expected<Bytes, Error>
     return head;
 }
 
-auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded)
-    -> std::expected<Values, Error>
+auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded) -> std::expected<Values, Error>
 {
     if (types.size() > maximumParameterCount || encoded.size() > maximumEncodedSize) {
         return std::unexpected{Error::SizeLimit};
@@ -272,8 +271,7 @@ namespace {
 
 [[nodiscard]] bool fitsInteger(const Word& word, ScalarType type) noexcept
 {
-    const auto fixed =
-        type.kind == ScalarKind::FixedPoint || type.kind == ScalarKind::UnsignedFixedPoint;
+    const auto fixed = type.kind == ScalarKind::FixedPoint || type.kind == ScalarKind::UnsignedFixedPoint;
     const auto width = fixed ? type.width >> 8u : type.width / 8u;
     const auto prefixSize = wordSize - static_cast<std::size_t>(width);
     const auto signedType = type.kind == ScalarKind::Signed || type.kind == ScalarKind::FixedPoint;
@@ -322,16 +320,14 @@ namespace {
             }
             codePoint = (codePoint << 6u) | (continuation & 0x3fu);
         }
-        if (codePoint < minimum || codePoint > 0x10ffffu ||
-            (codePoint >= 0xd800u && codePoint <= 0xdfffu)) {
+        if (codePoint < minimum || codePoint > 0x10ffffu || (codePoint >= 0xd800u && codePoint <= 0xdfffu)) {
             return false;
         }
     }
     return true;
 }
 
-[[nodiscard]] auto scalarToBase(ScalarType type, const ScalarValue& value)
-    -> std::expected<Value, Error>
+[[nodiscard]] auto scalarToBase(ScalarType type, const ScalarValue& value) -> std::expected<Value, Error>
 {
     switch (type.kind) {
     case ScalarKind::Unsigned:
@@ -397,8 +393,7 @@ namespace {
     return std::unexpected{Error::InvalidType};
 }
 
-[[nodiscard]] auto scalarFromBase(ScalarType type, Value&& value)
-    -> std::expected<ScalarValue, Error>
+[[nodiscard]] auto scalarFromBase(ScalarType type, Value&& value) -> std::expected<ScalarValue, Error>
 {
     switch (type.kind) {
     case ScalarKind::Unsigned:
@@ -462,8 +457,8 @@ namespace {
 
 }
 
-auto makeFixedPointType(ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept
-    -> std::expected<ScalarType, Error>
+auto makeFixedPointType(
+    ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept -> std::expected<ScalarType, Error>
 {
     if ((kind != ScalarKind::FixedPoint && kind != ScalarKind::UnsignedFixedPoint) || bits < 8 ||
         bits > 256 || bits % 8 != 0 || decimals < 1 || decimals > 80) {
@@ -477,8 +472,8 @@ bool isValidScalarType(ScalarType type) noexcept
     return baseType(type).has_value();
 }
 
-auto encodeScalars(std::span<const ScalarType> types, std::span<const ScalarValue> values)
-    -> std::expected<Bytes, Error>
+auto encodeScalars(
+    std::span<const ScalarType> types, std::span<const ScalarValue> values) -> std::expected<Bytes, Error>
 {
     if (types.size() > maximumParameterCount || values.size() > maximumParameterCount) {
         return std::unexpected{Error::SizeLimit};
@@ -521,8 +516,8 @@ auto encodeScalars(std::span<const ScalarType> types, std::span<const ScalarValu
     return onchain::encoding::abi::encode(baseValues);
 }
 
-auto decodeScalars(std::span<const ScalarType> types, std::span<const std::uint8_t> encoded)
-    -> std::expected<ScalarValues, Error>
+auto decodeScalars(std::span<const ScalarType> types,
+    std::span<const std::uint8_t> encoded) -> std::expected<ScalarValues, Error>
 {
     if (types.size() > maximumParameterCount || encoded.size() > maximumEncodedSize) {
         return std::unexpected{Error::SizeLimit};

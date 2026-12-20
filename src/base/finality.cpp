@@ -31,22 +31,19 @@ bool conflicts(const BlockPosition& lhs, const BlockPosition& rhs) noexcept
 
 }
 
-auto classify(
-    const Heads& heads, const BlockPosition& candidate,
-    const std::optional<BlockPosition>& canonicalAtHeight) noexcept
-    -> std::expected<Status, Error>
+auto classify(const Heads& heads, const BlockPosition& candidate,
+    const std::optional<BlockPosition>& canonicalAtHeight) noexcept -> std::expected<Status, Error>
 {
     const auto& chain = heads.unsafe.chainId;
     if (!supported(chain)) {
         return std::unexpected{Error::UnsupportedChain};
     }
-    if (heads.safe.chainId != chain || heads.finalized.chainId != chain ||
-        candidate.chainId != chain ||
+    if (heads.safe.chainId != chain || heads.finalized.chainId != chain || candidate.chainId != chain ||
         (canonicalAtHeight && canonicalAtHeight->chainId != chain)) {
         return std::unexpected{Error::ChainMismatch};
     }
-    if (!valid(heads.unsafe) || !valid(heads.safe) || !valid(heads.finalized) ||
-        !valid(candidate) || (canonicalAtHeight && !valid(*canonicalAtHeight))) {
+    if (!valid(heads.unsafe) || !valid(heads.safe) || !valid(heads.finalized) || !valid(candidate) ||
+        (canonicalAtHeight && !valid(*canonicalAtHeight))) {
         return std::unexpected{Error::InvalidIdentity};
     }
     if (heads.finalized.number > heads.safe.number || heads.safe.number > heads.unsafe.number ||
@@ -56,8 +53,7 @@ auto classify(
     }
     const std::array positions{heads.finalized, heads.safe, heads.unsafe};
     if (canonicalAtHeight) {
-        if (canonicalAtHeight->number != candidate.number ||
-            canonicalAtHeight->number > heads.unsafe.number) {
+        if (canonicalAtHeight->number != candidate.number || canonicalAtHeight->number > heads.unsafe.number) {
             return std::unexpected{Error::InconsistentCanonical};
         }
         for (const auto& head : positions) {

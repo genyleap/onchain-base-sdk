@@ -44,11 +44,10 @@ int httpTest()
     constexpr std::string_view valid{"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnull"};
     constexpr std::string_view chunked{
         "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n3\r\ncde\r\n0\r\n\r\n"};
-    const auto largeHeader = std::string{"HTTP/1.1 200 OK\r\nX-Probe: "} + std::string(256, 'a') +
-                             "\r\nContent-Length: 0\r\n\r\n";
+    const auto largeHeader =
+        std::string{"HTTP/1.1 200 OK\r\nX-Probe: "} + std::string(256, 'a') + "\r\nContent-Length: 0\r\n\r\n";
     if (parse(valid, 4) || parse(valid, 3) != http::error::body_limit || parse(chunked, 5) ||
-        parse(chunked, 4) != http::error::body_limit ||
-        parse(largeHeader, 4) != http::error::header_limit) {
+        parse(chunked, 4) != http::error::body_limit || parse(largeHeader, 4) != http::error::header_limit) {
         return 1;
     }
     return 0;

@@ -18,8 +18,8 @@ namespace onchain::identity::siwe::verification {
 
 namespace {
 
-auto checkChecksum(const siwe::Message& message, const crypto::KeccakProvider& keccak)
-    -> std::expected<void, Failure>
+auto checkChecksum(
+    const siwe::Message& message, const crypto::KeccakProvider& keccak) -> std::expected<void, Failure>
 {
     auto canonical = message.account.toHex();
     const auto lowercase = std::string_view{canonical}.substr(2);
@@ -43,9 +43,7 @@ auto checkChecksum(const siwe::Message& message, const crypto::KeccakProvider& k
     return {};
 }
 
-auto verifyDigest(
-    const siwe::Message& message,
-    const crypto::Signature& signature,
+auto verifyDigest(const siwe::Message& message, const crypto::Signature& signature,
     const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery) -> std::expected<core::Hash256, Failure>
 {
@@ -77,11 +75,8 @@ VerifiedMessage::VerifiedMessage(siwe::Message message, core::Hash256 digest)
 {
 }
 
-auto VerifiedMessage::verify(
-    std::string_view input,
-    const siwe::Policy& policy,
-    const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak,
+auto VerifiedMessage::verify(std::string_view input, const siwe::Policy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>
 {
     auto message = siwe::validate(input, policy);
@@ -95,11 +90,8 @@ auto VerifiedMessage::verify(
     return VerifiedMessage{std::move(*message), *digest};
 }
 
-auto VerifiedMessage::verifyExtended(
-    std::string_view input,
-    const siwe::ExtendedPolicy& policy,
-    const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak,
+auto VerifiedMessage::verifyExtended(std::string_view input, const siwe::ExtendedPolicy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery) -> std::expected<VerifiedMessage, Failure>
 {
     auto message = siwe::validateExtended(input, policy);

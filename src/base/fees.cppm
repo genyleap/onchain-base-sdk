@@ -46,8 +46,8 @@ enum class OperatorError {
  * @note Isthmus floors the product divided by 10^6; Jovian multiplies it by 100.
  * No chain/fork detection, gas/refund inference, or proof of a charged fee.
  */
-[[nodiscard]] auto operatorFee(OperatorFormula formula, const OperatorInputs& inputs) noexcept
-    -> std::expected<core::UInt256, OperatorError>;
+[[nodiscard]] auto operatorFee(OperatorFormula formula,
+    const OperatorInputs& inputs) noexcept -> std::expected<core::UInt256, OperatorError>;
 
 enum class Error {
     ExecutionFeeOverflow,

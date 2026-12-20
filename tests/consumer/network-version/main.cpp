@@ -28,8 +28,6 @@ int main(int argc, char** argv)
         return 2;
     }
     std::println(
-        "Headers: {}; loaded crypto runtime: {}",
-        OPENSSL_VERSION_TEXT,
-        OpenSSL_version(OPENSSL_VERSION));
+        "Headers: {}; loaded crypto runtime: {}", OPENSSL_VERSION_TEXT, OpenSSL_version(OPENSSL_VERSION));
     return 0;
 }

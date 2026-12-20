@@ -46,22 +46,22 @@ int ownership()
         return 1;
     }
     std::string challenge{"fixture"};
-    const std::array responseFields{http::FieldView{"PAYMENT-REQUIRED", challenge},
-                                    http::FieldView{"payment-required", "second"}};
+    const std::array responseFields{
+        http::FieldView{"PAYMENT-REQUIRED", challenge}, http::FieldView{"payment-required", "second"}};
     const auto response = http::acceptReply(*req, 402, responseFields, "", now);
     challenge.clear();
     return response && response->status() == 402 && response->body().empty() &&
-                   response->fields().size() == 2 &&
-                   response->fields()[0].value == "fixture" &&
-                   response->fields()[1].name == "payment-required" &&
-                   response->fields()[1].value == "second" ? 0 : 1;
+                   response->fields().size() == 2 && response->fields()[0].value == "fixture" &&
+                   response->fields()[1].name == "payment-required" && response->fields()[1].value == "second"
+               ? 0
+               : 1;
 }
 
 int invalid()
 {
     using transport::Error;
     const auto make = [](std::string_view path, std::span<const http::FieldView> fields = {},
-                         http::Method method = http::Method::Get, std::string_view body = "") {
+                          http::Method method = http::Method::Get, std::string_view body = "") {
         return http::Request::create(method, path, fields, body, options(), now);
     };
     const std::array invalidName{http::FieldView{"Bad Name", "a"}};
@@ -74,9 +74,8 @@ int invalid()
             return 1;
         }
     }
-    if (make("/", invalidName) || make("/", invalidValue) || make("/", reserved) ||
-        make("/", duplicate) || make("/", {}, http::Method::Get, "body") ||
-        make("/", {}, static_cast<http::Method>(99))) {
+    if (make("/", invalidName) || make("/", invalidValue) || make("/", reserved) || make("/", duplicate) ||
+        make("/", {}, http::Method::Get, "body") || make("/", {}, static_cast<http::Method>(99))) {
         return 1;
     }
     const auto req = request();
@@ -85,15 +84,16 @@ int invalid()
     }
     for (const auto status : {101, 199, 600}) {
         const auto reply = http::acceptReply(*req, static_cast<std::uint16_t>(status), {}, "", now);
-        if (reply || reply.error() != transport::Failure{Error::InvalidReply, transport::Delivery::ReplyReceived}) {
+        if (reply ||
+            reply.error() != transport::Failure{Error::InvalidReply, transport::Delivery::ReplyReceived}) {
             return 1;
         }
     }
-    return !http::acceptReply(*req, 204, {}, "body", now) &&
-                   !http::acceptReply(*req, 304, {}, "body", now) &&
+    return !http::acceptReply(*req, 204, {}, "body", now) && !http::acceptReply(*req, 304, {}, "body", now) &&
                    !http::acceptReply(*req, 200, invalidValue, "", now) &&
-                   http::acceptReply(*req, 204, {}, "", now) &&
-                   http::acceptReply(*req, 429, {}, "", now) ? 0 : 1;
+                   http::acceptReply(*req, 204, {}, "", now) && http::acceptReply(*req, 429, {}, "", now)
+               ? 0
+               : 1;
 }
 
 int limits()
@@ -116,19 +116,21 @@ int limits()
     const auto badTarget = http::Request::create(http::Method::Get, target, {}, "", controls, now);
     controls.replyLimit = 0;
     const auto badLimit = http::Request::create(http::Method::Get, "/", {}, "", controls, now);
-    return !oversized && oversized.error().code == Error::SizeLimit &&
-                   !late && late.error() == transport::Failure{Error::DeadlineExceeded, transport::Delivery::ReplyReceived} &&
-                   !bigHeaders && bigHeaders.error().code == Error::SizeLimit &&
-                   !manyHeaders && manyHeaders.error().code == Error::SizeLimit &&
-                   !badTarget && badTarget.error() == Error::SizeLimit &&
-                   !badLimit && badLimit.error() == Error::InvalidLimit &&
-                   http::acceptReply(*req, 402, {}, "ab", now) ? 0 : 1;
+    return !oversized && oversized.error().code == Error::SizeLimit && !late &&
+                   late.error() ==
+                       transport::Failure{Error::DeadlineExceeded, transport::Delivery::ReplyReceived} &&
+                   !bigHeaders && bigHeaders.error().code == Error::SizeLimit && !manyHeaders &&
+                   manyHeaders.error().code == Error::SizeLimit && !badTarget &&
+                   badTarget.error() == Error::SizeLimit && !badLimit &&
+                   badLimit.error() == Error::InvalidLimit && http::acceptReply(*req, 402, {}, "ab", now)
+               ? 0
+               : 1;
 }
 
 class FixtureTransport final : public http::Transport {
 public:
-    auto submit(http::Request request, http::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(
+        http::Request request, http::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (!completion) {
             return std::unexpected{transport::Error::InvalidCompletion};
@@ -166,13 +168,17 @@ int lifecycle()
     });
     const auto missing = adapter.submit(*req, {});
     stop.request_stop();
-    const auto cancelled = adapter.submit(*req, [&](http::Result) noexcept { ++calls; });
+    const auto cancelled = adapter.submit(*req, [&](http::Result) noexcept {
+        ++calls;
+    });
     const auto late = http::acceptReply(*req, 402, {}, "", controls.deadline);
-    return accepted && received && calls == 1 &&
-                   !missing && missing.error() == transport::Error::InvalidCompletion &&
-                   !cancelled && cancelled.error() == transport::Error::Cancelled &&
-                   !late && late.error() == transport::Failure{transport::Error::Cancelled, transport::Delivery::ReplyReceived}
-               ? 0 : 1;
+    return accepted && received && calls == 1 && !missing &&
+                   missing.error() == transport::Error::InvalidCompletion && !cancelled &&
+                   cancelled.error() == transport::Error::Cancelled && !late &&
+                   late.error() ==
+                       transport::Failure{transport::Error::Cancelled, transport::Delivery::ReplyReceived}
+               ? 0
+               : 1;
 }
 
 }
@@ -183,9 +189,17 @@ int main(int argc, char** argv)
         return 2;
     }
     const std::string_view test{argv[1]};
-    if (test == "ownership") { return ownership(); }
-    if (test == "invalid") { return invalid(); }
-    if (test == "limits") { return limits(); }
-    if (test == "lifecycle") { return lifecycle(); }
+    if (test == "ownership") {
+        return ownership();
+    }
+    if (test == "invalid") {
+        return invalid();
+    }
+    if (test == "limits") {
+        return limits();
+    }
+    if (test == "lifecycle") {
+        return lifecycle();
+    }
     return 2;
 }

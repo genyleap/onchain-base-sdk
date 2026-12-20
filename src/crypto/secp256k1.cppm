@@ -18,8 +18,8 @@ export namespace onchain::crypto {
 class Secp256k1Recovery final : public RecoveryProvider {
 public:
     /** @brief Recover and verify an uncompressed public key using the supplied parity. */
-    [[nodiscard]] auto recover(const core::Hash256& digest, const Signature& signature) const
-        -> std::expected<PublicKey, Error> override;
+    [[nodiscard]] auto recover(const core::Hash256& digest,
+        const Signature& signature) const -> std::expected<PublicKey, Error> override;
 };
 
 }

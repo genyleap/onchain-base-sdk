@@ -45,10 +45,12 @@ using onchain::test::wss::Fixture;
 // received read-only request on Anvil's WebSocket service inside network-none.
 class Bridge final : public transport::Transport {
 public:
-    explicit Bridge(std::filesystem::path certificate) : m_certificate{std::move(certificate)} {}
+    explicit Bridge(std::filesystem::path certificate) : m_certificate{std::move(certificate)}
+    {
+    }
 
-    auto submit(transport::Request request, transport::Completion completion)
-        -> std::expected<void, transport::Error> override
+    auto submit(transport::Request request,
+        transport::Completion completion) -> std::expected<void, transport::Error> override
     {
         if (m_backend && !m_backend->idle()) {
             return std::unexpected{transport::Error::Unavailable};
@@ -66,9 +68,11 @@ public:
             }
             return reply;
         };
-        auto backend = transport::WssTransport::create({
-            .address = "127.0.0.1", .hostname = "localhost", .target = "/rpc",
-            .port = m_peer->port(), .caFile = m_peer->certificate.string()});
+        auto backend = transport::WssTransport::create({.address = "127.0.0.1",
+            .hostname = "localhost",
+            .target = "/rpc",
+            .port = m_peer->port(),
+            .caFile = m_peer->certificate.string()});
         if (!backend) {
             return std::unexpected{transport::Error::Unavailable};
         }
@@ -96,14 +100,10 @@ private:
     std::unique_ptr<transport::WssTransport> m_backend;
 };
 
-auto readBlock(
-    Bridge& bridge,
-    rpc::Client& client,
-    const core::UInt256& chain,
+auto readBlock(Bridge& bridge, rpc::Client& client, const core::UInt256& chain,
     const core::Hash256& hash) -> std::expected<read::BlockBatch, read::ReadFailure>
 {
-    read::BlockReadSession session{
-        client, chain, hash, {.deadline = Clock::now() + std::chrono::seconds{20}}};
+    read::BlockReadSession session{client, chain, hash, {.deadline = Clock::now() + std::chrono::seconds{20}}};
     for (unsigned step{}; step < 8; ++step) {
         const auto result = session.advance();
         if (!result) {
@@ -134,7 +134,7 @@ auto control(std::string_view command) -> std::optional<core::Hash256>
 // independently checks the exact checkpoint/effect identities against node receipts.
 using Bytes = std::vector<std::uint8_t>;
 
-auto hex(std::span<const std::uint8_t> bytes) -> std::string
+std::string hex(std::span<const std::uint8_t> bytes)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     std::string result;
@@ -149,8 +149,7 @@ auto hex(std::span<const std::uint8_t> bytes) -> std::string
 auto unhex(std::string_view text) -> std::optional<Bytes>
 {
     constexpr std::string_view digits{"0123456789abcdef"};
-    if (text.empty() || text.size() % 2 != 0 ||
-        text.size() > events::maximumCheckpointBytes * 2) {
+    if (text.empty() || text.size() % 2 != 0 || text.size() > events::maximumCheckpointBytes * 2) {
         return std::nullopt;
     }
     Bytes result;
@@ -168,12 +167,12 @@ auto unhex(std::string_view text) -> std::optional<Bytes>
 
 class Store final : public events::CheckpointStore {
 public:
-    Store(core::UInt256 chain, core::Hash256 stream) : m_chain{chain}, m_stream{stream} {}
+    Store(core::UInt256 chain, core::Hash256 stream) : m_chain{chain}, m_stream{stream}
+    {
+    }
 
-    auto commit(events::CheckpointChange change,
-                std::span<const events::CheckpointBlock> before,
-                std::span<const events::CheckpointBlock> after) noexcept
-        -> events::CommitOutcome override
+    auto commit(events::CheckpointChange change, std::span<const events::CheckpointBlock> before,
+        std::span<const events::CheckpointBlock> after) noexcept -> events::CommitOutcome override
     {
         try {
             const auto expected = events::encodeCheckpoint(m_chain, m_stream, before);
@@ -280,8 +279,8 @@ int run(const std::filesystem::path& certificate)
     const auto rechecked = readBlock(fresh, freshClient, *chain, *anchorHash);
     if (!replacement || replacement->logs.size() != 1 ||
         replacement->header.position.number != original->header.position.number ||
-        replacement->logs.front().transactionHash == original->logs.front().transactionHash ||
-        !rechecked || rechecked->header != anchor->header || !rechecked->logs.empty()) {
+        replacement->logs.front().transactionHash == original->logs.front().transactionHash || !rechecked ||
+        rechecked->header != anchor->header || !rechecked->logs.empty()) {
         return 20;
     }
     const std::array path{replacement->header, rechecked->header};
@@ -312,7 +311,7 @@ int run(const std::filesystem::path& certificate)
         return 24;
     }
     std::println(stderr, "EVM replay height={} old={} new={} durable rollback and duplicate verified",
-                 replacement->header.position.number, originalHash->toHex(), replacementHash->toHex());
+        replacement->header.position.number, originalHash->toHex(), replacementHash->toHex());
     return 0;
 }
 

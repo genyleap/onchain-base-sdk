@@ -24,10 +24,7 @@ using Failure = std::variant<approval::Failure, json::PayloadFailure>;
  * network access, replay protection or settlement. Caller authenticates
  * observations and clock, and serializes access to borrowed inputs.
  */
-[[nodiscard]] auto validate(std::string_view input,
-                            const verification::VerifiedAuthorization& verified,
-                            const approval::Observation& current,
-                            const approval::Policy& policy)
-    -> std::expected<void, Failure>;
+[[nodiscard]] auto validate(std::string_view input, const verification::VerifiedAuthorization& verified,
+    const approval::Observation& current, const approval::Policy& policy) -> std::expected<void, Failure>;
 
 }

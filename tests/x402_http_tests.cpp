@@ -32,8 +32,7 @@ using onchain::test::x402::fixture;
 
 auto policy() -> x402::Policy
 {
-    return {
-        .chainId = *core::UInt256::fromDecimal("84532"),
+    return {.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
         .recipient = *core::Address::fromHex("0x209693Bc6afc0C5328bA36FaF03C514EF312287C"),
         .maximumAmount = *core::UInt256::fromDecimal("10000"),
@@ -53,12 +52,11 @@ bool rejects(std::uint16_t status, std::span<const wire::Header> fields, E error
 int profile()
 {
     const std::string value = " \t" + std::string{fixture} + "\t ";
-    const std::array fields{wire::Header{"Content-Type", "application/json"},
-                            wire::Header{"PaYmEnT-ReQuIrEd", value}};
+    const std::array fields{
+        wire::Header{"Content-Type", "application/json"}, wire::Header{"PaYmEnT-ReQuIrEd", value}};
     const auto result = wire::decodeRequired(402, fields, policy());
-    return result && result->amount.toDecimal() == "10000" &&
-                   result->chainId == policy().chainId && result->asset == policy().asset &&
-                   result->recipient == policy().recipient &&
+    return result && result->amount.toDecimal() == "10000" && result->chainId == policy().chainId &&
+                   result->asset == policy().asset && result->recipient == policy().recipient &&
                    result->resource == policy().resource && result->maxTimeoutSeconds == 60
                ? 0
                : 1;
@@ -86,10 +84,9 @@ int invalid()
                    rejects(402, duplicate, Error::DuplicatePaymentRequired) &&
                    rejects(402, missing, Error::MissingPaymentRequired) &&
                    rejects(402, malformed, base64::Error::NonCanonical) &&
-                   !wire::decodeRequired(402, combined, policy()) &&
-                   !result && std::holds_alternative<x402::json::Failure>(result.error()) &&
-                   !exceeded && exceeded.error() == wire::Failure{
-                       x402::json::Failure{x402::Error::AmountExceedsLimit}}
+                   !wire::decodeRequired(402, combined, policy()) && !result &&
+                   std::holds_alternative<x402::json::Failure>(result.error()) && !exceeded &&
+                   exceeded.error() == wire::Failure{x402::json::Failure{x402::Error::AmountExceedsLimit}}
                ? 0
                : 1;
 }
@@ -115,20 +112,20 @@ int limits()
 int bridge()
 {
     constexpr transport::Clock::time_point now{};
-    const auto req = http::Request::create(http::Method::Get, "/premium-data", {}, "",
-                                           {.deadline = now + std::chrono::seconds{1}}, now);
+    const auto req = http::Request::create(
+        http::Method::Get, "/premium-data", {}, "", {.deadline = now + std::chrono::seconds{1}}, now);
     if (!req) {
         return 1;
     }
     // Independently parsed response fixture; body is not a payment challenge.
     const auto makeResponse = [&req](std::uint16_t status, std::span<const http::FieldView> fields,
-                                     std::string_view body) {
+                                  std::string_view body) {
         return http::acceptReply(*req, status, fields, body, transport::Clock::time_point{});
     };
     auto result = [&]() -> std::expected<x402::Requirement, wire::Failure> {
         std::string header{fixture};
-        const std::array fields{http::FieldView{"Content-Type", "application/json"},
-                                http::FieldView{"PaYmEnT-ReQuIrEd", header}};
+        const std::array fields{
+            http::FieldView{"Content-Type", "application/json"}, http::FieldView{"PaYmEnT-ReQuIrEd", header}};
         const auto response = makeResponse(402, fields, "{}");
         header.clear();
         if (!response) {
@@ -136,12 +133,12 @@ int bridge()
         }
         return wire::decodeRequired(*response, policy());
     }();
-    if (!result || result->amount.toDecimal() != "10000" ||
-        result->resource != policy().resource || result->recipient != policy().recipient) {
+    if (!result || result->amount.toDecimal() != "10000" || result->resource != policy().resource ||
+        result->recipient != policy().recipient) {
         return 1;
     }
-    const std::array duplicate{http::FieldView{"PAYMENT-REQUIRED", fixture},
-                               http::FieldView{"payment-required", fixture}};
+    const std::array duplicate{
+        http::FieldView{"PAYMENT-REQUIRED", fixture}, http::FieldView{"payment-required", fixture}};
     const std::array valid{duplicate.front()};
     const auto repeated = makeResponse(402, duplicate, "");
     const auto ok = makeResponse(200, valid, "");
@@ -164,21 +161,19 @@ int bridge()
     return rejectsResponse(*repeated, wire::Failure{wire::Error::DuplicatePaymentRequired}) &&
                    rejectsResponse(*ok, wire::Failure{wire::Error::UnexpectedStatus}) &&
                    rejectsResponse(*bodyOnly, wire::Failure{wire::Error::MissingPaymentRequired}) &&
-                   rejectsResponse(*badBase64, wire::Failure{base64::Error::NonCanonical}) &&
-                   !exceeded && exceeded.error() == wire::Failure{
-                       x402::json::Failure{x402::Error::AmountExceedsLimit}}
+                   rejectsResponse(*badBase64, wire::Failure{base64::Error::NonCanonical}) && !exceeded &&
+                   exceeded.error() == wire::Failure{x402::json::Failure{x402::Error::AmountExceedsLimit}}
                ? 0
                : 1;
 }
-
 
 namespace json = x402::json;
 
 auto settlementPolicy() -> json::SettlementPolicy
 {
     return {.chainId = policy().chainId,
-            .payer = *core::Address::fromHex("0x857b06519E91e3A54538791bDbb0E22373e36b66"),
-            .amount = *core::UInt256::fromDecimal("10000")};
+        .payer = *core::Address::fromHex("0x857b06519E91e3A54538791bDbb0E22373e36b66"),
+        .amount = *core::UInt256::fromDecimal("10000")};
 }
 
 // Pinned V2 HTTP transport's example response, not actual chain evidence.
@@ -188,13 +183,12 @@ constexpr std::string_view settlementFixture{
 int settlement()
 {
     const std::string value = " \t" + std::string{settlementFixture} + "\t ";
-    const std::array fields{wire::Header{"Content-Type", "application/json"},
-                            wire::Header{"PaYmEnT-ReSpOnSe", value}};
+    const std::array fields{
+        wire::Header{"Content-Type", "application/json"}, wire::Header{"PaYmEnT-ReSpOnSe", value}};
     const auto result = wire::decodeResponse(200, fields, settlementPolicy());
     if (!result || result->httpStatus != 200 ||
-        result->report.status != json::SettlementStatus::ReportedSuccess ||
-        !result->report.transaction || !result->report.payer ||
-        *result->report.payer != settlementPolicy().payer) {
+        result->report.status != json::SettlementStatus::ReportedSuccess || !result->report.transaction ||
+        !result->report.payer || *result->report.payer != settlementPolicy().payer) {
         return 1;
     }
     // HTTP delivery and settlement are independent claims.
@@ -211,14 +205,16 @@ int settlement()
     if (!pending || !failed) {
         return 3;
     }
-    const auto pendingReport = wire::decodeResponse(402,
-        std::array{wire::Header{"PAYMENT-RESPONSE", *pending}}, settlementPolicy());
-    const auto failedReport = wire::decodeResponse(402,
-        std::array{wire::Header{"PAYMENT-RESPONSE", *failed}}, settlementPolicy());
+    const auto pendingReport =
+        wire::decodeResponse(402, std::array{wire::Header{"PAYMENT-RESPONSE", *pending}}, settlementPolicy());
+    const auto failedReport =
+        wire::decodeResponse(402, std::array{wire::Header{"PAYMENT-RESPONSE", *failed}}, settlementPolicy());
     return pendingReport && pendingReport->report.status == json::SettlementStatus::Pending &&
-                   pendingReport->report.transaction == result->report.transaction &&
-                   failedReport && failedReport->report.status == json::SettlementStatus::ReportedFailure &&
-                   !failedReport->report.transaction ? 0 : 4;
+                   pendingReport->report.transaction == result->report.transaction && failedReport &&
+                   failedReport->report.status == json::SettlementStatus::ReportedFailure &&
+                   !failedReport->report.transaction
+               ? 0
+               : 4;
 }
 
 template <typename E>
@@ -239,36 +235,39 @@ int settlementInvalid()
     const std::array<wire::Header, wire::maximumHeaderCount + 1> excessive{};
     const std::string large(wire::maximumHeaderBytes + 1, 'A');
     const auto oversized = base64::encode(std::string(json::maximumMessageSize + 1, 'x'));
-    const auto wrongNetwork = base64::encode(
-        R"({"success":false,"transaction":"","network":"eip155:8453"})");
+    const auto wrongNetwork = base64::encode(R"({"success":false,"transaction":"","network":"eip155:8453"})");
     if (!oversized || !wrongNetwork) {
         return 1;
     }
     return rejectsSettlement(101, valid, Error::UnexpectedStatus) &&
-        rejectsSettlement(600, valid, Error::UnexpectedStatus) &&
-        rejectsSettlement(200, duplicate, Error::DuplicatePaymentResponse) &&
-        rejectsSettlement(402, missing, Error::MissingPaymentResponse) &&
-        rejectsSettlement(200, malformed, base64::Error::NonCanonical) &&
-        !wire::decodeResponse(200, combined, settlementPolicy()) &&
-        rejectsSettlement(200, excessive, Error::HeaderLimit) &&
-        rejectsSettlement(200, std::array{valid.front(), wire::Header{"Other", large}}, Error::HeaderLimit) &&
-        rejectsSettlement(200, std::array{wire::Header{"payment-response", *oversized}}, base64::Error::SizeLimit) &&
-        rejectsSettlement(402, std::array{wire::Header{"payment-response", *wrongNetwork}},
-                          json::SettlementFailure{json::SettlementError::NetworkMismatch}) ? 0 : 2;
+                   rejectsSettlement(600, valid, Error::UnexpectedStatus) &&
+                   rejectsSettlement(200, duplicate, Error::DuplicatePaymentResponse) &&
+                   rejectsSettlement(402, missing, Error::MissingPaymentResponse) &&
+                   rejectsSettlement(200, malformed, base64::Error::NonCanonical) &&
+                   !wire::decodeResponse(200, combined, settlementPolicy()) &&
+                   rejectsSettlement(200, excessive, Error::HeaderLimit) &&
+                   rejectsSettlement(
+                       200, std::array{valid.front(), wire::Header{"Other", large}}, Error::HeaderLimit) &&
+                   rejectsSettlement(200, std::array{wire::Header{"payment-response", *oversized}},
+                       base64::Error::SizeLimit) &&
+                   rejectsSettlement(402, std::array{wire::Header{"payment-response", *wrongNetwork}},
+                       json::SettlementFailure{json::SettlementError::NetworkMismatch})
+               ? 0
+               : 2;
 }
 
 int settlementBridge()
 {
     constexpr transport::Clock::time_point now{};
-    const auto req = http::Request::create(http::Method::Get, "/premium-data", {}, "",
-                                           {.deadline = now + std::chrono::seconds{1}}, now);
+    const auto req = http::Request::create(
+        http::Method::Get, "/premium-data", {}, "", {.deadline = now + std::chrono::seconds{1}}, now);
     if (!req) {
         return 1;
     }
     const auto result = [&]() -> std::expected<wire::SettlementResponse, wire::SettlementFailure> {
         std::string header{settlementFixture};
-        const auto response = http::acceptReply(*req, 200,
-            std::array{http::FieldView{"PaYmEnT-ReSpOnSe", header}}, "{}", now);
+        const auto response =
+            http::acceptReply(*req, 200, std::array{http::FieldView{"PaYmEnT-ReSpOnSe", header}}, "{}", now);
         header.clear();
         if (!response) {
             return std::unexpected{wire::SettlementFailure{wire::Error::MissingPaymentResponse}};
@@ -281,8 +280,8 @@ int settlementBridge()
     }
     const auto duplicate = http::acceptReply(*req, 402,
         std::array{http::FieldView{"Payment-Response", settlementFixture},
-                   http::FieldView{"Other", "separate"},
-                   http::FieldView{"payment-response", settlementFixture}}, "", now);
+            http::FieldView{"Other", "separate"}, http::FieldView{"payment-response", settlementFixture}},
+        "", now);
     const auto bodyOnly = http::acceptReply(*req, 200, {}, settlementFixture, now);
     if (!duplicate || !bodyOnly) {
         return 3;
@@ -291,7 +290,8 @@ int settlementBridge()
     const auto missing = wire::decodeResponse(*bodyOnly, settlementPolicy());
     return !repeated && repeated.error() == wire::SettlementFailure{wire::Error::DuplicatePaymentResponse} &&
                    !missing && missing.error() == wire::SettlementFailure{wire::Error::MissingPaymentResponse}
-               ? 0 : 4;
+               ? 0
+               : 4;
 }
 
 }

@@ -36,29 +36,23 @@ struct DirectoryView final {
     int legacy{-1};
 };
 
-[[nodiscard]] auto openDirectory(std::string_view directory)
-    -> std::expected<DirectoryOwner, signing::JournalError>;
+[[nodiscard]] auto openDirectory(
+    std::string_view directory) -> std::expected<DirectoryOwner, signing::JournalError>;
 [[nodiscard]] bool privateDirectory(DirectoryView directory) noexcept;
-[[nodiscard]] auto openNew(DirectoryView directory, std::string_view name)
-    -> std::expected<RecordOwner, signing::JournalError>;
-[[nodiscard]] auto openExisting(DirectoryView directory, std::string_view name)
-    -> std::expected<std::optional<RecordOwner>, signing::JournalError>;
+[[nodiscard]] auto openNew(
+    DirectoryView directory, std::string_view name) -> std::expected<RecordOwner, signing::JournalError>;
+[[nodiscard]] auto openExisting(DirectoryView directory,
+    std::string_view name) -> std::expected<std::optional<RecordOwner>, signing::JournalError>;
 [[nodiscard]] bool privateRecord(const RecordFile& file) noexcept;
 [[nodiscard]] bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept;
-[[nodiscard]] auto readRecord(RecordFile& file, std::span<std::uint8_t> bytes) noexcept
-    -> std::expected<std::size_t, signing::JournalError>;
+[[nodiscard]] auto readRecord(RecordFile& file,
+    std::span<std::uint8_t> bytes) noexcept -> std::expected<std::size_t, signing::JournalError>;
 [[nodiscard]] bool commitRecord(DirectoryView directory, RecordFile& file) noexcept;
 
-[[nodiscard]] auto reserveRecord(
-    DirectoryView directory,
-    const crypto::KeccakProvider& provider,
+[[nodiscard]] auto reserveRecord(DirectoryView directory, const crypto::KeccakProvider& provider,
     const signing::RecoveryRecord& record) -> std::expected<void, signing::JournalError>;
-[[nodiscard]] auto loadRecord(
-    DirectoryView directory,
-    const crypto::KeccakProvider& provider,
-    const core::UInt256& chain,
-    const core::Address& sender,
-    std::uint64_t nonce)
-    -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
+[[nodiscard]] auto loadRecord(DirectoryView directory, const crypto::KeccakProvider& provider,
+    const core::UInt256& chain, const core::Address& sender,
+    std::uint64_t nonce) -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;
 
 }
