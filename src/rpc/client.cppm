@@ -60,8 +60,8 @@ public:
      * and around reply decoding, but cannot preempt bounded synchronous parsing.
      * Method/params are borrowed only during this call.
      */
-    [[nodiscard]] auto submit(std::string_view method, std::string_view params, transport::Options options,
-        Completion completion) -> std::expected<codec::RequestId, Failure>;
+    [[nodiscard]] std::expected<codec::RequestId, Failure> submit(
+        std::string_view method, std::string_view params, transport::Options options, Completion completion);
 
 private:
     transport::Transport& m_transport;

@@ -85,7 +85,7 @@ auto PreparedAuthorization::capture(const Requirement& requirement, const Fields
     return PreparedAuthorization{std::move(*checked), fields};
 }
 
-auto PreparedAuthorization::requirement() const -> Requirement
+Requirement PreparedAuthorization::requirement() const
 {
     return m_requirement;
 }

@@ -78,8 +78,8 @@ public:
     [[nodiscard]] static auto start(
         const TimedHeader& anchor) noexcept -> std::expected<TimedCursor, StreamFailure>;
 
-    [[nodiscard]] auto observe(
-        const TimedHeader& header) noexcept -> std::expected<evm::events::Observation, StreamFailure>;
+    [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> observe(
+        const TimedHeader& header) noexcept;
 
     /** @brief Consume a caller-correlated newHeads notification result. */
     [[nodiscard]] auto observe(
@@ -89,16 +89,15 @@ public:
     void interrupt() noexcept;
 
     /** @brief Rewind only after caller authenticates ancestor and rolls back effects. */
-    [[nodiscard]] auto rewind(
-        const evm::events::BlockPosition& ancestor) noexcept -> std::expected<std::size_t, StreamFailure>;
+    [[nodiscard]] std::expected<std::size_t, StreamFailure> rewind(
+        const evm::events::BlockPosition& ancestor) noexcept;
 
-    [[nodiscard]] auto tip() const noexcept -> TimedHeader;
-    [[nodiscard]] auto failure() const noexcept -> std::optional<StreamFailure>;
+    [[nodiscard]] TimedHeader tip() const noexcept;
+    [[nodiscard]] std::optional<StreamFailure> failure() const noexcept;
 
 private:
     explicit TimedCursor(const TimedHeader& anchor, evm::events::BlockCursor cursor) noexcept;
-    [[nodiscard]] auto fail(
-        StreamFailure error) noexcept -> std::expected<evm::events::Observation, StreamFailure>;
+    [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> fail(StreamFailure error) noexcept;
 
     evm::events::BlockCursor m_cursor;
     std::array<std::uint64_t, evm::events::maximumBlockHistory> m_times{};
@@ -115,8 +114,8 @@ struct TimedTransaction final {
 /** @brief Match a mined transaction result against independently selected block/hash.
  * @note Reject pending/null identity; no transaction inclusion or finality proof.
  */
-[[nodiscard]] auto decodeTransaction(const TimedHeader& block, const core::Hash256& expected,
-    const onchain::rpc::codec::Success& result) -> std::expected<TimedTransaction, Failure>;
+[[nodiscard]] std::expected<TimedTransaction, Failure> decodeTransaction(
+    const TimedHeader& block, const core::Hash256& expected, const onchain::rpc::codec::Success& result);
 
 /** @brief Header-correlated mined log observation; preserves removal status. */
 struct TimedLog final {

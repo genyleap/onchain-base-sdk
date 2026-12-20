@@ -180,8 +180,8 @@ std::expected<core::Hash256, crypto::Error> hashCanonicalName(
     return node;
 }
 
-auto hashName(std::string_view name, const crypto::KeccakProvider& provider,
-    AsciiProfile profile) -> std::expected<core::Hash256, crypto::Error>
+std::expected<core::Hash256, crypto::Error> hashName(
+    std::string_view name, const crypto::KeccakProvider& provider, AsciiProfile profile)
 {
     if (const auto valid = validateName(name, profile); !valid) {
         return std::unexpected{valid.error()};
@@ -235,8 +235,8 @@ std::expected<std::string, crypto::Error> normalizeUtf8Name(
     return normalized;
 }
 
-auto nameHashNormalizedUtf8(std::string_view name, const NameNormalizer& normalizer,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
+std::expected<core::Hash256, crypto::Error> nameHashNormalizedUtf8(
+    std::string_view name, const NameNormalizer& normalizer, const crypto::KeccakProvider& provider)
 {
     const auto normalized = normalizeUtf8Name(name, normalizer);
     if (!normalized) {
@@ -259,8 +259,8 @@ std::expected<core::UInt256, crypto::Error> coinType(const core::UInt256& chainI
     return std::unexpected{crypto::Error::InvalidInput};
 }
 
-auto reverseNode(const core::Address& account, const core::UInt256& chainId,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
+std::expected<core::Hash256, crypto::Error> reverseNode(
+    const core::Address& account, const core::UInt256& chainId, const crypto::KeccakProvider& provider)
 {
     const auto coin = coinType(chainId);
     if (!coin) {

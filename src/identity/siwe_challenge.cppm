@@ -83,8 +83,8 @@ using Failure = std::variant<siwe::Error, Error>;
  * Success records confirmed consumption only, not an authenticated session.
  * No implicit retry or store call on local validation failure.
  */
-[[nodiscard]] auto consume(const verification::VerifiedMessage& verified, const siwe::Policy& current,
-    const Scope& scope, Store& store) -> std::expected<void, Failure>;
+[[nodiscard]] std::expected<void, Failure> consume(const verification::VerifiedMessage& verified,
+    const siwe::Policy& current, const Scope& scope, Store& store);
 
 /** @brief Consume only after revalidating every extended field under current policy.
  * @note Same store, exact signed bytes, scope, clock and no-retry contract as consume.

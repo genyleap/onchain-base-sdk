@@ -40,8 +40,8 @@ using PreparedCall = std::expected<contract::Call, Failure>;
 [[nodiscard]] PreparedCall approve(Target token, const core::Address& spender, const core::UInt256& amount);
 
 /** @brief Prepare transferFrom(address,address,uint256) in owner/recipient/amount order. */
-[[nodiscard]] auto transferFrom(Target token, const core::Address& owner, const core::Address& recipient,
-    const core::UInt256& amount) -> PreparedCall;
+[[nodiscard]] PreparedCall transferFrom(
+    Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& amount);
 
 /** @brief Prepare optional name() metadata query; no metadata fallback. */
 [[nodiscard]] PreparedCall name(Target token);

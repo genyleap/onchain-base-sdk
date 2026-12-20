@@ -44,8 +44,8 @@ constexpr std::string_view implementation{"0x16617468cd2c249a85db54ee06b9f2df777
 constexpr std::string_view implementationSlot{
     "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"};
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
-    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
+std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     if (!client.submit(method, params, {.deadline = deadline, .replyLimit = 128 * 1024},

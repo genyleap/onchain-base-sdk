@@ -91,8 +91,8 @@ public:
  * No silent transformation, fallback or authentication. Both providers are
  * explicitly trusted; errors propagate. Input is borrowed synchronously.
  */
-[[nodiscard]] auto nameHashNormalizedUtf8(std::string_view name, const NameNormalizer& normalizer,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
+[[nodiscard]] std::expected<core::Hash256, crypto::Error> nameHashNormalizedUtf8(
+    std::string_view name, const NameNormalizer& normalizer, const crypto::KeccakProvider& provider);
 
 /** @brief Map the two supported Base chain IDs to ENSIP-11 coin types; reject other chains. */
 [[nodiscard]] std::expected<core::UInt256, crypto::Error> coinType(const core::UInt256& chainId);
@@ -103,7 +103,7 @@ public:
  * registered record or authenticated identity. Provider errors propagate;
  * serialization of the address may allocate. No network operation.
  */
-[[nodiscard]] auto reverseNode(const core::Address& account, const core::UInt256& chainId,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
+[[nodiscard]] std::expected<core::Hash256, crypto::Error> reverseNode(
+    const core::Address& account, const core::UInt256& chainId, const crypto::KeccakProvider& provider);
 
 }

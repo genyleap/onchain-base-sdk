@@ -173,8 +173,8 @@ auto SimulationSession::create(client::Client& client, const signing::PreparedTr
         new SimulationSession{client, prepared, block, options, std::move(*params)}};
 }
 
-auto SimulationSession::dispatch(
-    std::string_view method, std::string_view params, State next) -> std::expected<void, Failure>
+std::expected<void, Failure> SimulationSession::dispatch(
+    std::string_view method, std::string_view params, State next)
 {
     m_state = State::Failed;
     auto pending = std::make_shared<Pending>();
@@ -300,8 +300,8 @@ auto SubmissionSession::dispatch(
     return {};
 }
 
-auto SubmissionSession::settle(
-    const signing::SubmissionEvidence& evidence) noexcept -> std::expected<void, signing::SubmissionError>
+std::expected<void, signing::SubmissionError> SubmissionSession::settle(
+    const signing::SubmissionEvidence& evidence) noexcept
 {
     m_phase = SubmissionPhase::Failed;
     m_pending.reset();
@@ -417,7 +417,7 @@ auto SubmissionSession::advance(
     return acknowledgement;
 }
 
-auto SubmissionSession::phase() const noexcept -> SubmissionPhase
+SubmissionPhase SubmissionSession::phase() const noexcept
 {
     return m_phase;
 }
@@ -478,7 +478,7 @@ auto JournaledSubmissionSession::advance(
     return *result;
 }
 
-auto JournaledSubmissionSession::phase() const noexcept -> SubmissionPhase
+SubmissionPhase JournaledSubmissionSession::phase() const noexcept
 {
     return m_failed ? SubmissionPhase::Failed : m_session.phase();
 }
@@ -710,8 +710,8 @@ auto advanceObservation(const signing::RecoveryIdentity& identity,
 
 }
 
-auto ReconciliationSession::dispatch(std::string_view method, std::string_view params,
-    ObservationPhase phase) -> std::expected<void, ObservationFailure>
+std::expected<void, ObservationFailure> ReconciliationSession::dispatch(
+    std::string_view method, std::string_view params, ObservationPhase phase)
 {
     return dispatchObservation(m_client, m_options, m_phase, m_pending, method, params, phase);
 }
@@ -733,8 +733,8 @@ RecoveryObservationSession::RecoveryObservationSession(client::Client& client,
 {
 }
 
-auto RecoveryObservationSession::dispatch(std::string_view method, std::string_view params,
-    ObservationPhase phase) -> std::expected<void, ObservationFailure>
+std::expected<void, ObservationFailure> RecoveryObservationSession::dispatch(
+    std::string_view method, std::string_view params, ObservationPhase phase)
 {
     return dispatchObservation(m_client, m_options, m_phase, m_pending, method, params, phase);
 }
@@ -748,7 +748,7 @@ auto RecoveryObservationSession::advance()
         });
 }
 
-auto RecoveryObservationSession::phase() const noexcept -> ObservationPhase
+ObservationPhase RecoveryObservationSession::phase() const noexcept
 {
     return m_phase;
 }
@@ -781,7 +781,7 @@ auto applyReconciliation(signing::SubmissionTracker& tracker, const Reconciliati
     return ReconciliationAssessment{.state = tracker.state(), .nonceRelation = relation};
 }
 
-auto ReconciliationSession::phase() const noexcept -> ObservationPhase
+ObservationPhase ReconciliationSession::phase() const noexcept
 {
     return m_phase;
 }

@@ -28,7 +28,7 @@ struct Evidence final {
     std::chrono::sys_seconds blockTime;
 
     /** @brief Borrow-free view of the accepted exact empty-code value. */
-    [[nodiscard]] auto observation() const noexcept -> account::Observation;
+    [[nodiscard]] account::Observation observation() const noexcept;
 };
 
 enum class Error {

@@ -212,13 +212,13 @@ public:
         std::string_view params = "[]") -> std::expected<PendingRequest, RoutingFailure>;
 
     /** @brief Register a decoded opaque ID; no remote operation. */
-    [[nodiscard]] auto registerSubscription(std::string_view id) -> std::expected<void, RoutingError>;
+    [[nodiscard]] std::expected<void, RoutingError> registerSubscription(std::string_view id);
 
     /** @brief Remove a local ID after confirmed unsubscription. */
-    [[nodiscard]] auto removeSubscription(std::string_view id) -> std::expected<void, RoutingError>;
+    [[nodiscard]] std::expected<void, RoutingError> removeSubscription(std::string_view id);
 
     /** @brief Match a response or registered notification, fail closed otherwise. */
-    [[nodiscard]] auto route(std::string_view payload) -> std::expected<Inbound, RoutingFailure>;
+    [[nodiscard]] std::expected<Inbound, RoutingFailure> route(std::string_view payload);
 
     /** @brief Permanently discard connection-local routing state. */
     void invalidate() noexcept;
@@ -263,16 +263,16 @@ public:
     auto operator=(const NotificationQueue&) -> NotificationQueue& = delete;
 
     /** @brief Copy one routed notification, without retaining borrowed input. */
-    [[nodiscard]] auto push(const SubscriptionNotification& notification) -> std::expected<void, QueueError>;
+    [[nodiscard]] std::expected<void, QueueError> push(const SubscriptionNotification& notification);
 
     /** @brief Remove the oldest owning item, including after closure or failure. */
-    [[nodiscard]] auto pop() noexcept -> std::optional<SubscriptionNotification>;
+    [[nodiscard]] std::optional<SubscriptionNotification> pop() noexcept;
 
     /** @brief Close ingress without losing queued items or an earlier failure. */
     void close() noexcept;
 
     [[nodiscard]] bool active() const noexcept;
-    [[nodiscard]] auto failure() const noexcept -> std::optional<QueueError>;
+    [[nodiscard]] std::optional<QueueError> failure() const noexcept;
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] std::size_t queuedBytes() const noexcept;
 
@@ -319,17 +319,16 @@ public:
     auto operator=(const SubscriptionSession&) -> SubscriptionSession& = delete;
 
     /** @brief Reserve eth_subscribe with caller-specified JSON array parameters. */
-    [[nodiscard]] auto subscribe(
-        std::string_view params) -> std::expected<PendingRequest, SubscriptionFailure>;
+    [[nodiscard]] std::expected<PendingRequest, SubscriptionFailure> subscribe(std::string_view params);
 
     /** @brief Reserve eth_unsubscribe for the exact registered opaque ID. */
-    [[nodiscard]] auto unsubscribe() -> std::expected<PendingRequest, SubscriptionFailure>;
+    [[nodiscard]] std::expected<PendingRequest, SubscriptionFailure> unsubscribe();
 
     /** @brief Consume a correlated reply or queue a registered notification. */
-    [[nodiscard]] auto receive(std::string_view payload) -> std::expected<void, SubscriptionFailure>;
+    [[nodiscard]] std::expected<void, SubscriptionFailure> receive(std::string_view payload);
 
     /** @brief Drain the oldest notification, including after terminal state. */
-    [[nodiscard]] auto pop() noexcept -> std::optional<SubscriptionNotification>;
+    [[nodiscard]] std::optional<SubscriptionNotification> pop() noexcept;
 
     /** @brief Invalidate a connection with uncertain continuity; no network operation. */
     void abandon() noexcept;

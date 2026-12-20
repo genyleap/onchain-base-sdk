@@ -115,8 +115,8 @@ bool pending(const auto& result)
     return result && !*result;
 }
 
-auto readFee(const oracle::rpc::Query& query, const signing::BlockObservation& block,
-    std::uint8_t fee) -> std::optional<oracle::rpc::Observation>
+std::optional<oracle::rpc::Observation> readFee(
+    const oracle::rpc::Query& query, const signing::BlockObservation& block, std::uint8_t fee)
 {
     ScriptedTransport io;
     client::Client endpoint{io};

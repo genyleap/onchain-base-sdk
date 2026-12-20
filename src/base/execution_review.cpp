@@ -266,23 +266,23 @@ auto Review::capture(
     return Review{std::move(intent), std::move(evidence), *result, now};
 }
 
-auto Review::terms() const -> Terms
+Terms Review::terms() const
 {
     return m_terms;
 }
 
-auto Review::observation() const -> Observation
+Observation Review::observation() const
 {
     return m_observed;
 }
 
-auto Review::economics() const noexcept -> Economics
+Economics Review::economics() const noexcept
 {
     return m_economics;
 }
 
-auto Review::approve(const Observation& current, std::uint64_t now,
-    Decision decision) const -> std::expected<Approved, Failure>
+std::expected<Approved, Failure> Review::approve(
+    const Observation& current, std::uint64_t now, Decision decision) const
 {
     if (decision != Decision::Approve) {
         return std::unexpected{Failure{Error::NotApproved}};
@@ -372,8 +372,8 @@ bool validPermitState(const PermitAllowanceState& state) noexcept
            });
 }
 
-auto checkPermitAllowance(const PermitAllowanceTransition& permit, const core::Address& sender,
-    std::uint64_t blockSeconds) -> std::expected<void, ObligationError>
+std::expected<void, ObligationError> checkPermitAllowance(
+    const PermitAllowanceTransition& permit, const core::Address& sender, std::uint64_t blockSeconds)
 {
     if (permit.permit2 == zeroAddress || permit.owner != sender || permit.permit2 == sender ||
         permit.token == zeroAddress || permit.token == permit.permit2 || permit.spender == zeroAddress ||
@@ -416,8 +416,8 @@ std::expected<void, ObligationError> checkPermitBitmap(
     return {};
 }
 
-auto checkObligation(const Obligation& obligation, const core::Address& sender,
-    std::uint64_t blockSeconds) -> std::expected<void, ObligationError>
+std::expected<void, ObligationError> checkObligation(
+    const Obligation& obligation, const core::Address& sender, std::uint64_t blockSeconds)
 {
     if (const auto* allowance = std::get_if<AllowanceTransition>(&obligation)) {
         if (allowance->token == zeroAddress || allowance->owner != sender ||
@@ -497,8 +497,8 @@ bool checkPositionOwner(const PositionLiquidityTransition& position, std::span<c
     return false;
 }
 
-auto checkObligations(const Observation& observed, std::span<const Obligation> intent,
-    const ObligationEvidence& evidence) -> std::expected<void, ObligationError>
+std::expected<void, ObligationError> checkObligations(
+    const Observation& observed, std::span<const Obligation> intent, const ObligationEvidence& evidence)
 {
     if (intent.empty() || intent.size() > maximumObligations) {
         return std::unexpected{ObligationError::InvalidIntent};
@@ -549,28 +549,28 @@ auto ObligationReview::capture(const Terms& terms, const Observation& observed,
     return ObligationReview{*economic, {intent.begin(), intent.end()}};
 }
 
-auto ObligationReview::terms() const -> Terms
+Terms ObligationReview::terms() const
 {
     return m_economic.terms();
 }
 
-auto ObligationReview::observation() const -> Observation
+Observation ObligationReview::observation() const
 {
     return m_economic.observation();
 }
 
-auto ObligationReview::economics() const noexcept -> Economics
+Economics ObligationReview::economics() const noexcept
 {
     return m_economic.economics();
 }
 
-auto ObligationReview::obligations() const -> std::vector<Obligation>
+std::vector<Obligation> ObligationReview::obligations() const
 {
     return m_obligations;
 }
 
-auto ObligationReview::approve(const Observation& current, const ObligationEvidence& evidence,
-    std::uint64_t now, Decision decision) const -> std::expected<Approved, ObligationFailure>
+std::expected<Approved, ObligationFailure> ObligationReview::approve(const Observation& current,
+    const ObligationEvidence& evidence, std::uint64_t now, Decision decision) const
 {
     const auto checked = checkObligations(current, m_obligations, evidence);
     if (!checked) {

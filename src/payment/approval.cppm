@@ -101,10 +101,10 @@ public:
     auto operator=(const Review&) -> Review& = delete;
 
     /** @brief Return an independent owning copy of the authorization. */
-    [[nodiscard]] auto prepared() const -> authorization::PreparedAuthorization;
+    [[nodiscard]] authorization::PreparedAuthorization prepared() const;
 
     /** @brief Return the exact digest shown for review. */
-    [[nodiscard]] auto hashes() const noexcept -> digest::AuthorizationDigest;
+    [[nodiscard]] digest::AuthorizationDigest hashes() const noexcept;
 
     /** @brief Return the caller-attested observation by value. */
     [[nodiscard]] Observation observation() const noexcept;
@@ -145,8 +145,8 @@ public:
      * @note No independent chain query; caller must supply fresh evidence.
      * Allocation may throw.
      */
-    [[nodiscard]] auto checkCurrent(
-        const Observation& current, const Policy& policy) const -> std::expected<void, Failure>;
+    [[nodiscard]] std::expected<void, Failure> checkCurrent(
+        const Observation& current, const Policy& policy) const;
 
     /** @brief Return a copy of the exact approved review. */
     [[nodiscard]] Review review() const;

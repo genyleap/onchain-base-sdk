@@ -44,8 +44,8 @@ using Failure = std::variant<Error, encoding::base64::Error, json::Failure>;
  * values toward the local byte budget. Caller owns HTTP parsing, origin
  * authentication and trusted policy. No request, retry, signing or payment.
  */
-[[nodiscard]] auto decodeRequired(std::uint16_t status, std::span<const Header> headers,
-    const Policy& policy) -> std::expected<Requirement, Failure>;
+[[nodiscard]] std::expected<Requirement, Failure> decodeRequired(
+    std::uint16_t status, std::span<const Header> headers, const Policy& policy);
 
 /** @brief Project an owning HTTP response through the same passive x402 validator.
  * @note Borrow the response and policy only during the call. Preserve every
@@ -78,7 +78,7 @@ using SettlementFailure = std::variant<Error, encoding::base64::Error, json::Set
 /** @brief Project an owning HTTP response with all initial header occurrences.
  * @note Same passive semantics as the raw header overload.
  */
-[[nodiscard]] auto decodeResponse(const transport::http::Response& response,
-    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>;
+[[nodiscard]] std::expected<SettlementResponse, SettlementFailure> decodeResponse(
+    const transport::http::Response& response, const json::SettlementPolicy& policy);
 
 }

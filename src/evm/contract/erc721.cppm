@@ -26,12 +26,12 @@ using PreparedCall = std::expected<contract::Call, Failure>;
 [[nodiscard]] PreparedCall isApprovedForAll(
     Target token, const core::Address& owner, const core::Address& operatorAddress);
 
-[[nodiscard]] auto transferFrom(Target token, const core::Address& owner, const core::Address& recipient,
-    const core::UInt256& tokenId) -> PreparedCall;
-[[nodiscard]] auto safeTransferFrom(Target token, const core::Address& owner, const core::Address& recipient,
-    const core::UInt256& tokenId) -> PreparedCall;
-[[nodiscard]] auto safeTransferFrom(Target token, const core::Address& owner, const core::Address& recipient,
-    const core::UInt256& tokenId, std::span<const std::uint8_t> data) -> PreparedCall;
+[[nodiscard]] PreparedCall transferFrom(
+    Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& tokenId);
+[[nodiscard]] PreparedCall safeTransferFrom(
+    Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& tokenId);
+[[nodiscard]] PreparedCall safeTransferFrom(Target token, const core::Address& owner,
+    const core::Address& recipient, const core::UInt256& tokenId, std::span<const std::uint8_t> data);
 [[nodiscard]] PreparedCall approve(Target token, const core::Address& approved, const core::UInt256& tokenId);
 [[nodiscard]] PreparedCall setApprovalForAll(
     Target token, const core::Address& operatorAddress, bool approved);

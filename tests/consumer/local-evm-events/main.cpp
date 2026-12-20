@@ -100,8 +100,8 @@ private:
     std::unique_ptr<transport::WssTransport> m_backend;
 };
 
-auto readBlock(Bridge& bridge, rpc::Client& client, const core::UInt256& chain,
-    const core::Hash256& hash) -> std::expected<read::BlockBatch, read::ReadFailure>
+std::expected<read::BlockBatch, read::ReadFailure> readBlock(
+    Bridge& bridge, rpc::Client& client, const core::UInt256& chain, const core::Hash256& hash)
 {
     read::BlockReadSession session{client, chain, hash, {.deadline = Clock::now() + std::chrono::seconds{20}}};
     for (unsigned step{}; step < 8; ++step) {

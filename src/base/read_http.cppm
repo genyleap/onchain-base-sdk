@@ -107,8 +107,8 @@ public:
     auto operator=(const StocksSequenceSession&) -> StocksSequenceSession& = delete;
 
     /** @brief Empty optional means pending or ready for the next explicit advance. */
-    [[nodiscard]] auto advance(transport::Clock::time_point now) -> SequenceResult;
-    [[nodiscard]] auto phase() const noexcept -> SequencePhase;
+    [[nodiscard]] SequenceResult advance(transport::Clock::time_point now);
+    [[nodiscard]] SequencePhase phase() const noexcept;
 
 private:
     struct Pending final {
@@ -165,14 +165,14 @@ using DetailedPositionCompletion = std::move_only_function<void(DetailedPosition
  * exactly one terminal result, possibly inline. Keep adapter and any external
  * callback state alive until completion. Allocation may throw before acceptance.
  */
-[[nodiscard]] auto submit(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    earn::ReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    EarnCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, earn::ReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, EarnCompletion completion);
 
 /** @brief Same lifetime and origin contract for Stocks reads. */
-[[nodiscard]] auto submit(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    stocks::ReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    StocksCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, stocks::ReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, StocksCompletion completion);
 
 /**
  * @brief Submit one asset reference GET; preserve Location field multiplicity.
@@ -180,14 +180,14 @@ using DetailedPositionCompletion = std::move_only_function<void(DetailedPosition
  * body to maximumAssetReplySize, ignore its contents and do not follow Location.
  * A reported reference is untrusted and not a downloaded or authenticated file.
  */
-[[nodiscard]] auto submit(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    stocks::AssetReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    AssetCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, stocks::AssetReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, AssetCompletion completion);
 
 /** @brief Enriched discovery with the same bounded JSON and completion contract. */
-[[nodiscard]] auto submit(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    earn::CatalogReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    CatalogCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, earn::CatalogReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, CatalogCompletion completion);
 
 /**
  * @brief Same owning GET contract as submit, with opt-in typed Earn rejections.
@@ -195,23 +195,23 @@ using DetailedPositionCompletion = std::move_only_function<void(DetailedPosition
  * No raw error body is retained; redact returned diagnostics before logging.
  * Existing submit overloads and their failure variants are unchanged.
  */
-[[nodiscard]] auto submitDetailed(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    earn::ReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    DetailedEarnCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, earn::ReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, DetailedEarnCompletion completion);
 
 /** @brief Enriched Earn discovery with the same opt-in rejection contract. */
-[[nodiscard]] auto submitDetailed(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    earn::CatalogReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    DetailedCatalogCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, earn::CatalogReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, DetailedCatalogCompletion completion);
 
 /** @brief Enriched position observation with the existing owning GET contract. */
-[[nodiscard]] auto submit(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    earn::PositionReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    PositionCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, earn::PositionReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, PositionCompletion completion);
 
 /** @brief Enriched position observation with opt-in typed service rejections. */
-[[nodiscard]] auto submitDetailed(transport::http::Transport& adapter, std::string_view configuredOrigin,
-    earn::PositionReadRequest plan, transport::Options options, transport::Clock::time_point now,
-    DetailedPositionCompletion completion) -> std::expected<void, StartFailure>;
+[[nodiscard]] std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter,
+    std::string_view configuredOrigin, earn::PositionReadRequest plan, transport::Options options,
+    transport::Clock::time_point now, DetailedPositionCompletion completion);
 
 }

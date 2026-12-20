@@ -75,8 +75,8 @@ std::string callParams(const evm::contract::Call& call, const Block& block)
     return params;
 }
 
-auto matchesObservation(const Observation& actual, const core::Hash256& node, const Block& block,
-    PreparedCall expected) -> std::expected<void, ConfirmationFailure>
+std::expected<void, ConfirmationFailure> matchesObservation(
+    const Observation& actual, const core::Hash256& node, const Block& block, PreparedCall expected)
 {
     using Failure = ConfirmationFailure;
     if (!expected) {
@@ -425,8 +425,8 @@ auto RegistrarNameSession::phase() const noexcept -> Phase
 
 namespace {
 
-auto hashForwardName(std::string_view name, const PrimaryNameProfile& profile,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>
+std::expected<core::Hash256, crypto::Error> hashForwardName(
+    std::string_view name, const PrimaryNameProfile& profile, const crypto::KeccakProvider& provider)
 {
     if (const auto* ascii = std::get_if<AsciiNameProfile>(&profile)) {
         switch (*ascii) {
@@ -596,7 +596,7 @@ auto PrimaryNameSession::advance() -> std::expected<std::optional<PrimaryName>, 
     }
 }
 
-auto PrimaryNameSession::phase() const noexcept -> PrimaryReadPhase
+PrimaryReadPhase PrimaryNameSession::phase() const noexcept
 {
     return m_phase;
 }
@@ -716,7 +716,7 @@ auto RegistrarPrimaryNameSession::advance()
     return std::move(*confirmed);
 }
 
-auto RegistrarPrimaryNameSession::phase() const noexcept -> PrimaryReadPhase
+PrimaryReadPhase RegistrarPrimaryNameSession::phase() const noexcept
 {
     return m_phase;
 }

@@ -118,9 +118,9 @@ using CaptureFailure = std::variant<Error, execution_review::Failure, oracle::Fa
  * Caller authenticates provenance and completeness of all evidence, including
  * actual call semantics and effects; no independent consensus or trace proof.
  */
-[[nodiscard]] auto capture(const Terms& terms, const txrpc::SimulationResult& simulated,
-    const AccountObservation& account, const oracle::rpc::Observation& l1,
-    const oracle::rpc::Observation& operatorFee, const SupplementalEvidence& supplemental,
-    std::uint64_t now) -> std::expected<Review, CaptureFailure>;
+[[nodiscard]] std::expected<Review, CaptureFailure> capture(const Terms& terms,
+    const txrpc::SimulationResult& simulated, const AccountObservation& account,
+    const oracle::rpc::Observation& l1, const oracle::rpc::Observation& operatorFee,
+    const SupplementalEvidence& supplemental, std::uint64_t now);
 
 }

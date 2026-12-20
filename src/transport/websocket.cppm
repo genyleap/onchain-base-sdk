@@ -105,17 +105,17 @@ public:
     WssSession& operator=(const WssSession&) = delete;
 
     /** @brief Accept a connection operation from Idle only. */
-    [[nodiscard]] auto connect(Options options, SessionCompletion completion) -> std::expected<void, Error>;
+    [[nodiscard]] std::expected<void, Error> connect(Options options, SessionCompletion completion);
 
     /** @brief Copy and accept one nonempty UTF-8 message on an open session. */
-    [[nodiscard]] auto send(std::string_view payload, Options options,
-        SessionCompletion completion) -> std::expected<void, Error>;
+    [[nodiscard]] std::expected<void, Error> send(
+        std::string_view payload, Options options, SessionCompletion completion);
 
     /** @brief Accept one bounded text receive on an open session; empty text is valid. */
-    [[nodiscard]] auto receive(Options options, Completion completion) -> std::expected<void, Error>;
+    [[nodiscard]] std::expected<void, Error> receive(Options options, Completion completion);
 
     /** @brief Accept normal protocol close from Open; no other pending operation. */
-    [[nodiscard]] auto close(Options options, SessionCompletion completion) -> std::expected<void, Error>;
+    [[nodiscard]] std::expected<void, Error> close(Options options, SessionCompletion completion);
 
     /** @brief Progress I/O and deliver terminal operation callbacks. */
     void poll() noexcept;

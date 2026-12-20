@@ -17,9 +17,9 @@ import onchain.transport.https;
 
 namespace onchain::base::read_https {
 
-auto submit(transport::HttpsHttpTransport& adapter, earn::ReadRequest plan, transport::Options options,
-    transport::Clock::time_point now,
-    read_http::EarnCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submit(transport::HttpsHttpTransport& adapter,
+    earn::ReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::EarnCompletion completion)
 {
     if (!adapter.matchesOrigin("api.base.org", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
@@ -28,9 +28,9 @@ auto submit(transport::HttpsHttpTransport& adapter, earn::ReadRequest plan, tran
         adapter, earn::ReadRequest::origin, std::move(plan), options, now, std::move(completion));
 }
 
-auto submit(transport::HttpsHttpTransport& adapter, stocks::ReadRequest plan, transport::Options options,
-    transport::Clock::time_point now,
-    read_http::StocksCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submit(transport::HttpsHttpTransport& adapter,
+    stocks::ReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::StocksCompletion completion)
 {
     if (!adapter.matchesOrigin("api.coinbase.com", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
@@ -63,9 +63,9 @@ auto actionSequence(transport::HttpsHttpTransport& adapter, std::uint16_t pageSi
         adapter, stocks::ReadRequest::origin, pageSize, policy, pageBudget, options);
 }
 
-auto submit(transport::HttpsHttpTransport& adapter, stocks::AssetReadRequest plan, transport::Options options,
-    transport::Clock::time_point now,
-    read_http::AssetCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submit(transport::HttpsHttpTransport& adapter,
+    stocks::AssetReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::AssetCompletion completion)
 {
     if (!adapter.matchesOrigin("api.coinbase.com", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
@@ -74,9 +74,9 @@ auto submit(transport::HttpsHttpTransport& adapter, stocks::AssetReadRequest pla
         adapter, stocks::AssetReadRequest::origin, std::move(plan), options, now, std::move(completion));
 }
 
-auto submit(transport::HttpsHttpTransport& adapter, earn::CatalogReadRequest plan, transport::Options options,
-    transport::Clock::time_point now,
-    read_http::CatalogCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submit(transport::HttpsHttpTransport& adapter,
+    earn::CatalogReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::CatalogCompletion completion)
 {
     if (!adapter.matchesOrigin("api.base.org", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
@@ -85,9 +85,9 @@ auto submit(transport::HttpsHttpTransport& adapter, earn::CatalogReadRequest pla
         adapter, earn::CatalogReadRequest::origin, plan, options, now, std::move(completion));
 }
 
-auto submitDetailed(transport::HttpsHttpTransport& adapter, earn::ReadRequest plan,
-    transport::Options options, transport::Clock::time_point now,
-    read_http::DetailedEarnCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submitDetailed(transport::HttpsHttpTransport& adapter,
+    earn::ReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::DetailedEarnCompletion completion)
 {
     if (!adapter.matchesOrigin("api.base.org", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
@@ -96,9 +96,9 @@ auto submitDetailed(transport::HttpsHttpTransport& adapter, earn::ReadRequest pl
         adapter, earn::ReadRequest::origin, std::move(plan), options, now, std::move(completion));
 }
 
-auto submitDetailed(transport::HttpsHttpTransport& adapter, earn::CatalogReadRequest plan,
-    transport::Options options, transport::Clock::time_point now,
-    read_http::DetailedCatalogCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submitDetailed(transport::HttpsHttpTransport& adapter,
+    earn::CatalogReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::DetailedCatalogCompletion completion)
 {
     if (!adapter.matchesOrigin("api.base.org", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
@@ -107,9 +107,9 @@ auto submitDetailed(transport::HttpsHttpTransport& adapter, earn::CatalogReadReq
         adapter, earn::CatalogReadRequest::origin, plan, options, now, std::move(completion));
 }
 
-auto submit(transport::HttpsHttpTransport& adapter, earn::PositionReadRequest plan,
-    transport::Options options, transport::Clock::time_point now,
-    read_http::PositionCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submit(transport::HttpsHttpTransport& adapter,
+    earn::PositionReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::PositionCompletion completion)
 {
     if (!adapter.matchesOrigin("api.base.org", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};
@@ -118,9 +118,9 @@ auto submit(transport::HttpsHttpTransport& adapter, earn::PositionReadRequest pl
         adapter, earn::PositionReadRequest::origin, std::move(plan), options, now, std::move(completion));
 }
 
-auto submitDetailed(transport::HttpsHttpTransport& adapter, earn::PositionReadRequest plan,
-    transport::Options options, transport::Clock::time_point now,
-    read_http::DetailedPositionCompletion completion) -> std::expected<void, read_http::StartFailure>
+std::expected<void, read_http::StartFailure> submitDetailed(transport::HttpsHttpTransport& adapter,
+    earn::PositionReadRequest plan, transport::Options options, transport::Clock::time_point now,
+    read_http::DetailedPositionCompletion completion)
 {
     if (!adapter.matchesOrigin("api.base.org", 443)) {
         return std::unexpected{read_http::StartFailure{read_http::Error::OriginMismatch}};

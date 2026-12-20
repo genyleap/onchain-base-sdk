@@ -81,7 +81,7 @@ public:
         const BlockHeader& anchor) noexcept -> std::expected<BlockCursor, CursorError>;
 
     /** @brief Accept an exact retained duplicate or the next parent-linked block. */
-    [[nodiscard]] auto observe(const BlockHeader& header) noexcept -> std::expected<Observation, CursorError>;
+    [[nodiscard]] std::expected<Observation, CursorError> observe(const BlockHeader& header) noexcept;
 
     /**
      * @brief Explicitly rewind to a retained, caller-attested common ancestor.
@@ -90,15 +90,14 @@ public:
      * canonicality externally. Failure leaves all state unchanged. Successful
      * rewind clears a continuity fault; never restores discarded history.
      */
-    [[nodiscard]] auto rewind(
-        const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>;
+    [[nodiscard]] std::expected<std::size_t, CursorError> rewind(const BlockPosition& ancestor) noexcept;
 
-    [[nodiscard]] auto tip() const noexcept -> BlockHeader;
-    [[nodiscard]] auto oldest() const noexcept -> BlockPosition;
+    [[nodiscard]] BlockHeader tip() const noexcept;
+    [[nodiscard]] BlockPosition oldest() const noexcept;
     /** @brief Copy a retained header at the given height, if present. */
-    [[nodiscard]] auto retainedHeader(std::uint64_t height) const noexcept -> std::optional<BlockHeader>;
+    [[nodiscard]] std::optional<BlockHeader> retainedHeader(std::uint64_t height) const noexcept;
     [[nodiscard]] std::size_t size() const noexcept;
-    [[nodiscard]] auto failure() const noexcept -> std::optional<CursorError>;
+    [[nodiscard]] std::optional<CursorError> failure() const noexcept;
 
 private:
     explicit BlockCursor(const BlockHeader& anchor) noexcept;
@@ -167,15 +166,14 @@ public:
      * @note Logs must match the block and have strictly increasing block-wide log indexes.
      * Typed failure freezes progress. Input is borrowed only for the call.
      */
-    [[nodiscard]] auto observe(const BlockHeader& header,
-        std::span<const LogPosition> logs) -> std::expected<Observation, CursorError>;
+    [[nodiscard]] std::expected<Observation, CursorError> observe(
+        const BlockHeader& header, std::span<const LogPosition> logs);
 
     /**
      * @brief Discard batches after a retained common ancestor and clear a continuity fault.
      * @note Caller must authenticate the ancestor and roll back affected external effects.
      */
-    [[nodiscard]] auto rewind(
-        const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>;
+    [[nodiscard]] std::expected<std::size_t, CursorError> rewind(const BlockPosition& ancestor) noexcept;
 
     /** @brief Freeze advancement after interrupted delivery; preserve the first fault. */
     void interrupt() noexcept;
@@ -191,15 +189,15 @@ public:
      * identities/effects and serialize planning, rollback and rewind without
      * intervening observations. A deeper fork requires an external checkpoint.
      */
-    [[nodiscard]] auto planRecovery(std::uint64_t canonicalTipHeight,
-        std::span<const BlockHeader> descending) const noexcept -> std::expected<RecoveryPlan, CursorError>;
+    [[nodiscard]] std::expected<RecoveryPlan, CursorError> planRecovery(
+        std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending) const noexcept;
 
     /** @brief Last accepted header, or absent for a moved-from cursor. */
-    [[nodiscard]] auto tip() const noexcept -> std::optional<BlockHeader>;
+    [[nodiscard]] std::optional<BlockHeader> tip() const noexcept;
     /** @brief Number of retained complete block batches. */
     [[nodiscard]] std::size_t size() const noexcept;
     /** @brief First typed failure, or RecoveryRequired for a moved-from cursor. */
-    [[nodiscard]] auto failure() const noexcept -> std::optional<CursorError>;
+    [[nodiscard]] std::optional<CursorError> failure() const noexcept;
 
 private:
     friend class ReplayCommitter;
@@ -311,8 +309,8 @@ public:
     auto operator=(const ReplayCommitter&) -> ReplayCommitter& = delete;
 
     /** @brief Validate and commit a new batch; exact duplicate performs no write. */
-    [[nodiscard]] auto apply(const BlockHeader& header,
-        std::span<const LogPosition> logs) -> std::expected<Observation, ReplayFailure>;
+    [[nodiscard]] std::expected<Observation, ReplayFailure> apply(
+        const BlockHeader& header, std::span<const LogPosition> logs);
 
     /** @brief Freeze advancement following interrupted delivery. */
     void interrupt() noexcept;
@@ -321,18 +319,18 @@ public:
      * @brief Commit rollback and checkpoint together using an attested recovery path.
      * @note Caller verifies retained effects/log identities before invoking recovery.
      */
-    [[nodiscard]] auto recover(std::uint64_t canonicalTipHeight,
-        std::span<const BlockHeader> descending) -> std::expected<std::size_t, ReplayFailure>;
+    [[nodiscard]] std::expected<std::size_t, ReplayFailure> recover(
+        std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending);
 
     /** @brief Last locally confirmed tip, possibly stale after uncertain commit. */
-    [[nodiscard]] auto tip() const noexcept -> std::optional<BlockHeader>;
+    [[nodiscard]] std::optional<BlockHeader> tip() const noexcept;
 
     /** @brief Whether authoritative reload is required before any further write. */
     [[nodiscard]] bool requiresReload() const noexcept;
 
 private:
-    [[nodiscard]] auto publish(
-        CheckpointChange change, BlockLogCursor candidate) -> std::expected<void, ReplayFailure>;
+    [[nodiscard]] std::expected<void, ReplayFailure> publish(
+        CheckpointChange change, BlockLogCursor candidate);
 
     BlockLogCursor m_cursor;
     CheckpointStore& m_store;

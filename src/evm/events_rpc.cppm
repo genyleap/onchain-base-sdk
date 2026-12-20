@@ -122,8 +122,8 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    [[nodiscard]] auto dispatch(
-        std::string_view method, std::string_view params, ReadPhase next) -> std::expected<void, ReadFailure>;
+    [[nodiscard]] std::expected<void, ReadFailure> dispatch(
+        std::string_view method, std::string_view params, ReadPhase next);
 
     onchain::rpc::client::Client& m_client;
     core::UInt256 m_chain;

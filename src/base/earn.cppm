@@ -182,8 +182,8 @@ struct MetricsAge final {
  * No clock I/O, numerical validation of manually constructed metric values,
  * authentication, freshness guarantee or investment recommendation.
  */
-[[nodiscard]] auto assessMetricsAge(const std::optional<Metrics>& metrics,
-    const MetricAgePolicy& policy) -> std::expected<MetricsAge, MetricAgeError>;
+[[nodiscard]] std::expected<MetricsAge, MetricAgeError> assessMetricsAge(
+    const std::optional<Metrics>& metrics, const MetricAgePolicy& policy);
 
 /** @brief Caller-approved identity; not established by the service response. */
 struct VaultPolicy final {
@@ -402,12 +402,12 @@ struct Positions final {
 };
 
 /** @brief Exact single-vault position; identity is selected independently. */
-[[nodiscard]] auto decodePosition(std::uint16_t status, std::string_view body, const core::Address& wallet,
-    const VaultPolicy& vault) -> std::expected<Position, Failure>;
+[[nodiscard]] std::expected<Position, Failure> decodePosition(
+    std::uint16_t status, std::string_view body, const core::Address& wallet, const VaultPolicy& vault);
 
 /** @brief One bounded page; every row must match an independently supplied vault. */
-[[nodiscard]] auto decodePositions(std::uint16_t status, std::string_view body, const core::Address& wallet,
-    std::span<const VaultPolicy> vaults) -> std::expected<Positions, Failure>;
+[[nodiscard]] std::expected<Positions, Failure> decodePositions(std::uint16_t status, std::string_view body,
+    const core::Address& wallet, std::span<const VaultPolicy> vaults);
 
 /** @brief Owned position plus exact reported gross-minus-net atomic units.
  * Missing net value remains unknown, not zero; no fee schedule or guaranteed proceeds.
@@ -427,17 +427,16 @@ struct PositionsObservation final {
 };
 
 /** @brief Existing position validation with an additive gross/net observation. */
-[[nodiscard]] auto decodePositionObservation(std::uint16_t status, std::string_view body,
-    const core::Address& wallet, const VaultPolicy& vault) -> std::expected<PositionObservation, Failure>;
+[[nodiscard]] std::expected<PositionObservation, Failure> decodePositionObservation(
+    std::uint16_t status, std::string_view body, const core::Address& wallet, const VaultPolicy& vault);
 
 /** @brief Validate one bounded page, then report unmatched expected vault IDs.
  * @note Preserve response order and policy order for missing IDs. No traversal,
  * total portfolio completeness, economic aggregation or financial effects.
  * Input is borrowed synchronously; output owns all data. Allocation may throw.
  */
-[[nodiscard]] auto decodePositionsObservation(std::uint16_t status, std::string_view body,
-    const core::Address& wallet,
-    std::span<const VaultPolicy> vaults) -> std::expected<PositionsObservation, Failure>;
+[[nodiscard]] std::expected<PositionsObservation, Failure> decodePositionsObservation(std::uint16_t status,
+    std::string_view body, const core::Address& wallet, std::span<const VaultPolicy> vaults);
 
 enum class Period {
     Lifetime,
@@ -552,8 +551,8 @@ struct VaultObservation final {
 };
 
 /** @brief Decode details and documented incentive status, without campaign schema assumptions. */
-[[nodiscard]] auto decodeVaultObservation(std::uint16_t status, std::string_view body,
-    const VaultPolicy& policy) -> std::expected<VaultObservation, Failure>;
+[[nodiscard]] std::expected<VaultObservation, Failure> decodeVaultObservation(
+    std::uint16_t status, std::string_view body, const VaultPolicy& policy);
 
 /**
  * @brief Decode the restricted Base mainnet vault discovery projection.
@@ -630,8 +629,8 @@ struct BatchObservation final {
  * current chain state, wallet compatibility, authorization or execution safety.
  * No signing, transaction construction, submission, or network I/O.
  */
-[[nodiscard]] auto inspectUnsignedBatch(std::uint16_t status, std::string_view body,
-    const BatchPolicy& policy) -> std::expected<BatchObservation, Failure>;
+[[nodiscard]] std::expected<BatchObservation, Failure> inspectUnsignedBatch(
+    std::uint16_t status, std::string_view body, const BatchPolicy& policy);
 
 /** @brief Fixed, read-only enriched discovery plan; no borrowed input or pagination. */
 struct CatalogReadRequest final {
@@ -642,8 +641,8 @@ struct CatalogReadRequest final {
         return "/earn/v1/lend/vaults?network=base";
     }
 
-    [[nodiscard]] auto correlate(
-        std::uint16_t status, std::string_view body) const -> std::expected<CatalogObservation, Failure>;
+    [[nodiscard]] std::expected<CatalogObservation, Failure> correlate(
+        std::uint16_t status, std::string_view body) const;
 };
 
 /** @brief Typed observation from one caller-associated Earn GET response. */
@@ -676,8 +675,8 @@ public:
     std::string_view target() const&& = delete;
 
     /** @brief Select the existing decoder and owned expectations; not transport authentication. */
-    [[nodiscard]] auto correlate(
-        std::uint16_t status, std::string_view body) const -> std::expected<ReadResult, Failure>;
+    [[nodiscard]] std::expected<ReadResult, Failure> correlate(
+        std::uint16_t status, std::string_view body) const;
 
 private:
     friend class PositionReadRequest;
@@ -740,8 +739,8 @@ public:
     std::string_view target() const&& = delete;
 
     /** @brief Decode associated reply synchronously; result owns all data. */
-    [[nodiscard]] auto correlate(
-        std::uint16_t status, std::string_view body) const -> std::expected<PositionReadResult, Failure>;
+    [[nodiscard]] std::expected<PositionReadResult, Failure> correlate(
+        std::uint16_t status, std::string_view body) const;
 
 private:
     explicit PositionReadRequest(ReadRequest request);

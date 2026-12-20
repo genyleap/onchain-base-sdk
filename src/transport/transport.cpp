@@ -49,7 +49,7 @@ auto Request::create(
     return Request{std::string{payload}, std::move(options)};
 }
 
-auto Request::check(Clock::time_point now) const noexcept -> std::expected<void, Error>
+std::expected<void, Error> Request::check(Clock::time_point now) const noexcept
 {
     return validate(m_payload, m_options, now);
 }

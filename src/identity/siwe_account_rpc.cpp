@@ -63,7 +63,7 @@ bool consistent(const events::BlockHeader& older, const events::BlockHeader& new
 
 }
 
-auto Evidence::observation() const noexcept -> account::Observation
+account::Observation Evidence::observation() const noexcept
 {
     return {address, heads.unsafe, blockTime, "0x"};
 }

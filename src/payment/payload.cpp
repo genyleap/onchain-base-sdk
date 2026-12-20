@@ -18,8 +18,9 @@ import onchain.payment.x402.json;
 
 namespace onchain::payment::x402::payload {
 
-auto validate(std::string_view input, const verification::VerifiedAuthorization& verified,
-    const approval::Observation& current, const approval::Policy& policy) -> std::expected<void, Failure>
+std::expected<void, Failure> validate(std::string_view input,
+    const verification::VerifiedAuthorization& verified, const approval::Observation& current,
+    const approval::Policy& policy)
 {
     const auto approved = verified.approved();
     if (const auto checked = approved.checkCurrent(current, policy); !checked) {

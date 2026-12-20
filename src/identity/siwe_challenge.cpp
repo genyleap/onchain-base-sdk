@@ -48,16 +48,16 @@ auto consumeImpl(const verification::VerifiedMessage& verified, const siwe::Poli
 
 }
 
-auto consume(const verification::VerifiedMessage& verified, const siwe::Policy& current, const Scope& scope,
-    Store& store) -> std::expected<void, Failure>
+std::expected<void, Failure> consume(const verification::VerifiedMessage& verified,
+    const siwe::Policy& current, const Scope& scope, Store& store)
 {
     return consumeImpl(verified, current, scope, store, [&current](std::string_view text) {
         return siwe::validate(text, current);
     });
 }
 
-auto consumeExtended(const verification::VerifiedMessage& verified, const siwe::ExtendedPolicy& current,
-    const Scope& scope, Store& store) -> std::expected<void, Failure>
+std::expected<void, Failure> consumeExtended(const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current, const Scope& scope, Store& store)
 {
     return consumeImpl(verified, current.identity, scope, store, [&current](std::string_view text) {
         return siwe::validateExtended(text, current);

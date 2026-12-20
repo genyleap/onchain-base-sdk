@@ -43,7 +43,7 @@ struct Prepared final {
  * malformed or unsupported. No gas inference, hashing, signing, or submission.
  * Inputs unchanged; no borrowed references retained.
  */
-[[nodiscard]] auto prepare(const core::UInt256& expectedChain, const evm::transaction::Fields& fields,
-    const Value& value, TrailingDataPolicy policy) -> std::expected<Prepared, Failure>;
+[[nodiscard]] std::expected<Prepared, Failure> prepare(const core::UInt256& expectedChain,
+    const evm::transaction::Fields& fields, const Value& value, TrailingDataPolicy policy);
 
 }

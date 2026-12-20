@@ -208,9 +208,9 @@ auto AccountReadSession::phase() const noexcept -> Phase
     return m_phase;
 }
 
-auto capture(const Terms& terms, const txrpc::SimulationResult& simulated, const AccountObservation& account,
-    const oracle::rpc::Observation& l1, const oracle::rpc::Observation& operatorFee,
-    const SupplementalEvidence& supplemental, std::uint64_t now) -> std::expected<Review, CaptureFailure>
+std::expected<Review, CaptureFailure> capture(const Terms& terms, const txrpc::SimulationResult& simulated,
+    const AccountObservation& account, const oracle::rpc::Observation& l1,
+    const oracle::rpc::Observation& operatorFee, const SupplementalEvidence& supplemental, std::uint64_t now)
 {
     const auto prepared = simulated.evidence.prepared();
     const auto block = simulated.evidence.block();

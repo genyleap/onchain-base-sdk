@@ -171,7 +171,7 @@ auto Request::create(Method method, std::string_view target, std::span<const Fie
     return Request{method, std::string{target}, copyFields(fields), std::string{body}, std::move(options)};
 }
 
-auto Request::check(Clock::time_point now) const noexcept -> std::expected<void, Error>
+std::expected<void, Error> Request::check(Clock::time_point now) const noexcept
 {
     return checkControls(m_options, now);
 }

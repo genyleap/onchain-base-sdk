@@ -27,8 +27,8 @@ Limits extractLimits(const Policy& policy) noexcept
         .maximumObservationAgeSeconds = policy.maximumObservationAgeSeconds};
 }
 
-auto validate(const authorization::PreparedAuthorization& prepared, const Observation& observation,
-    const Policy& policy) -> std::expected<void, Failure>
+std::expected<void, Failure> validate(const authorization::PreparedAuthorization& prepared,
+    const Observation& observation, const Policy& policy)
 {
     const auto requirement = prepared.requirement();
     const auto fields = prepared.fields();
@@ -89,12 +89,12 @@ auto Review::capture(const authorization::PreparedAuthorization& prepared, const
     return Review{snapshot, *hashes, observed, limits, now};
 }
 
-auto Review::prepared() const -> authorization::PreparedAuthorization
+authorization::PreparedAuthorization Review::prepared() const
 {
     return m_prepared;
 }
 
-auto Review::hashes() const noexcept -> digest::AuthorizationDigest
+digest::AuthorizationDigest Review::hashes() const noexcept
 {
     return m_hashes;
 }
@@ -127,8 +127,8 @@ auto ApprovedAuthorization::approve(const Review& review, const Observation& cur
     return candidate;
 }
 
-auto ApprovedAuthorization::checkCurrent(
-    const Observation& current, const Policy& policy) const -> std::expected<void, Failure>
+std::expected<void, Failure> ApprovedAuthorization::checkCurrent(
+    const Observation& current, const Policy& policy) const
 {
     const auto now = policy.authorization.nowUnixSeconds;
     if (now < m_review.m_reviewedAt || now < m_approvedAt) {

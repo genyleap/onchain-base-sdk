@@ -187,8 +187,8 @@ PreparedCall positionRead(Target manager, const core::UInt256& tokenId, const Se
     return flat(manager, selector, values);
 }
 
-auto validateLending(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& account) -> std::expected<void, Failure>
+std::expected<void, Failure> validateLending(
+    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& account)
 {
     if (!validIdentity(pool, account) || asset == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -252,8 +252,9 @@ auto decodeAmountsOut(std::span<const std::uint8_t> result, const core::UInt256&
     return amounts;
 }
 
-auto swapExactTokensForTokens(Target router, const core::UInt256& amountIn, const core::UInt256& minimumOut,
-    std::span<const core::Address> path, const core::Address& recipient, Deadline deadline) -> PreparedCall
+PreparedCall swapExactTokensForTokens(Target router, const core::UInt256& amountIn,
+    const core::UInt256& minimumOut, std::span<const core::Address> path, const core::Address& recipient,
+    Deadline deadline)
 {
     if (!validIdentity(router, recipient)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -449,9 +450,9 @@ std::expected<Quote, Failure> decodeQuote(std::span<const std::uint8_t> result, 
     return quoteResult;
 }
 
-auto swapSingle(Target router, const core::Address& tokenIn, const core::Address& tokenOut, std::uint32_t fee,
-    Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient, Deadline deadline) -> PreparedCall
+PreparedCall swapSingle(Target router, const core::Address& tokenIn, const core::Address& tokenOut,
+    std::uint32_t fee, Direction direction, const core::UInt256& amount, const core::UInt256& limit,
+    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient) || !validPair(tokenIn, tokenOut)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -493,9 +494,9 @@ PreparedCall router02Wrap(Target router, PreparedCall inner, Deadline deadline)
 
 }
 
-auto swapRouter02(Target router, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
-    Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall
+PreparedCall swapRouter02(Target router, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient) || !explicitRecipient(recipient) || recipient == router.address) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -550,8 +551,8 @@ PreparedCall swapSingleRouter02(Target router, const core::Address& tokenIn, con
     return router02Wrap(router, typed(router, selector, types, values), deadline);
 }
 
-auto decodeRouter02Result(std::span<const std::uint8_t> result, Direction direction,
-    const core::UInt256& limit) -> std::expected<core::UInt256, Failure>
+std::expected<core::UInt256, Failure> decodeRouter02Result(
+    std::span<const std::uint8_t> result, Direction direction, const core::UInt256& limit)
 {
     if (!validDirection(direction) || !finiteAmount(limit) || result.size() != 160) {
         return std::unexpected{Failure{Error::InvalidResult}};
@@ -608,8 +609,8 @@ std::expected<Position, Failure> decodePosition(std::span<const std::uint8_t> re
         std::get<core::UInt256>(fields[10]), std::get<core::UInt256>(fields[11])};
 }
 
-auto mint(Target manager, const PositionRange& range, const LiquidityLimit& a, const LiquidityLimit& b,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall
+PreparedCall mint(Target manager, const PositionRange& range, const LiquidityLimit& a,
+    const LiquidityLimit& b, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(manager, recipient) || !validRange(range)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -811,8 +812,8 @@ PreparedCall swapPlan(Target router, const PoolKey& pool, bool zeroForOne, const
         static_cast<std::uint8_t>(exactOutput ? 0x08 : 0x06), *swap, nativeFunding);
 }
 
-auto positionPlan(Target manager, std::span<const std::uint8_t> actions, std::span<const abi::Bytes> params,
-    Deadline deadline, bool nativeFunding = false) -> PreparedCall
+PreparedCall positionPlan(Target manager, std::span<const std::uint8_t> actions,
+    std::span<const abi::Bytes> params, Deadline deadline, bool nativeFunding = false)
 {
     abi::Bytes selectedActions{actions.begin(), actions.end()};
     std::vector<abi::Bytes> selectedParams{params.begin(), params.end()};
@@ -901,8 +902,8 @@ bool hookObservationEqual(const HookObservation& a, const HookObservation& b) no
            a.slot.protocolFee == b.slot.protocolFee && a.slot.lpFee == b.slot.lpFee;
 }
 
-auto checkHookTerms(const HookSwapTerms& terms, const HookObservation& observed, std::uint64_t now,
-    bool allowHookless = false) -> std::expected<void, HookFailure>
+std::expected<void, HookFailure> checkHookTerms(const HookSwapTerms& terms, const HookObservation& observed,
+    std::uint64_t now, bool allowHookless = false)
 {
     const auto input = terms.zeroForOne ? terms.pool.currency0 : terms.pool.currency1;
     const bool hookless = allowHookless && validPool(terms.pool);
@@ -977,18 +978,18 @@ auto HookSwapReview::capture(const HookSwapTerms& terms, const HookObservation& 
     return HookSwapReview{intent, observation, now};
 }
 
-auto HookSwapReview::terms() const noexcept -> HookSwapTerms
+HookSwapTerms HookSwapReview::terms() const noexcept
 {
     return m_terms;
 }
 
-auto HookSwapReview::observation() const noexcept -> HookObservation
+HookObservation HookSwapReview::observation() const noexcept
 {
     return m_observed;
 }
 
-auto HookSwapReview::prepare(const HookObservation& current, std::uint64_t now,
-    HookDecision decision) const -> std::expected<contract::Call, HookFailure>
+std::expected<contract::Call, HookFailure> HookSwapReview::prepare(
+    const HookObservation& current, std::uint64_t now, HookDecision decision) const
 {
     if (decision != HookDecision::Approve) {
         return std::unexpected{HookFailure{HookError::NotApproved}};
@@ -1009,16 +1010,16 @@ auto HookSwapReview::prepare(const HookObservation& current, std::uint64_t now,
     return std::move(*call);
 }
 
-auto swapExactInput(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amountIn,
-    const core::UInt256& minimumOut, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline) -> PreparedCall
+PreparedCall swapExactInput(Target router, const PoolKey& pool, bool zeroForOne,
+    const core::UInt256& amountIn, const core::UInt256& minimumOut, const core::UInt256& minimumHopPriceX36,
+    Deadline deadline)
 {
     return swapPlan(router, pool, zeroForOne, amountIn, minimumOut, minimumHopPriceX36, deadline, false);
 }
 
-auto swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amountOut,
-    const core::UInt256& maximumIn, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline) -> PreparedCall
+PreparedCall swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne,
+    const core::UInt256& amountOut, const core::UInt256& maximumIn, const core::UInt256& minimumHopPriceX36,
+    Deadline deadline)
 {
     return swapPlan(router, pool, zeroForOne, amountOut, maximumIn, minimumHopPriceX36, deadline, true);
 }
@@ -1030,8 +1031,8 @@ struct RoutePath final {
     aggregate::Node path;
 };
 
-auto routePath(std::span<const PoolKey> pools, const core::Address& input, uniswap_v3::Direction direction,
-    bool reviewedHooks = false) -> std::expected<RoutePath, Error>
+std::expected<RoutePath, Error> routePath(std::span<const PoolKey> pools, const core::Address& input,
+    uniswap_v3::Direction direction, bool reviewedHooks = false)
 {
     if (pools.empty() || pools.size() > maximumHops ||
         (direction != uniswap_v3::Direction::ExactInput && direction != uniswap_v3::Direction::ExactOutput)) {
@@ -1115,8 +1116,8 @@ PreparedCall swapPathPlan(Target router, std::span<const PoolKey> pools, const c
         static_cast<std::uint8_t>(exactOutput ? 0x09 : 0x07), *swap, nativeFunding);
 }
 
-auto nativeResult(PreparedCall call, uniswap_v3::Direction direction, const core::UInt256& amount,
-    const core::UInt256& limit) -> std::expected<NativeCall, Failure>
+std::expected<NativeCall, Failure> nativeResult(PreparedCall call, uniswap_v3::Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit)
 {
     if (!call) {
         return std::unexpected{call.error()};
@@ -1128,8 +1129,8 @@ auto nativeResult(PreparedCall call, uniswap_v3::Direction direction, const core
 
 namespace {
 
-auto checkHookPath(const HookPathTerms& terms, std::span<const HookObservation> observed,
-    std::uint64_t now) -> std::expected<void, HookFailure>
+std::expected<void, HookFailure> checkHookPath(
+    const HookPathTerms& terms, std::span<const HookObservation> observed, std::uint64_t now)
 {
     if (terms.hops.size() < 2 || terms.hops.size() > maximumHops || observed.size() != terms.hops.size() ||
         terms.currencyIn == zeroAddress) {
@@ -1210,18 +1211,18 @@ auto HookPathReview::capture(const HookPathTerms& terms, std::span<const HookObs
     return HookPathReview{std::move(intent), std::move(observations), now};
 }
 
-auto HookPathReview::terms() const -> HookPathTerms
+HookPathTerms HookPathReview::terms() const
 {
     return m_terms;
 }
 
-auto HookPathReview::observations() const -> std::vector<HookObservation>
+std::vector<HookObservation> HookPathReview::observations() const
 {
     return m_observed;
 }
 
-auto HookPathReview::prepare(std::span<const HookObservation> current, std::uint64_t now,
-    HookDecision decision) const -> std::expected<HookPathCall, HookFailure>
+std::expected<HookPathCall, HookFailure> HookPathReview::prepare(
+    std::span<const HookObservation> current, std::uint64_t now, HookDecision decision) const
 {
     if (decision != HookDecision::Approve) {
         return std::unexpected{HookFailure{HookError::NotApproved}};
@@ -1257,9 +1258,9 @@ PreparedCall swapPath(Target router, std::span<const PoolKey> pools, const core:
         router, pools, currencyIn, direction, amount, limit, minimumHopPricesX36, deadline, false);
 }
 
-auto swapNativeInput(Target router, const PoolKey& pool, uniswap_v3::Direction direction,
-    const core::UInt256& amount, const core::UInt256& limit, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>
+std::expected<NativeCall, Failure> swapNativeInput(Target router, const PoolKey& pool,
+    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
+    const core::UInt256& minimumHopPriceX36, Deadline deadline, NativeRefund refund)
 {
     if (refund != NativeRefund::EntireContractBalanceToCaller || pool.currency0 != zeroAddress ||
         (direction != uniswap_v3::Direction::ExactInput && direction != uniswap_v3::Direction::ExactOutput)) {
@@ -1270,10 +1271,9 @@ auto swapNativeInput(Target router, const PoolKey& pool, uniswap_v3::Direction d
         direction, amount, limit);
 }
 
-auto swapNativeInputPath(Target router, std::span<const PoolKey> pools, uniswap_v3::Direction direction,
-    const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline,
-    NativeRefund refund) -> std::expected<NativeCall, Failure>
+std::expected<NativeCall, Failure> swapNativeInputPath(Target router, std::span<const PoolKey> pools,
+    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline, NativeRefund refund)
 {
     if (refund != NativeRefund::EntireContractBalanceToCaller) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1471,9 +1471,9 @@ PreparedCall increaseLiquidity(Target manager, const PoolKey& pool, const core::
     return increasePlan(manager, pool, tokenId, liquidity, maximum0, maximum1, deadline, false);
 }
 
-auto mintNative(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>
+std::expected<NativeCall, Failure> mintNative(Target manager, const PoolKey& pool, std::int32_t tickLower,
+    std::int32_t tickUpper, const core::UInt256& liquidity, const core::UInt256& maximum0,
+    const core::UInt256& maximum1, const core::Address& owner, Deadline deadline, NativeRefund refund)
 {
     if (refund != NativeRefund::EntireContractBalanceToCaller) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1483,9 +1483,9 @@ auto mintNative(Target manager, const PoolKey& pool, std::int32_t tickLower, std
         maximum0);
 }
 
-auto increaseNativeLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>
+std::expected<NativeCall, Failure> increaseNativeLiquidity(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::UInt256& liquidity, const core::UInt256& maximum0,
+    const core::UInt256& maximum1, Deadline deadline, NativeRefund refund)
 {
     if (refund != NativeRefund::EntireContractBalanceToCaller) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1579,8 +1579,8 @@ bool equalLiquidityObservation(const HookLiquidityObservation& a, const HookLiqu
            (!a.position || equalPosition(*a.position, *b.position));
 }
 
-auto checkLiquidityReview(const HookLiquidityTerms& terms, const HookLiquidityObservation& observed,
-    std::uint64_t now) -> std::expected<void, HookFailure>
+std::expected<void, HookFailure> checkLiquidityReview(
+    const HookLiquidityTerms& terms, const HookLiquidityObservation& observed, std::uint64_t now)
 {
     if (!liquidityHookPool(terms.pool) || !validIdentity(terms.positionManager, terms.owner) ||
         !explicitRecipient(terms.owner) || !validIdentity(terms.poolManager, terms.poolManager.address) ||
@@ -1683,18 +1683,18 @@ auto HookLiquidityReview::capture(const HookLiquidityTerms& terms, const HookLiq
     return HookLiquidityReview{intent, observation, now};
 }
 
-auto HookLiquidityReview::terms() const noexcept -> HookLiquidityTerms
+HookLiquidityTerms HookLiquidityReview::terms() const noexcept
 {
     return m_terms;
 }
 
-auto HookLiquidityReview::observation() const noexcept -> HookLiquidityObservation
+HookLiquidityObservation HookLiquidityReview::observation() const noexcept
 {
     return m_observed;
 }
 
-auto HookLiquidityReview::prepare(const HookLiquidityObservation& current, std::uint64_t now,
-    HookDecision decision) const -> std::expected<HookLiquidityCall, HookFailure>
+std::expected<HookLiquidityCall, HookFailure> HookLiquidityReview::prepare(
+    const HookLiquidityObservation& current, std::uint64_t now, HookDecision decision) const
 {
     if (decision != HookDecision::Approve) {
         return std::unexpected{HookFailure{HookError::NotApproved}};
@@ -1883,16 +1883,17 @@ std::expected<core::Hash256, PermitFailure> permitDomainHash(
     return hashValues(provider, values);
 }
 
-auto permitDetailHash(const PermitTerms& terms, const core::Hash256& detailsType,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, PermitFailure>
+std::expected<core::Hash256, PermitFailure> permitDetailHash(
+    const PermitTerms& terms, const core::Hash256& detailsType, const crypto::KeccakProvider& provider)
 {
     const std::array values{abi::Value{detailsType.bytes()}, abi::Value{terms.token},
         abi::Value{terms.amount}, abi::Value{number(terms.expiration)}, abi::Value{number(terms.nonce)}};
     return hashValues(provider, values);
 }
 
-auto finishPermitHash(const PermitTerms& terms, const core::Hash256& domain, const core::Hash256& details,
-    bool batch, const crypto::KeccakProvider& provider) -> std::expected<PermitHashes, PermitFailure>
+std::expected<PermitHashes, PermitFailure> finishPermitHash(const PermitTerms& terms,
+    const core::Hash256& domain, const core::Hash256& details, bool batch,
+    const crypto::KeccakProvider& provider)
 {
     const auto type = hashText(
         provider, batch ? "PermitBatch(PermitDetails[] details,address spender,uint256 sigDeadline)"
@@ -1942,8 +1943,8 @@ std::expected<PermitHashes, PermitFailure> derivePermit(
     return finishPermitHash(terms, *domain, *details, false, provider);
 }
 
-auto checkBatch(std::span<const PermitTerms> terms, std::span<const PermitObservation> observed,
-    std::uint64_t now) -> std::expected<void, PermitFailure>
+std::expected<void, PermitFailure> checkBatch(
+    std::span<const PermitTerms> terms, std::span<const PermitObservation> observed, std::uint64_t now)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens || observed.size() != terms.size()) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -2048,24 +2049,24 @@ auto PermitReview::capture(const PermitTerms& terms, const PermitObservation& ob
     return PermitReview{intent, observation, *hashes, now};
 }
 
-auto PermitReview::terms() const noexcept -> PermitTerms
+PermitTerms PermitReview::terms() const noexcept
 {
     return m_terms;
 }
 
-auto PermitReview::observation() const noexcept -> PermitObservation
+PermitObservation PermitReview::observation() const noexcept
 {
     return m_observed;
 }
 
-auto PermitReview::hashes() const noexcept -> PermitHashes
+PermitHashes PermitReview::hashes() const noexcept
 {
     return m_hashes;
 }
 
-auto PermitReview::prepare(const PermitObservation& current, std::uint64_t now, PermitDecision decision,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) const -> std::expected<contract::Call, PermitFailure>
+std::expected<contract::Call, PermitFailure> PermitReview::prepare(const PermitObservation& current,
+    std::uint64_t now, PermitDecision decision, const crypto::Signature& signature,
+    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
         return std::unexpected{PermitFailure{PermitError::NotApproved}};
@@ -2129,24 +2130,25 @@ auto PermitBatchReview::capture(std::span<const PermitTerms> terms,
     return PermitBatchReview{std::move(intent), std::move(observations), *hashes, now};
 }
 
-auto PermitBatchReview::terms() const -> std::vector<PermitTerms>
+std::vector<PermitTerms> PermitBatchReview::terms() const
 {
     return m_terms;
 }
 
-auto PermitBatchReview::observations() const -> std::vector<PermitObservation>
+std::vector<PermitObservation> PermitBatchReview::observations() const
 {
     return m_observed;
 }
 
-auto PermitBatchReview::hashes() const noexcept -> PermitHashes
+PermitHashes PermitBatchReview::hashes() const noexcept
 {
     return m_hashes;
 }
 
-auto PermitBatchReview::prepare(std::span<const PermitObservation> current, std::uint64_t now,
-    PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) const -> std::expected<contract::Call, PermitFailure>
+std::expected<contract::Call, PermitFailure> PermitBatchReview::prepare(
+    std::span<const PermitObservation> current, std::uint64_t now, PermitDecision decision,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
         return std::unexpected{PermitFailure{PermitError::NotApproved}};
@@ -2252,8 +2254,8 @@ bool sameTransferObservation(
            a.bitmap == b.bitmap;
 }
 
-auto checkSignatureTransfer(const SignatureTransferTerms& terms, const SignatureTransferObservation& observed,
-    std::uint64_t now) -> std::expected<void, PermitFailure>
+std::expected<void, PermitFailure> checkSignatureTransfer(
+    const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now)
 {
     if (!permitIdentity(terms.permit2, terms.spender, terms.token) || terms.owner != terms.spender.address ||
         terms.recipient == zeroAddress || terms.recipient == terms.permit2.address ||
@@ -2307,8 +2309,8 @@ constexpr std::string_view batchTransferWitnessFullType{
     "TokenPermissions(address token,uint256 amount)"
     "TransferIntent(address recipient,uint256 amount)"};
 
-auto deriveBatchTransferWitness(std::span<const SignatureTransferTerms> entries,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, PermitFailure>
+std::expected<core::Hash256, PermitFailure> deriveBatchTransferWitness(
+    std::span<const SignatureTransferTerms> entries, const crypto::KeccakProvider& provider)
 {
     const auto type = hashText(provider, batchTransferWitnessType);
     if (!type) {
@@ -2449,22 +2451,22 @@ auto SignatureTransferReview::captureWitness(const SignatureTransferTerms& terms
     return SignatureTransferReview{intent, observation, *hashes, now, *witness};
 }
 
-auto SignatureTransferReview::witness() const noexcept -> std::optional<core::Hash256>
+std::optional<core::Hash256> SignatureTransferReview::witness() const noexcept
 {
     return m_witness;
 }
 
-auto SignatureTransferReview::terms() const noexcept -> SignatureTransferTerms
+SignatureTransferTerms SignatureTransferReview::terms() const noexcept
 {
     return m_terms;
 }
 
-auto SignatureTransferReview::observation() const noexcept -> SignatureTransferObservation
+SignatureTransferObservation SignatureTransferReview::observation() const noexcept
 {
     return m_observed;
 }
 
-auto SignatureTransferReview::hashes() const noexcept -> PermitHashes
+PermitHashes SignatureTransferReview::hashes() const noexcept
 {
     return m_hashes;
 }
@@ -2601,22 +2603,22 @@ auto SignatureTransferBatchReview::captureWitness(std::span<const SignatureTrans
     return SignatureTransferBatchReview{std::move(intent), observation, *hashes, now, *witness};
 }
 
-auto SignatureTransferBatchReview::witness() const noexcept -> std::optional<core::Hash256>
+std::optional<core::Hash256> SignatureTransferBatchReview::witness() const noexcept
 {
     return m_witness;
 }
 
-auto SignatureTransferBatchReview::terms() const -> std::vector<SignatureTransferTerms>
+std::vector<SignatureTransferTerms> SignatureTransferBatchReview::terms() const
 {
     return m_terms;
 }
 
-auto SignatureTransferBatchReview::observation() const noexcept -> SignatureTransferObservation
+SignatureTransferObservation SignatureTransferBatchReview::observation() const noexcept
 {
     return m_observed;
 }
 
-auto SignatureTransferBatchReview::hashes() const noexcept -> PermitHashes
+PermitHashes SignatureTransferBatchReview::hashes() const noexcept
 {
     return m_hashes;
 }

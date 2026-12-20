@@ -140,8 +140,8 @@ std::optional<http::Response> fetchVault(const earn::VaultPolicy& expected, Cloc
     return std::move(reply);
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
-    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
+std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     const auto accepted =

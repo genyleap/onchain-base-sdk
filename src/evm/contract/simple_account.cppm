@@ -27,8 +27,8 @@ using PreparedCall = std::expected<contract::Call, Failure>;
  * Amount is exact native base units; data limited to 128 KiB minus ABI overhead.
  * No signing, approval, balance check or dispatch.
  */
-[[nodiscard]] auto execute(Target account, const core::Address& destination, const core::UInt256& value,
-    std::span<const std::uint8_t> data) -> PreparedCall;
+[[nodiscard]] PreparedCall execute(Target account, const core::Address& destination,
+    const core::UInt256& value, std::span<const std::uint8_t> data);
 
 /** @brief Prepare reference factory createAccount(address,uint256), not deployment. */
 [[nodiscard]] PreparedCall createAccount(

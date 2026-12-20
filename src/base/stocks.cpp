@@ -471,8 +471,8 @@ std::expected<CorporateActions, Failure> decodeCorporateActions(
     return result;
 }
 
-auto decodeCorporateAction(std::uint16_t status, std::string_view body,
-    const ActionPolicy& policy) -> std::expected<CorporateActionDetails, Failure>
+std::expected<CorporateActionDetails, Failure> decodeCorporateAction(
+    std::uint16_t status, std::string_view body, const ActionPolicy& policy)
 {
     if (!validMetadataPolicy(policy.token) || !uuid(policy.id)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1087,8 +1087,8 @@ std::string_view AssetReadRequest::target() const& noexcept
     return m_target;
 }
 
-auto AssetReadRequest::correlate(std::uint16_t status,
-    std::span<const std::string_view> locations) const -> std::expected<AssetObservation, AssetError>
+std::expected<AssetObservation, AssetError> AssetReadRequest::correlate(
+    std::uint16_t status, std::span<const std::string_view> locations) const
 {
     if (status == 302) {
         if (locations.size() != 1) {
@@ -1231,8 +1231,7 @@ auto ReadRequest::nextPage(std::string_view cursor) const -> std::expected<ReadR
     return result;
 }
 
-auto ReadRequest::correlate(
-    std::uint16_t status, std::string_view body) const -> std::expected<ReadResult, Failure>
+std::expected<ReadResult, Failure> ReadRequest::correlate(std::uint16_t status, std::string_view body) const
 {
     switch (m_kind) {
     case Kind::Catalog:

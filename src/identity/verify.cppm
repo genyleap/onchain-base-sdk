@@ -117,9 +117,8 @@ struct RegistryObservation final {
  * with v=27/28 and valid response expiry. No RPC, signing or transaction.
  * Inputs borrowed synchronously; output owns calldata; allocation may throw.
  */
-[[nodiscard]] auto prepareRegistryRead(std::uint16_t status, std::string_view body,
-    const RegistryPolicy& policy,
-    const base::finality::Heads& heads) -> std::expected<RegistryRead, RegistryFailure>;
+[[nodiscard]] std::expected<RegistryRead, RegistryFailure> prepareRegistryRead(std::uint16_t status,
+    std::string_view body, const RegistryPolicy& policy, const base::finality::Heads& heads);
 
 /**
  * @brief Recompute exact call and validate a correlated, canonical ABI true reply.
@@ -130,9 +129,9 @@ struct RegistryObservation final {
  * authority; registry acceptance is historical and may change before execution.
  * No implicit I/O or retries. Do not log identity hashes or signature bytes.
  */
-[[nodiscard]] auto confirmRegistryRead(std::uint16_t status, std::string_view body,
-    const RegistryPolicy& policy, const base::finality::Heads& heads,
-    const RegistryReply& reply) -> std::expected<RegistryObservation, RegistryFailure>;
+[[nodiscard]] std::expected<RegistryObservation, RegistryFailure> confirmRegistryRead(std::uint16_t status,
+    std::string_view body, const RegistryPolicy& policy, const base::finality::Heads& heads,
+    const RegistryReply& reply);
 
 /** @brief Documented single-provider request scope. */
 enum class Provider {
@@ -262,16 +261,16 @@ public:
     auto operator=(const VerifiedRequest&) -> VerifiedRequest& = delete;
 
     /** @brief Return an independent owning copy of the exact message. */
-    [[nodiscard]] auto message() const -> siwe::Message;
+    [[nodiscard]] siwe::Message message() const;
 
     /** @brief Return the validated compact signature. */
-    [[nodiscard]] auto signature() const noexcept -> crypto::Signature;
+    [[nodiscard]] crypto::Signature signature() const noexcept;
 
     /** @brief Return the ERC-191 digest of the full original message. */
-    [[nodiscard]] auto digest() const noexcept -> core::Hash256;
+    [[nodiscard]] core::Hash256 digest() const noexcept;
 
     /** @brief Return the independently matched provider. */
-    [[nodiscard]] auto provider() const noexcept -> Provider;
+    [[nodiscard]] Provider provider() const noexcept;
 
     /** @brief Return an owning copy of the matched action. */
     [[nodiscard]] std::string action() const;
@@ -299,9 +298,8 @@ using ConsumptionFailure = std::variant<RequestFailure, siwe::challenge::Error>;
  * No retry, token consumption, network dispatch or session/privilege issuance.
  * Success means only that the store reports a confirmed commit.
  */
-[[nodiscard]] auto consumeRequest(const VerifiedRequest& verified, const RequestPolicy& current,
-    const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store) -> std::expected<void, ConsumptionFailure>;
+[[nodiscard]] std::expected<void, ConsumptionFailure> consumeRequest(const VerifiedRequest& verified,
+    const RequestPolicy& current, const siwe::challenge::Scope& scope, siwe::challenge::Store& store);
 
 /** @brief Independently selected expected wallet and action. */
 struct Policy final {
@@ -424,8 +422,8 @@ public:
      * @note The service does not echo a nonce, provider or digest. This does not
      * authenticate the response or independently prove request/response association.
      */
-    [[nodiscard]] auto correlate(
-        std::uint16_t status, std::string_view response) const -> std::expected<Report, Failure>;
+    [[nodiscard]] std::expected<Report, Failure> correlate(
+        std::uint16_t status, std::string_view response) const;
 
     /**
      * @brief Correlate a trusted backend response and attempt one token consume.
@@ -435,8 +433,8 @@ public:
      * No store call on local mismatch, malformed response or service rejection.
      * Success records a confirmed consume only, not reward or session issuance.
      */
-    [[nodiscard]] auto consumeToken(std::uint16_t status, std::string_view response,
-        const core::Hash256& application, TokenStore& store) const -> std::expected<void, TokenFailure>;
+    [[nodiscard]] std::expected<void, TokenFailure> consumeToken(std::uint16_t status,
+        std::string_view response, const core::Hash256& application, TokenStore& store) const;
 
 private:
     PreparedRequest(std::string body, core::Address wallet, std::string action) noexcept;

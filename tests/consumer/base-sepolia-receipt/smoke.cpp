@@ -43,8 +43,8 @@ UInt256 chain()
     return UInt256::fromQuantity("0x14a34").value();
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
-    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
+std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
@@ -113,8 +113,8 @@ std::optional<std::uint64_t> abiWord64(const codec::Success& reply)
     return word ? quantity64(UInt256{word->bytes()}) : std::nullopt;
 }
 
-auto observe(rpc::Client& client, transport::HttpsTransport& backend, const Block& block, const UInt256& gas,
-    Clock::time_point deadline) -> std::optional<read::Observation>
+std::optional<read::Observation> observe(rpc::Client& client, transport::HttpsTransport& backend,
+    const Block& block, const UInt256& gas, Clock::time_point deadline)
 {
     auto session = read::ReadSession::create(client, chain(), oracle::Profile::Isthmus,
         {block.number, block.hash}, read::OperatorFee{gas}, {.deadline = deadline});
@@ -139,8 +139,8 @@ auto observe(rpc::Client& client, transport::HttpsTransport& backend, const Bloc
     return std::nullopt;
 }
 
-auto readParameters(rpc::Client& client, transport::HttpsTransport& backend, const Block& block,
-    Clock::time_point deadline) -> std::optional<receipt::OperatorParameters>
+std::optional<receipt::OperatorParameters> readParameters(
+    rpc::Client& client, transport::HttpsTransport& backend, const Block& block, Clock::time_point deadline)
 {
     // L1Block getters; selectors are Keccak-256 of the canonical signatures.
     const auto getter = [&client, &backend, &block, deadline](
@@ -159,8 +159,9 @@ auto readParameters(rpc::Client& client, transport::HttpsTransport& backend, con
     return receipt::OperatorParameters{.scalar = static_cast<std::uint32_t>(*scalar), .constant = *constant};
 }
 
-auto compare(const receipt::ExtendedFeeObservation& sample, const receipt::OperatorParameters& state,
-    fees::OperatorFormula formula, const read::Observation& observed) -> std::optional<fees::Breakdown>
+std::optional<fees::Breakdown> compare(const receipt::ExtendedFeeObservation& sample,
+    const receipt::OperatorParameters& state, fees::OperatorFormula formula,
+    const read::Observation& observed)
 {
     const auto& fee = sample.fees;
     const auto expected = oracle::getOperatorFee(fee.chainId, oracle::Profile::Isthmus, fee.gasUsed);

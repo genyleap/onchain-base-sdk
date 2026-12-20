@@ -73,8 +73,8 @@ struct TempDirectory final {
     }
 };
 
-auto record(const UInt256& chain, const Address& sender, std::uint8_t nonce, std::uint8_t hashByte,
-    const Checksum& checksum) -> std::optional<RecoveryRecord>
+std::optional<RecoveryRecord> record(const UInt256& chain, const Address& sender, std::uint8_t nonce,
+    std::uint8_t hashByte, const Checksum& checksum)
 {
     RecoveryRecord::Bytes bytes{};
     constexpr std::array<std::uint8_t, 5> header{0x4f, 0x42, 0x54, 0x58, 1};

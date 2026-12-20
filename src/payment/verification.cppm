@@ -42,10 +42,10 @@ public:
     auto operator=(const VerifiedAuthorization&) -> VerifiedAuthorization& = delete;
 
     /** @brief Return an independent copy of the original approved review. */
-    [[nodiscard]] auto approved() const -> approval::ApprovedAuthorization;
+    [[nodiscard]] approval::ApprovedAuthorization approved() const;
 
     /** @brief Return the exact canonical signature by value. */
-    [[nodiscard]] auto signature() const noexcept -> crypto::Signature;
+    [[nodiscard]] crypto::Signature signature() const noexcept;
 
 private:
     VerifiedAuthorization(const approval::ApprovedAuthorization& approved, crypto::Signature signature);

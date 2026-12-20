@@ -65,14 +65,14 @@ inline constexpr std::size_t maximumPathTokens{5};
     Deadline deadline);
 
 /** @brief Add liquidity with independent positive minima and desired raw units. */
-[[nodiscard]] auto addLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
-    const LiquidityLimit& a, const LiquidityLimit& b, const core::Address& recipient,
-    Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall addLiquidity(Target router, const core::Address& tokenA,
+    const core::Address& tokenB, const LiquidityLimit& a, const LiquidityLimit& b,
+    const core::Address& recipient, Deadline deadline);
 
 /** @brief Remove exact LP units with positive minima for both output assets. */
-[[nodiscard]] auto removeLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
-    const core::UInt256& liquidity, const core::UInt256& minimumA, const core::UInt256& minimumB,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall removeLiquidity(Target router, const core::Address& tokenA,
+    const core::Address& tokenB, const core::UInt256& liquidity, const core::UInt256& minimumA,
+    const core::UInt256& minimumB, const core::Address& recipient, Deadline deadline);
 
 }
 
@@ -113,10 +113,10 @@ struct Quote final {
  * than the input cap. Exact output requires zero price limit so the reference
  * router enforces full delivery. Caller verifies current pool price and state.
  */
-[[nodiscard]] auto swapSingle(Target router, const core::Address& tokenIn, const core::Address& tokenOut,
-    std::uint32_t fee, Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient,
-    Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall swapSingle(Target router, const core::Address& tokenIn,
+    const core::Address& tokenOut, std::uint32_t fee, Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient,
+    Deadline deadline);
 
 /** @brief SwapRouter02 reference profile; always wrapped in deadline-checked
  * multicall with exactly one typed swap. No unguarded inner call is exposed.
@@ -131,8 +131,8 @@ struct Quote final {
     Deadline deadline);
 
 /** @brief Strict single-result multicall projection against the requested limit. */
-[[nodiscard]] auto decodeRouter02Result(std::span<const std::uint8_t> result, Direction direction,
-    const core::UInt256& limit) -> std::expected<core::UInt256, Failure>;
+[[nodiscard]] std::expected<core::UInt256, Failure> decodeRouter02Result(
+    std::span<const std::uint8_t> result, Direction direction, const core::UInt256& limit);
 
 /** @brief Reference position manager read. Owner is independently read via ERC721.
  * @note Caller correlates token ID, manager and block; operator is not the owner.
@@ -172,16 +172,16 @@ struct PositionRange final {
 [[nodiscard]] PreparedCall mint(Target manager, const PositionRange& range, const LiquidityLimit& a,
     const LiquidityLimit& b, const core::Address& recipient, Deadline deadline);
 
-[[nodiscard]] auto increaseLiquidity(Target manager, const core::UInt256& tokenId, const LiquidityLimit& a,
-    const LiquidityLimit& b, Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall increaseLiquidity(Target manager, const core::UInt256& tokenId,
+    const LiquidityLimit& a, const LiquidityLimit& b, Deadline deadline);
 
 [[nodiscard]] PreparedCall decreaseLiquidity(Target manager, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& minimum0, const core::UInt256& minimum1,
     Deadline deadline);
 
 /** @brief Explicit uint128 collection caps; zero permitted on one side only. */
-[[nodiscard]] auto collect(Target manager, const core::UInt256& tokenId, const core::Address& recipient,
-    const core::UInt256& maximum0, const core::UInt256& maximum1) -> PreparedCall;
+[[nodiscard]] PreparedCall collect(Target manager, const core::UInt256& tokenId,
+    const core::Address& recipient, const core::UInt256& maximum0, const core::UInt256& maximum1);
 
 }
 
@@ -279,14 +279,14 @@ public:
     HookSwapReview(const HookSwapReview&) = default;
     auto operator=(const HookSwapReview&) -> HookSwapReview& = delete;
 
-    [[nodiscard]] auto terms() const noexcept -> HookSwapTerms;
-    [[nodiscard]] auto observation() const noexcept -> HookObservation;
+    [[nodiscard]] HookSwapTerms terms() const noexcept;
+    [[nodiscard]] HookObservation observation() const noexcept;
 
     /** @brief Return passive fixed swap/settle/take calldata only after approval.
      * @note Actual fee may change; no execution-time fee cap is encoded.
      */
-    [[nodiscard]] auto prepare(const HookObservation& current, std::uint64_t now,
-        HookDecision decision) const -> std::expected<contract::Call, HookFailure>;
+    [[nodiscard]] std::expected<contract::Call, HookFailure> prepare(
+        const HookObservation& current, std::uint64_t now, HookDecision decision) const;
 
 private:
     HookSwapReview(HookSwapTerms terms, HookObservation observed, std::uint64_t now) noexcept;
@@ -361,11 +361,11 @@ public:
     HookPathReview(const HookPathReview&) = default;
     auto operator=(const HookPathReview&) -> HookPathReview& = delete;
 
-    [[nodiscard]] auto terms() const -> HookPathTerms;
-    [[nodiscard]] auto observations() const -> std::vector<HookObservation>;
+    [[nodiscard]] HookPathTerms terms() const;
+    [[nodiscard]] std::vector<HookObservation> observations() const;
 
-    [[nodiscard]] auto prepare(std::span<const HookObservation> current, std::uint64_t now,
-        HookDecision decision) const -> std::expected<HookPathCall, HookFailure>;
+    [[nodiscard]] std::expected<HookPathCall, HookFailure> prepare(
+        std::span<const HookObservation> current, std::uint64_t now, HookDecision decision) const;
 
 private:
     HookPathReview(
@@ -376,9 +376,9 @@ private:
     std::uint64_t m_reviewedAt;
 };
 
-[[nodiscard]] auto swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
-    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall swapPath(Target router, std::span<const PoolKey> pools,
+    const core::Address& currencyIn, uniswap_v3::Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline);
 
 /** @brief Explicit native funding policy for a caller-authenticated funding domain.
  * @note The pinned router/manager sweep returns its ENTIRE native balance, not just
@@ -395,20 +395,20 @@ struct NativeCall final {
     core::UInt256 value;
 };
 
-[[nodiscard]] auto swapNativeInput(Target router, const PoolKey& pool, uniswap_v3::Direction direction,
-    const core::UInt256& amount, const core::UInt256& limit, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>;
-
-[[nodiscard]] auto swapNativeInputPath(Target router, std::span<const PoolKey> pools,
+[[nodiscard]] std::expected<NativeCall, Failure> swapNativeInput(Target router, const PoolKey& pool,
     uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline,
-    NativeRefund refund) -> std::expected<NativeCall, Failure>;
+    const core::UInt256& minimumHopPriceX36, Deadline deadline, NativeRefund refund);
+
+[[nodiscard]] std::expected<NativeCall, Failure> swapNativeInputPath(Target router,
+    std::span<const PoolKey> pools, uniswap_v3::Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline,
+    NativeRefund refund);
 
 /** @brief Reference V4Quoter simulation; one to four pools.
  * @note Quotes do not prove full delivery or execution readiness.
  */
-[[nodiscard]] auto quotePath(Target quoter, std::span<const PoolKey> pools, const core::Address& currencyIn,
-    uniswap_v3::Direction direction, const core::UInt256& amount) -> PreparedCall;
+[[nodiscard]] PreparedCall quotePath(Target quoter, std::span<const PoolKey> pools,
+    const core::Address& currencyIn, uniswap_v3::Direction direction, const core::UInt256& amount);
 
 struct Quote final {
     core::UInt256 amount;
@@ -432,8 +432,8 @@ struct PositionInfo final {
 };
 
 /** @brief Validate the packed 200-bit pool prefix against full computed PoolId. */
-[[nodiscard]] auto decodePositionInfo(std::span<const std::uint8_t> result,
-    const crypto::KeccakProvider& provider) -> std::expected<PositionInfo, PoolFailure>;
+[[nodiscard]] std::expected<PositionInfo, PoolFailure> decodePositionInfo(
+    std::span<const std::uint8_t> result, const crypto::KeccakProvider& provider);
 [[nodiscard]] std::expected<core::UInt256, Failure> decodePositionLiquidity(
     std::span<const std::uint8_t> result);
 
@@ -441,28 +441,28 @@ struct PositionInfo final {
  * @note Pool is already initialized. Native-funded mint/increase are not
  * supported by these zero-value APIs; no arbitrary actions.
  */
-[[nodiscard]] auto mint(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall mint(Target manager, const PoolKey& pool, std::int32_t tickLower,
+    std::int32_t tickUpper, const core::UInt256& liquidity, const core::UInt256& maximum0,
+    const core::UInt256& maximum1, const core::Address& owner, Deadline deadline);
 
 /** @brief Add exact liquidity to a caller-authenticated position; close both deltas
  * to the transaction caller (fees may offset principal). */
-[[nodiscard]] auto increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall increaseLiquidity(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::UInt256& liquidity, const core::UInt256& maximum0,
+    const core::UInt256& maximum1, Deadline deadline);
 
 /** @brief Payable native/ ERC20 position mint or increase; native cap is msg.value.
  * @note Same explicit whole-balance refund policy as native swaps. Caller
  * independently authenticates isolated funding domain, pool and owner.
  */
-[[nodiscard]] auto mintNative(Target manager, const PoolKey& pool, std::int32_t tickLower,
-    std::int32_t tickUpper, const core::UInt256& liquidity, const core::UInt256& maximum0,
-    const core::UInt256& maximum1, const core::Address& owner, Deadline deadline,
-    NativeRefund refund) -> std::expected<NativeCall, Failure>;
+[[nodiscard]] std::expected<NativeCall, Failure> mintNative(Target manager, const PoolKey& pool,
+    std::int32_t tickLower, std::int32_t tickUpper, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1, const core::Address& owner,
+    Deadline deadline, NativeRefund refund);
 
-[[nodiscard]] auto increaseNativeLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    Deadline deadline, NativeRefund refund) -> std::expected<NativeCall, Failure>;
+[[nodiscard]] std::expected<NativeCall, Failure> increaseNativeLiquidity(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::UInt256& liquidity, const core::UInt256& maximum0,
+    const core::UInt256& maximum1, Deadline deadline, NativeRefund refund);
 
 /** @brief Collect accrued fees via zero-liquidity decrease and TAKE_PAIR.
  * @note No arbitrary recipient sentinel, no guarantee of a nonzero payout.
@@ -473,9 +473,9 @@ struct PositionInfo final {
 /** @brief Decrease position with explicit minima and recipient.
  * @note Caller independently authenticates the position's exact pool and owner.
  */
-[[nodiscard]] auto decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& minimum0, const core::UInt256& minimum1,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall decreaseLiquidity(Target manager, const PoolKey& pool,
+    const core::UInt256& tokenId, const core::UInt256& liquidity, const core::UInt256& minimum0,
+    const core::UInt256& minimum1, const core::Address& recipient, Deadline deadline);
 
 /** @brief Static-fee ERC20 pool with exactly beforeAdd and beforeRemove permissions.
  * @note No returned deltas, swap hooks or arbitrary hookData.
@@ -548,10 +548,10 @@ public:
     HookLiquidityReview(const HookLiquidityReview&) = default;
     auto operator=(const HookLiquidityReview&) -> HookLiquidityReview& = delete;
 
-    [[nodiscard]] auto terms() const noexcept -> HookLiquidityTerms;
-    [[nodiscard]] auto observation() const noexcept -> HookLiquidityObservation;
-    [[nodiscard]] auto prepare(const HookLiquidityObservation& current, std::uint64_t now,
-        HookDecision decision) const -> std::expected<HookLiquidityCall, HookFailure>;
+    [[nodiscard]] HookLiquidityTerms terms() const noexcept;
+    [[nodiscard]] HookLiquidityObservation observation() const noexcept;
+    [[nodiscard]] std::expected<HookLiquidityCall, HookFailure> prepare(
+        const HookLiquidityObservation& current, std::uint64_t now, HookDecision decision) const;
 
 private:
     HookLiquidityReview(
@@ -647,18 +647,18 @@ public:
     PermitReview(const PermitReview&) = default;
     auto operator=(const PermitReview&) -> PermitReview& = delete;
 
-    [[nodiscard]] auto terms() const noexcept -> PermitTerms;
-    [[nodiscard]] auto observation() const noexcept -> PermitObservation;
-    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+    [[nodiscard]] PermitTerms terms() const noexcept;
+    [[nodiscard]] PermitObservation observation() const noexcept;
+    [[nodiscard]] PermitHashes hashes() const noexcept;
 
     /** @brief Verify external canonical EOA signature and explicit approval of
      * this exact review, then prepare zero-value permit calldata.
      * @note Same block/allowance/domain required. EIP-1271 and EIP-2098
      * are outside this profile. A new block requires fresh review.
      */
-    [[nodiscard]] auto prepare(const PermitObservation& current, std::uint64_t now, PermitDecision decision,
-        const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery) const -> std::expected<contract::Call, PermitFailure>;
+    [[nodiscard]] std::expected<contract::Call, PermitFailure> prepare(const PermitObservation& current,
+        std::uint64_t now, PermitDecision decision, const crypto::Signature& signature,
+        const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const;
 
 private:
     PermitReview(PermitTerms terms, PermitObservation observed, PermitHashes hashes,
@@ -691,13 +691,14 @@ public:
     PermitBatchReview(const PermitBatchReview&) = default;
     auto operator=(const PermitBatchReview&) -> PermitBatchReview& = delete;
 
-    [[nodiscard]] auto terms() const -> std::vector<PermitTerms>;
-    [[nodiscard]] auto observations() const -> std::vector<PermitObservation>;
-    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+    [[nodiscard]] std::vector<PermitTerms> terms() const;
+    [[nodiscard]] std::vector<PermitObservation> observations() const;
+    [[nodiscard]] PermitHashes hashes() const noexcept;
 
-    [[nodiscard]] auto prepare(std::span<const PermitObservation> current, std::uint64_t now,
-        PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery) const -> std::expected<contract::Call, PermitFailure>;
+    [[nodiscard]] std::expected<contract::Call, PermitFailure> prepare(
+        std::span<const PermitObservation> current, std::uint64_t now, PermitDecision decision,
+        const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+        const crypto::RecoveryProvider& recovery) const;
 
 private:
     PermitBatchReview(std::vector<PermitTerms> terms, std::vector<PermitObservation> observed,
@@ -782,14 +783,14 @@ public:
         const SignatureTransferObservation& observed, std::uint64_t now,
         const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferReview, PermitFailure>;
 
-    [[nodiscard]] auto witness() const noexcept -> std::optional<core::Hash256>;
+    [[nodiscard]] std::optional<core::Hash256> witness() const noexcept;
 
     SignatureTransferReview(const SignatureTransferReview&) = default;
     auto operator=(const SignatureTransferReview&) -> SignatureTransferReview& = delete;
 
-    [[nodiscard]] auto terms() const noexcept -> SignatureTransferTerms;
-    [[nodiscard]] auto observation() const noexcept -> SignatureTransferObservation;
-    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+    [[nodiscard]] SignatureTransferTerms terms() const noexcept;
+    [[nodiscard]] SignatureTransferObservation observation() const noexcept;
+    [[nodiscard]] PermitHashes hashes() const noexcept;
 
     [[nodiscard]] auto prepare(const SignatureTransferObservation& current, std::uint64_t now,
         PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
@@ -824,14 +825,14 @@ public:
         const SignatureTransferObservation& observed, std::uint64_t now,
         const crypto::KeccakProvider& keccak) -> std::expected<SignatureTransferBatchReview, PermitFailure>;
 
-    [[nodiscard]] auto witness() const noexcept -> std::optional<core::Hash256>;
+    [[nodiscard]] std::optional<core::Hash256> witness() const noexcept;
 
     SignatureTransferBatchReview(const SignatureTransferBatchReview&) = default;
     auto operator=(const SignatureTransferBatchReview&) -> SignatureTransferBatchReview& = delete;
 
-    [[nodiscard]] auto terms() const -> std::vector<SignatureTransferTerms>;
-    [[nodiscard]] auto observation() const noexcept -> SignatureTransferObservation;
-    [[nodiscard]] auto hashes() const noexcept -> PermitHashes;
+    [[nodiscard]] std::vector<SignatureTransferTerms> terms() const;
+    [[nodiscard]] SignatureTransferObservation observation() const noexcept;
+    [[nodiscard]] PermitHashes hashes() const noexcept;
 
     [[nodiscard]] auto prepare(const SignatureTransferObservation& current, std::uint64_t now,
         PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
@@ -876,8 +877,8 @@ namespace aave_v3 {
     Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& recipient);
 
 /** @brief Variable-rate borrow only; no credit delegation or collateral policy implied. */
-[[nodiscard]] auto borrowVariable(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& beneficiary, std::uint16_t referralCode = 0) -> PreparedCall;
+[[nodiscard]] PreparedCall borrowVariable(Target pool, const core::Address& asset,
+    const core::UInt256& amount, const core::Address& beneficiary, std::uint16_t referralCode = 0);
 
 /** @brief Exact variable-rate repayment; maximum uint256 repay-all sentinel rejected. */
 [[nodiscard]] PreparedCall repayVariable(

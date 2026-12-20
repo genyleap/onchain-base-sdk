@@ -53,8 +53,8 @@ std::string keyName(const core::UInt256& chain, const core::Address& sender, std
 
 }
 
-auto reserveRecord(DirectoryView directory, const crypto::KeccakProvider& provider,
-    const RecoveryRecord& record) -> std::expected<void, JournalError>
+std::expected<void, JournalError> reserveRecord(
+    DirectoryView directory, const crypto::KeccakProvider& provider, const RecoveryRecord& record)
 {
     const auto identity = record.identity();
     const auto name = keyName(identity.chainId, identity.sender, identity.nonce);

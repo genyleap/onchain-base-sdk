@@ -26,7 +26,7 @@ struct AuthorizationDigest final {
  * nonce freshness, or approval. Provider errors propagate; exceptions may
  * propagate. No signing, network I/O or payment.
  */
-[[nodiscard]] auto derive(const authorization::PreparedAuthorization& prepared,
-    const crypto::KeccakProvider& provider) -> std::expected<AuthorizationDigest, crypto::Error>;
+[[nodiscard]] std::expected<AuthorizationDigest, crypto::Error> derive(
+    const authorization::PreparedAuthorization& prepared, const crypto::KeccakProvider& provider);
 
 }

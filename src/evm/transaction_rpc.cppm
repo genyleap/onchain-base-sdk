@@ -89,8 +89,8 @@ private:
     SimulationSession(onchain::rpc::client::Client& client, const signing::PreparedTransaction& prepared,
         const signing::BlockObservation& block, transport::Options options, std::string params) noexcept;
 
-    [[nodiscard]] auto dispatch(
-        std::string_view method, std::string_view params, State next) -> std::expected<void, Failure>;
+    [[nodiscard]] std::expected<void, Failure> dispatch(
+        std::string_view method, std::string_view params, State next);
 
     onchain::rpc::client::Client& m_client;
     signing::PreparedTransaction m_prepared;
@@ -153,7 +153,7 @@ public:
     [[nodiscard]] auto advance(const signing::BlockObservation& current, signing::SubmissionDecision decision)
         -> std::expected<std::optional<signing::TransactionHash>, SubmissionRpcFailure>;
 
-    [[nodiscard]] auto phase() const noexcept -> SubmissionPhase;
+    [[nodiscard]] SubmissionPhase phase() const noexcept;
 
 private:
     struct Pending final {
@@ -165,8 +165,8 @@ private:
     [[nodiscard]] auto dispatch(std::string_view method,
         std::string_view params) -> std::expected<void, onchain::rpc::client::Failure>;
 
-    [[nodiscard]] auto settle(
-        const signing::SubmissionEvidence& evidence) noexcept -> std::expected<void, signing::SubmissionError>;
+    [[nodiscard]] std::expected<void, signing::SubmissionError> settle(
+        const signing::SubmissionEvidence& evidence) noexcept;
 
     [[nodiscard]] auto fail(
         SubmissionRpcFailure failure, const signing::SubmissionEvidence& evidence) -> Result;
@@ -202,7 +202,7 @@ public:
     [[nodiscard]] auto advance(signing::BlockObservation current, signing::SubmissionDecision decision)
         -> std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
 
-    [[nodiscard]] auto phase() const noexcept -> SubmissionPhase;
+    [[nodiscard]] SubmissionPhase phase() const noexcept;
 
 private:
     using Result = std::expected<std::optional<signing::TransactionHash>, JournaledSubmissionFailure>;
@@ -304,15 +304,15 @@ public:
     [[nodiscard]] auto advance()
         -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>;
 
-    [[nodiscard]] auto phase() const noexcept -> ObservationPhase;
+    [[nodiscard]] ObservationPhase phase() const noexcept;
 
 private:
     struct Pending final {
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
-        ObservationPhase phase) -> std::expected<void, ObservationFailure>;
+    [[nodiscard]] std::expected<void, ObservationFailure> dispatch(
+        std::string_view method, std::string_view params, ObservationPhase phase);
 
     onchain::rpc::client::Client& m_client;
     signing::SignedTransaction m_transaction;
@@ -341,15 +341,15 @@ public:
     [[nodiscard]] auto advance()
         -> std::expected<std::optional<ReconciliationObservation>, ObservationFailure>;
 
-    [[nodiscard]] auto phase() const noexcept -> ObservationPhase;
+    [[nodiscard]] ObservationPhase phase() const noexcept;
 
 private:
     struct Pending final {
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    [[nodiscard]] auto dispatch(std::string_view method, std::string_view params,
-        ObservationPhase phase) -> std::expected<void, ObservationFailure>;
+    [[nodiscard]] std::expected<void, ObservationFailure> dispatch(
+        std::string_view method, std::string_view params, ObservationPhase phase);
 
     onchain::rpc::client::Client& m_client;
     signing::RecoveryIdentity m_identity;

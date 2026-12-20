@@ -117,8 +117,8 @@ std::optional<http::Response> fetchSupply(const stocks::SupplyReadPolicy& expect
     return std::move(reply);
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
-    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
+std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {

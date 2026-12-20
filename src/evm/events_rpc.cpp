@@ -148,8 +148,8 @@ BlockReadSession::BlockReadSession(client::Client& client, const core::UInt256& 
 {
 }
 
-auto BlockReadSession::dispatch(
-    std::string_view method, std::string_view params, ReadPhase next) -> std::expected<void, ReadFailure>
+std::expected<void, ReadFailure> BlockReadSession::dispatch(
+    std::string_view method, std::string_view params, ReadPhase next)
 {
     m_phase = ReadPhase::Failed;
     auto pending = std::make_shared<Pending>();

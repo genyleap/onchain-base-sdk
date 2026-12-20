@@ -63,7 +63,7 @@ public:
     auto operator=(const PreparedAuthorization&) -> PreparedAuthorization& = delete;
 
     /** @brief Return an independent copy of the captured requirement. */
-    [[nodiscard]] auto requirement() const -> Requirement;
+    [[nodiscard]] Requirement requirement() const;
 
     /** @brief Return the exact unsigned authorization fields by value. */
     [[nodiscard]] Fields fields() const noexcept;

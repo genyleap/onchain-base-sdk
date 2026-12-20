@@ -132,7 +132,7 @@ private:
         transport::Options options);
 
     [[nodiscard]] auto dispatch(std::string_view method, std::string_view params, Phase next) -> Result;
-    [[nodiscard]] auto selectedBlock() const noexcept -> const base::finality::BlockPosition&;
+    [[nodiscard]] const base::finality::BlockPosition& selectedBlock() const noexcept;
     [[nodiscard]] std::size_t readCount() const noexcept;
     [[nodiscard]] auto finishQueue(const QueueReadPlan& plan) -> Result;
     [[nodiscard]] auto readHeader(Phase next) -> Result;

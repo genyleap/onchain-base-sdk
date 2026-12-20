@@ -68,8 +68,8 @@ std::optional<std::uint64_t> integer(const Node& object, std::string_view key)
     return value;
 }
 
-auto decodeOption(const Node& resource, const Node& option, std::uint32_t version,
-    const Policy& policy) -> std::expected<Requirement, Failure>
+std::expected<Requirement, Failure> decodeOption(
+    const Node& resource, const Node& option, std::uint32_t version, const Policy& policy)
 {
     if (!hasOnly(resource, {"url", "description", "mimeType"}) ||
         !hasOnly(option, {"scheme", "network", "amount", "asset", "payTo", "maxTimeoutSeconds", "extra"})) {

@@ -80,8 +80,8 @@ Client::Client(transport::Transport& transport, codec::RequestId firstId) noexce
 {
 }
 
-auto Client::submit(std::string_view method, std::string_view params, transport::Options options,
-    Completion completion) -> std::expected<codec::RequestId, Failure>
+std::expected<codec::RequestId, Failure> Client::submit(
+    std::string_view method, std::string_view params, transport::Options options, Completion completion)
 {
     if (!completion) {
         return std::unexpected{

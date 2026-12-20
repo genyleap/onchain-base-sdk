@@ -168,8 +168,8 @@ void appendSize(Bytes& output, std::size_t size)
 [[nodiscard]] std::expected<Bytes, Error> encodeNode(
     const Layout& layout, const Node& value, std::size_t& used);
 
-[[nodiscard]] auto decodeNode(const Layout& layout, std::span<const std::uint8_t> encoded,
-    std::size_t& used) -> std::expected<Decoded, Error>;
+[[nodiscard]] std::expected<Decoded, Error> decodeNode(
+    const Layout& layout, std::span<const std::uint8_t> encoded, std::size_t& used);
 
 [[nodiscard]] std::expected<Bytes, Error> encodeSequence(
     const Layout& layout, const Node::Children& children, std::size_t& used)
@@ -311,8 +311,8 @@ void appendSize(Bytes& output, std::size_t size)
     return Decoded{.value = Node{std::move(children)}, .consumed = tailCursor};
 }
 
-[[nodiscard]] auto decodeNode(const Layout& layout, std::span<const std::uint8_t> encoded,
-    std::size_t& used) -> std::expected<Decoded, Error>
+[[nodiscard]] std::expected<Decoded, Error> decodeNode(
+    const Layout& layout, std::span<const std::uint8_t> encoded, std::size_t& used)
 {
     if (!takeNode(used)) {
         return std::unexpected{Error::SizeLimit};

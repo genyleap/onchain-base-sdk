@@ -441,7 +441,7 @@ auto SessionRouter::begin(
     }
 }
 
-auto SessionRouter::registerSubscription(std::string_view id) -> std::expected<void, RoutingError>
+std::expected<void, RoutingError> SessionRouter::registerSubscription(std::string_view id)
 {
     if (!m_active) {
         return std::unexpected{RoutingError::Closed};
@@ -463,7 +463,7 @@ auto SessionRouter::registerSubscription(std::string_view id) -> std::expected<v
     }
 }
 
-auto SessionRouter::removeSubscription(std::string_view id) -> std::expected<void, RoutingError>
+std::expected<void, RoutingError> SessionRouter::removeSubscription(std::string_view id)
 {
     if (!m_active) {
         return std::unexpected{RoutingError::Closed};
@@ -476,7 +476,7 @@ auto SessionRouter::removeSubscription(std::string_view id) -> std::expected<voi
     return {};
 }
 
-auto SessionRouter::route(std::string_view payload) -> std::expected<Inbound, RoutingFailure>
+std::expected<Inbound, RoutingFailure> SessionRouter::route(std::string_view payload)
 {
     if (!m_active) {
         return std::unexpected{RoutingFailure{RoutingError::Closed}};
@@ -529,7 +529,7 @@ std::size_t SessionRouter::subscriptionCount() const noexcept
     return m_subscriptions.size();
 }
 
-auto NotificationQueue::push(const SubscriptionNotification& notification) -> std::expected<void, QueueError>
+std::expected<void, QueueError> NotificationQueue::push(const SubscriptionNotification& notification)
 {
     if (!m_active) {
         return std::unexpected{QueueError::Closed};
@@ -560,7 +560,7 @@ auto NotificationQueue::push(const SubscriptionNotification& notification) -> st
     return {};
 }
 
-auto NotificationQueue::pop() noexcept -> std::optional<SubscriptionNotification>
+std::optional<SubscriptionNotification> NotificationQueue::pop() noexcept
 {
     if (m_queue.empty()) {
         return std::nullopt;
@@ -581,7 +581,7 @@ bool NotificationQueue::active() const noexcept
     return m_active;
 }
 
-auto NotificationQueue::failure() const noexcept -> std::optional<QueueError>
+std::optional<QueueError> NotificationQueue::failure() const noexcept
 {
     return m_failure;
 }
@@ -596,8 +596,7 @@ std::size_t NotificationQueue::queuedBytes() const noexcept
     return m_bytes;
 }
 
-auto SubscriptionSession::subscribe(
-    std::string_view params) -> std::expected<PendingRequest, SubscriptionFailure>
+std::expected<PendingRequest, SubscriptionFailure> SubscriptionSession::subscribe(std::string_view params)
 {
     if (m_phase != SubscriptionPhase::Ready) {
         return std::unexpected{SubscriptionFailure{SubscriptionError::InvalidState}};
@@ -622,7 +621,7 @@ auto SubscriptionSession::subscribe(
     }
 }
 
-auto SubscriptionSession::unsubscribe() -> std::expected<PendingRequest, SubscriptionFailure>
+std::expected<PendingRequest, SubscriptionFailure> SubscriptionSession::unsubscribe()
 {
     if (m_phase != SubscriptionPhase::Active) {
         return std::unexpected{SubscriptionFailure{SubscriptionError::InvalidState}};
@@ -647,7 +646,7 @@ auto SubscriptionSession::unsubscribe() -> std::expected<PendingRequest, Subscri
     }
 }
 
-auto SubscriptionSession::receive(std::string_view payload) -> std::expected<void, SubscriptionFailure>
+std::expected<void, SubscriptionFailure> SubscriptionSession::receive(std::string_view payload)
 {
     const auto fail = [this](SubscriptionFailure error) -> std::expected<void, SubscriptionFailure> {
         abandon();
@@ -711,7 +710,7 @@ auto SubscriptionSession::receive(std::string_view payload) -> std::expected<voi
     }
 }
 
-auto SubscriptionSession::pop() noexcept -> std::optional<SubscriptionNotification>
+std::optional<SubscriptionNotification> SubscriptionSession::pop() noexcept
 {
     return m_queue.pop();
 }

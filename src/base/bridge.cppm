@@ -66,9 +66,9 @@ inline constexpr std::size_t maximumWithdrawalData{128 * 1024};
  * @note Caller verifies token pairing, allowances/burn semantics and supported
  * token behavior. No automatic approval. Rebasing/fee-on-transfer out of scope.
  */
-[[nodiscard]] auto bridgeERC20To(const Route& route, const TokenPair& tokens, const core::Address& recipient,
-    const core::UInt256& amount, std::uint32_t minimumGas,
-    std::span<const std::uint8_t> extraData) -> std::expected<Transfer, Failure>;
+[[nodiscard]] std::expected<Transfer, Failure> bridgeERC20To(const Route& route, const TokenPair& tokens,
+    const core::Address& recipient, const core::UInt256& amount, std::uint32_t minimumGas,
+    std::span<const std::uint8_t> extraData);
 
 /** @brief Exact OP withdrawal fields, borrowed data for synchronous hashing. */
 struct Withdrawal final {
@@ -124,10 +124,10 @@ struct ObservedWithdrawal final {
  * @note Caller authenticates log inclusion, deployment and block. Strict ABI,
  * exact emitter/chain/topic matching and bounded payload; no network activity.
  */
-[[nodiscard]] auto decodeMessagePassed(const PortalRoute& route, const evm::events::LogPosition& position,
-    const core::Address& emitter, bool removed, std::span<const core::Hash256> topics,
-    std::span<const std::uint8_t> data,
-    const crypto::KeccakProvider& provider) -> std::expected<ObservedWithdrawal, Failure>;
+[[nodiscard]] std::expected<ObservedWithdrawal, Failure> decodeMessagePassed(const PortalRoute& route,
+    const evm::events::LogPosition& position, const core::Address& emitter, bool removed,
+    std::span<const core::Hash256> topics, std::span<const std::uint8_t> data,
+    const crypto::KeccakProvider& provider);
 
 /** @brief Correlated flag result for one explicit block and withdrawal identity.
  * @note Construct only from the corresponding successful read; failure is not false.
@@ -161,10 +161,10 @@ enum class WithdrawalStatus {
  * must share an exact block when readiness is provided. A finalized flag does
  * not imply successful target execution. No dispatch, retry or authorization.
  */
-[[nodiscard]] auto reconcileWithdrawal(const PortalRoute& route, const ObservedWithdrawal& withdrawal,
-    const FlagObservation& sent, const FlagObservation& finalized,
+[[nodiscard]] std::expected<WithdrawalStatus, Failure> reconcileWithdrawal(const PortalRoute& route,
+    const ObservedWithdrawal& withdrawal, const FlagObservation& sent, const FlagObservation& finalized,
     const core::Address& expectedProofSubmitter, const std::optional<ReadinessObservation>& readiness,
-    const crypto::KeccakProvider& provider) -> std::expected<WithdrawalStatus, Failure>;
+    const crypto::KeccakProvider& provider);
 
 /** @brief OP output-root proof version zero; no proof of canonical state implied. */
 struct OutputRootProof final {
@@ -198,11 +198,11 @@ inline constexpr std::size_t maximumProofBytes{128 * 1024};
  * attestation. The caller must authenticate the root and storage layout;
  * a proxy code hash alone does not establish implementation identity.
  */
-[[nodiscard]] auto verifySentMessageV0(const PortalRoute& route, const core::Hash256& withdrawalHash,
-    const OutputRootProof& outputRoot, const core::Hash256& expectedOutputRoot,
-    const core::Hash256& expectedCodeHash, std::span<const std::vector<std::uint8_t>> accountProof,
-    std::span<const std::vector<std::uint8_t>> storageProof,
-    const crypto::KeccakProvider& provider) -> std::expected<void, Failure>;
+[[nodiscard]] std::expected<void, Failure> verifySentMessageV0(const PortalRoute& route,
+    const core::Hash256& withdrawalHash, const OutputRootProof& outputRoot,
+    const core::Hash256& expectedOutputRoot, const core::Hash256& expectedCodeHash,
+    std::span<const std::vector<std::uint8_t>> accountProof,
+    std::span<const std::vector<std::uint8_t>> storageProof, const crypto::KeccakProvider& provider);
 
 /** @brief Passive Portal2 proveWithdrawalTransaction call, reference op-contracts v1.8.
  * @note Match withdrawal and output-root hashes against independently supplied observations.
@@ -210,24 +210,24 @@ inline constexpr std::size_t maximumProofBytes{128 * 1024};
  * Caller must verify game identity, proof validity, canonicality and authorization.
  * No signing, dispatch or proof construction. Transaction value must be zero.
  */
-[[nodiscard]] auto proveWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
-    const core::Hash256& expectedWithdrawalHash, const core::UInt256& disputeGameIndex,
-    const OutputRootProof& outputRoot, const core::Hash256& expectedOutputRoot,
-    std::span<const std::vector<std::uint8_t>> proofNodes,
-    const crypto::KeccakProvider& provider) -> std::expected<evm::contract::Call, Failure>;
+[[nodiscard]] std::expected<evm::contract::Call, Failure> proveWithdrawalV180(const PortalRoute& route,
+    const Withdrawal& withdrawal, const core::Hash256& expectedWithdrawalHash,
+    const core::UInt256& disputeGameIndex, const OutputRootProof& outputRoot,
+    const core::Hash256& expectedOutputRoot, std::span<const std::vector<std::uint8_t>> proofNodes,
+    const crypto::KeccakProvider& provider);
 
 /** @brief Passive Portal2 external-proof finalization call with explicit proof submitter.
  * @note No claim of readiness or successful recipient execution. Value must be zero.
  */
-[[nodiscard]] auto finalizeWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
-    const core::Hash256& expectedWithdrawalHash, const core::Address& proofSubmitter,
-    const crypto::KeccakProvider& provider) -> std::expected<evm::contract::Call, Failure>;
+[[nodiscard]] std::expected<evm::contract::Call, Failure> finalizeWithdrawalV180(const PortalRoute& route,
+    const Withdrawal& withdrawal, const core::Hash256& expectedWithdrawalHash,
+    const core::Address& proofSubmitter, const crypto::KeccakProvider& provider);
 
 /** @brief Read-only checkWithdrawal(hash, proofSubmitter) plan for Portal2 v1.8.
  * @note A correlated successful eth_call with empty return data indicates only
  * the selected portal's check at the observed block, not future readiness.
  */
-[[nodiscard]] auto checkWithdrawalV180(const PortalRoute& route, const core::Hash256& hash,
-    const core::Address& proofSubmitter) -> std::expected<evm::contract::Call, Failure>;
+[[nodiscard]] std::expected<evm::contract::Call, Failure> checkWithdrawalV180(
+    const PortalRoute& route, const core::Hash256& hash, const core::Address& proofSubmitter);
 
 }

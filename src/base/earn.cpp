@@ -557,8 +557,8 @@ std::expected<ServiceError, Failure> decodeServiceError(std::uint16_t status, st
     return ServiceError{code, type->text, message->text, correlation->text};
 }
 
-auto decodePosition(std::uint16_t status, std::string_view body, const core::Address& wallet,
-    const VaultPolicy& vault) -> std::expected<Position, Failure>
+std::expected<Position, Failure> decodePosition(
+    std::uint16_t status, std::string_view body, const core::Address& wallet, const VaultPolicy& vault)
 {
     if (!validPolicy(wallet, vault)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -574,8 +574,8 @@ auto decodePosition(std::uint16_t status, std::string_view body, const core::Add
     return std::move(*result);
 }
 
-auto decodePositions(std::uint16_t status, std::string_view body, const core::Address& wallet,
-    std::span<const VaultPolicy> vaults) -> std::expected<Positions, Failure>
+std::expected<Positions, Failure> decodePositions(std::uint16_t status, std::string_view body,
+    const core::Address& wallet, std::span<const VaultPolicy> vaults)
 {
     if (wallet == core::Address{core::Address::Bytes{}} || vaults.size() > 128) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -648,8 +648,8 @@ std::expected<PositionObservation, Failure> observePosition(Position position)
 
 }
 
-auto decodePositionObservation(std::uint16_t status, std::string_view body, const core::Address& wallet,
-    const VaultPolicy& vault) -> std::expected<PositionObservation, Failure>
+std::expected<PositionObservation, Failure> decodePositionObservation(
+    std::uint16_t status, std::string_view body, const core::Address& wallet, const VaultPolicy& vault)
 {
     auto position = decodePosition(status, body, wallet, vault);
     if (!position) {
@@ -658,8 +658,8 @@ auto decodePositionObservation(std::uint16_t status, std::string_view body, cons
     return observePosition(std::move(*position));
 }
 
-auto decodePositionsObservation(std::uint16_t status, std::string_view body, const core::Address& wallet,
-    std::span<const VaultPolicy> vaults) -> std::expected<PositionsObservation, Failure>
+std::expected<PositionsObservation, Failure> decodePositionsObservation(std::uint16_t status,
+    std::string_view body, const core::Address& wallet, std::span<const VaultPolicy> vaults)
 {
     auto page = decodePositions(status, body, wallet, vaults);
     if (!page) {
@@ -1100,9 +1100,9 @@ std::expected<VaultObservation, Failure> decodeVaultObservation(
     return result;
 }
 
-auto projectQueuedClaimDate(const VaultPolicy& vault, std::uint64_t minedUnixSeconds,
-    const core::UInt256& lagSeconds,
-    std::optional<std::string_view> estimatedDate) -> std::expected<ClaimDateProjection, ClaimDateError>
+std::expected<ClaimDateProjection, ClaimDateError> projectQueuedClaimDate(const VaultPolicy& vault,
+    std::uint64_t minedUnixSeconds, const core::UInt256& lagSeconds,
+    std::optional<std::string_view> estimatedDate)
 {
     if (!validVaultPolicy(vault) || vault.provider != Provider::Upshift) {
         return std::unexpected{ClaimDateError::InvalidPolicy};
@@ -1416,8 +1416,8 @@ std::expected<BatchObservation, Failure> inspectUnsignedBatch(
     return result;
 }
 
-auto CatalogReadRequest::correlate(
-    std::uint16_t status, std::string_view body) const -> std::expected<CatalogObservation, Failure>
+std::expected<CatalogObservation, Failure> CatalogReadRequest::correlate(
+    std::uint16_t status, std::string_view body) const
 {
     return decodeCatalogObservation(status, body);
 }
@@ -1568,8 +1568,7 @@ std::string_view ReadRequest::target() const& noexcept
     return m_target;
 }
 
-auto ReadRequest::correlate(
-    std::uint16_t status, std::string_view body) const -> std::expected<ReadResult, Failure>
+std::expected<ReadResult, Failure> ReadRequest::correlate(std::uint16_t status, std::string_view body) const
 {
     switch (m_kind) {
     case Kind::Catalog:
@@ -1627,8 +1626,8 @@ std::string_view PositionReadRequest::target() const& noexcept
     return m_request.target();
 }
 
-auto PositionReadRequest::correlate(
-    std::uint16_t status, std::string_view body) const -> std::expected<PositionReadResult, Failure>
+std::expected<PositionReadResult, Failure> PositionReadRequest::correlate(
+    std::uint16_t status, std::string_view body) const
 {
     if (m_request.m_kind == ReadRequest::Kind::Position) {
         auto decoded =

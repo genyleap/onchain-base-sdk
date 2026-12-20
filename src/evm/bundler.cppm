@@ -134,8 +134,8 @@ struct EstimateRequest final {
  * are allowed. EIP-7702 marker requires an already authorized delegate and v0.8/v0.9;
  * no authorization tuple, state overrides, I/O, or approval is generated.
  */
-[[nodiscard]] auto estimateRequest(const Domain& domain, const operation::PackedOperation& input,
-    std::span<const std::uint8_t> stubSignature) -> std::expected<EstimateRequest, Error>;
+[[nodiscard]] std::expected<EstimateRequest, Error> estimateRequest(const Domain& domain,
+    const operation::PackedOperation& input, std::span<const std::uint8_t> stubSignature);
 
 /** @brief Provider estimates, not gas or spending authorization. */
 struct GasEstimate final {
@@ -175,9 +175,9 @@ struct SponsorRequest final {
  * authorization tuple or automatic network action. Existing paymaster must match
  * the expected sponsor when present. Final requests require prior sponsor data.
  */
-[[nodiscard]] auto sponsorRequest(const Domain& domain, const operation::PackedOperation& input,
-    SponsorStage stage, const core::Address& expectedPaymaster,
-    std::string_view context = "{}") -> std::expected<SponsorRequest, Failure>;
+[[nodiscard]] std::expected<SponsorRequest, Failure> sponsorRequest(const Domain& domain,
+    const operation::PackedOperation& input, SponsorStage stage, const core::Address& expectedPaymaster,
+    std::string_view context = "{}");
 
 /** @brief Owning service observation; no approval or cryptographic attestation. */
 struct SponsorData final {
@@ -281,8 +281,8 @@ struct RecoveryObservation final {
  * pending lookup with an included receipt is a conflict. No finality proof,
  * durable storage, I/O, automatic resend, or authorization. May allocate.
  */
-[[nodiscard]] auto reconcileRecovery(const LookupPlan& plan, const rpc::codec::Success& lookupResult,
-    const rpc::codec::Success& receiptResult) -> std::expected<RecoveryObservation, Failure>;
+[[nodiscard]] std::expected<RecoveryObservation, Failure> reconcileRecovery(const LookupPlan& plan,
+    const rpc::codec::Success& lookupResult, const rpc::codec::Success& receiptResult);
 
 /** @brief Explicit caller-observed block; no independent chain proof. */
 struct BlockObservation final {
@@ -322,10 +322,9 @@ struct SimulationPlan final {
  *       the RPC response and preserve the same block. It does not enforce
  *       bundler trace/opcode/storage reputation rules.
  */
-[[nodiscard]] auto entryPointSimulationRequest(const LookupPlan& signedOperation,
-    const BlockObservation& block, const core::Address& simulationCaller, const core::Address& beneficiary,
-    const core::UInt256& gasLimit,
-    const crypto::KeccakProvider& keccak) -> std::expected<SimulationPlan, PreparationFailure>;
+[[nodiscard]] std::expected<SimulationPlan, PreparationFailure> entryPointSimulationRequest(
+    const LookupPlan& signedOperation, const BlockObservation& block, const core::Address& simulationCaller,
+    const core::Address& beneficiary, const core::UInt256& gasLimit, const crypto::KeccakProvider& keccak);
 
 /**
  * @brief Accept only the expected second-operation AA20 sentinel as validation success.
@@ -494,14 +493,13 @@ struct AggregatorCodeReadPlan final {
 };
 
 /** @brief Prepare an EIP-1898 eth_getCode read against the expected aggregator. */
-[[nodiscard]] auto aggregatorCodeReadRequest(const Domain& domain, const BlockObservation& block,
-    const core::Address& aggregator,
-    const core::Hash256& expectedRuntimeCodeHash) -> std::expected<AggregatorCodeReadPlan, Error>;
+[[nodiscard]] std::expected<AggregatorCodeReadPlan, Error> aggregatorCodeReadRequest(const Domain& domain,
+    const BlockObservation& block, const core::Address& aggregator,
+    const core::Hash256& expectedRuntimeCodeHash);
 
 /** @brief Match nonempty deployed code to the caller-trusted runtime Keccak hash. */
-[[nodiscard]] auto decodeAggregatorCodeRead(const AggregatorCodeReadPlan& plan,
-    const rpc::codec::Success& code,
-    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorObservation, CodeFailure>;
+[[nodiscard]] std::expected<AggregatorObservation, CodeFailure> decodeAggregatorCodeRead(
+    const AggregatorCodeReadPlan& plan, const rpc::codec::Success& code, const crypto::KeccakProvider& keccak);
 
 /** @brief Same-block read of an aggregator's EntryPoint deposit and stake. */
 struct AggregatorStakeReadPlan final {
@@ -528,18 +526,17 @@ struct AggregatorStakeObservation final {
  * @brief Prepare a block-hash-pinned EntryPoint.getDepositInfo(aggregator) read.
  * @note The caller selects the authenticated EntryPoint and aggregator.
  */
-[[nodiscard]] auto aggregatorStakeReadRequest(const AggregatorObservation& aggregator,
-    const core::Address& caller,
-    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorStakeReadPlan, Failure>;
+[[nodiscard]] std::expected<AggregatorStakeReadPlan, Failure> aggregatorStakeReadRequest(
+    const AggregatorObservation& aggregator, const core::Address& caller,
+    const crypto::KeccakProvider& keccak);
 
 /**
  * @brief Decode exactly five canonical ABI words for v0.7/v0.8/v0.9.
  * @note Reconstructs and checks the read request; RPC authenticity and
  *       deployment identity remain caller responsibilities.
  */
-[[nodiscard]] auto decodeAggregatorStakeRead(const AggregatorStakeReadPlan& plan,
-    const rpc::codec::Reply& reply,
-    const crypto::KeccakProvider& keccak) -> std::expected<AggregatorStakeObservation, Failure>;
+[[nodiscard]] std::expected<AggregatorStakeObservation, Failure> decodeAggregatorStakeRead(
+    const AggregatorStakeReadPlan& plan, const rpc::codec::Reply& reply, const crypto::KeccakProvider& keccak);
 
 /**
  * @brief Check a caller-selected aggregator identity and minimum locked stake.
@@ -586,9 +583,9 @@ struct AggregatorReputationObservation final {
  *       operation authorization or admission side effect. A caller must establish
  *       report freshness/authenticity and separately enforce all other policies.
  */
-[[nodiscard]] auto checkAggregatorReputation(const AggregatorReputationObservation& observation,
-    const AggregatorObservation& allowed,
-    const core::Hash256& trustedSource) noexcept -> std::expected<void, Error>;
+[[nodiscard]] std::expected<void, Error> checkAggregatorReputation(
+    const AggregatorReputationObservation& observation, const AggregatorObservation& allowed,
+    const core::Hash256& trustedSource) noexcept;
 
 /** @brief Per-operation IAggregator.validateUserOpSignature call plan. */
 struct AggregatorUserOpSignaturePlan final {
@@ -667,19 +664,18 @@ private:
     const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
 
 /** @brief Repeat simulateHandleOp using the exact alternate signature fragment. */
-[[nodiscard]] auto aggregatorReplacementExecutionSimulationRequest(
+[[nodiscard]] std::expected<ExecutionSimulationPlan, PreparationFailure> aggregatorReplacementExecutionSimulationRequest(
     const ExecutionSimulationPlan& originalSimulation, const AggregatorUserOpSignature& signature,
-    const EntryPointSimulationArtifact& artifact,
-    const crypto::KeccakProvider& keccak) -> std::expected<ExecutionSimulationPlan, PreparationFailure>;
+    const EntryPointSimulationArtifact& artifact, const crypto::KeccakProvider& keccak);
 
 /**
  * @brief Accept the alternate signature only when account/paymaster validationData is unchanged.
  * @note The returned signature is eligible for aggregateSignatures; this check is mandatory.
  */
-[[nodiscard]] auto decodeAggregatorReplacementExecutionSimulation(
+[[nodiscard]] std::expected<AggregatorUserOpSignature, Failure> decodeAggregatorReplacementExecutionSimulation(
     const ExecutionSimulationPlan& originalSimulation, const ExecutionSimulationResult& originalResult,
     const AggregatorUserOpSignature& signature, const ExecutionSimulationPlan& replacementSimulation,
-    const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>;
+    const rpc::codec::Reply& reply);
 
 /** @brief Bounded group request for IAggregator.aggregateSignatures. */
 struct AggregatorGroupPlan final {
@@ -707,8 +703,8 @@ struct AggregatorGroupSignature final {
     const crypto::KeccakProvider& keccak) -> std::expected<AggregatorGroupPlan, PreparationFailure>;
 
 /** @brief Decode the bounded dynamic bytes returned by aggregateSignatures. */
-[[nodiscard]] auto decodeAggregatorAggregateSignatures(const AggregatorGroupPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<AggregatorGroupSignature, Failure>;
+[[nodiscard]] std::expected<AggregatorGroupSignature, Failure> decodeAggregatorAggregateSignatures(
+    const AggregatorGroupPlan& plan, const rpc::codec::Reply& reply);
 
 /** @brief Block-pinned validateSignatures call plan for one aggregated group. */
 struct AggregatorValidationPlan final {
@@ -743,8 +739,8 @@ private:
     const crypto::KeccakProvider& keccak) -> std::expected<AggregatorValidationPlan, PreparationFailure>;
 
 /** @brief Accept only a successful no-return validateSignatures response. */
-[[nodiscard]] auto decodeAggregatorValidation(const AggregatorValidationPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<AggregatorValidationEvidence, Failure>;
+[[nodiscard]] std::expected<AggregatorValidationEvidence, Failure> decodeAggregatorValidation(
+    const AggregatorValidationPlan& plan, const rpc::codec::Reply& reply);
 
 /**
  * @brief Encode handleAggregatedOps calldata from one or more validated groups.
@@ -823,8 +819,8 @@ struct ExecutionTraceResult final {
  * @note Requires callTracer with withLog=true and stateOverrides support. This is
  *       endpoint-reported trace evidence, not a cryptographic state proof.
  */
-[[nodiscard]] auto decodeEntryPointExecutionTrace(const ExecutionSimulationPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<ExecutionTraceResult, Failure>;
+[[nodiscard]] std::expected<ExecutionTraceResult, Failure> decodeEntryPointExecutionTrace(
+    const ExecutionSimulationPlan& plan, const rpc::codec::Reply& reply);
 
 /**
  * @brief Immutable full unsigned wire snapshot and version-bound digest.
@@ -840,13 +836,13 @@ public:
     PreparedOperation(const PreparedOperation&) noexcept = default;
     auto operator=(const PreparedOperation&) -> PreparedOperation& = delete;
 
-    [[nodiscard]] auto domain() const noexcept -> Domain;
-    [[nodiscard]] auto digest() const noexcept -> core::Hash256;
+    [[nodiscard]] Domain domain() const noexcept;
+    [[nodiscard]] core::Hash256 digest() const noexcept;
     /** @brief Locally computed receipt identity, captured with the unsigned wire fields.
      * @note Passive identity only; does not imply signing or submission.
      */
-    [[nodiscard]] auto receiptIdentity() const noexcept -> ReceiptIdentity;
-    [[nodiscard]] auto delegate() const noexcept -> std::optional<core::Address>;
+    [[nodiscard]] ReceiptIdentity receiptIdentity() const noexcept;
+    [[nodiscard]] std::optional<core::Address> delegate() const noexcept;
     [[nodiscard]] std::string unsignedJson() const;
     [[nodiscard]] bool sameCapture(const PreparedOperation& other) const noexcept;
 
@@ -918,9 +914,9 @@ struct SponsorExposure final {
  *       service policy, sponsorship, signature validity or authorization.
  *       May allocate; no network activity or signing.
  */
-[[nodiscard]] auto reviewFinalSponsor(const PreparedOperation& requested, const PreparedOperation& candidate,
-    const SponsorRequest& request, const rpc::codec::Success& result, std::string_view expectedContext,
-    const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>;
+[[nodiscard]] std::expected<SponsorExposure, Failure> reviewFinalSponsor(const PreparedOperation& requested,
+    const PreparedOperation& candidate, const SponsorRequest& request, const rpc::codec::Success& result,
+    std::string_view expectedContext, const SponsorBudget& budget);
 
 enum class ApprovalDecision {
     Undecided,
@@ -938,8 +934,8 @@ public:
     [[nodiscard]] static auto record(const PreparedOperation& prepared, const SimulationPlan& plan,
         const rpc::codec::Reply& reply) -> std::expected<SimulationEvidence, Failure>;
 
-    [[nodiscard]] auto prepared() const noexcept -> PreparedOperation;
-    [[nodiscard]] auto block() const noexcept -> BlockObservation;
+    [[nodiscard]] PreparedOperation prepared() const noexcept;
+    [[nodiscard]] BlockObservation block() const noexcept;
 
 private:
     SimulationEvidence(const PreparedOperation& prepared, const BlockObservation& block) noexcept;
@@ -954,10 +950,9 @@ public:
         const BlockObservation& current,
         ApprovalDecision decision) noexcept -> std::expected<ApprovedOperation, Error>;
 
-    [[nodiscard]] auto prepared() const noexcept -> PreparedOperation;
-    [[nodiscard]] auto block() const noexcept -> BlockObservation;
-    [[nodiscard]] auto checkCurrent(
-        const BlockObservation& current) const noexcept -> std::expected<void, Error>;
+    [[nodiscard]] PreparedOperation prepared() const noexcept;
+    [[nodiscard]] BlockObservation block() const noexcept;
+    [[nodiscard]] std::expected<void, Error> checkCurrent(const BlockObservation& current) const noexcept;
 
 private:
     explicit ApprovedOperation(const SimulationEvidence& evidence) noexcept;
@@ -1029,8 +1024,8 @@ struct DirectOwnerReadPlan final {
  * 192 bits of the captured nonce. No state overrides or network dispatch.
  * Caller authenticates chain, block and the account implementation separately.
  */
-[[nodiscard]] auto directOwnerReadRequest(const PreparedOperation& prepared, const BlockObservation& block,
-    const core::Address& expectedOwner) -> std::expected<DirectOwnerReadPlan, Failure>;
+[[nodiscard]] std::expected<DirectOwnerReadPlan, Failure> directOwnerReadRequest(
+    const PreparedOperation& prepared, const BlockObservation& block, const core::Address& expectedOwner);
 
 /**
  * @brief Match three correlated eth_call results against the local read plan.
@@ -1039,9 +1034,9 @@ struct DirectOwnerReadPlan final {
  * Caller independently authenticates the deployed raw-digest ECDSA policy
  * and correlates chain, endpoint and each response to its corresponding request.
  */
-[[nodiscard]] auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan, const rpc::codec::Success& owner,
-    const rpc::codec::Success& entryPoint,
-    const rpc::codec::Success& keyedNonce) -> std::expected<DirectOwnerObservation, Failure>;
+[[nodiscard]] std::expected<DirectOwnerObservation, Failure> decodeDirectOwnerRead(
+    const DirectOwnerReadPlan& plan, const rpc::codec::Success& owner, const rpc::codec::Success& entryPoint,
+    const rpc::codec::Success& keyedNonce);
 
 /** @brief Expected runtime identity and block-pinned eth_getCode request. */
 struct DirectOwnerCodeReadPlan final {
@@ -1055,17 +1050,17 @@ struct DirectOwnerCodeReadPlan final {
  * @note The expected hash must come from an independently trusted deployment
  *       artifact. eth_getCode is an RPC observation, not a Merkle proof.
  */
-[[nodiscard]] auto directOwnerCodeReadRequest(const DirectOwnerObservation& observation,
-    const core::Hash256& expectedRuntimeCodeHash) -> std::expected<DirectOwnerCodeReadPlan, Failure>;
+[[nodiscard]] std::expected<DirectOwnerCodeReadPlan, Failure> directOwnerCodeReadRequest(
+    const DirectOwnerObservation& observation, const core::Hash256& expectedRuntimeCodeHash);
 
 /**
  * @brief Verify the returned runtime bytes against the trusted Keccak code hash.
  * @note Rejects empty code and code larger than the EVM 24,576-byte limit.
  *       Caller authenticates the RPC endpoint and response correlation.
  */
-[[nodiscard]] auto decodeDirectOwnerCodeRead(const DirectOwnerCodeReadPlan& plan,
-    const rpc::codec::Success& code,
-    const crypto::KeccakProvider& keccak) -> std::expected<DirectOwnerObservation, CodeFailure>;
+[[nodiscard]] std::expected<DirectOwnerObservation, CodeFailure> decodeDirectOwnerCodeRead(
+    const DirectOwnerCodeReadPlan& plan, const rpc::codec::Success& code,
+    const crypto::KeccakProvider& keccak);
 
 /**
  * @brief Verify the explicit deployed, direct-owner raw-digest ECDSA profile.
@@ -1122,11 +1117,10 @@ public:
         const AccountVerifier& verifier) -> std::expected<SignedOperation, SigningFailure>;
 
     /** @brief Produce the send plan only for the still-current approved observation. */
-    [[nodiscard]] auto submission(
-        const BlockObservation& current) const -> std::expected<SubmissionRequest, Error>;
+    [[nodiscard]] std::expected<SubmissionRequest, Error> submission(const BlockObservation& current) const;
 
     /** @brief Produce the exact locally signed by-hash recovery/observation plan. */
-    [[nodiscard]] auto lookup() const -> LookupPlan;
+    [[nodiscard]] LookupPlan lookup() const;
 
     /**
      * @brief Return the immutable signed operation's passive receipt identity.
@@ -1135,7 +1129,7 @@ public:
      * to correlate receipts after restart. This accessor performs no I/O,
      * grants no authorization and does not itself reserve or submit anything.
      */
-    [[nodiscard]] auto receiptIdentity() const noexcept -> ReceiptIdentity;
+    [[nodiscard]] ReceiptIdentity receiptIdentity() const noexcept;
 
 private:
     SignedOperation(const ApprovedOperation& approved, std::string signedJson);

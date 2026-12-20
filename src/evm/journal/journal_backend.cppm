@@ -48,8 +48,8 @@ struct DirectoryView final {
     RecordFile& file, std::span<std::uint8_t> bytes) noexcept;
 [[nodiscard]] bool commitRecord(DirectoryView directory, RecordFile& file) noexcept;
 
-[[nodiscard]] auto reserveRecord(DirectoryView directory, const crypto::KeccakProvider& provider,
-    const signing::RecoveryRecord& record) -> std::expected<void, signing::JournalError>;
+[[nodiscard]] std::expected<void, signing::JournalError> reserveRecord(
+    DirectoryView directory, const crypto::KeccakProvider& provider, const signing::RecoveryRecord& record);
 [[nodiscard]] auto loadRecord(DirectoryView directory, const crypto::KeccakProvider& provider,
     const core::UInt256& chain, const core::Address& sender,
     std::uint64_t nonce) -> std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError>;

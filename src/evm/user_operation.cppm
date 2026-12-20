@@ -67,9 +67,8 @@ using Failure = std::variant<Error, crypto::Error>;
  * to 128 KiB. This is not simulation, account verification, signing authority,
  * sponsorship approval, or support for v0.8/v0.9 typed-data hashing.
  */
-[[nodiscard]] auto hashV07(const UnsignedV07& operation, const core::Address& entryPoint,
-    const core::UInt256& chainId,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+[[nodiscard]] std::expected<core::Hash256, Failure> hashV07(const UnsignedV07& operation,
+    const core::Address& entryPoint, const core::UInt256& chainId, const crypto::KeccakProvider& provider);
 
 /**
  * @brief Build canonical 20-byte EIP-7702 marker followed by optional initialization data.
@@ -85,9 +84,9 @@ using Failure = std::variant<Error, crypto::Error>;
  * @note Nonempty initCode must have at least 20 bytes. No chain/delegate lookup,
  * authorization or signing is performed. All paymaster bytes are committed.
  */
-[[nodiscard]] auto hashV08(const PackedOperation& operation, const core::Address& entryPoint,
-    const core::UInt256& chainId, const std::optional<core::Address>& delegate,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+[[nodiscard]] std::expected<core::Hash256, Failure> hashV08(const PackedOperation& operation,
+    const core::Address& entryPoint, const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider);
 
 /**
  * @brief Compute EntryPoint v0.9 EIP-712 userOpHash.
@@ -96,8 +95,8 @@ using Failure = std::variant<Error, crypto::Error>;
  * Reject malformed suffix lengths before calling the provider. No sponsor
  * signature verification, sponsorship approval or dispatch.
  */
-[[nodiscard]] auto hashV09(const PackedOperation& operation, const core::Address& entryPoint,
-    const core::UInt256& chainId, const std::optional<core::Address>& delegate,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+[[nodiscard]] std::expected<core::Hash256, Failure> hashV09(const PackedOperation& operation,
+    const core::Address& entryPoint, const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider);
 
 }

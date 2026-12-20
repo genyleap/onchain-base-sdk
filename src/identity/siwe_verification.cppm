@@ -46,10 +46,10 @@ public:
     auto operator=(const VerifiedMessage&) -> VerifiedMessage& = delete;
 
     /** @brief Return an independent copy of the original validated message. */
-    [[nodiscard]] auto message() const -> siwe::Message;
+    [[nodiscard]] siwe::Message message() const;
 
     /** @brief Return the exact ERC-191 digest. */
-    [[nodiscard]] auto digest() const noexcept -> core::Hash256;
+    [[nodiscard]] core::Hash256 digest() const noexcept;
 
 private:
     VerifiedMessage(siwe::Message message, core::Hash256 digest);

@@ -175,7 +175,7 @@ auto VaultReadSession::dispatch(std::string_view method, std::string_view params
     return std::nullopt;
 }
 
-auto VaultReadSession::selectedBlock() const noexcept -> const base::finality::BlockPosition&
+const base::finality::BlockPosition& VaultReadSession::selectedBlock() const noexcept
 {
     return std::visit(
         [](const auto& plan) -> const base::finality::BlockPosition& {

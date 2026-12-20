@@ -676,13 +676,13 @@ auto WssSession::create(WssEndpoint endpoint) -> std::expected<std::unique_ptr<W
     return std::unique_ptr<WssSession>(new WssSession(std::move(impl)));
 }
 
-auto WssSession::connect(Options options, SessionCompletion completion) -> std::expected<void, Error>
+std::expected<void, Error> WssSession::connect(Options options, SessionCompletion completion)
 {
     return m_impl->accept(SessionOperation::Connect, options, {}, std::move(completion));
 }
 
-auto WssSession::send(
-    std::string_view payload, Options options, SessionCompletion completion) -> std::expected<void, Error>
+std::expected<void, Error> WssSession::send(
+    std::string_view payload, Options options, SessionCompletion completion)
 {
     if (payload.empty()) {
         return std::unexpected{Error::EmptyPayload};
@@ -696,12 +696,12 @@ auto WssSession::send(
     return m_impl->accept(SessionOperation::Send, options, std::string{payload}, std::move(completion));
 }
 
-auto WssSession::receive(Options options, Completion completion) -> std::expected<void, Error>
+std::expected<void, Error> WssSession::receive(Options options, Completion completion)
 {
     return m_impl->accept(SessionOperation::Receive, options, {}, std::move(completion));
 }
 
-auto WssSession::close(Options options, SessionCompletion completion) -> std::expected<void, Error>
+std::expected<void, Error> WssSession::close(Options options, SessionCompletion completion)
 {
     return m_impl->accept(SessionOperation::Close, options, {}, std::move(completion));
 }

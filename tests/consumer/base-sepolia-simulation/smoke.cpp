@@ -118,8 +118,8 @@ struct Observation final {
     std::optional<rpc::Result> reply;
 };
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
-    std::string_view params, Clock::time_point deadline) -> std::expected<codec::Reply, SmokeError>
+std::expected<codec::Reply, SmokeError> query(rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto observation = std::make_shared<Observation>();
     const auto accepted =

@@ -81,7 +81,7 @@ public:
      * @note A stop request takes precedence over deadline expiry.
      * A moved-from Request is only for destruction or assignment.
      */
-    [[nodiscard]] auto check(Clock::time_point now) const noexcept -> std::expected<void, Error>;
+    [[nodiscard]] std::expected<void, Error> check(Clock::time_point now) const noexcept;
 
     /** @brief Borrow the payload until this request is moved, assigned or destroyed. */
     [[nodiscard]] std::string_view payload() const& noexcept;

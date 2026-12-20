@@ -106,10 +106,10 @@ struct PrimaryName final {
  * full ENSIP-15, registration eligibility or authenticated identity claim.
  * Same borrowed inputs, owned output and provider contract as confirmPrimaryName.
  */
-[[nodiscard]] auto confirmPrimaryNameExtendedAscii(evm::contract::Target registry,
-    const core::Address& account, Block block, const Observation& reverseRegistry,
-    const Observation& reverseName, const Observation& forwardRegistry, const Observation& forwardAddress,
-    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
+[[nodiscard]] std::expected<PrimaryName, ConfirmationFailure> confirmPrimaryNameExtendedAscii(
+    evm::contract::Target registry, const core::Address& account, Block block,
+    const Observation& reverseRegistry, const Observation& reverseName, const Observation& forwardRegistry,
+    const Observation& forwardAddress, const crypto::KeccakProvider& provider);
 
 /**
  * @brief Correlate the same native observations using a caller-selected ENS normalizer.
@@ -120,11 +120,11 @@ struct PrimaryName final {
  * Borrow inputs synchronously; output owns its name. Provider and allocation
  * exceptions may propagate; caller serializes provider access.
  */
-[[nodiscard]] auto confirmPrimaryNameNormalizedUtf8(evm::contract::Target registry,
-    const core::Address& account, Block block, const Observation& reverseRegistry,
-    const Observation& reverseName, const Observation& forwardRegistry, const Observation& forwardAddress,
-    const basenames::NameNormalizer& normalizer,
-    const crypto::KeccakProvider& provider) -> std::expected<PrimaryName, ConfirmationFailure>;
+[[nodiscard]] std::expected<PrimaryName, ConfirmationFailure> confirmPrimaryNameNormalizedUtf8(
+    evm::contract::Target registry, const core::Address& account, Block block,
+    const Observation& reverseRegistry, const Observation& reverseName, const Observation& forwardRegistry,
+    const Observation& forwardAddress, const basenames::NameNormalizer& normalizer,
+    const crypto::KeccakProvider& provider);
 
 /** @brief Local read-session validation and lifecycle failures. */
 enum class Error {
@@ -254,11 +254,11 @@ struct RegistrarPrimaryName final {
     PrimaryName primary;
 };
 
-[[nodiscard]] auto confirmRegistrarPrimaryName(evm::contract::Target registrar,
-    evm::contract::Target registry, const core::Address& account, Block block,
-    const RegistrarNameObservation& reverse, const Observation& forwardRegistry,
+[[nodiscard]] std::expected<RegistrarPrimaryName, ConfirmationFailure> confirmRegistrarPrimaryName(
+    evm::contract::Target registrar, evm::contract::Target registry, const core::Address& account,
+    Block block, const RegistrarNameObservation& reverse, const Observation& forwardRegistry,
     const Observation& forwardAddress, const PrimaryNameProfile& profile,
-    const crypto::KeccakProvider& provider) -> std::expected<RegistrarPrimaryName, ConfirmationFailure>;
+    const crypto::KeccakProvider& provider);
 
 /** @brief Local composed-session lifecycle or profile failure. */
 enum class PrimaryReadError {
@@ -304,7 +304,7 @@ public:
     [[nodiscard]] auto advance() -> std::expected<std::optional<PrimaryName>, PrimaryReadFailure>;
 
     /** @brief Inspect local lifecycle without I/O. */
-    [[nodiscard]] auto phase() const noexcept -> PrimaryReadPhase;
+    [[nodiscard]] PrimaryReadPhase phase() const noexcept;
 
 private:
     PrimaryNameSession(onchain::rpc::client::Client& client, evm::contract::Target registry,
@@ -347,7 +347,7 @@ public:
     [[nodiscard]] auto advance() -> std::expected<std::optional<RegistrarPrimaryName>, PrimaryReadFailure>;
 
     /** @brief ReverseName, ForwardRegistry, ForwardAddress or a terminal phase. */
-    [[nodiscard]] auto phase() const noexcept -> PrimaryReadPhase;
+    [[nodiscard]] PrimaryReadPhase phase() const noexcept;
 
 private:
     RegistrarPrimaryNameSession(onchain::rpc::client::Client& client, evm::contract::Target registrar,

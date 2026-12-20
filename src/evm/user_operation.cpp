@@ -149,10 +149,10 @@ std::expected<std::size_t, Failure> signatureLength(std::span<const std::uint8_t
     return size;
 }
 
-auto typedHash(const PackedOperation& operation, const core::Address& entryPoint,
-    const core::UInt256& chainId, const std::optional<core::Address>& delegate,
-    bool excludePaymasterSignature,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> typedHash(const PackedOperation& operation,
+    const core::Address& entryPoint, const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate, bool excludePaymasterSignature,
+    const crypto::KeccakProvider& provider)
 {
     const auto checked = validate(operation, entryPoint, chainId);
     if (!checked) {
@@ -289,8 +289,8 @@ auto packPaymaster(const core::Address& paymaster, const core::UInt256& verifica
     return result;
 }
 
-auto hashV07(const UnsignedV07& operation, const core::Address& entryPoint, const core::UInt256& chainId,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> hashV07(const UnsignedV07& operation, const core::Address& entryPoint,
+    const core::UInt256& chainId, const crypto::KeccakProvider& provider)
 {
     const auto checked = validate(operation, entryPoint, chainId);
     if (!checked) {
@@ -315,16 +315,16 @@ auto packDelegatedInitCode(
     return packFactory(core::Address{delegationMarker}, data);
 }
 
-auto hashV08(const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId,
-    const std::optional<core::Address>& delegate,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> hashV08(const PackedOperation& operation,
+    const core::Address& entryPoint, const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider)
 {
     return typedHash(operation, entryPoint, chainId, delegate, false, provider);
 }
 
-auto hashV09(const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId,
-    const std::optional<core::Address>& delegate,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> hashV09(const PackedOperation& operation,
+    const core::Address& entryPoint, const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider)
 {
     return typedHash(operation, entryPoint, chainId, delegate, true, provider);
 }

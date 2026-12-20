@@ -85,8 +85,8 @@ struct ProtocolContracts final {
 };
 
 /** @brief Select an exact numeric chain ID from the bounded chains response. */
-[[nodiscard]] auto decodeProtocolContracts(std::uint16_t status, std::string_view body,
-    const core::UInt256& chainId) -> std::expected<ProtocolContracts, Failure>;
+[[nodiscard]] std::expected<ProtocolContracts, Failure> decodeProtocolContracts(
+    std::uint16_t status, std::string_view body, const core::UInt256& chainId);
 
 /** @brief Independently selected Base mainnet token identity. */
 struct TokenPolicy final {
@@ -120,8 +120,8 @@ struct TotalSupply final {
  * data, not independently proven identity. Preserve exact nonnegative number
  * spelling; no arithmetic, freshness, network dispatch or onchain proof.
  */
-[[nodiscard]] auto decodeTotalSupply(std::uint16_t status, std::string_view body,
-    const TokenPolicy& policy) -> std::expected<TotalSupply, Failure>;
+[[nodiscard]] std::expected<TotalSupply, Failure> decodeTotalSupply(
+    std::uint16_t status, std::string_view body, const TokenPolicy& policy);
 
 /** @brief Exact normalized-to-atomic conversion failures. */
 enum class SupplyConversionError {
@@ -201,23 +201,23 @@ struct SupplyComparison final {
 /** @brief Prepare decimals() and totalSupply() for one explicit Base token/block.
  * @note No RPC or deployment discovery. Caller authenticates provider, contract and block.
  */
-[[nodiscard]] auto prepareSupplyRead(const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block) -> std::expected<SupplyReadPlan, SupplyReadFailure>;
+[[nodiscard]] std::expected<SupplyReadPlan, SupplyReadFailure> prepareSupplyRead(
+    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block);
 
 /** @brief Confirm exact ordered reads, strict ABI and independently expected decimals.
  * @note Caller establishes successful reply association and canonicality.
  */
-[[nodiscard]] auto confirmSupplyRead(const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies) -> std::expected<SupplyChainObservation, SupplyReadFailure>;
+[[nodiscard]] std::expected<SupplyChainObservation, SupplyReadFailure> confirmSupplyRead(
+    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies);
 
 /** @brief Compare associated normalized API supply with the exact chain observation.
  * @note A response has no common block anchor or identity echo. Differences are
  * observations, not proof of an API defect. No rounding, authorization or I/O.
  */
-[[nodiscard]] auto compareSupplyRead(std::uint16_t status, std::string_view body,
-    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies) -> std::expected<SupplyComparison, SupplyReadFailure>;
+[[nodiscard]] std::expected<SupplyComparison, SupplyReadFailure> compareSupplyRead(std::uint16_t status,
+    std::string_view body, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+    std::span<const SupplyReadReply> replies);
 
 /** @brief Independently selected contract and case-insensitive ticker. */
 struct MetadataPolicy final {
@@ -337,8 +337,8 @@ struct CorporateActionDetails final {
  * UTC times are compared at nanosecond precision. No live chain verification,
  * scheduling, execution, economic entitlement or balance adjustment.
  */
-[[nodiscard]] auto decodeCorporateAction(std::uint16_t status, std::string_view body,
-    const ActionPolicy& policy) -> std::expected<CorporateActionDetails, Failure>;
+[[nodiscard]] std::expected<CorporateActionDetails, Failure> decodeCorporateAction(
+    std::uint16_t status, std::string_view body, const ActionPolicy& policy);
 
 /**
  * @brief Decode a caller-associated HTTP response from the official catalog.
@@ -483,8 +483,8 @@ public:
      * Icon locations are opaque HTTPS-prefixed reference text, not validated URLs.
      * Prospectuses use the restricted ADGM document path profile. Allocation may throw.
      */
-    [[nodiscard]] auto correlate(std::uint16_t status,
-        std::span<const std::string_view> locations) const -> std::expected<AssetObservation, AssetError>;
+    [[nodiscard]] std::expected<AssetObservation, AssetError> correlate(
+        std::uint16_t status, std::span<const std::string_view> locations) const;
 
 private:
     AssetReadRequest(AssetKind kind, const MetadataPolicy& policy, std::string target);
@@ -531,8 +531,8 @@ public:
     [[nodiscard]] auto nextPage(std::string_view cursor) const -> std::expected<ReadRequest, Failure>;
 
     /** @brief Select the decoder and owned policy; does not authenticate reply provenance. */
-    [[nodiscard]] auto correlate(
-        std::uint16_t status, std::string_view body) const -> std::expected<ReadResult, Failure>;
+    [[nodiscard]] std::expected<ReadResult, Failure> correlate(
+        std::uint16_t status, std::string_view body) const;
 
 private:
     enum class Kind {

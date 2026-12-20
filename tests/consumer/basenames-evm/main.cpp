@@ -30,9 +30,9 @@ namespace contract = onchain::evm::contract;
 
 namespace transport = onchain::transport;
 
-auto observe(onchain::rpc::client::Client& client, onchain::test::local_evm::Bridge& bridge,
-    contract::Target target, const core::Hash256& node, rpc::Method method, rpc::Block block,
-    transport::Options options) -> std::optional<rpc::Observation>
+std::optional<rpc::Observation> observe(onchain::rpc::client::Client& client,
+    onchain::test::local_evm::Bridge& bridge, contract::Target target, const core::Hash256& node,
+    rpc::Method method, rpc::Block block, transport::Options options)
 {
     auto session = rpc::ReadSession::create(client, target, node, method, block, options);
     if (!session) {

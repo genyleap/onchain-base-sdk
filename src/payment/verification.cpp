@@ -50,12 +50,12 @@ auto VerifiedAuthorization::verify(const approval::ApprovedAuthorization& approv
     return VerifiedAuthorization{snapshot, signature};
 }
 
-auto VerifiedAuthorization::approved() const -> approval::ApprovedAuthorization
+approval::ApprovedAuthorization VerifiedAuthorization::approved() const
 {
     return m_approved;
 }
 
-auto VerifiedAuthorization::signature() const noexcept -> crypto::Signature
+crypto::Signature VerifiedAuthorization::signature() const noexcept
 {
     return m_signature;
 }

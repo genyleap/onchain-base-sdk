@@ -31,7 +31,7 @@ auto BlockCursor::start(const BlockHeader& anchor) noexcept -> std::expected<Blo
     return BlockCursor{anchor};
 }
 
-auto BlockCursor::observe(const BlockHeader& header) noexcept -> std::expected<Observation, CursorError>
+std::expected<Observation, CursorError> BlockCursor::observe(const BlockHeader& header) noexcept
 {
     if (m_failure) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -79,7 +79,7 @@ auto BlockCursor::observe(const BlockHeader& header) noexcept -> std::expected<O
     return Observation::Advanced;
 }
 
-auto BlockCursor::rewind(const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>
+std::expected<std::size_t, CursorError> BlockCursor::rewind(const BlockPosition& ancestor) noexcept
 {
     if (ancestor.chainId != m_history.front()->position.chainId) {
         return std::unexpected{CursorError::ChainMismatch};
@@ -98,17 +98,17 @@ auto BlockCursor::rewind(const BlockPosition& ancestor) noexcept -> std::expecte
     return std::unexpected{CursorError::HistoryUnavailable};
 }
 
-auto BlockCursor::tip() const noexcept -> BlockHeader
+BlockHeader BlockCursor::tip() const noexcept
 {
     return *m_history[m_size - 1];
 }
 
-auto BlockCursor::oldest() const noexcept -> BlockPosition
+BlockPosition BlockCursor::oldest() const noexcept
 {
     return m_history.front()->position;
 }
 
-auto BlockCursor::retainedHeader(std::uint64_t height) const noexcept -> std::optional<BlockHeader>
+std::optional<BlockHeader> BlockCursor::retainedHeader(std::uint64_t height) const noexcept
 {
     const auto first = oldest().number;
     if (height < first || height - first >= m_size) {
@@ -122,7 +122,7 @@ std::size_t BlockCursor::size() const noexcept
     return m_size;
 }
 
-auto BlockCursor::failure() const noexcept -> std::optional<CursorError>
+std::optional<CursorError> BlockCursor::failure() const noexcept
 {
     return m_failure;
 }
@@ -239,8 +239,8 @@ auto BlockLogCursor::snapshot() const -> std::expected<std::vector<CheckpointBlo
     return blocks;
 }
 
-auto BlockLogCursor::observe(
-    const BlockHeader& header, std::span<const LogPosition> logs) -> std::expected<Observation, CursorError>
+std::expected<Observation, CursorError> BlockLogCursor::observe(
+    const BlockHeader& header, std::span<const LogPosition> logs)
 {
     if (!m_state || m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -289,7 +289,7 @@ auto BlockLogCursor::observe(
     return Observation::Advanced;
 }
 
-auto BlockLogCursor::rewind(const BlockPosition& ancestor) noexcept -> std::expected<std::size_t, CursorError>
+std::expected<std::size_t, CursorError> BlockLogCursor::rewind(const BlockPosition& ancestor) noexcept
 {
     if (!m_state) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -313,8 +313,8 @@ void BlockLogCursor::interrupt() noexcept
     }
 }
 
-auto BlockLogCursor::planRecovery(std::uint64_t canonicalTipHeight,
-    std::span<const BlockHeader> descending) const noexcept -> std::expected<RecoveryPlan, CursorError>
+std::expected<RecoveryPlan, CursorError> BlockLogCursor::planRecovery(
+    std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending) const noexcept
 {
     if (!m_state || !m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -371,7 +371,7 @@ auto BlockLogCursor::planRecovery(std::uint64_t canonicalTipHeight,
     return *result;
 }
 
-auto BlockLogCursor::tip() const noexcept -> std::optional<BlockHeader>
+std::optional<BlockHeader> BlockLogCursor::tip() const noexcept
 {
     return m_state ? std::optional{m_state->cursor.tip()} : std::nullopt;
 }
@@ -381,7 +381,7 @@ std::size_t BlockLogCursor::size() const noexcept
     return m_state ? m_state->cursor.size() : 0;
 }
 
-auto BlockLogCursor::failure() const noexcept -> std::optional<CursorError>
+std::optional<CursorError> BlockLogCursor::failure() const noexcept
 {
     return m_state ? m_state->fault : std::optional{CursorError::RecoveryRequired};
 }
@@ -525,8 +525,8 @@ ReplayCommitter::ReplayCommitter(BlockLogCursor cursor, CheckpointStore& store) 
 {
 }
 
-auto ReplayCommitter::apply(
-    const BlockHeader& header, std::span<const LogPosition> logs) -> std::expected<Observation, ReplayFailure>
+std::expected<Observation, ReplayFailure> ReplayCommitter::apply(
+    const BlockHeader& header, std::span<const LogPosition> logs)
 {
     if (m_requiresReload) {
         return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};
@@ -555,8 +555,8 @@ void ReplayCommitter::interrupt() noexcept
     m_cursor.interrupt();
 }
 
-auto ReplayCommitter::recover(std::uint64_t canonicalTipHeight,
-    std::span<const BlockHeader> descending) -> std::expected<std::size_t, ReplayFailure>
+std::expected<std::size_t, ReplayFailure> ReplayCommitter::recover(
+    std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending)
 {
     if (m_requiresReload) {
         return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};
@@ -577,8 +577,7 @@ auto ReplayCommitter::recover(std::uint64_t canonicalTipHeight,
     return *discarded;
 }
 
-auto ReplayCommitter::publish(
-    CheckpointChange change, BlockLogCursor candidate) -> std::expected<void, ReplayFailure>
+std::expected<void, ReplayFailure> ReplayCommitter::publish(CheckpointChange change, BlockLogCursor candidate)
 {
     const auto before = m_cursor.snapshot();
     if (!before) {
@@ -608,7 +607,7 @@ auto ReplayCommitter::publish(
     return std::unexpected{ReplayFailure{CommitError::Unknown}};
 }
 
-auto ReplayCommitter::tip() const noexcept -> std::optional<BlockHeader>
+std::optional<BlockHeader> ReplayCommitter::tip() const noexcept
 {
     return m_cursor.tip();
 }

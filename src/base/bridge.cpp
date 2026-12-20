@@ -60,8 +60,8 @@ bool paired(const Route& route)
            (local == number(baseSepolia) && remote == number(sepolia));
 }
 
-auto validate(const Route& route, const core::Address& recipient, const core::UInt256& amount,
-    std::uint32_t minimumGas, std::span<const std::uint8_t> extraData) -> std::expected<void, Failure>
+std::expected<void, Failure> validate(const Route& route, const core::Address& recipient,
+    const core::UInt256& amount, std::uint32_t minimumGas, std::span<const std::uint8_t> extraData)
 {
     if (!paired(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -93,8 +93,8 @@ std::expected<contract::Call, Failure> prepare(
     return std::move(*call);
 }
 
-auto flagCall(contract::Target target, const core::Hash256& hash, const Selector& selector,
-    bool l2) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> flagCall(
+    contract::Target target, const core::Hash256& hash, const Selector& selector, bool l2)
 {
     const bool supported = l2 ? target.chainId == number(baseMainnet) || target.chainId == number(baseSepolia)
                               : target.chainId == number(ethereum) || target.chainId == number(sepolia);
@@ -110,8 +110,8 @@ auto flagCall(contract::Target target, const core::Hash256& hash, const Selector
 
 }
 
-auto bridgeETHTo(const Route& route, const core::Address& recipient, const core::UInt256& amount,
-    std::uint32_t minimumGas, std::span<const std::uint8_t> extraData) -> std::expected<Transfer, Failure>
+std::expected<Transfer, Failure> bridgeETHTo(const Route& route, const core::Address& recipient,
+    const core::UInt256& amount, std::uint32_t minimumGas, std::span<const std::uint8_t> extraData)
 {
     const auto checked = validate(route, recipient, amount, minimumGas, extraData);
     if (!checked) {
@@ -126,9 +126,9 @@ auto bridgeETHTo(const Route& route, const core::Address& recipient, const core:
     return Transfer{std::move(*call), route.remote, amount};
 }
 
-auto bridgeERC20To(const Route& route, const TokenPair& tokens, const core::Address& recipient,
-    const core::UInt256& amount, std::uint32_t minimumGas,
-    std::span<const std::uint8_t> extraData) -> std::expected<Transfer, Failure>
+std::expected<Transfer, Failure> bridgeERC20To(const Route& route, const TokenPair& tokens,
+    const core::Address& recipient, const core::UInt256& amount, std::uint32_t minimumGas,
+    std::span<const std::uint8_t> extraData)
 {
     const auto checked = validate(route, recipient, amount, minimumGas, extraData);
     if (!checked) {
@@ -198,8 +198,8 @@ bool portalRouteValid(const PortalRoute& route)
            route.passer.address != zeroAddress && route.portal.address != zeroAddress;
 }
 
-auto checkIdentity(const PortalRoute& route, const Withdrawal& withdrawal, const core::Hash256& expected,
-    const crypto::KeccakProvider& provider) -> std::expected<void, Failure>
+std::expected<void, Failure> checkIdentity(const PortalRoute& route, const Withdrawal& withdrawal,
+    const core::Hash256& expected, const crypto::KeccakProvider& provider)
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -248,8 +248,8 @@ aggregate::Node hashNode(const core::Hash256& hash)
     return {abi::ScalarValue{abi::Bytes{bytes.begin(), bytes.end()}}};
 }
 
-auto aggregateCall(contract::Target target, const Selector& selector, const aggregate::Schema& schema,
-    const aggregate::Node& node) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> aggregateCall(contract::Target target, const Selector& selector,
+    const aggregate::Schema& schema, const aggregate::Node& node)
 {
     const auto encoded = aggregate::encode(schema, node);
     if (!encoded) {
@@ -264,10 +264,10 @@ auto aggregateCall(contract::Target target, const Selector& selector, const aggr
 
 }
 
-auto decodeMessagePassed(const PortalRoute& route, const evm::events::LogPosition& position,
-    const core::Address& emitter, bool removed, std::span<const core::Hash256> topics,
-    std::span<const std::uint8_t> data,
-    const crypto::KeccakProvider& provider) -> std::expected<ObservedWithdrawal, Failure>
+std::expected<ObservedWithdrawal, Failure> decodeMessagePassed(const PortalRoute& route,
+    const evm::events::LogPosition& position, const core::Address& emitter, bool removed,
+    std::span<const core::Hash256> topics, std::span<const std::uint8_t> data,
+    const crypto::KeccakProvider& provider)
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -329,10 +329,10 @@ auto decodeMessagePassed(const PortalRoute& route, const evm::events::LogPositio
         fields.value, fields.gasLimit, std::move(payload)};
 }
 
-auto reconcileWithdrawal(const PortalRoute& route, const ObservedWithdrawal& withdrawal,
-    const FlagObservation& sent, const FlagObservation& finalized,
+std::expected<WithdrawalStatus, Failure> reconcileWithdrawal(const PortalRoute& route,
+    const ObservedWithdrawal& withdrawal, const FlagObservation& sent, const FlagObservation& finalized,
     const core::Address& expectedProofSubmitter, const std::optional<ReadinessObservation>& readiness,
-    const crypto::KeccakProvider& provider) -> std::expected<WithdrawalStatus, Failure>
+    const crypto::KeccakProvider& provider)
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -550,11 +550,11 @@ std::expected<rlp::Bytes, Failure> trieValue(const core::Hash256& root, const co
 
 }
 
-auto verifySentMessageV0(const PortalRoute& route, const core::Hash256& withdrawalHash,
-    const OutputRootProof& outputRoot, const core::Hash256& expectedOutputRoot,
-    const core::Hash256& expectedCodeHash, std::span<const std::vector<std::uint8_t>> accountProof,
-    std::span<const std::vector<std::uint8_t>> storageProof,
-    const crypto::KeccakProvider& provider) -> std::expected<void, Failure>
+std::expected<void, Failure> verifySentMessageV0(const PortalRoute& route,
+    const core::Hash256& withdrawalHash, const OutputRootProof& outputRoot,
+    const core::Hash256& expectedOutputRoot, const core::Hash256& expectedCodeHash,
+    std::span<const std::vector<std::uint8_t>> accountProof,
+    std::span<const std::vector<std::uint8_t>> storageProof, const crypto::KeccakProvider& provider)
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -621,11 +621,11 @@ auto verifySentMessageV0(const PortalRoute& route, const core::Hash256& withdraw
     return {};
 }
 
-auto proveWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
-    const core::Hash256& expectedWithdrawalHash, const core::UInt256& disputeGameIndex,
-    const OutputRootProof& outputRoot, const core::Hash256& expectedOutputRoot,
-    std::span<const std::vector<std::uint8_t>> proofNodes,
-    const crypto::KeccakProvider& provider) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> proveWithdrawalV180(const PortalRoute& route,
+    const Withdrawal& withdrawal, const core::Hash256& expectedWithdrawalHash,
+    const core::UInt256& disputeGameIndex, const OutputRootProof& outputRoot,
+    const core::Hash256& expectedOutputRoot, std::span<const std::vector<std::uint8_t>> proofNodes,
+    const crypto::KeccakProvider& provider)
 {
     if (proofNodes.empty()) {
         return std::unexpected{Failure{Error::EmptyProof}};
@@ -671,9 +671,9 @@ auto proveWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
     return aggregateCall(route.portal, {0x48, 0x70, 0x49, 0x6f}, schema, value);
 }
 
-auto finalizeWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
-    const core::Hash256& expectedWithdrawalHash, const core::Address& proofSubmitter,
-    const crypto::KeccakProvider& provider) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> finalizeWithdrawalV180(const PortalRoute& route,
+    const Withdrawal& withdrawal, const core::Hash256& expectedWithdrawalHash,
+    const core::Address& proofSubmitter, const crypto::KeccakProvider& provider)
 {
     if (proofSubmitter == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -688,8 +688,8 @@ auto finalizeWithdrawalV180(const PortalRoute& route, const Withdrawal& withdraw
     return aggregateCall(route.portal, {0x43, 0xca, 0x1c, 0x50}, schema, value);
 }
 
-auto checkWithdrawalV180(const PortalRoute& route, const core::Hash256& hash,
-    const core::Address& proofSubmitter) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> checkWithdrawalV180(
+    const PortalRoute& route, const core::Hash256& hash, const core::Address& proofSubmitter)
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};

@@ -49,8 +49,8 @@ core::Hash256 streamId() noexcept
     return core::Hash256{bytes};
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
-    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
+std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     const auto accepted =
@@ -82,8 +82,8 @@ auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_
     return std::nullopt;
 }
 
-auto readBlock(rpc::Client& client, transport::HttpsTransport& backend, const core::Hash256& hash,
-    Clock::time_point deadline) -> std::optional<read::BlockBatch>
+std::optional<read::BlockBatch> readBlock(rpc::Client& client, transport::HttpsTransport& backend,
+    const core::Hash256& hash, Clock::time_point deadline)
 {
     read::BlockReadSession session{
         client, selectedChain(), hash, {.deadline = deadline, .replyLimit = codec::maximumMessageSize}};

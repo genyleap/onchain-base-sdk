@@ -519,8 +519,8 @@ std::expected<PackedOperationLayout, Error> packedOperationLayout(std::span<cons
     return PackedOperationLayout{offsets[2], lengths[2], offsets[3], lengths[3]};
 }
 
-auto validatePackedOperationIdentity(std::span<const std::uint8_t> tuple,
-    const ReceiptIdentity& identity) -> std::expected<PackedOperationLayout, Error>
+std::expected<PackedOperationLayout, Error> validatePackedOperationIdentity(
+    std::span<const std::uint8_t> tuple, const ReceiptIdentity& identity)
 {
     if (identity.chainId == core::UInt256{} || identity.userOpHash == zeroHash ||
         identity.entryPoint == zeroAddress || identity.sender == zeroAddress ||
@@ -1048,8 +1048,8 @@ auto decodeReceipt(const ReceiptIdentity& expected,
     return Receipt{expected, *cost, *gas, success->text == "true", *transactionHash, *blockHash, *height};
 }
 
-auto estimateRequest(const Domain& domain, const operation::PackedOperation& input,
-    std::span<const std::uint8_t> stubSignature) -> std::expected<EstimateRequest, Error>
+std::expected<EstimateRequest, Error> estimateRequest(const Domain& domain,
+    const operation::PackedOperation& input, std::span<const std::uint8_t> stubSignature)
 {
     const auto body = wireOperation(domain, input, stubSignature);
     if (!body) {
@@ -1087,9 +1087,9 @@ std::expected<GasEstimate, Failure> decodeEstimate(
     return GasEstimate{*pre, *verification, *call, *sponsor, *post};
 }
 
-auto sponsorRequest(const Domain& domain, const operation::PackedOperation& input, SponsorStage stage,
-    const core::Address& expectedPaymaster,
-    std::string_view context) -> std::expected<SponsorRequest, Failure>
+std::expected<SponsorRequest, Failure> sponsorRequest(const Domain& domain,
+    const operation::PackedOperation& input, SponsorStage stage, const core::Address& expectedPaymaster,
+    std::string_view context)
 {
     if (stage != SponsorStage::Stub && stage != SponsorStage::Final) {
         return std::unexpected{Failure{Error::InvalidOperation}};
@@ -1212,8 +1212,8 @@ auto applySponsorResponse(const Domain& domain, const operation::PackedOperation
     return *packed;
 }
 
-auto lookupRequest(const Domain& domain, const core::Hash256& hash, const operation::PackedOperation& input,
-    std::span<const std::uint8_t> signature) -> std::expected<LookupPlan, Error>
+std::expected<LookupPlan, Error> lookupRequest(const Domain& domain, const core::Hash256& hash,
+    const operation::PackedOperation& input, std::span<const std::uint8_t> signature)
 {
     if (hash == zeroHash) {
         return std::unexpected{Error::InvalidIdentity};
@@ -1520,8 +1520,8 @@ auto entryPointExecutionSimulationRequest(const LookupPlan& signedOperation, con
         signedOperation.encodedOperation};
 }
 
-auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<ExecutionSimulationResult, Failure>
+std::expected<ExecutionSimulationResult, Failure> decodeEntryPointExecutionSimulation(
+    const ExecutionSimulationPlan& plan, const rpc::codec::Reply& reply)
 {
     if (!plan.intact()) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
@@ -1634,8 +1634,8 @@ auto decodeEntryPointExecutionSimulation(const ExecutionSimulationPlan& plan, co
     return std::move(*result);
 }
 
-auto decodeEntryPointExecutionTrace(const ExecutionSimulationPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<ExecutionTraceResult, Failure>
+std::expected<ExecutionTraceResult, Failure> decodeEntryPointExecutionTrace(
+    const ExecutionSimulationPlan& plan, const rpc::codec::Reply& reply)
 {
     if (!plan.intact()) {
         return std::unexpected{Failure{Error::SnapshotMismatch}};
@@ -1797,9 +1797,9 @@ auto decodeEntryPointExecutionTrace(const ExecutionSimulationPlan& plan,
     return *observed;
 }
 
-auto aggregatorCodeReadRequest(const Domain& domain, const BlockObservation& block,
-    const core::Address& aggregator,
-    const core::Hash256& expectedRuntimeCodeHash) -> std::expected<AggregatorCodeReadPlan, Error>
+std::expected<AggregatorCodeReadPlan, Error> aggregatorCodeReadRequest(const Domain& domain,
+    const BlockObservation& block, const core::Address& aggregator,
+    const core::Hash256& expectedRuntimeCodeHash)
 {
     if (!validVersion(domain.version) || domain.chainId == core::UInt256{} ||
         domain.entryPoint == zeroAddress || !validBlock(domain, block) || aggregator == zeroAddress ||
@@ -1932,8 +1932,8 @@ auto decodeAggregatorStakeRead(const AggregatorStakeReadPlan& plan, const rpc::c
         core::UInt256{stakeBytes}, delaySeconds, withdrawalTime};
 }
 
-auto checkAggregatorStake(const AggregatorStakeObservation& observation, const AggregatorObservation& allowed,
-    const core::UInt256& minimumStake, std::uint32_t minimumDelaySec) -> std::expected<void, Error>
+std::expected<void, Error> checkAggregatorStake(const AggregatorStakeObservation& observation,
+    const AggregatorObservation& allowed, const core::UInt256& minimumStake, std::uint32_t minimumDelaySec)
 {
     if (!validAggregatorObservation(allowed) || !sameAggregator(observation.aggregator, allowed)) {
         return std::unexpected{Error::InvalidIdentity};
@@ -2024,8 +2024,8 @@ auto aggregatorUserOpSignatureRequest(const ExecutionSimulationPlan& simulation,
         *calldata, {"eth_call", *params}};
 }
 
-auto decodeAggregatorUserOpSignature(const AggregatorUserOpSignaturePlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<AggregatorUserOpSignature, Failure>
+std::expected<AggregatorUserOpSignature, Failure> decodeAggregatorUserOpSignature(
+    const AggregatorUserOpSignaturePlan& plan, const rpc::codec::Reply& reply)
 {
     if (!validAggregatorObservation(plan.aggregator) ||
         plan.identity.chainId != plan.aggregator.domain.chainId ||
@@ -2239,8 +2239,8 @@ auto aggregatorAggregateSignaturesRequest(std::span<const AggregatorUserOpSignat
         aggregator, caller, std::move(ownedOperations), *calldata, {"eth_call", *params}};
 }
 
-auto decodeAggregatorAggregateSignatures(const AggregatorGroupPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<AggregatorGroupSignature, Failure>
+std::expected<AggregatorGroupSignature, Failure> decodeAggregatorAggregateSignatures(
+    const AggregatorGroupPlan& plan, const rpc::codec::Reply& reply)
 {
     if (plan.caller == zeroAddress || plan.request.method != "eth_call") {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2318,8 +2318,8 @@ auto aggregatorValidateSignaturesRequest(const AggregatorGroupSignature& group, 
     return AggregatorValidationPlan{group, caller, *calldata, {"eth_call", *params}};
 }
 
-auto decodeAggregatorValidation(const AggregatorValidationPlan& plan,
-    const rpc::codec::Reply& reply) -> std::expected<AggregatorValidationEvidence, Failure>
+std::expected<AggregatorValidationEvidence, Failure> decodeAggregatorValidation(
+    const AggregatorValidationPlan& plan, const rpc::codec::Reply& reply)
 {
     if (plan.caller == zeroAddress || plan.request.method != "eth_call" ||
         plan.group.signature.size() > maxSignature) {
@@ -2497,8 +2497,8 @@ auto decodeLookup(const LookupPlan& plan,
     return LookupObservation{plan.userOpHash, plan.domain, Inclusion{*tx, *blockId, *number}};
 }
 
-auto reconcileRecovery(const LookupPlan& plan, const rpc::codec::Success& lookupResult,
-    const rpc::codec::Success& receiptResult) -> std::expected<RecoveryObservation, Failure>
+std::expected<RecoveryObservation, Failure> reconcileRecovery(
+    const LookupPlan& plan, const rpc::codec::Success& lookupResult, const rpc::codec::Success& receiptResult)
 {
     auto lookup = decodeLookup(plan, lookupResult);
     if (!lookup) {
@@ -2582,22 +2582,22 @@ auto PreparedOperation::capture(const Domain& domain, const operation::PackedOpe
         std::make_shared<const State>(State{domain, identity, delegate, std::move(*json)})};
 }
 
-auto PreparedOperation::domain() const noexcept -> Domain
+Domain PreparedOperation::domain() const noexcept
 {
     return m_state->domain;
 }
 
-auto PreparedOperation::digest() const noexcept -> core::Hash256
+core::Hash256 PreparedOperation::digest() const noexcept
 {
     return m_state->identity.userOpHash;
 }
 
-auto PreparedOperation::receiptIdentity() const noexcept -> ReceiptIdentity
+ReceiptIdentity PreparedOperation::receiptIdentity() const noexcept
 {
     return m_state->identity;
 }
 
-auto PreparedOperation::delegate() const noexcept -> std::optional<core::Address>
+std::optional<core::Address> PreparedOperation::delegate() const noexcept
 {
     return m_state->delegate;
 }
@@ -2686,9 +2686,9 @@ std::expected<SponsorExposure, Failure> reviewSponsorBudget(
     return SponsorExposure{declaredGas, *fee, cost};
 }
 
-auto reviewFinalSponsor(const PreparedOperation& requested, const PreparedOperation& candidate,
-    const SponsorRequest& request, const rpc::codec::Success& result, std::string_view expectedContext,
-    const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>
+std::expected<SponsorExposure, Failure> reviewFinalSponsor(const PreparedOperation& requested,
+    const PreparedOperation& candidate, const SponsorRequest& request, const rpc::codec::Success& result,
+    std::string_view expectedContext, const SponsorBudget& budget)
 {
     const auto domain = requested.domain();
     const auto candidateDomain = candidate.domain();
@@ -2780,12 +2780,12 @@ auto SimulationEvidence::record(const PreparedOperation& prepared, const Simulat
     return SimulationEvidence{prepared, plan.block};
 }
 
-auto SimulationEvidence::prepared() const noexcept -> PreparedOperation
+PreparedOperation SimulationEvidence::prepared() const noexcept
 {
     return m_prepared;
 }
 
-auto SimulationEvidence::block() const noexcept -> BlockObservation
+BlockObservation SimulationEvidence::block() const noexcept
 {
     return m_block;
 }
@@ -2810,18 +2810,17 @@ auto ApprovedOperation::approve(const PreparedOperation& reviewed, const Simulat
     return ApprovedOperation{evidence};
 }
 
-auto ApprovedOperation::prepared() const noexcept -> PreparedOperation
+PreparedOperation ApprovedOperation::prepared() const noexcept
 {
     return m_evidence.prepared();
 }
 
-auto ApprovedOperation::block() const noexcept -> BlockObservation
+BlockObservation ApprovedOperation::block() const noexcept
 {
     return m_evidence.block();
 }
 
-auto ApprovedOperation::checkCurrent(
-    const BlockObservation& current) const noexcept -> std::expected<void, Error>
+std::expected<void, Error> ApprovedOperation::checkCurrent(const BlockObservation& current) const noexcept
 {
     if (current != block()) {
         return std::unexpected{Error::BlockChanged};
@@ -2829,8 +2828,8 @@ auto ApprovedOperation::checkCurrent(
     return {};
 }
 
-auto directOwnerReadRequest(const PreparedOperation& prepared, const BlockObservation& block,
-    const core::Address& expectedOwner) -> std::expected<DirectOwnerReadPlan, Failure>
+std::expected<DirectOwnerReadPlan, Failure> directOwnerReadRequest(
+    const PreparedOperation& prepared, const BlockObservation& block, const core::Address& expectedOwner)
 {
     const auto domain = prepared.domain();
     const auto identity = prepared.receiptIdentity();
@@ -2862,9 +2861,9 @@ auto directOwnerReadRequest(const PreparedOperation& prepared, const BlockObserv
         call(domain.entryPoint, "0x35567e1a" + hexBytes(sender).substr(2) + hexBytes(key).substr(2))};
 }
 
-auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan, const rpc::codec::Success& owner,
-    const rpc::codec::Success& entryPoint,
-    const rpc::codec::Success& keyedNonce) -> std::expected<DirectOwnerObservation, Failure>
+std::expected<DirectOwnerObservation, Failure> decodeDirectOwnerRead(const DirectOwnerReadPlan& plan,
+    const rpc::codec::Success& owner, const rpc::codec::Success& entryPoint,
+    const rpc::codec::Success& keyedNonce)
 {
     const auto& expected = plan.expected;
     if ((expected.domain.version != Version::V08 && expected.domain.version != Version::V09) ||
@@ -2916,8 +2915,8 @@ auto decodeDirectOwnerRead(const DirectOwnerReadPlan& plan, const rpc::codec::Su
     return expected;
 }
 
-auto directOwnerCodeReadRequest(const DirectOwnerObservation& observation,
-    const core::Hash256& expectedRuntimeCodeHash) -> std::expected<DirectOwnerCodeReadPlan, Failure>
+std::expected<DirectOwnerCodeReadPlan, Failure> directOwnerCodeReadRequest(
+    const DirectOwnerObservation& observation, const core::Hash256& expectedRuntimeCodeHash)
 {
     if (observation.domain.chainId == core::UInt256{} ||
         observation.block.chainId != observation.domain.chainId || observation.block.hash == zeroHash ||
@@ -3053,8 +3052,7 @@ auto SignedOperation::request(const ApprovedOperation& approved, const BlockObse
     return SignedOperation{approved, std::move(json)};
 }
 
-auto SignedOperation::submission(
-    const BlockObservation& current) const -> std::expected<SubmissionRequest, Error>
+std::expected<SubmissionRequest, Error> SignedOperation::submission(const BlockObservation& current) const
 {
     const auto checked = m_approved.checkCurrent(current);
     if (!checked) {
@@ -3065,7 +3063,7 @@ auto SignedOperation::submission(
         "[" + m_signedJson + ",\"" + prepared.domain().entryPoint.toHex() + "\"]", prepared.digest()};
 }
 
-auto SignedOperation::lookup() const -> LookupPlan
+LookupPlan SignedOperation::lookup() const
 {
     const auto prepared = m_approved.prepared();
     const auto hash = prepared.digest();
@@ -3073,7 +3071,7 @@ auto SignedOperation::lookup() const -> LookupPlan
         m_signedJson, prepared.receiptIdentity(), {}};
 }
 
-auto SignedOperation::receiptIdentity() const noexcept -> ReceiptIdentity
+ReceiptIdentity SignedOperation::receiptIdentity() const noexcept
 {
     return m_approved.prepared().receiptIdentity();
 }

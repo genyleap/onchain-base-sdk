@@ -57,9 +57,9 @@ using Failure = std::variant<siwe::Error, base::finality::Error, Error>;
  * validated projection and authoritative time. No store invocation or permission
  * grant. Reject an invalid message time window and unsafe/stale account evidence.
  */
-[[nodiscard]] auto inspectCurrentObservation(const siwe::Message& message, std::chrono::sys_seconds now,
-    const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>;
+[[nodiscard]] std::expected<Result, Failure> inspectCurrentObservation(const siwe::Message& message,
+    std::chrono::sys_seconds now, const Observation& observation, const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge);
 
 /** @brief Revalidate SIWE and require an empty-code observation at the
  * independently attested current unsafe head.
@@ -71,9 +71,9 @@ using Failure = std::variant<siwe::Error, base::finality::Error, Error>;
  * eligibility. No RPC, store call, nonce consumption or session issuance.
  * Allocation failure from SIWE revalidation may propagate.
  */
-[[nodiscard]] auto check(const verification::VerifiedMessage& verified, const siwe::Policy& current,
-    const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>;
+[[nodiscard]] std::expected<Result, Failure> check(const verification::VerifiedMessage& verified,
+    const siwe::Policy& current, const Observation& observation, const base::finality::Heads& heads,
+    std::chrono::seconds maximumAge);
 
 /** @brief Revalidate the extended policy before checking account evidence.
  * @note Same independent clock, observation and provider trust as check.
@@ -166,10 +166,10 @@ using SessionFailure = std::variant<SessionError, Failure, challenge::Failure>;
  * receipt only. Caller authenticates the independent scope, clock, evidence,
  * store and fresh session ID and maintains immutable borrowed inputs.
  */
-[[nodiscard]] auto establishSession(const verification::VerifiedMessage& verified,
-    const siwe::Policy& current, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge, const challenge::Scope& scope, const SessionIntent& intent,
-    SessionStore& store) -> std::expected<EstablishedSession, SessionFailure>;
+[[nodiscard]] std::expected<EstablishedSession, SessionFailure> establishSession(
+    const verification::VerifiedMessage& verified, const siwe::Policy& current,
+    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
+    const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store);
 
 /** @brief Same atomic commit with exact extended SIWE policy revalidation. */
 [[nodiscard]] auto establishSessionExtended(const verification::VerifiedMessage& verified,

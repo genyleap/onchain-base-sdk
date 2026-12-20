@@ -445,7 +445,7 @@ struct Engine {
         }
     }
 
-    auto submit(Operation value) -> std::expected<void, Error>;
+    std::expected<void, Error> submit(Operation value);
 
     void poll() noexcept;
     void cancel() noexcept;
@@ -503,7 +503,7 @@ auto makeEngine(HttpsEndpoint endpoint, bool resolve) -> std::expected<std::uniq
     return impl;
 }
 
-auto Engine::submit(Operation value) -> std::expected<void, Error>
+std::expected<void, Error> Engine::submit(Operation value)
 {
     const auto valid = std::visit(
         [](const auto& pending) -> std::expected<void, Error> {

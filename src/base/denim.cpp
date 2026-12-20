@@ -186,14 +186,13 @@ auto TimedCursor::start(const TimedHeader& anchor) noexcept -> std::expected<Tim
     return TimedCursor{anchor, *cursor};
 }
 
-auto TimedCursor::fail(StreamFailure error) noexcept -> std::expected<evm::events::Observation, StreamFailure>
+std::expected<evm::events::Observation, StreamFailure> TimedCursor::fail(StreamFailure error) noexcept
 {
     m_failure = error;
     return std::unexpected{error};
 }
 
-auto TimedCursor::observe(
-    const TimedHeader& header) noexcept -> std::expected<evm::events::Observation, StreamFailure>
+std::expected<evm::events::Observation, StreamFailure> TimedCursor::observe(const TimedHeader& header) noexcept
 {
     if (m_failure) {
         return std::unexpected{StreamFailure{Error::RecoveryRequired}};
@@ -249,8 +248,8 @@ void TimedCursor::interrupt() noexcept
     }
 }
 
-auto TimedCursor::rewind(
-    const evm::events::BlockPosition& ancestor) noexcept -> std::expected<std::size_t, StreamFailure>
+std::expected<std::size_t, StreamFailure> TimedCursor::rewind(
+    const evm::events::BlockPosition& ancestor) noexcept
 {
     const auto removed = m_cursor.rewind(ancestor);
     if (!removed) {
@@ -260,20 +259,20 @@ auto TimedCursor::rewind(
     return *removed;
 }
 
-auto TimedCursor::tip() const noexcept -> TimedHeader
+TimedHeader TimedCursor::tip() const noexcept
 {
     const auto header = m_cursor.tip();
     const auto milliseconds = m_times[timeSlot(header.position.number)];
     return {header, milliseconds / millisecondsPerSecond, milliseconds};
 }
 
-auto TimedCursor::failure() const noexcept -> std::optional<StreamFailure>
+std::optional<StreamFailure> TimedCursor::failure() const noexcept
 {
     return m_failure;
 }
 
-auto decodeTransaction(const TimedHeader& block, const core::Hash256& expected,
-    const codec::Success& result) -> std::expected<TimedTransaction, Failure>
+std::expected<TimedTransaction, Failure> decodeTransaction(
+    const TimedHeader& block, const core::Hash256& expected, const codec::Success& result)
 {
     if (!validHeader(block) || expected == zeroHash) {
         return std::unexpected{Failure{Error::InvalidIdentity}};

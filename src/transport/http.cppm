@@ -52,7 +52,7 @@ public:
         Clock::time_point now) -> std::expected<Request, Error>;
 
     /** @brief Recheck cancellation, deadline and reply limit before dispatch. */
-    [[nodiscard]] auto check(Clock::time_point now) const noexcept -> std::expected<void, Error>;
+    [[nodiscard]] std::expected<void, Error> check(Clock::time_point now) const noexcept;
 
     [[nodiscard]] Method method() const noexcept;
     [[nodiscard]] Options options() const noexcept;

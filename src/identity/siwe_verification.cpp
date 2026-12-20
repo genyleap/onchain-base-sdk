@@ -42,9 +42,9 @@ std::expected<void, Failure> checkChecksum(const siwe::Message& message, const c
     return {};
 }
 
-auto verifyDigest(const siwe::Message& message, const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> verifyDigest(const siwe::Message& message,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+    const crypto::RecoveryProvider& recovery)
 {
     if (const auto checked = checkChecksum(message, keccak); !checked) {
         return std::unexpected{checked.error()};
@@ -104,12 +104,12 @@ auto VerifiedMessage::verifyExtended(std::string_view input, const siwe::Extende
     return VerifiedMessage{std::move(*message), *digest};
 }
 
-auto VerifiedMessage::message() const -> siwe::Message
+siwe::Message VerifiedMessage::message() const
 {
     return m_message;
 }
 
-auto VerifiedMessage::digest() const noexcept -> core::Hash256
+core::Hash256 VerifiedMessage::digest() const noexcept
 {
     return m_digest;
 }

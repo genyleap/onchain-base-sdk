@@ -17,8 +17,8 @@ import onchain.evm.transaction;
 
 namespace onchain::base::attribution::transaction {
 
-auto prepare(const core::UInt256& expectedChain, const evm::transaction::Fields& fields, const Value& value,
-    TrailingDataPolicy policy) -> std::expected<Prepared, Failure>
+std::expected<Prepared, Failure> prepare(const core::UInt256& expectedChain,
+    const evm::transaction::Fields& fields, const Value& value, TrailingDataPolicy policy)
 {
     namespace tx = evm::transaction;
     if (expectedChain != core::UInt256::fromQuantity("0x2105").value() &&

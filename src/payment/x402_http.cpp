@@ -54,8 +54,8 @@ std::string_view trimOws(std::string_view value) noexcept
     return value;
 }
 
-auto selectHeader(std::span<const Header> headers, std::string_view name, Error missing,
-    Error duplicate) -> std::expected<std::string_view, Error>
+std::expected<std::string_view, Error> selectHeader(
+    std::span<const Header> headers, std::string_view name, Error missing, Error duplicate)
 {
     if (headers.size() > maximumHeaderCount) {
         return std::unexpected{Error::HeaderLimit};
@@ -135,8 +135,8 @@ std::expected<Requirement, Failure> decodeRequired(
     return decodeRequired(response.status(), *headers, policy);
 }
 
-auto decodeResponse(std::uint16_t status, std::span<const Header> headers,
-    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>
+std::expected<SettlementResponse, SettlementFailure> decodeResponse(
+    std::uint16_t status, std::span<const Header> headers, const json::SettlementPolicy& policy)
 {
     if (status < 200 || status > 599) {
         return std::unexpected{SettlementFailure{Error::UnexpectedStatus}};

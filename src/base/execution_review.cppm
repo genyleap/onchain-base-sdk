@@ -178,11 +178,11 @@ public:
     Review(const Review&) = default;
     auto operator=(const Review&) -> Review& = delete;
 
-    [[nodiscard]] auto terms() const -> Terms;
-    [[nodiscard]] auto observation() const -> Observation;
-    [[nodiscard]] auto economics() const noexcept -> Economics;
-    [[nodiscard]] auto approve(const Observation& current, std::uint64_t now,
-        Decision decision) const -> std::expected<Approved, Failure>;
+    [[nodiscard]] Terms terms() const;
+    [[nodiscard]] Observation observation() const;
+    [[nodiscard]] Economics economics() const noexcept;
+    [[nodiscard]] std::expected<Approved, Failure> approve(
+        const Observation& current, std::uint64_t now, Decision decision) const;
 
 private:
     Review(Terms terms, Observation observed, Economics economics, std::uint64_t reviewedAt) noexcept;
@@ -365,13 +365,13 @@ public:
     ObligationReview(const ObligationReview&) = default;
     auto operator=(const ObligationReview&) -> ObligationReview& = delete;
 
-    [[nodiscard]] auto terms() const -> Terms;
-    [[nodiscard]] auto observation() const -> Observation;
-    [[nodiscard]] auto economics() const noexcept -> Economics;
-    [[nodiscard]] auto obligations() const -> std::vector<Obligation>;
+    [[nodiscard]] Terms terms() const;
+    [[nodiscard]] Observation observation() const;
+    [[nodiscard]] Economics economics() const noexcept;
+    [[nodiscard]] std::vector<Obligation> obligations() const;
 
-    [[nodiscard]] auto approve(const Observation& current, const ObligationEvidence& evidence,
-        std::uint64_t now, Decision decision) const -> std::expected<Approved, ObligationFailure>;
+    [[nodiscard]] std::expected<Approved, ObligationFailure> approve(const Observation& current,
+        const ObligationEvidence& evidence, std::uint64_t now, Decision decision) const;
 
 private:
     ObligationReview(const Review& economic, std::vector<Obligation> obligations);

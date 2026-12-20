@@ -207,9 +207,9 @@ auto decodeReceipt(std::string_view receiptJson, std::string_view blockJson, con
     return result;
 }
 
-auto reconcile(const verification::VerifiedAuthorization& verified, const json::SettlementReport& report,
-    const std::optional<Receipt>& receipt, const base::finality::Heads& heads,
-    const std::optional<evm::events::BlockPosition>& canonicalAtHeight) -> std::expected<Result, Failure>
+std::expected<Result, Failure> reconcile(const verification::VerifiedAuthorization& verified,
+    const json::SettlementReport& report, const std::optional<Receipt>& receipt,
+    const base::finality::Heads& heads, const std::optional<evm::events::BlockPosition>& canonicalAtHeight)
 {
     constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
     constexpr core::Address zeroAddress{core::Address::Bytes{}};

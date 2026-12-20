@@ -70,8 +70,8 @@ std::optional<read::Block> header(const codec::Success& reply)
     return read::Block{*number, *hash};
 }
 
-auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_view method,
-    std::string_view params, Clock::time_point deadline) -> std::optional<codec::Success>
+std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTransport& backend,
+    std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     if (!client.submit(method, params, {.deadline = deadline}, [reply](rpc::Result result) noexcept {
@@ -96,8 +96,8 @@ auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_
     return std::nullopt;
 }
 
-auto observe(rpc::Client& client, transport::HttpsTransport& backend, const read::Block& block,
-    const read::Query& request, Clock::time_point deadline) -> std::optional<read::Observation>
+std::optional<read::Observation> observe(rpc::Client& client, transport::HttpsTransport& backend,
+    const read::Block& block, const read::Query& request, Clock::time_point deadline)
 {
     auto session = read::ReadSession::create(
         client, quantity("0x14a34"), oracle::Profile::Isthmus, block, request, {.deadline = deadline});
