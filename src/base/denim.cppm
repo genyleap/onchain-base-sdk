@@ -45,16 +45,14 @@ using Failure = std::variant<Error, evm::events::rpc::Failure, onchain::rpc::cod
  * @note No inference of milliseconds from block height or whole seconds.
  * Caller authenticates the endpoint, chain and request/notification correlation.
  */
-[[nodiscard]] std::expected<TimedHeader, Failure> decodeHeader(
-    const core::UInt256& chain, const onchain::rpc::codec::Success& result);
+[[nodiscard]] std::expected<TimedHeader, Failure> decodeHeader(const core::UInt256& chain, const onchain::rpc::codec::Success& result);
 
 /** @brief Validate an adjacent post-Denim pair, including exact 200ms progression.
  * @note Both timestamps must be independently observed. Not a consensus proof;
  * caller establishes activation and canonical membership. Use existing BlockCursor
  * for duplicate/gap/fork detection and recovery.
  */
-[[nodiscard]] std::expected<void, Error> validateAdjacent(
-    const TimedHeader& parent, const TimedHeader& child) noexcept;
+[[nodiscard]] std::expected<void, Error> validateAdjacent(const TimedHeader& parent, const TimedHeader& child) noexcept;
 
 /** @brief Passive canonical read/subscription plan, not a network operation. */
 struct Request final {
@@ -77,19 +75,16 @@ class TimedCursor final {
 public:
     [[nodiscard]] static std::expected<TimedCursor, StreamFailure> start(const TimedHeader& anchor) noexcept;
 
-    [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> observe(
-        const TimedHeader& header) noexcept;
+    [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> observe(const TimedHeader& header) noexcept;
 
     /** @brief Consume a caller-correlated newHeads notification result. */
-    [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> observe(
-        const onchain::rpc::codec::Success& result);
+    [[nodiscard]] std::expected<evm::events::Observation, StreamFailure> observe(const onchain::rpc::codec::Success& result);
 
     /** @brief Freeze after transport interruption; preserve the first fault. */
     void interrupt() noexcept;
 
     /** @brief Rewind only after caller authenticates ancestor and rolls back effects. */
-    [[nodiscard]] std::expected<std::size_t, StreamFailure> rewind(
-        const evm::events::BlockPosition& ancestor) noexcept;
+    [[nodiscard]] std::expected<std::size_t, StreamFailure> rewind(const evm::events::BlockPosition& ancestor) noexcept;
 
     [[nodiscard]] TimedHeader tip() const noexcept;
     [[nodiscard]] std::optional<StreamFailure> failure() const noexcept;
@@ -122,13 +117,11 @@ struct TimedLog final {
     evm::events::rpc::LogObservation log;
 };
 
-[[nodiscard]] std::expected<TimedLog, Failure> decodeLog(
-    const TimedHeader& block, const onchain::rpc::codec::Success& result);
+[[nodiscard]] std::expected<TimedLog, Failure> decodeLog(const TimedHeader& block, const onchain::rpc::codec::Success& result);
 
 /** @brief Complete ordered filtered log identities at the supplied block time.
  * @note Caller authenticates completeness; removed logs are not replay input.
  */
-[[nodiscard]] std::expected<std::vector<TimedLog>, Failure> decodeBlockLogs(
-    const TimedHeader& block, const onchain::rpc::codec::Success& result);
+[[nodiscard]] std::expected<std::vector<TimedLog>, Failure> decodeBlockLogs(const TimedHeader& block, const onchain::rpc::codec::Success& result);
 
 }

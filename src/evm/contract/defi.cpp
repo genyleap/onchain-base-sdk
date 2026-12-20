@@ -145,8 +145,7 @@ bool expired(Deadline deadline) noexcept
     return deadline.expiresSeconds <= deadline.observedSeconds;
 }
 
-PreparedCall typed(Target target, const Selector& selector, std::span<const abi::ScalarType> types,
-    std::span<const abi::ScalarValue> values)
+PreparedCall typed(Target target, const Selector& selector, std::span<const abi::ScalarType> types, std::span<const abi::ScalarValue> values)
 {
     return bind(target, selector, abi::encodeScalars(types, values));
 }
@@ -187,8 +186,7 @@ PreparedCall positionRead(Target manager, const core::UInt256& tokenId, const Se
     return flat(manager, selector, values);
 }
 
-std::expected<void, Failure> validateLending(
-    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& account)
+std::expected<void, Failure> validateLending(Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& account)
 {
     if (!validIdentity(pool, account) || asset == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -252,9 +250,8 @@ std::expected<std::vector<core::UInt256>, Failure> decodeAmountsOut(
     return amounts;
 }
 
-PreparedCall swapExactTokensForTokens(Target router, const core::UInt256& amountIn,
-    const core::UInt256& minimumOut, std::span<const core::Address> path, const core::Address& recipient,
-    Deadline deadline)
+PreparedCall swapExactTokensForTokens(Target router, const core::UInt256& amountIn, const core::UInt256& minimumOut,
+    std::span<const core::Address> path, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -269,11 +266,9 @@ PreparedCall swapExactTokensForTokens(Target router, const core::UInt256& amount
         return std::unexpected{Failure{Error::Expired}};
     }
     const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
-    const auto schema =
-        tuple({uint, uint, array(scalar(abi::ScalarKind::Address)), scalar(abi::ScalarKind::Address), uint});
-    const aggregate::Node value{aggregate::Node::Children{{abi::ScalarValue{amountIn}},
-        {abi::ScalarValue{minimumOut}}, pathNode(path), {abi::ScalarValue{recipient}},
-        {abi::ScalarValue{number(deadline.expiresSeconds)}}}};
+    const auto schema = tuple({uint, uint, array(scalar(abi::ScalarKind::Address)), scalar(abi::ScalarKind::Address), uint});
+    const aggregate::Node value{aggregate::Node::Children{{abi::ScalarValue{amountIn}}, {abi::ScalarValue{minimumOut}}, pathNode(path),
+        {abi::ScalarValue{recipient}}, {abi::ScalarValue{number(deadline.expiresSeconds)}}}};
     return bind(router, {0x38, 0xed, 0x17, 0x39}, aggregate::encode(schema, value));
 }
 
@@ -289,15 +284,13 @@ PreparedCall addLiquidity(Target router, const core::Address& tokenA, const core
     if (deadline.expiresSeconds <= deadline.observedSeconds) {
         return std::unexpected{Failure{Error::Expired}};
     }
-    const std::array values{abi::Value{tokenA}, abi::Value{tokenB}, abi::Value{a.desired},
-        abi::Value{b.desired}, abi::Value{a.minimum}, abi::Value{b.minimum}, abi::Value{recipient},
-        abi::Value{number(deadline.expiresSeconds)}};
+    const std::array values{abi::Value{tokenA}, abi::Value{tokenB}, abi::Value{a.desired}, abi::Value{b.desired}, abi::Value{a.minimum},
+        abi::Value{b.minimum}, abi::Value{recipient}, abi::Value{number(deadline.expiresSeconds)}};
     return flat(router, {0xe8, 0xe3, 0x37, 0x00}, values);
 }
 
-PreparedCall removeLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
-    const core::UInt256& liquidity, const core::UInt256& minimumA, const core::UInt256& minimumB,
-    const core::Address& recipient, Deadline deadline)
+PreparedCall removeLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB, const core::UInt256& liquidity,
+    const core::UInt256& minimumA, const core::UInt256& minimumB, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient) || !validPair(tokenA, tokenB)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -308,9 +301,8 @@ PreparedCall removeLiquidity(Target router, const core::Address& tokenA, const c
     if (deadline.expiresSeconds <= deadline.observedSeconds) {
         return std::unexpected{Failure{Error::Expired}};
     }
-    const std::array values{abi::Value{tokenA}, abi::Value{tokenB}, abi::Value{liquidity},
-        abi::Value{minimumA}, abi::Value{minimumB}, abi::Value{recipient},
-        abi::Value{number(deadline.expiresSeconds)}};
+    const std::array values{abi::Value{tokenA}, abi::Value{tokenB}, abi::Value{liquidity}, abi::Value{minimumA}, abi::Value{minimumB},
+        abi::Value{recipient}, abi::Value{number(deadline.expiresSeconds)}};
     return flat(router, {0xba, 0xa2, 0xab, 0xde}, values);
 }
 
@@ -364,9 +356,8 @@ std::expected<std::vector<std::uint8_t>, Error> packPath(
     return bytes;
 }
 
-PreparedCall swap(Target router, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
-    Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    const core::Address& recipient, Deadline deadline)
+PreparedCall swap(Target router, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -382,14 +373,10 @@ PreparedCall swap(Target router, std::span<const core::Address> tokens, std::spa
         return std::unexpected{Failure{path.error()}};
     }
     const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
-    const auto schema = tuple(
-        {tuple({scalar(abi::ScalarKind::DynamicBytes), scalar(abi::ScalarKind::Address), uint, uint, uint})});
-    const aggregate::Node value{
-        aggregate::Node::Children{{aggregate::Node::Children{{abi::ScalarValue{std::move(*path)}},
-            {abi::ScalarValue{recipient}}, {abi::ScalarValue{number(deadline.expiresSeconds)}},
-            {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}}}}};
-    const auto selector = direction == Direction::ExactInput ? Selector{0xc0, 0x4b, 0x8d, 0x59}
-                                                             : Selector{0xf2, 0x8c, 0x04, 0x98};
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::DynamicBytes), scalar(abi::ScalarKind::Address), uint, uint, uint})});
+    const aggregate::Node value{aggregate::Node::Children{{aggregate::Node::Children{{abi::ScalarValue{std::move(*path)}},
+        {abi::ScalarValue{recipient}}, {abi::ScalarValue{number(deadline.expiresSeconds)}}, {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}}}}};
+    const auto selector = direction == Direction::ExactInput ? Selector{0xc0, 0x4b, 0x8d, 0x59} : Selector{0xf2, 0x8c, 0x04, 0x98};
     return bind(router, selector, aggregate::encode(schema, value));
 }
 
@@ -418,8 +405,7 @@ std::expected<Quote, Failure> decodeQuote(std::span<const std::uint8_t> result, 
         return std::unexpected{Failure{Error::InvalidResult}};
     }
     const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
-    const auto schema = tuple({uint, array(scalar(abi::ScalarKind::Unsigned, 160)),
-        array(scalar(abi::ScalarKind::Unsigned, 32)), uint});
+    const auto schema = tuple({uint, array(scalar(abi::ScalarKind::Unsigned, 160)), array(scalar(abi::ScalarKind::Unsigned, 32)), uint});
     const auto decoded = aggregate::decode(schema, result);
     if (!decoded) {
         return std::unexpected{Failure{decoded.error()}};
@@ -469,12 +455,9 @@ PreparedCall swapSingle(Target router, const core::Address& tokenIn, const core:
         return std::unexpected{Failure{Error::Expired}};
     }
     constexpr std::array types{addr, addr, u24, addr, u256, u256, u256, u160};
-    const std::array values{abi::ScalarValue{tokenIn}, abi::ScalarValue{tokenOut},
-        abi::ScalarValue{number(fee)}, abi::ScalarValue{recipient},
-        abi::ScalarValue{number(deadline.expiresSeconds)}, abi::ScalarValue{amount}, abi::ScalarValue{limit},
-        abi::ScalarValue{sqrtPriceLimitX96}};
-    const auto selector = direction == Direction::ExactInput ? Selector{0x41, 0x4b, 0xf3, 0x89}
-                                                             : Selector{0xdb, 0x3e, 0x21, 0x98};
+    const std::array values{abi::ScalarValue{tokenIn}, abi::ScalarValue{tokenOut}, abi::ScalarValue{number(fee)}, abi::ScalarValue{recipient},
+        abi::ScalarValue{number(deadline.expiresSeconds)}, abi::ScalarValue{amount}, abi::ScalarValue{limit}, abi::ScalarValue{sqrtPriceLimitX96}};
+    const auto selector = direction == Direction::ExactInput ? Selector{0x41, 0x4b, 0xf3, 0x89} : Selector{0xdb, 0x3e, 0x21, 0x98};
     return typed(router, selector, types, values);
 }
 
@@ -494,9 +477,8 @@ PreparedCall router02Wrap(Target router, PreparedCall inner, Deadline deadline)
 
 }
 
-PreparedCall swapRouter02(Target router, std::span<const core::Address> tokens,
-    std::span<const std::uint32_t> fees, Direction direction, const core::UInt256& amount,
-    const core::UInt256& limit, const core::Address& recipient, Deadline deadline)
+PreparedCall swapRouter02(Target router, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees, Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient) || !explicitRecipient(recipient) || recipient == router.address) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -512,13 +494,10 @@ PreparedCall swapRouter02(Target router, std::span<const core::Address> tokens,
         return std::unexpected{Failure{path.error()}};
     }
     const auto uint = scalar(abi::ScalarKind::Unsigned, 256);
-    const auto schema =
-        tuple({tuple({scalar(abi::ScalarKind::DynamicBytes), scalar(abi::ScalarKind::Address), uint, uint})});
-    const aggregate::Node value{
-        aggregate::Node::Children{{aggregate::Node::Children{{abi::ScalarValue{std::move(*path)}},
-            {abi::ScalarValue{recipient}}, {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}}}}};
-    const auto selector = direction == Direction::ExactInput ? Selector{0xb8, 0x58, 0x18, 0x3f}
-                                                             : Selector{0x09, 0xb8, 0x13, 0x46};
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::DynamicBytes), scalar(abi::ScalarKind::Address), uint, uint})});
+    const aggregate::Node value{aggregate::Node::Children{{aggregate::Node::Children{
+        {abi::ScalarValue{std::move(*path)}}, {abi::ScalarValue{recipient}}, {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}}}}};
+    const auto selector = direction == Direction::ExactInput ? Selector{0xb8, 0x58, 0x18, 0x3f} : Selector{0x09, 0xb8, 0x13, 0x46};
     return router02Wrap(router, bind(router, selector, aggregate::encode(schema, value)), deadline);
 }
 
@@ -543,16 +522,13 @@ PreparedCall swapSingleRouter02(Target router, const core::Address& tokenIn, con
         return std::unexpected{Failure{Error::Expired}};
     }
     constexpr std::array types{addr, addr, u24, addr, u256, u256, u160};
-    const std::array values{abi::ScalarValue{tokenIn}, abi::ScalarValue{tokenOut},
-        abi::ScalarValue{number(fee)}, abi::ScalarValue{recipient}, abi::ScalarValue{amount},
-        abi::ScalarValue{limit}, abi::ScalarValue{sqrtPriceLimitX96}};
-    const auto selector = direction == Direction::ExactInput ? Selector{0x04, 0xe4, 0x5a, 0xaf}
-                                                             : Selector{0x50, 0x23, 0xb4, 0xdf};
+    const std::array values{abi::ScalarValue{tokenIn}, abi::ScalarValue{tokenOut}, abi::ScalarValue{number(fee)}, abi::ScalarValue{recipient},
+        abi::ScalarValue{amount}, abi::ScalarValue{limit}, abi::ScalarValue{sqrtPriceLimitX96}};
+    const auto selector = direction == Direction::ExactInput ? Selector{0x04, 0xe4, 0x5a, 0xaf} : Selector{0x50, 0x23, 0xb4, 0xdf};
     return router02Wrap(router, typed(router, selector, types, values), deadline);
 }
 
-std::expected<core::UInt256, Failure> decodeRouter02Result(
-    std::span<const std::uint8_t> result, Direction direction, const core::UInt256& limit)
+std::expected<core::UInt256, Failure> decodeRouter02Result(std::span<const std::uint8_t> result, Direction direction, const core::UInt256& limit)
 {
     if (!validDirection(direction) || !finiteAmount(limit) || result.size() != 160) {
         return std::unexpected{Failure{Error::InvalidResult}};
@@ -587,8 +563,7 @@ PreparedCall positions(Target manager, const core::UInt256& tokenId)
 
 std::expected<Position, Failure> decodePosition(std::span<const std::uint8_t> result, std::int32_t tickSpacing)
 {
-    constexpr std::array types{abi::ScalarType{abi::ScalarKind::Unsigned, 96}, addr, addr, addr, u24, i24,
-        i24, u128, u256, u256, u128, u128};
+    constexpr std::array types{abi::ScalarType{abi::ScalarKind::Unsigned, 96}, addr, addr, addr, u24, i24, i24, u128, u256, u256, u128, u128};
     const auto values = abi::decodeScalars(types, result);
     if (!values) {
         return std::unexpected{Failure{values.error()}};
@@ -597,15 +572,13 @@ std::expected<Position, Failure> decodePosition(std::span<const std::uint8_t> re
     const auto fee = std::get<core::UInt256>(fields[4]).bytes();
     const auto lower = std::get<abi::SignedWord>(fields[5]).bytes;
     const auto upper = std::get<abi::SignedWord>(fields[6]).bytes;
-    const PositionRange range{std::get<core::Address>(fields[2]), std::get<core::Address>(fields[3]),
-        read24(std::span{fee}.last<3>()), signed24(std::span{lower}.last<3>()),
-        signed24(std::span{upper}.last<3>()), tickSpacing};
+    const PositionRange range{std::get<core::Address>(fields[2]), std::get<core::Address>(fields[3]), read24(std::span{fee}.last<3>()),
+        signed24(std::span{lower}.last<3>()), signed24(std::span{upper}.last<3>()), tickSpacing};
     if (!validRange(range)) {
         return std::unexpected{Failure{Error::InvalidResult}};
     }
-    return Position{std::get<core::UInt256>(fields[0]), std::get<core::Address>(fields[1]), range.token0,
-        range.token1, range.fee, range.tickLower, range.tickUpper, std::get<core::UInt256>(fields[7]),
-        std::get<core::UInt256>(fields[8]), std::get<core::UInt256>(fields[9]),
+    return Position{std::get<core::UInt256>(fields[0]), std::get<core::Address>(fields[1]), range.token0, range.token1, range.fee, range.tickLower,
+        range.tickUpper, std::get<core::UInt256>(fields[7]), std::get<core::UInt256>(fields[8]), std::get<core::UInt256>(fields[9]),
         std::get<core::UInt256>(fields[10]), std::get<core::UInt256>(fields[11])};
 }
 
@@ -622,16 +595,14 @@ PreparedCall mint(Target manager, const PositionRange& range, const LiquidityLim
         return std::unexpected{Failure{Error::Expired}};
     }
     constexpr std::array types{addr, addr, u24, i24, i24, u256, u256, u256, u256, addr, u256};
-    const std::array values{abi::ScalarValue{range.token0}, abi::ScalarValue{range.token1},
-        abi::ScalarValue{number(range.fee)}, abi::ScalarValue{signedTick(range.tickLower)},
-        abi::ScalarValue{signedTick(range.tickUpper)}, abi::ScalarValue{a.desired},
-        abi::ScalarValue{b.desired}, abi::ScalarValue{a.minimum}, abi::ScalarValue{b.minimum},
-        abi::ScalarValue{recipient}, abi::ScalarValue{number(deadline.expiresSeconds)}};
+    const std::array values{abi::ScalarValue{range.token0}, abi::ScalarValue{range.token1}, abi::ScalarValue{number(range.fee)},
+        abi::ScalarValue{signedTick(range.tickLower)}, abi::ScalarValue{signedTick(range.tickUpper)}, abi::ScalarValue{a.desired},
+        abi::ScalarValue{b.desired}, abi::ScalarValue{a.minimum}, abi::ScalarValue{b.minimum}, abi::ScalarValue{recipient},
+        abi::ScalarValue{number(deadline.expiresSeconds)}};
     return typed(manager, {0x88, 0x31, 0x64, 0x56}, types, values);
 }
 
-PreparedCall increaseLiquidity(Target manager, const core::UInt256& tokenId, const LiquidityLimit& a,
-    const LiquidityLimit& b, Deadline deadline)
+PreparedCall increaseLiquidity(Target manager, const core::UInt256& tokenId, const LiquidityLimit& a, const LiquidityLimit& b, Deadline deadline)
 {
     if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -661,8 +632,7 @@ PreparedCall decreaseLiquidity(Target manager, const core::UInt256& tokenId, con
         return std::unexpected{Failure{Error::Expired}};
     }
     constexpr std::array types{u256, u128, u256, u256, u256};
-    const std::array values{abi::ScalarValue{tokenId}, abi::ScalarValue{liquidity},
-        abi::ScalarValue{minimum0}, abi::ScalarValue{minimum1},
+    const std::array values{abi::ScalarValue{tokenId}, abi::ScalarValue{liquidity}, abi::ScalarValue{minimum0}, abi::ScalarValue{minimum1},
         abi::ScalarValue{number(deadline.expiresSeconds)}};
     return typed(manager, {0x0c, 0x49, 0xcc, 0xbe}, types, values);
 }
@@ -678,8 +648,7 @@ PreparedCall collect(Target manager, const core::UInt256& tokenId, const core::A
         return std::unexpected{Failure{Error::InvalidAmount}};
     }
     constexpr std::array types{u256, addr, u128, u128};
-    const std::array values{abi::ScalarValue{tokenId}, abi::ScalarValue{recipient},
-        abi::ScalarValue{maximum0}, abi::ScalarValue{maximum1}};
+    const std::array values{abi::ScalarValue{tokenId}, abi::ScalarValue{recipient}, abi::ScalarValue{maximum0}, abi::ScalarValue{maximum1}};
     return typed(manager, {0xfc, 0x6f, 0x78, 0x65}, types, values);
 }
 
@@ -709,20 +678,17 @@ bool boundedDelta(const core::UInt256& amount) noexcept
 
 aggregate::Schema keySchema()
 {
-    return tuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address),
-        scalar(abi::ScalarKind::Unsigned, 24), scalar(abi::ScalarKind::Signed, 24),
-        scalar(abi::ScalarKind::Address)});
+    return tuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 24),
+        scalar(abi::ScalarKind::Signed, 24), scalar(abi::ScalarKind::Address)});
 }
 
 aggregate::Node keyNode(const PoolKey& pool)
 {
-    return {aggregate::Node::Children{{abi::ScalarValue{pool.currency0}}, {abi::ScalarValue{pool.currency1}},
-        {abi::ScalarValue{number(pool.fee)}}, {abi::ScalarValue{signedTick(pool.tickSpacing)}},
-        {abi::ScalarValue{pool.hooks}}}};
+    return {aggregate::Node::Children{{abi::ScalarValue{pool.currency0}}, {abi::ScalarValue{pool.currency1}}, {abi::ScalarValue{number(pool.fee)}},
+        {abi::ScalarValue{signedTick(pool.tickSpacing)}}, {abi::ScalarValue{pool.hooks}}}};
 }
 
-std::expected<abi::Bytes, abi::Error> actionPlan(
-    std::span<const std::uint8_t> actions, std::span<const abi::Bytes> parameters)
+std::expected<abi::Bytes, abi::Error> actionPlan(std::span<const std::uint8_t> actions, std::span<const abi::Bytes> parameters)
 {
     const auto bytes = scalar(abi::ScalarKind::DynamicBytes);
     const auto schema = tuple({bytes, array(bytes)});
@@ -736,9 +702,8 @@ std::expected<abi::Bytes, abi::Error> actionPlan(
     return aggregate::encode(schema, value);
 }
 
-PreparedCall settleSwap(Target router, const core::Address& input, const core::Address& output,
-    const core::UInt256& amount, const core::UInt256& limit, Deadline deadline, bool exactOutput,
-    std::uint8_t action, const abi::Bytes& swap, bool nativeFunding = false)
+PreparedCall settleSwap(Target router, const core::Address& input, const core::Address& output, const core::UInt256& amount,
+    const core::UInt256& limit, Deadline deadline, bool exactOutput, std::uint8_t action, const abi::Bytes& swap, bool nativeFunding = false)
 {
     if ((input == zeroAddress) != nativeFunding) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -781,9 +746,8 @@ PreparedCall settleSwap(Target router, const core::Address& input, const core::A
     return bind(router, {0x35, 0x93, 0x56, 0x4c}, aggregate::encode(executeSchema, execute));
 }
 
-PreparedCall swapPlan(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amount,
-    const core::UInt256& limit, const core::UInt256& minimumHopPriceX36, Deadline deadline, bool exactOutput,
-    bool nativeFunding = false, bool reviewedHook = false)
+PreparedCall swapPlan(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amount, const core::UInt256& limit,
+    const core::UInt256& minimumHopPriceX36, Deadline deadline, bool exactOutput, bool nativeFunding = false, bool reviewedHook = false)
 {
     if (!validIdentity(router, router.address) ||
         !(reviewedHook ? beforeSwapHookPool(pool) : validPool(pool))) {
@@ -796,12 +760,10 @@ PreparedCall swapPlan(Target router, const PoolKey& pool, bool zeroForOne, const
         return std::unexpected{Failure{Error::Expired}};
     }
 
-    const auto schema = tuple({tuple({keySchema(), scalar(abi::ScalarKind::Bool),
-        scalar(abi::ScalarKind::Unsigned, 128), scalar(abi::ScalarKind::Unsigned, 128),
-        scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::DynamicBytes)})});
-    const aggregate::Node node{aggregate::Node::Children{{aggregate::Node::Children{keyNode(pool),
-        {abi::ScalarValue{zeroForOne}}, {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}},
-        {abi::ScalarValue{minimumHopPriceX36}}, {abi::ScalarValue{abi::Bytes{}}}}}}};
+    const auto schema = tuple({tuple({keySchema(), scalar(abi::ScalarKind::Bool), scalar(abi::ScalarKind::Unsigned, 128),
+        scalar(abi::ScalarKind::Unsigned, 128), scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::DynamicBytes)})});
+    const aggregate::Node node{aggregate::Node::Children{{aggregate::Node::Children{keyNode(pool), {abi::ScalarValue{zeroForOne}},
+        {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}, {abi::ScalarValue{minimumHopPriceX36}}, {abi::ScalarValue{abi::Bytes{}}}}}}};
     const auto swap = aggregate::encode(schema, node);
     if (!swap) {
         return std::unexpected{Failure{swap.error()}};
@@ -988,8 +950,7 @@ HookObservation HookSwapReview::observation() const noexcept
     return m_observed;
 }
 
-std::expected<contract::Call, HookFailure> HookSwapReview::prepare(
-    const HookObservation& current, std::uint64_t now, HookDecision decision) const
+std::expected<contract::Call, HookFailure> HookSwapReview::prepare(const HookObservation& current, std::uint64_t now, HookDecision decision) const
 {
     if (decision != HookDecision::Approve) {
         return std::unexpected{HookFailure{HookError::NotApproved}};
@@ -1001,25 +962,22 @@ std::expected<contract::Call, HookFailure> HookSwapReview::prepare(
     if (!checked) {
         return std::unexpected{checked.error()};
     }
-    auto call = swapPlan(m_terms.router, m_terms.pool, m_terms.zeroForOne, m_terms.amount, m_terms.limit,
-        m_terms.minimumHopPriceX36, {now, m_terms.expiresSeconds},
-        m_terms.direction == uniswap_v3::Direction::ExactOutput, false, true);
+    auto call = swapPlan(m_terms.router, m_terms.pool, m_terms.zeroForOne, m_terms.amount, m_terms.limit, m_terms.minimumHopPriceX36,
+        {now, m_terms.expiresSeconds}, m_terms.direction == uniswap_v3::Direction::ExactOutput, false, true);
     if (!call) {
         return std::unexpected{HookFailure{call.error()}};
     }
     return std::move(*call);
 }
 
-PreparedCall swapExactInput(Target router, const PoolKey& pool, bool zeroForOne,
-    const core::UInt256& amountIn, const core::UInt256& minimumOut, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline)
+PreparedCall swapExactInput(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amountIn, const core::UInt256& minimumOut,
+    const core::UInt256& minimumHopPriceX36, Deadline deadline)
 {
     return swapPlan(router, pool, zeroForOne, amountIn, minimumOut, minimumHopPriceX36, deadline, false);
 }
 
-PreparedCall swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne,
-    const core::UInt256& amountOut, const core::UInt256& maximumIn, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline)
+PreparedCall swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amountOut, const core::UInt256& maximumIn,
+    const core::UInt256& minimumHopPriceX36, Deadline deadline)
 {
     return swapPlan(router, pool, zeroForOne, amountOut, maximumIn, minimumHopPriceX36, deadline, true);
 }
@@ -1057,28 +1015,25 @@ std::expected<RoutePath, Error> routePath(std::span<const PoolKey> pools, const 
             return std::unexpected{Error::InvalidPath};
         }
         currencies[i + 1] = next;
-        nodes.push_back({aggregate::Node::Children{{abi::ScalarValue{exactOutput ? current : next}},
-            {abi::ScalarValue{number(pool.fee)}}, {abi::ScalarValue{signedTick(pool.tickSpacing)}},
-            {abi::ScalarValue{pool.hooks}}, {abi::ScalarValue{abi::Bytes{}}}}});
+        nodes.push_back({aggregate::Node::Children{{abi::ScalarValue{exactOutput ? current : next}}, {abi::ScalarValue{number(pool.fee)}},
+            {abi::ScalarValue{signedTick(pool.tickSpacing)}}, {abi::ScalarValue{pool.hooks}}, {abi::ScalarValue{abi::Bytes{}}}}});
     }
     return RoutePath{currencies[pools.size()], {std::move(nodes)}};
 }
 
 aggregate::Schema pathSchema()
 {
-    return array(tuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 24),
-        scalar(abi::ScalarKind::Signed, 24), scalar(abi::ScalarKind::Address),
-        scalar(abi::ScalarKind::DynamicBytes)}));
+    return array(tuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 24), scalar(abi::ScalarKind::Signed, 24),
+        scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::DynamicBytes)}));
 }
 
 }
 
 namespace {
 
-PreparedCall swapPathPlan(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
-    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline, bool nativeFunding,
-    bool reviewedHooks = false)
+PreparedCall swapPathPlan(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn, uniswap_v3::Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit, std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline,
+    bool nativeFunding, bool reviewedHooks = false)
 {
     if (!validIdentity(router, router.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1102,12 +1057,10 @@ PreparedCall swapPathPlan(Target router, std::span<const PoolKey> pools, const c
     for (const auto& price : minimumHopPricesX36) {
         prices.push_back({abi::ScalarValue{price}});
     }
-    const auto schema = tuple(
-        {tuple({scalar(abi::ScalarKind::Address), pathSchema(), array(scalar(abi::ScalarKind::Unsigned, 256)),
-            scalar(abi::ScalarKind::Unsigned, 128), scalar(abi::ScalarKind::Unsigned, 128)})});
-    const aggregate::Node value{aggregate::Node::Children{{aggregate::Node::Children{
-        {abi::ScalarValue{exactOutput ? route->output : currencyIn}}, std::move(route->path),
-        {std::move(prices)}, {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}}}}};
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::Address), pathSchema(), array(scalar(abi::ScalarKind::Unsigned, 256)),
+        scalar(abi::ScalarKind::Unsigned, 128), scalar(abi::ScalarKind::Unsigned, 128)})});
+    const aggregate::Node value{aggregate::Node::Children{{aggregate::Node::Children{{abi::ScalarValue{exactOutput ? route->output : currencyIn}},
+        std::move(route->path), {std::move(prices)}, {abi::ScalarValue{amount}}, {abi::ScalarValue{limit}}}}}};
     const auto swap = aggregate::encode(schema, value);
     if (!swap) {
         return std::unexpected{Failure{swap.error()}};
@@ -1129,8 +1082,7 @@ std::expected<NativeCall, Failure> nativeResult(PreparedCall call, uniswap_v3::D
 
 namespace {
 
-std::expected<void, HookFailure> checkHookPath(
-    const HookPathTerms& terms, std::span<const HookObservation> observed, std::uint64_t now)
+std::expected<void, HookFailure> checkHookPath(const HookPathTerms& terms, std::span<const HookObservation> observed, std::uint64_t now)
 {
     if (terms.hops.size() < 2 || terms.hops.size() > maximumHops || observed.size() != terms.hops.size() ||
         terms.currencyIn == zeroAddress) {
@@ -1164,9 +1116,8 @@ std::expected<void, HookFailure> checkHookPath(
                 return std::unexpected{HookFailure{HookError::InvalidObservation}};
             }
         }
-        const HookSwapTerms single{terms.router, terms.manager, hop.pool, terms.caller,
-            hop.expectedHookCodeHash, zeroForOne, terms.direction, terms.amount, terms.limit,
-            hop.minimumHopPriceX36, hop.maximumObservedLpFee, terms.expiresSeconds};
+        const HookSwapTerms single{terms.router, terms.manager, hop.pool, terms.caller, hop.expectedHookCodeHash, zeroForOne, terms.direction,
+            terms.amount, terms.limit, hop.minimumHopPriceX36, hop.maximumObservedLpFee, terms.expiresSeconds};
         const auto checked = checkHookTerms(single, observation, now, true);
         if (!checked) {
             return std::unexpected{checked.error()};
@@ -1181,8 +1132,7 @@ std::expected<void, HookFailure> checkHookPath(
 
 }
 
-HookPathReview::HookPathReview(
-    HookPathTerms terms, std::vector<HookObservation> observed, std::uint64_t reviewedAt) noexcept
+HookPathReview::HookPathReview(HookPathTerms terms, std::vector<HookObservation> observed, std::uint64_t reviewedAt) noexcept
     : m_terms{std::move(terms)}, m_observed{std::move(observed)}, m_reviewedAt{reviewedAt}
 {
 }
@@ -1250,17 +1200,14 @@ std::expected<HookPathCall, HookFailure> HookPathReview::prepare(
     return HookPathCall{std::move(*call), m_terms.caller};
 }
 
-PreparedCall swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
-    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline)
+PreparedCall swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn, uniswap_v3::Direction direction,
+    const core::UInt256& amount, const core::UInt256& limit, std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline)
 {
-    return swapPathPlan(
-        router, pools, currencyIn, direction, amount, limit, minimumHopPricesX36, deadline, false);
+    return swapPathPlan(router, pools, currencyIn, direction, amount, limit, minimumHopPricesX36, deadline, false);
 }
 
-std::expected<NativeCall, Failure> swapNativeInput(Target router, const PoolKey& pool,
-    uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    const core::UInt256& minimumHopPriceX36, Deadline deadline, NativeRefund refund)
+std::expected<NativeCall, Failure> swapNativeInput(Target router, const PoolKey& pool, uniswap_v3::Direction direction, const core::UInt256& amount,
+    const core::UInt256& limit, const core::UInt256& minimumHopPriceX36, Deadline deadline, NativeRefund refund)
 {
     if (refund != NativeRefund::EntireContractBalanceToCaller || pool.currency0 != zeroAddress ||
         (direction != uniswap_v3::Direction::ExactInput && direction != uniswap_v3::Direction::ExactOutput)) {
@@ -1278,9 +1225,8 @@ std::expected<NativeCall, Failure> swapNativeInputPath(Target router, std::span<
     if (refund != NativeRefund::EntireContractBalanceToCaller) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
-    return nativeResult(swapPathPlan(router, pools, zeroAddress, direction, amount, limit,
-                            minimumHopPricesX36, deadline, true),
-        direction, amount, limit);
+    return nativeResult(
+        swapPathPlan(router, pools, zeroAddress, direction, amount, limit, minimumHopPricesX36, deadline, true), direction, amount, limit);
 }
 
 PreparedCall quotePath(Target quoter, std::span<const PoolKey> pools, const core::Address& currencyIn,
@@ -1297,11 +1243,9 @@ PreparedCall quotePath(Target quoter, std::span<const PoolKey> pools, const core
         return std::unexpected{Failure{route.error()}};
     }
     const bool exactOutput = direction == uniswap_v3::Direction::ExactOutput;
-    const auto schema = tuple(
-        {tuple({scalar(abi::ScalarKind::Address), pathSchema(), scalar(abi::ScalarKind::Unsigned, 128)})});
-    const aggregate::Node value{aggregate::Node::Children{
-        {aggregate::Node::Children{{abi::ScalarValue{exactOutput ? route->output : currencyIn}},
-            std::move(route->path), {abi::ScalarValue{amount}}}}}};
+    const auto schema = tuple({tuple({scalar(abi::ScalarKind::Address), pathSchema(), scalar(abi::ScalarKind::Unsigned, 128)})});
+    const aggregate::Node value{aggregate::Node::Children{{aggregate::Node::Children{
+        {abi::ScalarValue{exactOutput ? route->output : currencyIn}}, std::move(route->path), {abi::ScalarValue{amount}}}}}};
     const auto selector = exactOutput ? Selector{0x14, 0x7d, 0x2a, 0xf9} : Selector{0xca, 0x25, 0x3d, 0xc9};
     return bind(quoter, selector, aggregate::encode(schema, value));
 }
@@ -1330,8 +1274,7 @@ PreparedCall getPositionLiquidity(Target manager, const core::UInt256& tokenId)
     return positionRead(manager, tokenId, {0x1e, 0xfe, 0xed, 0x33});
 }
 
-std::expected<PositionInfo, PoolFailure> decodePositionInfo(
-    std::span<const std::uint8_t> result, const crypto::KeccakProvider& provider)
+std::expected<PositionInfo, PoolFailure> decodePositionInfo(std::span<const std::uint8_t> result, const crypto::KeccakProvider& provider)
 {
     constexpr std::array types{addr, addr, u24, i24, addr, u256};
     const auto values = abi::decodeScalars(types, result);
@@ -1340,9 +1283,8 @@ std::expected<PositionInfo, PoolFailure> decodePositionInfo(
     }
     const auto fee = std::get<core::UInt256>((*values)[2]).bytes();
     const auto spacing = std::get<abi::SignedWord>((*values)[3]).bytes;
-    const PoolKey pool{std::get<core::Address>((*values)[0]), std::get<core::Address>((*values)[1]),
-        read24(std::span{fee}.last<3>()), signed24(std::span{spacing}.last<3>()),
-        std::get<core::Address>((*values)[4])};
+    const PoolKey pool{std::get<core::Address>((*values)[0]), std::get<core::Address>((*values)[1]), read24(std::span{fee}.last<3>()),
+        signed24(std::span{spacing}.last<3>()), std::get<core::Address>((*values)[4])};
     const auto hash = poolId(pool, provider);
     if (!hash) {
         return std::unexpected{hash.error()};
@@ -1371,14 +1313,13 @@ std::expected<core::UInt256, Failure> decodePositionLiquidity(std::span<const st
 
 namespace {
 
-PreparedCall mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline, bool nativeFunding, bool reviewedHook = false)
+PreparedCall mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1, const core::Address& owner, Deadline deadline, bool nativeFunding,
+    bool reviewedHook = false)
 {
-    if (!validIdentity(manager, owner) || !explicitRecipient(owner) ||
-        !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) ||
-        (pool.currency0 == zeroAddress) != nativeFunding || tickLower < -887272 || tickUpper > 887272 ||
-        tickLower >= tickUpper || tickLower % pool.tickSpacing != 0 || tickUpper % pool.tickSpacing != 0) {
+    if (!validIdentity(manager, owner) || !explicitRecipient(owner) || !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) ||
+        (pool.currency0 == zeroAddress) != nativeFunding || tickLower < -887272 || tickUpper > 887272 || tickLower >= tickUpper ||
+        tickLower % pool.tickSpacing != 0 || tickUpper % pool.tickSpacing != 0) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
     if (!boundedDelta(liquidity) || !boundedDelta(maximum0) || !boundedDelta(maximum1)) {
@@ -1387,13 +1328,11 @@ PreparedCall mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLowe
     if (expired(deadline)) {
         return std::unexpected{Failure{Error::Expired}};
     }
-    const auto schema = tuple({keySchema(), scalar(abi::ScalarKind::Signed, 24),
-        scalar(abi::ScalarKind::Signed, 24), scalar(abi::ScalarKind::Unsigned, 256),
-        scalar(abi::ScalarKind::Unsigned, 128), scalar(abi::ScalarKind::Unsigned, 128),
+    const auto schema = tuple({keySchema(), scalar(abi::ScalarKind::Signed, 24), scalar(abi::ScalarKind::Signed, 24),
+        scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::Unsigned, 128), scalar(abi::ScalarKind::Unsigned, 128),
         scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::DynamicBytes)});
-    const aggregate::Node node{aggregate::Node::Children{keyNode(pool),
-        {abi::ScalarValue{signedTick(tickLower)}}, {abi::ScalarValue{signedTick(tickUpper)}},
-        {abi::ScalarValue{liquidity}}, {abi::ScalarValue{maximum0}}, {abi::ScalarValue{maximum1}},
+    const aggregate::Node node{aggregate::Node::Children{keyNode(pool), {abi::ScalarValue{signedTick(tickLower)}},
+        {abi::ScalarValue{signedTick(tickUpper)}}, {abi::ScalarValue{liquidity}}, {abi::ScalarValue{maximum0}}, {abi::ScalarValue{maximum1}},
         {abi::ScalarValue{owner}}, {abi::ScalarValue{abi::Bytes{}}}}};
     const auto mint = aggregate::encode(schema, node);
     const std::array pair{abi::Value{pool.currency0}, abi::Value{pool.currency1}};
@@ -1409,9 +1348,8 @@ PreparedCall mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLowe
     return positionPlan(manager, actions, params, deadline, nativeFunding);
 }
 
-PreparedCall increasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    Deadline deadline, bool nativeFunding, bool reviewedHook = false)
+PreparedCall increasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1, Deadline deadline, bool nativeFunding, bool reviewedHook = false)
 {
     if (!validIdentity(manager, manager.address) ||
         !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) ||
@@ -1456,17 +1394,14 @@ std::expected<NativeCall, Failure> fundedPosition(PreparedCall call, const core:
 
 }
 
-PreparedCall mint(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline)
+PreparedCall mint(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1, const core::Address& owner, Deadline deadline)
 {
-    return mintPlan(
-        manager, pool, tickLower, tickUpper, liquidity, maximum0, maximum1, owner, deadline, false);
+    return mintPlan(manager, pool, tickLower, tickUpper, liquidity, maximum0, maximum1, owner, deadline, false);
 }
 
-PreparedCall increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    Deadline deadline)
+PreparedCall increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& maximum0, const core::UInt256& maximum1, Deadline deadline)
 {
     return increasePlan(manager, pool, tokenId, liquidity, maximum0, maximum1, deadline, false);
 }
@@ -1478,20 +1413,16 @@ std::expected<NativeCall, Failure> mintNative(Target manager, const PoolKey& poo
     if (refund != NativeRefund::EntireContractBalanceToCaller) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
-    return fundedPosition(
-        mintPlan(manager, pool, tickLower, tickUpper, liquidity, maximum0, maximum1, owner, deadline, true),
-        maximum0);
+    return fundedPosition(mintPlan(manager, pool, tickLower, tickUpper, liquidity, maximum0, maximum1, owner, deadline, true), maximum0);
 }
 
-std::expected<NativeCall, Failure> increaseNativeLiquidity(Target manager, const PoolKey& pool,
-    const core::UInt256& tokenId, const core::UInt256& liquidity, const core::UInt256& maximum0,
-    const core::UInt256& maximum1, Deadline deadline, NativeRefund refund)
+std::expected<NativeCall, Failure> increaseNativeLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1, Deadline deadline, NativeRefund refund)
 {
     if (refund != NativeRefund::EntireContractBalanceToCaller) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
-    return fundedPosition(
-        increasePlan(manager, pool, tokenId, liquidity, maximum0, maximum1, deadline, true), maximum0);
+    return fundedPosition(increasePlan(manager, pool, tokenId, liquidity, maximum0, maximum1, deadline, true), maximum0);
 }
 
 namespace {
@@ -1523,9 +1454,8 @@ PreparedCall collectPlan(Target manager, const PoolKey& pool, const core::UInt25
     return positionPlan(manager, actions, params, deadline);
 }
 
-PreparedCall decreasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& minimum0, const core::UInt256& minimum1,
-    const core::Address& recipient, Deadline deadline, bool reviewedHook = false)
+PreparedCall decreasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& minimum0, const core::UInt256& minimum1, const core::Address& recipient, Deadline deadline, bool reviewedHook = false)
 {
     if (!validIdentity(manager, recipient) || !explicitRecipient(recipient) ||
         !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) || !finiteAmount(tokenId)) {
@@ -1579,8 +1509,7 @@ bool equalLiquidityObservation(const HookLiquidityObservation& a, const HookLiqu
            (!a.position || equalPosition(*a.position, *b.position));
 }
 
-std::expected<void, HookFailure> checkLiquidityReview(
-    const HookLiquidityTerms& terms, const HookLiquidityObservation& observed, std::uint64_t now)
+std::expected<void, HookFailure> checkLiquidityReview(const HookLiquidityTerms& terms, const HookLiquidityObservation& observed, std::uint64_t now)
 {
     if (!liquidityHookPool(terms.pool) || !validIdentity(terms.positionManager, terms.owner) ||
         !explicitRecipient(terms.owner) || !validIdentity(terms.poolManager, terms.poolManager.address) ||
@@ -1644,21 +1573,18 @@ std::expected<void, HookFailure> checkLiquidityReview(
 
 }
 
-PreparedCall collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::Address& recipient, Deadline deadline)
+PreparedCall collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId, const core::Address& recipient, Deadline deadline)
 {
     return collectPlan(manager, pool, tokenId, recipient, deadline);
 }
 
-PreparedCall decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::UInt256& liquidity, const core::UInt256& minimum0, const core::UInt256& minimum1,
-    const core::Address& recipient, Deadline deadline)
+PreparedCall decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& minimum0, const core::UInt256& minimum1, const core::Address& recipient, Deadline deadline)
 {
     return decreasePlan(manager, pool, tokenId, liquidity, minimum0, minimum1, recipient, deadline);
 }
 
-HookLiquidityReview::HookLiquidityReview(
-    HookLiquidityTerms terms, HookLiquidityObservation observed, std::uint64_t reviewedAt) noexcept
+HookLiquidityReview::HookLiquidityReview(HookLiquidityTerms terms, HookLiquidityObservation observed, std::uint64_t reviewedAt) noexcept
     : m_terms{terms}, m_observed{observed}, m_reviewedAt{reviewedAt}
 {
 }
@@ -1729,8 +1655,7 @@ std::expected<HookLiquidityCall, HookFailure> HookLiquidityReview::prepare(
     return HookLiquidityCall{std::move(*call), terms.owner};
 }
 
-PreparedCall allowance(
-    Target permit2, const core::Address& owner, const core::Address& token, const core::Address& spender)
+PreparedCall allowance(Target permit2, const core::Address& owner, const core::Address& token, const core::Address& spender)
 {
     if (!validIdentity(permit2, owner) || token == zeroAddress || spender == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1759,8 +1684,7 @@ std::expected<Allowance, Failure> decodeAllowance(std::span<const std::uint8_t> 
         read48(std::get<core::UInt256>((*values)[2]))};
 }
 
-PreparedCall approve(
-    Target permit2, Target spender, const core::Address& token, const core::UInt256& amount, Deadline expiry)
+PreparedCall approve(Target permit2, Target spender, const core::Address& token, const core::UInt256& amount, Deadline expiry)
 {
     if (!validIdentity(permit2, spender.address) || spender.chainId != permit2.chainId ||
         token == zeroAddress || spender.address == permit2.address) {
@@ -1812,8 +1736,7 @@ bool permitIdentity(Target permit2, Target spender, const core::Address& token) 
            token != zeroAddress && spender.address != permit2.address;
 }
 
-std::expected<void, PermitFailure> checkPermit(
-    const PermitTerms& terms, const PermitObservation& observed, std::uint64_t now)
+std::expected<void, PermitFailure> checkPermit(const PermitTerms& terms, const PermitObservation& observed, std::uint64_t now)
 {
     if (!permitIdentity(terms.permit2, terms.spender, terms.token) || terms.owner == zeroAddress ||
         !sameTarget(terms.permit2, observed.permit2) || terms.owner != observed.owner ||
@@ -1841,8 +1764,7 @@ std::expected<void, PermitFailure> checkPermit(
     return {};
 }
 
-std::expected<core::Hash256, PermitFailure> hashText(
-    const crypto::KeccakProvider& provider, std::string_view value)
+std::expected<core::Hash256, PermitFailure> hashText(const crypto::KeccakProvider& provider, std::string_view value)
 {
     const auto result = provider.digest(std::as_bytes(std::span{value.data(), value.size()}));
     if (!result) {
@@ -1851,8 +1773,7 @@ std::expected<core::Hash256, PermitFailure> hashText(
     return *result;
 }
 
-std::expected<core::Hash256, PermitFailure> hashValues(
-    const crypto::KeccakProvider& provider, std::span<const abi::Value> values)
+std::expected<core::Hash256, PermitFailure> hashValues(const crypto::KeccakProvider& provider, std::span<const abi::Value> values)
 {
     const auto encoded = abi::encode(values);
     if (!encoded) {
@@ -1865,8 +1786,7 @@ std::expected<core::Hash256, PermitFailure> hashValues(
     return *result;
 }
 
-std::expected<core::Hash256, PermitFailure> permitDomainHash(
-    Target target, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, PermitFailure> permitDomainHash(Target target, const crypto::KeccakProvider& provider)
 {
     const auto domainType =
         hashText(provider, "EIP712Domain(string name,uint256 chainId,address verifyingContract)");
@@ -1877,8 +1797,7 @@ std::expected<core::Hash256, PermitFailure> permitDomainHash(
     if (!name) {
         return std::unexpected{name.error()};
     }
-    const std::array values{abi::Value{domainType->bytes()}, abi::Value{name->bytes()},
-        abi::Value{target.chainId}, abi::Value{target.address}};
+    const std::array values{abi::Value{domainType->bytes()}, abi::Value{name->bytes()}, abi::Value{target.chainId}, abi::Value{target.address}};
     return hashValues(provider, values);
 }
 
@@ -1890,15 +1809,13 @@ std::expected<core::Hash256, PermitFailure> permitDetailHash(
     return hashValues(provider, values);
 }
 
-std::expected<PermitHashes, PermitFailure> finishPermitHash(const PermitTerms& terms,
-    const core::Hash256& domain, const core::Hash256& details, bool batch,
-    const crypto::KeccakProvider& provider)
+std::expected<PermitHashes, PermitFailure> finishPermitHash(
+    const PermitTerms& terms, const core::Hash256& domain, const core::Hash256& details, bool batch, const crypto::KeccakProvider& provider)
 {
-    const auto type = hashText(
-        provider, batch ? "PermitBatch(PermitDetails[] details,address spender,uint256 sigDeadline)"
-                          "PermitDetails(address token,uint160 amount,uint48 expiration,uint48 nonce)"
-                        : "PermitSingle(PermitDetails details,address spender,uint256 sigDeadline)"
-                          "PermitDetails(address token,uint160 amount,uint48 expiration,uint48 nonce)");
+    const auto type = hashText(provider, batch ? "PermitBatch(PermitDetails[] details,address spender,uint256 sigDeadline)"
+                                                 "PermitDetails(address token,uint160 amount,uint48 expiration,uint48 nonce)"
+                                               : "PermitSingle(PermitDetails details,address spender,uint256 sigDeadline)"
+                                                 "PermitDetails(address token,uint160 amount,uint48 expiration,uint48 nonce)");
     if (!type) {
         return std::unexpected{type.error()};
     }
@@ -1923,8 +1840,7 @@ std::expected<PermitHashes, PermitFailure> finishPermitHash(const PermitTerms& t
     return PermitHashes{domain, details, *structure, *digest};
 }
 
-std::expected<PermitHashes, PermitFailure> derivePermit(
-    const PermitTerms& terms, const crypto::KeccakProvider& provider)
+std::expected<PermitHashes, PermitFailure> derivePermit(const PermitTerms& terms, const crypto::KeccakProvider& provider)
 {
     const auto domain = permitDomainHash(terms.permit2, provider);
     if (!domain) {
@@ -1942,8 +1858,7 @@ std::expected<PermitHashes, PermitFailure> derivePermit(
     return finishPermitHash(terms, *domain, *details, false, provider);
 }
 
-std::expected<void, PermitFailure> checkBatch(
-    std::span<const PermitTerms> terms, std::span<const PermitObservation> observed, std::uint64_t now)
+std::expected<void, PermitFailure> checkBatch(std::span<const PermitTerms> terms, std::span<const PermitObservation> observed, std::uint64_t now)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens || observed.size() != terms.size()) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -1971,8 +1886,7 @@ std::expected<void, PermitFailure> checkBatch(
     return {};
 }
 
-std::expected<PermitHashes, PermitFailure> deriveBatch(
-    std::span<const PermitTerms> terms, const crypto::KeccakProvider& provider)
+std::expected<PermitHashes, PermitFailure> deriveBatch(std::span<const PermitTerms> terms, const crypto::KeccakProvider& provider)
 {
     const auto domain = permitDomainHash(terms.front().permit2, provider);
     if (!domain) {
@@ -2023,8 +1937,7 @@ std::expected<core::Hash256, Failure> decodePermitDomain(std::span<const std::ui
     return domain;
 }
 
-PermitReview::PermitReview(
-    PermitTerms terms, PermitObservation observed, PermitHashes hashes, std::uint64_t reviewedAt) noexcept
+PermitReview::PermitReview(PermitTerms terms, PermitObservation observed, PermitHashes hashes, std::uint64_t reviewedAt) noexcept
     : m_terms{terms}, m_observed{observed}, m_hashes{hashes}, m_reviewedAt{reviewedAt}
 {
 }
@@ -2063,9 +1976,8 @@ PermitHashes PermitReview::hashes() const noexcept
     return m_hashes;
 }
 
-std::expected<contract::Call, PermitFailure> PermitReview::prepare(const PermitObservation& current,
-    std::uint64_t now, PermitDecision decision, const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
+std::expected<contract::Call, PermitFailure> PermitReview::prepare(const PermitObservation& current, std::uint64_t now, PermitDecision decision,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
         return std::unexpected{PermitFailure{PermitError::NotApproved}};
@@ -2089,9 +2001,8 @@ std::expected<contract::Call, PermitFailure> PermitReview::prepare(const PermitO
     abi::Bytes wire{bytes.begin(), bytes.end()};
     wire.push_back(static_cast<std::uint8_t>(27u + canonicalSignature.parity()));
     // PermitSingle is a static nested tuple; its words are inlined.
-    const std::array values{abi::Value{m_terms.owner}, abi::Value{m_terms.token}, abi::Value{m_terms.amount},
-        abi::Value{number(m_terms.expiration)}, abi::Value{number(m_terms.nonce)},
-        abi::Value{m_terms.spender.address}, abi::Value{number(m_terms.signatureDeadline)},
+    const std::array values{abi::Value{m_terms.owner}, abi::Value{m_terms.token}, abi::Value{m_terms.amount}, abi::Value{number(m_terms.expiration)},
+        abi::Value{number(m_terms.nonce)}, abi::Value{m_terms.spender.address}, abi::Value{number(m_terms.signatureDeadline)},
         abi::Value{std::move(wire)}};
     auto call = flat(m_terms.permit2, {0x2b, 0x67, 0xb5, 0x70}, values);
     if (!call) {
@@ -2143,10 +2054,8 @@ PermitHashes PermitBatchReview::hashes() const noexcept
     return m_hashes;
 }
 
-std::expected<contract::Call, PermitFailure> PermitBatchReview::prepare(
-    std::span<const PermitObservation> current, std::uint64_t now, PermitDecision decision,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) const
+std::expected<contract::Call, PermitFailure> PermitBatchReview::prepare(std::span<const PermitObservation> current, std::uint64_t now,
+    PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
         return std::unexpected{PermitFailure{PermitError::NotApproved}};
@@ -2173,15 +2082,13 @@ std::expected<contract::Call, PermitFailure> PermitBatchReview::prepare(
     const auto addressType = scalar(abi::ScalarKind::Address);
     const auto u48 = scalar(abi::ScalarKind::Unsigned, 48);
     const auto detailsType = tuple({addressType, scalar(abi::ScalarKind::Unsigned, 160), u48, u48});
-    const auto schema =
-        tuple({addressType, tuple({array(detailsType), addressType, scalar(abi::ScalarKind::Unsigned, 256)}),
-            scalar(abi::ScalarKind::DynamicBytes)});
+    const auto schema = tuple(
+        {addressType, tuple({array(detailsType), addressType, scalar(abi::ScalarKind::Unsigned, 256)}), scalar(abi::ScalarKind::DynamicBytes)});
     aggregate::Node::Children details;
     details.reserve(m_terms.size());
     for (const auto& item : m_terms) {
-        details.push_back(
-            {aggregate::Node::Children{{abi::ScalarValue{item.token}}, {abi::ScalarValue{item.amount}},
-                {abi::ScalarValue{number(item.expiration)}}, {abi::ScalarValue{number(item.nonce)}}}});
+        details.push_back({aggregate::Node::Children{{abi::ScalarValue{item.token}}, {abi::ScalarValue{item.amount}},
+            {abi::ScalarValue{number(item.expiration)}}, {abi::ScalarValue{number(item.nonce)}}}});
     }
     const aggregate::Node value{aggregate::Node::Children{{abi::ScalarValue{first.owner}},
         {aggregate::Node::Children{{std::move(details)}, {abi::ScalarValue{first.spender.address}},
@@ -2243,8 +2150,7 @@ PreparedCall invalidateTransferNonce(Target permit2, const core::UInt256& nonce)
 
 namespace {
 
-bool sameTransferObservation(
-    const SignatureTransferObservation& a, const SignatureTransferObservation& b) noexcept
+bool sameTransferObservation(const SignatureTransferObservation& a, const SignatureTransferObservation& b) noexcept
 {
     return sameTarget(a.permit2, b.permit2) && a.owner == b.owner && a.nonce == b.nonce &&
            a.blockHash == b.blockHash && a.blockNumber == b.blockNumber &&
@@ -2284,8 +2190,7 @@ constexpr std::string_view transferWitnessFullType{
     "TransferIntent witness)TokenPermissions(address token,uint256 amount)"
     "TransferIntent(address recipient,uint256 amount)"};
 
-std::expected<core::Hash256, PermitFailure> deriveTransferWitness(
-    const SignatureTransferTerms& terms, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, PermitFailure> deriveTransferWitness(const SignatureTransferTerms& terms, const crypto::KeccakProvider& provider)
 {
     const auto type = hashText(provider, transferWitnessType);
     if (!type) {
@@ -2332,8 +2237,7 @@ std::expected<core::Hash256, PermitFailure> deriveBatchTransferWitness(
 }
 
 std::expected<PermitHashes, PermitFailure> deriveSignatureTransfer(
-    std::span<const SignatureTransferTerms> entries, const crypto::KeccakProvider& provider,
-    std::optional<core::Hash256> witness = {})
+    std::span<const SignatureTransferTerms> entries, const crypto::KeccakProvider& provider, std::optional<core::Hash256> witness = {})
 {
     const auto& terms = entries.front();
     const bool batch = entries.size() > 1;
@@ -2362,13 +2266,12 @@ std::expected<PermitHashes, PermitFailure> deriveSignatureTransfer(
     if (!details) {
         return std::unexpected{details.error()};
     }
-    const auto type = hashText(provider,
-        witness ? (batch ? batchTransferWitnessFullType : transferWitnessFullType)
-        : batch
-            ? "PermitBatchTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline)"
-              "TokenPermissions(address token,uint256 amount)"
-            : "PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
-              "TokenPermissions(address token,uint256 amount)");
+    const auto type = hashText(provider, witness ? (batch ? batchTransferWitnessFullType : transferWitnessFullType)
+                                         : batch
+                                             ? "PermitBatchTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline)"
+                                               "TokenPermissions(address token,uint256 amount)"
+                                             : "PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
+                                               "TokenPermissions(address token,uint256 amount)");
     if (!type) {
         return std::unexpected{type.error()};
     }
@@ -2398,16 +2301,14 @@ std::expected<PermitHashes, PermitFailure> deriveSignatureTransfer(
 
 }
 
-SignatureTransferReview::SignatureTransferReview(SignatureTransferTerms terms,
-    SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt,
-    std::optional<core::Hash256> witness) noexcept
+SignatureTransferReview::SignatureTransferReview(SignatureTransferTerms terms, SignatureTransferObservation observed, PermitHashes hashes,
+    std::uint64_t reviewedAt, std::optional<core::Hash256> witness) noexcept
     : m_witness{witness}, m_terms{terms}, m_observed{observed}, m_hashes{hashes}, m_reviewedAt{reviewedAt}
 {
 }
 
 std::expected<SignatureTransferReview, PermitFailure> SignatureTransferReview::capture(
-    const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak)
+    const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     const auto intent = terms;
     const auto observation = observed;
@@ -2426,8 +2327,7 @@ std::expected<SignatureTransferReview, PermitFailure> SignatureTransferReview::c
 }
 
 std::expected<SignatureTransferReview, PermitFailure> SignatureTransferReview::captureWitness(
-    const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now,
-    const crypto::KeccakProvider& keccak)
+    const SignatureTransferTerms& terms, const SignatureTransferObservation& observed, std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     const auto intent = terms;
     const auto observation = observed;
@@ -2469,10 +2369,8 @@ PermitHashes SignatureTransferReview::hashes() const noexcept
     return m_hashes;
 }
 
-std::expected<SignatureTransferCall, PermitFailure> SignatureTransferReview::prepare(
-    const SignatureTransferObservation& current, std::uint64_t now, PermitDecision decision,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery) const
+std::expected<SignatureTransferCall, PermitFailure> SignatureTransferReview::prepare(const SignatureTransferObservation& current, std::uint64_t now,
+    PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
         return std::unexpected{PermitFailure{PermitError::NotApproved}};
@@ -2495,19 +2393,17 @@ std::expected<SignatureTransferCall, PermitFailure> SignatureTransferReview::pre
     const auto bytes = canonical.bytes();
     abi::Bytes wire{bytes.begin(), bytes.end()};
     wire.push_back(static_cast<std::uint8_t>(27u + canonical.parity()));
-    const std::array values{abi::Value{m_terms.token}, abi::Value{m_terms.amount}, abi::Value{m_terms.nonce},
-        abi::Value{number(m_terms.deadline)}, abi::Value{m_terms.recipient}, abi::Value{m_terms.amount},
-        abi::Value{m_terms.owner}, abi::Value{std::move(wire)}};
+    const std::array values{abi::Value{m_terms.token}, abi::Value{m_terms.amount}, abi::Value{m_terms.nonce}, abi::Value{number(m_terms.deadline)},
+        abi::Value{m_terms.recipient}, abi::Value{m_terms.amount}, abi::Value{m_terms.owner}, abi::Value{std::move(wire)}};
     auto call = [&]() -> PreparedCall {
         if (!m_witness) {
             return flat(m_terms.permit2, {0x30, 0xf2, 0x8b, 0x7a}, values);
         }
         // String and dynamic bytes have identical canonical ABI layout.
         // The only accepted string is the fixed ASCII EIP-712 type stub.
-        const std::array witnessValues{abi::Value{m_terms.token}, abi::Value{m_terms.amount},
-            abi::Value{m_terms.nonce}, abi::Value{number(m_terms.deadline)}, abi::Value{m_terms.recipient},
-            abi::Value{m_terms.amount}, abi::Value{m_terms.owner}, abi::Value{m_witness->bytes()},
-            abi::Value{abi::Bytes{transferWitnessStub.begin(), transferWitnessStub.end()}}, values.back()};
+        const std::array witnessValues{abi::Value{m_terms.token}, abi::Value{m_terms.amount}, abi::Value{m_terms.nonce},
+            abi::Value{number(m_terms.deadline)}, abi::Value{m_terms.recipient}, abi::Value{m_terms.amount}, abi::Value{m_terms.owner},
+            abi::Value{m_witness->bytes()}, abi::Value{abi::Bytes{transferWitnessStub.begin(), transferWitnessStub.end()}}, values.back()};
         return flat(m_terms.permit2, {0x13, 0x7c, 0x29, 0xfe}, witnessValues);
     }();
     if (!call) {
@@ -2544,17 +2440,14 @@ std::expected<void, PermitFailure> checkTransferBatch(std::span<const SignatureT
 
 }
 
-SignatureTransferBatchReview::SignatureTransferBatchReview(std::vector<SignatureTransferTerms> terms,
-    SignatureTransferObservation observed, PermitHashes hashes, std::uint64_t reviewedAt,
-    std::optional<core::Hash256> witness) noexcept
-    : m_witness{witness}, m_terms{std::move(terms)}, m_observed{observed}, m_hashes{hashes},
-      m_reviewedAt{reviewedAt}
+SignatureTransferBatchReview::SignatureTransferBatchReview(std::vector<SignatureTransferTerms> terms, SignatureTransferObservation observed,
+    PermitHashes hashes, std::uint64_t reviewedAt, std::optional<core::Hash256> witness) noexcept
+    : m_witness{witness}, m_terms{std::move(terms)}, m_observed{observed}, m_hashes{hashes}, m_reviewedAt{reviewedAt}
 {
 }
 
-std::expected<SignatureTransferBatchReview, PermitFailure> SignatureTransferBatchReview::capture(
-    std::span<const SignatureTransferTerms> terms, const SignatureTransferObservation& observed,
-    std::uint64_t now, const crypto::KeccakProvider& keccak)
+std::expected<SignatureTransferBatchReview, PermitFailure> SignatureTransferBatchReview::capture(std::span<const SignatureTransferTerms> terms,
+    const SignatureTransferObservation& observed, std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -2575,9 +2468,8 @@ std::expected<SignatureTransferBatchReview, PermitFailure> SignatureTransferBatc
     return SignatureTransferBatchReview{std::move(intent), observation, *hashes, now};
 }
 
-std::expected<SignatureTransferBatchReview, PermitFailure> SignatureTransferBatchReview::captureWitness(
-    std::span<const SignatureTransferTerms> terms, const SignatureTransferObservation& observed,
-    std::uint64_t now, const crypto::KeccakProvider& keccak)
+std::expected<SignatureTransferBatchReview, PermitFailure> SignatureTransferBatchReview::captureWitness(std::span<const SignatureTransferTerms> terms,
+    const SignatureTransferObservation& observed, std::uint64_t now, const crypto::KeccakProvider& keccak)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -2622,9 +2514,8 @@ PermitHashes SignatureTransferBatchReview::hashes() const noexcept
     return m_hashes;
 }
 
-std::expected<SignatureTransferCall, PermitFailure> SignatureTransferBatchReview::prepare(
-    const SignatureTransferObservation& current, std::uint64_t now, PermitDecision decision,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
+std::expected<SignatureTransferCall, PermitFailure> SignatureTransferBatchReview::prepare(const SignatureTransferObservation& current,
+    std::uint64_t now, PermitDecision decision, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery) const
 {
     if (decision != PermitDecision::Approve) {
@@ -2654,22 +2545,18 @@ std::expected<SignatureTransferCall, PermitFailure> SignatureTransferBatchReview
     const auto pair = tuple({addressType, uint});
     const auto permitType = tuple({array(pair), uint, uint});
     const auto signatureType = scalar(abi::ScalarKind::DynamicBytes);
-    const auto schema =
-        m_witness ? tuple({permitType, array(pair), addressType, scalar(abi::ScalarKind::FixedBytes, 32),
-                        scalar(abi::ScalarKind::String), signatureType})
-                  : tuple({permitType, array(pair), addressType, signatureType});
+    const auto schema = m_witness ? tuple({permitType, array(pair), addressType, scalar(abi::ScalarKind::FixedBytes, 32),
+                                        scalar(abi::ScalarKind::String), signatureType})
+                                  : tuple({permitType, array(pair), addressType, signatureType});
     aggregate::Node::Children permissions, transfers;
     permissions.reserve(m_terms.size());
     transfers.reserve(m_terms.size());
     for (const auto& entry : m_terms) {
-        permissions.push_back(
-            {aggregate::Node::Children{{abi::ScalarValue{entry.token}}, {abi::ScalarValue{entry.amount}}}});
-        transfers.push_back({aggregate::Node::Children{
-            {abi::ScalarValue{entry.recipient}}, {abi::ScalarValue{entry.amount}}}});
+        permissions.push_back({aggregate::Node::Children{{abi::ScalarValue{entry.token}}, {abi::ScalarValue{entry.amount}}}});
+        transfers.push_back({aggregate::Node::Children{{abi::ScalarValue{entry.recipient}}, {abi::ScalarValue{entry.amount}}}});
     }
     aggregate::Node::Children fields{
-        {aggregate::Node::Children{{std::move(permissions)}, {abi::ScalarValue{first.nonce}},
-            {abi::ScalarValue{number(first.deadline)}}}},
+        {aggregate::Node::Children{{std::move(permissions)}, {abi::ScalarValue{first.nonce}}, {abi::ScalarValue{number(first.deadline)}}}},
         {std::move(transfers)}, {abi::ScalarValue{first.owner}}};
     if (m_witness) {
         const auto hash = m_witness->bytes();
@@ -2698,8 +2585,7 @@ PreparedCall revokeAllowances(Target permit2, Target spender, std::span<const co
             std::ranges::find(tokens.first(i), tokens[i]) != tokens.first(i).end()) {
             return std::unexpected{Failure{Error::InvalidIdentity}};
         }
-        pairs.push_back(
-            {aggregate::Node::Children{{abi::ScalarValue{tokens[i]}}, {abi::ScalarValue{spender.address}}}});
+        pairs.push_back({aggregate::Node::Children{{abi::ScalarValue{tokens[i]}}, {abi::ScalarValue{spender.address}}}});
     }
     const auto addressType = scalar(abi::ScalarKind::Address);
     const auto schema = tuple({array(tuple({addressType, addressType}))});
@@ -2718,8 +2604,7 @@ PreparedCall revokeAllowance(Target permit2, Target spender, const core::Address
     return typed(permit2, {0x87, 0x51, 0x7c, 0x45}, types, values);
 }
 
-PreparedCall invalidatePermitNonce(Target permit2, Target spender, const core::Address& token,
-    std::uint64_t observedNonce, std::uint64_t newNonce)
+PreparedCall invalidatePermitNonce(Target permit2, Target spender, const core::Address& token, std::uint64_t observedNonce, std::uint64_t newNonce)
 {
     if (!permitIdentity(permit2, spender, token)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2749,8 +2634,7 @@ PreparedCall supply(Target pool, const core::Address& asset, const core::UInt256
     return flat(pool, {0x61, 0x7b, 0xa0, 0x37}, values);
 }
 
-PreparedCall withdraw(
-    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& recipient)
+PreparedCall withdraw(Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& recipient)
 {
     const auto checked = validateLending(pool, asset, amount, recipient);
     if (!checked) {
@@ -2767,13 +2651,11 @@ PreparedCall borrowVariable(Target pool, const core::Address& asset, const core:
     if (!checked) {
         return std::unexpected{checked.error()};
     }
-    const std::array values{abi::Value{asset}, abi::Value{amount}, abi::Value{number(2)},
-        abi::Value{number(referralCode)}, abi::Value{beneficiary}};
+    const std::array values{abi::Value{asset}, abi::Value{amount}, abi::Value{number(2)}, abi::Value{number(referralCode)}, abi::Value{beneficiary}};
     return flat(pool, {0xa4, 0x15, 0xbc, 0xad}, values);
 }
 
-PreparedCall repayVariable(
-    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& beneficiary)
+PreparedCall repayVariable(Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& beneficiary)
 {
     const auto checked = validateLending(pool, asset, amount, beneficiary);
     if (!checked) {

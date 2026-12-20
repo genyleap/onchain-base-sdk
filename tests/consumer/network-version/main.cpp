@@ -16,18 +16,13 @@ int main(int argc, char** argv)
     }
 
     namespace transport = onchain::transport;
-    const auto https = transport::HttpsTransport::create(
-        {.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
-    const auto http = transport::HttpsHttpTransport::create(
-        {.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
-    const auto wss = transport::WssTransport::create(
-        {.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
-    const auto session = transport::WssSession::create(
-        {.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
+    const auto https = transport::HttpsTransport::create({.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
+    const auto http = transport::HttpsHttpTransport::create({.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
+    const auto wss = transport::WssTransport::create({.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
+    const auto session = transport::WssSession::create({.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
     if (!https || !http || !wss || !session) {
         return 2;
     }
-    std::println(
-        "Headers: {}; loaded crypto runtime: {}", OPENSSL_VERSION_TEXT, OpenSSL_version(OPENSSL_VERSION));
+    std::println("Headers: {}; loaded crypto runtime: {}", OPENSSL_VERSION_TEXT, OpenSSL_version(OPENSSL_VERSION));
     return 0;
 }

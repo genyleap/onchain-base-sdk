@@ -83,8 +83,7 @@ PreparedCall approve(Target token, const core::Address& spender, const core::UIn
     return prepare(token, approveSelector, values);
 }
 
-PreparedCall transferFrom(
-    Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& amount)
+PreparedCall transferFrom(Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& amount)
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{amount}};
     return prepare(token, transferFromSelector, values);

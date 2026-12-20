@@ -39,11 +39,7 @@ using onchain::test::https::Fixture;
 
 HttpsEndpoint endpoint(const Fixture& fixture)
 {
-    return {.address = "127.0.0.1",
-        .hostname = "localhost",
-        .target = "/rpc",
-        .port = fixture.port(),
-        .caFile = fixture.publicCertificate.string()};
+    return {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = fixture.port(), .caFile = fixture.publicCertificate.string()};
 }
 
 struct Observation final {
@@ -83,10 +79,7 @@ bool failed(const Observation& observation, Error error, Delivery delivery)
 auto request(std::size_t limit = 1024, std::stop_token cancellation = {})
 {
     return transport::Request::create(R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})",
-        {.deadline = Clock::now() + std::chrono::seconds{5},
-            .cancellation = cancellation,
-            .replyLimit = limit},
-        Clock::now());
+        {.deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = cancellation, .replyLimit = limit}, Clock::now());
 }
 
 int successTest(const std::filesystem::path& certificate)
@@ -347,20 +340,14 @@ struct HttpObservation final {
 
 transport::HttpsOrigin origin(const Fixture& fixture)
 {
-    return {.address = "127.0.0.1",
-        .hostname = "localhost",
-        .port = fixture.port(),
-        .caFile = fixture.publicCertificate.string()};
+    return {.address = "127.0.0.1", .hostname = "localhost", .port = fixture.port(), .caFile = fixture.publicCertificate.string()};
 }
 
-auto httpRequest(
-    exchange::Method method = exchange::Method::Get, std::stop_token stop = {}, std::size_t limit = 1024)
+auto httpRequest(exchange::Method method = exchange::Method::Get, std::stop_token stop = {}, std::size_t limit = 1024)
 {
     const exchange::FieldView fields[]{{"X-Test", "fixture"}};
-    return exchange::Request::create(method, "/premium?unit=1", fields,
-        method == exchange::Method::Post ? "data" : "",
-        {.deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop, .replyLimit = limit},
-        Clock::now());
+    return exchange::Request::create(method, "/premium?unit=1", fields, method == exchange::Method::Post ? "data" : "",
+        {.deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop, .replyLimit = limit}, Clock::now());
 }
 
 int httpStatusTest(const std::filesystem::path& certificate)
@@ -414,8 +401,7 @@ int httpRejectionsTest(const std::filesystem::path& certificate)
         "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\nX-Test: value\r\n\r\n",
         "HTTP/1.1 200 OK\r\nTrailer: Payment-Required\r\nContent-Length: 0\r\n\r\n",
         "HTTP/1.1 101 Switching Protocols\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n",
-        "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 1\r\n\r\nx",
-        "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nx"};
+        "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 1\r\n\r\nx", "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nx"};
     for (const auto reply : replies) {
         HttpObservation observation{};
         Fixture server{std::string{reply}, certificate};
@@ -476,14 +462,9 @@ int httpChunkedTest(const std::filesystem::path& certificate)
                (**observation.result).body().empty();
     };
     return check("HTTP/1.1 402 Payment Required\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", 1, {}) &&
-                   check(
-                       "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n",
-                       4, Error::SizeLimit) &&
-                   check(
-                       "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\nX-Test: value\r\n\r\n",
-                       4, Error::InvalidReply) &&
-                   check("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\ninvalid\r\n", 4,
-                       Error::InvalidReply)
+                   check("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n", 4, Error::SizeLimit) &&
+                   check("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\nX-Test: value\r\n\r\n", 4, Error::InvalidReply) &&
+                   check("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\ninvalid\r\n", 4, Error::InvalidReply)
                ? 0
                : 74;
 }

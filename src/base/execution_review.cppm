@@ -173,8 +173,7 @@ struct Approved final {
  */
 class Review final {
 public:
-    [[nodiscard]] static std::expected<Review, Failure> capture(
-        const Terms& terms, const Observation& observed, std::uint64_t now);
+    [[nodiscard]] static std::expected<Review, Failure> capture(const Terms& terms, const Observation& observed, std::uint64_t now);
 
     Review(const Review&) = default;
     Review& operator=(const Review&) = delete;
@@ -182,8 +181,7 @@ public:
     [[nodiscard]] Terms terms() const;
     [[nodiscard]] Observation observation() const;
     [[nodiscard]] Economics economics() const noexcept;
-    [[nodiscard]] std::expected<Approved, Failure> approve(
-        const Observation& current, std::uint64_t now, Decision decision) const;
+    [[nodiscard]] std::expected<Approved, Failure> approve(const Observation& current, std::uint64_t now, Decision decision) const;
 
 private:
     Review(Terms terms, Observation observed, Economics economics, std::uint64_t reviewedAt) noexcept;
@@ -359,9 +357,8 @@ using ObligationFailure = std::variant<Failure, ObligationError>;
  */
 class ObligationReview final {
 public:
-    [[nodiscard]] static std::expected<ObligationReview, ObligationFailure> capture(const Terms& terms,
-        const Observation& observed, std::span<const Obligation> intent, const ObligationEvidence& evidence,
-        std::uint64_t now);
+    [[nodiscard]] static std::expected<ObligationReview, ObligationFailure> capture(
+        const Terms& terms, const Observation& observed, std::span<const Obligation> intent, const ObligationEvidence& evidence, std::uint64_t now);
 
     ObligationReview(const ObligationReview&) = default;
     ObligationReview& operator=(const ObligationReview&) = delete;

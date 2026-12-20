@@ -30,8 +30,7 @@ constexpr std::string_view hexDigits{"0123456789abcdef"};
 }
 
 template <std::size_t Size>
-[[nodiscard]] std::expected<std::array<std::uint8_t, Size>, HexError> decodeFixed(
-    std::string_view text) noexcept
+[[nodiscard]] std::expected<std::array<std::uint8_t, Size>, HexError> decodeFixed(std::string_view text) noexcept
 {
     if (!text.starts_with("0x")) {
         return std::unexpected{HexError::MissingPrefix};

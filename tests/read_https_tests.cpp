@@ -38,9 +38,8 @@ using transport::Clock;
 
 /** @brief A local TLS test only; the service origin label is simulated. */
 template <typename Result, bool detailed = false, typename Plan>
-std::optional<Result> exchange(Plan plan, std::string reply, const std::filesystem::path& certificate,
-    bool wrongIdentity = false, std::size_t limit = transport::defaultReplyLimit,
-    std::string_view accept = "application/json")
+std::optional<Result> exchange(Plan plan, std::string reply, const std::filesystem::path& certificate, bool wrongIdentity = false,
+    std::size_t limit = transport::defaultReplyLimit, std::string_view accept = "application/json")
 {
     std::optional<Result> result;
     unsigned calls{};
@@ -167,16 +166,13 @@ int failures(const std::filesystem::path& certificate)
         service->failure != earn::Failure{earn::Error::UnsupportedStatus}) {
         return 3;
     }
-    const auto duplicate = exchange<bridge::EarnResult>(plan,
-        response("200 OK", "Content-Type: application/json\r\ncontent-type: application/json\r\n",
-            R"({"vaults":[]})"),
-        certificate);
+    const auto duplicate = exchange<bridge::EarnResult>(
+        plan, response("200 OK", "Content-Type: application/json\r\ncontent-type: application/json\r\n", R"({"vaults":[]})"), certificate);
     const auto* media = duplicate && !*duplicate ? std::get_if<bridge::Error>(&duplicate->error()) : nullptr;
     if (!media || *media != bridge::Error::InvalidContentType) {
         return 4;
     }
-    const auto limit = exchange<bridge::EarnResult>(
-        plan, response("200 OK", jsonHeader, R"({"vaults":[]})"), certificate, false, 4);
+    const auto limit = exchange<bridge::EarnResult>(plan, response("200 OK", jsonHeader, R"({"vaults":[]})"), certificate, false, 4);
     const auto* error = limit && !*limit ? std::get_if<transport::Failure>(&limit->error()) : nullptr;
     return error && error->code == transport::Error::SizeLimit ? 0 : 5;
 }
@@ -200,10 +196,8 @@ int binding(const std::filesystem::path& certificate)
         return 9;
     }
     auto make = [&](std::string hostname, std::uint16_t port) {
-        return transport::HttpsHttpTransport::create({.address = "127.0.0.1",
-            .hostname = std::move(hostname),
-            .port = port,
-            .caFile = server.publicCertificate.string()});
+        return transport::HttpsHttpTransport::create(
+            {.address = "127.0.0.1", .hostname = std::move(hostname), .port = port, .caFile = server.publicCertificate.string()});
     };
     auto earnClient = make("API.BASE.ORG", 443);
     auto stocksClient = make("api.coinbase.com", 443);
@@ -272,9 +266,8 @@ int assets(const std::filesystem::path& certificate)
         core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()};
     const auto icon = stocks::AssetReadRequest::create(stocks::AssetKind::Icon, {token, "FIX"}).value();
     const auto pdf = stocks::AssetReadRequest::create(stocks::AssetKind::Prospectus, {token, "FIX"}).value();
-    const auto result = exchange<bridge::AssetResult>(icon,
-        response("302 Found", "lOcAtIoN: https://example.invalid/fixture.png\r\n", "ignored"), certificate,
-        false, transport::defaultReplyLimit, "*/*");
+    const auto result = exchange<bridge::AssetResult>(icon, response("302 Found", "lOcAtIoN: https://example.invalid/fixture.png\r\n", "ignored"),
+        certificate, false, transport::defaultReplyLimit, "*/*");
     const auto* reference = result && *result ? std::get_if<stocks::AssetRedirect>(&**result) : nullptr;
     if (!reference || reference->location != "https://example.invalid/fixture.png") {
         return 15;
@@ -301,10 +294,8 @@ int assets(const std::filesystem::path& certificate)
     if (!server.good) {
         return 18;
     }
-    auto client = transport::HttpsHttpTransport::create({.address = "127.0.0.1",
-        .hostname = "api.coinbase.com",
-        .port = 443,
-        .caFile = server.publicCertificate.string()});
+    auto client = transport::HttpsHttpTransport::create(
+        {.address = "127.0.0.1", .hostname = "api.coinbase.com", .port = 443, .caFile = server.publicCertificate.string()});
     if (!client) {
         return 19;
     }
@@ -331,14 +322,9 @@ int catalog(const std::filesystem::path& certificate)
     if (!result || !*result || !(**result).vaults.empty() || (**result).nextPageToken != "opaque") {
         return 21;
     }
-    const auto invalid = exchange<bridge::CatalogResult>(
-        plan, response("200 OK", jsonHeader, R"({"vaults":null})"), certificate);
-    const auto* service = invalid && !*invalid
-                              ? std::get_if<bridge::ServiceFailure<earn::Failure>>(&invalid->error())
-                              : nullptr;
-    return service && service->status == 200 && service->failure == earn::Failure{earn::Error::InvalidSchema}
-               ? 0
-               : 22;
+    const auto invalid = exchange<bridge::CatalogResult>(plan, response("200 OK", jsonHeader, R"({"vaults":null})"), certificate);
+    const auto* service = invalid && !*invalid ? std::get_if<bridge::ServiceFailure<earn::Failure>>(&invalid->error()) : nullptr;
+    return service && service->status == 200 && service->failure == earn::Failure{earn::Error::InvalidSchema} ? 0 : 22;
 }
 
 int detailedErrors(const std::filesystem::path& certificate)
@@ -375,8 +361,7 @@ int positions(const std::filesystem::path& certificate)
     const auto wallet = address("0x0000000000000000000000000000000000000033");
     std::string id{"11111111-2222-4333-8444-555555555555"};
     const auto share = address("0x0000000000000000000000000000000000000022");
-    const earn::VaultPolicy policy{id, earn::Provider::Upshift, share,
-        address("0x0000000000000000000000000000000000000011"), share, 6, 18};
+    const earn::VaultPolicy policy{id, earn::Provider::Upshift, share, address("0x0000000000000000000000000000000000000011"), share, 6, 18};
     const auto plan = earn::PositionReadRequest::position(wallet, policy);
     const auto page = earn::PositionReadRequest::positions(wallet, std::span{&policy, 1});
     id.clear();
@@ -400,9 +385,7 @@ int positions(const std::filesystem::path& certificate)
         return 45;
     }
     const auto denied = exchange<bridge::DetailedPositionResult, true>(*page,
-        response("403 Forbidden", jsonHeader,
-            R"({"errorType":"fixture","errorMessage":"Denied","correlationId":"tls-position"})"),
-        certificate);
+        response("403 Forbidden", jsonHeader, R"({"errorType":"fixture","errorMessage":"Denied","correlationId":"tls-position"})"), certificate);
     const auto* error = denied && !*denied ? std::get_if<earn::ServiceError>(&denied->error()) : nullptr;
     return error && error->status == earn::ServiceErrorStatus::Forbidden &&
                    error->correlationId == "tls-position"

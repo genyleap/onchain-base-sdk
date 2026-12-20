@@ -143,11 +143,9 @@ std::optional<receipt::OperatorParameters> readParameters(
     rpc::Client& client, transport::HttpsTransport& backend, const Block& block, Clock::time_point deadline)
 {
     // L1Block getters; selectors are Keccak-256 of the canonical signatures.
-    const auto getter = [&client, &backend, &block, deadline](
-                            std::string_view selector) -> std::optional<std::uint64_t> {
-        const auto params = R"([{"to":"0x4200000000000000000000000000000000000015","data":")" +
-                            std::string{selector} + R"("},{"blockHash":")" + block.hash.toHex() +
-                            R"(","requireCanonical":true}])";
+    const auto getter = [&client, &backend, &block, deadline](std::string_view selector) -> std::optional<std::uint64_t> {
+        const auto params = R"([{"to":"0x4200000000000000000000000000000000000015","data":")" + std::string{selector} + R"("},{"blockHash":")" +
+                            block.hash.toHex() + R"(","requireCanonical":true}])";
         const auto reply = query(client, backend, "eth_call", params, deadline);
         return reply ? abiWord64(*reply) : std::nullopt;
     };
@@ -159,9 +157,8 @@ std::optional<receipt::OperatorParameters> readParameters(
     return receipt::OperatorParameters{.scalar = static_cast<std::uint32_t>(*scalar), .constant = *constant};
 }
 
-std::optional<fees::Breakdown> compare(const receipt::ExtendedFeeObservation& sample,
-    const receipt::OperatorParameters& state, fees::OperatorFormula formula,
-    const read::Observation& observed)
+std::optional<fees::Breakdown> compare(const receipt::ExtendedFeeObservation& sample, const receipt::OperatorParameters& state,
+    fees::OperatorFormula formula, const read::Observation& observed)
 {
     const auto& fee = sample.fees;
     const auto expected = oracle::getOperatorFee(fee.chainId, oracle::Profile::Isthmus, fee.gasUsed);
@@ -281,8 +278,7 @@ int live()
     // Inspect at most eight explicitly bounded transaction indices of one block.
     std::optional<Hash256> transaction;
     constexpr std::array indices{"0x0", "0x1", "0x2", "0x3", "0x4", "0x5", "0x6", "0x7"};
-    constexpr std::array keys{std::string_view{"hash"}, std::string_view{"type"},
-        std::string_view{"blockHash"}, std::string_view{"blockNumber"}};
+    constexpr std::array keys{std::string_view{"hash"}, std::string_view{"type"}, std::string_view{"blockHash"}, std::string_view{"blockNumber"}};
     for (const auto index : indices) {
         const auto item = query(client, **backend, "eth_getTransactionByBlockHashAndIndex",
             "[\"" + block->hash.toHex() + "\",\"" + index + "\"]", deadline);
@@ -331,18 +327,16 @@ int live()
         std::println(stderr, "Same-block operator parameter/oracle comparison failed");
         return 11;
     }
-    const auto recheck = query(client, **backend, "eth_getBlockByNumber",
-        "[\"" + block->number.toQuantity() + "\",false]", deadline);
+    const auto recheck = query(client, **backend, "eth_getBlockByNumber", "[\"" + block->number.toQuantity() + "\",false]", deadline);
     const auto confirmed = recheck ? header(*recheck) : std::nullopt;
     if (!confirmed || confirmed->hash != block->hash || confirmed->number != block->number) {
         return 10;
     }
     std::println(
         "chain=84532 block={} blockHash={} transaction={} gasUsed={} effectiveGasPriceWei={} l1FeeWei={} scalar={} constant={} receiptPair={} formula=Jovian operatorWei={} computedTotalWei={} success={} comparison=matched",
-        fee.blockNumber.toQuantity(), fee.blockHash.toHex(), fee.transactionHash.toHex(),
-        fee.gasUsed.toQuantity(), fee.effectiveGasPrice.toQuantity(), fee.l1Fee.toQuantity(), state->scalar,
-        state->constant, (**result).operatorParameters ? "present" : "absent", observed->fee.toQuantity(),
-        total->totalFee.toQuantity(), fee.succeeded);
+        fee.blockNumber.toQuantity(), fee.blockHash.toHex(), fee.transactionHash.toHex(), fee.gasUsed.toQuantity(),
+        fee.effectiveGasPrice.toQuantity(), fee.l1Fee.toQuantity(), state->scalar, state->constant,
+        (**result).operatorParameters ? "present" : "absent", observed->fee.toQuantity(), total->totalFee.toQuantity(), fee.succeeded);
     return 0;
 }
 

@@ -50,8 +50,7 @@ bool validTarget(Target target, const core::Address& related)
 
 }
 
-PreparedCall execute(Target account, const core::Address& destination, const core::UInt256& value,
-    std::span<const std::uint8_t> data)
+PreparedCall execute(Target account, const core::Address& destination, const core::UInt256& value, std::span<const std::uint8_t> data)
 {
     if (!validTarget(account, destination)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};

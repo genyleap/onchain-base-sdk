@@ -44,8 +44,7 @@ public:
     std::optional<transport::Result> inlineReply{};
     std::vector<Pending> pending{};
 
-    [[nodiscard]] std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    [[nodiscard]] std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         ++attempts;
         if (!completion) {
@@ -163,11 +162,8 @@ int failuresTest()
     }
     const auto accepted = client.submit("eth_chainId", "[]", options(), observation.capture());
     if (!accepted || accepted->value != 3 ||
-        !backend.finish(
-            0, std::unexpected{transport::Failure{transport::Error::IoFailure, Delivery::Unknown}}) ||
-        observation.calls != 1 || !observation.result ||
-        !failure(*observation.result, transport::Error::IoFailure, Delivery::Unknown) ||
-        backend.attempts != 2) {
+        !backend.finish(0, std::unexpected{transport::Failure{transport::Error::IoFailure, Delivery::Unknown}}) || observation.calls != 1 ||
+        !observation.result || !failure(*observation.result, transport::Error::IoFailure, Delivery::Unknown) || backend.attempts != 2) {
         return 12;
     }
 
@@ -181,11 +177,8 @@ int failuresTest()
 
     Observation remote{};
     const auto last = client.submit("eth_chainId", "[]", options(), remote.capture());
-    if (!last || last->value != 5 ||
-        !backend.finish(
-            0, std::string{R"({"jsonrpc":"2.0","id":"5","error":{"code":-32601,"message":"Missing"}})"}) ||
-        remote.calls != 1 || !remote.result || !*remote.result ||
-        !std::holds_alternative<codec::RemoteError>(**remote.result) ||
+    if (!last || last->value != 5 || !backend.finish(0, std::string{R"({"jsonrpc":"2.0","id":"5","error":{"code":-32601,"message":"Missing"}})"}) ||
+        remote.calls != 1 || !remote.result || !*remote.result || !std::holds_alternative<codec::RemoteError>(**remote.result) ||
         std::get<codec::RemoteError>(**remote.result).code != -32601 || backend.attempts != 4) {
         return 14;
     }
@@ -241,10 +234,8 @@ int controlsTest()
     control.cancellation = uncertainStop.get_token();
     const auto third = client.submit("eth_chainId", "[]", control, uncertain.capture());
     if (!third || !uncertainStop.request_stop() ||
-        !backend.finish(
-            0, std::unexpected{transport::Failure{transport::Error::DeadlineExceeded, Delivery::Unknown}}) ||
-        uncertain.calls != 1 || !uncertain.result ||
-        !failure(*uncertain.result, transport::Error::DeadlineExceeded, Delivery::Unknown)) {
+        !backend.finish(0, std::unexpected{transport::Failure{transport::Error::DeadlineExceeded, Delivery::Unknown}}) || uncertain.calls != 1 ||
+        !uncertain.result || !failure(*uncertain.result, transport::Error::DeadlineExceeded, Delivery::Unknown)) {
         return 23;
     }
     return 0;
@@ -258,8 +249,7 @@ int lifecycleTest()
         rpc::Client client{backend, {std::numeric_limits<std::uint64_t>::max()}};
         const auto id = client.submit("eth_chainId", "[]", options(), deferred.capture());
         if (!id || id->value != std::numeric_limits<std::uint64_t>::max() ||
-            !failure(client.submit("eth_chainId", "[]", options(), deferred.capture()),
-                rpc::LocalError::IdExhausted, Delivery::NotSent) ||
+            !failure(client.submit("eth_chainId", "[]", options(), deferred.capture()), rpc::LocalError::IdExhausted, Delivery::NotSent) ||
             backend.attempts != 1) {
             return 30;
         }

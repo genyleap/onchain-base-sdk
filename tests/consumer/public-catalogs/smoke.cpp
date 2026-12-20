@@ -46,18 +46,15 @@ void describe(const Failure& failure)
         [](const auto& error) {
             using T = std::remove_cvref_t<decltype(error)>;
             if constexpr (std::is_same_v<T, transport::Failure>) {
-                std::println(stderr, "transport code={} delivery={}", static_cast<int>(error.code),
-                    static_cast<int>(error.delivery));
+                std::println(stderr, "transport code={} delivery={}", static_cast<int>(error.code), static_cast<int>(error.delivery));
             } else if constexpr (std::is_same_v<T, bridge::Error>) {
                 std::println(stderr, "local error={}", static_cast<int>(error));
             } else if constexpr (std::is_enum_v<std::remove_cvref_t<decltype(error.failure)>>) {
-                std::println(
-                    stderr, "service status={} code={}", error.status, static_cast<int>(error.failure));
+                std::println(stderr, "service status={} code={}", error.status, static_cast<int>(error.failure));
             } else {
                 std::visit(
                     [&](auto cause) {
-                        std::println(stderr, "service status={} category={} code={}", error.status,
-                            error.failure.index(), static_cast<int>(cause));
+                        std::println(stderr, "service status={} category={} code={}", error.status, error.failure.index(), static_cast<int>(cause));
                     },
                     error.failure);
             }
@@ -82,11 +79,10 @@ int read(std::string_view hostname, Plan plan, Inspect inspect)
 
     auto observation = std::make_shared<Observation>();
     const auto deadline = Clock::now() + std::chrono::seconds{15};
-    const auto accepted = bound::submit(**client, std::move(plan), {.deadline = deadline}, Clock::now(),
-        [observation](Result value) noexcept {
-            ++observation->calls;
-            observation->result.emplace(std::move(value));
-        });
+    const auto accepted = bound::submit(**client, std::move(plan), {.deadline = deadline}, Clock::now(), [observation](Result value) noexcept {
+        ++observation->calls;
+        observation->result.emplace(std::move(value));
+    });
     if (!accepted) {
         std::println(stderr, "submission rejected category={}", accepted.error().index());
         return 2;
@@ -110,12 +106,10 @@ int read(std::string_view hostname, Plan plan, Inspect inspect)
 
 int earnCatalog()
 {
-    return read<bridge::CatalogResult>(
-        "api.base.org", earn::CatalogReadRequest{}, [](const earn::CatalogObservation& catalog) {
-            std::println("Earn catalog: records={} continuation={}", catalog.vaults.size(),
-                catalog.nextPageToken && !catalog.nextPageToken->empty());
-            return 0;
-        });
+    return read<bridge::CatalogResult>("api.base.org", earn::CatalogReadRequest{}, [](const earn::CatalogObservation& catalog) {
+        std::println("Earn catalog: records={} continuation={}", catalog.vaults.size(), catalog.nextPageToken && !catalog.nextPageToken->empty());
+        return 0;
+    });
 }
 
 int stocksCatalog()
@@ -141,15 +135,14 @@ int stocksRead(std::expected<stocks::ReadRequest, stocks::Failure> plan)
     if (!plan) {
         return 9;
     }
-    return read<bridge::StocksResult>(
-        "api.coinbase.com", std::move(*plan), [](const stocks::ReadResult& reply) {
-            const auto* result = std::get_if<Value>(&reply);
-            if (!result) {
-                return 10;
-            }
-            std::println("Stocks reference observation received");
-            return 0;
-        });
+    return read<bridge::StocksResult>("api.coinbase.com", std::move(*plan), [](const stocks::ReadResult& reply) {
+        const auto* result = std::get_if<Value>(&reply);
+        if (!result) {
+            return 10;
+        }
+        std::println("Stocks reference observation received");
+        return 0;
+    });
 }
 
 int earnDetail()
@@ -185,9 +178,8 @@ int earnPositionRead(std::string_view service)
     namespace core = onchain::core;
     const auto wallet = core::Address::fromHex("0x742d35Cc6634C0532925a3b844Bc454e4438f44e").value();
     const auto morphoShare = core::Address::fromHex("0x0c7bca9e3dd98396ffff130e5e03097e3701e815").value();
-    const std::array vaults{
-        earn::VaultPolicy{"01a23de5-1ff9-7bbd-af0d-f534e0ea628b", earn::Provider::Morpho, morphoShare,
-            core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value(), morphoShare, 6, 18},
+    const std::array vaults{earn::VaultPolicy{"01a23de5-1ff9-7bbd-af0d-f534e0ea628b", earn::Provider::Morpho, morphoShare,
+                                core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value(), morphoShare, 6, 18},
         earn::VaultPolicy{"8d068ba8-072e-421c-b553-6cf989cefeec", earn::Provider::Upshift,
             core::Address::fromHex("0x2c4198361f5af870ec2be0fffe243610cde7f84b").value(),
             core::Address::fromHex("0xcb585250f852c6c6bf90434ab21a00f02833a4af").value(),
@@ -197,14 +189,13 @@ int earnPositionRead(std::string_view service)
         if (!plan) {
             return 30;
         }
-        return read<bridge::PositionResult>(
-            "api.base.org", std::move(*plan), [](const earn::PositionReadResult& reply) {
-                if (!std::holds_alternative<earn::PositionsObservation>(reply)) {
-                    return 31;
-                }
-                std::println("Public documented positions schema and policy correlation observed");
-                return 0;
-            });
+        return read<bridge::PositionResult>("api.base.org", std::move(*plan), [](const earn::PositionReadResult& reply) {
+            if (!std::holds_alternative<earn::PositionsObservation>(reply)) {
+                return 31;
+            }
+            std::println("Public documented positions schema and policy correlation observed");
+            return 0;
+        });
     }
     if (service == "earn-earnings") {
         auto plan = earn::ReadRequest::earnings({wallet, vaults.front(), earn::Period::SevenDays, {}, {}});
@@ -237,14 +228,13 @@ int earnPositionRead(std::string_view service)
     if (!plan) {
         return 34;
     }
-    return read<bridge::PositionResult>(
-        "api.base.org", std::move(*plan), [](const earn::PositionReadResult& reply) {
-            if (!std::holds_alternative<earn::PositionObservation>(reply)) {
-                return 35;
-            }
-            std::println("Public documented position schema and policy correlation observed");
-            return 0;
-        });
+    return read<bridge::PositionResult>("api.base.org", std::move(*plan), [](const earn::PositionReadResult& reply) {
+        if (!std::holds_alternative<earn::PositionObservation>(reply)) {
+            return 35;
+        }
+        std::println("Public documented position schema and policy correlation observed");
+        return 0;
+    });
 }
 
 int stocksDetail(std::string_view service)
@@ -306,17 +296,15 @@ int stocksPage()
         if (!next) {
             return 19;
         }
-        return read<bridge::StocksResult>(
-            "api.coinbase.com", *next, [first](const stocks::ReadResult& result) {
-                const auto* second = std::get_if<stocks::Catalog>(&result);
-                if (!second || second->tokens.size() != 1 ||
-                    second->tokens.front().contract == first->tokens.front().contract ||
-                    second->nextPageToken == first->nextPageToken) {
-                    return 20;
-                }
-                std::println("Stocks two distinct pages observed; no further traversal");
-                return 0;
-            });
+        return read<bridge::StocksResult>("api.coinbase.com", *next, [first](const stocks::ReadResult& result) {
+            const auto* second = std::get_if<stocks::Catalog>(&result);
+            if (!second || second->tokens.size() != 1 || second->tokens.front().contract == first->tokens.front().contract ||
+                second->nextPageToken == first->nextPageToken) {
+                return 20;
+            }
+            std::println("Stocks two distinct pages observed; no further traversal");
+            return 0;
+        });
     });
 }
 
@@ -398,8 +386,7 @@ std::optional<http::Response> readPage(const stocks::ReadRequest& plan)
 }
 
 template <typename Input, typename DecodePage, typename DecodeSequence>
-int sequenceRead(std::expected<stocks::ReadRequest, stocks::Failure> plan, DecodePage decodePage,
-    DecodeSequence decodeSequence)
+int sequenceRead(std::expected<stocks::ReadRequest, stocks::Failure> plan, DecodePage decodePage, DecodeSequence decodeSequence)
 {
     if (!plan) {
         return 25;
@@ -432,8 +419,7 @@ int sequenceRead(std::expected<stocks::ReadRequest, stocks::Failure> plan, Decod
     if (!second) {
         return 29;
     }
-    const std::array inputs{Input{first->status(), first->body(), ""},
-        Input{second->status(), second->body(), *page->nextPageToken}};
+    const std::array inputs{Input{first->status(), first->body(), ""}, Input{second->status(), second->body(), *page->nextPageToken}};
     const auto combined = decodeSequence(inputs);
     if (!combined || combined->pageCount != 2) {
         std::println(stderr, "Two-page sequence rejected");
@@ -444,8 +430,7 @@ int sequenceRead(std::expected<stocks::ReadRequest, stocks::Failure> plan, Decod
         std::println(stderr, "Expected one record per page; observed total={}", count);
         return 31;
     }
-    std::println("Two-page sequence validated; records={} continuation={}", count,
-        combined->nextPageToken && !combined->nextPageToken->empty());
+    std::println("Two-page sequence validated; records={} continuation={}", count, combined->nextPageToken && !combined->nextPageToken->empty());
     return 0;
 }
 
@@ -461,8 +446,7 @@ int stocksSequence(bool actions)
                 return stocks::decodeCorporateActionSequence(pages);
             });
     }
-    return sequenceRead<stocks::CatalogPageInput>(
-        stocks::ReadRequest::catalog(1, true), stocks::decodeCatalog, stocks::decodeCatalogSequence);
+    return sequenceRead<stocks::CatalogPageInput>(stocks::ReadRequest::catalog(1, true), stocks::decodeCatalog, stocks::decodeCatalogSequence);
 }
 
 /** @brief Exercise the installed origin-bound session with a two-page acquisition budget. */
@@ -551,8 +535,7 @@ int stocksActionDetail()
             if (!observation || observation->announcements.empty()) {
                 return 24;
             }
-            std::println("Corporate action identity and history correlated; announcements={}",
-                observation->announcements.size());
+            std::println("Corporate action identity and history correlated; announcements={}", observation->announcements.size());
             return 0;
         });
     });
@@ -592,8 +575,7 @@ int main(int argc, char** argv)
         return earnPositionRead(service);
     }
     if (service == "stocks-protocol") {
-        return stocksRead<stocks::ProtocolContracts>(
-            stocks::ReadRequest::protocol(onchain::core::UInt256::fromDecimal("8453").value()));
+        return stocksRead<stocks::ProtocolContracts>(stocks::ReadRequest::protocol(onchain::core::UInt256::fromDecimal("8453").value()));
     }
     if (service == "stocks-prospectuses") {
         return stocksRead<stocks::Prospectuses>(stocks::ReadRequest::prospectuses());

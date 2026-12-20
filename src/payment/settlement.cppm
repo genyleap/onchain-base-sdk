@@ -94,9 +94,8 @@ using DecodeFailure = std::variant<DecodeError, encoding::json::Error>;
  * Inputs are borrowed only during the call; output owns events. Allocation
  * failure may propagate. Caller authenticates chain, token and completeness.
  */
-[[nodiscard]] std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(
-    std::string_view receiptJson, std::string_view blockJson, const core::UInt256& chainId,
-    const core::Hash256& expectedTransaction, const core::Address& token);
+[[nodiscard]] std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(std::string_view receiptJson, std::string_view blockJson,
+    const core::UInt256& chainId, const core::Hash256& expectedTransaction, const core::Address& token);
 
 enum class EvidenceStatus {
     Unobserved,
@@ -144,8 +143,7 @@ using Failure = std::variant<Error, base::finality::Error>;
  * Borrows inputs synchronously; returns value-only data. May allocate when
  * copying the immutable review.
  */
-[[nodiscard]] std::expected<Result, Failure> reconcile(const verification::VerifiedAuthorization& verified,
-    const json::SettlementReport& report, const std::optional<Receipt>& receipt,
-    const base::finality::Heads& heads,
+[[nodiscard]] std::expected<Result, Failure> reconcile(const verification::VerifiedAuthorization& verified, const json::SettlementReport& report,
+    const std::optional<Receipt>& receipt, const base::finality::Heads& heads,
     const std::optional<evm::events::BlockPosition>& canonicalAtHeight = std::nullopt);
 }

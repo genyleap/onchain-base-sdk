@@ -143,12 +143,10 @@ int live()
         conflicting->candidate != mismatch || conflicting->canonicalAtHeight != historical) {
         return 7;
     }
-    std::println(
-        "chain=84532 historical={} hash={} finalized={} safe={} unsafe={} status=Finalized syntheticMismatch=Noncanonical",
-        historical.number, historical.hash.toHex(), canonical->heads.finalized.number,
-        canonical->heads.safe.number, canonical->heads.unsafe.number);
-    std::println("finalizedHash={} safeHash={} unsafeHash={}", canonical->heads.finalized.hash.toHex(),
-        canonical->heads.safe.hash.toHex(), canonical->heads.unsafe.hash.toHex());
+    std::println("chain=84532 historical={} hash={} finalized={} safe={} unsafe={} status=Finalized syntheticMismatch=Noncanonical",
+        historical.number, historical.hash.toHex(), canonical->heads.finalized.number, canonical->heads.safe.number, canonical->heads.unsafe.number);
+    std::println("finalizedHash={} safeHash={} unsafeHash={}", canonical->heads.finalized.hash.toHex(), canonical->heads.safe.hash.toHex(),
+        canonical->heads.unsafe.hash.toHex());
     return 0;
 }
 

@@ -64,8 +64,7 @@ aggregate::Node amountNode(const core::UInt256& amount)
     return aggregate::Node{abi::ScalarValue{amount}};
 }
 
-PreparedCall prepare(
-    Target token, const Selector& selector, const aggregate::Schema& schema, const aggregate::Node& value)
+PreparedCall prepare(Target token, const Selector& selector, const aggregate::Schema& schema, const aggregate::Node& value)
 {
     const auto parameters = aggregate::encode(schema, value);
     if (!parameters) {
@@ -98,8 +97,7 @@ PreparedCall balanceOf(Target token, const core::Address& owner, const core::UIn
     return prepare(token, balanceOfSelector, schema, value);
 }
 
-PreparedCall balanceOfBatch(
-    Target token, std::span<const core::Address> owners, std::span<const core::UInt256> ids)
+PreparedCall balanceOfBatch(Target token, std::span<const core::Address> owners, std::span<const core::UInt256> ids)
 {
     if (owners.size() != ids.size()) {
         return std::unexpected{Failure{Error::MismatchedBatch}};
@@ -142,17 +140,15 @@ PreparedCall safeTransferFrom(Target token, const core::Address& from, const cor
     if (data.size() > abi::maximumEncodedSize) {
         return std::unexpected{Failure{abi::Error::SizeLimit}};
     }
-    const auto schema = scalarTuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address),
-        scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::Unsigned, 256),
-        scalar(abi::ScalarKind::DynamicBytes)});
+    const auto schema = scalarTuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 256),
+        scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::DynamicBytes)});
     const auto value = group({addressNode(from), addressNode(to), amountNode(id), amountNode(amount),
         aggregate::Node{abi::ScalarValue{abi::Bytes(data.begin(), data.end())}}});
     return prepare(token, safeTransferFromSelector, schema, value);
 }
 
-PreparedCall safeBatchTransferFrom(Target token, const core::Address& from, const core::Address& to,
-    std::span<const core::UInt256> ids, std::span<const core::UInt256> amounts,
-    std::span<const std::uint8_t> data)
+PreparedCall safeBatchTransferFrom(Target token, const core::Address& from, const core::Address& to, std::span<const core::UInt256> ids,
+    std::span<const core::UInt256> amounts, std::span<const std::uint8_t> data)
 {
     if (ids.size() != amounts.size()) {
         return std::unexpected{Failure{Error::MismatchedBatch}};
@@ -173,11 +169,10 @@ PreparedCall safeBatchTransferFrom(Target token, const core::Address& from, cons
     for (const auto& amount : amounts) {
         amountValues.push_back(amountNode(amount));
     }
-    const auto schema = scalarTuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address),
-        uintArraySchema(), uintArraySchema(), scalar(abi::ScalarKind::DynamicBytes)});
-    const auto value =
-        group({addressNode(from), addressNode(to), group(std::move(idValues)), group(std::move(amountValues)),
-            aggregate::Node{abi::ScalarValue{abi::Bytes(data.begin(), data.end())}}});
+    const auto schema = scalarTuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address), uintArraySchema(), uintArraySchema(),
+        scalar(abi::ScalarKind::DynamicBytes)});
+    const auto value = group({addressNode(from), addressNode(to), group(std::move(idValues)), group(std::move(amountValues)),
+        aggregate::Node{abi::ScalarValue{abi::Bytes(data.begin(), data.end())}}});
     return prepare(token, safeBatchTransferFromSelector, schema, value);
 }
 

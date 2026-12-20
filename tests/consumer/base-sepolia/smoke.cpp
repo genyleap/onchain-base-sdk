@@ -105,14 +105,12 @@ int live()
         return 2;
     }
     rpc::Client client{**backend};
-    const auto query = [&](std::string_view method,
-                           std::string_view params) -> std::expected<UInt256, SmokeError> {
+    const auto query = [&](std::string_view method, std::string_view params) -> std::expected<UInt256, SmokeError> {
         auto observation = std::make_shared<Observation>();
         const auto deadline = Clock::now() + std::chrono::seconds{15};
-        const auto accepted = client.submit(method, params, {.deadline = deadline, .replyLimit = 4096},
-            [observation](rpc::Result result) noexcept {
-                observation->reply.emplace(std::move(result));
-            });
+        const auto accepted = client.submit(method, params, {.deadline = deadline, .replyLimit = 4096}, [observation](rpc::Result result) noexcept {
+            observation->reply.emplace(std::move(result));
+        });
         if (!accepted) {
             std::println(stderr, "{} submission rejected", method);
             return std::unexpected{SmokeError::Submission};
@@ -167,18 +165,16 @@ int offline()
         return 12;
     }
     calls = 0;
-    const auto result = readSnapshot(
-        [&](std::string_view method, std::string_view params) -> std::expected<UInt256, SmokeError> {
-            ++calls;
-            if (calls == 1 && method == "eth_chainId" && params == "[]") {
-                return quantity(codec::Success{"\"0x14a34\""});
-            }
-            if (calls == 2 && method == "eth_getBalance" &&
-                params == R"(["0x0000000000000000000000000000000000000000","latest"])") {
-                return quantity(codec::Success{"\"0x20000000000001\""});
-            }
-            return std::unexpected{SmokeError::Submission};
-        });
+    const auto result = readSnapshot([&](std::string_view method, std::string_view params) -> std::expected<UInt256, SmokeError> {
+        ++calls;
+        if (calls == 1 && method == "eth_chainId" && params == "[]") {
+            return quantity(codec::Success{"\"0x14a34\""});
+        }
+        if (calls == 2 && method == "eth_getBalance" && params == R"(["0x0000000000000000000000000000000000000000","latest"])") {
+            return quantity(codec::Success{"\"0x20000000000001\""});
+        }
+        return std::unexpected{SmokeError::Submission};
+    });
     return result && calls == 2 && result->balance.toQuantity() == "0x20000000000001" ? 0 : 13;
 }
 

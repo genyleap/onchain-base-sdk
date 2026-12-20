@@ -88,8 +88,7 @@ std::optional<std::vector<std::uint8_t>> fromHex(std::string_view text)
     return bytes;
 }
 
-bool install(
-    std::array<std::uint8_t, 4> selector, std::size_t calldataSize, const std::vector<std::uint8_t>& response)
+bool install(std::array<std::uint8_t, 4> selector, std::size_t calldataSize, const std::vector<std::uint8_t>& response)
 {
     const auto request =
         "SET " + toHex(selector) + " " + std::to_string(calldataSize) + " " + toHex(response);

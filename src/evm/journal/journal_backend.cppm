@@ -39,20 +39,16 @@ struct DirectoryView final {
 
 [[nodiscard]] std::expected<DirectoryOwner, signing::JournalError> openDirectory(std::string_view directory);
 [[nodiscard]] bool privateDirectory(DirectoryView directory) noexcept;
-[[nodiscard]] std::expected<RecordOwner, signing::JournalError> openNew(
-    DirectoryView directory, std::string_view name);
-[[nodiscard]] std::expected<std::optional<RecordOwner>, signing::JournalError> openExisting(
-    DirectoryView directory, std::string_view name);
+[[nodiscard]] std::expected<RecordOwner, signing::JournalError> openNew(DirectoryView directory, std::string_view name);
+[[nodiscard]] std::expected<std::optional<RecordOwner>, signing::JournalError> openExisting(DirectoryView directory, std::string_view name);
 [[nodiscard]] bool privateRecord(const RecordFile& file) noexcept;
 [[nodiscard]] bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept;
-[[nodiscard]] std::expected<std::size_t, signing::JournalError> readRecord(
-    RecordFile& file, std::span<std::uint8_t> bytes) noexcept;
+[[nodiscard]] std::expected<std::size_t, signing::JournalError> readRecord(RecordFile& file, std::span<std::uint8_t> bytes) noexcept;
 [[nodiscard]] bool commitRecord(DirectoryView directory, RecordFile& file) noexcept;
 
 [[nodiscard]] std::expected<void, signing::JournalError> reserveRecord(
     DirectoryView directory, const crypto::KeccakProvider& provider, const signing::RecoveryRecord& record);
 [[nodiscard]] std::expected<std::optional<signing::RecoveryRecord>, signing::JournalError> loadRecord(
-    DirectoryView directory, const crypto::KeccakProvider& provider, const core::UInt256& chain,
-    const core::Address& sender, std::uint64_t nonce);
+    DirectoryView directory, const crypto::KeccakProvider& provider, const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce);
 
 }

@@ -115,8 +115,7 @@ Statement prepare(sqlite3* db, const char* sql)
 
 void bind(sqlite3* db, sqlite3_stmt* statement, int index, std::span<const std::uint8_t> bytes)
 {
-    require(db, !bytes.empty() && sqlite3_bind_blob64(statement, index, bytes.data(), bytes.size(),
-                                      SQLITE_TRANSIENT) == SQLITE_OK);
+    require(db, !bytes.empty() && sqlite3_bind_blob64(statement, index, bytes.data(), bytes.size(), SQLITE_TRANSIENT) == SQLITE_OK);
 }
 
 sqlite3_int64 integer(sqlite3* db, const char* sql)

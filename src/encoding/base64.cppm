@@ -30,6 +30,5 @@ enum class Error {
  * and output exceeding the caller's limit (which may not exceed the SDK limit).
  * Output is binary-safe owning storage; allocation may throw.
  */
-[[nodiscard]] std::expected<std::string, Error> decode(
-    std::string_view encoded, std::size_t decodedLimit = maximumDecodedSize);
+[[nodiscard]] std::expected<std::string, Error> decode(std::string_view encoded, std::size_t decodedLimit = maximumDecodedSize);
 }

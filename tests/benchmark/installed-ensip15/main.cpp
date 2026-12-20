@@ -89,8 +89,7 @@ int main()
     const ens::NativeEnsNormalizer normalizer;
     const auto start = Clock::now();
     checkOne(normalizer, fixtures.front());
-    std::println(
-        "first_call_ns={:.1f}", std::chrono::duration<double, std::nano>{Clock::now() - start}.count());
+    std::println("first_call_ns={:.1f}", std::chrono::duration<double, std::nano>{Clock::now() - start}.count());
     measure(1);
     measure(2);
 }

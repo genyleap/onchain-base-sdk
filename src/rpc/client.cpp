@@ -36,8 +36,7 @@ namespace {
     return std::unexpected{Failure{.cause = error, .delivery = transport::Delivery::ReplyReceived}};
 }
 
-[[nodiscard]] Result complete(
-    codec::RequestId id, const transport::Options& options, transport::Result wire) noexcept
+[[nodiscard]] Result complete(codec::RequestId id, const transport::Options& options, transport::Result wire) noexcept
 {
     if (!wire) {
         const auto failure = wire.error();

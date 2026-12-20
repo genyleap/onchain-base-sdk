@@ -171,10 +171,8 @@ int testScalarWidths()
         for (std::size_t index{start + 1}; index < signedMin.size(); ++index) {
             signedMin[index] = 0;
         }
-        const std::array types{ScalarType{ScalarKind::Unsigned, width}, ScalarType{ScalarKind::Signed, width},
-            ScalarType{ScalarKind::Signed, width}};
-        const abi::ScalarValues values{
-            core::UInt256{unsignedMax}, abi::SignedWord{signedMax}, abi::SignedWord{signedMin}};
+        const std::array types{ScalarType{ScalarKind::Unsigned, width}, ScalarType{ScalarKind::Signed, width}, ScalarType{ScalarKind::Signed, width}};
+        const abi::ScalarValues values{core::UInt256{unsignedMax}, abi::SignedWord{signedMax}, abi::SignedWord{signedMin}};
         abi::Bytes expected{};
         for (const auto& word : {unsignedMax, signedMax, signedMin}) {
             expected.insert(expected.end(), word.begin(), word.end());
@@ -261,9 +259,8 @@ int testStrings()
     }
 
     const std::array stringType{ScalarType{ScalarKind::String, 0}};
-    for (const auto& invalid :
-        {std::string{"\xc0\x80"}, std::string{"\xed\xa0\x80"}, std::string{"\xf4\x90\x80\x80"},
-            std::string{"\xe2\x82"}, std::string{"\x80"}, std::string{"\xe2\x28\xa1"}}) {
+    for (const auto& invalid : {std::string{"\xc0\x80"}, std::string{"\xed\xa0\x80"}, std::string{"\xf4\x90\x80\x80"}, std::string{"\xe2\x82"},
+             std::string{"\x80"}, std::string{"\xe2\x28\xa1"}}) {
         if (!hasError(abi::encodeScalars(stringType, abi::ScalarValues{invalid}), abi::Error::NonCanonical)) {
             return 41;
         }
@@ -356,10 +353,7 @@ int testFixedPointAndFunction()
         return 56;
     }
     const std::array functionType{ScalarType{ScalarKind::Function, 0}};
-    return hasError(abi::encodeScalars(functionType, abi::ScalarValues{abi::Bytes(23, 0)}),
-               abi::Error::NonCanonical)
-               ? 0
-               : 57;
+    return hasError(abi::encodeScalars(functionType, abi::ScalarValues{abi::Bytes(23, 0)}), abi::Error::NonCanonical) ? 0 : 57;
 }
 
 }

@@ -57,8 +57,7 @@ enum class SmokeError {
     WrongChain
 };
 
-std::expected<signing::BlockObservation, SmokeError> blockObservation(
-    const codec::Reply& reply, const UInt256& chain)
+std::expected<signing::BlockObservation, SmokeError> blockObservation(const codec::Reply& reply, const UInt256& chain)
 {
     const auto* success = std::get_if<codec::Success>(&reply);
     if (!success) {
@@ -205,9 +204,8 @@ int live()
                     (**result).evidence.block() != *block || !std::ranges::equal((**result).output, input)) {
                     return 9;
                 }
-                std::println("endpoint=https://{} chainId={} block={} hash={} digest={} output=0x0012abff",
-                    hostname, chain->toQuantity(), block->number, block->hash.toHex(),
-                    prepared->signingDigest().value.toHex());
+                std::println("endpoint=https://{} chainId={} block={} hash={} digest={} output=0x0012abff", hostname, chain->toQuantity(),
+                    block->number, block->hash.toHex(), prepared->signingDigest().value.toHex());
                 return 0;
             }
         }
@@ -233,11 +231,10 @@ int offline()
         observed->chainId != *chain) {
         return 12;
     }
-    for (const std::string_view invalid :
-        {"null", "{}", R"({"number":1,"hash":null})",
-            R"({"number":"0x10000000000000000","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
-            R"({"number":"0x01","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
-            R"({"number":"0x1","hash":"0x00"})"}) {
+    for (const std::string_view invalid : {"null", "{}", R"({"number":1,"hash":null})",
+             R"({"number":"0x10000000000000000","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
+             R"({"number":"0x01","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})",
+             R"({"number":"0x1","hash":"0x00"})"}) {
         if (blockObservation(codec::Success{std::string{invalid}}, *chain)) {
             return 13;
         }

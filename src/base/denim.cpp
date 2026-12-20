@@ -247,8 +247,7 @@ void TimedCursor::interrupt() noexcept
     }
 }
 
-std::expected<std::size_t, StreamFailure> TimedCursor::rewind(
-    const evm::events::BlockPosition& ancestor) noexcept
+std::expected<std::size_t, StreamFailure> TimedCursor::rewind(const evm::events::BlockPosition& ancestor) noexcept
 {
     const auto removed = m_cursor.rewind(ancestor);
     if (!removed) {
@@ -270,8 +269,7 @@ std::optional<StreamFailure> TimedCursor::failure() const noexcept
     return m_failure;
 }
 
-std::expected<TimedTransaction, Failure> decodeTransaction(
-    const TimedHeader& block, const core::Hash256& expected, const codec::Success& result)
+std::expected<TimedTransaction, Failure> decodeTransaction(const TimedHeader& block, const core::Hash256& expected, const codec::Success& result)
 {
     if (!validHeader(block) || expected == zeroHash) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -322,8 +320,7 @@ std::expected<TimedLog, Failure> decodeLog(const TimedHeader& block, const codec
     return TimedLog{block, *log};
 }
 
-std::expected<std::vector<TimedLog>, Failure> decodeBlockLogs(
-    const TimedHeader& block, const codec::Success& result)
+std::expected<std::vector<TimedLog>, Failure> decodeBlockLogs(const TimedHeader& block, const codec::Success& result)
 {
     if (!validHeader(block)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};

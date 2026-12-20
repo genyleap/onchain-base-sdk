@@ -122,8 +122,7 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    std::expected<crypto::PublicKey, crypto::Error> recover(
-        const core::Hash256& value, const crypto::Signature& signature) const override
+    std::expected<crypto::PublicKey, crypto::Error> recover(const core::Hash256& value, const crypto::Signature& signature) const override
     {
         ++calls;
         if (fail || value != hash(7) || signature.parity() != 1 || signature.bytes()[31] != 1 ||

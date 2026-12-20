@@ -263,8 +263,7 @@ std::expected<ParsedOnchain, OnchainInspectionFailure> parseOnchain(
     };
     std::array<std::uint8_t, 65> bytes{};
     for (std::size_t i{}; i < bytes.size(); ++i) {
-        bytes[i] = static_cast<std::uint8_t>(
-            nibble(signature->text[2 + i * 2]) * 16 + nibble(signature->text[3 + i * 2]));
+        bytes[i] = static_cast<std::uint8_t>(nibble(signature->text[2 + i * 2]) * 16 + nibble(signature->text[3 + i * 2]));
     }
     return ParsedOnchain{{seconds, remaining}, core::Hash256::fromHex(identity->text).value(), bytes};
 }
@@ -306,8 +305,7 @@ std::expected<CheckedRegistry, RegistryFailure> checkedRegistry(std::uint16_t st
     if (v != 27 && v != 28) {
         return std::unexpected{RegistryFailure{crypto::Error::InvalidParity}};
     }
-    const auto canonical = crypto::Signature::fromCompact(
-        std::span{attestation->signature}.first<64>(), static_cast<std::uint8_t>(v - 27));
+    const auto canonical = crypto::Signature::fromCompact(std::span{attestation->signature}.first<64>(), static_cast<std::uint8_t>(v - 27));
     if (!canonical) {
         return std::unexpected{RegistryFailure{canonical.error()}};
     }
@@ -348,9 +346,8 @@ std::expected<RegistryRead, RegistryFailure> prepareRegistryRead(std::uint16_t s
     return std::move(checked->read);
 }
 
-std::expected<RegistryObservation, RegistryFailure> confirmRegistryRead(std::uint16_t status,
-    std::string_view body, const RegistryPolicy& policy, const base::finality::Heads& heads,
-    const RegistryReply& reply)
+std::expected<RegistryObservation, RegistryFailure> confirmRegistryRead(
+    std::uint16_t status, std::string_view body, const RegistryPolicy& policy, const base::finality::Heads& heads, const RegistryReply& reply)
 {
     namespace abi = encoding::abi;
     const auto checked = checkedRegistry(status, body, policy, heads);
@@ -372,13 +369,11 @@ std::expected<RegistryObservation, RegistryFailure> confirmRegistryRead(std::uin
     if (!std::get<bool>(decoded->front())) {
         return std::unexpected{RegistryFailure{RegistryError::Rejected}};
     }
-    return RegistryObservation{policy.registry, policy.consumer, policy.wallet,
-        checked->attestation.identityHash, policy.block, checked->finality,
+    return RegistryObservation{policy.registry, policy.consumer, policy.wallet, checked->attestation.identityHash, policy.block, checked->finality,
         checked->attestation.observation.expiration};
 }
 
-std::expected<siwe::Message, RequestFailure> validateRequest(
-    std::string_view input, const RequestPolicy& policy)
+std::expected<siwe::Message, RequestFailure> validateRequest(std::string_view input, const RequestPolicy& policy)
 {
     if (input.size() > siwe::maximumMessageSize) {
         return std::unexpected{RequestFailure{RequestError::SizeLimit}};
@@ -415,8 +410,7 @@ std::expected<siwe::Message, RequestFailure> validateRequest(
     if (start == std::string_view::npos) {
         return std::unexpected{RequestFailure{RequestError::InvalidResources}};
     }
-    auto message = siwe::validateExtended(
-        input.substr(0, start), siwe::ExtendedPolicy{policy.identity, policy.statement});
+    auto message = siwe::validateExtended(input.substr(0, start), siwe::ExtendedPolicy{policy.identity, policy.statement});
     if (!message) {
         return std::unexpected{RequestFailure{message.error()}};
     }
@@ -457,9 +451,8 @@ std::expected<siwe::Message, RequestFailure> validateRequest(
 
 namespace {
 
-std::expected<core::Hash256, SignatureFailure> verifyOriginal(const siwe::Message& message,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery)
+std::expected<core::Hash256, SignatureFailure> verifyOriginal(
+    const siwe::Message& message, const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
 {
     auto canonical = message.account.toHex();
     const auto lowercase = std::string_view{canonical}.substr(2);
@@ -499,16 +492,13 @@ std::expected<core::Hash256, SignatureFailure> verifyOriginal(const siwe::Messag
 
 }
 
-VerifiedRequest::VerifiedRequest(siwe::Message message, crypto::Signature signature, core::Hash256 digest,
-    Provider provider, std::string action)
-    : m_message{std::move(message)}, m_signature{signature}, m_digest{digest}, m_provider{provider},
-      m_action(std::move(action))
+VerifiedRequest::VerifiedRequest(siwe::Message message, crypto::Signature signature, core::Hash256 digest, Provider provider, std::string action)
+    : m_message{std::move(message)}, m_signature{signature}, m_digest{digest}, m_provider{provider}, m_action(std::move(action))
 {
 }
 
-std::expected<VerifiedRequest, SignatureFailure> VerifiedRequest::verify(std::string_view input,
-    const RequestPolicy& policy, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery)
+std::expected<VerifiedRequest, SignatureFailure> VerifiedRequest::verify(std::string_view input, const RequestPolicy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
 {
     auto message = validateRequest(input, policy);
     if (!message) {
@@ -549,9 +539,8 @@ std::string VerifiedRequest::action() const
 
 namespace {
 
-std::expected<void, siwe::challenge::Error> consumeOriginal(const siwe::Message& message,
-    const siwe::Policy& identity, const core::Hash256& digest, const siwe::challenge::Scope& scope,
-    siwe::challenge::Store& store)
+std::expected<void, siwe::challenge::Error> consumeOriginal(const siwe::Message& message, const siwe::Policy& identity, const core::Hash256& digest,
+    const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
 {
     namespace challenge = siwe::challenge;
     constexpr core::Hash256 zero{core::Hash256::Bytes{}};
@@ -600,8 +589,7 @@ std::expected<void, ConsumptionFailure> consumeRequest(const VerifiedRequest& ve
     return {};
 }
 
-std::expected<siwe::Message, RequestFailure> validateOnchainRequest(
-    std::string_view input, const OnchainRequestPolicy& policy)
+std::expected<siwe::Message, RequestFailure> validateOnchainRequest(std::string_view input, const OnchainRequestPolicy& policy)
 {
     if (input.size() > siwe::maximumMessageSize) {
         return std::unexpected{RequestFailure{RequestError::SizeLimit}};
@@ -626,11 +614,10 @@ std::expected<siwe::Message, RequestFailure> validateOnchainRequest(
     return std::move(*message);
 }
 
-std::expected<PreparedOnchainRequest, OnchainPreparationFailure> prepareOnchainRequest(std::string_view input,
-    const OnchainRequestPolicy& policy, const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery,
-    const siwe::account::Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
+std::expected<PreparedOnchainRequest, OnchainPreparationFailure> prepareOnchainRequest(std::string_view input, const OnchainRequestPolicy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery,
+    const siwe::account::Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
+    const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
 {
     const auto message = validateOnchainRequest(input, policy);
     if (!message) {
@@ -658,8 +645,7 @@ std::expected<PreparedOnchainRequest, OnchainPreparationFailure> prepareOnchainR
     return prepared;
 }
 
-std::expected<Report, Failure> decodeResponse(
-    std::uint16_t status, std::string_view body, const Policy& policy)
+std::expected<Report, Failure> decodeResponse(std::uint16_t status, std::string_view body, const Policy& policy)
 {
     if (!validAction(policy.action) || policy.wallet == core::Address{core::Address::Bytes{}}) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -741,10 +727,9 @@ std::expected<PreparedRequest, ConsumptionFailure> PreparedRequest::prepare(cons
     return prepared;
 }
 
-std::expected<CheckedPreparedRequest, CheckedPreparationFailure> prepareCheckedRequest(
-    const VerifiedRequest& verified, const RequestPolicy& current,
-    const siwe::account::Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge, const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
+std::expected<CheckedPreparedRequest, CheckedPreparationFailure> prepareCheckedRequest(const VerifiedRequest& verified, const RequestPolicy& current,
+    const siwe::account::Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
+    const siwe::challenge::Scope& scope, siwe::challenge::Store& store)
 {
     const auto original = verified.message();
     const auto checked = validateRequest(original.text, current);
@@ -768,8 +753,7 @@ std::string_view PreparedRequest::body() const noexcept
     return m_body;
 }
 
-std::expected<Report, Failure> PreparedRequest::correlate(
-    std::uint16_t status, std::string_view response) const
+std::expected<Report, Failure> PreparedRequest::correlate(std::uint16_t status, std::string_view response) const
 {
     return decodeResponse(status, response, Policy{m_wallet, m_action});
 }

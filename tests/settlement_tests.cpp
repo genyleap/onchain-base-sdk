@@ -130,8 +130,7 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    std::expected<crypto::PublicKey, crypto::Error> recover(
-        const core::Hash256& value, const crypto::Signature& signature) const override
+    std::expected<crypto::PublicKey, crypto::Error> recover(const core::Hash256& value, const crypto::Signature& signature) const override
     {
         ++calls;
         if (fail || value != hash(7) || signature.parity() != 1 || signature.bytes()[31] != 1 ||
@@ -187,13 +186,10 @@ int run(std::string_view scenario)
         .transaction = tx,
         .payer = fields.payer,
         .amount = requirement.amount};
-    std::array logs{settlement::Event{{block, tx, 0}, requirement.asset,
-                        settlement::AuthorizationUsed{fields.payer, fields.nonce}},
-        settlement::Event{{block, tx, 1}, requirement.asset,
-            settlement::Transfer{fields.payer, requirement.recipient, requirement.amount}}};
+    std::array logs{settlement::Event{{block, tx, 0}, requirement.asset, settlement::AuthorizationUsed{fields.payer, fields.nonce}},
+        settlement::Event{{block, tx, 1}, requirement.asset, settlement::Transfer{fields.payer, requirement.recipient, requirement.amount}}};
     const settlement::Receipt receipt{block, tx, 1001, true, logs};
-    const auto reconcile = [&](const wire::SettlementReport& remote,
-                               const std::optional<settlement::Receipt>& evidence) {
+    const auto reconcile = [&](const wire::SettlementReport& remote, const std::optional<settlement::Receipt>& evidence) {
         return settlement::reconcile(*verified, remote, evidence, heads);
     };
     const auto result = reconcile(report, receipt);
@@ -240,8 +236,7 @@ int run(std::string_view scenario)
                    : 18;
     }
     if (scenario == "identity") {
-        const auto rejects = [&](const wire::SettlementReport& remote, const settlement::Receipt& evidence,
-                                 settlement::Error error) {
+        const auto rejects = [&](const wire::SettlementReport& remote, const settlement::Receipt& evidence, settlement::Error error) {
             const auto invalid = reconcile(remote, evidence);
             return !invalid && invalid.error() == settlement::Failure{error};
         };
@@ -374,8 +369,7 @@ int run(std::string_view scenario)
             }
             return changed;
         };
-        const auto rejects = [&](std::string_view raw, std::string_view header,
-                                 settlement::DecodeError error) {
+        const auto rejects = [&](std::string_view raw, std::string_view header, settlement::DecodeError error) {
             const auto invalid = decode(raw, header);
             return !invalid && invalid.error() == settlement::DecodeFailure{error};
         };
@@ -401,8 +395,7 @@ int run(std::string_view scenario)
                 return 33;
             }
             const auto wrongId = codec::decodeResponse({11}, envelope("12", receiptJson));
-            const auto remoteError = codec::decodeResponse(
-                {11}, R"({"jsonrpc":"2.0","id":"11","error":{"code":-32000,"message":"fixture error"}})");
+            const auto remoteError = codec::decodeResponse({11}, R"({"jsonrpc":"2.0","id":"11","error":{"code":-32000,"message":"fixture error"}})");
             const auto missing = codec::decodeResponse({11}, envelope("11", "null"));
             if (wrongId || wrongId.error() != codec::Error::CorrelationMismatch || !remoteError ||
                 !std::holds_alternative<codec::RemoteError>(*remoteError) || !missing ||
@@ -437,8 +430,7 @@ int run(std::string_view scenario)
             if (!bounded || bounded->evidence != settlement::EvidenceStatus::Matched) {
                 return 37;
             }
-            if (!rejects(batch + "," + makeLog(settlement::maximumObservations, other) + "]}", blockJson,
-                    settlement::DecodeError::LogLimit)) {
+            if (!rejects(batch + "," + makeLog(settlement::maximumObservations, other) + "]}", blockJson, settlement::DecodeError::LogLimit)) {
                 return 38;
             }
             const auto ignored = decode(replace(receiptJson, token, other), blockJson);
@@ -451,38 +443,23 @@ int run(std::string_view scenario)
             }
             const auto unrelated = makeLog(2, other);
             const auto tail = std::string{receiptJson.substr(0, receiptJson.size() - 2)} + ",";
-            if (!rejects(tail + replace(unrelated, tx.toHex(), hash(9).toHex()) + "]}", blockJson,
-                    settlement::DecodeError::InvalidLog) ||
-                !rejects(tail + replace(unrelated, block.hash.toHex(), hash(9).toHex()) + "]}", blockJson,
-                    settlement::DecodeError::InvalidLog) ||
-                !rejects(tail + replace(unrelated, R"("data":"0x")", R"("data":"0xz1")") + "]}", blockJson,
-                    settlement::DecodeError::InvalidLog) ||
-                !rejects(tail + replace(unrelated, R"("topics":[])", R"("topics":[false])") + "]}", blockJson,
-                    settlement::DecodeError::InvalidLog) ||
-                !rejects(
-                    tail + replace(unrelated, R"("logIndex":"0x2")", R"("logIndex":"0x10000000000000000")") +
-                        "]}",
-                    blockJson, settlement::DecodeError::InvalidLog)) {
+            if (!rejects(tail + replace(unrelated, tx.toHex(), hash(9).toHex()) + "]}", blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, block.hash.toHex(), hash(9).toHex()) + "]}", blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, R"("data":"0x")", R"("data":"0xz1")") + "]}", blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, R"("topics":[])", R"("topics":[false])") + "]}", blockJson, settlement::DecodeError::InvalidLog) ||
+                !rejects(tail + replace(unrelated, R"("logIndex":"0x2")", R"("logIndex":"0x10000000000000000")") + "]}", blockJson,
+                    settlement::DecodeError::InvalidLog)) {
                 return 41;
             }
-            const auto invalidExpectation =
-                settlement::decodeReceipt("null", "", core::UInt256{}, tx, requirement.asset);
-            return !invalidExpectation &&
-                           invalidExpectation.error() ==
-                               settlement::DecodeFailure{settlement::DecodeError::InvalidExpectation}
-                       ? 0
-                       : 42;
+            const auto invalidExpectation = settlement::decodeReceipt("null", "", core::UInt256{}, tx, requirement.asset);
+            return !invalidExpectation && invalidExpectation.error() == settlement::DecodeFailure{settlement::DecodeError::InvalidExpectation} ? 0
+                                                                                                                                               : 42;
         }
-        if (!rejects(
-                receiptJson, replace(blockJson, "0x2b", "0x2c"), settlement::DecodeError::IdentityMismatch) ||
-            !rejects(
-                receiptJson, replace(blockJson, "0x3e9", "0x03e9"), settlement::DecodeError::InvalidBlock) ||
-            !rejects(replace(receiptJson, R"("status":"0x1")", R"("status":"0x0")"), blockJson,
-                settlement::DecodeError::InvalidReceipt) ||
-            !rejects(replace(receiptJson, R"("removed":false)", R"("removed":true)"), blockJson,
-                settlement::DecodeError::InvalidLog) ||
-            !rejects(replace(receiptJson, R"("logIndex":"0x1")", R"("logIndex":"0x0")"), blockJson,
-                settlement::DecodeError::InvalidLog) ||
+        if (!rejects(receiptJson, replace(blockJson, "0x2b", "0x2c"), settlement::DecodeError::IdentityMismatch) ||
+            !rejects(receiptJson, replace(blockJson, "0x3e9", "0x03e9"), settlement::DecodeError::InvalidBlock) ||
+            !rejects(replace(receiptJson, R"("status":"0x1")", R"("status":"0x0")"), blockJson, settlement::DecodeError::InvalidReceipt) ||
+            !rejects(replace(receiptJson, R"("removed":false)", R"("removed":true)"), blockJson, settlement::DecodeError::InvalidLog) ||
+            !rejects(replace(receiptJson, R"("logIndex":"0x1")", R"("logIndex":"0x0")"), blockJson, settlement::DecodeError::InvalidLog) ||
             !rejects(replace(receiptJson, "0x0000000000000000000000000000000000000000000000000000000000000033",
                          "0x1000000000000000000000000000000000000000000000000000000000000033"),
                 blockJson, settlement::DecodeError::InvalidEvent) ||

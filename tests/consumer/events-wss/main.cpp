@@ -96,11 +96,7 @@ std::string notification(std::string_view id, const events::BlockHeader& block)
 
 transport::WssEndpoint endpoint(const Fixture& server)
 {
-    return {.address = "127.0.0.1",
-        .hostname = "localhost",
-        .target = "/rpc",
-        .port = server.port(),
-        .caFile = server.certificate.string()};
+    return {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = server.port(), .caFile = server.certificate.string()};
 }
 
 transport::Options options()
@@ -202,16 +198,14 @@ private:
 // multiplexer selects a fresh scripted peer for each of the four requests.
 class ReadPeers final : public transport::Transport {
 public:
-    ReadPeers(const std::filesystem::path& path, const events::BlockHeader& block, std::string logs,
-        const events::BlockHeader& rechecked)
+    ReadPeers(const std::filesystem::path& path, const events::BlockHeader& block, std::string logs, const events::BlockHeader& rechecked)
     {
         const auto blockHash = block.position.hash.toHex();
-        const std::array methods{std::string{"eth_chainId"}, std::string{"eth_getBlockByHash"},
-            std::string{"eth_getLogs"}, std::string{"eth_getBlockByNumber"}};
-        const std::array params{std::string{"[]"}, "[\"" + blockHash + "\",false]",
-            "[{\"blockHash\":\"" + blockHash + "\"}]", "[\"" + quantity(block.position.number) + "\",false]"};
-        const std::array replies{
-            std::string{R"("0x1")"}, headerJson(block), std::move(logs), headerJson(rechecked)};
+        const std::array methods{
+            std::string{"eth_chainId"}, std::string{"eth_getBlockByHash"}, std::string{"eth_getLogs"}, std::string{"eth_getBlockByNumber"}};
+        const std::array params{std::string{"[]"}, "[\"" + blockHash + "\",false]", "[{\"blockHash\":\"" + blockHash + "\"}]",
+            "[\"" + quantity(block.position.number) + "\",false]"};
+        const std::array replies{std::string{R"("0x1")"}, headerJson(block), std::move(logs), headerJson(rechecked)};
         for (std::size_t index{}; index < m_peers.size(); ++index) {
             auto certificate = path;
             certificate += "-" + std::to_string(index) + ".pem";
@@ -222,8 +216,7 @@ public:
         }
     }
 
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (m_next >= m_peers.size() || !idle() || request.payload() != m_peers[m_next]->wire) {
             return std::unexpected{transport::Error::Unavailable};
@@ -349,8 +342,7 @@ int timedReconnect(const std::filesystem::path& base)
         return 30;
     }
     {
-        Fixture server{"", suffix(base, "-denim-old.pem"), false, true, false,
-            {{response(1, R"("old")"), notice("old", old)}}};
+        Fixture server{"", suffix(base, "-denim-old.pem"), false, true, false, {{response(1, R"("old")"), notice("old", old)}}};
         Subscription lost{server};
         if (!lost.start() || !lost.receive()) {
             return 31;
@@ -367,8 +359,7 @@ int timedReconnect(const std::filesystem::path& base)
         }
         cursor->interrupt();
     }
-    Fixture server{"", suffix(base, "-denim-fresh.pem"), false, true, false,
-        {{response(1, R"("new")"), notice("new", latest), notice("old", old)}}};
+    Fixture server{"", suffix(base, "-denim-fresh.pem"), false, true, false, {{response(1, R"("new")"), notice("new", latest), notice("old", old)}}};
     Subscription fresh{server};
     if (!fresh.start() || !fresh.receive()) {
         return 34;
@@ -409,8 +400,7 @@ int reconnect(std::string_view test, const std::filesystem::path& base)
         return 11;
     }
     {
-        Fixture server{"", suffix(base, "-old.pem"), false, true, false,
-            {{response(1, R"("old")"), notification("old", old)}}};
+        Fixture server{"", suffix(base, "-old.pem"), false, true, false, {{response(1, R"("old")"), notification("old", old)}}};
         Subscription lost{server};
         if (!lost.start() || !lost.receive()) {
             return 12;
@@ -580,8 +570,7 @@ int main(int argc, char** argv)
 {
     if (argc == 5 && std::string_view{argv[1]} == "live-denim") {
         try {
-            return liveDenim(
-                {.address = argv[2], .hostname = argv[3], .target = "/", .port = 443, .caFile = argv[4]});
+            return liveDenim({.address = argv[2], .hostname = argv[3], .target = "/", .port = 443, .caFile = argv[4]});
         } catch (const std::exception&) {
             return 48;
         }

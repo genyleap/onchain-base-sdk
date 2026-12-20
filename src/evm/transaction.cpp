@@ -50,9 +50,8 @@ std::expected<Preimage, Error> prepare(const core::UInt256& expectedChainId, con
     const auto destination =
         fields.destination ? rlp::encodeBytes(fields.destination->bytes()) : rlp::encodeBytes({});
     std::array items{rlp::encodeUnsigned(fields.chainId.bytes()), encodeUint64(fields.nonce),
-        rlp::encodeUnsigned(fields.maxPriorityFeePerGas.bytes()),
-        rlp::encodeUnsigned(fields.maxFeePerGas.bytes()), encodeUint64(fields.gasLimit), destination,
-        rlp::encodeUnsigned(fields.value.bytes()), rlp::encodeBytes(fields.calldata), rlp::encodeList({})};
+        rlp::encodeUnsigned(fields.maxPriorityFeePerGas.bytes()), rlp::encodeUnsigned(fields.maxFeePerGas.bytes()), encodeUint64(fields.gasLimit),
+        destination, rlp::encodeUnsigned(fields.value.bytes()), rlp::encodeBytes(fields.calldata), rlp::encodeList({})};
     rlp::EncodedItems encoded;
     encoded.reserve(items.size());
     for (auto& item : items) {

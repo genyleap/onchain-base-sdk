@@ -108,8 +108,7 @@ public:
     {
     }
 
-    std::expected<std::optional<account::SessionState>, account::SessionReadError> read(
-        const account::SessionLookup& lookup) noexcept override
+    std::expected<std::optional<account::SessionState>, account::SessionReadError> read(const account::SessionLookup& lookup) noexcept override
     {
         ++reads;
         matched = lookup.relyingParty == expectedScope.relyingParty && lookup.id == hash(4) &&
@@ -139,12 +138,10 @@ int lifecycle()
     using account::RevocationOutcome;
     using account::SessionLifecycleError;
     const auto current = policy();
-    const account::SessionLookup lookup{
-        expectedScope.relyingParty, hash(4), current.account, current.chainId, current.now};
-    const account::SessionState initial{
-        {lookup.relyingParty, {lookup.id, current.now + time::minutes{3}},
-            {lookup.account, {lookup.chainId, 42, hash(1)}, current.now - time::seconds{10},
-                current.now - time::seconds{5}, finality::Status::Unsafe}},
+    const account::SessionLookup lookup{expectedScope.relyingParty, hash(4), current.account, current.chainId, current.now};
+    const account::SessionState initial{{lookup.relyingParty, {lookup.id, current.now + time::minutes{3}},
+                                            {lookup.account, {lookup.chainId, 42, hash(1)}, current.now - time::seconds{10},
+                                                current.now - time::seconds{5}, finality::Status::Unsafe}},
         current.now, std::nullopt};
     LifecycleProbe store{initial};
     const auto rejects = [](const auto& result, SessionLifecycleError error) {
@@ -242,12 +239,11 @@ int lifecycle()
     if (!account::revokeSession(lookup, store) || store.revocations != 1 || !store.matched) {
         return 69;
     }
-    for (const auto [outcome, error] :
-        std::array{std::pair{RevocationOutcome::AlreadyRevoked, SessionLifecycleError::AlreadyRevoked},
-            std::pair{RevocationOutcome::MissingOrMismatch, SessionLifecycleError::MissingOrMismatch},
-            std::pair{RevocationOutcome::Unavailable, SessionLifecycleError::Unavailable},
-            std::pair{RevocationOutcome::Indeterminate, SessionLifecycleError::Indeterminate},
-            std::pair{static_cast<RevocationOutcome>(99), SessionLifecycleError::Indeterminate}}) {
+    for (const auto [outcome, error] : std::array{std::pair{RevocationOutcome::AlreadyRevoked, SessionLifecycleError::AlreadyRevoked},
+             std::pair{RevocationOutcome::MissingOrMismatch, SessionLifecycleError::MissingOrMismatch},
+             std::pair{RevocationOutcome::Unavailable, SessionLifecycleError::Unavailable},
+             std::pair{RevocationOutcome::Indeterminate, SessionLifecycleError::Indeterminate},
+             std::pair{static_cast<RevocationOutcome>(99), SessionLifecycleError::Indeterminate}}) {
         store.outcome = outcome;
         const auto before = store.revocations;
         if (!rejects(account::revokeSession(lookup, store), error) || store.revocations != before + 1 ||
@@ -299,8 +295,7 @@ int run(std::string_view scenario)
         // Scripted providers exercise exact policy/store composition, not real signatures.
         const Keccak extendedKeccak{};
         const Recovery extendedRecovery{};
-        const auto signedMessage = verification::VerifiedMessage::verifyExtended(
-            text, extended, *signature, extendedKeccak, extendedRecovery);
+        const auto signedMessage = verification::VerifiedMessage::verifyExtended(text, extended, *signature, extendedKeccak, extendedRecovery);
         if (!signedMessage || signedMessage->message().text != text) {
             return 30;
         }
@@ -383,12 +378,10 @@ int run(std::string_view scenario)
             !store.matched || !store.challengeProbe.matched || store.challengeProbe.calls != 1) {
             return 46;
         }
-        const std::array outcomes{challenge::Outcome::AlreadyConsumed, challenge::Outcome::MissingOrMismatch,
-            challenge::Outcome::Expired, challenge::Outcome::Unavailable, challenge::Outcome::Indeterminate,
-            static_cast<challenge::Outcome>(99)};
-        const std::array errors{challenge::Error::AlreadyConsumed, challenge::Error::MissingOrMismatch,
-            challenge::Error::Expired, challenge::Error::Unavailable, challenge::Error::Indeterminate,
-            challenge::Error::Indeterminate};
+        const std::array outcomes{challenge::Outcome::AlreadyConsumed, challenge::Outcome::MissingOrMismatch, challenge::Outcome::Expired,
+            challenge::Outcome::Unavailable, challenge::Outcome::Indeterminate, static_cast<challenge::Outcome>(99)};
+        const std::array errors{challenge::Error::AlreadyConsumed, challenge::Error::MissingOrMismatch, challenge::Error::Expired,
+            challenge::Error::Unavailable, challenge::Error::Indeterminate, challenge::Error::Indeterminate};
         for (std::size_t i{}; i < outcomes.size(); ++i) {
             store.challengeProbe.outcome = outcomes[i];
             const auto failed = establish();
@@ -404,8 +397,7 @@ int run(std::string_view scenario)
                 "\nResources:\n- https://example.invalid/terms";
         const Keccak extendedKeccak{};
         const Recovery extendedRecovery{};
-        const auto signedMessage = verification::VerifiedMessage::verifyExtended(
-            text, extended, *signature, extendedKeccak, extendedRecovery);
+        const auto signedMessage = verification::VerifiedMessage::verifyExtended(text, extended, *signature, extendedKeccak, extendedRecovery);
         if (!signedMessage) {
             return 48;
         }
@@ -469,12 +461,10 @@ int run(std::string_view scenario)
             result->finality != finality::Status::Unsafe || store.calls != 1 || !store.matched) {
             return 28;
         }
-        const std::array outcomes{challenge::Outcome::AlreadyConsumed, challenge::Outcome::MissingOrMismatch,
-            challenge::Outcome::Expired, challenge::Outcome::Unavailable, challenge::Outcome::Indeterminate,
-            static_cast<challenge::Outcome>(99)};
-        const std::array errors{challenge::Error::AlreadyConsumed, challenge::Error::MissingOrMismatch,
-            challenge::Error::Expired, challenge::Error::Unavailable, challenge::Error::Indeterminate,
-            challenge::Error::Indeterminate};
+        const std::array outcomes{challenge::Outcome::AlreadyConsumed, challenge::Outcome::MissingOrMismatch, challenge::Outcome::Expired,
+            challenge::Outcome::Unavailable, challenge::Outcome::Indeterminate, static_cast<challenge::Outcome>(99)};
+        const std::array errors{challenge::Error::AlreadyConsumed, challenge::Error::MissingOrMismatch, challenge::Error::Expired,
+            challenge::Error::Unavailable, challenge::Error::Indeterminate, challenge::Error::Indeterminate};
         for (std::size_t i{}; i < outcomes.size(); ++i) {
             store.outcome = outcomes[i];
             const auto rejected = consume();

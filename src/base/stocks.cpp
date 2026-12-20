@@ -104,8 +104,7 @@ bool timestamp(std::string_view text)
 }
 
 template <typename Predicate>
-bool optionalString(
-    const json::Node& node, std::string_view key, std::optional<std::string>& result, Predicate valid)
+bool optionalString(const json::Node& node, std::string_view key, std::optional<std::string>& result, Predicate valid)
 {
     const auto* value = json::field(node, key);
     if (!value) {
@@ -471,8 +470,7 @@ std::expected<CorporateActions, Failure> decodeCorporateActions(
     return result;
 }
 
-std::expected<CorporateActionDetails, Failure> decodeCorporateAction(
-    std::uint16_t status, std::string_view body, const ActionPolicy& policy)
+std::expected<CorporateActionDetails, Failure> decodeCorporateAction(std::uint16_t status, std::string_view body, const ActionPolicy& policy)
 {
     if (!validMetadataPolicy(policy.token) || !uuid(policy.id)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -535,8 +533,7 @@ std::expected<CorporateActionDetails, Failure> decodeCorporateAction(
     return result;
 }
 
-std::expected<Metadata, Failure> decodeMetadata(
-    std::uint16_t status, std::string_view body, const MetadataPolicy& policy)
+std::expected<Metadata, Failure> decodeMetadata(std::uint16_t status, std::string_view body, const MetadataPolicy& policy)
 {
     if (!validTokenPolicy(policy.token) || !validTicker(policy.ticker)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -638,8 +635,7 @@ std::expected<Prospectuses, Failure> decodeProspectuses(std::uint16_t status, st
     return result;
 }
 
-std::expected<ProtocolContracts, Failure> decodeProtocolContracts(
-    std::uint16_t status, std::string_view body, const core::UInt256& chainId)
+std::expected<ProtocolContracts, Failure> decodeProtocolContracts(std::uint16_t status, std::string_view body, const core::UInt256& chainId)
 {
     if (chainId == core::UInt256{}) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -687,8 +683,7 @@ std::expected<ProtocolContracts, Failure> decodeProtocolContracts(
     return std::move(*selected);
 }
 
-std::expected<NavFeed, Failure> decodeNavFeed(
-    std::uint16_t status, std::string_view body, const TokenPolicy& policy)
+std::expected<NavFeed, Failure> decodeNavFeed(std::uint16_t status, std::string_view body, const TokenPolicy& policy)
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -726,8 +721,7 @@ std::expected<NavFeed, Failure> decodeNavFeed(
     return result;
 }
 
-std::expected<TotalSupply, Failure> decodeTotalSupply(
-    std::uint16_t status, std::string_view body, const TokenPolicy& policy)
+std::expected<TotalSupply, Failure> decodeTotalSupply(std::uint16_t status, std::string_view body, const TokenPolicy& policy)
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -742,8 +736,7 @@ std::expected<TotalSupply, Failure> decodeTotalSupply(
     return TotalSupply{policy, root->text};
 }
 
-std::expected<core::UInt256, SupplyConversionError> toAtomicSupply(
-    const TotalSupply& supply, std::uint8_t decimals)
+std::expected<core::UInt256, SupplyConversionError> toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals)
 {
     if (!validTokenPolicy(supply.token)) {
         return std::unexpected{SupplyConversionError::InvalidPolicy};
@@ -829,8 +822,7 @@ std::expected<core::UInt256, SupplyConversionError> toAtomicSupply(
     return *value;
 }
 
-std::expected<SupplyReadPlan, SupplyReadFailure> prepareSupplyRead(
-    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block)
+std::expected<SupplyReadPlan, SupplyReadFailure> prepareSupplyRead(const SupplyReadPolicy& policy, const base::finality::BlockPosition& block)
 {
     namespace contract = evm::contract;
     namespace erc20 = contract::erc20;
@@ -849,8 +841,7 @@ std::expected<SupplyReadPlan, SupplyReadFailure> prepareSupplyRead(
     if (!supply) {
         return std::unexpected{SupplyReadFailure{supply.error()}};
     }
-    return SupplyReadPlan{{{SupplyReadMethod::Decimals, std::move(*decimals), block},
-        {SupplyReadMethod::TotalSupply, std::move(*supply), block}}};
+    return SupplyReadPlan{{{SupplyReadMethod::Decimals, std::move(*decimals), block}, {SupplyReadMethod::TotalSupply, std::move(*supply), block}}};
 }
 
 std::expected<SupplyChainObservation, SupplyReadFailure> confirmSupplyRead(const SupplyReadPolicy& policy,
@@ -888,9 +879,8 @@ std::expected<SupplyChainObservation, SupplyReadFailure> confirmSupplyRead(const
     return SupplyChainObservation{policy.token, block, *decimals, *supply};
 }
 
-std::expected<SupplyComparison, SupplyReadFailure> compareSupplyRead(std::uint16_t status,
-    std::string_view body, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies)
+std::expected<SupplyComparison, SupplyReadFailure> compareSupplyRead(std::uint16_t status, std::string_view body, const SupplyReadPolicy& policy,
+    const base::finality::BlockPosition& block, std::span<const SupplyReadReply> replies)
 {
     const auto observed = confirmSupplyRead(policy, block, replies);
     if (!observed) {
@@ -959,11 +949,9 @@ std::expected<Catalog, Failure> decodeCatalog(std::uint16_t status, std::string_
 
 namespace {
 
-template <typename Sequence, typename SequenceError, typename Input, typename Decode, typename SequenceRows,
-    typename PageRows, typename Identity>
-std::expected<Sequence, std::variant<Failure, SequenceError>> decodeSequence(std::span<const Input> pages,
-    std::size_t pageLimit, Decode decode, SequenceRows sequenceRows, PageRows pageRows, Identity identity,
-    SequenceError duplicate)
+template <typename Sequence, typename SequenceError, typename Input, typename Decode, typename SequenceRows, typename PageRows, typename Identity>
+std::expected<Sequence, std::variant<Failure, SequenceError>> decodeSequence(std::span<const Input> pages, std::size_t pageLimit, Decode decode,
+    SequenceRows sequenceRows, PageRows pageRows, Identity identity, SequenceError duplicate)
 {
     using SequenceFailure = std::variant<Failure, SequenceError>;
     if (pages.empty() || pages.size() > pageLimit) {
@@ -1004,11 +992,9 @@ std::expected<Sequence, std::variant<Failure, SequenceError>> decodeSequence(std
 
 }
 
-std::expected<CatalogSequence, CatalogSequenceFailure> decodeCatalogSequence(
-    std::span<const CatalogPageInput> pages)
+std::expected<CatalogSequence, CatalogSequenceFailure> decodeCatalogSequence(std::span<const CatalogPageInput> pages)
 {
-    return decodeSequence<CatalogSequence>(pages, maximumCatalogPages, decodeCatalog,
-        &CatalogSequence::tokens, &Catalog::tokens, &Stock::contract,
+    return decodeSequence<CatalogSequence>(pages, maximumCatalogPages, decodeCatalog, &CatalogSequence::tokens, &Catalog::tokens, &Stock::contract,
         CatalogSequenceError::DuplicateContract);
 }
 
@@ -1020,8 +1006,7 @@ std::expected<CorporateActionSequence, CorporateActionSequenceFailure> decodeCor
         [&](std::uint16_t status, std::string_view body) {
             return decodeCorporateActions(status, body, policy);
         },
-        &CorporateActionSequence::actions, &CorporateActions::actions, &CorporateAction::id,
-        CorporateActionSequenceError::DuplicateAction);
+        &CorporateActionSequence::actions, &CorporateActions::actions, &CorporateAction::id, CorporateActionSequenceError::DuplicateAction);
 }
 
 namespace {
@@ -1065,8 +1050,7 @@ AssetReadRequest::AssetReadRequest(AssetKind kind, const MetadataPolicy& policy,
 {
 }
 
-std::expected<AssetReadRequest, AssetError> AssetReadRequest::create(
-    AssetKind kind, const MetadataPolicy& policy)
+std::expected<AssetReadRequest, AssetError> AssetReadRequest::create(AssetKind kind, const MetadataPolicy& policy)
 {
     if (!validMetadataPolicy(policy)) {
         return std::unexpected{AssetError::InvalidPolicy};
@@ -1087,8 +1071,7 @@ std::string_view AssetReadRequest::target() const& noexcept
     return m_target;
 }
 
-std::expected<AssetObservation, AssetError> AssetReadRequest::correlate(
-    std::uint16_t status, std::span<const std::string_view> locations) const
+std::expected<AssetObservation, AssetError> AssetReadRequest::correlate(std::uint16_t status, std::span<const std::string_view> locations) const
 {
     if (status == 302) {
         if (locations.size() != 1) {
@@ -1180,8 +1163,7 @@ ReadRequest ReadRequest::prospectuses()
     return ReadRequest{Kind::Prospectuses, std::string{baseTarget} + "/prospectuses"};
 }
 
-std::expected<ReadRequest, Failure> ReadRequest::actions(
-    std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy)
+std::expected<ReadRequest, Failure> ReadRequest::actions(std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy)
 {
     if (pageSize == 0 || pageSize > maximumCatalogRecords || (policy && !validMetadataPolicy(*policy))) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -1246,11 +1228,9 @@ std::expected<ReadResult, Failure> ReadRequest::correlate(std::uint16_t status, 
     case Kind::Prospectuses:
         return readResult(decodeProspectuses(status, body));
     case Kind::Actions:
-        return readResult(decodeCorporateActions(
-            status, body, m_token ? std::optional{MetadataPolicy{*m_token, m_ticker}} : std::nullopt));
+        return readResult(decodeCorporateActions(status, body, m_token ? std::optional{MetadataPolicy{*m_token, m_ticker}} : std::nullopt));
     case Kind::Action:
-        return readResult(
-            decodeCorporateAction(status, body, ActionPolicy{MetadataPolicy{*m_token, m_ticker}, m_id}));
+        return readResult(decodeCorporateAction(status, body, ActionPolicy{MetadataPolicy{*m_token, m_ticker}, m_id}));
     }
     return std::unexpected{Failure{Error::InvalidPolicy}};
 }

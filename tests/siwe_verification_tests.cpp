@@ -56,8 +56,7 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    std::expected<crypto::PublicKey, crypto::Error> recover(
-        const core::Hash256& digest, const crypto::Signature& signature) const override
+    std::expected<crypto::PublicKey, crypto::Error> recover(const core::Hash256& digest, const crypto::Signature& signature) const override
     {
         ++calls;
         if (fail || digest != *core::Hash256::fromHex(fixtureDigest) ||
@@ -135,12 +134,8 @@ int run(std::string_view scenario)
                    : 5;
     }
     if (scenario == "checksum") {
-        const auto wrong = VerifiedMessage::verify(
-            changed(fixtureAddress, fixtureLowerAddress), expected, *signature, keccak, recovery);
-        return !wrong && wrong.error() == Failure{verification::Error::ChecksumMismatch} &&
-                       keccak.inputs.size() == 1 && recovery.calls == 0
-                   ? 0
-                   : 6;
+        const auto wrong = VerifiedMessage::verify(changed(fixtureAddress, fixtureLowerAddress), expected, *signature, keccak, recovery);
+        return !wrong && wrong.error() == Failure{verification::Error::ChecksumMismatch} && keccak.inputs.size() == 1 && recovery.calls == 0 ? 0 : 6;
     }
     if (scenario == "providers") {
         for (std::size_t failAt{1}; failAt <= 3; ++failAt) {

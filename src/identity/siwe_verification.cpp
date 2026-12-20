@@ -42,9 +42,8 @@ std::expected<void, Failure> checkChecksum(const siwe::Message& message, const c
     return {};
 }
 
-std::expected<core::Hash256, Failure> verifyDigest(const siwe::Message& message,
-    const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery)
+std::expected<core::Hash256, Failure> verifyDigest(
+    const siwe::Message& message, const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
 {
     if (const auto checked = checkChecksum(message, keccak); !checked) {
         return std::unexpected{checked.error()};
@@ -74,9 +73,8 @@ VerifiedMessage::VerifiedMessage(siwe::Message message, core::Hash256 digest)
 {
 }
 
-std::expected<VerifiedMessage, Failure> VerifiedMessage::verify(std::string_view input,
-    const siwe::Policy& policy, const crypto::Signature& signature, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery)
+std::expected<VerifiedMessage, Failure> VerifiedMessage::verify(std::string_view input, const siwe::Policy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
 {
     auto message = siwe::validate(input, policy);
     if (!message) {
@@ -89,9 +87,8 @@ std::expected<VerifiedMessage, Failure> VerifiedMessage::verify(std::string_view
     return VerifiedMessage{std::move(*message), *digest};
 }
 
-std::expected<VerifiedMessage, Failure> VerifiedMessage::verifyExtended(std::string_view input,
-    const siwe::ExtendedPolicy& policy, const crypto::Signature& signature,
-    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
+std::expected<VerifiedMessage, Failure> VerifiedMessage::verifyExtended(std::string_view input, const siwe::ExtendedPolicy& policy,
+    const crypto::Signature& signature, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
 {
     auto message = siwe::validateExtended(input, policy);
     if (!message) {

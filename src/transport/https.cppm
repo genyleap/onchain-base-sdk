@@ -43,8 +43,7 @@ enum class HttpsError {
 class HttpsTransport final : public Transport {
 public:
     /** @brief Validate endpoint, establish trust configuration; may allocate. */
-    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> create(
-        HttpsEndpoint endpoint);
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> create(HttpsEndpoint endpoint);
 
     /**
      * @brief Explicitly enable asynchronous system resolution of hostname.
@@ -53,8 +52,7 @@ public:
      * Cancellation completes on poll; another submission is refused until
      * an outstanding cancelled native lookup has drained.
      */
-    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> createResolved(
-        HttpsEndpoint endpoint);
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> createResolved(HttpsEndpoint endpoint);
 
     ~HttpsTransport() override;
     HttpsTransport(const HttpsTransport&) = delete;
@@ -70,8 +68,7 @@ public:
      * evidence. The caller selects the trust roots and must reject a mismatch
      * before dispatch. A match does not authenticate a service or grant approval.
      */
-    [[nodiscard]] bool matchesEndpoint(
-        std::string_view hostname, std::uint16_t port, std::string_view target) const noexcept;
+    [[nodiscard]] bool matchesEndpoint(std::string_view hostname, std::uint16_t port, std::string_view target) const noexcept;
 
     /** @brief Accept at most one operation, with no blocking network I/O. */
     [[nodiscard]] std::expected<void, Error> submit(Request request, Completion completion) override;
@@ -87,8 +84,7 @@ public:
 
 private:
     struct Impl;
-    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> createImpl(
-        HttpsEndpoint endpoint, bool resolve);
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsTransport>, HttpsError> createImpl(HttpsEndpoint endpoint, bool resolve);
     explicit HttpsTransport(std::unique_ptr<Impl> impl) noexcept;
 
     std::unique_ptr<Impl> m_impl;
@@ -115,20 +111,17 @@ struct HttpsOrigin final {
 class HttpsHttpTransport final : public http::Transport {
 public:
     /** @brief Numeric routing address required; validate TLS identity. */
-    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> create(
-        HttpsOrigin origin);
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> create(HttpsOrigin origin);
 
     /** @brief Explicitly opt into asynchronous system DNS; address must be empty. */
-    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> createResolved(
-        HttpsOrigin origin);
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> createResolved(HttpsOrigin origin);
 
     ~HttpsHttpTransport() override;
     HttpsHttpTransport(const HttpsHttpTransport&) = delete;
     HttpsHttpTransport& operator=(const HttpsHttpTransport&) = delete;
 
     /** @brief Accept at most one operation, with no blocking network I/O. */
-    [[nodiscard]] std::expected<void, Error> submit(
-        http::Request request, http::Completion completion) override;
+    [[nodiscard]] std::expected<void, Error> submit(http::Request request, http::Completion completion) override;
 
     /** @brief Match the immutable configured TLS DNS identity and destination port.
      * @note ASCII case-insensitive DNS comparison; not evidence of a completed handshake.
@@ -147,8 +140,7 @@ public:
 
 private:
     struct Impl;
-    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> createImpl(
-        HttpsOrigin origin, bool resolve);
+    [[nodiscard]] static std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> createImpl(HttpsOrigin origin, bool resolve);
     explicit HttpsHttpTransport(std::unique_ptr<Impl> impl) noexcept;
 
     std::unique_ptr<Impl> m_impl;

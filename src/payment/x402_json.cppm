@@ -89,8 +89,7 @@ using SettlementFailure = std::variant<Error, encoding::json::Error, SettlementE
  * no chain query, confirmation, delivery evidence, payment or retry.
  * Inputs borrowed synchronously; output owns all data. Allocation may throw.
  */
-[[nodiscard]] std::expected<SettlementReport, SettlementFailure> decodeSettlement(
-    std::string_view input, const SettlementPolicy& policy);
+[[nodiscard]] std::expected<SettlementReport, SettlementFailure> decodeSettlement(std::string_view input, const SettlementPolicy& policy);
 
 /** @brief Independently established exact values from a reviewed authorization.
  * @note requirement.maximumAmount and maximumTimeoutSeconds are exact expected
@@ -126,6 +125,5 @@ using PayloadFailure = std::variant<Failure, PayloadError>;
  * have been checked independently. No freshness, approval, chain or replay proof.
  * No returned signature, serialization, signer, I/O or submission. May allocate.
  */
-[[nodiscard]] std::expected<void, PayloadFailure> validatePayload(
-    std::string_view input, const PayloadExpectation& expected);
+[[nodiscard]] std::expected<void, PayloadFailure> validatePayload(std::string_view input, const PayloadExpectation& expected);
 }

@@ -75,8 +75,7 @@ std::string accountParams(const core::Address& sender, const core::Hash256& hash
     return "[\"" + sender.toHex() + R"(",{"blockHash":")" + hash.toHex() + R"(","requireCanonical":true}])";
 }
 
-bool sameOracle(const oracle::rpc::Observation& observed, const oracle::PreparedCall& expected,
-    const signing::BlockObservation& block)
+bool sameOracle(const oracle::rpc::Observation& observed, const oracle::PreparedCall& expected, const signing::BlockObservation& block)
 {
     return expected && observed.profile == oracle::Profile::Isthmus &&
            observed.call.target.chainId == expected->target.chainId &&
@@ -174,8 +173,7 @@ std::expected<std::optional<AccountObservation>, ReadFailure> AccountReadSession
             return std::unexpected{ReadFailure{Error::InvalidReply}};
         }
         m_nonce = *nonce;
-        return dispatch("eth_getBlockByNumber", "[\"" + number(m_block.number).toQuantity() + "\",false]",
-            Phase::HeaderPending);
+        return dispatch("eth_getBlockByNumber", "[\"" + number(m_block.number).toQuantity() + "\",false]", Phase::HeaderPending);
     }
     case Phase::HeaderPending: {
         constexpr std::array keys{std::string_view{"number"}, std::string_view{"hash"},
@@ -208,9 +206,8 @@ Phase AccountReadSession::phase() const noexcept
     return m_phase;
 }
 
-std::expected<Review, CaptureFailure> capture(const Terms& terms, const txrpc::SimulationResult& simulated,
-    const AccountObservation& account, const oracle::rpc::Observation& l1,
-    const oracle::rpc::Observation& operatorFee, const SupplementalEvidence& supplemental, std::uint64_t now)
+std::expected<Review, CaptureFailure> capture(const Terms& terms, const txrpc::SimulationResult& simulated, const AccountObservation& account,
+    const oracle::rpc::Observation& l1, const oracle::rpc::Observation& operatorFee, const SupplementalEvidence& supplemental, std::uint64_t now)
 {
     const auto prepared = simulated.evidence.prepared();
     const auto block = simulated.evidence.block();
@@ -246,9 +243,8 @@ std::expected<Review, CaptureFailure> capture(const Terms& terms, const txrpc::S
     if (!effective) {
         return std::unexpected{CaptureFailure{Error::FeeBudgetExceeded}};
     }
-    const Observation observation{block.chainId, block.hash, block.number, account.timestampSeconds,
-        account.sender, account.nonce, std::move(preimage), SimulationOutcome::Succeeded,
-        supplemental.estimatedGas, *effective, l1.fee, operatorFee.fee, account.balanceWei,
+    const Observation observation{block.chainId, block.hash, block.number, account.timestampSeconds, account.sender, account.nonce,
+        std::move(preimage), SimulationOutcome::Succeeded, supplemental.estimatedGas, *effective, l1.fee, operatorFee.fee, account.balanceWei,
         {supplemental.effects.begin(), supplemental.effects.end()}};
     auto review = Review::capture(terms, observation, now);
     if (!review) {

@@ -43,8 +43,7 @@ finality::BlockPosition candidate(std::uint64_t number, std::uint8_t last)
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -166,9 +165,8 @@ int failures()
         ScriptedTransport io;
         client::Client endpoint{io};
         rpc::ReadSession session{endpoint, candidate(15, 15), controls()};
-        std::vector<std::string> replies{R"("0x14a34")", header("0xa", 10, 9), header("0x14", 20, 19),
-            header("0x1e", 30, 29), header("0xf", 15, 14), header("0xa", 10, 9), header("0x14", 20, 19),
-            header("0x1e", 30, 29), header("0xf", 15, 14)};
+        std::vector<std::string> replies{R"("0x14a34")", header("0xa", 10, 9), header("0x14", 20, 19), header("0x1e", 30, 29), header("0xf", 15, 14),
+            header("0xa", 10, 9), header("0x14", 20, 19), header("0x1e", 30, 29), header("0xf", 15, 14)};
         if (mode == 0) {
             replies[0] = R"("0x1")";
         } else if (mode == 1) {

@@ -48,8 +48,7 @@ std::expected<void, Failure> consumeImpl(const verification::VerifiedMessage& ve
 
 }
 
-std::expected<void, Failure> consume(const verification::VerifiedMessage& verified,
-    const siwe::Policy& current, const Scope& scope, Store& store)
+std::expected<void, Failure> consume(const verification::VerifiedMessage& verified, const siwe::Policy& current, const Scope& scope, Store& store)
 {
     return consumeImpl(verified, current, scope, store, [&current](std::string_view text) {
         return siwe::validate(text, current);

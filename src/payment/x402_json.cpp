@@ -68,8 +68,7 @@ std::optional<std::uint64_t> integer(const Node& object, std::string_view key)
     return value;
 }
 
-std::expected<Requirement, Failure> decodeOption(
-    const Node& resource, const Node& option, std::uint32_t version, const Policy& policy)
+std::expected<Requirement, Failure> decodeOption(const Node& resource, const Node& option, std::uint32_t version, const Policy& policy)
 {
     if (!hasOnly(resource, {"url", "description", "mimeType"}) ||
         !hasOnly(option, {"scheme", "network", "amount", "asset", "payTo", "maxTimeoutSeconds", "extra"})) {
@@ -159,8 +158,7 @@ std::expected<Requirement, Failure> decode(std::string_view input, const Policy&
     return decodeOption(*resource, option, static_cast<std::uint32_t>(*version), policy);
 }
 
-std::expected<SettlementReport, SettlementFailure> decodeSettlement(
-    std::string_view input, const SettlementPolicy& policy)
+std::expected<SettlementReport, SettlementFailure> decodeSettlement(std::string_view input, const SettlementPolicy& policy)
 {
     constexpr core::Address zeroAddress{core::Address::Bytes{}};
     constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
@@ -180,8 +178,7 @@ std::expected<SettlementReport, SettlementFailure> decodeSettlement(
     if (root->kind != Kind::Object) {
         return std::unexpected{SettlementFailure{Error::InvalidSchema}};
     }
-    if (!hasOnly(*root, {"success", "network", "transaction", "payer", "amount", "errorReason",
-                            "errorMessage", "extensions"})) {
+    if (!hasOnly(*root, {"success", "network", "transaction", "payer", "amount", "errorReason", "errorMessage", "extensions"})) {
         return std::unexpected{SettlementFailure{Error::UnsupportedField}};
     }
     const auto* success = field(*root, "success");
@@ -271,8 +268,7 @@ std::expected<void, PayloadFailure> validatePayload(std::string_view input, cons
     }
     // The independent signature expectation is a wire value, not a signer.
     // Compare decoded r/s bytes and the explicit 27/28 recovery byte.
-    const auto signatureParts = [zeroHash](
-                                    std::string_view value) -> std::optional<std::array<core::Hash256, 2>> {
+    const auto signatureParts = [zeroHash](std::string_view value) -> std::optional<std::array<core::Hash256, 2>> {
         if (value.size() != 132 || !value.starts_with("0x") ||
             (value.substr(130) != "1b" && value.substr(130) != "1B" && value.substr(130) != "1c" &&
                 value.substr(130) != "1C")) {

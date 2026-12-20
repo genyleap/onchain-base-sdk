@@ -72,8 +72,7 @@ core::UInt256 divideMillion(const core::UInt256& value) noexcept
 
 }
 
-std::expected<core::UInt256, OperatorError> operatorFee(
-    OperatorFormula formula, const OperatorInputs& inputs) noexcept
+std::expected<core::UInt256, OperatorError> operatorFee(OperatorFormula formula, const OperatorInputs& inputs) noexcept
 {
     if (formula != OperatorFormula::Isthmus && formula != OperatorFormula::Jovian) {
         return std::unexpected{OperatorError::UnsupportedFormula};

@@ -55,10 +55,8 @@ int run(std::string_view scenario)
 {
     auto expected = policy();
     if (scenario == "extended") {
-        constexpr std::array<std::string_view, 2> resources{
-            "https://example.invalid/terms", "https://other.invalid/profile"};
-        siwe::ExtendedPolicy extended{expected, "Accept terms: https://example.invalid/terms",
-            "2024-02-29T00:00:30Z", "request-1", resources};
+        constexpr std::array<std::string_view, 2> resources{"https://example.invalid/terms", "https://other.invalid/profile"};
+        siwe::ExtendedPolicy extended{expected, "Accept terms: https://example.invalid/terms", "2024-02-29T00:00:30Z", "request-1", resources};
         auto message = changed("\n\n\nURI", "\n\nAccept terms: https://example.invalid/terms\n\nURI");
         message += "\nNot Before: 2024-02-29T00:00:30Z\nRequest ID: request-1"
                    "\nResources:\n- https://example.invalid/terms\n- https://other.invalid/profile";
@@ -128,8 +126,7 @@ int run(std::string_view scenario)
     }
     if (scenario == "identity") {
         using siwe::Error;
-        if (!rejects(
-                changed("example.invalid wants", "other.invalid wants"), Error::OriginMismatch, expected) ||
+        if (!rejects(changed("example.invalid wants", "other.invalid wants"), Error::OriginMismatch, expected) ||
             !rejects("http://" + std::string{fixture}, Error::OriginMismatch, expected) ||
             !rejects(changed("0000000033", "0000000034"), Error::AccountMismatch, expected) ||
             !rejects(changed("84532", "8453"), Error::ChainMismatch, expected) ||
@@ -164,8 +161,7 @@ int run(std::string_view scenario)
             !rejects(fractional("00:00:00.999Z", "00:00:00.001Z"), Error::InvalidTime, expected)) {
             return 21;
         }
-        for (const auto invalid : {"00:00:00.Z", "00:00:00.1Z", "00:00:00.0000Z", "00:00:00.0a0Z",
-                 "00:00:00.000z", "00:00:00+00:00"}) {
+        for (const auto invalid : {"00:00:00.Z", "00:00:00.1Z", "00:00:00.0000Z", "00:00:00.0a0Z", "00:00:00.000z", "00:00:00+00:00"}) {
             if (!rejects(fractional(invalid, "00:05:00.123Z"), Error::InvalidTime, expected)) {
                 return 22;
             }

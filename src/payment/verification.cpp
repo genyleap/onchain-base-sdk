@@ -14,15 +14,13 @@ import onchain.payment.x402.approval;
 
 namespace onchain::payment::x402::verification {
 
-VerifiedAuthorization::VerifiedAuthorization(
-    const approval::ApprovedAuthorization& approved, crypto::Signature signature)
+VerifiedAuthorization::VerifiedAuthorization(const approval::ApprovedAuthorization& approved, crypto::Signature signature)
     : m_approved(approved), m_signature(signature)
 {
 }
 
-std::expected<VerifiedAuthorization, Failure> VerifiedAuthorization::verify(
-    const approval::ApprovedAuthorization& approved, const approval::Observation& current,
-    const approval::Policy& policy, crypto::Signature signature, const crypto::KeccakProvider& keccak,
+std::expected<VerifiedAuthorization, Failure> VerifiedAuthorization::verify(const approval::ApprovedAuthorization& approved,
+    const approval::Observation& current, const approval::Policy& policy, crypto::Signature signature, const crypto::KeccakProvider& keccak,
     const crypto::RecoveryProvider& recovery)
 {
     const auto snapshot = approved;

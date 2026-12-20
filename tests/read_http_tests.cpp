@@ -169,9 +169,8 @@ int sequences()
     for (bool duplicate : {false, true}) {
         Adapter adapter;
         std::string ticker{"fix"};
-        const stocks::MetadataPolicy policy{
-            {onchain::core::UInt256::fromDecimal("8453").value(),
-                onchain::core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()},
+        const stocks::MetadataPolicy policy{{onchain::core::UInt256::fromDecimal("8453").value(),
+                                                onchain::core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()},
             ticker};
         auto session = Session::actions(adapter, origin, 1, policy, 2, options());
         ticker.clear();
@@ -315,29 +314,23 @@ int failures()
     }
     adapter.reject = false;
     bool valid{};
-    const auto transportAccepted = bridge::submit(
-        adapter, earn::ReadRequest::origin, plan, options(), now, [&](bridge::EarnResult result) noexcept {
-            ++count;
-            const auto* failure = result ? nullptr : std::get_if<transport::Failure>(&result.error());
-            valid = failure && failure->code == transport::Error::TlsFailure &&
-                    failure->delivery == transport::Delivery::NotSent;
-        });
+    const auto transportAccepted = bridge::submit(adapter, earn::ReadRequest::origin, plan, options(), now, [&](bridge::EarnResult result) noexcept {
+        ++count;
+        const auto* failure = result ? nullptr : std::get_if<transport::Failure>(&result.error());
+        valid = failure && failure->code == transport::Error::TlsFailure && failure->delivery == transport::Delivery::NotSent;
+    });
     if (!transportAccepted) {
         return 8;
     }
-    adapter.finish(
-        std::unexpected{transport::Failure{transport::Error::TlsFailure, transport::Delivery::NotSent}});
+    adapter.finish(std::unexpected{transport::Failure{transport::Error::TlsFailure, transport::Delivery::NotSent}});
     if (!valid || count != 1) {
         return 9;
     }
-    const auto serviceAccepted = bridge::submit(
-        adapter, earn::ReadRequest::origin, plan, options(), now, [&](bridge::EarnResult result) noexcept {
-            ++count;
-            const auto* failure =
-                result ? nullptr : std::get_if<bridge::ServiceFailure<earn::Failure>>(&result.error());
-            valid = failure && failure->status == 503 &&
-                    failure->failure == earn::Failure{earn::Error::UnsupportedStatus};
-        });
+    const auto serviceAccepted = bridge::submit(adapter, earn::ReadRequest::origin, plan, options(), now, [&](bridge::EarnResult result) noexcept {
+        ++count;
+        const auto* failure = result ? nullptr : std::get_if<bridge::ServiceFailure<earn::Failure>>(&result.error());
+        valid = failure && failure->status == 503 && failure->failure == earn::Failure{earn::Error::UnsupportedStatus};
+    });
     if (!serviceAccepted) {
         return 10;
     }
@@ -351,14 +344,12 @@ int media()
     const auto plan = stocks::ReadRequest::catalog(1, false).value();
     const auto check = [&](std::span<const http::FieldView> fields, bool expected) {
         bool called{}, valid{};
-        const auto accepted = bridge::submit(adapter, stocks::ReadRequest::origin, plan, options(), now,
-            [&](bridge::StocksResult result) noexcept {
-                called = true;
-                valid = expected ? result.has_value()
-                                 : !result && std::holds_alternative<bridge::Error>(result.error()) &&
-                                       std::get<bridge::Error>(result.error()) ==
-                                           bridge::Error::InvalidContentType;
-            });
+        const auto accepted = bridge::submit(adapter, stocks::ReadRequest::origin, plan, options(), now, [&](bridge::StocksResult result) noexcept {
+            called = true;
+            valid = expected ? result.has_value()
+                             : !result && std::holds_alternative<bridge::Error>(result.error()) &&
+                                   std::get<bridge::Error>(result.error()) == bridge::Error::InvalidContentType;
+        });
         if (!accepted) {
             return false;
         }
@@ -418,8 +409,7 @@ int assets()
         reference->ticker != "FIX" || reference->location != "https://example.invalid/fixture.png") {
         return 17;
     }
-    const auto check = [&](const stocks::AssetReadRequest& plan, std::uint16_t status,
-                           std::span<const http::FieldView> headers,
+    const auto check = [&](const stocks::AssetReadRequest& plan, std::uint16_t status, std::span<const http::FieldView> headers,
                            std::optional<stocks::AssetError> expected) {
         const auto prior = calls;
         if (!bridge::submit(adapter, plan.origin, plan, options(), now, receive)) {
@@ -527,8 +517,7 @@ int detailedErrors()
         adapter.submissions != 0 || calls != 0) {
         return 29;
     }
-    const auto exchange = [&](std::uint16_t status, std::span<const http::FieldView> fields,
-                              std::string_view body) {
+    const auto exchange = [&](std::uint16_t status, std::span<const http::FieldView> fields, std::string_view body) {
         const auto prior = calls;
         result.reset();
         if (!bridge::submitDetailed(adapter, plan.origin, plan, options(), now, receive) ||
@@ -580,18 +569,16 @@ int detailedErrors()
     if (!bridge::submitDetailed(adapter, plan.origin, plan, options(), now, receive)) {
         return 39;
     }
-    adapter.finish(
-        std::unexpected{transport::Failure{transport::Error::TlsFailure, transport::Delivery::NotSent}});
+    adapter.finish(std::unexpected{transport::Failure{transport::Error::TlsFailure, transport::Delivery::NotSent}});
     if (!result || *result || !std::holds_alternative<transport::Failure>(result->error())) {
         return 40;
     }
     std::optional<bridge::DetailedCatalogResult> catalogResult;
     const earn::CatalogReadRequest catalogPlan{};
-    if (!bridge::submitDetailed(adapter, catalogPlan.origin, catalogPlan, options(), now,
-            [&](bridge::DetailedCatalogResult value) noexcept {
-                ++calls;
-                catalogResult.emplace(std::move(value));
-            })) {
+    if (!bridge::submitDetailed(adapter, catalogPlan.origin, catalogPlan, options(), now, [&](bridge::DetailedCatalogResult value) noexcept {
+            ++calls;
+            catalogResult.emplace(std::move(value));
+        })) {
         return 41;
     }
     adapter.finish(http::acceptReply(*adapter.pending, 403, jsonHeaders, envelope, now));
@@ -612,8 +599,7 @@ int positions()
     const auto wallet = address("0x0000000000000000000000000000000000000033");
     std::string id{"11111111-2222-4333-8444-555555555555"};
     const auto share = address("0x0000000000000000000000000000000000000022");
-    const earn::VaultPolicy policy{id, earn::Provider::Upshift, share,
-        address("0x0000000000000000000000000000000000000011"), share, 6, 18};
+    const earn::VaultPolicy policy{id, earn::Provider::Upshift, share, address("0x0000000000000000000000000000000000000011"), share, 6, 18};
     const auto plan = earn::PositionReadRequest::position(wallet, policy);
     const auto page = earn::PositionReadRequest::positions(wallet, std::span{&policy, 1});
     id.clear();
@@ -667,13 +653,11 @@ int positions()
     if (!bridge::submitDetailed(adapter, page->origin, *page, options(), now, receiveDetailed)) {
         return 49;
     }
-    adapter.finish(http::acceptReply(*adapter.pending, 403, jsonHeaders,
-        R"({"errorType":"fixture","errorMessage":"Denied","correlationId":"position-test"})", now));
-    const auto* error =
-        detailed && !*detailed ? std::get_if<earn::ServiceError>(&detailed->error()) : nullptr;
-    return error && error->status == earn::ServiceErrorStatus::Forbidden &&
-                   error->correlationId == "position-test" && calls == 3 && adapter.submissions == 3 &&
-                   !adapter.pending
+    adapter.finish(http::acceptReply(
+        *adapter.pending, 403, jsonHeaders, R"({"errorType":"fixture","errorMessage":"Denied","correlationId":"position-test"})", now));
+    const auto* error = detailed && !*detailed ? std::get_if<earn::ServiceError>(&detailed->error()) : nullptr;
+    return error && error->status == earn::ServiceErrorStatus::Forbidden && error->correlationId == "position-test" && calls == 3 &&
+                   adapter.submissions == 3 && !adapter.pending
                ? 0
                : 50;
 }

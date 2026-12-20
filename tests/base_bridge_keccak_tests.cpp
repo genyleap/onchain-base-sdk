@@ -194,8 +194,7 @@ int observedProof(const onchain::crypto::EthashKeccak& provider)
         return core::Hash256::fromHex(text).value();
     };
     const bridge::PortalRoute route{
-        {core::UInt256::fromDecimal("8453").value(),
-            core::Address::fromHex("0x4200000000000000000000000000000000000016").value()},
+        {core::UInt256::fromDecimal("8453").value(), core::Address::fromHex("0x4200000000000000000000000000000000000016").value()},
         {core::UInt256::fromDecimal("1").value(), address(5)}};
     const bridge::OutputRootProof root{core::Hash256{core::Hash256::Bytes{}},
         hash("0x16a511f6c02433e74a0dd2e2f862e1000d939f7a6bcaa6d0d9ca2d72da7812c9"),
@@ -204,47 +203,41 @@ int observedProof(const onchain::crypto::EthashKeccak& provider)
     const auto commitment = hash("0x61a7edd14402257f45cfa743d4840946a33c62eb62056eaa22cfd87e7e88799a");
     const auto codeHash = hash("0x1f958654ab06a152993e7a0ae7b6dbb0d4b19265cc9337b8789fe1353bd9dc35");
     const auto withdrawal = hash("0x8de7d1d4f977cc6809f5eb134e1ad77f89dcf8361cad8cfbc803e60ffb6de3c1");
-    if (!bridge::verifySentMessageV0(
-            route, withdrawal, root, commitment, codeHash, accountProof, storageProof, provider)) {
+    if (!bridge::verifySentMessageV0(route, withdrawal, root, commitment, codeHash, accountProof, storageProof, provider)) {
         return 14;
     }
     storageProof.back().back() ^= 1U;
-    if (bridge::verifySentMessageV0(
-            route, withdrawal, root, commitment, codeHash, accountProof, storageProof, provider)) {
+    if (bridge::verifySentMessageV0(route, withdrawal, root, commitment, codeHash, accountProof, storageProof, provider)) {
         return 15;
     }
     // Reconcile the same historical source receipt with observed L2/L1 flags.
     // Read-only flag compatibility is not an assertion of Portal 6.0.1 ABI
     // equivalence to the pinned v1.8 proof/finalization profile.
     const bridge::PortalRoute deployedRoute{
-        route.passer, {core::UInt256::fromDecimal("1").value(),
-                          core::Address::fromHex("0x49048044D57e1C92A77f79988d21Fa8fAF74E97e").value()}};
+        route.passer, {core::UInt256::fromDecimal("1").value(), core::Address::fromHex("0x49048044D57e1C92A77f79988d21Fa8fAF74E97e").value()}};
     const std::array eventTopics{hash("0x02a52367d10742d8032712c1bb8e0144ff1ec5ffda1ed7d70bb05a2744955054"),
         hash("0x0001000000000000000000000000000000000000000000000000000000020e7e"),
         hash("0x0000000000000000000000004200000000000000000000000000000000000007"),
         hash("0x000000000000000000000000866e82a600a1414e583f7f13623f1ac5d58b0afa")};
-    constexpr std::array<std::string_view, 3> wire{
-        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
-        "000000000000000000000000000a38b30000000000000000000000000000000000000000000000000000000000000080"
-        "8de7d1d4f977cc6809f5eb134e1ad77f89dcf8361cad8cfbc803e60ffb6de3c100000000000000000000000000000000"
-        "00000000000000000000000000000204d764ad0b00010000000000000000000000000000000000000000000000000000"
-        "0000f9760000000000000000000000004200000000000000000000000000000000000010000000000000000000000000"
-        "3154cf16ccdb4c6d922629664174b904d80f2c3500000000000000000000000000000000000000000000000000000000"
-        "000000000000000000000000000000000000000000000000000000000000000000055730000000000000000000000000"
-        "00000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000"
-        "000001040166a07a00000000000000000000000021bfbda47a0b4b5b1248c767ee49f7caa9b236970000000000000000"
-        "0000000027e3bc3a66e24cad043ac3d93a12a8070e3897ba000000000000000000000000ca2c728727ecd1b7676003f8"
-        "2545aebd731d13fd000000000000000000000000ca2c728727ecd1b7676003f82545aebd731d13fd0000000000000000"
-        "0000000000000000000000000000001fe190af3430cd135e000000000000000000000000000000000000000000000000"
-        "00000000000000c0000000000000000000000000000000000000000000000000000000000000000e7375706572627269"
-        "646765313034000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
-        "0000000000000000000000000000000000000000000000000000000000000000",
-        "0000000000000000000000000000000000000000000000000000000000000001",
-        "0000000000000000000000000000000000000000000000000000000000000000"};
+    constexpr std::array<std::string_view, 3> wire{"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                                                   "000000000000000000000000000a38b30000000000000000000000000000000000000000000000000000000000000080"
+                                                   "8de7d1d4f977cc6809f5eb134e1ad77f89dcf8361cad8cfbc803e60ffb6de3c100000000000000000000000000000000"
+                                                   "00000000000000000000000000000204d764ad0b00010000000000000000000000000000000000000000000000000000"
+                                                   "0000f9760000000000000000000000004200000000000000000000000000000000000010000000000000000000000000"
+                                                   "3154cf16ccdb4c6d922629664174b904d80f2c3500000000000000000000000000000000000000000000000000000000"
+                                                   "000000000000000000000000000000000000000000000000000000000000000000055730000000000000000000000000"
+                                                   "00000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000"
+                                                   "000001040166a07a00000000000000000000000021bfbda47a0b4b5b1248c767ee49f7caa9b236970000000000000000"
+                                                   "0000000027e3bc3a66e24cad043ac3d93a12a8070e3897ba000000000000000000000000ca2c728727ecd1b7676003f8"
+                                                   "2545aebd731d13fd000000000000000000000000ca2c728727ecd1b7676003f82545aebd731d13fd0000000000000000"
+                                                   "0000000000000000000000000000001fe190af3430cd135e000000000000000000000000000000000000000000000000"
+                                                   "00000000000000c0000000000000000000000000000000000000000000000000000000000000000e7375706572627269"
+                                                   "646765313034000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                                                   "0000000000000000000000000000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000000000000000000000000001", "0000000000000000000000000000000000000000000000000000000000000000"};
     const auto decodedWire = decode(wire);
     const onchain::evm::events::LogPosition eventPosition{
-        {deployedRoute.passer.chainId, 70205880,
-            hash("0xcb946c567d65719002f0cdd3d65e4fb9c6dd497f72ea97e01fcd7a6ca71f1330")},
+        {deployedRoute.passer.chainId, 70205880, hash("0xcb946c567d65719002f0cdd3d65e4fb9c6dd497f72ea97e01fcd7a6ca71f1330")},
         hash("0x51faad8271a96e9dbd4ae227fa580628dedce92fd12ed7d844784b393613ae8d"), 15};
     const auto event = bridge::decodeMessagePassed(deployedRoute, eventPosition, deployedRoute.passer.address,
         false, eventTopics, decodedWire[0], provider);
@@ -254,15 +247,10 @@ int observedProof(const onchain::crypto::EthashKeccak& provider)
         return 16;
     }
     const bridge::FlagObservation source{deployedRoute.passer,
-        {deployedRoute.passer.chainId, 70635884,
-            hash("0x57b48d62be8c23ad1b5859a52137cc1f19f6c55e9afd30b0c1703d0752cd2b47")},
-        withdrawal, *sent};
+        {deployedRoute.passer.chainId, 70635884, hash("0x57b48d62be8c23ad1b5859a52137cc1f19f6c55e9afd30b0c1703d0752cd2b47")}, withdrawal, *sent};
     const bridge::FlagObservation destination{deployedRoute.portal,
-        {deployedRoute.portal.chainId, 26634063,
-            hash("0xa9356d72a61f60275bee667ebb55c7e70e823494be49e303773b8eb0fb8d238c")},
-        withdrawal, *finalized};
-    if (bridge::reconcileWithdrawal(deployedRoute, *event, source, destination, address(0), {}, provider) !=
-        bridge::WithdrawalStatus::Sent) {
+        {deployedRoute.portal.chainId, 26634063, hash("0xa9356d72a61f60275bee667ebb55c7e70e823494be49e303773b8eb0fb8d238c")}, withdrawal, *finalized};
+    if (bridge::reconcileWithdrawal(deployedRoute, *event, source, destination, address(0), {}, provider) != bridge::WithdrawalStatus::Sent) {
         return 17;
     }
     return 0;
@@ -306,8 +294,7 @@ int main()
     const auto hash = [&provider](std::span<const std::uint8_t> bytes) {
         return provider.digest(std::as_bytes(bytes)).value();
     };
-    const bridge::PortalRoute route{{core::UInt256::fromDecimal("8453").value(), address(4)},
-        {core::UInt256::fromDecimal("1").value(), address(5)}};
+    const bridge::PortalRoute route{{core::UInt256::fromDecimal("8453").value(), address(4)}, {core::UInt256::fromDecimal("1").value(), address(5)}};
     std::array<std::uint8_t, 64> mapping{};
     std::ranges::copy(actual->bytes(), mapping.begin());
     const auto storageKey = hash(hash(mapping).bytes());
@@ -335,23 +322,18 @@ int main()
     const auto commitment = bridge::hashOutputRootV0(proofRoot, provider).value();
     const std::array accountProof{accountLeaf};
     const std::array storageProof{storageLeaf};
-    if (!bridge::verifySentMessageV0(
-            route, *actual, proofRoot, commitment, codeHash, accountProof, storageProof, provider)) {
+    if (!bridge::verifySentMessageV0(route, *actual, proofRoot, commitment, codeHash, accountProof, storageProof, provider)) {
         return 4;
     }
-    const auto verify = [&](const core::Hash256& withdrawal, const core::Hash256& expectedCode,
-                            std::span<const std::vector<std::uint8_t>> storage) {
-        return bridge::verifySentMessageV0(
-            route, withdrawal, proofRoot, commitment, expectedCode, accountProof, storage, provider);
+    const auto verify = [&](const core::Hash256& withdrawal, const core::Hash256& expectedCode, std::span<const std::vector<std::uint8_t>> storage) {
+        return bridge::verifySentMessageV0(route, withdrawal, proofRoot, commitment, expectedCode, accountProof, storage, provider);
     };
     auto corrupted = storageProof;
     corrupted.front().back() = 0x02;
     const std::array extra{storageLeaf, storageLeaf};
-    if (verify(*different, codeHash, storageProof) || verify(*actual, marker(8), storageProof) ||
-        verify(*actual, codeHash, corrupted) || verify(*actual, codeHash, extra) ||
-        verify(*actual, codeHash, {}) ||
-        bridge::verifySentMessageV0(
-            route, *actual, proofRoot, marker(9), codeHash, accountProof, storageProof, provider)) {
+    if (verify(*different, codeHash, storageProof) || verify(*actual, marker(8), storageProof) || verify(*actual, codeHash, corrupted) ||
+        verify(*actual, codeHash, extra) || verify(*actual, codeHash, {}) ||
+        bridge::verifySentMessageV0(route, *actual, proofRoot, marker(9), codeHash, accountProof, storageProof, provider)) {
         return 5;
     }
     // Even an internally consistent trie must not accept a non-true value.
@@ -361,8 +343,7 @@ int main()
         marker(0), hash(changedAccountLeaf), changedStorageRoot, marker(7)};
     const auto changedCommitment = bridge::hashOutputRootV0(changedRoot, provider).value();
     const std::array changedAccountProof{changedAccountLeaf};
-    if (bridge::verifySentMessageV0(route, *actual, changedRoot, changedCommitment, codeHash,
-            changedAccountProof, corrupted, provider)) {
+    if (bridge::verifySentMessageV0(route, *actual, changedRoot, changedCommitment, codeHash, changedAccountProof, corrupted, provider)) {
         return 6;
     }
     // A long extension with an embedded branch and two embedded leaves.
@@ -391,10 +372,8 @@ int main()
     const std::array embeddedAccountProof{embeddedAccountLeaf};
     const std::array inlineProof{extension};
     const std::array expandedProof{extension, branch, inlineLeaf};
-    if (!bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment, codeHash,
-            embeddedAccountProof, inlineProof, provider) ||
-        !bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment, codeHash,
-            embeddedAccountProof, expandedProof, provider)) {
+    if (!bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment, codeHash, embeddedAccountProof, inlineProof, provider) ||
+        !bridge::verifySentMessageV0(route, *actual, embeddedOutput, embeddedCommitment, codeHash, embeddedAccountProof, expandedProof, provider)) {
         return 7;
     }
 
@@ -423,10 +402,8 @@ int main()
     const std::array linkedAccountProof{linkedAccountLeaf};
     const std::array linkedProof{linkedBranch, linkedLeaf};
     const std::array incompleteProof{linkedBranch};
-    if (!bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment, codeHash,
-            linkedAccountProof, linkedProof, provider) ||
-        bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment, codeHash,
-            linkedAccountProof, incompleteProof, provider)) {
+    if (!bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment, codeHash, linkedAccountProof, linkedProof, provider) ||
+        bridge::verifySentMessageV0(route, *actual, linkedOutput, linkedCommitment, codeHash, linkedAccountProof, incompleteProof, provider)) {
         return 8;
     }
 
@@ -450,11 +427,9 @@ int main()
     eventData[159] = 3;
     std::ranges::copy(data, eventData.begin() + 160);
     const onchain::evm::events::LogPosition position{{route.passer.chainId, 10, marker(10)}, marker(11), 0};
-    const auto observed = bridge::decodeMessagePassed(
-        route, position, route.passer.address, false, topics, eventData, provider);
-    if (!observed || observed->hash != *actual || observed->position != position ||
-        observed->nonce != fields.nonce || observed->sender != fields.sender ||
-        observed->target != fields.target || observed->value != fields.value ||
+    const auto observed = bridge::decodeMessagePassed(route, position, route.passer.address, false, topics, eventData, provider);
+    if (!observed || observed->hash != *actual || observed->position != position || observed->nonce != fields.nonce ||
+        observed->sender != fields.sender || observed->target != fields.target || observed->value != fields.value ||
         observed->gasLimit != fields.gasLimit || !std::ranges::equal(observed->data, data)) {
         return 9;
     }
@@ -462,11 +437,9 @@ int main()
     badTopics[2] = marker(2); // Nonzero high address padding.
     auto badData = eventData;
     badData[96] ^= 1U;
-    if (bridge::decodeMessagePassed(
-            route, position, route.passer.address, true, topics, eventData, provider) ||
+    if (bridge::decodeMessagePassed(route, position, route.passer.address, true, topics, eventData, provider) ||
         bridge::decodeMessagePassed(route, position, address(9), false, topics, eventData, provider) ||
-        bridge::decodeMessagePassed(
-            route, position, route.passer.address, false, badTopics, eventData, provider) ||
+        bridge::decodeMessagePassed(route, position, route.passer.address, false, badTopics, eventData, provider) ||
         bridge::decodeMessagePassed(route, position, route.passer.address, false, topics, badData, provider)) {
         return 10;
     }

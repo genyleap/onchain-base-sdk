@@ -38,8 +38,7 @@ inline std::optional<std::string> exchange(std::string_view request)
 
 class Bridge final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (m_pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -61,8 +60,7 @@ public:
         m_pending.reset();
         const auto checked = pending.request.check(Clock::now());
         if (!checked) {
-            pending.completion(
-                std::unexpected{transport::Failure{checked.error(), transport::Delivery::NotSent}});
+            pending.completion(std::unexpected{transport::Failure{checked.error(), transport::Delivery::NotSent}});
             return;
         }
         const auto reply = exchange(pending.request.payload());

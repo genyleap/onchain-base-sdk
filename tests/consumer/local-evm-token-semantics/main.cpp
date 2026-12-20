@@ -166,8 +166,7 @@ std::optional<core::UInt256> uint256(std::string_view quantity)
     return value ? std::optional<core::UInt256>{*value} : std::nullopt;
 }
 
-int runErc20(const contract::Target& token, const core::Address& owner, const core::Address& spender,
-    const core::Address& recipient)
+int runErc20(const contract::Target& token, const core::Address& owner, const core::Address& spender, const core::Address& recipient)
 {
     const auto supply = uint256("0x3e8");
     const auto ten = uint256("0xa");
@@ -183,8 +182,7 @@ int runErc20(const contract::Target& token, const core::Address& owner, const co
     const auto checkAmount = [&](const auto& call, const auto& expected) {
         return expectDecoded(call, owner, erc20::decodeAmount, expected);
     };
-    const auto checkBoth = [&](const auto& call, const auto& generated, const auto& decoder,
-                               const auto& generatedDecoder, const auto& expected) {
+    const auto checkBoth = [&](const auto& call, const auto& generated, const auto& decoder, const auto& generatedDecoder, const auto& expected) {
         if (!sameCall(call, generated)) {
             return false;
         }
@@ -197,18 +195,15 @@ int runErc20(const contract::Target& token, const core::Address& owner, const co
         return result && generatedResult && *result == expected && *generatedResult == expected;
     };
 
-    if (!checkBoth(erc20::totalSupply(token), generated20::totalSupply(token), erc20::decodeAmount,
-            generated20::decodeResult_totalSupply, *supply) ||
-        !checkBoth(erc20::balanceOf(token, owner), generated20::balanceOf(token, owner), erc20::decodeAmount,
-            generated20::decodeResult_balanceOf, *supply) ||
-        !checkBoth(erc20::allowance(token, owner, spender), generated20::allowance(token, owner, spender),
-            erc20::decodeAmount, generated20::decodeResult_allowance, zero)) {
+    if (!checkBoth(erc20::totalSupply(token), generated20::totalSupply(token), erc20::decodeAmount, generated20::decodeResult_totalSupply, *supply) ||
+        !checkBoth(erc20::balanceOf(token, owner), generated20::balanceOf(token, owner), erc20::decodeAmount, generated20::decodeResult_balanceOf,
+            *supply) ||
+        !checkBoth(erc20::allowance(token, owner, spender), generated20::allowance(token, owner, spender), erc20::decodeAmount,
+            generated20::decodeResult_allowance, zero)) {
         return 71;
     }
-    if (!checkBoth(erc20::name(token), generated20::name(token), erc20::decodeText,
-            generated20::decodeResult_name, std::string{"Base OZ Token"}) ||
-        !checkBoth(erc20::symbol(token), generated20::symbol(token), erc20::decodeText,
-            generated20::decodeResult_symbol, std::string{"BOT"})) {
+    if (!checkBoth(erc20::name(token), generated20::name(token), erc20::decodeText, generated20::decodeResult_name, std::string{"Base OZ Token"}) ||
+        !checkBoth(erc20::symbol(token), generated20::symbol(token), erc20::decodeText, generated20::decodeResult_symbol, std::string{"BOT"})) {
         return 72;
     }
     const auto decimalsCall = erc20::decimals(token);
@@ -226,18 +221,14 @@ int runErc20(const contract::Target& token, const core::Address& owner, const co
         return 74;
     }
     const auto approval = erc20::approve(token, spender, *forty);
-    if (!checkBoth(approval, generated20::approve(token, spender, *forty), erc20::decodeSuccess,
-            generated20::decodeResult_approve, true) ||
+    if (!checkBoth(approval, generated20::approve(token, spender, *forty), erc20::decodeSuccess, generated20::decodeResult_approve, true) ||
         !send(approval, owner) || !checkAmount(erc20::allowance(token, owner, spender), *forty)) {
         return 75;
     }
     const auto direct = erc20::transfer(token, recipient, *ten);
-    if (!checkBoth(direct, generated20::transfer(token, recipient, *ten), erc20::decodeSuccess,
-            generated20::decodeResult_transfer, true) ||
-        !send(direct, owner) || !send(delegated, spender) ||
-        !checkAmount(erc20::balanceOf(token, owner), *nineSeventy) ||
-        !checkAmount(erc20::balanceOf(token, recipient), *thirty) ||
-        !checkAmount(erc20::allowance(token, owner, spender), *twenty)) {
+    if (!checkBoth(direct, generated20::transfer(token, recipient, *ten), erc20::decodeSuccess, generated20::decodeResult_transfer, true) ||
+        !send(direct, owner) || !send(delegated, spender) || !checkAmount(erc20::balanceOf(token, owner), *nineSeventy) ||
+        !checkAmount(erc20::balanceOf(token, recipient), *thirty) || !checkAmount(erc20::allowance(token, owner, spender), *twenty)) {
         return 76;
     }
     if (!expectRevert(erc20::transferFrom(token, owner, recipient, *thirty), spender) ||
@@ -253,9 +244,8 @@ int runErc20(const contract::Target& token, const core::Address& owner, const co
     return 0;
 }
 
-int runErc721(const contract::Target& token, const core::Address& owner, const core::Address& operatorAddress,
-    const core::Address& recipient, const core::Address& receiver, const core::Address& rejectingReceiver,
-    bool openzeppelin)
+int runErc721(const contract::Target& token, const core::Address& owner, const core::Address& operatorAddress, const core::Address& recipient,
+    const core::Address& receiver, const core::Address& rejectingReceiver, bool openzeppelin)
 {
     const auto tokenId = uint256("0x1");
     const auto one = uint256("0x1");
@@ -324,13 +314,12 @@ int runErc721(const contract::Target& token, const core::Address& owner, const c
 
     auto nameCall = erc721::name(token);
     auto generatedNameCall = generated721::name(token);
-    if (!sameCall(nameCall, generatedNameCall) ||
-        !expectDecoded(
-            nameCall, owner,
-            [](const auto& bytes) {
-                return erc721::decodeText(bytes);
-            },
-            std::string{openzeppelin ? "Base OZ NFT" : "Base SDK Test NFT"})) {
+    if (!sameCall(nameCall, generatedNameCall) || !expectDecoded(
+                                                      nameCall, owner,
+                                                      [](const auto& bytes) {
+                                                          return erc721::decodeText(bytes);
+                                                      },
+                                                      std::string{openzeppelin ? "Base OZ NFT" : "Base SDK Test NFT"})) {
         return 17;
     }
     const auto nameBytes = execute(nameCall, owner);
@@ -352,13 +341,12 @@ int runErc721(const contract::Target& token, const core::Address& owner, const c
     }
     auto uriCall = erc721::tokenUri(token, *tokenId);
     auto generatedUriCall = generated721::tokenURI(token, *tokenId);
-    if (!sameCall(uriCall, generatedUriCall) ||
-        !expectDecoded(
-            uriCall, owner,
-            [](const auto& bytes) {
-                return erc721::decodeText(bytes);
-            },
-            std::string{openzeppelin ? "ipfs://oz/1" : "ipfs://base/1"})) {
+    if (!sameCall(uriCall, generatedUriCall) || !expectDecoded(
+                                                    uriCall, owner,
+                                                    [](const auto& bytes) {
+                                                        return erc721::decodeText(bytes);
+                                                    },
+                                                    std::string{openzeppelin ? "ipfs://oz/1" : "ipfs://base/1"})) {
         return 20;
     }
 
@@ -493,9 +481,8 @@ int runErc721(const contract::Target& token, const core::Address& owner, const c
     return generatedEmptyResult ? 0 : 32;
 }
 
-int runErc1155(const contract::Target& token, const core::Address& owner,
-    const core::Address& operatorAddress, const core::Address& recipient, const core::Address& receiver,
-    const core::Address& rejectingReceiver, bool openzeppelin)
+int runErc1155(const contract::Target& token, const core::Address& owner, const core::Address& operatorAddress, const core::Address& recipient,
+    const core::Address& receiver, const core::Address& rejectingReceiver, bool openzeppelin)
 {
     const auto idOne = uint256("0x1");
     const auto idTwo = uint256("0x2");
@@ -546,13 +533,12 @@ int runErc1155(const contract::Target& token, const core::Address& owner,
 
     auto uriCall = erc1155::uri(token, *idOne);
     auto generatedUriCall = generated1155::uri(token, *idOne);
-    if (!sameCall(uriCall, generatedUriCall) ||
-        !expectDecoded(
-            uriCall, owner,
-            [](const auto& bytes) {
-                return erc1155::decodeText(bytes);
-            },
-            std::string{openzeppelin ? "ipfs://oz/{id}.json" : "ipfs://items/{id}.json"})) {
+    if (!sameCall(uriCall, generatedUriCall) || !expectDecoded(
+                                                    uriCall, owner,
+                                                    [](const auto& bytes) {
+                                                        return erc1155::decodeText(bytes);
+                                                    },
+                                                    std::string{openzeppelin ? "ipfs://oz/{id}.json" : "ipfs://items/{id}.json"})) {
         return 44;
     }
 
@@ -676,10 +662,8 @@ int runErc1155(const contract::Target& token, const core::Address& owner,
     }
 
     const std::vector<core::UInt256> receiverBatchAmounts{*receiverFive, *receiverTen};
-    auto receiverBatch =
-        erc1155::safeBatchTransferFrom(token, owner, receiver, batchIds, receiverBatchAmounts, emptyData);
-    auto generatedReceiverBatch = generated1155::safeBatchTransferFrom(
-        token, owner, receiver, batchIds, receiverBatchAmounts, emptyData);
+    auto receiverBatch = erc1155::safeBatchTransferFrom(token, owner, receiver, batchIds, receiverBatchAmounts, emptyData);
+    auto generatedReceiverBatch = generated1155::safeBatchTransferFrom(token, owner, receiver, batchIds, receiverBatchAmounts, emptyData);
     if (!sameCall(receiverBatch, generatedReceiverBatch) || !send(receiverBatch, owner)) {
         return 61;
     }

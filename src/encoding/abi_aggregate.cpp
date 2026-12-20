@@ -51,8 +51,7 @@ struct Decoded final {
     return layout.dynamic ? wordSize : layout.staticSize;
 }
 
-[[nodiscard]] std::expected<Layout, Error> makeLayout(
-    const Schema& schema, std::size_t depth, std::size_t& count)
+[[nodiscard]] std::expected<Layout, Error> makeLayout(const Schema& schema, std::size_t depth, std::size_t& count)
 {
     if (depth >= maximumDepth || !takeNode(count) || schema.children.size() > maximumNodes - count) {
         return std::unexpected{Error::SizeLimit};
@@ -165,14 +164,11 @@ void appendSize(Bytes& output, std::size_t size)
     return size;
 }
 
-[[nodiscard]] std::expected<Bytes, Error> encodeNode(
-    const Layout& layout, const Node& value, std::size_t& used);
+[[nodiscard]] std::expected<Bytes, Error> encodeNode(const Layout& layout, const Node& value, std::size_t& used);
 
-[[nodiscard]] std::expected<Decoded, Error> decodeNode(
-    const Layout& layout, std::span<const std::uint8_t> encoded, std::size_t& used);
+[[nodiscard]] std::expected<Decoded, Error> decodeNode(const Layout& layout, std::span<const std::uint8_t> encoded, std::size_t& used);
 
-[[nodiscard]] std::expected<Bytes, Error> encodeSequence(
-    const Layout& layout, const Node::Children& children, std::size_t& used)
+[[nodiscard]] std::expected<Bytes, Error> encodeSequence(const Layout& layout, const Node::Children& children, std::size_t& used)
 {
     const auto count = children.size();
     if (count > maximumNodes - used) {
@@ -210,8 +206,7 @@ void appendSize(Bytes& output, std::size_t size)
     return head;
 }
 
-[[nodiscard]] std::expected<Bytes, Error> encodeNode(
-    const Layout& layout, const Node& value, std::size_t& used)
+[[nodiscard]] std::expected<Bytes, Error> encodeNode(const Layout& layout, const Node& value, std::size_t& used)
 {
     if (!takeNode(used)) {
         return std::unexpected{Error::SizeLimit};
@@ -311,8 +306,7 @@ void appendSize(Bytes& output, std::size_t size)
     return Decoded{.value = Node{std::move(children)}, .consumed = tailCursor};
 }
 
-[[nodiscard]] std::expected<Decoded, Error> decodeNode(
-    const Layout& layout, std::span<const std::uint8_t> encoded, std::size_t& used)
+[[nodiscard]] std::expected<Decoded, Error> decodeNode(const Layout& layout, std::span<const std::uint8_t> encoded, std::size_t& used)
 {
     if (!takeNode(used)) {
         return std::unexpected{Error::SizeLimit};

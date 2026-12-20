@@ -195,8 +195,7 @@ int current()
     if (!approved) {
         return 3;
     }
-    const auto rejects = [&](const approval::Observation& observed, const approval::Policy& p,
-                             approval::Error error) {
+    const auto rejects = [&](const approval::Observation& observed, const approval::Policy& p, approval::Error error) {
         const auto result = approved->checkCurrent(observed, p);
         return !result && result.error() == approval::Failure{error};
     };
@@ -256,8 +255,7 @@ public:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    std::expected<crypto::PublicKey, crypto::Error> recover(
-        const core::Hash256& value, const crypto::Signature& signature) const override
+    std::expected<crypto::PublicKey, crypto::Error> recover(const core::Hash256& value, const crypto::Signature& signature) const override
     {
         ++calls;
         if (fail || value != hash(7) || signature.parity() != 1 || signature.bytes()[31] != 1 ||

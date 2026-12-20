@@ -59,8 +59,7 @@ core::Address address(std::uint8_t last)
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -93,8 +92,7 @@ std::string response(std::uint64_t id, std::string_view value)
     return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent,
-    std::string_view timestamp = "0x65dfc000")
+std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent, std::string_view timestamp = "0x65dfc000")
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + hash(last).toHex() +
            R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{timestamp} +
@@ -142,8 +140,7 @@ std::string body()
 
 std::array<std::string, 4> replies()
 {
-    return {R"("0x14a34")", header("0xc", 12, 11, "0x3de"), "\"" + hash(1).toHex() + "\"",
-        header("0xc", 12, 11, "0x3de")};
+    return {R"("0x14a34")", header("0xc", 12, 11, "0x3de"), "\"" + hash(1).toHex() + "\"", header("0xc", 12, 11, "0x3de")};
 }
 
 std::string expectedCallParams()
@@ -170,12 +167,9 @@ int reads()
     original.clear();
     auto& session = **created;
     const auto callParams = expectedCallParams();
-    const std::array<std::string_view, 4> methods{
-        "eth_chainId", "eth_getBlockByNumber", "eth_call", "eth_getBlockByNumber"};
-    const std::array<std::string_view, 4> params{
-        "[]", R"(["latest",false])", callParams, R"(["latest",false])"};
-    const std::array phases{rpc::Phase::ChainPending, rpc::Phase::HeadPending, rpc::Phase::CallPending,
-        rpc::Phase::RecheckPending};
+    const std::array<std::string_view, 4> methods{"eth_chainId", "eth_getBlockByNumber", "eth_call", "eth_getBlockByNumber"};
+    const std::array<std::string_view, 4> params{"[]", R"(["latest",false])", callParams, R"(["latest",false])"};
+    const std::array phases{rpc::Phase::ChainPending, rpc::Phase::HeadPending, rpc::Phase::CallPending, rpc::Phase::RecheckPending};
     auto result = session.advance(1000);
     const auto values = replies();
     for (std::size_t i{}; i < values.size(); ++i) {
@@ -202,8 +196,7 @@ int reads()
 rpc::CurrentRegistryPolicy currentPolicy()
 {
     const auto selected = policy();
-    return {selected.response, selected.registry, selected.consumer, selected.wallet,
-        selected.maximumBlockAgeSeconds};
+    return {selected.response, selected.registry, selected.consumer, selected.wallet, selected.maximumBlockAgeSeconds};
 }
 
 int currentReads()

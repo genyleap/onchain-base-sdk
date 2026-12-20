@@ -65,16 +65,12 @@ int calls()
     const abi::Word zero{};
     if (!matches(erc20::totalSupply(token), token, {0x18, 0x16, 0x0d, 0xdd}, {}) ||
         !matches(erc20::balanceOf(token, owner), token, {0x70, 0xa0, 0x82, 0x31}, {addressWord(owner)}) ||
-        !matches(erc20::allowance(token, owner, spender), token, {0xdd, 0x62, 0xed, 0x3e},
-            {addressWord(owner), addressWord(spender)})) {
+        !matches(erc20::allowance(token, owner, spender), token, {0xdd, 0x62, 0xed, 0x3e}, {addressWord(owner), addressWord(spender)})) {
         return 1;
     }
-    if (!matches(erc20::transfer(token, recipient, amount), token, {0xa9, 0x05, 0x9c, 0xbb},
-            {addressWord(recipient), full}) ||
-        !matches(erc20::transfer(token, recipient, core::UInt256{}), token, {0xa9, 0x05, 0x9c, 0xbb},
-            {addressWord(recipient), zero}) ||
-        !matches(erc20::approve(token, spender, amount), token, {0x09, 0x5e, 0xa7, 0xb3},
-            {addressWord(spender), full}) ||
+    if (!matches(erc20::transfer(token, recipient, amount), token, {0xa9, 0x05, 0x9c, 0xbb}, {addressWord(recipient), full}) ||
+        !matches(erc20::transfer(token, recipient, core::UInt256{}), token, {0xa9, 0x05, 0x9c, 0xbb}, {addressWord(recipient), zero}) ||
+        !matches(erc20::approve(token, spender, amount), token, {0x09, 0x5e, 0xa7, 0xb3}, {addressWord(spender), full}) ||
         !matches(erc20::transferFrom(token, owner, recipient, amount), token, {0x23, 0xb8, 0x72, 0xdd},
             {addressWord(owner), addressWord(recipient), full})) {
         return 2;

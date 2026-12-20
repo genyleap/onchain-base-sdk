@@ -61,17 +61,13 @@ bool exchange(Fixture& server, Observation& observation, bool cancel = false)
     if (!server.good) {
         return false;
     }
-    auto backend = WssTransport::create({.address = "127.0.0.1",
-        .hostname = "localhost",
-        .target = "/rpc",
-        .port = server.port(),
-        .caFile = server.certificate.string()});
+    auto backend = WssTransport::create(
+        {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = server.port(), .caFile = server.certificate.string()});
     if (!backend) {
         return false;
     }
     rpc::Client client{**backend};
-    const auto accepted = client.submit(
-        "eth_chainId", "[]", {.deadline = Clock::now() + std::chrono::seconds{5}}, observation.callback());
+    const auto accepted = client.submit("eth_chainId", "[]", {.deadline = Clock::now() + std::chrono::seconds{5}}, observation.callback());
     if (!accepted || accepted->value != 1 || observation.calls != 0) {
         return false;
     }
@@ -110,15 +106,11 @@ int routedSession(const std::filesystem::path& certificate, bool unknown)
             ? R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x99","result":null}})"
             : R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x01","result":{"number":"0x2"}}})";
     Fixture server{"", certificate, false, true, false,
-        {{R"({"jsonrpc":"2.0","id":"1","result":"0x01"})"},
-            {notification, R"({"jsonrpc":"2.0","id":"2","result":"0x14a34"})"}}};
+        {{R"({"jsonrpc":"2.0","id":"1","result":"0x01"})"}, {notification, R"({"jsonrpc":"2.0","id":"2","result":"0x14a34"})"}}};
     std::optional<transport::SessionStatus> status{};
     std::optional<transport::Result> received{};
-    auto session = transport::WssSession::create({.address = "127.0.0.1",
-        .hostname = "localhost",
-        .target = "/rpc",
-        .port = server.port(),
-        .caFile = server.certificate.string()});
+    auto session = transport::WssSession::create(
+        {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = server.port(), .caFile = server.certificate.string()});
     codec::SessionRouter router{};
     const auto options = [] {
         return transport::Options{.deadline = Clock::now() + std::chrono::seconds{5}};
@@ -211,11 +203,8 @@ int subscriptionSession(const std::filesystem::path& certificate, bool cancel)
                    : std::vector<std::string>{second, R"({"jsonrpc":"2.0","id":"2","result":true})"}}};
     std::optional<transport::SessionStatus> status{};
     std::optional<transport::Result> received{};
-    auto session = transport::WssSession::create({.address = "127.0.0.1",
-        .hostname = "localhost",
-        .target = "/rpc",
-        .port = server.port(),
-        .caFile = server.certificate.string()});
+    auto session = transport::WssSession::create(
+        {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = server.port(), .caFile = server.certificate.string()});
     codec::SubscriptionSession lifecycle;
     const auto options = [](std::stop_token stop = {}) {
         return transport::Options{.deadline = Clock::now() + std::chrono::seconds{5}, .cancellation = stop};
@@ -338,9 +327,7 @@ int main(int argc, char** argv)
     }
     if (test == "notification") {
         // A one-shot exchange never accepts a notification as correlated success.
-        Fixture server{
-            R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x1","result":null}})",
-            certificate};
+        Fixture server{R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x1","result":null}})", certificate};
         return exchange(server, observation) && observation.result && !*observation.result &&
                        observation.result->error().delivery == Delivery::ReplyReceived &&
                        std::holds_alternative<codec::Error>(observation.result->error().cause)

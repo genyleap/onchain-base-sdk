@@ -15,8 +15,7 @@ namespace onchain::test {
 inline bool configureTlsIdentity(SSL* handle, const std::filesystem::path& publicCertificate)
 {
     // Ephemeral, public-test-only identity. The private key never leaves memory.
-    std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key(
-        EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA", 2048), EVP_PKEY_free);
+    std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key(EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA", 2048), EVP_PKEY_free);
     std::unique_ptr<X509, decltype(&X509_free)> certificate(X509_new(), X509_free);
     if (!key || !certificate) {
         return false;
@@ -45,8 +44,7 @@ inline bool configureTlsIdentity(SSL* handle, const std::filesystem::path& publi
         SSL_use_PrivateKey(handle, key.get()) != 1) {
         return false;
     }
-    std::unique_ptr<BIO, decltype(&BIO_free)> file(
-        BIO_new_file(publicCertificate.string().c_str(), "w"), BIO_free);
+    std::unique_ptr<BIO, decltype(&BIO_free)> file(BIO_new_file(publicCertificate.string().c_str(), "w"), BIO_free);
     if (!file || PEM_write_bio_X509(file.get(), cert) != 1) {
         return false;
     }

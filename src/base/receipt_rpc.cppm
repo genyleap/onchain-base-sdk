@@ -64,7 +64,6 @@ struct ExtendedFeeObservation final {
  * The result owns all values; the input is borrowed only during this call.
  */
 [[nodiscard]] std::expected<std::optional<ExtendedFeeObservation>, Failure> decodeFeesWithOperatorParameters(
-    const core::UInt256& chain, const core::Hash256& expectedTransaction,
-    const onchain::rpc::codec::Success& result);
+    const core::UInt256& chain, const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result);
 
 }

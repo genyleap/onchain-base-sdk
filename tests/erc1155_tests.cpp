@@ -82,23 +82,20 @@ int calls()
     const std::array interfaceId{
         std::uint8_t{0xd9}, std::uint8_t{0xb6}, std::uint8_t{0x7a}, std::uint8_t{0x26}};
 
-    if (!matches(erc1155::balanceOf(token, owner, idOne), token, {0x00, 0xfd, 0xd5, 0x8e},
-            {addressWord(owner), amountWord(idOne)})) {
+    if (!matches(erc1155::balanceOf(token, owner, idOne), token, {0x00, 0xfd, 0xd5, 0x8e}, {addressWord(owner), amountWord(idOne)})) {
         return 1;
     }
     if (!matches(erc1155::isApprovedForAll(token, owner, operatorAddress), token, {0xe9, 0x85, 0xe9, 0xc5},
             {addressWord(owner), addressWord(operatorAddress)})) {
         return 2;
     }
-    if (!matches(erc1155::setApprovalForAll(token, operatorAddress, true), token, {0xa2, 0x2c, 0xb4, 0x65},
-            {addressWord(operatorAddress), yes})) {
+    if (!matches(erc1155::setApprovalForAll(token, operatorAddress, true), token, {0xa2, 0x2c, 0xb4, 0x65}, {addressWord(operatorAddress), yes})) {
         return 3;
     }
     if (!matches(erc1155::uri(token, idOne), token, {0x0e, 0x89, 0x34, 0x1c}, {amountWord(idOne)})) {
         return 4;
     }
-    if (!matches(erc1155::supportsInterface(token, interfaceId), token, {0x01, 0xff, 0xc9, 0xa7},
-            {abi::Word{0xd9, 0xb6, 0x7a, 0x26}})) {
+    if (!matches(erc1155::supportsInterface(token, interfaceId), token, {0x01, 0xff, 0xc9, 0xa7}, {abi::Word{0xd9, 0xb6, 0x7a, 0x26}})) {
         return 5;
     }
 

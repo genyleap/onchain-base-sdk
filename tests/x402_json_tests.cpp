@@ -63,11 +63,8 @@ int profile()
         result->domainVersion != "2" || result->maxTimeoutSeconds != 60) {
         return 1;
     }
-    return wire::decode(changed(R"("name":"USDC")",
-                            R"("name":"USDC","assetTransferMethod":"eip3009","paymentFlow":"authorization")"),
-               policy())
-               ? 0
-               : 1;
+    return wire::decode(changed(R"("name":"USDC")", R"("name":"USDC","assetTransferMethod":"eip3009","paymentFlow":"authorization")"), policy()) ? 0
+                                                                                                                                                 : 1;
 }
 
 int malformed()
@@ -75,23 +72,16 @@ int malformed()
     using wire::Error;
 
     return rejects("{", tree::Error::InvalidJson) &&
-                   rejects(changed(R"("x402Version":2)", R"("x402Version":2,"x402Version":2)"),
-                       tree::Error::DuplicateKey) &&
-                   rejects(changed(R"("name":"USDC")", R"("name":"USDC","\u006eame":"USDC")"),
-                       tree::Error::DuplicateKey) &&
+                   rejects(changed(R"("x402Version":2)", R"("x402Version":2,"x402Version":2)"), tree::Error::DuplicateKey) &&
+                   rejects(changed(R"("name":"USDC")", R"("name":"USDC","\u006eame":"USDC")"), tree::Error::DuplicateKey) &&
                    rejects(changed(R"("x402Version":2)", R"("x402Version":"2")"), Error::InvalidSchema) &&
                    rejects(changed(R"("amount":"10000")", R"("amount":10000)"), Error::InvalidSchema) &&
-                   rejects(changed(R"("maxTimeoutSeconds":60)", R"("maxTimeoutSeconds":6e1)"),
-                       Error::InvalidSchema) &&
-                   rejects(changed(R"("maxTimeoutSeconds":60)", R"("maxTimeoutSeconds":18446744073709551616)"),
-                       Error::InvalidSchema) &&
+                   rejects(changed(R"("maxTimeoutSeconds":60)", R"("maxTimeoutSeconds":6e1)"), Error::InvalidSchema) &&
+                   rejects(changed(R"("maxTimeoutSeconds":60)", R"("maxTimeoutSeconds":18446744073709551616)"), Error::InvalidSchema) &&
                    rejects(changed(R"("extensions":{})", R"("extensions":null)"), Error::InvalidSchema) &&
-                   rejects(changed(R"("extensions":{})", R"("extensions":{"test":{}})"),
-                       Error::UnsupportedExtensions) &&
-                   rejects(changed(R"("extensions":{})", R"("extensions":{},"unknown":true)"),
-                       Error::UnsupportedField) &&
-                   rejects(changed(R"("name":"USDC")", R"("name":"USDC","other":true)"),
-                       Error::UnsupportedField) &&
+                   rejects(changed(R"("extensions":{})", R"("extensions":{"test":{}})"), Error::UnsupportedExtensions) &&
+                   rejects(changed(R"("extensions":{})", R"("extensions":{},"unknown":true)"), Error::UnsupportedField) &&
+                   rejects(changed(R"("name":"USDC")", R"("name":"USDC","other":true)"), Error::UnsupportedField) &&
                    rejects(R"({"x402Version":2,"resource":{},"accepts":[]})", Error::UnsupportedOptions)
                ? 0
                : 1;
@@ -102,15 +92,10 @@ int limits()
     using wire::Error;
 
     const std::string oversized(wire::maximumMessageSize + 1, ' ');
-    return rejects(oversized, Error::SizeLimit) &&
-                   rejects(changed(R"("amount":"10000")", R"("amount":"10001")"),
-                       x402::Error::AmountExceedsLimit) &&
-                   rejects(changed(R"("network":"eip155:84532")", R"("network":"eip155:8453")"),
-                       x402::Error::ChainMismatch) &&
-                   rejects(changed(R"("x402Version":2)", R"("x402Version":1)"),
-                       x402::Error::UnsupportedVersion) &&
-                   rejects(changed(R"("name":"USDC")", R"("name":"USDC","paymentFlow":"upfront")"),
-                       x402::Error::UnsupportedPaymentFlow) &&
+    return rejects(oversized, Error::SizeLimit) && rejects(changed(R"("amount":"10000")", R"("amount":"10001")"), x402::Error::AmountExceedsLimit) &&
+                   rejects(changed(R"("network":"eip155:84532")", R"("network":"eip155:8453")"), x402::Error::ChainMismatch) &&
+                   rejects(changed(R"("x402Version":2)", R"("x402Version":1)"), x402::Error::UnsupportedVersion) &&
+                   rejects(changed(R"("name":"USDC")", R"("name":"USDC","paymentFlow":"upfront")"), x402::Error::UnsupportedPaymentFlow) &&
                    rejects("[[[[[[[[[0]]]]]]]]]", tree::Error::DepthLimit)
                ? 0
                : 1;
@@ -157,78 +142,52 @@ int settlementReports()
         return 1;
     }
     const auto pending = wire::decodeSettlement(
-        settlementChanged(R"("success":true)",
-            R"("success":false,"errorReason":"settlement_pending","errorMessage":"Awaiting receipt")"),
+        settlementChanged(R"("success":true)", R"("success":false,"errorReason":"settlement_pending","errorMessage":"Awaiting receipt")"),
         settlementPolicy());
     if (!pending || pending->status != wire::SettlementStatus::Pending ||
         pending->transaction != report->transaction || pending->errorReason != "settlement_pending" ||
         pending->errorMessage != "Awaiting receipt") {
         return 2;
     }
-    const auto failed = wire::decodeSettlement(
-        R"({"success":false,"transaction":"","network":"eip155:84532"})", settlementPolicy());
-    if (!failed || failed->status != wire::SettlementStatus::ReportedFailure || failed->transaction ||
-        failed->payer || failed->amount) {
+    const auto failed = wire::decodeSettlement(R"({"success":false,"transaction":"","network":"eip155:84532"})", settlementPolicy());
+    if (!failed || failed->status != wire::SettlementStatus::ReportedFailure || failed->transaction || failed->payer || failed->amount) {
         return 3;
     }
     const auto withAmount = wire::decodeSettlement(
-        settlementChanged(R"("success":true)", R"("success":true,"amount":"10000","extensions":{})"),
-        settlementPolicy());
+        settlementChanged(R"("success":true)", R"("success":true,"amount":"10000","extensions":{})"), settlementPolicy());
     if (!withAmount || withAmount->amount != settlementPolicy().amount) {
         return 4;
     }
     const auto unconfirmed = wire::decodeSettlement(
-        settlementChanged(R"("success":true)", R"("success":false,"errorReason":"unknown_error")"),
-        settlementPolicy());
-    return unconfirmed && unconfirmed->status == wire::SettlementStatus::ReportedFailure &&
-                   unconfirmed->transaction == report->transaction
-               ? 0
-               : 5;
+        settlementChanged(R"("success":true)", R"("success":false,"errorReason":"unknown_error")"), settlementPolicy());
+    return unconfirmed && unconfirmed->status == wire::SettlementStatus::ReportedFailure && unconfirmed->transaction == report->transaction ? 0 : 5;
 }
 
 int settlementRejections()
 {
     using wire::SettlementError;
     using wire::Error;
-    return settlementRejects(R"({"success":true,"transaction":"","network":"eip155:84532"})",
-               SettlementError::InconsistentStatus) &&
-                   settlementRejects(
-                       R"({"success":false,"errorReason":"settlement_pending","transaction":"","network":"eip155:84532"})",
+    return settlementRejects(R"({"success":true,"transaction":"","network":"eip155:84532"})", SettlementError::InconsistentStatus) &&
+                   settlementRejects(R"({"success":false,"errorReason":"settlement_pending","transaction":"","network":"eip155:84532"})",
                        SettlementError::InconsistentStatus) &&
-                   settlementRejects(settlementChanged(R"("success":true)",
-                                         R"("success":true,"errorReason":"settlement_pending")"),
+                   settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"errorReason":"settlement_pending")"),
                        SettlementError::InconsistentStatus) &&
-                   settlementRejects(
-                       settlementChanged(R"("success":true)", R"("success":"true")"), Error::InvalidSchema) &&
-                   settlementRejects(
-                       settlementChanged(R"("success":true)", R"("success":true,"\u0073uccess":false)"),
-                       tree::Error::DuplicateKey) &&
-                   settlementRejects(
-                       settlementChanged(R"("success":true)", R"("success":true,"amount":"010000")"),
-                       SettlementError::InvalidAmount) &&
-                   settlementRejects(
-                       settlementChanged(R"("success":true)", R"("success":true,"amount":"9999")"),
-                       SettlementError::AmountMismatch) &&
-                   settlementRejects(
-                       settlementChanged(R"("success":true)", R"("success":true,"amount":10000)"),
-                       Error::InvalidSchema) &&
-                   settlementRejects(
-                       settlementChanged("eip155:84532", "eip155:8453"), SettlementError::NetworkMismatch) &&
-                   settlementRejects(settlementChanged("0x857b06519E91e3A54538791bDbb0E22373e36b66",
-                                         "0x0000000000000000000000000000000000000001"),
+                   settlementRejects(settlementChanged(R"("success":true)", R"("success":"true")"), Error::InvalidSchema) &&
+                   settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"\u0073uccess":false)"), tree::Error::DuplicateKey) &&
+                   settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"amount":"010000")"), SettlementError::InvalidAmount) &&
+                   settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"amount":"9999")"), SettlementError::AmountMismatch) &&
+                   settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"amount":10000)"), Error::InvalidSchema) &&
+                   settlementRejects(settlementChanged("eip155:84532", "eip155:8453"), SettlementError::NetworkMismatch) &&
+                   settlementRejects(settlementChanged("0x857b06519E91e3A54538791bDbb0E22373e36b66", "0x0000000000000000000000000000000000000001"),
                        SettlementError::PayerMismatch) &&
-                   settlementRejects(
-                       settlementChanged("0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
-                           "0x0000000000000000000000000000000000000000000000000000000000000000"),
+                   settlementRejects(settlementChanged("0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+                                         "0x0000000000000000000000000000000000000000000000000000000000000000"),
                        SettlementError::InvalidTransaction) &&
                    settlementRejects(
-                       settlementChanged(R"("success":true)", R"("success":true,"extensions":{"test":{}})"),
-                       Error::UnsupportedExtensions) &&
-                   settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"extra":{})"),
-                       Error::UnsupportedField) &&
-                   settlementRejects(settlementChanged(R"("success":true)",
-                                         R"("success":false,"errorReason":"bad\u0000reason")"),
-                       Error::InvalidSchema) &&
+                       settlementChanged(R"("success":true)", R"("success":true,"extensions":{"test":{}})"), Error::UnsupportedExtensions) &&
+                   settlementRejects(settlementChanged(R"("success":true)", R"("success":true,"extra":{})"), Error::UnsupportedField) &&
+                   settlementRejects(
+                       settlementChanged(R"("success":true)", R"("success":false,"errorReason":"bad\u0000reason")"), Error::InvalidSchema) &&
                    settlementRejects(std::string(wire::maximumMessageSize + 1, ' '), Error::SizeLimit)
                ? 0
                : 1;
@@ -282,9 +241,7 @@ int payloadProfile()
     auto expected = payloadExpectation();
     if (!wire::validatePayload(input, expected) || !wire::validatePayload(uppercase, expected) ||
         !wire::validatePayload(
-            payloadChanged(R"("name":"USDC")",
-                R"("name":"USDC","assetTransferMethod":"eip3009","paymentFlow":"authorization")"),
-            expected)) {
+            payloadChanged(R"("name":"USDC")", R"("name":"USDC","assetTransferMethod":"eip3009","paymentFlow":"authorization")"), expected)) {
         return 1;
     }
     expected.validBefore = expected.validAfter;
@@ -319,8 +276,7 @@ int payloadInvalid()
                            R"("nonce":"0x0000000000000000000000000000000000000000000000000000000000000001")",
                            R"("nonce":"0x0000000000000000000000000000000000000000000000000000000000000002")"),
                        PayloadError::AuthorizationMismatch) &&
-                   payloadRejects(payloadChanged("https://api.example.com/premium-data",
-                                      "https://example.invalid/other"),
+                   payloadRejects(payloadChanged("https://api.example.com/premium-data", "https://example.invalid/other"),
                        wire::Failure{x402::Error::ResourceMismatch}) &&
                    payloadRejects(malformedSignature, PayloadError::InvalidSignature) &&
                    payloadRejects(wrongSignature, PayloadError::SignatureMismatch) &&

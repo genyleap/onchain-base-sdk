@@ -64,8 +64,7 @@ public:
     std::string_view body() const&& = delete;
 
 private:
-    Request(Method method, std::string target, std::vector<Field> fields, std::string body,
-        Options options) noexcept;
+    Request(Method method, std::string target, std::vector<Field> fields, std::string body, Options options) noexcept;
 
     Method m_method;
     std::string m_target;

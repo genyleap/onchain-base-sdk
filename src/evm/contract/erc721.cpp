@@ -83,15 +83,13 @@ PreparedCall isApprovedForAll(Target token, const core::Address& owner, const co
     return prepare(token, isApprovedForAllSelector, values);
 }
 
-PreparedCall transferFrom(
-    Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& tokenId)
+PreparedCall transferFrom(Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& tokenId)
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId}};
     return prepare(token, transferFromSelector, values);
 }
 
-PreparedCall safeTransferFrom(
-    Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& tokenId)
+PreparedCall safeTransferFrom(Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& tokenId)
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId}};
     return prepare(token, safeTransferFromSelector, values);
@@ -103,8 +101,7 @@ PreparedCall safeTransferFrom(Target token, const core::Address& owner, const co
     if (data.size() > abi::maximumEncodedSize) {
         return std::unexpected{Failure{abi::Error::SizeLimit}};
     }
-    const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId},
-        abi::Value{abi::Bytes(data.begin(), data.end())}};
+    const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{tokenId}, abi::Value{abi::Bytes(data.begin(), data.end())}};
     return prepare(token, safeTransferFromDataSelector, values);
 }
 

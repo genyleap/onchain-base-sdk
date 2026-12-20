@@ -80,13 +80,10 @@ int mainTests()
     const auto idOne = *core::UInt256::fromQuantity("0x1234");
     const auto idTwo = *core::UInt256::fromQuantity("0x5678");
 
-    if (!matches(sample::transfer(target, recipient, idOne), target, {0xa9, 0x05, 0x9c, 0xbb},
-            {addressWord(recipient), amountWord(idOne)}) ||
-        !matches(sample::setApprovalForAll(target, recipient, true), target, {0xa2, 0x2c, 0xb4, 0x65},
-            {addressWord(recipient), sizeWord(1)}) ||
+    if (!matches(sample::transfer(target, recipient, idOne), target, {0xa9, 0x05, 0x9c, 0xbb}, {addressWord(recipient), amountWord(idOne)}) ||
+        !matches(sample::setApprovalForAll(target, recipient, true), target, {0xa2, 0x2c, 0xb4, 0x65}, {addressWord(recipient), sizeWord(1)}) ||
         !matches(sample::foo_2fbebd38(target, idOne), target, {0x2f, 0xbe, 0xbd, 0x38}, {amountWord(idOne)}) ||
-        !matches(sample::foo_fdf80bda(target, recipient), target, {0xfd, 0xf8, 0x0b, 0xda},
-            {addressWord(recipient)}) ||
+        !matches(sample::foo_fdf80bda(target, recipient), target, {0xfd, 0xf8, 0x0b, 0xda}, {addressWord(recipient)}) ||
         !matches(sample::totalSupply(target), target, {0x18, 0x16, 0x0d, 0xdd}, {})) {
         return 1;
     }
@@ -108,8 +105,7 @@ int mainTests()
     }
 
     const sample::Tuple_setPair_p0 pair{owner, idOne};
-    if (!matches(sample::setPair(target, pair), target, {0x0b, 0x22, 0xdf, 0xe4},
-            {addressWord(owner), amountWord(idOne)})) {
+    if (!matches(sample::setPair(target, pair), target, {0x0b, 0x22, 0xdf, 0xe4}, {addressWord(owner), amountWord(idOne)})) {
         return 3;
     }
 

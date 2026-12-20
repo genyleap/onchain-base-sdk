@@ -69,8 +69,7 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -90,8 +89,7 @@ public:
         }
         auto completion = std::move(*pending);
         pending.reset();
-        completion(
-            R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}");
+        completion(R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}");
         return true;
     }
 
@@ -114,8 +112,7 @@ bool pending(const auto& result)
     return result && !*result;
 }
 
-std::optional<oracle::rpc::Observation> readFee(
-    const oracle::rpc::Query& query, const signing::BlockObservation& block, std::uint8_t fee)
+std::optional<oracle::rpc::Observation> readFee(const oracle::rpc::Query& query, const signing::BlockObservation& block, std::uint8_t fee)
 {
     ScriptedTransport io;
     client::Client endpoint{io};
@@ -158,10 +155,8 @@ int run()
         return 3;
     }
     const auto account = **read;
-    const auto params =
-        "[\"" + owner.toHex() + R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}])";
-    const std::array expected{codec::encodeRequest({1}, "eth_chainId", "[]").value(),
-        codec::encodeRequest({2}, "eth_getBalance", params).value(),
+    const auto params = "[\"" + owner.toHex() + R"(",{"blockHash":")" + block.hash.toHex() + R"(","requireCanonical":true}])";
+    const std::array expected{codec::encodeRequest({1}, "eth_chainId", "[]").value(), codec::encodeRequest({2}, "eth_getBalance", params).value(),
         codec::encodeRequest({3}, "eth_getTransactionCount", params).value(),
         codec::encodeRequest({4}, "eth_getBlockByNumber", R"(["0x63",false])").value()};
     if (!std::ranges::equal(io.requests, expected)) {
@@ -185,11 +180,10 @@ int run()
         }
     }
     const onchain::evm::contract::Target target{block.chainId, address(9)};
-    const review::Terms terms{{target, {0x12, 0x34, 0x56, 0x78}}, owner, quantity("0x64"), 7, 100000,
-        quantity("0x2"), quantity("0xa"), quantity("0x12c"), quantity("0xc8"), quantity("0xf4498"), 1100,
-        {{address(1), owner, {}, quantity("0x5a")}}};
-    const tx::Fields fields{target.chainId, terms.nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas,
-        terms.gasLimit, target.address, terms.valueWei, terms.call.calldata};
+    const review::Terms terms{{target, {0x12, 0x34, 0x56, 0x78}}, owner, quantity("0x64"), 7, 100000, quantity("0x2"), quantity("0xa"),
+        quantity("0x12c"), quantity("0xc8"), quantity("0xf4498"), 1100, {{address(1), owner, {}, quantity("0x5a")}}};
+    const tx::Fields fields{target.chainId, terms.nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas, terms.gasLimit, target.address,
+        terms.valueWei, terms.call.calldata};
     const FixtureHash provider;
     const auto prepared = signing::PreparedTransaction::capture(block.chainId, fields, owner, provider);
     if (!prepared) {

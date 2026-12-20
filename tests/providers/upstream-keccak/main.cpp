@@ -85,7 +85,6 @@ int main()
         return 3;
     }
     checks += 2;
-    std::printf(
-        "PASS: %zu checks, %zu upstream vector pairs, eight alignment offsets\n", checks, vectors.size());
+    std::printf("PASS: %zu checks, %zu upstream vector pairs, eight alignment offsets\n", checks, vectors.size());
     return 0;
 }

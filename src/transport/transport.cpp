@@ -12,8 +12,7 @@ namespace onchain::transport {
 
 namespace {
 
-[[nodiscard]] std::expected<void, Error> validate(
-    std::string_view payload, const Options& options, Clock::time_point now) noexcept
+[[nodiscard]] std::expected<void, Error> validate(std::string_view payload, const Options& options, Clock::time_point now) noexcept
 {
     if (options.cancellation.stop_requested()) {
         return std::unexpected{Error::Cancelled};

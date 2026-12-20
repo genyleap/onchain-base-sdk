@@ -95,8 +95,7 @@ auto drive(Session& session, Bridge& bridge)
 
 class ExternalTestSigner final : public signing::Signer {
 public:
-    std::expected<crypto::Signature, signing::SignerError> sign(
-        const signing::ApprovedTransaction& approved) override
+    std::expected<crypto::Signature, signing::SignerError> sign(const signing::ApprovedTransaction& approved) override
     {
         ++m_calls;
         const auto reply = exchange("SIGN " + approved.prepared().signingDigest().value.toHex());
@@ -191,8 +190,7 @@ int run(std::string_view path, bool unknown)
         for (unsigned step{}; step < 8; ++step) {
             const auto result = session.advance(dispatchBlock, signing::SubmissionDecision::Authorize);
             if (!result) {
-                require(unknown && tracker.state() == signing::SubmissionState::Unknown,
-                    "Unexpected submission failure");
+                require(unknown && tracker.state() == signing::SubmissionState::Unknown, "Unexpected submission failure");
                 completed = true;
                 break;
             }
@@ -213,8 +211,7 @@ int run(std::string_view path, bool unknown)
     require(reopened.has_value(), "Journal reopen failed");
     const auto record = (*reopened)->load(*chain, *sender, 0);
     require(
-        record && *record && (**record).identity() == signing::RecoveryRecord::capture(*signedTx).identity(),
-        "Reserved identity missing or changed");
+        record && *record && (**record).identity() == signing::RecoveryRecord::capture(*signedTx).identity(), "Reserved identity missing or changed");
     blockedDuplicate(client, *signedTx, **reopened, current);
 
     const auto mined = exchange("MINE");
@@ -234,12 +231,10 @@ int run(std::string_view path, bool unknown)
     const auto reorg = exchange("REORG");
     require(reorg && *reorg == "OK", "Reorg failed");
     const auto replacement = latest(client, bridge, *chain);
-    require(replacement.number == includedBlock.number && replacement.hash != includedBlock.hash,
-        "Replacement block identity invalid");
+    require(replacement.number == includedBlock.number && replacement.hash != includedBlock.hash, "Replacement block identity invalid");
     lifecycle::ReconciliationSession reconcile{client, *signedTx, replacement, controls()};
     const auto absent = drive(reconcile, bridge);
-    require(absent && *absent && !(**absent).receipt && (**absent).accountNonce == 0,
-        "Missing receipt and restored nonce not observed");
+    require(absent && *absent && !(**absent).receipt && (**absent).accountNonce == 0, "Missing receipt and restored nonce not observed");
     const auto withoutReplacement = lifecycle::applyReconciliation(tracker, **absent);
     require(withoutReplacement && withoutReplacement->state == signing::SubmissionState::IncludedSuccess,
         "Absent receipt improperly cleared inclusion");
@@ -249,10 +244,9 @@ int run(std::string_view path, bool unknown)
                 !tracker.receipt(),
         "Reorg reconciliation failed");
     blockedDuplicate(client, *signedTx, **reopened, current);
-    std::println(stderr,
-        "local transaction mode={} digest={} hash={} included={} replacement={} nonce=1->0 duplicate=blocked",
-        unknown ? "unknown" : "acknowledged", prepared->signingDigest().value.toHex(),
-        signedTx->hash().value.toHex(), includedBlock.hash.toHex(), replacement.hash.toHex());
+    std::println(stderr, "local transaction mode={} digest={} hash={} included={} replacement={} nonce=1->0 duplicate=blocked",
+        unknown ? "unknown" : "acknowledged", prepared->signingDigest().value.toHex(), signedTx->hash().value.toHex(), includedBlock.hash.toHex(),
+        replacement.hash.toHex());
     return 0;
 }
 

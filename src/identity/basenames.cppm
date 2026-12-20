@@ -36,8 +36,7 @@ inline constexpr std::size_t maximumLabelSize{63};
  * Input is borrowed synchronously; output owns its bytes. No I/O, registration,
  * or resolution; concurrency and exceptional failures depend on the provider.
  */
-[[nodiscard]] std::expected<core::Hash256, crypto::Error> nameHash(
-    std::string_view name, const crypto::KeccakProvider& provider);
+[[nodiscard]] std::expected<core::Hash256, crypto::Error> nameHash(std::string_view name, const crypto::KeccakProvider& provider);
 
 /**
  * @brief Normalize an opt-in ASCII subset with hyphens, dollars and leading underscores.
@@ -54,8 +53,7 @@ inline constexpr std::size_t maximumLabelSize{63};
  * @note Does not normalize input; rejects uppercase or invalid labels before
  * invoking the provider. Same lifetime and failure contract as nameHash.
  */
-[[nodiscard]] std::expected<core::Hash256, crypto::Error> nameHashExtendedAscii(
-    std::string_view name, const crypto::KeccakProvider& provider);
+[[nodiscard]] std::expected<core::Hash256, crypto::Error> nameHashExtendedAscii(std::string_view name, const crypto::KeccakProvider& provider);
 
 /**
  * @brief Caller-selected ENS name normalization boundary, without a default implementation.
@@ -81,8 +79,7 @@ public:
  * A separate BasenamesEnsip15 component supplies native normalization.
  * This wrapper itself does not establish registration or display safety.
  */
-[[nodiscard]] std::expected<std::string, crypto::Error> normalizeUtf8Name(
-    std::string_view name, const NameNormalizer& normalizer);
+[[nodiscard]] std::expected<std::string, crypto::Error> normalizeUtf8Name(std::string_view name, const NameNormalizer& normalizer);
 
 /**
  * @brief Hash only the exact canonical UTF-8 name accepted by the normalizer.

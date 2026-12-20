@@ -66,8 +66,7 @@ enum class Error {
  * @return Owning values or a typed failure; rejects gaps, aliases and nonzero padding.
  * @note Input spans are borrowed only for this call. Allocation failures may propagate.
  */
-[[nodiscard]] std::expected<Values, Error> decode(
-    std::span<const Type> types, std::span<const std::uint8_t> encoded);
+[[nodiscard]] std::expected<Values, Error> decode(std::span<const Type> types, std::span<const std::uint8_t> encoded);
 
 /** @brief Schema-driven elementary ABI types. */
 enum class ScalarKind {
@@ -98,8 +97,7 @@ struct ScalarType final {
  * @brief Construct a fixed/ufixed schema with explicit bit width and decimal places.
  * @note Values are exact scaled integers (SignedWord or UInt256), not floating point.
  */
-[[nodiscard]] std::expected<ScalarType, Error> makeFixedPointType(
-    ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept;
+[[nodiscard]] std::expected<ScalarType, Error> makeFixedPointType(ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept;
 
 /** @brief Validate the kind/width combination without inspecting a value. */
 [[nodiscard]] bool isValidScalarType(ScalarType type) noexcept;
@@ -122,14 +120,12 @@ using ScalarValues = std::vector<ScalarValue>;
  * @note UTF-8 strings must be valid. Inputs are borrowed for the call only.
  * Allocation failures may propagate. The legacy encode/decode API remains unchanged.
  */
-[[nodiscard]] std::expected<Bytes, Error> encodeScalars(
-    std::span<const ScalarType> types, std::span<const ScalarValue> values);
+[[nodiscard]] std::expected<Bytes, Error> encodeScalars(std::span<const ScalarType> types, std::span<const ScalarValue> values);
 
 /**
  * @brief Decode a strict canonical scalar tuple with explicit widths and UTF-8 validation.
  * @return Owning values; signed values are sign-extended to 256 bits.
  * @note Inputs are borrowed only for this call. Allocation failures may propagate.
  */
-[[nodiscard]] std::expected<ScalarValues, Error> decodeScalars(
-    std::span<const ScalarType> types, std::span<const std::uint8_t> encoded);
+[[nodiscard]] std::expected<ScalarValues, Error> decodeScalars(std::span<const ScalarType> types, std::span<const std::uint8_t> encoded);
 }

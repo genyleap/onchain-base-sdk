@@ -61,9 +61,8 @@ int vectors()
     attr::StructuredAttribution structured;
     structured.application = "baseapp";
     const std::array<integration::Value, 3> values{attr::Attribution{{"baseapp"}, {}},
-        attr::Attribution{
-            {"baseapp"}, attr::Registry{UInt256::fromQuantity("0x2105").value(),
-                             Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
+        attr::Attribution{{"baseapp"},
+            attr::Registry{UInt256::fromQuantity("0x2105").value(), Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
         structured};
     const std::array suffixes{"626173656170700700" + std::string{marker},
         "cccccccccccccccccccccccccccccccccccccccc210502626173656170700701" + std::string{marker},
@@ -94,8 +93,7 @@ int vectors()
         auto replay = transaction;
         replay.calldata = prepared->calldata;
         if (tx::prepare(transaction.chainId, replay) != prepared->preimage ||
-            !fails(integration::prepare(transaction.chainId, replay, values[i], accept),
-                integration::Error::ExistingMarker)) {
+            !fails(integration::prepare(transaction.chainId, replay, values[i], accept), integration::Error::ExistingMarker)) {
             return 4;
         }
     }
@@ -107,17 +105,13 @@ int invalid()
     auto transaction = fields();
     const integration::Value value = attr::Attribution{{"x"}, {}};
     const auto chain = transaction.chainId;
-    if (!fails(integration::prepare(chain, transaction, value, TrailingDataPolicy::Unverified),
-            integration::Error::TargetCompatibilityRequired) ||
-        !fails(integration::prepare(UInt256::fromQuantity("0x1").value(), transaction, value, accept),
-            integration::Error::UnsupportedChain) ||
-        !fails(integration::prepare(UInt256::fromQuantity("0x2105").value(), transaction, value, accept),
-            tx::Error::ChainMismatch)) {
+    if (!fails(integration::prepare(chain, transaction, value, TrailingDataPolicy::Unverified), integration::Error::TargetCompatibilityRequired) ||
+        !fails(integration::prepare(UInt256::fromQuantity("0x1").value(), transaction, value, accept), integration::Error::UnsupportedChain) ||
+        !fails(integration::prepare(UInt256::fromQuantity("0x2105").value(), transaction, value, accept), tx::Error::ChainMismatch)) {
         return 5;
     }
     transaction.destination.reset();
-    if (!fails(integration::prepare(chain, transaction, value, accept),
-            integration::Error::CreationUnsupported)) {
+    if (!fails(integration::prepare(chain, transaction, value, accept), integration::Error::CreationUnsupported)) {
         return 6;
     }
     transaction = fields();
@@ -132,10 +126,7 @@ int invalid()
         return 8;
     }
     transaction = fields();
-    return fails(integration::prepare(chain, transaction, attr::Attribution{{""}, {}}, accept),
-               attr::Error::InvalidCode)
-               ? 0
-               : 9;
+    return fails(integration::prepare(chain, transaction, attr::Attribution{{""}, {}}, accept), attr::Error::InvalidCode) ? 0 : 9;
 }
 
 int ownership()

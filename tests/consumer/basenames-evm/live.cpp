@@ -72,8 +72,7 @@ std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTranspo
 }
 
 template <class Session, class Observation>
-std::optional<Observation> finish(
-    Session& session, transport::HttpsTransport& backend, Clock::time_point deadline)
+std::optional<Observation> finish(Session& session, transport::HttpsTransport& backend, Clock::time_point deadline)
 {
     while (Clock::now() < deadline) {
         backend.poll();
@@ -93,9 +92,8 @@ std::optional<Observation> finish(
     return std::nullopt;
 }
 
-std::optional<read::Observation> observe(rpc::Client& client, transport::HttpsTransport& backend,
-    contract::Target target, const core::Hash256& node, read::Method method, read::Block block,
-    Clock::time_point deadline)
+std::optional<read::Observation> observe(rpc::Client& client, transport::HttpsTransport& backend, contract::Target target, const core::Hash256& node,
+    read::Method method, read::Block block, Clock::time_point deadline)
 {
     auto session = read::ReadSession::create(client, target, node, method, block, {.deadline = deadline});
     if (!session) {
@@ -148,17 +146,15 @@ int live()
         std::println(stderr, "No resolver matching published deployment");
         return 5;
     }
-    const auto forward = observe(
-        client, **backend, {chain, *resolver->address}, *node, read::Method::ForwardAddress, block, deadline);
+    const auto forward = observe(client, **backend, {chain, *resolver->address}, *node, read::Method::ForwardAddress, block, deadline);
     const auto* record = forward ? std::get_if<read::AddressRecord>(&forward->record) : nullptr;
     if (!record || !record->address) {
         std::println(stderr, "No native Base address record");
         return 6;
     }
-    std::println("Native forward resolution passed; finalizedBlock={} resolver={}", header->position.number,
-        resolver->address->toHex());
-    auto session = read::RegistrarPrimaryNameSession::create(client, registrar, registry, *record->address,
-        block, {.deadline = deadline}, read::AsciiNameProfile::Alphanumeric, keccak);
+    std::println("Native forward resolution passed; finalizedBlock={} resolver={}", header->position.number, resolver->address->toHex());
+    auto session = read::RegistrarPrimaryNameSession::create(
+        client, registrar, registry, *record->address, block, {.deadline = deadline}, read::AsciiNameProfile::Alphanumeric, keccak);
     if (!session) {
         return 7;
     }
@@ -173,8 +169,7 @@ int live()
         return 8;
     }
     // No account address or identity ownership claim is logged.
-    std::println("Same-block registrar/forward correlation passed; chain=8453 block={} hash={}",
-        header->position.number, block.hash.toHex());
+    std::println("Same-block registrar/forward correlation passed; chain=8453 block={} hash={}", header->position.number, block.hash.toHex());
     return 0;
 }
 

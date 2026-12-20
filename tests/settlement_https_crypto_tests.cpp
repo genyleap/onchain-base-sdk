@@ -103,9 +103,8 @@ int run(std::string_view scenario, const std::filesystem::path& certificate)
         return 4;
     }
     const auto& requirement = constraints.authorization.requirement;
-    const auto reported = wire::decodeResponse(**reply, {.chainId = requirement.chainId,
-                                                            .payer = constraints.authorization.expectedPayer,
-                                                            .amount = requirement.maximumAmount});
+    const auto reported = wire::decodeResponse(
+        **reply, {.chainId = requirement.chainId, .payer = constraints.authorization.expectedPayer, .amount = requirement.maximumAmount});
     if (!reported || !reported->report.transaction) {
         return 5;
     }
@@ -124,9 +123,8 @@ int run(std::string_view scenario, const std::filesystem::path& certificate)
         !std::holds_alternative<codec::Success>(*header)) {
         return 8;
     }
-    const auto decoded = settlement::decodeReceipt(std::get<codec::Success>(*receipt).json,
-        std::get<codec::Success>(*header).json, requirement.chainId, *reported->report.transaction,
-        requirement.asset);
+    const auto decoded = settlement::decodeReceipt(std::get<codec::Success>(*receipt).json, std::get<codec::Success>(*header).json,
+        requirement.chainId, *reported->report.transaction, requirement.asset);
     if (!decoded || !*decoded) {
         return 9;
     }

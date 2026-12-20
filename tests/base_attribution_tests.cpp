@@ -32,9 +32,8 @@ constexpr std::string_view marker{"80218021802180218021802180218021"};
 int vectors()
 {
     const attr::Attribution zero{{"baseapp"}, std::nullopt};
-    const attr::Attribution one{
-        {"baseapp", "morpho"}, attr::Registry{UInt256::fromQuantity("0x2105").value(),
-                                   Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}};
+    const attr::Attribution one{{"baseapp", "morpho"},
+        attr::Registry{UInt256::fromQuantity("0x2105").value(), Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}};
     const std::array values{zero, one};
     const std::array expected{hex("626173656170700700" + std::string{marker}),
         hex("cccccccccccccccccccccccccccccccccccccccc210502626173656170702c6d6f7270686f0e01" +
@@ -86,9 +85,8 @@ int boundaries()
 
 int invalid()
 {
-    for (const auto& codes :
-        {std::vector<std::string>{}, std::vector<std::string>{""}, std::vector<std::string>{"a,b"},
-            std::vector<std::string>{"\x80"}, std::vector<std::string>{"a\n"}}) {
+    for (const auto& codes : {std::vector<std::string>{}, std::vector<std::string>{""}, std::vector<std::string>{"a,b"},
+             std::vector<std::string>{"\x80"}, std::vector<std::string>{"a\n"}}) {
         if (!fails(attr::encode({codes, {}}), Error::InvalidCode)) {
             return 7;
         }
@@ -106,10 +104,7 @@ int invalid()
         !fails(attr::decode(hex("00610101" + std::string{marker})), Error::InvalidRegistry)) {
         return 8;
     }
-    return fails(attr::encode({{"a"}, attr::Registry{UInt256{}, Address{Address::Bytes{}}}}),
-               Error::InvalidRegistry)
-               ? 0
-               : 9;
+    return fails(attr::encode({{"a"}, attr::Registry{UInt256{}, Address{Address::Bytes{}}}}), Error::InvalidRegistry) ? 0 : 9;
 }
 
 attr::Bytes framed(attr::Bytes payload)
@@ -171,19 +166,13 @@ int referenceVectors()
         std::string_view suffix;
     };
 
-    const std::array compact{CompactVector{{{"baseapp", "morpho"}, {}},
-                                 "626173656170702c6d6f7270686f0e0080218021802180218021802180218021"},
-        CompactVector{{{"base", "uniswap", "cowswap"}, {}},
-            "626173652c756e69737761702c636f7773776170140080218021802180218021802180218021"},
-        CompactVector{
-            {{"app123", "test456"}, {}}, "6170703132332c746573743435360e0080218021802180218021802180218021"},
-        CompactVector{{{"app-name", "test_code"}, {}},
-            "6170702d6e616d652c746573745f636f6465120080218021802180218021802180218021"},
-        CompactVector{{{"BaseApp", "MorphoProtocol"}, {}},
-            "426173654170702c4d6f7270686f50726f746f636f6c160080218021802180218021802180218021"},
-        CompactVector{{{"baseapp", "morpho"},
-                          attr::Registry{UInt256::fromQuantity("0x2105").value(),
-                              Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
+    const std::array compact{CompactVector{{{"baseapp", "morpho"}, {}}, "626173656170702c6d6f7270686f0e0080218021802180218021802180218021"},
+        CompactVector{{{"base", "uniswap", "cowswap"}, {}}, "626173652c756e69737761702c636f7773776170140080218021802180218021802180218021"},
+        CompactVector{{{"app123", "test456"}, {}}, "6170703132332c746573743435360e0080218021802180218021802180218021"},
+        CompactVector{{{"app-name", "test_code"}, {}}, "6170702d6e616d652c746573745f636f6465120080218021802180218021802180218021"},
+        CompactVector{{{"BaseApp", "MorphoProtocol"}, {}}, "426173654170702c4d6f7270686f50726f746f636f6c160080218021802180218021802180218021"},
+        CompactVector{{{"baseapp", "morpho"}, attr::Registry{UInt256::fromQuantity("0x2105").value(),
+                                                  Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()}},
             "cccccccccccccccccccccccccccccccccccccccc210502626173656170702c6d6f7270686f0e01"
             "80218021802180218021802180218021"}};
     for (const auto& item : compact) {
@@ -235,19 +224,14 @@ int referenceVectors()
 
 int structuredInvalid()
 {
-    for (const auto& [payload, error] : std::array{std::pair{"a26161617861616179", Error::InvalidCbor},
-             std::pair{"a1616160", Error::InvalidCode}, std::pair{"a1616163612c62", Error::InvalidCode},
-             std::pair{"a1616101", Error::InvalidCbor}, std::pair{"a161736178", Error::InvalidCbor},
+    for (const auto& [payload, error] : std::array{std::pair{"a26161617861616179", Error::InvalidCbor}, std::pair{"a1616160", Error::InvalidCode},
+             std::pair{"a1616163612c62", Error::InvalidCode}, std::pair{"a1616101", Error::InvalidCbor}, std::pair{"a161736178", Error::InvalidCbor},
              std::pair{"a161738101", Error::InvalidCbor}, std::pair{"a1617a00", Error::UnsupportedField},
-             std::pair{"a16172a1617a00", Error::UnsupportedField},
-             std::pair{"a16172a16161a0", Error::InvalidRegistry}, std::pair{"a1616d80", Error::InvalidCbor},
-             std::pair{"a1616da2617801617802", Error::InvalidCbor},
-             std::pair{"a1616da1617862c080", Error::InvalidCbor},
-             std::pair{"a1616da161781801", Error::InvalidCbor},
-             std::pair{"a1616da161789f01ff", Error::InvalidCbor},
-             std::pair{"a1616da16178f93c00", Error::InvalidCbor},
-             std::pair{"a1616da16178c001", Error::InvalidCbor}, std::pair{"a000", Error::InvalidCbor},
-             std::pair{"a161616578", Error::Truncated}}) {
+             std::pair{"a16172a1617a00", Error::UnsupportedField}, std::pair{"a16172a16161a0", Error::InvalidRegistry},
+             std::pair{"a1616d80", Error::InvalidCbor}, std::pair{"a1616da2617801617802", Error::InvalidCbor},
+             std::pair{"a1616da1617862c080", Error::InvalidCbor}, std::pair{"a1616da161781801", Error::InvalidCbor},
+             std::pair{"a1616da161789f01ff", Error::InvalidCbor}, std::pair{"a1616da16178f93c00", Error::InvalidCbor},
+             std::pair{"a1616da16178c001", Error::InvalidCbor}, std::pair{"a000", Error::InvalidCbor}, std::pair{"a161616578", Error::Truncated}}) {
         if (!fails(attr::decodeStructured(framed(hex(payload))), error)) {
             return 16;
         }

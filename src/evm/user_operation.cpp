@@ -45,8 +45,7 @@ core::UInt256::Bytes addressWord(const core::Address& address)
     return word;
 }
 
-std::expected<core::Hash256, Failure> digest(
-    const crypto::KeccakProvider& provider, std::span<const std::uint8_t> input)
+std::expected<core::Hash256, Failure> digest(const crypto::KeccakProvider& provider, std::span<const std::uint8_t> input)
 {
     const auto result = provider.digest(std::as_bytes(input));
     if (!result) {
@@ -66,8 +65,7 @@ constexpr std::array<std::uint8_t, addressSize> delegationMarker{0x77, 0x02};
 constexpr std::array<std::uint8_t, 8> signatureMagic{0x22, 0xe3, 0x25, 0xa2, 0x97, 0x43, 0x96, 0x56};
 constexpr std::size_t signatureSuffixSize = signatureMagic.size() + 2;
 
-std::expected<CheckedGas, Failure> validate(
-    const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId)
+std::expected<CheckedGas, Failure> validate(const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId)
 {
     if (operation.initCode.size() > maxData || operation.callData.size() > maxData ||
         operation.paymasterAndData.size() > maxData) {
@@ -100,9 +98,8 @@ auto encodeWords(const std::array<Word, Count>& words)
     return encoded;
 }
 
-std::expected<std::array<Word, 8>, Failure> hashWords(const PackedOperation& operation,
-    const CheckedGas& checked, std::span<const std::uint8_t> initCode,
-    std::span<const std::uint8_t> paymasterData, bool hasInitOverride, const crypto::KeccakProvider& provider)
+std::expected<std::array<Word, 8>, Failure> hashWords(const PackedOperation& operation, const CheckedGas& checked,
+    std::span<const std::uint8_t> initCode, std::span<const std::uint8_t> paymasterData, bool hasInitOverride, const crypto::KeccakProvider& provider)
 {
     const auto init = digest(provider, initCode);
     if (!init) {
@@ -149,10 +146,8 @@ std::expected<std::size_t, Failure> signatureLength(std::span<const std::uint8_t
     return size;
 }
 
-std::expected<core::Hash256, Failure> typedHash(const PackedOperation& operation,
-    const core::Address& entryPoint, const core::UInt256& chainId,
-    const std::optional<core::Address>& delegate, bool excludePaymasterSignature,
-    const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, Failure> typedHash(const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId,
+    const std::optional<core::Address>& delegate, bool excludePaymasterSignature, const crypto::KeccakProvider& provider)
 {
     const auto checked = validate(operation, entryPoint, chainId);
     if (!checked) {
@@ -191,9 +186,8 @@ std::expected<core::Hash256, Failure> typedHash(const PackedOperation& operation
     if (!fields) {
         return std::unexpected{fields.error()};
     }
-    const auto typeHash = digestText(provider,
-        "PackedUserOperation(address sender,uint256 nonce,bytes initCode,bytes callData,"
-        "bytes32 accountGasLimits,uint256 preVerificationGas,bytes32 gasFees,bytes paymasterAndData)");
+    const auto typeHash = digestText(provider, "PackedUserOperation(address sender,uint256 nonce,bytes initCode,bytes callData,"
+                                               "bytes32 accountGasLimits,uint256 preVerificationGas,bytes32 gasFees,bytes paymasterAndData)");
     if (!typeHash) {
         return std::unexpected{typeHash.error()};
     }
@@ -205,8 +199,7 @@ std::expected<core::Hash256, Failure> typedHash(const PackedOperation& operation
         return std::unexpected{structHash.error()};
     }
 
-    const auto domainType = digestText(
-        provider, "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+    const auto domainType = digestText(provider, "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
     if (!domainType) {
         return std::unexpected{domainType.error()};
     }
@@ -249,8 +242,7 @@ std::expected<GasPair, Error> packGasPair(const core::UInt256& high, const core:
     return result;
 }
 
-std::expected<std::vector<std::uint8_t>, Error> packFactory(
-    const core::Address& factory, std::span<const std::uint8_t> data)
+std::expected<std::vector<std::uint8_t>, Error> packFactory(const core::Address& factory, std::span<const std::uint8_t> data)
 {
     if (isZero(factory)) {
         return std::unexpected{Error::InvalidIdentity};
@@ -313,15 +305,13 @@ std::expected<std::vector<std::uint8_t>, Error> packDelegatedInitCode(std::span<
     return packFactory(core::Address{delegationMarker}, data);
 }
 
-std::expected<core::Hash256, Failure> hashV08(const PackedOperation& operation,
-    const core::Address& entryPoint, const core::UInt256& chainId,
+std::expected<core::Hash256, Failure> hashV08(const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId,
     const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider)
 {
     return typedHash(operation, entryPoint, chainId, delegate, false, provider);
 }
 
-std::expected<core::Hash256, Failure> hashV09(const PackedOperation& operation,
-    const core::Address& entryPoint, const core::UInt256& chainId,
+std::expected<core::Hash256, Failure> hashV09(const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId,
     const std::optional<core::Address>& delegate, const crypto::KeccakProvider& provider)
 {
     return typedHash(operation, entryPoint, chainId, delegate, true, provider);

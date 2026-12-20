@@ -112,14 +112,12 @@ int limits()
 int bridge()
 {
     constexpr transport::Clock::time_point now{};
-    const auto req = http::Request::create(
-        http::Method::Get, "/premium-data", {}, "", {.deadline = now + std::chrono::seconds{1}}, now);
+    const auto req = http::Request::create(http::Method::Get, "/premium-data", {}, "", {.deadline = now + std::chrono::seconds{1}}, now);
     if (!req) {
         return 1;
     }
     // Independently parsed response fixture; body is not a payment challenge.
-    const auto makeResponse = [&req](std::uint16_t status, std::span<const http::FieldView> fields,
-                                  std::string_view body) {
+    const auto makeResponse = [&req](std::uint16_t status, std::span<const http::FieldView> fields, std::string_view body) {
         return http::acceptReply(*req, status, fields, body, transport::Clock::time_point{});
     };
     auto result = [&]() -> std::expected<x402::Requirement, wire::Failure> {
@@ -200,8 +198,7 @@ int settlement()
     }
     const auto pending = base64::encode(
         R"({"success":false,"errorReason":"settlement_pending","transaction":"0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef","network":"eip155:84532"})");
-    const auto failed = base64::encode(
-        R"({"success":false,"transaction":"","network":"eip155:84532","errorReason":"insufficient_funds"})");
+    const auto failed = base64::encode(R"({"success":false,"transaction":"","network":"eip155:84532","errorReason":"insufficient_funds"})");
     if (!pending || !failed) {
         return 3;
     }
@@ -242,14 +239,10 @@ int settlementInvalid()
     return rejectsSettlement(101, valid, Error::UnexpectedStatus) &&
                    rejectsSettlement(600, valid, Error::UnexpectedStatus) &&
                    rejectsSettlement(200, duplicate, Error::DuplicatePaymentResponse) &&
-                   rejectsSettlement(402, missing, Error::MissingPaymentResponse) &&
-                   rejectsSettlement(200, malformed, base64::Error::NonCanonical) &&
-                   !wire::decodeResponse(200, combined, settlementPolicy()) &&
-                   rejectsSettlement(200, excessive, Error::HeaderLimit) &&
-                   rejectsSettlement(
-                       200, std::array{valid.front(), wire::Header{"Other", large}}, Error::HeaderLimit) &&
-                   rejectsSettlement(200, std::array{wire::Header{"payment-response", *oversized}},
-                       base64::Error::SizeLimit) &&
+                   rejectsSettlement(402, missing, Error::MissingPaymentResponse) && rejectsSettlement(200, malformed, base64::Error::NonCanonical) &&
+                   !wire::decodeResponse(200, combined, settlementPolicy()) && rejectsSettlement(200, excessive, Error::HeaderLimit) &&
+                   rejectsSettlement(200, std::array{valid.front(), wire::Header{"Other", large}}, Error::HeaderLimit) &&
+                   rejectsSettlement(200, std::array{wire::Header{"payment-response", *oversized}}, base64::Error::SizeLimit) &&
                    rejectsSettlement(402, std::array{wire::Header{"payment-response", *wrongNetwork}},
                        json::SettlementFailure{json::SettlementError::NetworkMismatch})
                ? 0
@@ -259,8 +252,7 @@ int settlementInvalid()
 int settlementBridge()
 {
     constexpr transport::Clock::time_point now{};
-    const auto req = http::Request::create(
-        http::Method::Get, "/premium-data", {}, "", {.deadline = now + std::chrono::seconds{1}}, now);
+    const auto req = http::Request::create(http::Method::Get, "/premium-data", {}, "", {.deadline = now + std::chrono::seconds{1}}, now);
     if (!req) {
         return 1;
     }

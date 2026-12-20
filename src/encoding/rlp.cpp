@@ -88,8 +88,7 @@ void appendHeader(Bytes& result, std::size_t length, bool isList)
     result.insert(result.end(), prefix.begin(), prefix.end());
 }
 
-[[nodiscard]] std::expected<std::size_t, Error> validateTree(
-    std::span<const std::uint8_t> encoded, std::size_t depth, std::size_t& count)
+[[nodiscard]] std::expected<std::size_t, Error> validateTree(std::span<const std::uint8_t> encoded, std::size_t depth, std::size_t& count)
 {
     if (count >= maximumItemCount) {
         return std::unexpected{Error::ItemLimit};

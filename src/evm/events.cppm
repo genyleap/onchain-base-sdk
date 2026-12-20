@@ -132,8 +132,7 @@ struct CheckpointBlock final {
 class BlockLogCursor final {
 public:
     /** @brief Start at an explicitly attested anchor with its complete log identities. */
-    [[nodiscard]] static std::expected<BlockLogCursor, CursorError> start(
-        const BlockHeader& anchor, std::span<const LogPosition> logs);
+    [[nodiscard]] static std::expected<BlockLogCursor, CursorError> start(const BlockHeader& anchor, std::span<const LogPosition> logs);
 
     /**
      * @brief Reconstruct a bounded checkpoint on an explicitly selected chain.
@@ -143,8 +142,7 @@ public:
      * explicitly rewind before advancing. No durable storage, payload or finality proof.
      * Allocation failure may propagate; invalid input produces no cursor.
      */
-    [[nodiscard]] static std::expected<BlockLogCursor, CursorError> restore(
-        const core::UInt256& chain, std::span<const CheckpointBlock> blocks);
+    [[nodiscard]] static std::expected<BlockLogCursor, CursorError> restore(const core::UInt256& chain, std::span<const CheckpointBlock> blocks);
 
     /**
      * @brief Copy the healthy cursor's complete retained history in ascending order.
@@ -165,8 +163,7 @@ public:
      * @note Logs must match the block and have strictly increasing block-wide log indexes.
      * Typed failure freezes progress. Input is borrowed only for the call.
      */
-    [[nodiscard]] std::expected<Observation, CursorError> observe(
-        const BlockHeader& header, std::span<const LogPosition> logs);
+    [[nodiscard]] std::expected<Observation, CursorError> observe(const BlockHeader& header, std::span<const LogPosition> logs);
 
     /**
      * @brief Discard batches after a retained common ancestor and clear a continuity fault.
@@ -306,8 +303,7 @@ public:
     ReplayCommitter& operator=(const ReplayCommitter&) = delete;
 
     /** @brief Validate and commit a new batch; exact duplicate performs no write. */
-    [[nodiscard]] std::expected<Observation, ReplayFailure> apply(
-        const BlockHeader& header, std::span<const LogPosition> logs);
+    [[nodiscard]] std::expected<Observation, ReplayFailure> apply(const BlockHeader& header, std::span<const LogPosition> logs);
 
     /** @brief Freeze advancement following interrupted delivery. */
     void interrupt() noexcept;
@@ -316,8 +312,7 @@ public:
      * @brief Commit rollback and checkpoint together using an attested recovery path.
      * @note Caller verifies retained effects/log identities before invoking recovery.
      */
-    [[nodiscard]] std::expected<std::size_t, ReplayFailure> recover(
-        std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending);
+    [[nodiscard]] std::expected<std::size_t, ReplayFailure> recover(std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending);
 
     /** @brief Last locally confirmed tip, possibly stale after uncertain commit. */
     [[nodiscard]] std::optional<BlockHeader> tip() const noexcept;
@@ -326,8 +321,7 @@ public:
     [[nodiscard]] bool requiresReload() const noexcept;
 
 private:
-    [[nodiscard]] std::expected<void, ReplayFailure> publish(
-        CheckpointChange change, BlockLogCursor candidate);
+    [[nodiscard]] std::expected<void, ReplayFailure> publish(CheckpointChange change, BlockLogCursor candidate);
 
     BlockLogCursor m_cursor;
     CheckpointStore& m_store;

@@ -63,20 +63,17 @@ inline constexpr std::size_t maximumNameRecordSize{255};
 /** @brief Decode one strict ABI address; zero means no configured resolver.
  * @note Input is borrowed only during the call. Result is not deployment evidence.
  */
-[[nodiscard]] std::expected<std::optional<core::Address>, Failure> decodeResolver(
-    std::span<const std::uint8_t> bytes);
+[[nodiscard]] std::expected<std::optional<core::Address>, Failure> decodeResolver(std::span<const std::uint8_t> bytes);
 
 /** @brief Decode strict ABI bytes; empty means absent, nonempty must be a nonzero 20-byte address.
  * @note No claim of record origin, chain correlation or ownership.
  */
-[[nodiscard]] std::expected<std::optional<core::Address>, Failure> decodeAddress(
-    std::span<const std::uint8_t> bytes);
+[[nodiscard]] std::expected<std::optional<core::Address>, Failure> decodeAddress(std::span<const std::uint8_t> bytes);
 
 /** @brief Decode one bounded ABI UTF-8 string; empty means absent.
  * @note Returned text is an owning, unverified candidate, not normalized or display-safe.
  * Callers must validate and confirm forward resolution before treating it as primary.
  */
-[[nodiscard]] std::expected<std::optional<std::string>, Failure> decodeName(
-    std::span<const std::uint8_t> bytes);
+[[nodiscard]] std::expected<std::optional<std::string>, Failure> decodeName(std::span<const std::uint8_t> bytes);
 
 }

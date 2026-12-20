@@ -48,10 +48,9 @@ std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTranspo
     std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    if (!client.submit(method, params, {.deadline = deadline, .replyLimit = 128 * 1024},
-            [reply](rpc::Result result) noexcept {
-                reply->emplace(std::move(result));
-            })) {
+    if (!client.submit(method, params, {.deadline = deadline, .replyLimit = 128 * 1024}, [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        })) {
         return std::nullopt;
     }
     while (Clock::now() < deadline && (!*reply || !backend.idle())) {
@@ -118,10 +117,9 @@ int live()
     if (!header || header->position.number == 0) {
         return 4;
     }
-    const auto pinned =
-        std::format(R"({{"blockHash":"{}","requireCanonical":true}})", header->position.hash.toHex());
-    const auto linkage = query(client, **backend, "eth_getStorageAt",
-        std::format(R"(["{}","{}",{}])", registry, implementationSlot, pinned), deadline);
+    const auto pinned = std::format(R"({{"blockHash":"{}","requireCanonical":true}})", header->position.hash.toHex());
+    const auto linkage = query(
+        client, **backend, "eth_getStorageAt", std::format(R"(["{}","{}",{}])", registry, implementationSlot, pinned), deadline);
     const auto expected = std::format("\"0x{}{}\"", std::string(24, '0'), implementation.substr(2));
     if (!linkage || linkage->json != expected) {
         std::println(stderr, "Published implementation association not confirmed");
@@ -133,15 +131,13 @@ int live()
     if (!proxyHash) {
         return 6;
     }
-    const auto implementationCode = query(
-        client, **backend, "eth_getCode", std::format(R"(["{}",{}])", implementation, pinned), deadline);
+    const auto implementationCode = query(client, **backend, "eth_getCode", std::format(R"(["{}",{}])", implementation, pinned), deadline);
     const auto implementationHash = implementationCode ? codeDigest(*implementationCode) : std::nullopt;
     if (!implementationHash || *implementationHash == *proxyHash) {
         return 7;
     }
     const auto height = core::UInt256::fromDecimal(std::to_string(header->position.number)).value();
-    const auto last = query(client, **backend, "eth_getBlockByNumber",
-        std::format(R"(["{}",false])", height.toQuantity()), deadline);
+    const auto last = query(client, **backend, "eth_getBlockByNumber", std::format(R"(["{}",false])", height.toQuantity()), deadline);
     if (!last) {
         return 8;
     }
@@ -149,10 +145,9 @@ int live()
     if (!checked || checked->position != header->position || checked->parentHash != header->parentHash) {
         return 8;
     }
-    std::println("Published registry implementation association observed; chain=84532 block={} hash={}",
-        header->position.number, header->position.hash.toHex());
-    std::println("Observed runtime Keccak-256: registry={} implementation={}", proxyHash->toHex(),
-        implementationHash->toHex());
+    std::println("Published registry implementation association observed; chain=84532 block={} hash={}", header->position.number,
+        header->position.hash.toHex());
+    std::println("Observed runtime Keccak-256: registry={} implementation={}", proxyHash->toHex(), implementationHash->toHex());
     return 0;
 }
 

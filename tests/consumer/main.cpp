@@ -70,9 +70,7 @@ int main()
     namespace aggregate = onchain::encoding::abi::aggregate;
 
     const aggregate::Schema schema{.kind = aggregate::Kind::Tuple,
-        .children = {
-            {.kind = aggregate::Kind::DynamicArray,
-                .children = {{.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::Unsigned, 16}}}},
+        .children = {{.kind = aggregate::Kind::DynamicArray, .children = {{.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::Unsigned, 16}}}},
             {.kind = aggregate::Kind::Scalar, .scalar = {ScalarKind::String, 0}}}};
     const aggregate::Node aggregateValue{aggregate::Node::Children{
         aggregate::Node{aggregate::Node::Children{aggregate::Node{abi::ScalarValue{*value}}}},

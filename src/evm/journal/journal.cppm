@@ -81,8 +81,7 @@ public:
     FileJournal& operator=(const FileJournal&) = delete;
 
     /** @brief Success only after native durable commit. No automatic retry. */
-    [[nodiscard]] std::expected<void, signing::JournalError> reserve(
-        const signing::RecoveryRecord& record) override;
+    [[nodiscard]] std::expected<void, signing::JournalError> reserve(const signing::RecoveryRecord& record) override;
 
     /**
      * @brief Read passive identity by chain/sender/nonce; missing file is not proof of non-delivery.
@@ -109,8 +108,7 @@ public:
      * @note Returns identity from either identity-only or signed-snapshot records.
      * A missing record is not proof of non-delivery. A corrupt record blocks reuse.
      */
-    [[nodiscard]] std::expected<std::optional<UserOperationRecord>, signing::JournalError> load(
-        const UserOperationKey& key) const;
+    [[nodiscard]] std::expected<std::optional<UserOperationRecord>, signing::JournalError> load(const UserOperationKey& key) const;
 
     /**
      * @brief Durably reserve the complete signed operation for restart recovery.
@@ -126,8 +124,7 @@ public:
      *       identity are checked; caller still revalidates the operation hash/domain
      *       and performs read-only reconciliation.
      */
-    [[nodiscard]] std::expected<std::optional<SignedUserOperationRecord>, signing::JournalError> loadSigned(
-        const UserOperationKey& key) const;
+    [[nodiscard]] std::expected<std::optional<SignedUserOperationRecord>, signing::JournalError> loadSigned(const UserOperationKey& key) const;
 
 private:
     struct State;
@@ -155,8 +152,7 @@ public:
     LinuxJournal& operator=(const LinuxJournal&) = delete;
 
     /** @brief Success only after file and directory sync. No automatic retry. */
-    [[nodiscard]] std::expected<void, signing::JournalError> reserve(
-        const signing::RecoveryRecord& record) override;
+    [[nodiscard]] std::expected<void, signing::JournalError> reserve(const signing::RecoveryRecord& record) override;
 
     /**
      * @brief Read passive identity by chain/sender/nonce; missing file is not proof of non-delivery.

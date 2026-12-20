@@ -38,9 +38,8 @@ using DigestError = std::variant<transaction::Error, crypto::Error>;
 class PreparedTransaction final {
 public:
     /** @brief Capture canonical preimage and digest using the explicitly selected provider. */
-    [[nodiscard]] static std::expected<PreparedTransaction, DigestError> capture(
-        const core::UInt256& expectedChainId, const transaction::Fields& fields,
-        const core::Address& expectedSigner, const crypto::KeccakProvider& provider);
+    [[nodiscard]] static std::expected<PreparedTransaction, DigestError> capture(const core::UInt256& expectedChainId,
+        const transaction::Fields& fields, const core::Address& expectedSigner, const crypto::KeccakProvider& provider);
 
     PreparedTransaction(const PreparedTransaction&) noexcept = default;
     PreparedTransaction& operator=(const PreparedTransaction&) = delete;
@@ -110,8 +109,7 @@ enum class ApprovalError {
 class SimulationEvidence final {
 public:
     [[nodiscard]] static std::expected<SimulationEvidence, ApprovalError> record(
-        const PreparedTransaction& prepared, const BlockObservation& block,
-        SimulationOutcome outcome) noexcept;
+        const PreparedTransaction& prepared, const BlockObservation& block, SimulationOutcome outcome) noexcept;
 
     [[nodiscard]] PreparedTransaction prepared() const noexcept;
     [[nodiscard]] BlockObservation block() const noexcept;
@@ -131,15 +129,13 @@ private:
 class ApprovedTransaction final {
 public:
     [[nodiscard]] static std::expected<ApprovedTransaction, ApprovalError> approve(
-        const PreparedTransaction& prepared, const SimulationEvidence& evidence,
-        const BlockObservation& current, ApprovalDecision decision) noexcept;
+        const PreparedTransaction& prepared, const SimulationEvidence& evidence, const BlockObservation& current, ApprovalDecision decision) noexcept;
 
     [[nodiscard]] PreparedTransaction prepared() const noexcept;
     [[nodiscard]] SimulationEvidence evidence() const noexcept;
 
     /** @brief Compare a newly supplied observation with the approved block, fail closed. */
-    [[nodiscard]] std::expected<void, ApprovalError> checkCurrent(
-        const BlockObservation& current) const noexcept;
+    [[nodiscard]] std::expected<void, ApprovalError> checkCurrent(const BlockObservation& current) const noexcept;
 
 private:
     explicit ApprovedTransaction(const SimulationEvidence& evidence) noexcept;
@@ -166,8 +162,7 @@ public:
     virtual ~Signer() = default;
 
     /** @brief Request a canonical signature for the exact approved transaction. */
-    [[nodiscard]] virtual std::expected<crypto::Signature, SignerError> sign(
-        const ApprovedTransaction& approved) = 0;
+    [[nodiscard]] virtual std::expected<crypto::Signature, SignerError> sign(const ApprovedTransaction& approved) = 0;
 };
 
 /** @brief Local binding or expected signer verification failure. */
@@ -186,8 +181,7 @@ struct RecoveryProviderError final {
     crypto::Error cause;
 };
 
-using SigningError = std::variant<ApprovalError, SignerError, SignatureVerificationError, DigestProviderError,
-    RecoveryProviderError>;
+using SigningError = std::variant<ApprovalError, SignerError, SignatureVerificationError, DigestProviderError, RecoveryProviderError>;
 
 /**
  * @brief Signature checked against the exact approved capture and intended address.
@@ -200,9 +194,8 @@ public:
      * @note Current is caller-attested. All providers are explicitly trusted. No retry or
      * replay prevention; caller must reconcile unknown outcomes. Exceptions may propagate.
      */
-    [[nodiscard]] static std::expected<VerifiedSignature, SigningError> request(ApprovedTransaction approved,
-        BlockObservation current, Signer& signer, const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery);
+    [[nodiscard]] static std::expected<VerifiedSignature, SigningError> request(ApprovedTransaction approved, BlockObservation current,
+        Signer& signer, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery);
 
     /** @brief Return the exact approval bound to the verified signature. */
     [[nodiscard]] ApprovedTransaction approval() const noexcept;
@@ -248,8 +241,7 @@ class CallbackSigner final : public Signer {
 public:
     explicit CallbackSigner(SignerCallback callback);
 
-    [[nodiscard]] std::expected<crypto::Signature, SignerError> sign(
-        const ApprovedTransaction& approved) override;
+    [[nodiscard]] std::expected<crypto::Signature, SignerError> sign(const ApprovedTransaction& approved) override;
 
 private:
     SignerCallback m_callback;
@@ -309,17 +301,15 @@ public:
     AsyncSession& operator=(const AsyncSession&) = delete;
 
     /** @brief Validate the current block and digest before releasing one owning request. */
-    [[nodiscard]] std::expected<AsyncRequest, AsyncFailure> begin(
-        BlockObservation current, const crypto::KeccakProvider& keccak);
+    [[nodiscard]] std::expected<AsyncRequest, AsyncFailure> begin(BlockObservation current, const crypto::KeccakProvider& keccak);
 
     /**
      * @brief Consume one correlated response, recheck the block/digest and recover the address.
      * @note No external signer invocation. Exceptions after handoff leave reconciliation required.
      * A trusted explicit rejection is terminal; every other failure after handoff is ambiguous.
      */
-    [[nodiscard]] std::expected<VerifiedSignature, AsyncFailure> complete(const AsyncReply& reply,
-        BlockObservation current, const crypto::KeccakProvider& keccak,
-        const crypto::RecoveryProvider& recovery);
+    [[nodiscard]] std::expected<VerifiedSignature, AsyncFailure> complete(
+        const AsyncReply& reply, BlockObservation current, const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery);
 
     /** @brief Abandon locally; no remote cancellation or proof of non-signing. */
     void cancel() noexcept;
@@ -367,8 +357,7 @@ public:
      * @note Rechecks the original preimage digest; computes the distinct signed transaction
      * hash using the explicitly trusted provider. Allocation/provider exceptions may propagate.
      */
-    [[nodiscard]] static std::expected<SignedTransaction, EnvelopeFailure> assemble(
-        VerifiedSignature verified, const crypto::KeccakProvider& keccak);
+    [[nodiscard]] static std::expected<SignedTransaction, EnvelopeFailure> assemble(VerifiedSignature verified, const crypto::KeccakProvider& keccak);
 
     SignedTransaction(const SignedTransaction&) noexcept = default;
     SignedTransaction& operator=(const SignedTransaction&) = delete;
@@ -554,20 +543,16 @@ public:
     SubmissionTracker& operator=(const SubmissionTracker&) = delete;
 
     /** @brief Reserve one attempt after explicit authorization and fresh approval check. */
-    [[nodiscard]] std::expected<void, SubmissionFailure> begin(
-        const BlockObservation& current, SubmissionDecision decision) noexcept;
+    [[nodiscard]] std::expected<void, SubmissionFailure> begin(const BlockObservation& current, SubmissionDecision decision) noexcept;
 
     /** @brief Record one terminal attempt outcome; wrong acknowledged hash becomes Unknown. */
-    [[nodiscard]] std::expected<void, SubmissionError> recordDelivery(
-        const SubmissionEvidence& evidence) noexcept;
+    [[nodiscard]] std::expected<void, SubmissionError> recordDelivery(const SubmissionEvidence& evidence) noexcept;
 
     /** @brief Record matching inclusion; conflicting receipts require explicit reorg evidence. */
-    [[nodiscard]] std::expected<void, SubmissionError> observeReceipt(
-        const ReceiptObservation& receipt) noexcept;
+    [[nodiscard]] std::expected<void, SubmissionError> observeReceipt(const ReceiptObservation& receipt) noexcept;
 
     /** @brief Invalidate inclusion or update its replacement with a new hash at the same height. */
-    [[nodiscard]] std::expected<void, SubmissionError> observeReorg(
-        const BlockObservation& replacement) noexcept;
+    [[nodiscard]] std::expected<void, SubmissionError> observeReorg(const BlockObservation& replacement) noexcept;
 
     /**
      * @brief Atomically apply caller-attested replacement block and receipt observations.
@@ -577,8 +562,7 @@ public:
      * Call on the same serialized execution context as other tracker operations.
      */
     [[nodiscard]] std::expected<void, SubmissionError> reconcile(
-        const std::optional<ReceiptObservation>& receipt,
-        const std::optional<BlockObservation>& replacement = std::nullopt) noexcept;
+        const std::optional<ReceiptObservation>& receipt, const std::optional<BlockObservation>& replacement = std::nullopt) noexcept;
 
     /** @brief Return the original immutable signed identity and wire. */
     [[nodiscard]] SignedTransaction transaction() const noexcept;
@@ -606,7 +590,6 @@ private:
  * is involved. Allocation and exceptional provider failures may throw.
  */
 [[nodiscard]] std::expected<SigningDigest, DigestError> deriveSigningDigest(
-    const core::UInt256& expectedChainId, const transaction::Fields& fields,
-    const crypto::KeccakProvider& provider);
+    const core::UInt256& expectedChainId, const transaction::Fields& fields, const crypto::KeccakProvider& provider);
 
 }

@@ -44,8 +44,7 @@ std::string positionBody(const core::Address& wallet)
            R"(","asset":{"address":"0x0000000000000000000000000000000000001001","symbol":"ASSET","decimals":6},"share":{"address":"0x0000000000000000000000000000000000001002","symbol":"SHARE","decimals":18},"shares":"500000000000000000","assets":"500031"})";
 }
 
-bool vaultMatches(const earn::VaultChainObservation& value, const earn::VaultPolicy& policy,
-    const onchain::base::finality::BlockPosition& block)
+bool vaultMatches(const earn::VaultChainObservation& value, const earn::VaultPolicy& policy, const onchain::base::finality::BlockPosition& block)
 {
     return value.block == block && value.vault == policy.vault && value.asset == policy.asset &&
            value.assetDecimals == 6 && value.shareDecimals == 18 && value.totalAssets == number("1000061") &&
@@ -72,8 +71,7 @@ int run(std::string_view mode, std::string_view height, std::string_view hash)
     const transport::Options options{.deadline = transport::Clock::now() + std::chrono::seconds{90}};
     auto session = mode == "vault" ? rpc::VaultReadSession::create(client, policy, block, options)
                    : mode == "comparison"
-                       ? rpc::VaultReadSession::createPositionComparison(
-                             client, 200, positionBody(wallet), wallet, policy, block, options)
+                       ? rpc::VaultReadSession::createPositionComparison(client, 200, positionBody(wallet), wallet, policy, block, options)
                        : rpc::VaultReadSession::createPosition(client, wallet, policy, block, options);
     if (!session) {
         return 2;

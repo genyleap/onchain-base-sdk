@@ -40,8 +40,7 @@ bool resultEquals(std::string_view input, std::string_view expected)
     }
     const auto& actual = std::get<rpc::Success>(*reply).json;
     if (actual != expected) {
-        std::fprintf(stderr, "Normalized JSON mismatch: actual size %zu, expected size %zu\n", actual.size(),
-            expected.size());
+        std::fprintf(stderr, "Normalized JSON mismatch: actual size %zu, expected size %zu\n", actual.size(), expected.size());
         return false;
     }
     return true;
@@ -94,8 +93,7 @@ int responseTest()
         *remote.data != R"({"n":18446744073709551616})") {
         return 12;
     }
-    const auto nullData = rpc::decodeResponse(
-        {0}, R"({"jsonrpc":"2.0","id":"0","error":{"code":-9223372036854775808,"message":"","data":null}})");
+    const auto nullData = rpc::decodeResponse({0}, R"({"jsonrpc":"2.0","id":"0","error":{"code":-9223372036854775808,"message":"","data":null}})");
     if (!nullData || !std::holds_alternative<rpc::RemoteError>(*nullData)) {
         return 13;
     }
@@ -115,8 +113,7 @@ int projectionTest()
 {
     constexpr std::array<std::string_view, 2> keys{"hash", "number"};
     const auto result = rpc::projectStrings(
-        rpc::Success{R"({"number":"0xffffffffffffffff","hash":"0xabc","other":{"n":18446744073709551616}})"},
-        keys);
+        rpc::Success{R"({"number":"0xffffffffffffffff","hash":"0xabc","other":{"n":18446744073709551616}})"}, keys);
     if (!result || *result != std::vector<std::string>{"0xabc", "0xffffffffffffffff"}) {
         return 70;
     }
@@ -128,8 +125,7 @@ int projectionTest()
     }
     constexpr std::array<std::string_view, 2> duplicate{"hash", "hash"};
     if (!fails(rpc::projectStrings(rpc::Success{R"({"hash":"x"})"}, duplicate), Error::InvalidResult) ||
-        !fails(rpc::projectStrings(rpc::Success{R"({"hash":"x","number":"1","other":{"x":1,"x":2}})"}, keys),
-            Error::DuplicateKey)) {
+        !fails(rpc::projectStrings(rpc::Success{R"({"hash":"x","number":"1","other":{"x":1,"x":2}})"}, keys), Error::DuplicateKey)) {
         return 72;
     }
     const std::array<std::string_view, 17> tooMany{};
@@ -157,12 +153,9 @@ int projectionTest()
 int rowProjectionTest()
 {
     using rpc::ProjectionKind;
-    constexpr std::array fields{rpc::ProjectionField{"hash", ProjectionKind::String},
-        rpc::ProjectionField{"removed", ProjectionKind::Boolean}};
+    constexpr std::array fields{rpc::ProjectionField{"hash", ProjectionKind::String}, rpc::ProjectionField{"removed", ProjectionKind::Boolean}};
     const auto result = rpc::projectRows(
-        rpc::Success{
-            R"([{"removed":false,"hash":"first","other":{"n":18446744073709551616}},{"hash":"second","removed":true}])"},
-        fields);
+        rpc::Success{R"([{"removed":false,"hash":"first","other":{"n":18446744073709551616}},{"hash":"second","removed":true}])"}, fields);
     if (!result || result->size() != 2 || (*result)[0].size() != 2 || (*result)[1].size() != 2 ||
         (*result)[0][0] != rpc::ProjectedValue{std::string{"first"}} ||
         (*result)[0][1] != rpc::ProjectedValue{false} ||
@@ -176,15 +169,13 @@ int rowProjectionTest()
         return 81;
     }
     for (const std::string_view value :
-        {"null", "{}", "[null]", R"([{"hash":"x","removed":false},{"hash":"y"}])",
-            R"([{"hash":"x","removed":"false"}])", R"([{"hash":"x","removed":0}])",
-            R"([{"hash":false,"removed":true}])", R"([{"hash":"x","removed":null}])"}) {
+        {"null", "{}", "[null]", R"([{"hash":"x","removed":false},{"hash":"y"}])", R"([{"hash":"x","removed":"false"}])",
+            R"([{"hash":"x","removed":0}])", R"([{"hash":false,"removed":true}])", R"([{"hash":"x","removed":null}])"}) {
         if (!fails(rpc::projectRows(rpc::Success{std::string{value}}, fields), Error::InvalidResult)) {
             return 82;
         }
     }
-    constexpr std::array duplicate{rpc::ProjectionField{"hash", ProjectionKind::String},
-        rpc::ProjectionField{"hash", ProjectionKind::Boolean}};
+    constexpr std::array duplicate{rpc::ProjectionField{"hash", ProjectionKind::String}, rpc::ProjectionField{"hash", ProjectionKind::Boolean}};
     const std::array invalid{rpc::ProjectionField{"hash", static_cast<ProjectionKind>(99)}};
     const std::array<rpc::ProjectionField, 17> tooMany{};
     const std::string oversizedKey(257, 'a');
@@ -194,9 +185,7 @@ int rowProjectionTest()
         !fails(rpc::projectRows(rpc::Success{"[]"}, tooMany), Error::SizeLimit) ||
         !fails(rpc::projectRows(rpc::Success{"[]"}, longKey), Error::SizeLimit) ||
         !fails(rpc::projectFields(rpc::Success{"[]"}, fields), Error::InvalidResult) ||
-        !fails(rpc::projectRows(
-                   rpc::Success{R"([{"hash":"x","removed":false,"unknown":{"x":1,"x":2}}])"}, fields),
-            Error::DuplicateKey)) {
+        !fails(rpc::projectRows(rpc::Success{R"([{"hash":"x","removed":false,"unknown":{"x":1,"x":2}}])"}, fields), Error::DuplicateKey)) {
         return 83;
     }
     std::string large{"["};
@@ -226,10 +215,8 @@ int malformedTest()
         !check(R"({"jsonrpc":"2.0","id":"01","result":null})", Error::CorrelationMismatch) ||
         !check(R"({"jsonrpc":"2.0","id":"1","\u0069d":"1","result":null})", Error::DuplicateKey) ||
         !check(R"({"jsonrpc":"2.0","id":"1","result":{"a":1,"\u0061":2}})", Error::DuplicateKey) ||
-        !check(
-            R"({"jsonrpc":"2.0","id":"1","error":{"code":-1.0,"message":""}})", Error::InvalidRemoteError) ||
-        !check(R"({"jsonrpc":"2.0","id":"1","error":{"code":9223372036854775808,"message":""}})",
-            Error::InvalidRemoteError) ||
+        !check(R"({"jsonrpc":"2.0","id":"1","error":{"code":-1.0,"message":""}})", Error::InvalidRemoteError) ||
+        !check(R"({"jsonrpc":"2.0","id":"1","error":{"code":9223372036854775808,"message":""}})", Error::InvalidRemoteError) ||
         !check(R"({"jsonrpc":"2.0","id":"1","error":{"code":1,"message":null}})", Error::InvalidRemoteError) ||
         !check(R"({"jsonrpc":"2.0","id":"1","result":null} {})", Error::InvalidJson) ||
         !check(R"({"jsonrpc":"2.0","id":"1","result":[1,]})", Error::InvalidJson) ||
@@ -266,8 +253,7 @@ int limitsTest()
     }
     array += "]";
     if (!rpc::encodeRequest(id, "method", array) ||
-        !fails(
-            rpc::encodeRequest(id, "method", array.substr(0, array.size() - 1) + ",0]"), Error::SizeLimit)) {
+        !fails(rpc::encodeRequest(id, "method", array.substr(0, array.size() - 1) + ",0]"), Error::SizeLimit)) {
         return 31;
     }
     const auto many = "[" + array + "," + array + "," + array + "," + array + "]";
@@ -282,8 +268,7 @@ int limitsTest()
 
 int inboundTest()
 {
-    const auto response = rpc::decodeInbound(
-        R"({"jsonrpc":"2.0","id":"18446744073709551615","result":[9007199254740993,1E-9]})");
+    const auto response = rpc::decodeInbound(R"({"jsonrpc":"2.0","id":"18446744073709551615","result":[9007199254740993,1E-9]})");
     if (!response || !std::holds_alternative<rpc::Response>(*response)) {
         return 40;
     }
@@ -292,8 +277,7 @@ int inboundTest()
         std::get<rpc::Success>(correlated.reply).json != "[9007199254740993,1E-9]") {
         return 41;
     }
-    const auto remote = rpc::decodeInbound(
-        R"({"jsonrpc":"2.0","id":"0","error":{"code":-32601,"message":"Missing","data":null}})");
+    const auto remote = rpc::decodeInbound(R"({"jsonrpc":"2.0","id":"0","error":{"code":-32601,"message":"Missing","data":null}})");
     if (!remote || !std::holds_alternative<rpc::Response>(*remote)) {
         return 42;
     }
@@ -322,14 +306,11 @@ int inboundTest()
     };
     const auto maxId = "\"" + std::string(rpc::maximumSubscriptionIdSize, 'a') + "\"";
     if (!rpc::decodeInbound(note(maxId, "null")) ||
-        !fails(rpc::decodeInbound(note(maxId.substr(0, maxId.size() - 1) + "a\"", "null")),
-            Error::InvalidNotification)) {
+        !fails(rpc::decodeInbound(note(maxId.substr(0, maxId.size() - 1) + "a\"", "null")), Error::InvalidNotification)) {
         return 46;
     }
-    for (const std::string_view invalidId : {"null", "1", "\"\"", "\"01\"", "\"-1\"", "\"+1\"", "\"1 \"",
-             "\"18446744073709551616\"", "\"1e0\""}) {
-        const auto message =
-            std::string{R"({"jsonrpc":"2.0","id":)"} + std::string{invalidId} + ",\"result\":null}";
+    for (const std::string_view invalidId : {"null", "1", "\"\"", "\"01\"", "\"-1\"", "\"+1\"", "\"1 \"", "\"18446744073709551616\"", "\"1e0\""}) {
+        const auto message = std::string{R"({"jsonrpc":"2.0","id":)"} + std::string{invalidId} + ",\"result\":null}";
         if (!fails(rpc::decodeInbound(message), Error::InvalidResponseId)) {
             return 47;
         }
@@ -366,8 +347,7 @@ int inboundTest()
         !fails(rpc::decodeInbound(R"({"jsonrpc":"2.0","id":"1","error":{"code":1.0,"message":""}})"),
             Error::InvalidRemoteError) ||
         !fails(rpc::decodeInbound(note("\"0x1\"", R"({"a":1,"\u0061":2})")), Error::DuplicateKey) ||
-        !fails(rpc::decodeInbound(note("\"0x1\"", std::string(32, '[') + "0" + std::string(32, ']'))),
-            Error::DepthLimit) ||
+        !fails(rpc::decodeInbound(note("\"0x1\"", std::string(32, '[') + "0" + std::string(32, ']'))), Error::DepthLimit) ||
         !fails(rpc::decodeInbound(std::string(rpc::maximumMessageSize + 1, ' ')), Error::SizeLimit) ||
         !fails(rpc::decodeInbound("[]"), Error::InvalidEnvelope)) {
         return 49;
@@ -426,9 +406,7 @@ int routerTest()
         return 56;
     }
     if (!router.removeSubscription("0x00A") || router.subscriptionCount() != 0 ||
-        !routingFailed(
-            router.route(
-                R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x00A","result":null}})"),
+        !routingFailed(router.route(R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x00A","result":null}})"),
             RoutingError::UnknownSubscription) ||
         router.active() || !routingFailed(router.begin("eth_chainId"), RoutingError::Closed)) {
         return 57;
@@ -465,15 +443,12 @@ int routerTest()
     }
     SessionRouter wrong{};
     if (!wrong.begin("eth_chainId") || !wrong.registerSubscription("sub") ||
-        !routingFailed(
-            wrong.route(R"({"jsonrpc":"2.0","id":"2","result":null})"), RoutingError::UnexpectedResponse) ||
-        wrong.active() || wrong.pending() || wrong.subscriptionCount() != 0) {
+        !routingFailed(wrong.route(R"({"jsonrpc":"2.0","id":"2","result":null})"), RoutingError::UnexpectedResponse) || wrong.active() ||
+        wrong.pending() || wrong.subscriptionCount() != 0) {
         return 62;
     }
     SessionRouter unsolicited{};
-    if (!routingFailed(unsolicited.route(R"({"jsonrpc":"2.0","id":"1","result":null})"),
-            RoutingError::UnexpectedResponse) ||
-        unsolicited.active()) {
+    if (!routingFailed(unsolicited.route(R"({"jsonrpc":"2.0","id":"1","result":null})"), RoutingError::UnexpectedResponse) || unsolicited.active()) {
         return 63;
     }
     SessionRouter malformed{};
@@ -501,19 +476,15 @@ int queueTest()
     if (!router.registerSubscription("sub") || !router.begin("eth_chainId")) {
         return 81;
     }
-    auto note = router.route(
-        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"sub","result":18446744073709551616}})");
-    if (!note || !std::holds_alternative<SubscriptionNotification>(*note) ||
-        !queue.push(std::get<SubscriptionNotification>(*note)) ||
+    auto note = router.route(R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"sub","result":18446744073709551616}})");
+    if (!note || !std::holds_alternative<SubscriptionNotification>(*note) || !queue.push(std::get<SubscriptionNotification>(*note)) ||
         !queue.push(std::get<SubscriptionNotification>(*note))) {
         return 82;
     }
     std::get<SubscriptionNotification>(*note).result.json.clear();
-    const auto second = router.route(
-        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"sub","result":null}})");
-    if (!second || !queue.push(std::get<SubscriptionNotification>(*second)) ||
-        !router.route(R"({"jsonrpc":"2.0","id":"1","result":"0x14a34"})") || router.pending() ||
-        queue.size() != 3 || queue.queuedBytes() != 53) {
+    const auto second = router.route(R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"sub","result":null}})");
+    if (!second || !queue.push(std::get<SubscriptionNotification>(*second)) || !router.route(R"({"jsonrpc":"2.0","id":"1","result":"0x14a34"})") ||
+        router.pending() || queue.size() != 3 || queue.queuedBytes() != 53) {
         return 83;
     }
     for (const auto expected : {"18446744073709551616", "18446744073709551616", "null"}) {
@@ -640,9 +611,8 @@ int subscriptionTest()
         early.phase() != SubscriptionPhase::Failed || early.queued() != 0) {
         return 105;
     }
-    for (const std::string_view invalid : {R"({"jsonrpc":"2.0","id":"1","result":false})",
-             R"({"jsonrpc":"2.0","id":"1","result":""})", R"({"jsonrpc":"2.0","id":"1","result":"bad id"})",
-             R"({"jsonrpc":"2.0","id":"2","result":"ok"})"}) {
+    for (const std::string_view invalid : {R"({"jsonrpc":"2.0","id":"1","result":false})", R"({"jsonrpc":"2.0","id":"1","result":""})",
+             R"({"jsonrpc":"2.0","id":"1","result":"bad id"})", R"({"jsonrpc":"2.0","id":"2","result":"ok"})"}) {
         SubscriptionSession candidate;
         if (!candidate.subscribe(R"(["logs"])") || candidate.receive(invalid) ||
             candidate.phase() != SubscriptionPhase::Failed) {

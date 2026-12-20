@@ -46,9 +46,7 @@ core::Hash256 hash(std::uint8_t last)
 
 stocks::SupplyReadPolicy policy()
 {
-    return {{core::UInt256::fromQuantity("0x2105").value(),
-                core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()},
-        6};
+    return {{core::UInt256::fromQuantity("0x2105").value(), core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()}, 6};
 }
 
 finality::BlockPosition block()
@@ -63,8 +61,7 @@ transport::Options options(std::stop_token stop = {})
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (m_pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -138,8 +135,7 @@ int reads(bool comparison, bool equal = true)
     client::Client endpoint{io};
     std::string body{equal ? "9007199254740993.123456" : "9007199254740993.123455"};
     auto selected = policy();
-    auto session = comparison ? rpc::SupplyReadSession::createComparison(
-                                    endpoint, 200, body, selected, block(), options())
+    auto session = comparison ? rpc::SupplyReadSession::createComparison(endpoint, 200, body, selected, block(), options())
                               : rpc::SupplyReadSession::create(endpoint, selected, block(), options());
     if (!session || !io.requests.empty()) {
         return 1;

@@ -39,9 +39,8 @@ core::Address address(std::uint8_t marker)
 std::expected<transaction::Preimage, transaction::Error> prepare(const review::Terms& terms)
 {
     const auto& target = terms.call.target;
-    return transaction::prepare(
-        target.chainId, {target.chainId, terms.nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas,
-                            terms.gasLimit, target.address, terms.valueWei, terms.call.calldata});
+    return transaction::prepare(target.chainId, {target.chainId, terms.nonce, terms.maxPriorityFeePerGas, terms.maxFeePerGas, terms.gasLimit,
+                                                    target.address, terms.valueWei, terms.call.calldata});
 }
 
 core::Hash256 transferAddress(const core::Address& account)
@@ -64,10 +63,9 @@ int checkEffects(const review::Terms& terms, const review::Observation& observed
     const std::array incoming{topic, transferAddress(pool), transferAddress(owner)};
     const auto debit = number("100").bytes();
     const auto credit = number("95").bytes();
-    const std::array logs{
-        review::TransferLog{1, token0, outgoing, debit}, review::TransferLog{2, token1, incoming, credit}};
-    const std::array balances{review::AssetBalanceChange{token0, owner, number("100"), {}},
-        review::AssetBalanceChange{token1, owner, number("10"), number("105")}};
+    const std::array logs{review::TransferLog{1, token0, outgoing, debit}, review::TransferLog{2, token1, incoming, credit}};
+    const std::array balances{
+        review::AssetBalanceChange{token0, owner, number("100"), {}}, review::AssetBalanceChange{token1, owner, number("10"), number("105")}};
     const auto effects = review::deriveEffects(terms, logs, balances);
     if (!effects || *effects != observed.effects) {
         return 22;
@@ -138,10 +136,9 @@ int checkEffects(const review::Terms& terms, const review::Observation& observed
     }
     core::UInt256::Bytes max{};
     max.fill(0xff);
-    const std::array overflow{review::TransferLog{1, token0, mint, max},
-        review::TransferLog{2, token0, burn, max}, review::TransferLog{3, token0, mint, one}};
-    if (review::deriveEffects(terms, overflow, minted) !=
-        std::unexpected{review::EffectError::ArithmeticOverflow}) {
+    const std::array overflow{
+        review::TransferLog{1, token0, mint, max}, review::TransferLog{2, token0, burn, max}, review::TransferLog{3, token0, mint, one}};
+    if (review::deriveEffects(terms, overflow, minted) != std::unexpected{review::EffectError::ArithmeticOverflow}) {
         return 32;
     }
     auto invalid = terms;
@@ -169,8 +166,7 @@ int checkObligations(const review::Terms& terms, const review::Observation& obse
     const std::vector<Obligation> intent{
         AllowanceTransition{address(1), owner, spender, number("100"), number("10")},
         NftTransition{collection, number("7"), NftState{owner, spender}, NftState{owner, {}}},
-        OperatorTransition{collection, owner, spender, true, false},
-        NftTransition{collection, number("0"), {}, NftState{owner, {}}},
+        OperatorTransition{collection, owner, spender, true, false}, NftTransition{collection, number("0"), {}, NftState{owner, {}}},
         NftTransition{collection, number("8"), NftState{owner, {}}, {}},
         NftTransition{collection, number("9"), NftState{owner, spender}, NftState{address(8), {}}}};
     const review::ObligationEvidence evidence{
@@ -300,9 +296,8 @@ int checkProtocolObligations(const review::Terms& seed, const review::Observatio
     observed.preimage = prepare(terms).value();
     observed.effects = {{token, owner, {}, number("100")}};
     const LendingTransition lending{pool.address, owner, address(7), number("100000000"),
-        {number("1000"), number("100"), number("8000000000000000000")},
-        {number("1000"), number("200"), number("4000000000000000000")}, number("200"), number("1000"),
-        number("1500000000000000000")};
+        {number("1000"), number("100"), number("8000000000000000000")}, {number("1000"), number("200"), number("4000000000000000000")}, number("200"),
+        number("1000"), number("1500000000000000000")};
     std::vector<Obligation> intent{lending};
     const review::ObligationEvidence evidence{
         observed.chainId, observed.blockHash, observed.blockNumber, owner, observed.preimage, intent};
@@ -360,10 +355,9 @@ int checkProtocolObligations(const review::Terms& seed, const review::Observatio
     auto repayObserved = observed;
     repayObserved.preimage = prepare(repayTerms).value();
     repayObserved.effects = {{token, owner, number("100"), {}}};
-    const review::ObligationEvidence repayEvidence{repayObserved.chainId, repayObserved.blockHash,
-        repayObserved.blockNumber, owner, repayObserved.preimage, repaid};
-    const auto repayment =
-        review::ObligationReview::capture(repayTerms, repayObserved, repaid, repayEvidence, 1000);
+    const review::ObligationEvidence repayEvidence{
+        repayObserved.chainId, repayObserved.blockHash, repayObserved.blockNumber, owner, repayObserved.preimage, repaid};
+    const auto repayment = review::ObligationReview::capture(repayTerms, repayObserved, repaid, repayEvidence, 1000);
     if (!repayment || !repayment->approve(repayObserved, repayEvidence, 1001, review::Decision::Approve)) {
         return 59;
     }
@@ -397,12 +391,10 @@ int checkProtocolObligations(const review::Terms& seed, const review::Observatio
     const NftTransition nft{pool.address, id, NftState{owner, {}}, NftState{owner, {}}};
     const PositionLiquidityTransition position{pool.address, id, number("50"), number("60")};
     const std::vector<Obligation> positionIntent{position, nft};
-    const review::ObligationEvidence positionEvidence{liquidityObserved.chainId, liquidityObserved.blockHash,
-        liquidityObserved.blockNumber, owner, liquidityObserved.preimage, positionIntent};
-    const auto reviewed = review::ObligationReview::capture(
-        liquidityTerms, liquidityObserved, positionIntent, positionEvidence, 1000);
-    if (!reviewed ||
-        !reviewed->approve(liquidityObserved, positionEvidence, 1001, review::Decision::Approve)) {
+    const review::ObligationEvidence positionEvidence{
+        liquidityObserved.chainId, liquidityObserved.blockHash, liquidityObserved.blockNumber, owner, liquidityObserved.preimage, positionIntent};
+    const auto reviewed = review::ObligationReview::capture(liquidityTerms, liquidityObserved, positionIntent, positionEvidence, 1000);
+    if (!reviewed || !reviewed->approve(liquidityObserved, positionEvidence, 1001, review::Decision::Approve)) {
         return 63;
     }
     const auto positionRejected = [&](const std::vector<Obligation>& invalid, ObligationError reason) {
@@ -544,10 +536,9 @@ int checkPermitObligations(const review::Terms& seed, const review::Observation&
     changed.after = changed.before;
     changed.after.nonce = 65542;
     const std::array nonceIntent{Obligation{changed}};
-    const review::ObligationEvidence nonceEvidence{nonceObserved.chainId, nonceObserved.blockHash,
-        nonceObserved.blockNumber, owner, nonceObserved.preimage, nonceIntent};
-    const auto nonceReview =
-        review::ObligationReview::capture(nonceTerms, nonceObserved, nonceIntent, nonceEvidence, 1000);
+    const review::ObligationEvidence nonceEvidence{
+        nonceObserved.chainId, nonceObserved.blockHash, nonceObserved.blockNumber, owner, nonceObserved.preimage, nonceIntent};
+    const auto nonceReview = review::ObligationReview::capture(nonceTerms, nonceObserved, nonceIntent, nonceEvidence, 1000);
     if (!nonceReview || !nonceReview->approve(nonceObserved, nonceEvidence, 1001, review::Decision::Approve)) {
         return 83;
     }
@@ -564,12 +555,10 @@ int checkPermitObligations(const review::Terms& seed, const review::Observation&
     const PermitNonceBitmapTransition bitmap{
         permit2.address, owner, split.word, number("1"), split.mask.checkedAdd(number("1")).value()};
     const std::array bitmapIntent{Obligation{bitmap}};
-    const review::ObligationEvidence bitmapEvidence{bitmapObserved.chainId, bitmapObserved.blockHash,
-        bitmapObserved.blockNumber, owner, bitmapObserved.preimage, bitmapIntent};
-    const auto bitmapReview =
-        review::ObligationReview::capture(bitmapTerms, bitmapObserved, bitmapIntent, bitmapEvidence, 1000);
-    if (!bitmapReview ||
-        !bitmapReview->approve(bitmapObserved, bitmapEvidence, 1001, review::Decision::Approve)) {
+    const review::ObligationEvidence bitmapEvidence{
+        bitmapObserved.chainId, bitmapObserved.blockHash, bitmapObserved.blockNumber, owner, bitmapObserved.preimage, bitmapIntent};
+    const auto bitmapReview = review::ObligationReview::capture(bitmapTerms, bitmapObserved, bitmapIntent, bitmapEvidence, 1000);
+    if (!bitmapReview || !bitmapReview->approve(bitmapObserved, bitmapEvidence, 1001, review::Decision::Approve)) {
         return 85;
     }
     auto invalidBitmap = bitmap;
@@ -598,23 +587,19 @@ int run()
     const contract::Target router{number("8453"), address(9)};
     const auto owner = address(4);
     const std::array path{address(1), address(2)};
-    const auto swap = defi::uniswap_v2::swapExactTokensForTokens(
-        router, number("100"), number("90"), path, owner, {1000, 1100});
+    const auto swap = defi::uniswap_v2::swapExactTokensForTokens(router, number("100"), number("90"), path, owner, {1000, 1100});
     if (!swap) {
         return 1;
     }
-    const review::Terms terms{*swap, owner, {}, 7, 100000, number("2"), number("10"), number("300"),
-        number("200"), number("1000500"), 1100,
+    const review::Terms terms{*swap, owner, {}, 7, 100000, number("2"), number("10"), number("300"), number("200"), number("1000500"), 1100,
         {{path[0], owner, number("100"), {}}, {path[1], owner, {}, number("90")}}};
     const auto preimage = prepare(terms);
     if (!preimage) {
         return 2;
     }
-    const auto block =
-        core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
-    const review::Observation observed{router.chainId, block, 99, 1000, owner, 7, *preimage,
-        review::SimulationOutcome::Succeeded, 80000, number("8"), number("250"), number("100"),
-        number("1000500"), {{path[0], owner, number("100"), {}}, {path[1], owner, {}, number("95")}}};
+    const auto block = core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const review::Observation observed{router.chainId, block, 99, 1000, owner, 7, *preimage, review::SimulationOutcome::Succeeded, 80000, number("8"),
+        number("250"), number("100"), number("1000500"), {{path[0], owner, number("100"), {}}, {path[1], owner, {}, number("95")}}};
     if (const auto result = checkEffects(terms, observed); result != 0) {
         return result;
     }
@@ -721,9 +706,8 @@ int run()
     // Compose a payable plan without dropping its native value.
     namespace v4 = defi::uniswap_v4;
     const v4::PoolKey pool{address(0), address(2), 3000, 60, address(0)};
-    const auto native =
-        v4::swapNativeInput(router, pool, defi::uniswap_v3::Direction::ExactInput, number("100"),
-            number("90"), number("7"), {1000, 1100}, v4::NativeRefund::EntireContractBalanceToCaller);
+    const auto native = v4::swapNativeInput(router, pool, defi::uniswap_v3::Direction::ExactInput, number("100"), number("90"), number("7"),
+        {1000, 1100}, v4::NativeRefund::EntireContractBalanceToCaller);
     if (!native) {
         return 19;
     }

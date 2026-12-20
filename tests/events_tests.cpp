@@ -43,8 +43,7 @@ UInt256 chain(std::uint8_t value) noexcept
     return UInt256{bytes};
 }
 
-BlockHeader header(
-    std::uint64_t height, std::uint64_t identity, std::uint64_t parent, std::uint8_t chainId = 1) noexcept
+BlockHeader header(std::uint64_t height, std::uint64_t identity, std::uint64_t parent, std::uint8_t chainId = 1) noexcept
 {
     return {{chain(chainId), height, hash(identity)}, hash(parent)};
 }
@@ -313,9 +312,8 @@ int recovery()
         !failed(cursor->planRecovery(12, invalidTail), CursorError::ConflictingHeader) ||
         !failed(cursor->planRecovery(12, entirelyDifferent), CursorError::HistoryUnavailable) ||
         !failed(cursor->planRecovery(9, {}), CursorError::HistoryUnavailable) ||
-        !failed(cursor->planRecovery(12, std::span{replacementPath}.first(2)),
-            CursorError::RecoveryPathIncomplete) ||
-        cursor->tip() != tip || cursor->failure() != CursorError::RecoveryRequired) {
+        !failed(cursor->planRecovery(12, std::span{replacementPath}.first(2)), CursorError::RecoveryPathIncomplete) || cursor->tip() != tip ||
+        cursor->failure() != CursorError::RecoveryRequired) {
         return 53;
     }
     // The application has now rolled back its effects. Planning itself changed nothing.
@@ -735,15 +733,13 @@ int checkpointEncoding()
     };
     if (!invalid(decodeCheckpoint(chain(0), stream, expected), CursorError::InvalidChain) ||
         !invalid(decodeCheckpoint(chain(2), stream, expected), CursorError::ChainMismatch) ||
-        !invalid(
-            decodeCheckpoint(selectedChain, hash(0x43), expected), CheckpointEncodingError::StreamMismatch) ||
+        !invalid(decodeCheckpoint(selectedChain, hash(0x43), expected), CheckpointEncodingError::StreamMismatch) ||
         !invalid(encodeCheckpoint(selectedChain, stream, {}), CursorError::InvalidCheckpoint) ||
         !invalid(encodeCheckpoint(chain(2), stream, blocks), CursorError::ChainMismatch)) {
         return 105;
     }
     for (std::size_t size{}; size < expected.size(); ++size) {
-        if (!invalid(decodeCheckpoint(selectedChain, stream, std::span{expected}.first(size)),
-                CheckpointEncodingError::InvalidSize)) {
+        if (!invalid(decodeCheckpoint(selectedChain, stream, std::span{expected}.first(size)), CheckpointEncodingError::InvalidSize)) {
             return 106;
         }
     }

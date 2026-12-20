@@ -41,8 +41,7 @@ namespace core = onchain::core;
 
 stocks::TokenPolicy tokenPolicy()
 {
-    return {core::UInt256::fromDecimal("8453").value(),
-        core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()};
+    return {core::UInt256::fromDecimal("8453").value(), core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()};
 }
 
 constexpr std::string_view chainRow{
@@ -88,10 +87,8 @@ int protocol()
     const auto status = stocks::decodeProtocolContracts(503, "{}", policy.chainId);
     return bad("{}", stocks::Error::ChainNotFound) && bad(list("chains", ""), stocks::Error::ChainNotFound) &&
                    bad(list("chains", changed(chainRow, "8453", "84532")), stocks::Error::ChainNotFound) &&
-                   bad(list("chains", std::string{chainRow} + "," + std::string{chainRow}),
-                       stocks::Error::DuplicateChain) &&
-                   bad(list("chains", changed(chainRow, "0000000000000000000000000000000000000001",
-                                          "0000000000000000000000000000000000000000")),
+                   bad(list("chains", std::string{chainRow} + "," + std::string{chainRow}), stocks::Error::DuplicateChain) &&
+                   bad(list("chains", changed(chainRow, "0000000000000000000000000000000000000001", "0000000000000000000000000000000000000000")),
                        stocks::Error::InvalidSchema) &&
                    bad(R"({"chains":null})", stocks::Error::InvalidSchema) &&
                    bad(R"({"code":14})", stocks::Error::InvalidSchema) && !zero &&
@@ -104,10 +101,8 @@ int protocol()
 int navFeed()
 {
     const auto expected = tokenPolicy();
-    const auto result = stocks::decodeNavFeed(
-        200, list("nav_feeds", changed(feedRow, "00AB", "00CD") + "," + std::string{feedRow}), expected);
-    const auto absent =
-        stocks::decodeNavFeed(200, list("nav_feeds", changed(feedRow, "00AB", "00CD")), expected);
+    const auto result = stocks::decodeNavFeed(200, list("nav_feeds", changed(feedRow, "00AB", "00CD") + "," + std::string{feedRow}), expected);
+    const auto absent = stocks::decodeNavFeed(200, list("nav_feeds", changed(feedRow, "00AB", "00CD")), expected);
     const auto empty = stocks::decodeNavFeed(200, "{}", expected);
     if (!result || result->token.contract != expected.contract || result->token.chainId != expected.chainId ||
         !result->feed || result->feed->toHex() != "0x0000000000000000000000000000000000000004" || !absent ||
@@ -125,10 +120,8 @@ int navFeed()
     invalid.contract = core::Address{core::Address::Bytes{}};
     const auto zero = stocks::decodeNavFeed(200, list("nav_feeds", feedRow), invalid);
     const auto duplicateKey = stocks::decodeNavFeed(200, R"({"nav_feeds":[],"nav_feeds":[]})", expected);
-    return bad(list("nav_feeds", std::string{feedRow} + "," + changed(feedRow, "00AB", "00ab")),
-               stocks::Error::DuplicateContract) &&
-                   bad(list("nav_feeds", changed(feedRow, "0000000000000000000000000000000000000004",
-                                             "0000000000000000000000000000000000000000")),
+    return bad(list("nav_feeds", std::string{feedRow} + "," + changed(feedRow, "00AB", "00ab")), stocks::Error::DuplicateContract) &&
+                   bad(list("nav_feeds", changed(feedRow, "0000000000000000000000000000000000000004", "0000000000000000000000000000000000000000")),
                        stocks::Error::InvalidSchema) &&
                    bad(R"({"nav_feeds":[null]})", stocks::Error::InvalidSchema) && !duplicateKey &&
                    duplicateKey.error() == stocks::Failure{onchain::encoding::json::Error::DuplicateKey} &&
@@ -242,8 +235,7 @@ int atomicSupply()
         !rejected("1e-999999999", 255, SupplyConversionError::FractionalAtomicUnit) ||
         !rejected("1e999999999", 0, SupplyConversionError::Overflow) ||
         !rejected("1", 255, SupplyConversionError::Overflow) ||
-        !rejected("115792089237316195423570985008687907853269984665640564039457584007913129639936", 0,
-            SupplyConversionError::Overflow) ||
+        !rejected("115792089237316195423570985008687907853269984665640564039457584007913129639936", 0, SupplyConversionError::Overflow) ||
         !rejected(std::string(513, '0'), 0, SupplyConversionError::SizeLimit)) {
         return 83;
     }
@@ -298,9 +290,8 @@ int metadata()
         !result->adgmIsin || *result->adgmIsin != "AE0000000002") {
         return 21;
     }
-    const auto minimal = stocks::decodeMetadata(200,
-        R"({"contract_address":"0x00000000000000000000000000000000000000ab","symbol":"BRK.BC","name":"Fixture"})",
-        expected);
+    const auto minimal = stocks::decodeMetadata(
+        200, R"({"contract_address":"0x00000000000000000000000000000000000000ab","symbol":"BRK.BC","name":"Fixture"})", expected);
     if (!minimal || minimal->image || minimal->prospectusUrl || minimal->description || minimal->adgmIsin) {
         return 22;
     }
@@ -320,12 +311,9 @@ int metadata()
     invalid.ticker = "../BRK.BC";
     const auto badPolicy = stocks::decodeMetadata(200, input, invalid);
     return bad(changed(input, "00AB", "00AC"), stocks::Error::TokenMismatch) &&
-                   bad(changed(input, R"("symbol":"BRK.Bc")", R"("symbol":"OTHERc")"),
-                       stocks::Error::TokenMismatch) &&
-                   bad(changed(input, "images/BRK.BC.png", "images/OTHER.png"),
-                       stocks::Error::InvalidSchema) &&
-                   bad(changed(input, "api.coinbase.com", "api.coinbase.com.invalid"),
-                       stocks::Error::InvalidSchema) &&
+                   bad(changed(input, R"("symbol":"BRK.Bc")", R"("symbol":"OTHERc")"), stocks::Error::TokenMismatch) &&
+                   bad(changed(input, "images/BRK.BC.png", "images/OTHER.png"), stocks::Error::InvalidSchema) &&
+                   bad(changed(input, "api.coinbase.com", "api.coinbase.com.invalid"), stocks::Error::InvalidSchema) &&
                    bad(changed(input, "BRK.Bc.pdf", "BRK.Bc.pdf?extra=1"), stocks::Error::InvalidSchema) &&
                    bad(changed(input, "AE0000000002", "invalid"), stocks::Error::InvalidSchema) &&
                    !badPolicy && badPolicy.error() == stocks::Failure{stocks::Error::InvalidPolicy}
@@ -350,27 +338,21 @@ int prospectuses()
     }
     const auto empty = stocks::decodeProspectuses(200, "{}");
     const auto explicitEmpty = stocks::decodeProspectuses(200, list("prospectuses", ""));
-    const auto absentIsin = stocks::decodeProspectuses(
-        200, list("prospectuses", changed(entry, R"(,"isin":"US0000000001")", "")));
-    if (!empty || !empty->entries.empty() || !explicitEmpty || !explicitEmpty->entries.empty() ||
-        !absentIsin || absentIsin->entries.front().isin) {
+    const auto absentIsin = stocks::decodeProspectuses(200, list("prospectuses", changed(entry, R"(,"isin":"US0000000001")", "")));
+    if (!empty || !empty->entries.empty() || !explicitEmpty || !explicitEmpty->entries.empty() || !absentIsin || absentIsin->entries.front().isin) {
         return 25;
     }
     const auto bad = [&](std::string_view data, stocks::Error error) {
         const auto decoded = stocks::decodeProspectuses(200, data);
         return !decoded && decoded.error() == stocks::Failure{error};
     };
-    for (const auto url :
-        {"https://www.adgm.com.invalid/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
-            "http://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
-            "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/../fixture-primary.pdf",
-            "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/%2e%2e/fixture-primary.pdf",
-            "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf?download=1"}) {
-        if (!bad(
-                list("prospectuses",
-                    changed(entry,
-                        "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
-                        url)),
+    for (const auto url : {"https://www.adgm.com.invalid/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
+             "http://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf",
+             "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/../fixture-primary.pdf",
+             "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/%2e%2e/fixture-primary.pdf",
+             "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf?download=1"}) {
+        if (!bad(list("prospectuses",
+                     changed(entry, "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/fixture-primary.pdf", url)),
                 stocks::Error::InvalidSchema)) {
             return 26;
         }
@@ -399,18 +381,12 @@ int prospectuses()
     if (!bad(list("prospectuses", many), stocks::Error::SizeLimit)) {
         return 48;
     }
-    return bad(list("prospectuses", changed(entry, "2024-02-29", "2025-02-29")),
-               stocks::Error::InvalidSchema) &&
-                   bad(list("prospectuses", changed(entry, R"("type":"primary")", R"("type":"other")")),
-                       stocks::Error::InvalidSchema) &&
-                   bad(list("prospectuses", changed(entry, "BRK.BC", "brk.bc")),
-                       stocks::Error::InvalidSchema) &&
-                   bad(list("prospectuses", std::string{entry} + "," + std::string{entry}),
-                       stocks::Error::DuplicateTicker) &&
-                   bad(list("prospectuses", changed(entry, "fixture-supplement.pdf", "fixture-primary.pdf")),
-                       stocks::Error::DuplicateDocument) &&
-                   bad(R"({"prospectuses":[{"ticker":"BRK.BC","documents":[]}]})",
-                       stocks::Error::InvalidSchema)
+    return bad(list("prospectuses", changed(entry, "2024-02-29", "2025-02-29")), stocks::Error::InvalidSchema) &&
+                   bad(list("prospectuses", changed(entry, R"("type":"primary")", R"("type":"other")")), stocks::Error::InvalidSchema) &&
+                   bad(list("prospectuses", changed(entry, "BRK.BC", "brk.bc")), stocks::Error::InvalidSchema) &&
+                   bad(list("prospectuses", std::string{entry} + "," + std::string{entry}), stocks::Error::DuplicateTicker) &&
+                   bad(list("prospectuses", changed(entry, "fixture-supplement.pdf", "fixture-primary.pdf")), stocks::Error::DuplicateDocument) &&
+                   bad(R"({"prospectuses":[{"ticker":"BRK.BC","documents":[]}]})", stocks::Error::InvalidSchema)
                ? 0
                : 27;
 }
@@ -450,25 +426,17 @@ int actions()
         const auto decoded = stocks::decodeCorporateActions(200, data, policy);
         return !decoded && decoded.error() == stocks::Failure{error};
     };
-    const auto applied = appendFields(
-        changed(actionRow, "_ANNOUNCED", "_APPLIED"), R"("applied_at":"2024-02-29T12:00:00.000Z")");
+    const auto applied = appendFields(changed(actionRow, "_ANNOUNCED", "_APPLIED"), R"("applied_at":"2024-02-29T12:00:00.000Z")");
     const auto ready = stocks::decodeCorporateActions(200, list("corporate_actions", applied), policy);
-    return empty && empty->actions.empty() && ready &&
-                   ready->actions.front().status == stocks::ActionStatus::Applied &&
-                   bad(list("corporate_actions", std::string{actionRow} + "," + std::string{actionRow}),
-                       stocks::Error::DuplicateAction) &&
-                   bad(list("corporate_actions", changed(actionRow, "00ab", "00ac")),
-                       stocks::Error::TokenMismatch) &&
-                   bad(list("corporate_actions",
-                           changed(actionRow, "https://api.coinbase.com", "https://example.invalid")),
+    return empty && empty->actions.empty() && ready && ready->actions.front().status == stocks::ActionStatus::Applied &&
+                   bad(list("corporate_actions", std::string{actionRow} + "," + std::string{actionRow}), stocks::Error::DuplicateAction) &&
+                   bad(list("corporate_actions", changed(actionRow, "00ab", "00ac")), stocks::Error::TokenMismatch) &&
+                   bad(list("corporate_actions", changed(actionRow, "https://api.coinbase.com", "https://example.invalid")),
                        stocks::Error::InvalidSchema) &&
-                   bad(list("corporate_actions", changed(actionRow, "_ANNOUNCED", "_UNSPECIFIED")),
-                       stocks::Error::InvalidSchema) &&
-                   bad(list("corporate_actions",
-                           appendFields(actionRow, R"("applied_at":"2024-02-29T12:00:00Z")")),
+                   bad(list("corporate_actions", changed(actionRow, "_ANNOUNCED", "_UNSPECIFIED")), stocks::Error::InvalidSchema) &&
+                   bad(list("corporate_actions", appendFields(actionRow, R"("applied_at":"2024-02-29T12:00:00Z")")),
                        stocks::Error::InconsistentAction) &&
-                   bad(list("corporate_actions", changed(applied, "12:00:00.000Z", "11:59:59.9Z")),
-                       stocks::Error::InconsistentAction)
+                   bad(list("corporate_actions", changed(applied, "12:00:00.000Z", "11:59:59.9Z")), stocks::Error::InconsistentAction)
                ? 0
                : 31;
 }
@@ -501,23 +469,15 @@ int actionDetails()
     auto wrong = policy;
     wrong.id = "22222222-2222-4333-8444-555555555555";
     const auto mismatch = stocks::decodeCorporateAction(200, applied, wrong);
-    return !mismatch && mismatch.error() == stocks::Failure{stocks::Error::ActionMismatch} &&
-                   bad(actionRow, stocks::Error::InvalidSchema) &&
-                   bad(appendFields(announced, R"("multiplier_before":1)"),
-                       stocks::Error::InconsistentAction) &&
+    return !mismatch && mismatch.error() == stocks::Failure{stocks::Error::ActionMismatch} && bad(actionRow, stocks::Error::InvalidSchema) &&
+                   bad(appendFields(announced, R"("multiplier_before":1)"), stocks::Error::InconsistentAction) &&
                    bad(changed(applied, "1.000000000000000001", "-1"), stocks::Error::InvalidSchema) &&
                    bad(changed(announced, "12:00:00.1Z", "11:59:59Z"), stocks::Error::InconsistentAction) &&
-                   bad(changed(announced, R"("block_number":"43")", R"("block_number":"41")"),
-                       stocks::Error::InconsistentAction) &&
-                   bad(changed(
-                           announced, R"("block_number":"43")", R"("block_number":"18446744073709551616")"),
-                       stocks::Error::InvalidSchema) &&
-                   bad(changed(announced, "12:00:00.000Z", "12:00:00.001Z"),
-                       stocks::Error::InconsistentAction) &&
-                   bad(changed(applied, R"("execution_block_number":"43")", R"("ignored":"43")"),
-                       stocks::Error::InconsistentAction) &&
-                   bad(changed(applied,
-                           R"("announcement_tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000001")",
+                   bad(changed(announced, R"("block_number":"43")", R"("block_number":"41")"), stocks::Error::InconsistentAction) &&
+                   bad(changed(announced, R"("block_number":"43")", R"("block_number":"18446744073709551616")"), stocks::Error::InvalidSchema) &&
+                   bad(changed(announced, "12:00:00.000Z", "12:00:00.001Z"), stocks::Error::InconsistentAction) &&
+                   bad(changed(applied, R"("execution_block_number":"43")", R"("ignored":"43")"), stocks::Error::InconsistentAction) &&
+                   bad(changed(applied, R"("announcement_tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000001")",
                            R"("announcement_tx_hash":"0x0000000000000000000000000000000000000000000000000000000000000002")"),
                        stocks::Error::InconsistentAction)
                ? 0
@@ -674,10 +634,8 @@ int assetReferences()
                    fails(icon->correlate(301, {}), AssetError::UnsupportedStatus) &&
                    fails(icon->correlate(400, {}), AssetError::UnsupportedStatus) &&
                    fails(prospectus->correlate(503, {}), AssetError::UnsupportedStatus) &&
-                   fails(AssetReadRequest::create(AssetKind::Icon, {token, "../BRK.Bc"}),
-                       AssetError::InvalidPolicy) &&
-                   fails(AssetReadRequest::create(static_cast<AssetKind>(99), {token, "FIX"}),
-                       AssetError::InvalidPolicy)
+                   fails(AssetReadRequest::create(AssetKind::Icon, {token, "../BRK.Bc"}), AssetError::InvalidPolicy) &&
+                   fails(AssetReadRequest::create(static_cast<AssetKind>(99), {token, "FIX"}), AssetError::InvalidPolicy)
                ? 0
                : 45;
 }
@@ -691,8 +649,7 @@ int catalogSequence()
     first.pop_back();
     first += R"(,"next_page_token":"opaque+cursor"})";
     auto second = body(change("00ab", "00ac"));
-    const auto terminal = stocks::decodeCatalogSequence(
-        std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, second, "opaque+cursor"}});
+    const auto terminal = stocks::decodeCatalogSequence(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, second, "opaque+cursor"}});
     if (!terminal || terminal->pageCount != 2 || terminal->tokens.size() != 2 || terminal->nextPageToken ||
         terminal->tokens[0].contract == terminal->tokens[1].contract ||
         terminal->tokens[1].contract.toHex() != "0x00000000000000000000000000000000000000ac") {
@@ -707,25 +664,20 @@ int catalogSequence()
         return !result && result.error() == CatalogSequenceFailure{error};
     };
     if (!bad(std::array<CatalogPageInput, 0>{}, CatalogSequenceError::PageLimit) ||
-        !bad(std::array<CatalogPageInput, stocks::maximumCatalogPages + 1>{},
-            CatalogSequenceError::PageLimit) ||
+        !bad(std::array<CatalogPageInput, stocks::maximumCatalogPages + 1>{}, CatalogSequenceError::PageLimit) ||
         !bad(std::array{CatalogPageInput{200, first, "wrong"}}, CatalogSequenceError::CursorMismatch) ||
-        !bad(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, second, "wrong"}},
-            CatalogSequenceError::CursorMismatch) ||
-        !bad(std::array{CatalogPageInput{200, second, ""}, CatalogPageInput{200, first, ""}},
-            CatalogSequenceError::CursorMismatch) ||
+        !bad(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, second, "wrong"}}, CatalogSequenceError::CursorMismatch) ||
+        !bad(std::array{CatalogPageInput{200, second, ""}, CatalogPageInput{200, first, ""}}, CatalogSequenceError::CursorMismatch) ||
         !bad(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, body(row), "opaque+cursor"}},
             CatalogSequenceError::DuplicateContract)) {
         return 72;
     }
     constexpr std::string_view repeat{R"({"tokens":[],"next_page_token":"opaque+cursor"})"};
-    if (!bad(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, repeat, "opaque+cursor"}},
-            CatalogSequenceError::RepeatedCursor)) {
+    if (!bad(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, repeat, "opaque+cursor"}}, CatalogSequenceError::RepeatedCursor)) {
         return 73;
     }
     constexpr std::string_view next{R"({"tokens":[],"next_page_token":"b"})"};
-    if (!bad(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, next, "opaque+cursor"},
-                 CatalogPageInput{200, repeat, "b"}},
+    if (!bad(std::array{CatalogPageInput{200, first, ""}, CatalogPageInput{200, next, "opaque+cursor"}, CatalogPageInput{200, repeat, "b"}},
             CatalogSequenceError::RepeatedCursor)) {
         return 74;
     }
@@ -765,10 +717,8 @@ int actionSequence()
         distinct.replace(position, actionId.size(), secondId);
     }
     auto second = list("corporate_actions", distinct);
-    const auto sequence =
-        stocks::decodeCorporateActionSequence(std::array{CorporateActionPageInput{200, first, ""},
-                                                  CorporateActionPageInput{200, second, "cursor-a"}},
-            policy);
+    const auto sequence = stocks::decodeCorporateActionSequence(
+        std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, second, "cursor-a"}}, policy);
     if (!sequence || sequence->pageCount != 2 || sequence->actions.size() != 2 || sequence->nextPageToken ||
         sequence->actions.front().id != actionId || sequence->actions.back().id != secondId ||
         sequence->actions.front().contract != sequence->actions.back().contract) {
@@ -779,47 +729,36 @@ int actionSequence()
         return !result && result.error() == CorporateActionSequenceFailure{error};
     };
     if (!bad(std::array<CorporateActionPageInput, 0>{}, CorporateActionSequenceError::PageLimit) ||
-        !bad(std::array<CorporateActionPageInput, stocks::maximumCorporateActionPages + 1>{},
-            CorporateActionSequenceError::PageLimit) ||
-        !bad(std::array{CorporateActionPageInput{200, first, "wrong"}},
-            CorporateActionSequenceError::CursorMismatch) ||
-        !bad(std::array{CorporateActionPageInput{200, first, ""},
-                 CorporateActionPageInput{200, second, "wrong"}},
+        !bad(std::array<CorporateActionPageInput, stocks::maximumCorporateActionPages + 1>{}, CorporateActionSequenceError::PageLimit) ||
+        !bad(std::array{CorporateActionPageInput{200, first, "wrong"}}, CorporateActionSequenceError::CursorMismatch) ||
+        !bad(std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, second, "wrong"}},
             CorporateActionSequenceError::CursorMismatch) ||
         !bad(std::array{CorporateActionPageInput{200, second, ""}, CorporateActionPageInput{200, first, ""}},
             CorporateActionSequenceError::CursorMismatch) ||
-        !bad(std::array{CorporateActionPageInput{200, first, ""},
-                 CorporateActionPageInput{200, list("corporate_actions", actionRow), "cursor-a"}},
+        !bad(std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, list("corporate_actions", actionRow), "cursor-a"}},
             CorporateActionSequenceError::DuplicateAction)) {
         return 78;
     }
     constexpr std::string_view cycle{R"({"corporate_actions":[],"next_page_token":"cursor-a"})"};
     constexpr std::string_view next{R"({"corporate_actions":[],"next_page_token":"cursor-b"})"};
-    if (!bad(std::array{CorporateActionPageInput{200, first, ""},
-                 CorporateActionPageInput{200, cycle, "cursor-a"}},
+    if (!bad(std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, cycle, "cursor-a"}},
             CorporateActionSequenceError::RepeatedCursor) ||
-        !bad(std::array{CorporateActionPageInput{200, first, ""},
-                 CorporateActionPageInput{200, next, "cursor-a"},
+        !bad(std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, next, "cursor-a"},
                  CorporateActionPageInput{200, cycle, "cursor-b"}},
             CorporateActionSequenceError::RepeatedCursor)) {
         return 79;
     }
     const auto wrongToken = list("corporate_actions", changed(distinct, "00ab", "00ac"));
-    const auto mismatch =
-        stocks::decodeCorporateActionSequence(std::array{CorporateActionPageInput{200, first, ""},
-                                                  CorporateActionPageInput{200, wrongToken, "cursor-a"}},
-            policy);
-    const auto unrestricted = stocks::decodeCorporateActionSequence(std::array{
-        CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, wrongToken, "cursor-a"}});
+    const auto mismatch = stocks::decodeCorporateActionSequence(
+        std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, wrongToken, "cursor-a"}}, policy);
+    const auto unrestricted = stocks::decodeCorporateActionSequence(
+        std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, wrongToken, "cursor-a"}});
     const auto remote = stocks::decodeCorporateActionSequence(
-        std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{503, "{}", "cursor-a"}},
-        policy);
+        std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{503, "{}", "cursor-a"}}, policy);
     constexpr std::string_view empty{R"({"corporate_actions":[],"next_page_token":""})"};
     const auto complete = stocks::decodeCorporateActionSequence(
-        std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, empty, "cursor-a"}},
-        policy);
-    const auto partial =
-        stocks::decodeCorporateActionSequence(std::array{CorporateActionPageInput{200, first, ""}}, policy);
+        std::array{CorporateActionPageInput{200, first, ""}, CorporateActionPageInput{200, empty, "cursor-a"}}, policy);
+    const auto partial = stocks::decodeCorporateActionSequence(std::array{CorporateActionPageInput{200, first, ""}}, policy);
     first.clear();
     second.clear();
     distinct.clear();
@@ -899,13 +838,10 @@ int run(std::string_view scenario)
             R"({"tokens":[{"contract_address":"0x0000000000000000000000000000000000000001","symbol":"FIX","name":"Fixture Token"}]})");
         const auto empty = stocks::decodeCatalog(200, "{}");
         const auto emptyArray = stocks::decodeCatalog(200, R"({"tokens":[]})");
-        const auto sameSymbol =
-            stocks::decodeCatalog(200, body(std::string{row} + "," +
-                                            change("00000000000000000000000000000000000000ab",
-                                                "00000000000000000000000000000000000000ac")));
-        return omitted && !omitted->tokens.front().decimals && !omitted->tokens.front().totalSupply &&
-                       !omitted->tokens.front().navPrice && !omitted->tokens.front().pausedFeatures &&
-                       !omitted->nextPageToken && empty && empty->tokens.empty() && emptyArray &&
+        const auto sameSymbol = stocks::decodeCatalog(
+            200, body(std::string{row} + "," + change("00000000000000000000000000000000000000ab", "00000000000000000000000000000000000000ac")));
+        return omitted && !omitted->tokens.front().decimals && !omitted->tokens.front().totalSupply && !omitted->tokens.front().navPrice &&
+                       !omitted->tokens.front().pausedFeatures && !omitted->nextPageToken && empty && empty->tokens.empty() && emptyArray &&
                        emptyArray->tokens.empty() && sameSymbol && sameSymbol->tokens.size() == 2
                    ? 0
                    : 3;
@@ -935,24 +871,19 @@ int run(std::string_view scenario)
             }
         }
         for (const auto bad : {"256", "-1", "6.0", "6e0", "\"6\""}) {
-            if (!fails(body(change("\"decimals\":6", std::string{"\"decimals\":"} + bad)),
-                    stocks::Error::InvalidSchema)) {
+            if (!fails(body(change("\"decimals\":6", std::string{"\"decimals\":"} + bad)), stocks::Error::InvalidSchema)) {
                 return 8;
             }
         }
         const auto duplicate = stocks::decodeCatalog(200, R"({"tokens":[],"tokens":[]})");
-        return fails(body(change("00000000000000000000000000000000000000ab",
-                         "0000000000000000000000000000000000000000")),
+        return fails(body(change("00000000000000000000000000000000000000ab", "0000000000000000000000000000000000000000")),
                    stocks::Error::InvalidSchema) &&
                        fails(body(change("US0000000001", "us0000000001")), stocks::Error::InvalidSchema) &&
                        fails(body(change("2024-02-29", "2025-02-29")), stocks::Error::InvalidSchema) &&
-                       fails(body(change("12:34:56.123456789Z", "12:34:56.1234567890Z")),
-                           stocks::Error::InvalidSchema) &&
+                       fails(body(change("12:34:56.123456789Z", "12:34:56.1234567890Z")), stocks::Error::InvalidSchema) &&
                        fails(body(change("[0,99]", "[0,0]")), stocks::Error::InvalidSchema) &&
                        fails(body(change("[0,99]", "[4294967296]")), stocks::Error::InvalidSchema) &&
-                       fails(body(std::string{row} + "," + change("00ab", "00AB")),
-                           stocks::Error::DuplicateContract) &&
-                       !duplicate &&
+                       fails(body(std::string{row} + "," + change("00ab", "00AB")), stocks::Error::DuplicateContract) && !duplicate &&
                        duplicate.error() == stocks::Failure{onchain::encoding::json::Error::DuplicateKey}
                    ? 0
                    : 9;
@@ -967,8 +898,7 @@ int run(std::string_view scenario)
         return !status && status.error() == stocks::Failure{stocks::Error::UnsupportedStatus} &&
                        fails(std::string(stocks::maximumCatalogSize + 1, ' '), stocks::Error::SizeLimit) &&
                        fails(body(records), stocks::Error::SizeLimit) &&
-                       fails(R"({"tokens":[],"next_page_token":")" + std::string(1025, 'x') + R"("})",
-                           stocks::Error::InvalidSchema)
+                       fails(R"({"tokens":[],"next_page_token":")" + std::string(1025, 'x') + R"("})", stocks::Error::InvalidSchema)
                    ? 0
                    : 10;
     }

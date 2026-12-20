@@ -99,8 +99,7 @@ bool currentUser(TokenBuffer& buffer) noexcept
     }
     const Handle token{raw};
     DWORD required{};
-    return ::GetTokenInformation(
-               token.get(), TokenUser, &buffer, static_cast<DWORD>(sizeof(buffer)), &required) &&
+    return ::GetTokenInformation(token.get(), TokenUser, &buffer, static_cast<DWORD>(sizeof(buffer)), &required) &&
            ::IsValidSid(buffer.user.User.Sid);
 }
 
@@ -125,8 +124,7 @@ public:
 
 private:
     TokenBuffer m_token{};
-    alignas(
-        DWORD) std::array<std::byte, sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE> m_acl{};
+    alignas(DWORD) std::array<std::byte, sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE> m_acl{};
     SECURITY_DESCRIPTOR m_descriptor{};
     SECURITY_ATTRIBUTES m_attributes{sizeof(SECURITY_ATTRIBUTES), &m_descriptor, FALSE};
 };
@@ -237,9 +235,8 @@ std::expected<DirectoryOwner, JournalError> openDirectory(std::string_view direc
         count) {
         return std::unexpected{JournalError::Unavailable};
     }
-    Handle handle{
-        ::CreateFileW(wide.c_str(), FILE_READ_ATTRIBUTES | READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE,
-            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr)};
+    Handle handle{::CreateFileW(wide.c_str(), FILE_READ_ATTRIBUTES | READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr)};
     if (!handle.valid() || !plainDiskObject(handle.get(), true)) {
         return std::unexpected{JournalError::Unavailable};
     }
@@ -251,8 +248,7 @@ std::expected<DirectoryOwner, JournalError> openDirectory(std::string_view direc
         return std::unexpected{JournalError::Unavailable};
     }
     std::wstring path(32768, L'\0');
-    const auto size = ::GetFinalPathNameByHandleW(
-        handle.get(), path.data(), static_cast<DWORD>(path.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    const auto size = ::GetFinalPathNameByHandleW(handle.get(), path.data(), static_cast<DWORD>(path.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
     if (size < 7 || size >= path.size()) {
         return std::unexpected{JournalError::Unavailable};
     }
@@ -297,8 +293,7 @@ std::expected<RecordOwner, JournalError> openNew(DirectoryView directory, std::s
     return storage;
 }
 
-std::expected<std::optional<RecordOwner>, JournalError> openExisting(
-    DirectoryView directory, std::string_view name)
+std::expected<std::optional<RecordOwner>, JournalError> openExisting(DirectoryView directory, std::string_view name)
 {
     const auto path = recordPath(directory, name);
     RecordOwner storage{new RecordFile{}};
@@ -318,9 +313,8 @@ bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept
 {
     while (!bytes.empty()) {
         DWORD written{};
-        if (!::WriteFile(
-                file.handle.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) ||
-            written == 0 || written > bytes.size()) {
+        if (!::WriteFile(file.handle.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) || written == 0 ||
+            written > bytes.size()) {
             return false;
         }
         bytes = bytes.subspan(written);
@@ -333,8 +327,7 @@ std::expected<std::size_t, JournalError> readRecord(RecordFile& file, std::span<
     std::size_t offset{};
     while (offset < bytes.size()) {
         DWORD count{};
-        if (!::ReadFile(file.handle.get(), bytes.data() + offset, static_cast<DWORD>(bytes.size() - offset),
-                &count, nullptr) ||
+        if (!::ReadFile(file.handle.get(), bytes.data() + offset, static_cast<DWORD>(bytes.size() - offset), &count, nullptr) ||
             count > bytes.size() - offset) {
             return std::unexpected{JournalError::Unavailable};
         }
@@ -363,8 +356,7 @@ LinuxJournal::LinuxJournal(int directory, const crypto::KeccakProvider& provider
 
 LinuxJournal::~LinuxJournal() = default;
 
-std::expected<std::unique_ptr<LinuxJournal>, JournalError> LinuxJournal::open(
-    std::string_view, const crypto::KeccakProvider&)
+std::expected<std::unique_ptr<LinuxJournal>, JournalError> LinuxJournal::open(std::string_view, const crypto::KeccakProvider&)
 {
     return std::unexpected{JournalError::Unavailable};
 }
@@ -374,8 +366,7 @@ std::expected<void, JournalError> LinuxJournal::reserve(const RecoveryRecord&)
     return std::unexpected{JournalError::Unavailable};
 }
 
-std::expected<std::optional<RecoveryRecord>, JournalError> LinuxJournal::load(
-    const core::UInt256&, const core::Address&, std::uint64_t) const
+std::expected<std::optional<RecoveryRecord>, JournalError> LinuxJournal::load(const core::UInt256&, const core::Address&, std::uint64_t) const
 {
     return std::unexpected{JournalError::Unavailable};
 }

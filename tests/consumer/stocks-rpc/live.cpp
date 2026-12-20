@@ -45,9 +45,7 @@ using transport::Clock;
 /** @brief Fixed public AAPLc identity and independently published B20 precision. */
 stocks::SupplyReadPolicy policy()
 {
-    return {{core::UInt256::fromDecimal("8453").value(),
-                core::Address::fromHex("0xb200000000000000000000c2e324d24d7eecd1fb").value()},
-        8};
+    return {{core::UInt256::fromDecimal("8453").value(), core::Address::fromHex("0xb200000000000000000000c2e324d24d7eecd1fb").value()}, 8};
 }
 
 std::optional<http::Response> fetchSupply(const stocks::SupplyReadPolicy& expected, Clock::time_point deadline)
@@ -159,8 +157,7 @@ int live()
     }
     const auto atomic = stocks::toAtomicSupply(*decoded, expected.decimals);
     if (!atomic) {
-        std::println(
-            stderr, "Exact normalized-to-atomic conversion rejected: {}", static_cast<int>(atomic.error()));
+        std::println(stderr, "Exact normalized-to-atomic conversion rejected: {}", static_cast<int>(atomic.error()));
         return 3;
     }
     auto backend = transport::HttpsTransport::createResolved({.hostname = "mainnet.base.org"});
@@ -207,11 +204,10 @@ int live()
                     (*session)->phase() != read::Phase::Complete || (*session)->advance()) {
                     return 10;
                 }
-                std::println("AAPLc chain=8453 finalizedBlock={} hash={} decimals={}",
-                    header->position.number, header->position.hash.toHex(), value->chain.decimals);
-                std::println("reportedAtomic={} chainAtomic={} comparison={} (no common API block anchor)",
-                    value->reportedAtomic.toDecimal(), value->chain.totalSupply.toDecimal(),
-                    value->equal ? "equal" : "different");
+                std::println("AAPLc chain=8453 finalizedBlock={} hash={} decimals={}", header->position.number, header->position.hash.toHex(),
+                    value->chain.decimals);
+                std::println("reportedAtomic={} chainAtomic={} comparison={} (no common API block anchor)", value->reportedAtomic.toDecimal(),
+                    value->chain.totalSupply.toDecimal(), value->equal ? "equal" : "different");
                 return 0;
             }
         }

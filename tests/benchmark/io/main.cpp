@@ -88,12 +88,10 @@ double elapsed(Clock::time_point start, std::size_t operations)
 void report(std::string_view workload, std::array<double, samples> timings)
 {
     std::ranges::sort(timings);
-    std::println("{},min/median/max_ns={:.1f}/{:.1f}/{:.1f}", workload, timings.front(), timings[samples / 2],
-        timings.back());
+    std::println("{},min/median/max_ns={:.1f}/{:.1f}/{:.1f}", workload, timings.front(), timings[samples / 2], timings.back());
 }
 
-signing::RecoveryRecord record(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce,
-    const crypto::EthashKeccak& provider)
+signing::RecoveryRecord record(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce, const crypto::EthashKeccak& provider)
 {
     signing::RecoveryRecord::Bytes bytes{};
     constexpr std::array<std::uint8_t, 5> header{0x4f, 0x42, 0x54, 0x58, 1};
@@ -162,13 +160,10 @@ void httpsBenchmark(const fs::path& certificate, std::size_t bytes)
         std::optional<transport::Result> result{};
         std::size_t calls{};
         const auto start = Clock::now();
-        auto client = transport::HttpsTransport::create({.address = "127.0.0.1",
-            .hostname = "localhost",
-            .target = "/rpc",
-            .port = server.port(),
-            .caFile = certificate.string()});
-        const auto request = transport::Request::create(std::string{payload},
-            {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = 8192}, Clock::now());
+        auto client = transport::HttpsTransport::create(
+            {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = server.port(), .caFile = certificate.string()});
+        const auto request = transport::Request::create(
+            std::string{payload}, {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = 8192}, Clock::now());
         require(client && request);
         require((*client)
                     ->submit(*request,

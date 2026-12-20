@@ -68,8 +68,7 @@ account::Observation Evidence::observation() const noexcept
     return {address, heads.unsafe, blockTime, "0x"};
 }
 
-ReadSession::ReadSession(
-    client::Client& client, core::UInt256 chain, core::Address address, transport::Options options) noexcept
+ReadSession::ReadSession(client::Client& client, core::UInt256 chain, core::Address address, transport::Options options) noexcept
     : m_client{client}, m_chain{chain}, m_address{address}, m_options(options)
 {
 }

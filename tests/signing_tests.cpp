@@ -75,8 +75,7 @@ public:
     {
     }
 
-    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(
-        const signing::ApprovedTransaction& approved) override
+    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(const signing::ApprovedTransaction& approved) override
     {
         ++calls;
         if (!approved.prepared().sameCapture(m_prepared)) {
@@ -105,8 +104,7 @@ private:
 
 class TestRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(
-        const Hash256& digest, const crypto::Signature& signature) const override
+    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(const Hash256& digest, const crypto::Signature& signature) const override
     {
         ++calls;
         Hash256::Bytes expected{};
@@ -414,17 +412,15 @@ int main()
 
     class EnvelopeHash final : public crypto::KeccakProvider {
     public:
-        [[nodiscard]] std::expected<Hash256, crypto::Error> digest(
-            std::span<const std::byte> bytes) const override
+        [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
         {
             ++calls;
             if (calls == failAt) {
                 return std::unexpected{crypto::Error::ProviderFailure};
             }
-            constexpr std::array<unsigned char, 13> unsignedBytes{
-                0x02, 0xcb, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0};
-            constexpr std::array<unsigned char, 16> signedBytes{0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01,
-                0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
+            constexpr std::array<unsigned char, 13> unsignedBytes{0x02, 0xcb, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0};
+            constexpr std::array<unsigned char, 16> signedBytes{
+                0x02, 0xce, 0x01, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x82, 0xab, 0xcd, 0xc0, 0x80, 0x01, 0x01};
             Hash256::Bytes hash{};
             if (std::ranges::equal(bytes, std::as_bytes(std::span{unsignedBytes}))) {
                 hash.back() = wrongDigest ? 0x44 : 0x42;
@@ -506,10 +502,9 @@ int main()
         return 33;
     }
     const auto oddEnvelope = SignedTransaction::assemble(*odd, verificationHash);
-    const signing::SignedWire oddWire{0x02, 0xd4, 0x01, 0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-        0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0xc0, 0x01, 0x01, 0x01};
-    if (!oddEnvelope || oddEnvelope->nonce() != std::numeric_limits<std::uint64_t>::max() ||
-        oddEnvelope->wire() != oddWire || oddSigner.calls != 1) {
+    const signing::SignedWire oddWire{
+        0x02, 0xd4, 0x01, 0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0xc0, 0x01, 0x01, 0x01};
+    if (!oddEnvelope || oddEnvelope->nonce() != std::numeric_limits<std::uint64_t>::max() || oddEnvelope->wire() != oddWire || oddSigner.calls != 1) {
         return 34;
     }
     using signing::ReceiptObservation;
@@ -633,8 +628,7 @@ int main()
     // The installed real-provider consumer separately checks a Keccak vector.
     class RecordChecksum final : public crypto::KeccakProvider {
     public:
-        [[nodiscard]] std::expected<Hash256, crypto::Error> digest(
-            std::span<const std::byte> bytes) const override
+        [[nodiscard]] std::expected<Hash256, crypto::Error> digest(std::span<const std::byte> bytes) const override
         {
             ++calls;
             if (fail || bytes.size() != 97) {

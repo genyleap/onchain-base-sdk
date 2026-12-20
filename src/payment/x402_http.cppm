@@ -44,8 +44,7 @@ using Failure = std::variant<Error, encoding::base64::Error, json::Failure>;
  * values toward the local byte budget. Caller owns HTTP parsing, origin
  * authentication and trusted policy. No request, retry, signing or payment.
  */
-[[nodiscard]] std::expected<Requirement, Failure> decodeRequired(
-    std::uint16_t status, std::span<const Header> headers, const Policy& policy);
+[[nodiscard]] std::expected<Requirement, Failure> decodeRequired(std::uint16_t status, std::span<const Header> headers, const Policy& policy);
 
 /** @brief Project an owning HTTP response through the same passive x402 validator.
  * @note Borrow the response and policy only during the call. Preserve every
@@ -53,8 +52,7 @@ using Failure = std::variant<Error, encoding::base64::Error, json::Failure>;
  * is implied by a Response object. The returned Requirement owns its data.
  * Allocation may throw while decoding the header.
  */
-[[nodiscard]] std::expected<Requirement, Failure> decodeRequired(
-    const transport::http::Response& response, const Policy& policy);
+[[nodiscard]] std::expected<Requirement, Failure> decodeRequired(const transport::http::Response& response, const Policy& policy);
 
 /** @brief A remote settlement claim and its independent final HTTP status. */
 struct SettlementResponse final {

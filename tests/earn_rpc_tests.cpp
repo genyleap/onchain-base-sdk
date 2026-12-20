@@ -59,8 +59,7 @@ core::Address address(std::uint8_t last)
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -93,8 +92,7 @@ std::string response(std::uint64_t id, std::string_view value)
     return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent,
-    std::string_view timestamp = "0x65dfc000")
+std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent, std::string_view timestamp = "0x65dfc000")
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + hash(last).toHex() +
            R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{timestamp} +
@@ -133,17 +131,15 @@ constexpr std::string_view fixtureId{"11111111-2222-4333-8444-555555555555"};
 std::array<std::string, 9> replies()
 {
     const auto head = header("0x2a", 42, 41);
-    return {R"("0x2105")", head, word("17"), word("6"), word("18"), word("1000061"),
-        word("1000000000000000000"), word("1000060"), head};
+    return {R"("0x2105")", head, word("17"), word("6"), word("18"), word("1000061"), word("1000000000000000000"), word("1000060"), head};
 }
 
 std::string callParams(std::size_t index)
 {
-    constexpr std::array<std::string_view, 6> data{"38d52e0f", "313ce567", "313ce567", "01e1d114", "18160ddd",
-        "07a2d13a0000000000000000000000000000000000000000000000000de0b6b3a7640000"};
-    return R"([{"to":")" + address(index == 1 ? 0x11 : 0x22).toHex() + R"(","data":"0x)" +
-           std::string{data[index]} + R"("},{"blockHash":")" + hash(42).toHex() +
-           R"(","requireCanonical":true}])";
+    constexpr std::array<std::string_view, 6> data{
+        "38d52e0f", "313ce567", "313ce567", "01e1d114", "18160ddd", "07a2d13a0000000000000000000000000000000000000000000000000de0b6b3a7640000"};
+    return R"([{"to":")" + address(index == 1 ? 0x11 : 0x22).toHex() + R"(","data":"0x)" + std::string{data[index]} + R"("},{"blockHash":")" +
+           hash(42).toHex() + R"(","requireCanonical":true}])";
 }
 
 bool pending(const Result& value)
@@ -167,8 +163,7 @@ int reads(bool comparison)
     client::Client endpoint{io};
     std::string id{fixtureId};
     auto json = body();
-    auto session = comparison ? rpc::VaultReadSession::createComparison(
-                                    endpoint, 200, json, policy(id), block(), controls())
+    auto session = comparison ? rpc::VaultReadSession::createComparison(endpoint, 200, json, policy(id), block(), controls())
                               : rpc::VaultReadSession::create(endpoint, policy(id), block(), controls());
     if (!session || !io.requests.empty()) {
         return 1;
@@ -221,10 +216,9 @@ int positionReads()
         client::Client endpoint{io};
         std::string id{fixtureId};
         std::string json{positionBody};
-        auto session = mode == 1 ? rpc::VaultReadSession::createPositionComparison(
-                                       endpoint, 200, json, address(0x33), policy(id), block(), controls())
-                                 : rpc::VaultReadSession::createPosition(
-                                       endpoint, address(0x33), policy(id), block(), controls());
+        auto session = mode == 1
+                           ? rpc::VaultReadSession::createPositionComparison(endpoint, 200, json, address(0x33), policy(id), block(), controls())
+                           : rpc::VaultReadSession::createPosition(endpoint, address(0x33), policy(id), block(), controls());
         if (!session || !io.requests.empty()) {
             return 30;
         }
@@ -233,8 +227,7 @@ int positionReads()
         const auto base = replies();
         const auto shareValue = mode == 2 || mode == 4 ? "0" : mode == 3 ? "1000000000000000001" : "123";
         const auto assetValue = mode == 2 ? "0" : "41";
-        std::array values{base[0], base[1], base[2], base[3], base[4], base[5], base[6], base[7],
-            word(shareValue), word(assetValue), base[8]};
+        std::array values{base[0], base[1], base[2], base[3], base[4], base[5], base[6], base[7], word(shareValue), word(assetValue), base[8]};
         std::size_t last{10};
         if (mode == 3) {
             last = 8;
@@ -315,8 +308,7 @@ int positionReads()
     ScriptedTransport io;
     client::Client endpoint{io};
     if (rpc::VaultReadSession::createPosition(endpoint, address(0), policy(fixtureId), block(), controls()) ||
-        rpc::VaultReadSession::createPositionComparison(
-            endpoint, 200, positionBody, address(0x44), policy(fixtureId), block(), controls()) ||
+        rpc::VaultReadSession::createPositionComparison(endpoint, 200, positionBody, address(0x44), policy(fixtureId), block(), controls()) ||
         !io.requests.empty()) {
         return 38;
     }
@@ -335,10 +327,8 @@ int queueReads()
         auto selected = policy(id);
         selected.provider = earn::Provider::Upshift;
         selected.vault = address(0x33);
-        auto session = mode == 1
-                           ? rpc::VaultReadSession::createQueueComparison(
-                                 endpoint, 200, json, selected, block(), controls())
-                           : rpc::VaultReadSession::createQueue(endpoint, selected, block(), controls());
+        auto session = mode == 1 ? rpc::VaultReadSession::createQueueComparison(endpoint, 200, json, selected, block(), controls())
+                                 : rpc::VaultReadSession::createQueue(endpoint, selected, block(), controls());
         if (!session || !io.requests.empty()) {
             return 40;
         }

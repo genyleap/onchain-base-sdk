@@ -98,9 +98,7 @@ int encoding()
     const RecordingProvider provider;
     const auto result = digest::derive(*input, provider);
     const auto& calls = provider.inputs;
-    if (!result || calls.size() != 7 ||
-        !textEquals(
-            calls[0], "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)") ||
+    if (!result || calls.size() != 7 || !textEquals(calls[0], "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)") ||
         !textEquals(calls[1], "Fixture Token") || !textEquals(calls[2], "1") ||
         !textEquals(calls[4],
             "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)")) {

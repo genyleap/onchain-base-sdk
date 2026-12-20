@@ -94,9 +94,8 @@ Receipt ReceiptObservation::view() const& noexcept
     return {block, transaction, blockUnixSeconds, succeeded, events};
 }
 
-std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(std::string_view receiptJson,
-    std::string_view blockJson, const core::UInt256& chainId, const core::Hash256& expectedTransaction,
-    const core::Address& token)
+std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(std::string_view receiptJson, std::string_view blockJson,
+    const core::UInt256& chainId, const core::Hash256& expectedTransaction, const core::Address& token)
 {
     constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
     constexpr core::Address zeroAddress{core::Address::Bytes{}};
@@ -195,8 +194,7 @@ std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(st
             if (!to || !amount) {
                 return std::unexpected{DecodeFailure{DecodeError::InvalidEvent}};
             }
-            result.events.push_back(
-                {position, *emitter, Transfer{*from, *to, core::UInt256{amount->bytes()}}});
+            result.events.push_back({position, *emitter, Transfer{*from, *to, core::UInt256{amount->bytes()}}});
         } else {
             if (*data != "0x") {
                 return std::unexpected{DecodeFailure{DecodeError::InvalidEvent}};
@@ -207,9 +205,8 @@ std::expected<std::optional<ReceiptObservation>, DecodeFailure> decodeReceipt(st
     return result;
 }
 
-std::expected<Result, Failure> reconcile(const verification::VerifiedAuthorization& verified,
-    const json::SettlementReport& report, const std::optional<Receipt>& receipt,
-    const base::finality::Heads& heads, const std::optional<evm::events::BlockPosition>& canonicalAtHeight)
+std::expected<Result, Failure> reconcile(const verification::VerifiedAuthorization& verified, const json::SettlementReport& report,
+    const std::optional<Receipt>& receipt, const base::finality::Heads& heads, const std::optional<evm::events::BlockPosition>& canonicalAtHeight)
 {
     constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
     constexpr core::Address zeroAddress{core::Address::Bytes{}};

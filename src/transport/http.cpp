@@ -95,9 +95,8 @@ bool validValue(std::string_view value) noexcept
 
 bool reserved(std::string_view name) noexcept
 {
-    constexpr std::array<std::string_view, 12> names{"host", "content-length", "transfer-encoding",
-        "connection", "upgrade", "trailer", "te", "expect", "proxy-authorization", "proxy-connection",
-        "keep-alive", "accept-encoding"};
+    constexpr std::array<std::string_view, 12> names{"host", "content-length", "transfer-encoding", "connection", "upgrade", "trailer", "te",
+        "expect", "proxy-authorization", "proxy-connection", "keep-alive", "accept-encoding"};
     return std::ranges::any_of(names, [name](auto item) {
         return sameName(name, item);
     });
@@ -145,10 +144,8 @@ std::vector<Field> copyFields(std::span<const FieldView> fields)
 
 }
 
-Request::Request(
-    Method method, std::string target, std::vector<Field> fields, std::string body, Options options) noexcept
-    : m_method(method), m_target(std::move(target)), m_fields(std::move(fields)), m_body(std::move(body)),
-      m_options(std::move(options))
+Request::Request(Method method, std::string target, std::vector<Field> fields, std::string body, Options options) noexcept
+    : m_method(method), m_target(std::move(target)), m_fields(std::move(fields)), m_body(std::move(body)), m_options(std::move(options))
 {
 }
 
@@ -221,8 +218,7 @@ std::string_view Response::body() const& noexcept
     return m_body;
 }
 
-Result acceptReply(const Request& request, std::uint16_t status, std::span<const FieldView> fields,
-    std::string_view body, Clock::time_point now)
+Result acceptReply(const Request& request, std::uint16_t status, std::span<const FieldView> fields, std::string_view body, Clock::time_point now)
 {
     const auto failure = [](Error error) {
         return std::unexpected{Failure{error, Delivery::ReplyReceived}};

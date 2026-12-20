@@ -57,15 +57,13 @@ std::string callParams(const SupplyRead& read)
 }
 
 /** @brief Own the validated plan and borrow the exclusive RPC client. */
-SupplyReadSession::SupplyReadSession(
-    client::Client& client, SupplyReadPolicy policy, SupplyReadPlan plan, transport::Options options)
+SupplyReadSession::SupplyReadSession(client::Client& client, SupplyReadPolicy policy, SupplyReadPlan plan, transport::Options options)
     : m_client{client}, m_policy{policy}, m_plan{std::move(plan)}, m_options(options)
 {
 }
 
 std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> SupplyReadSession::create(
-    client::Client& client, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-    transport::Options options)
+    client::Client& client, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     auto plan = prepareSupplyRead(policy, block);
     if (!plan) {
@@ -75,9 +73,8 @@ std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> SupplyReadS
         new SupplyReadSession{client, policy, std::move(*plan), options}};
 }
 
-std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> SupplyReadSession::createComparison(
-    client::Client& client, std::uint16_t status, std::string_view body, const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block, transport::Options options)
+std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> SupplyReadSession::createComparison(client::Client& client, std::uint16_t status,
+    std::string_view body, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     auto session = create(client, policy, block, options);
     if (!session) {
@@ -95,8 +92,7 @@ std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> SupplyReadS
     return session;
 }
 
-SupplyReadSession::Result SupplyReadSession::dispatch(
-    std::string_view method, std::string_view params, Phase next)
+SupplyReadSession::Result SupplyReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();

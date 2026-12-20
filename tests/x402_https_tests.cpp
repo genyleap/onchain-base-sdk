@@ -89,8 +89,7 @@ int rejected(const std::filesystem::path& certificate)
                                           std::string{fixture} + "\r\n"),
                                wire::Error::DuplicatePaymentRequired},
         Case{challenge("", fixture), wire::Error::MissingPaymentRequired},
-        Case{"HTTP/1.1 200 OK\r\n" + requiredHeader() + "Content-Length: 0\r\n\r\n",
-            wire::Error::UnexpectedStatus}};
+        Case{"HTTP/1.1 200 OK\r\n" + requiredHeader() + "Content-Length: 0\r\n\r\n", wire::Error::UnexpectedStatus}};
     for (const auto& item : cases) {
         const auto received = receive(item.reply, certificate);
         if (!received || !*received) {

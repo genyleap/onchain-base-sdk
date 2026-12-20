@@ -74,19 +74,15 @@ bool exchangeRequest(Fixture& server, Observation& observation, codec::RequestId
     if (!server.good) {
         return false;
     }
-    auto backend = HttpsTransport::create({.address = "127.0.0.1",
-        .hostname = "localhost",
-        .target = "/rpc",
-        .port = server.port(),
-        .caFile = server.publicCertificate.string()});
+    auto backend = HttpsTransport::create(
+        {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = server.port(), .caFile = server.publicCertificate.string()});
     if (!backend || !(*backend)->matchesEndpoint("localhost", server.port(), "/rpc") ||
         (*backend)->matchesEndpoint("localhost", server.port(), "/unapproved") ||
         (*backend)->matchesEndpoint("wrong.invalid", server.port(), "/rpc")) {
         return false;
     }
     rpc::Client client{**backend, id};
-    const auto accepted = client.submit(
-        method, params, {.deadline = Clock::now() + std::chrono::seconds{5}}, observation.callback());
+    const auto accepted = client.submit(method, params, {.deadline = Clock::now() + std::chrono::seconds{5}}, observation.callback());
     if (!accepted || accepted->value != id.value || observation.calls != 0) {
         return false;
     }
@@ -106,8 +102,7 @@ bool exchangeRequest(Fixture& server, Observation& observation, codec::RequestId
 
 bool exchange(Fixture& server, Observation& observation, bool cancel = false)
 {
-    return exchangeRequest(server, observation, {1}, "eth_chainId", "[]",
-        R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})", cancel);
+    return exchangeRequest(server, observation, {1}, "eth_chainId", "[]", R"({"jsonrpc":"2.0","id":"1","method":"eth_chainId","params":[]})", cancel);
 }
 
 bool sponsorExchange(const bundler::SponsorRequest& request, codec::RequestId id, std::string_view body,

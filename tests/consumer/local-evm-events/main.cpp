@@ -49,8 +49,7 @@ public:
     {
     }
 
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (m_backend && !m_backend->idle()) {
             return std::unexpected{transport::Error::Unavailable};
@@ -68,11 +67,8 @@ public:
             }
             return reply;
         };
-        auto backend = transport::WssTransport::create({.address = "127.0.0.1",
-            .hostname = "localhost",
-            .target = "/rpc",
-            .port = m_peer->port(),
-            .caFile = m_peer->certificate.string()});
+        auto backend = transport::WssTransport::create(
+            {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = m_peer->port(), .caFile = m_peer->certificate.string()});
         if (!backend) {
             return std::unexpected{transport::Error::Unavailable};
         }
@@ -171,8 +167,7 @@ public:
     {
     }
 
-    events::CommitOutcome commit(events::CheckpointChange change,
-        std::span<const events::CheckpointBlock> before,
+    events::CommitOutcome commit(events::CheckpointChange change, std::span<const events::CheckpointBlock> before,
         std::span<const events::CheckpointBlock> after) noexcept override
     {
         try {

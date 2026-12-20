@@ -53,8 +53,7 @@ auth::Fields fields()
 }
 
 template <typename E>
-bool rejects(
-    const x402::Requirement& input, const auth::Fields& value, const auth::Policy& constraints, E error)
+bool rejects(const x402::Requirement& input, const auth::Fields& value, const auth::Policy& constraints, E error)
 {
     const auto result = auth::PreparedAuthorization::capture(input, value, constraints);
     return !result && result.error() == auth::Failure{error};

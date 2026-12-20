@@ -61,10 +61,8 @@ int boundaries()
         sumOverflow.error() != fees::Error::TotalFeeOverflow) {
         return 5;
     }
-    const auto wide = fees::compose({quantity("0xffffffffffffffffffffffffffffffff"),
-        quantity("0xffffffffffffffffffffffffffffffff"), {}, {}});
-    if (!wide ||
-        wide->totalFee != quantity("0xfffffffffffffffffffffffffffffffe00000000000000000000000000000001")) {
+    const auto wide = fees::compose({quantity("0xffffffffffffffffffffffffffffffff"), quantity("0xffffffffffffffffffffffffffffffff"), {}, {}});
+    if (!wide || wide->totalFee != quantity("0xfffffffffffffffffffffffffffffffe00000000000000000000000000000001")) {
         return 6;
     }
     return 0;

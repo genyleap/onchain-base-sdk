@@ -72,8 +72,7 @@ struct TempDirectory final {
     }
 };
 
-std::optional<RecoveryRecord> record(const UInt256& chain, const Address& sender, std::uint8_t nonce,
-    std::uint8_t hashByte, const Checksum& checksum)
+std::optional<RecoveryRecord> record(const UInt256& chain, const Address& sender, std::uint8_t nonce, std::uint8_t hashByte, const Checksum& checksum)
 {
     RecoveryRecord::Bytes bytes{};
     constexpr std::array<std::uint8_t, 5> header{0x4f, 0x42, 0x54, 0x58, 1};
@@ -93,8 +92,7 @@ std::optional<RecoveryRecord> record(const UInt256& chain, const Address& sender
 
 // Fixed v1 interoperability fixture. The expected bytes and filename are
 // independent of the production serializer and native backend.
-int verifyPortableFormat(FileJournal& journal, const fs::path& directory, const UInt256& chain,
-    const Address& sender, const Checksum& checksum)
+int verifyPortableFormat(FileJournal& journal, const fs::path& directory, const UInt256& chain, const Address& sender, const Checksum& checksum)
 {
     const auto original = record(chain, sender, 11, 0x77, checksum);
     const auto otherChain = UInt256::fromQuantity("0x14a35");
@@ -125,9 +123,8 @@ int verifyPortableFormat(FileJournal& journal, const fs::path& directory, const 
     std::fill_n(expected.begin() + 37, 20, std::uint8_t{0x11});
     expected[64] = 11;
     expected[96] = 0x77;
-    constexpr std::array<std::uint8_t, 32> digest{0x33, 0x42, 0x55, 0x12, 0x35, 0x11, 0x11, 0x11, 0x11, 0x11,
-        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr std::array<std::uint8_t, 32> digest{0x33, 0x42, 0x55, 0x12, 0x35, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     std::ranges::copy(digest, expected.begin() + 97);
     {
         std::ifstream input{path, std::ios::binary};
@@ -150,8 +147,7 @@ int verifyPortableFormat(FileJournal& journal, const fs::path& directory, const 
                                            std::string{nonceName});
     {
         std::ofstream output{wrongPath, std::ios::binary | std::ios::trunc};
-        output.write(
-            reinterpret_cast<const char*>(expected.data()), static_cast<std::streamsize>(expected.size()));
+        output.write(reinterpret_cast<const char*>(expected.data()), static_cast<std::streamsize>(expected.size()));
         output.close();
         if (!output) {
             return 34;
@@ -352,8 +348,7 @@ bool createDirectory(const fs::path& path, bool shared = false)
     static_cast<void>(::LocalFree(rawSid));
     const auto sddl = L"O:" + sid + L"D:P(A;;FA;;;" + sid + L")" + (shared ? L"(A;;FR;;;WD)" : L"");
     PSECURITY_DESCRIPTOR descriptor{};
-    if (!::ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) {
+    if (!::ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) {
         return false;
     }
     SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};

@@ -50,8 +50,7 @@ void require(bool condition)
 }
 
 template <typename Input, typename Operation>
-void measure(std::string_view name, const Input& input, std::size_t iterations, std::size_t expected,
-    Operation operation)
+void measure(std::string_view name, const Input& input, std::size_t iterations, std::size_t expected, Operation operation)
 {
     std::array<double, sampleCount> samples{};
     std::uint64_t checksum{};
@@ -94,8 +93,7 @@ void measureCrypto()
         longText += " 123456789";
     }
     require(longText.size() == 139);
-    const auto hashWorkload = [&](std::string_view name, std::string_view input,
-                                  std::string_view expectedHex) {
+    const auto hashWorkload = [&](std::string_view name, std::string_view input, std::string_view expectedHex) {
         const auto expected = core::Hash256::fromHex(expectedHex);
         require(expected.has_value());
         measure(name, input, 10000, 32, [&](std::string_view value) {
@@ -239,14 +237,13 @@ int main()
         require(output == input);
         return output.size();
     });
-    measure("uint256_quantity_max_roundtrip", std::string_view{quantity}, 10000, quantity.size(),
-        [](std::string_view input) {
-            const auto value = core::UInt256::fromQuantity(input);
-            require(value.has_value());
-            const auto output = value->toQuantity();
-            require(output == input);
-            return output.size();
-        });
+    measure("uint256_quantity_max_roundtrip", std::string_view{quantity}, 10000, quantity.size(), [](std::string_view input) {
+        const auto value = core::UInt256::fromQuantity(input);
+        require(value.has_value());
+        const auto output = value->toQuantity();
+        require(output == input);
+        return output.size();
+    });
 
     constexpr std::array types{
         abi::Type::UInt256, abi::Type::Address, abi::Type::Bool, abi::Type::DynamicBytes};
@@ -256,8 +253,7 @@ int main()
         require(encoded && encoded->size() == 160 + payloadSize);
         const auto decoded = abi::decode(types, *encoded);
         require(decoded && std::ranges::equal(*decoded, values));
-        measure(payloadSize == 32 ? "abi_decode_32" : "abi_decode_4096",
-            std::span<const std::uint8_t>{*encoded}, 5000, payloadSize,
+        measure(payloadSize == 32 ? "abi_decode_32" : "abi_decode_4096", std::span<const std::uint8_t>{*encoded}, 5000, payloadSize,
             [&](std::span<const std::uint8_t> input) {
                 const auto result = abi::decode(types, input);
                 require(result && result->size() == values.size());
@@ -281,13 +277,11 @@ int main()
     measure("rpc_error_reply", errorReply, 5000, expectedData.size(), [&](std::string_view input) {
         const auto decoded = rpc::decodeResponse(rpcId, input);
         const auto* error = decoded ? std::get_if<rpc::RemoteError>(&*decoded) : nullptr;
-        require(
-            error && error->code == -32601 && error->message == "Not found" && error->data == expectedData);
+        require(error && error->code == -32601 && error->message == "Not found" && error->data == expectedData);
         return error->data->size();
     });
     constexpr std::array fields{rpc::ProjectionField{"logIndex", rpc::ProjectionKind::String},
-        rpc::ProjectionField{"removed", rpc::ProjectionKind::Boolean},
-        rpc::ProjectionField{"transactionHash", rpc::ProjectionKind::String}};
+        rpc::ProjectionField{"removed", rpc::ProjectionKind::Boolean}, rpc::ProjectionField{"transactionHash", rpc::ProjectionKind::String}};
     const auto projectLogs = [&](std::string_view input) {
         const auto decoded = rpc::decodeResponse(rpcId, input);
         const auto* success = decoded ? std::get_if<rpc::Success>(&*decoded) : nullptr;
@@ -307,14 +301,12 @@ int main()
                     std::get<std::string>(row[2]) == std::format("0x{:064x}", i + 1));
         }
         const auto expectedLast = std::format("0x{:x}", count - 1);
-        measure(count == 1 ? "rpc_log_one" : "rpc_logs_hundred", logs, count == 1 ? 1000 : 80, count,
-            [&](std::string_view input) {
-                const auto rows = projectLogs(input);
-                require(rows->size() == count && std::get<std::string>(rows->front()[0]) == "0x0" &&
-                        std::get<std::string>(rows->back()[0]) == expectedLast &&
-                        !std::get<bool>(rows->back()[1]));
-                return rows->size();
-            });
+        measure(count == 1 ? "rpc_log_one" : "rpc_logs_hundred", logs, count == 1 ? 1000 : 80, count, [&](std::string_view input) {
+            const auto rows = projectLogs(input);
+            require(rows->size() == count && std::get<std::string>(rows->front()[0]) == "0x0" &&
+                    std::get<std::string>(rows->back()[0]) == expectedLast && !std::get<bool>(rows->back()[1]));
+            return rows->size();
+        });
     }
 
     const auto decodeStocks = [](std::string_view input) {

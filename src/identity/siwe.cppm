@@ -95,6 +95,5 @@ struct ExtendedPolicy final {
  * malformed expected policy, duplicate resources, and early or expired messages.
  * No resource retrieval, authorization or I/O. Allocation may propagate.
  */
-[[nodiscard]] std::expected<Message, Error> validateExtended(
-    std::string_view input, const ExtendedPolicy& policy);
+[[nodiscard]] std::expected<Message, Error> validateExtended(std::string_view input, const ExtendedPolicy& policy);
 }

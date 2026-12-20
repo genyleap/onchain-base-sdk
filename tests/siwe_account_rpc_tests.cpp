@@ -56,8 +56,7 @@ core::Address address()
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -90,8 +89,7 @@ std::string response(std::uint64_t id, std::string_view value)
     return R"({"jsonrpc":"2.0","id":")" + std::to_string(id) + R"(","result":)" + std::string{value} + "}";
 }
 
-std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent,
-    std::string_view timestamp = "0x65dfc000")
+std::string header(std::string_view number, std::uint8_t last, std::uint8_t parent, std::string_view timestamp = "0x65dfc000")
 {
     return R"({"number":")" + std::string{number} + R"(","hash":")" + hash(last).toHex() +
            R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{timestamp} +
@@ -122,8 +120,7 @@ bool fails(const Result& result, E expected)
 
 std::array<std::string, 6> replies()
 {
-    return {R"("0x14a34")", header("0xa", 10, 9), header("0xb", 11, 10), header("0xc", 12, 11), R"("0x")",
-        header("0xc", 12, 11)};
+    return {R"("0x14a34")", header("0xa", 10, 9), header("0xb", 11, 10), header("0xc", 12, 11), R"("0x")", header("0xc", 12, 11)};
 }
 
 int reads()
@@ -131,14 +128,13 @@ int reads()
     ScriptedTransport io;
     client::Client endpoint{io};
     rpc::ReadSession session{endpoint, chain(), address(), controls()};
-    const auto codeParams = R"([")" + address().toHex() + R"(",{"blockHash":")" + hash(12).toHex() +
-                            R"(","requireCanonical":true}])";
-    const std::array<std::string_view, 6> methods{"eth_chainId", "eth_getBlockByNumber",
-        "eth_getBlockByNumber", "eth_getBlockByNumber", "eth_getCode", "eth_getBlockByNumber"};
-    const std::array<std::string_view, 6> params{"[]", R"(["finalized",false])", R"(["safe",false])",
-        R"(["latest",false])", codeParams, R"(["latest",false])"};
-    const std::array phases{rpc::Phase::ChainPending, rpc::Phase::FinalizedPending, rpc::Phase::SafePending,
-        rpc::Phase::LatestPending, rpc::Phase::CodePending, rpc::Phase::RecheckPending};
+    const auto codeParams = R"([")" + address().toHex() + R"(",{"blockHash":")" + hash(12).toHex() + R"(","requireCanonical":true}])";
+    const std::array<std::string_view, 6> methods{
+        "eth_chainId", "eth_getBlockByNumber", "eth_getBlockByNumber", "eth_getBlockByNumber", "eth_getCode", "eth_getBlockByNumber"};
+    const std::array<std::string_view, 6> params{
+        "[]", R"(["finalized",false])", R"(["safe",false])", R"(["latest",false])", codeParams, R"(["latest",false])"};
+    const std::array phases{rpc::Phase::ChainPending, rpc::Phase::FinalizedPending, rpc::Phase::SafePending, rpc::Phase::LatestPending,
+        rpc::Phase::CodePending, rpc::Phase::RecheckPending};
     if (!io.requests.empty() || session.phase() != rpc::Phase::Ready) {
         return 1;
     }

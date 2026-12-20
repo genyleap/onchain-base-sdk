@@ -157,33 +157,29 @@ std::expected<void, StartFailure> submitRead(http::Transport& adapter, std::stri
 
 }
 
-std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, earn::ReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, EarnCompletion completion)
+std::expected<void, StartFailure> submit(transport::http::Transport& adapter, std::string_view configuredOrigin, earn::ReadRequest plan,
+    transport::Options options, transport::Clock::time_point now, EarnCompletion completion)
 {
     return submitRead<EarnResult, earn::Failure>(adapter, configuredOrigin, std::move(plan), options, now,
         std::move(completion), earn::maximumCatalogSize);
 }
 
-std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, stocks::ReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, StocksCompletion completion)
+std::expected<void, StartFailure> submit(transport::http::Transport& adapter, std::string_view configuredOrigin, stocks::ReadRequest plan,
+    transport::Options options, transport::Clock::time_point now, StocksCompletion completion)
 {
     return submitRead<StocksResult, stocks::Failure>(adapter, configuredOrigin, std::move(plan), options, now,
         std::move(completion), stocks::maximumCatalogSize);
 }
 
-StocksSequenceSession::StocksSequenceSession(http::Transport& adapter, stocks::ReadRequest plan,
-    SequenceObservation observation, std::size_t pageBudget, transport::Options options)
-    : m_adapter{adapter}, m_plan(std::move(plan)), m_observation(std::move(observation)),
-      m_budget{pageBudget}, m_options(options)
+StocksSequenceSession::StocksSequenceSession(
+    http::Transport& adapter, stocks::ReadRequest plan, SequenceObservation observation, std::size_t pageBudget, transport::Options options)
+    : m_adapter{adapter}, m_plan(std::move(plan)), m_observation(std::move(observation)), m_budget{pageBudget}, m_options(options)
 {
     m_cursors.reserve(pageBudget);
 }
 
-std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure> StocksSequenceSession::catalog(
-    http::Transport& adapter, std::string_view configuredOrigin, std::uint16_t pageSize,
-    bool includeZeroSupply, std::size_t pageBudget, transport::Options options)
+std::expected<std::unique_ptr<StocksSequenceSession>, SequenceFailure> StocksSequenceSession::catalog(http::Transport& adapter,
+    std::string_view configuredOrigin, std::uint16_t pageSize, bool includeZeroSupply, std::size_t pageBudget, transport::Options options)
 {
     if (configuredOrigin != stocks::ReadRequest::origin) {
         return std::unexpected{SequenceFailure{StartFailure{Error::OriginMismatch}}};
@@ -226,10 +222,9 @@ SequenceResult StocksSequenceSession::advance(transport::Clock::time_point now)
         m_phase = SequencePhase::Failed;
         auto pending = std::make_shared<Pending>();
         static_assert(std::is_nothrow_move_constructible_v<StocksResult>);
-        const auto accepted = submit(m_adapter, stocks::ReadRequest::origin, m_plan, m_options, now,
-            [pending](StocksResult result) noexcept {
-                pending->result.emplace(std::move(result));
-            });
+        const auto accepted = submit(m_adapter, stocks::ReadRequest::origin, m_plan, m_options, now, [pending](StocksResult result) noexcept {
+            pending->result.emplace(std::move(result));
+        });
         if (!accepted) {
             return std::unexpected{SequenceFailure{accepted.error()}};
         }
@@ -252,8 +247,7 @@ SequenceResult StocksSequenceSession::advance(transport::Clock::time_point now)
                                                                        : transport::Error::DeadlineExceeded,
                 transport::Delivery::ReplyReceived}}}};
     }
-    const auto append = [&](auto& sequence, auto& destination, auto& records, auto& decoded,
-                            auto identity) -> SequenceResult {
+    const auto append = [&](auto& sequence, auto& destination, auto& records, auto& decoded, auto identity) -> SequenceResult {
         if (decoded.nextPageToken && !decoded.nextPageToken->empty()) {
             if (std::ranges::find(m_cursors, *decoded.nextPageToken) != m_cursors.end()) {
                 return std::unexpected{SequenceFailure{SequenceError::RepeatedCursor}};
@@ -300,9 +294,8 @@ SequencePhase StocksSequenceSession::phase() const noexcept
     return m_phase;
 }
 
-std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, stocks::AssetReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, AssetCompletion completion)
+std::expected<void, StartFailure> submit(transport::http::Transport& adapter, std::string_view configuredOrigin, stocks::AssetReadRequest plan,
+    transport::Options options, transport::Clock::time_point now, AssetCompletion completion)
 {
     if (configuredOrigin != stocks::AssetReadRequest::origin) {
         return std::unexpected{StartFailure{Error::OriginMismatch}};
@@ -350,41 +343,35 @@ std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
     return {};
 }
 
-std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, earn::CatalogReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, CatalogCompletion completion)
+std::expected<void, StartFailure> submit(transport::http::Transport& adapter, std::string_view configuredOrigin, earn::CatalogReadRequest plan,
+    transport::Options options, transport::Clock::time_point now, CatalogCompletion completion)
 {
-    return submitRead<CatalogResult, earn::Failure>(
-        adapter, configuredOrigin, plan, options, now, std::move(completion), earn::maximumCatalogSize);
+    return submitRead<CatalogResult, earn::Failure>(adapter, configuredOrigin, plan, options, now, std::move(completion), earn::maximumCatalogSize);
 }
 
-std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, earn::ReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, DetailedEarnCompletion completion)
+std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter, std::string_view configuredOrigin, earn::ReadRequest plan,
+    transport::Options options, transport::Clock::time_point now, DetailedEarnCompletion completion)
 {
     return submitRead<DetailedEarnResult, earn::Failure, true>(adapter, configuredOrigin, std::move(plan),
         options, now, std::move(completion), earn::maximumCatalogSize);
 }
 
-std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, earn::CatalogReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, DetailedCatalogCompletion completion)
+std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter, std::string_view configuredOrigin,
+    earn::CatalogReadRequest plan, transport::Options options, transport::Clock::time_point now, DetailedCatalogCompletion completion)
 {
     return submitRead<DetailedCatalogResult, earn::Failure, true>(
         adapter, configuredOrigin, plan, options, now, std::move(completion), earn::maximumCatalogSize);
 }
 
-std::expected<void, StartFailure> submit(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, earn::PositionReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, PositionCompletion completion)
+std::expected<void, StartFailure> submit(transport::http::Transport& adapter, std::string_view configuredOrigin, earn::PositionReadRequest plan,
+    transport::Options options, transport::Clock::time_point now, PositionCompletion completion)
 {
     return submitRead<PositionResult, earn::Failure>(adapter, configuredOrigin, std::move(plan), options, now,
         std::move(completion), earn::maximumCatalogSize);
 }
 
-std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter,
-    std::string_view configuredOrigin, earn::PositionReadRequest plan, transport::Options options,
-    transport::Clock::time_point now, DetailedPositionCompletion completion)
+std::expected<void, StartFailure> submitDetailed(transport::http::Transport& adapter, std::string_view configuredOrigin,
+    earn::PositionReadRequest plan, transport::Options options, transport::Clock::time_point now, DetailedPositionCompletion completion)
 {
     return submitRead<DetailedPositionResult, earn::Failure, true>(adapter, configuredOrigin, std::move(plan),
         options, now, std::move(completion), earn::maximumCatalogSize);

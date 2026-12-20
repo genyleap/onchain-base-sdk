@@ -168,8 +168,7 @@ int run(std::string_view scenario)
         return result && *result == core::Hash256{expected} && provider.valid && provider.calls == 4 ? 0 : 2;
     }
     if (scenario == "invalid") {
-        for (const auto name : {".", ".eth", "eth.", "a..eth", "A.eth", "a-b.eth", "a_b.eth", "a b.eth",
-                 "a/eth", "a\r.eth", "\xc3\xa9.eth"}) {
+        for (const auto name : {".", ".eth", "eth.", "a..eth", "A.eth", "a-b.eth", "a_b.eth", "a b.eth", "a/eth", "a\r.eth", "\xc3\xa9.eth"}) {
             if (!rejects(name, crypto::Error::InvalidInput)) {
                 return 3;
             }

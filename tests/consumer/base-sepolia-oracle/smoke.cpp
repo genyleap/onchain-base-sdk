@@ -99,8 +99,7 @@ std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTranspo
 std::optional<read::Observation> observe(rpc::Client& client, transport::HttpsTransport& backend,
     const read::Block& block, const read::Query& request, Clock::time_point deadline)
 {
-    auto session = read::ReadSession::create(
-        client, quantity("0x14a34"), oracle::Profile::Isthmus, block, request, {.deadline = deadline});
+    auto session = read::ReadSession::create(client, quantity("0x14a34"), oracle::Profile::Isthmus, block, request, {.deadline = deadline});
     if (!session) {
         std::println(stderr, "oracle preparation failed");
         return std::nullopt;
@@ -132,8 +131,7 @@ int offline()
     if (!bytes || bytes->empty() || bytes->front() != 2) {
         return 1;
     }
-    const auto block = header(
-        {R"({"number":"0x1","hash":"0x0000000000000000000000000000000000000000000000000000000000000001"})"});
+    const auto block = header({R"({"number":"0x1","hash":"0x0000000000000000000000000000000000000000000000000000000000000001"})"});
     const auto bad = header({R"({"number":"0x01","hash":"0x00"})"});
     const auto prepared = oracle::getL1Fee(quantity("0x14a34"), oracle::Profile::Isthmus, *bytes);
     return block && !bad && prepared && prepared->target.chainId == quantity("0x14a34") ? 0 : 2;
@@ -185,10 +183,9 @@ int live()
     if (!total) {
         return 9;
     }
-    std::println(
-        "chain=84532 block={} hash={} unsignedBytes={} l1Wei={} sizeEstimateWei={} operatorWei={} illustrativeTotalWei={} repeated=verified",
-        block->number.toQuantity(), block->hash.toHex(), bytes->size(), l1->fee.toQuantity(),
-        bound->fee.toQuantity(), op->fee.toQuantity(), total->totalFee.toQuantity());
+    std::println("chain=84532 block={} hash={} unsignedBytes={} l1Wei={} sizeEstimateWei={} operatorWei={} illustrativeTotalWei={} repeated=verified",
+        block->number.toQuantity(), block->hash.toHex(), bytes->size(), l1->fee.toQuantity(), bound->fee.toQuantity(), op->fee.toQuantity(),
+        total->totalFee.toQuantity());
     return 0;
 }
 

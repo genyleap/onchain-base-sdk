@@ -93,8 +93,7 @@ public:
      * @note Inputs are borrowed synchronously. Allocation/provider exceptions
      * may propagate. No I/O or signer invocation.
      */
-    [[nodiscard]] static std::expected<Review, Failure> capture(
-        const authorization::PreparedAuthorization& prepared, const Observation& observation,
+    [[nodiscard]] static std::expected<Review, Failure> capture(const authorization::PreparedAuthorization& prepared, const Observation& observation,
         const Policy& policy, const crypto::KeccakProvider& provider);
 
     Review(const Review&) = default;
@@ -145,8 +144,7 @@ public:
      * @note No independent chain query; caller must supply fresh evidence.
      * Allocation may throw.
      */
-    [[nodiscard]] std::expected<void, Failure> checkCurrent(
-        const Observation& current, const Policy& policy) const;
+    [[nodiscard]] std::expected<void, Failure> checkCurrent(const Observation& current, const Policy& policy) const;
 
     /** @brief Return a copy of the exact approved review. */
     [[nodiscard]] Review review() const;

@@ -137,8 +137,7 @@ int main(int argc, char** argv)
             std::println("OpenSSL runtime selection mismatch");
             return 3;
         }
-        const auto client = transport::HttpsTransport::create(
-            {.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
+        const auto client = transport::HttpsTransport::create({.address = "127.0.0.1", .hostname = "example.invalid", .caFile = argv[1]});
         require(client.has_value());
         constexpr std::string_view text{"abc"};
         const crypto::EthashKeccak keccak{};

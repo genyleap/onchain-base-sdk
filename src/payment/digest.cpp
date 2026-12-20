@@ -47,15 +47,13 @@ Word word(std::uint64_t value) noexcept
     return result;
 }
 
-std::expected<core::Hash256, crypto::Error> hashText(
-    const crypto::KeccakProvider& provider, std::string_view value)
+std::expected<core::Hash256, crypto::Error> hashText(const crypto::KeccakProvider& provider, std::string_view value)
 {
     return provider.digest(std::as_bytes(std::span{value.data(), value.size()}));
 }
 
 template <std::size_t Count>
-std::expected<core::Hash256, crypto::Error> hashWords(
-    const crypto::KeccakProvider& provider, const std::array<Word, Count>& words)
+std::expected<core::Hash256, crypto::Error> hashWords(const crypto::KeccakProvider& provider, const std::array<Word, Count>& words)
 {
     std::array<std::uint8_t, Count * 32> bytes{};
     auto output = bytes.begin();
@@ -67,8 +65,7 @@ std::expected<core::Hash256, crypto::Error> hashWords(
 
 }
 
-std::expected<AuthorizationDigest, crypto::Error> derive(
-    const authorization::PreparedAuthorization& prepared, const crypto::KeccakProvider& provider)
+std::expected<AuthorizationDigest, crypto::Error> derive(const authorization::PreparedAuthorization& prepared, const crypto::KeccakProvider& provider)
 {
     // Snapshot all values before invoking the external provider.
     const auto requirement = prepared.requirement();
@@ -85,9 +82,8 @@ std::expected<AuthorizationDigest, crypto::Error> derive(
     if (!versionHash) {
         return std::unexpected{versionHash.error()};
     }
-    const auto domain =
-        hashWords(provider, std::array{domainHash->bytes(), nameHash->bytes(), versionHash->bytes(),
-                                requirement.chainId.bytes(), word(requirement.asset)});
+    const auto domain = hashWords(
+        provider, std::array{domainHash->bytes(), nameHash->bytes(), versionHash->bytes(), requirement.chainId.bytes(), word(requirement.asset)});
     if (!domain) {
         return std::unexpected{domain.error()};
     }
@@ -95,10 +91,9 @@ std::expected<AuthorizationDigest, crypto::Error> derive(
     if (!typeHash) {
         return std::unexpected{typeHash.error()};
     }
-    const auto structure =
-        hashWords(provider, std::array{typeHash->bytes(), word(fields.payer), word(requirement.recipient),
-                                requirement.amount.bytes(), word(fields.validAfter), word(fields.validBefore),
-                                fields.nonce.bytes()});
+    const auto structure = hashWords(
+        provider, std::array{typeHash->bytes(), word(fields.payer), word(requirement.recipient), requirement.amount.bytes(), word(fields.validAfter),
+                      word(fields.validBefore), fields.nonce.bytes()});
     if (!structure) {
         return std::unexpected{structure.error()};
     }

@@ -63,8 +63,7 @@ std::expected<std::optional<FeeObservation>, Failure> decodeFees(const core::UIn
 }
 
 std::expected<std::optional<ExtendedFeeObservation>, Failure> decodeFeesWithOperatorParameters(
-    const core::UInt256& chain, const core::Hash256& expectedTransaction,
-    const onchain::rpc::codec::Success& result)
+    const core::UInt256& chain, const core::Hash256& expectedTransaction, const onchain::rpc::codec::Success& result)
 {
     const auto fees = decodeFees(chain, expectedTransaction, result);
     if (!fees) {

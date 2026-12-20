@@ -73,8 +73,7 @@ public:
      * @note The borrowed payload is used only during this call. Allocation can throw.
      * Explicit now supports deterministic tests; use Clock::now() for real calls.
      */
-    [[nodiscard]] static std::expected<Request, Error> create(
-        std::string_view payload, Options options, Clock::time_point now);
+    [[nodiscard]] static std::expected<Request, Error> create(std::string_view payload, Options options, Clock::time_point now);
 
     /**
      * @brief Revalidate before enqueue/send, and during operation.

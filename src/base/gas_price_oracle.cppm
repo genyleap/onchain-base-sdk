@@ -38,18 +38,14 @@ inline constexpr std::size_t maximumUnsignedSize{128 * 1024};
 /** @brief Estimate L1 fee from caller-supplied unsigned serialized transaction bytes.
  * @note Does not validate serialization or infer the chain/fork from bytes.
  */
-[[nodiscard]] PreparedCall getL1Fee(
-    const core::UInt256& chainId, Profile profile, std::span<const std::uint8_t> unsignedTransaction);
+[[nodiscard]] PreparedCall getL1Fee(const core::UInt256& chainId, Profile profile, std::span<const std::uint8_t> unsignedTransaction);
 
 /** @brief Fjord+ size-based L1 estimate; not a guaranteed upper bound. */
-[[nodiscard]] PreparedCall getL1FeeUpperBound(
-    const core::UInt256& chainId, Profile profile, const core::UInt256& unsignedSize);
+[[nodiscard]] PreparedCall getL1FeeUpperBound(const core::UInt256& chainId, Profile profile, const core::UInt256& unsignedSize);
 
 /** @brief Isthmus+ operator fee observation for caller-selected gas units. */
-[[nodiscard]] PreparedCall getOperatorFee(
-    const core::UInt256& chainId, Profile profile, const core::UInt256& gas);
+[[nodiscard]] PreparedCall getOperatorFee(const core::UInt256& chainId, Profile profile, const core::UInt256& gas);
 
 /** @brief Decode exactly one canonical uint256 fee in wei. */
-[[nodiscard]] std::expected<core::UInt256, encoding::abi::Error> decodeFee(
-    std::span<const std::uint8_t> bytes);
+[[nodiscard]] std::expected<core::UInt256, encoding::abi::Error> decodeFee(std::span<const std::uint8_t> bytes);
 }

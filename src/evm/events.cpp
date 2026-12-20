@@ -129,8 +129,7 @@ std::optional<CursorError> BlockCursor::failure() const noexcept
 
 namespace {
 
-std::expected<void, CursorError> validateLogs(
-    const BlockHeader& header, std::span<const LogPosition> logs) noexcept
+std::expected<void, CursorError> validateLogs(const BlockHeader& header, std::span<const LogPosition> logs) noexcept
 {
     if (logs.size() > maximumLogsPerBlock) {
         return std::unexpected{CursorError::LogLimit};
@@ -166,8 +165,7 @@ BlockLogCursor::BlockLogCursor(BlockLogCursor&& other) noexcept = default;
 
 BlockLogCursor& BlockLogCursor::operator=(BlockLogCursor&& other) noexcept = default;
 
-std::expected<BlockLogCursor, CursorError> BlockLogCursor::start(
-    const BlockHeader& anchor, std::span<const LogPosition> logs)
+std::expected<BlockLogCursor, CursorError> BlockLogCursor::start(const BlockHeader& anchor, std::span<const LogPosition> logs)
 {
     const auto cursor = BlockCursor::start(anchor);
     if (!cursor) {
@@ -182,8 +180,7 @@ std::expected<BlockLogCursor, CursorError> BlockLogCursor::start(
     return BlockLogCursor{std::move(state)};
 }
 
-std::expected<BlockLogCursor, CursorError> BlockLogCursor::restore(
-    const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
+std::expected<BlockLogCursor, CursorError> BlockLogCursor::restore(const core::UInt256& chain, std::span<const CheckpointBlock> blocks)
 {
     if (chain == core::UInt256{}) {
         return std::unexpected{CursorError::InvalidChain};
@@ -239,8 +236,7 @@ std::expected<std::vector<CheckpointBlock>, CursorError> BlockLogCursor::snapsho
     return blocks;
 }
 
-std::expected<Observation, CursorError> BlockLogCursor::observe(
-    const BlockHeader& header, std::span<const LogPosition> logs)
+std::expected<Observation, CursorError> BlockLogCursor::observe(const BlockHeader& header, std::span<const LogPosition> logs)
 {
     if (!m_state || m_state->fault) {
         return std::unexpected{CursorError::RecoveryRequired};
@@ -523,8 +519,7 @@ ReplayCommitter::ReplayCommitter(BlockLogCursor cursor, CheckpointStore& store) 
 {
 }
 
-std::expected<Observation, ReplayFailure> ReplayCommitter::apply(
-    const BlockHeader& header, std::span<const LogPosition> logs)
+std::expected<Observation, ReplayFailure> ReplayCommitter::apply(const BlockHeader& header, std::span<const LogPosition> logs)
 {
     if (m_requiresReload) {
         return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};
@@ -553,8 +548,7 @@ void ReplayCommitter::interrupt() noexcept
     m_cursor.interrupt();
 }
 
-std::expected<std::size_t, ReplayFailure> ReplayCommitter::recover(
-    std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending)
+std::expected<std::size_t, ReplayFailure> ReplayCommitter::recover(std::uint64_t canonicalTipHeight, std::span<const BlockHeader> descending)
 {
     if (m_requiresReload) {
         return std::unexpected{ReplayFailure{CommitError::ReloadRequired}};

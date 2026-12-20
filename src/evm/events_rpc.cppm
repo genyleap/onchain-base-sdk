@@ -42,16 +42,14 @@ struct LogObservation final {
  * @note The caller establishes chain identity and correlates the result with its request.
  * No independent verification of canonicality, block contents or finality.
  */
-[[nodiscard]] std::expected<BlockHeader, Failure> decodeHeader(
-    const core::UInt256& chain, const onchain::rpc::codec::Success& result);
+[[nodiscard]] std::expected<BlockHeader, Failure> decodeHeader(const core::UInt256& chain, const onchain::rpc::codec::Success& result);
 
 /**
  * @brief Decode a mined log identity, preserving a genuine JSON removal flag.
  * @note Accepts removed logs as observations, not as canonical replay input.
  * Pending/null identities are rejected; payload is not interpreted.
  */
-[[nodiscard]] std::expected<LogObservation, Failure> decodeLog(
-    const core::UInt256& chain, const onchain::rpc::codec::Success& result);
+[[nodiscard]] std::expected<LogObservation, Failure> decodeLog(const core::UInt256& chain, const onchain::rpc::codec::Success& result);
 
 /**
  * @brief Decode a complete single-block filtered log result for an attested block.
@@ -122,8 +120,7 @@ private:
         std::optional<onchain::rpc::client::Result> result;
     };
 
-    [[nodiscard]] std::expected<void, ReadFailure> dispatch(
-        std::string_view method, std::string_view params, ReadPhase next);
+    [[nodiscard]] std::expected<void, ReadFailure> dispatch(std::string_view method, std::string_view params, ReadPhase next);
 
     onchain::rpc::client::Client& m_client;
     core::UInt256 m_chain;

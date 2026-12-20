@@ -191,8 +191,7 @@ int run(std::string_view scenario, char** argv, const char* database)
         return 6;
     }
     const finality::Heads heads{head->position, safeHead->position, finalizedHead->position};
-    const account::Observation observation{current.account, head->position, *blockTime,
-        code ? std::optional<std::string_view>{*code} : std::nullopt};
+    const account::Observation observation{current.account, head->position, *blockTime, code ? std::optional<std::string_view>{*code} : std::nullopt};
     if (database) {
         Store store{database, "consume"};
         const auto result = account::checkAndConsume(

@@ -53,8 +53,7 @@ std::string keyName(const core::UInt256& chain, const core::Address& sender, std
 
 }
 
-std::expected<void, JournalError> reserveRecord(
-    DirectoryView directory, const crypto::KeccakProvider& provider, const RecoveryRecord& record)
+std::expected<void, JournalError> reserveRecord(DirectoryView directory, const crypto::KeccakProvider& provider, const RecoveryRecord& record)
 {
     const auto identity = record.identity();
     const auto name = keyName(identity.chainId, identity.sender, identity.nonce);
@@ -77,9 +76,8 @@ std::expected<void, JournalError> reserveRecord(
     return {};
 }
 
-std::expected<std::optional<RecoveryRecord>, JournalError> loadRecord(DirectoryView directory,
-    const crypto::KeccakProvider& provider, const core::UInt256& chain, const core::Address& sender,
-    std::uint64_t nonce)
+std::expected<std::optional<RecoveryRecord>, JournalError> loadRecord(
+    DirectoryView directory, const crypto::KeccakProvider& provider, const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce)
 {
     if (!privateDirectory(directory)) {
         return std::unexpected{JournalError::Unavailable};
@@ -191,8 +189,7 @@ std::expected<std::array<std::uint8_t, recordSize>, JournalError> encodeUserOper
 }
 
 std::expected<UserOperationRecord, JournalError> decodeUserOperation(
-    std::span<const std::uint8_t, recordSize> bytes, const UserOperationKey& key,
-    const crypto::KeccakProvider& provider)
+    std::span<const std::uint8_t, recordSize> bytes, const UserOperationKey& key, const crypto::KeccakProvider& provider)
 {
     if (!std::ranges::equal(bytes.first<userOperationHeader.size()>(), userOperationHeader)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -202,11 +199,9 @@ std::expected<UserOperationRecord, JournalError> decodeUserOperation(
         return std::unexpected{JournalError::InvalidRecord};
     }
     const auto sponsor = readValue<core::Address>(bytes, sponsorOffset);
-    const UserOperationRecord record{
-        {readValue<core::UInt256>(bytes, chainOffset), readValue<core::Address>(bytes, entryOffset),
-            readValue<core::Address>(bytes, senderOffset), readValue<core::UInt256>(bytes, nonceOffset)},
-        readValue<core::Hash256>(bytes, hashOffset),
-        sponsor == zeroAddress ? std::nullopt : std::optional{sponsor}};
+    const UserOperationRecord record{{readValue<core::UInt256>(bytes, chainOffset), readValue<core::Address>(bytes, entryOffset),
+                                         readValue<core::Address>(bytes, senderOffset), readValue<core::UInt256>(bytes, nonceOffset)},
+        readValue<core::Hash256>(bytes, hashOffset), sponsor == zeroAddress ? std::nullopt : std::optional{sponsor}};
     if (!validRecord(record) || record.key != key) {
         return std::unexpected{JournalError::InvalidRecord};
     }
@@ -237,8 +232,7 @@ std::expected<std::vector<std::uint8_t>, JournalError> encodeSignedUserOperation
     std::ranges::copy(record.identity.key.sender.bytes(), bytes.begin() + signedSenderOffset);
     std::ranges::copy(record.identity.key.nonce.bytes(), bytes.begin() + signedNonceOffset);
     std::ranges::copy(record.identity.userOpHash.bytes(), bytes.begin() + signedHashOffset);
-    std::ranges::copy(
-        record.identity.paymaster.value_or(zeroAddress).bytes(), bytes.begin() + signedSponsorOffset);
+    std::ranges::copy(record.identity.paymaster.value_or(zeroAddress).bytes(), bytes.begin() + signedSponsorOffset);
     const auto size = static_cast<std::uint32_t>(snapshotSize);
     for (std::size_t index{}; index < sizeof(size); ++index) {
         const auto shift = static_cast<unsigned int>((sizeof(size) - 1 - index) * 8);
@@ -288,12 +282,10 @@ std::expected<SignedUserOperationRecord, JournalError> decodeSignedUserOperation
         return std::unexpected{JournalError::InvalidRecord};
     }
     const auto sponsor = readSignedValue<core::Address>(bytes, signedSponsorOffset);
-    UserOperationRecord identity{{readSignedValue<core::UInt256>(bytes, signedChainOffset),
-                                     readSignedValue<core::Address>(bytes, signedEntryOffset),
-                                     readSignedValue<core::Address>(bytes, signedSenderOffset),
-                                     readSignedValue<core::UInt256>(bytes, signedNonceOffset)},
-        readSignedValue<core::Hash256>(bytes, signedHashOffset),
-        sponsor == zeroAddress ? std::nullopt : std::optional{sponsor}};
+    UserOperationRecord identity{
+        {readSignedValue<core::UInt256>(bytes, signedChainOffset), readSignedValue<core::Address>(bytes, signedEntryOffset),
+            readSignedValue<core::Address>(bytes, signedSenderOffset), readSignedValue<core::UInt256>(bytes, signedNonceOffset)},
+        readSignedValue<core::Hash256>(bytes, signedHashOffset), sponsor == zeroAddress ? std::nullopt : std::optional{sponsor}};
     if (!validRecord(identity) || identity.key != key) {
         return std::unexpected{JournalError::InvalidRecord};
     }
@@ -322,8 +314,7 @@ FileJournal::FileJournal(std::unique_ptr<State> state) noexcept : m_state{std::m
 
 FileJournal::~FileJournal() = default;
 
-std::expected<std::unique_ptr<FileJournal>, JournalError> FileJournal::open(
-    std::string_view directory, const crypto::KeccakProvider& provider)
+std::expected<std::unique_ptr<FileJournal>, JournalError> FileJournal::open(std::string_view directory, const crypto::KeccakProvider& provider)
 {
     auto opened = backend::openDirectory(directory);
     if (!opened) {
@@ -365,8 +356,7 @@ std::expected<void, JournalError> FileJournal::reserve(const UserOperationRecord
     return {};
 }
 
-std::expected<std::optional<UserOperationRecord>, JournalError> FileJournal::load(
-    const UserOperationKey& key) const
+std::expected<std::optional<UserOperationRecord>, JournalError> FileJournal::load(const UserOperationKey& key) const
 {
     if (!validKey(key)) {
         return std::unexpected{JournalError::InvalidRecord};
@@ -426,8 +416,7 @@ std::expected<void, JournalError> FileJournal::reserve(const SignedUserOperation
     return {};
 }
 
-std::expected<std::optional<SignedUserOperationRecord>, JournalError> FileJournal::loadSigned(
-    const UserOperationKey& key) const
+std::expected<std::optional<SignedUserOperationRecord>, JournalError> FileJournal::loadSigned(const UserOperationKey& key) const
 {
     if (!validKey(key)) {
         return std::unexpected{JournalError::InvalidRecord};

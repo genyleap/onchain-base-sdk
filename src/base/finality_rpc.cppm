@@ -29,8 +29,7 @@ enum class Error {
     ChangedCandidate
 };
 
-using Failure = std::variant<Error, finality::Error, evm::events::rpc::Failure, onchain::rpc::client::Failure,
-    onchain::rpc::codec::RemoteError>;
+using Failure = std::variant<Error, finality::Error, evm::events::rpc::Failure, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
 
 struct Observation final {
     Heads heads;
@@ -62,8 +61,7 @@ enum class Phase {
  */
 class ReadSession final {
 public:
-    ReadSession(
-        onchain::rpc::client::Client& client, BlockPosition candidate, transport::Options options) noexcept;
+    ReadSession(onchain::rpc::client::Client& client, BlockPosition candidate, transport::Options options) noexcept;
 
     ReadSession(const ReadSession&) = delete;
     ReadSession& operator=(const ReadSession&) = delete;

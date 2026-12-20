@@ -106,10 +106,9 @@ int run(const char* path, std::string_view mode)
         const auto result = verify::PreparedRequest::prepare(*verified, current, scope, store);
         return result ? (result->body().empty() ? 97 : 0) : exitFailure(result.error());
     }
-    const finality::Heads heads{{current.identity.chainId, 42, hash(1)},
-        {current.identity.chainId, 40, hash(2)}, {current.identity.chainId, 38, hash(3)}};
-    account::Observation observation{
-        current.identity.account, heads.unsafe, current.identity.now - time::seconds{10}, "0x"};
+    const finality::Heads heads{
+        {current.identity.chainId, 42, hash(1)}, {current.identity.chainId, 40, hash(2)}, {current.identity.chainId, 38, hash(3)}};
+    account::Observation observation{current.identity.account, heads.unsafe, current.identity.now - time::seconds{10}, "0x"};
     if (mode == "nonempty-code") {
         observation.code = "0x01";
     } else if (mode == "stale-account") {

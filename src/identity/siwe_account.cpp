@@ -17,9 +17,8 @@ namespace onchain::identity::siwe::account {
 namespace {
 
 template <typename Validate>
-std::expected<Result, Failure> checkImpl(const verification::VerifiedMessage& verified,
-    const siwe::Policy& current, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge, Validate validate)
+std::expected<Result, Failure> checkImpl(const verification::VerifiedMessage& verified, const siwe::Policy& current, const Observation& observation,
+    const base::finality::Heads& heads, std::chrono::seconds maximumAge, Validate validate)
 {
     if (maximumAge <= std::chrono::seconds::zero() || maximumAge > std::chrono::hours{24}) {
         return std::unexpected{Failure{Error::InvalidAgeLimit}};
@@ -34,9 +33,8 @@ std::expected<Result, Failure> checkImpl(const verification::VerifiedMessage& ve
 
 }
 
-std::expected<Result, Failure> inspectCurrentObservation(const siwe::Message& message,
-    std::chrono::sys_seconds now, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge)
+std::expected<Result, Failure> inspectCurrentObservation(const siwe::Message& message, std::chrono::sys_seconds now, const Observation& observation,
+    const base::finality::Heads& heads, std::chrono::seconds maximumAge)
 {
     if (maximumAge <= std::chrono::seconds::zero() || maximumAge > std::chrono::hours{24}) {
         return std::unexpected{Failure{Error::InvalidAgeLimit}};
@@ -73,29 +71,25 @@ std::expected<Result, Failure> inspectCurrentObservation(const siwe::Message& me
     return Result{observation.account, observation.block, observation.blockTime, now, *status};
 }
 
-std::expected<Result, Failure> check(const verification::VerifiedMessage& verified,
-    const siwe::Policy& current, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge)
+std::expected<Result, Failure> check(const verification::VerifiedMessage& verified, const siwe::Policy& current, const Observation& observation,
+    const base::finality::Heads& heads, std::chrono::seconds maximumAge)
 {
     return checkImpl(verified, current, observation, heads, maximumAge, [&current](std::string_view text) {
         return siwe::validate(text, current);
     });
 }
 
-std::expected<Result, Failure> checkExtended(const verification::VerifiedMessage& verified,
-    const siwe::ExtendedPolicy& current, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge)
+std::expected<Result, Failure> checkExtended(const verification::VerifiedMessage& verified, const siwe::ExtendedPolicy& current,
+    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge)
 {
-    return checkImpl(
-        verified, current.identity, observation, heads, maximumAge, [&current](std::string_view text) {
-            return siwe::validateExtended(text, current);
-        });
+    return checkImpl(verified, current.identity, observation, heads, maximumAge, [&current](std::string_view text) {
+        return siwe::validateExtended(text, current);
+    });
 }
 
-std::expected<Result, CheckedConsumptionFailure> checkAndConsume(
-    const verification::VerifiedMessage& verified, const siwe::Policy& current,
-    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
-    const challenge::Scope& scope, challenge::Store& store)
+std::expected<Result, CheckedConsumptionFailure> checkAndConsume(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge, const challenge::Scope& scope,
+    challenge::Store& store)
 {
     const auto checked = check(verified, current, observation, heads, maximumAge);
     if (!checked) {
@@ -108,9 +102,8 @@ std::expected<Result, CheckedConsumptionFailure> checkAndConsume(
     return *checked;
 }
 
-std::expected<Result, CheckedConsumptionFailure> checkAndConsumeExtended(
-    const verification::VerifiedMessage& verified, const siwe::ExtendedPolicy& current,
-    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
+std::expected<Result, CheckedConsumptionFailure> checkAndConsumeExtended(const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current, const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
     const challenge::Scope& scope, challenge::Store& store)
 {
     const auto checked = checkExtended(verified, current, observation, heads, maximumAge);
@@ -145,9 +138,8 @@ private:
 };
 
 template <typename Check, typename Consume>
-std::expected<EstablishedSession, SessionFailure> establishImpl(const verification::VerifiedMessage& verified,
-    const siwe::Policy& current, const challenge::Scope& scope, const SessionIntent& intent,
-    SessionStore& store, Check checkEvidence, Consume consume)
+std::expected<EstablishedSession, SessionFailure> establishImpl(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+    const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store, Check checkEvidence, Consume consume)
 {
     constexpr core::Hash256 zero{core::Hash256::Bytes{}};
     if (intent.id == zero || intent.id == scope.session) {
@@ -172,10 +164,9 @@ std::expected<EstablishedSession, SessionFailure> establishImpl(const verificati
 
 }
 
-std::expected<EstablishedSession, SessionFailure> establishSession(
-    const verification::VerifiedMessage& verified, const siwe::Policy& current,
-    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
-    const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store)
+std::expected<EstablishedSession, SessionFailure> establishSession(const verification::VerifiedMessage& verified, const siwe::Policy& current,
+    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge, const challenge::Scope& scope,
+    const SessionIntent& intent, SessionStore& store)
 {
     return establishImpl(
         verified, current, scope, intent, store,
@@ -187,9 +178,8 @@ std::expected<EstablishedSession, SessionFailure> establishSession(
         });
 }
 
-std::expected<EstablishedSession, SessionFailure> establishSessionExtended(
-    const verification::VerifiedMessage& verified, const siwe::ExtendedPolicy& current,
-    const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
+std::expected<EstablishedSession, SessionFailure> establishSessionExtended(const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current, const Observation& observation, const base::finality::Heads& heads, std::chrono::seconds maximumAge,
     const challenge::Scope& scope, const SessionIntent& intent, SessionStore& store)
 {
     return establishImpl(
@@ -221,8 +211,7 @@ bool validFinality(base::finality::Status status) noexcept
 
 }
 
-std::expected<SessionState, SessionLifecycleError> inspectSession(
-    const SessionLookup& lookup, SessionLifecycleStore& store)
+std::expected<SessionState, SessionLifecycleError> inspectSession(const SessionLookup& lookup, SessionLifecycleStore& store)
 {
     using enum SessionLifecycleError;
     if (!validLookup(lookup)) {
@@ -259,8 +248,7 @@ std::expected<SessionState, SessionLifecycleError> inspectSession(
     return snapshot;
 }
 
-std::expected<void, SessionLifecycleError> revokeSession(
-    const SessionLookup& lookup, SessionLifecycleStore& store)
+std::expected<void, SessionLifecycleError> revokeSession(const SessionLookup& lookup, SessionLifecycleStore& store)
 {
     using enum SessionLifecycleError;
     if (!validLookup(lookup)) {

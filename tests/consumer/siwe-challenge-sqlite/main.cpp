@@ -57,23 +57,19 @@ public:
 
     challenge::Outcome compareAndEstablish(const account::SessionCommitRequest& request) noexcept override
     {
-        return consumeTransaction(
-            m_path, m_mode, request.challengeRequest, [&](sqlite3* db, time::sys_seconds now) {
-                const auto& challenge = request.challengeRequest;
-                const auto& record = request.record;
-                if (record.relyingParty != challenge.scope.relyingParty ||
-                    record.account.account != challenge.account ||
-                    record.account.block.chainId != challenge.chainId ||
-                    record.account.checkedAt != challenge.checkedAt || record.intent.id == hash(0) ||
-                    record.intent.id == challenge.scope.session ||
-                    record.intent.expiresAt > challenge.expiresAt ||
-                    record.account.finality != finality::Status::Unsafe) {
-                    return Outcome::MissingOrMismatch;
-                }
-                if (now >= record.intent.expiresAt) {
-                    return Outcome::Expired;
-                }
-                const auto statement = prepare(db, R"(
+        return consumeTransaction(m_path, m_mode, request.challengeRequest, [&](sqlite3* db, time::sys_seconds now) {
+            const auto& challenge = request.challengeRequest;
+            const auto& record = request.record;
+            if (record.relyingParty != challenge.scope.relyingParty || record.account.account != challenge.account ||
+                record.account.block.chainId != challenge.chainId || record.account.checkedAt != challenge.checkedAt || record.intent.id == hash(0) ||
+                record.intent.id == challenge.scope.session || record.intent.expiresAt > challenge.expiresAt ||
+                record.account.finality != finality::Status::Unsafe) {
+                return Outcome::MissingOrMismatch;
+            }
+            if (now >= record.intent.expiresAt) {
+                return Outcome::Expired;
+            }
+            const auto statement = prepare(db, R"(
                     INSERT INTO established_session(
                         relying_party,id,challenge_session,nonce,account,chain_id,
                         block_number,block_hash,block_time,checked_at,expires_at,finality)
@@ -120,8 +116,7 @@ time::sys_seconds columnTime(sqlite3_stmt* statement, int column)
     return time::sys_seconds{time::seconds{sqlite3_column_int64(statement, column)}};
 }
 
-std::optional<account::SessionState> loadSession(
-    sqlite3* db, const account::SessionLookup& lookup, time::sys_seconds now)
+std::optional<account::SessionState> loadSession(sqlite3* db, const account::SessionLookup& lookup, time::sys_seconds now)
 {
     const auto query = prepare(db, R"(
         SELECT s.block_number,s.block_hash,s.block_time,s.checked_at,s.expires_at,
@@ -156,8 +151,7 @@ std::optional<account::SessionState> loadSession(
                                : std::optional{columnTime(query.get(), 6)};
     require(sqlite3_step(query.get()) == SQLITE_DONE);
     return account::SessionState{{lookup.relyingParty, {lookup.id, expiresAt},
-                                     {lookup.account, {lookup.chainId, number, *blockHash}, blockTime,
-                                         checkedAt, finality::Status::Unsafe}},
+                                     {lookup.account, {lookup.chainId, number, *blockHash}, blockTime, checkedAt, finality::Status::Unsafe}},
         now, revokedAt};
 }
 
@@ -167,8 +161,7 @@ public:
     {
     }
 
-    std::expected<std::optional<account::SessionState>, account::SessionReadError> read(
-        const account::SessionLookup& lookup) noexcept override
+    std::expected<std::optional<account::SessionState>, account::SessionReadError> read(const account::SessionLookup& lookup) noexcept override
     {
         try {
             const auto db = open(m_path);
@@ -200,8 +193,7 @@ public:
             if (state->revokedAt) {
                 return AlreadyRevoked;
             }
-            const auto insert = prepare(
-                db.get(), "INSERT INTO revoked_session(relying_party,id,revoked_at) VALUES(?1,?2,?3)");
+            const auto insert = prepare(db.get(), "INSERT INTO revoked_session(relying_party,id,revoked_at) VALUES(?1,?2,?3)");
             bind(insert.get(), 1, lookup.relyingParty.toHex());
             bind(insert.get(), 2, lookup.id.toHex());
             bind(insert.get(), 3, now);

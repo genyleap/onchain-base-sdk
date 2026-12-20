@@ -34,6 +34,5 @@ public:
  * @note No ENS policy checks. Input borrowed synchronously; result owns bytes.
  * Intended for independent Unicode conformance; allocation exceptions may propagate.
  */
-[[nodiscard]] std::expected<std::string, crypto::Error> normalizeCanonical(
-    std::string_view text, bool compose);
+[[nodiscard]] std::expected<std::string, crypto::Error> normalizeCanonical(std::string_view text, bool compose);
 }

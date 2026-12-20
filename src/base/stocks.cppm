@@ -105,8 +105,7 @@ struct NavFeed final {
  * @note Address syntax, not EIP-55 checksum or onchain authenticity, is checked.
  * Caller authenticates origin and association. Absence does not imply zero NAV.
  */
-[[nodiscard]] std::expected<NavFeed, Failure> decodeNavFeed(
-    std::uint16_t status, std::string_view body, const TokenPolicy& policy);
+[[nodiscard]] std::expected<NavFeed, Failure> decodeNavFeed(std::uint16_t status, std::string_view body, const TokenPolicy& policy);
 
 /** @brief Normalized token units; never divide again by decimals or infer shares. */
 struct TotalSupply final {
@@ -120,8 +119,7 @@ struct TotalSupply final {
  * data, not independently proven identity. Preserve exact nonnegative number
  * spelling; no arithmetic, freshness, network dispatch or onchain proof.
  */
-[[nodiscard]] std::expected<TotalSupply, Failure> decodeTotalSupply(
-    std::uint16_t status, std::string_view body, const TokenPolicy& policy);
+[[nodiscard]] std::expected<TotalSupply, Failure> decodeTotalSupply(std::uint16_t status, std::string_view body, const TokenPolicy& policy);
 
 /** @brief Exact normalized-to-atomic conversion failures. */
 enum class SupplyConversionError {
@@ -141,8 +139,7 @@ enum class SupplyConversionError {
  * No validation of contract provenance, response freshness or chain state.
  * The input remains unchanged. Allocation exceptions may propagate.
  */
-[[nodiscard]] std::expected<core::UInt256, SupplyConversionError> toAtomicSupply(
-    const TotalSupply& supply, std::uint8_t decimals);
+[[nodiscard]] std::expected<core::UInt256, SupplyConversionError> toAtomicSupply(const TotalSupply& supply, std::uint8_t decimals);
 
 /** @brief Independent token and precision policy. */
 struct SupplyReadPolicy final {
@@ -164,8 +161,7 @@ enum class SupplyReadError {
     DecimalsMismatch
 };
 
-using SupplyReadFailure = std::variant<SupplyReadError, Failure, SupplyConversionError,
-    evm::contract::erc20::Failure, encoding::abi::Error>;
+using SupplyReadFailure = std::variant<SupplyReadError, Failure, SupplyConversionError, evm::contract::erc20::Failure, encoding::abi::Error>;
 
 /** @brief Passive call with its caller-selected block identity. */
 struct SupplyRead final {
@@ -208,16 +204,14 @@ struct SupplyComparison final {
  * @note Caller establishes successful reply association and canonicality.
  */
 [[nodiscard]] std::expected<SupplyChainObservation, SupplyReadFailure> confirmSupplyRead(
-    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies);
+    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block, std::span<const SupplyReadReply> replies);
 
 /** @brief Compare associated normalized API supply with the exact chain observation.
  * @note A response has no common block anchor or identity echo. Differences are
  * observations, not proof of an API defect. No rounding, authorization or I/O.
  */
-[[nodiscard]] std::expected<SupplyComparison, SupplyReadFailure> compareSupplyRead(std::uint16_t status,
-    std::string_view body, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
-    std::span<const SupplyReadReply> replies);
+[[nodiscard]] std::expected<SupplyComparison, SupplyReadFailure> compareSupplyRead(std::uint16_t status, std::string_view body,
+    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block, std::span<const SupplyReadReply> replies);
 
 /** @brief Independently selected contract and case-insensitive ticker. */
 struct MetadataPolicy final {
@@ -243,8 +237,7 @@ struct Metadata final {
  * Links are restricted to the documented stable API routes. No redirect
  * is followed and no network, document authenticity or eligibility is implied.
  */
-[[nodiscard]] std::expected<Metadata, Failure> decodeMetadata(
-    std::uint16_t status, std::string_view body, const MetadataPolicy& policy);
+[[nodiscard]] std::expected<Metadata, Failure> decodeMetadata(std::uint16_t status, std::string_view body, const MetadataPolicy& policy);
 
 enum class DocumentType {
     Primary,
@@ -276,8 +269,7 @@ struct Prospectuses final {
  * At most 512 entries; the shared 4096-node and 256 KiB budgets still apply.
  * No downloading, following redirects, trust decision or legal verification.
  */
-[[nodiscard]] std::expected<Prospectuses, Failure> decodeProspectuses(
-    std::uint16_t status, std::string_view body);
+[[nodiscard]] std::expected<Prospectuses, Failure> decodeProspectuses(std::uint16_t status, std::string_view body);
 
 enum class ActionStatus {
     Announced,
@@ -389,8 +381,7 @@ struct CatalogSequence final {
  * Inputs are borrowed synchronously; no partial result on failure. Allocation
  * may throw. No claim of completeness, consistent time, or deployment trust.
  */
-[[nodiscard]] std::expected<CatalogSequence, CatalogSequenceFailure> decodeCatalogSequence(
-    std::span<const CatalogPageInput> pages);
+[[nodiscard]] std::expected<CatalogSequence, CatalogSequenceFailure> decodeCatalogSequence(std::span<const CatalogPageInput> pages);
 
 /** @brief Local sequence budget, independent of service page limits. */
 inline constexpr std::size_t maximumCorporateActionPages{8};
@@ -468,8 +459,7 @@ class AssetReadRequest final {
 public:
     static constexpr std::string_view origin{"https://api.coinbase.com"};
 
-    [[nodiscard]] static std::expected<AssetReadRequest, AssetError> create(
-        AssetKind kind, const MetadataPolicy& policy);
+    [[nodiscard]] static std::expected<AssetReadRequest, AssetError> create(AssetKind kind, const MetadataPolicy& policy);
 
     /** @brief Borrow the origin-form target until assignment, move or destruction. */
     [[nodiscard]] std::string_view target() const& noexcept;
@@ -482,8 +472,7 @@ public:
      * Icon locations are opaque HTTPS-prefixed reference text, not validated URLs.
      * Prospectuses use the restricted ADGM document path profile. Allocation may throw.
      */
-    [[nodiscard]] std::expected<AssetObservation, AssetError> correlate(
-        std::uint16_t status, std::span<const std::string_view> locations) const;
+    [[nodiscard]] std::expected<AssetObservation, AssetError> correlate(std::uint16_t status, std::span<const std::string_view> locations) const;
 
 private:
     AssetReadRequest(AssetKind kind, const MetadataPolicy& policy, std::string target);
@@ -495,8 +484,7 @@ private:
 };
 
 /** @brief Typed result of one caller-associated Stocks JSON read. */
-using ReadResult = std::variant<Catalog, ProtocolContracts, NavFeed, TotalSupply, Metadata, Prospectuses,
-    CorporateActions, CorporateActionDetails>;
+using ReadResult = std::variant<Catalog, ProtocolContracts, NavFeed, TotalSupply, Metadata, Prospectuses, CorporateActions, CorporateActionDetails>;
 
 /**
  * @brief Owning passive GET request plan for the fixed Coinbase HTTPS origin.
@@ -508,15 +496,13 @@ class ReadRequest final {
 public:
     static constexpr std::string_view origin{"https://api.coinbase.com"};
 
-    [[nodiscard]] static std::expected<ReadRequest, Failure> catalog(
-        std::uint16_t pageSize, bool includeZeroSupply);
+    [[nodiscard]] static std::expected<ReadRequest, Failure> catalog(std::uint16_t pageSize, bool includeZeroSupply);
     [[nodiscard]] static std::expected<ReadRequest, Failure> protocol(const core::UInt256& chainId);
     [[nodiscard]] static std::expected<ReadRequest, Failure> navFeed(const TokenPolicy& policy);
     [[nodiscard]] static std::expected<ReadRequest, Failure> supply(const TokenPolicy& policy);
     [[nodiscard]] static std::expected<ReadRequest, Failure> metadata(const MetadataPolicy& policy);
     [[nodiscard]] static ReadRequest prospectuses();
-    [[nodiscard]] static std::expected<ReadRequest, Failure> actions(
-        std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy = {});
+    [[nodiscard]] static std::expected<ReadRequest, Failure> actions(std::uint16_t pageSize, const std::optional<MetadataPolicy>& policy = {});
     [[nodiscard]] static std::expected<ReadRequest, Failure> action(const ActionPolicy& policy);
 
     /** @brief Origin-form GET target; borrow only until owner is moved or destroyed. */
@@ -530,8 +516,7 @@ public:
     [[nodiscard]] std::expected<ReadRequest, Failure> nextPage(std::string_view cursor) const;
 
     /** @brief Select the decoder and owned policy; does not authenticate reply provenance. */
-    [[nodiscard]] std::expected<ReadResult, Failure> correlate(
-        std::uint16_t status, std::string_view body) const;
+    [[nodiscard]] std::expected<ReadResult, Failure> correlate(std::uint16_t status, std::string_view body) const;
 
 private:
     enum class Kind {

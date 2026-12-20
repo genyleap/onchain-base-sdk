@@ -53,11 +53,10 @@ std::optional<codec::Success> query(rpc::Client& client, transport::HttpsTranspo
     std::string_view method, std::string_view params, Clock::time_point deadline)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
-    const auto accepted =
-        client.submit(method, params, {.deadline = deadline, .replyLimit = codec::maximumMessageSize},
-            [reply](rpc::Result result) noexcept {
-                reply->emplace(std::move(result));
-            });
+    const auto accepted = client.submit(
+        method, params, {.deadline = deadline, .replyLimit = codec::maximumMessageSize}, [reply](rpc::Result result) noexcept {
+            reply->emplace(std::move(result));
+        });
     if (!accepted) {
         std::println(stderr, "{} dispatch rejected", method);
         return std::nullopt;
@@ -168,10 +167,9 @@ int live()
     if (!tip || tip->header != *header || !replay(*parent, *tip)) {
         return 6;
     }
-    std::println(
-        "endpoint=https://{} chainId=0x14a34 parent={} hash={} logs={} tip={} hash={} logs={} checkpoint=restored duplicate=verified",
-        hostname, parent->header.position.number, parent->header.position.hash.toHex(), parent->logs.size(),
-        tip->header.position.number, tip->header.position.hash.toHex(), tip->logs.size());
+    std::println("endpoint=https://{} chainId=0x14a34 parent={} hash={} logs={} tip={} hash={} logs={} checkpoint=restored duplicate=verified",
+        hostname, parent->header.position.number, parent->header.position.hash.toHex(), parent->logs.size(), tip->header.position.number,
+        tip->header.position.hash.toHex(), tip->logs.size());
     return 0;
 }
 
@@ -265,8 +263,7 @@ int denimLive()
     }
     std::println(
         "Denim live chain=0x14a34 anchor={} firstTip={} finalTip={} adjacent={} recovery=simulated-interruption-rewind-backfill intervalMs=200",
-        path.back().header.position.number, latest->header.position.number, next->header.position.number,
-        history - 1 + backfill.size());
+        path.back().header.position.number, latest->header.position.number, next->header.position.number, history - 1 + backfill.size());
     return 0;
 }
 

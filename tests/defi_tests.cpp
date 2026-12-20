@@ -70,8 +70,7 @@ int exchanges()
     if (!quote || quote->calldata != expected || quote->target.address != target().address) {
         return 1;
     }
-    const auto swap = exchange::swapExactTokensForTokens(
-        target(), number("100"), number("90"), path, address(4), {1000, 1200});
+    const auto swap = exchange::swapExactTokensForTokens(target(), number("100"), number("90"), path, address(4), {1000, 1200});
     expected.assign(292, 0);
     selector(expected, {0x38, 0xed, 0x17, 0x39});
     word(expected, 4, 100);
@@ -225,14 +224,10 @@ int rejection()
         exchange::getAmountsOut(target(), {}, path) ||
         exchange::swapExactTokensForTokens(target(), amount, {}, path, address(3), {1000, 1200}) ||
         exchange::swapExactTokensForTokens(target(), amount, amount, path, address(3), {1200, 1200}) ||
-        exchange::addLiquidity(target(), address(1), address(2), {amount, number("101")}, {amount, amount},
-            address(3), {1000, 1200}) ||
-        exchange::removeLiquidity(
-            target(), address(1), address(1), amount, amount, amount, address(3), {1000, 1200}) ||
-        lending::supply(target(), address(1), max, address(2)) ||
-        lending::withdraw(target(), address(1), max, address(2)) ||
-        lending::repayVariable(target(), address(1), max, address(2)) ||
-        lending::borrowVariable(target(), address(0), amount, address(2)) ||
+        exchange::addLiquidity(target(), address(1), address(2), {amount, number("101")}, {amount, amount}, address(3), {1000, 1200}) ||
+        exchange::removeLiquidity(target(), address(1), address(1), amount, amount, amount, address(3), {1000, 1200}) ||
+        lending::supply(target(), address(1), max, address(2)) || lending::withdraw(target(), address(1), max, address(2)) ||
+        lending::repayVariable(target(), address(1), max, address(2)) || lending::borrowVariable(target(), address(0), amount, address(2)) ||
         lending::getUserAccountData({{}, address(9)}, address(2))) {
         return 15;
     }
@@ -259,8 +254,7 @@ int v3()
     if (!forward || *forward != packed || !reverse || *reverse != reversed) {
         return 18;
     }
-    const auto swap = v3::swap(target(), tokens, fees, v3::Direction::ExactInput, number("100"), number("90"),
-        address(4), {1000, 1200});
+    const auto swap = v3::swap(target(), tokens, fees, v3::Direction::ExactInput, number("100"), number("90"), address(4), {1000, 1200});
     std::vector<std::uint8_t> expected(324);
     selector(expected, {0xc0, 0x4b, 0x8d, 0x59});
     word(expected, 4, 32);
@@ -275,8 +269,7 @@ int v3()
     if (!swap || swap->calldata != expected) {
         return 19;
     }
-    const auto output = v3::swap(target(), tokens, fees, v3::Direction::ExactOutput, number("100"),
-        number("90"), address(4), {1000, 1200});
+    const auto output = v3::swap(target(), tokens, fees, v3::Direction::ExactOutput, number("100"), number("90"), address(4), {1000, 1200});
     selector(expected, {0xf2, 0x8c, 0x04, 0x98});
     std::ranges::copy(reversed, expected.begin() + 228);
     if (!output || output->calldata != expected) {
@@ -375,8 +368,7 @@ int v3()
         v3::decreaseLiquidity(target(), number("7"), over128, number("9"), number("10"), {1000, 1200}) ||
         v3::collect(target(), number("7"), address(4), over128, {}) ||
         v3::packPath(tokens, std::array<std::uint32_t, 2>{500, 1000000}, v3::Direction::ExactInput) ||
-        v3::swapSingle(target(), address(1), address(2), 500, v3::Direction::ExactInput, number("100"),
-            number("90"), {}, address(4), {1000, 1200})) {
+        v3::swapSingle(target(), address(1), address(2), 500, v3::Direction::ExactInput, number("100"), number("90"), {}, address(4), {1000, 1200})) {
         return 28;
     }
     const auto single = v3::swapSingle(target(), address(1), address(2), 500, v3::Direction::ExactInput,
@@ -432,8 +424,7 @@ std::vector<std::uint8_t> bytesArray(std::span<const std::vector<std::uint8_t>> 
     return output;
 }
 
-std::vector<std::uint8_t> actionsFixture(
-    std::span<const std::uint8_t> actions, std::span<const std::vector<std::uint8_t>> parameters)
+std::vector<std::uint8_t> actionsFixture(std::span<const std::uint8_t> actions, std::span<const std::vector<std::uint8_t>> parameters)
 {
     const auto commands = dynamicBytes(actions);
     std::vector<std::uint8_t> output(64);
@@ -542,8 +533,7 @@ int v4()
     addressWord(pair, 32, 2);
     const std::array<std::uint8_t, 2> mintActions{0x02, 0x0d};
     const std::array mintParams{mint, pair};
-    const auto created = v4::mint(
-        target(), pool, -120, 120, number("10"), number("100"), number("200"), address(4), {1000, 1200});
+    const auto created = v4::mint(target(), pool, -120, 120, number("10"), number("100"), number("200"), address(4), {1000, 1200});
     if (!created || created->calldata != position(actionsFixture(mintActions, mintParams))) {
         return 34;
     }
@@ -558,8 +548,7 @@ int v4()
     addressWord(close1, 0, 2);
     const std::array<std::uint8_t, 3> increaseActions{0x00, 0x12, 0x12};
     const std::array increaseParams{modify, close0, close1};
-    const auto increased = v4::increaseLiquidity(
-        target(), pool, number("7"), number("10"), number("100"), number("200"), {1000, 1200});
+    const auto increased = v4::increaseLiquidity(target(), pool, number("7"), number("10"), number("100"), number("200"), {1000, 1200});
     if (!increased || increased->calldata != position(actionsFixture(increaseActions, increaseParams))) {
         return 35;
     }
@@ -567,8 +556,7 @@ int v4()
     addressWord(pair, 64, 4);
     const std::array<std::uint8_t, 2> decreaseActions{0x01, 0x11};
     const std::array decreaseParams{modify, pair};
-    const auto decreased = v4::decreaseLiquidity(
-        target(), pool, number("7"), number("10"), number("100"), number("200"), address(4), {1000, 1200});
+    const auto decreased = v4::decreaseLiquidity(target(), pool, number("7"), number("10"), number("100"), number("200"), address(4), {1000, 1200});
     if (!decreased || decreased->calldata != position(actionsFixture(decreaseActions, decreaseParams))) {
         return 36;
     }
@@ -618,8 +606,7 @@ int v4()
         v4::swapExactInput(target(), pool, true, overDelta, number("90"), {}, {1000, 1200}) ||
         v4::swapExactInput(target(), pool, true, {}, number("90"), {}, {1000, 1200}) ||
         v4::swapExactOutput(target(), pool, true, number("90"), number("100"), {}, {1200, 1200}) ||
-        v4::mint(target(), pool, -121, 120, number("10"), number("100"), number("200"), address(4),
-            {1000, 1200}) ||
+        v4::mint(target(), pool, -121, 120, number("10"), number("100"), number("200"), address(4), {1000, 1200}) ||
         v4::approve(target(), spender, address(1), unlimited, {1000, 1200}) ||
         v4::approve(target(), spender, address(1), number("100"), {1000, 87401}) ||
         v4::approve(target(), {number("1"), spender.address}, address(1), number("100"), {1000, 1200})) {
@@ -632,8 +619,7 @@ int v4Paths()
 {
     namespace v4 = defi::uniswap_v4;
     using defi::uniswap_v3::Direction;
-    const std::array pools{v4::PoolKey{address(1), address(2), 3000, 60, address(0)},
-        v4::PoolKey{address(2), address(3), 500, 10, address(0)}};
+    const std::array pools{v4::PoolKey{address(1), address(2), 3000, 60, address(0)}, v4::PoolKey{address(2), address(3), 500, 10, address(0)}};
     const std::array prices{number("7"), number("8")};
     const auto routeBytes = [](bool exactOutput) {
         // Dynamic array of dynamic tuples, each with an empty hookData tail.
@@ -701,12 +687,9 @@ int v4Paths()
         append(expected, bytesArray(inputs));
         return expected;
     };
-    const auto swapIn = v4::swapPath(target(), pools, address(1), Direction::ExactInput, number("100"),
-        number("90"), prices, {1000, 1200});
-    const auto swapOut = v4::swapPath(target(), pools, address(1), Direction::ExactOutput, number("100"),
-        number("90"), prices, {1000, 1200});
-    if (!swapIn || !swapOut || swapIn->calldata != swapFixture(false) ||
-        swapOut->calldata != swapFixture(true)) {
+    const auto swapIn = v4::swapPath(target(), pools, address(1), Direction::ExactInput, number("100"), number("90"), prices, {1000, 1200});
+    const auto swapOut = v4::swapPath(target(), pools, address(1), Direction::ExactOutput, number("100"), number("90"), prices, {1000, 1200});
+    if (!swapIn || !swapOut || swapIn->calldata != swapFixture(false) || swapOut->calldata != swapFixture(true)) {
         return 43;
     }
     const std::array cyclic{pools[0], pools[0]};
@@ -715,8 +698,7 @@ int v4Paths()
     if (v4::quotePath(target(), cyclic, address(1), Direction::ExactInput, number("100")) ||
         v4::quotePath(target(), invalid, address(1), Direction::ExactInput, number("100")) ||
         v4::quotePath(target(), pools, address(4), Direction::ExactInput, number("100")) ||
-        v4::swapPath(target(), pools, address(1), Direction::ExactInput, number("100"), number("90"),
-            std::span{prices}.first(1), {1000, 1200})) {
+        v4::swapPath(target(), pools, address(1), Direction::ExactInput, number("100"), number("90"), std::span{prices}.first(1), {1000, 1200})) {
         return 44;
     }
     std::vector<std::uint8_t> response(64);
@@ -809,8 +791,7 @@ int router02()
     word(inner, 100, 100);
     word(inner, 132, 90);
     append(inner, dynamicBytes(packed));
-    const auto in = v3::swapRouter02(
-        target(), tokens, fees, Direction::ExactInput, number("100"), number("90"), address(4), {1000, 1200});
+    const auto in = v3::swapRouter02(target(), tokens, fees, Direction::ExactInput, number("100"), number("90"), address(4), {1000, 1200});
     if (!in || in->calldata != wrap(inner)) {
         return 54;
     }
@@ -821,8 +802,7 @@ int router02()
     reversed.insert(reversed.end(), 20, 1);
     selector(inner, {0x09, 0xb8, 0x13, 0x46});
     std::ranges::copy(reversed, inner.begin() + 196);
-    const auto out = v3::swapRouter02(target(), tokens, fees, Direction::ExactOutput, number("100"),
-        number("90"), address(4), {1000, 1200});
+    const auto out = v3::swapRouter02(target(), tokens, fees, Direction::ExactOutput, number("100"), number("90"), address(4), {1000, 1200});
     if (!out || out->calldata != wrap(inner)) {
         return 55;
     }
@@ -845,10 +825,9 @@ int router02()
     const auto singleOut = v3::swapSingleRouter02(target(), address(1), address(2), 500,
         Direction::ExactOutput, number("100"), number("90"), {}, address(4), {1000, 1200});
     if (!singleOut || singleOut->calldata != wrap(inner) ||
-        v3::swapSingleRouter02(target(), address(1), address(2), 500, Direction::ExactOutput, number("100"),
-            number("90"), number("4295128740"), address(4), {1000, 1200}) ||
-        v3::swapRouter02(
-            target(), tokens, fees, Direction::ExactInput, {}, number("90"), address(4), {1000, 1200}) ||
+        v3::swapSingleRouter02(target(), address(1), address(2), 500, Direction::ExactOutput, number("100"), number("90"), number("4295128740"),
+            address(4), {1000, 1200}) ||
+        v3::swapRouter02(target(), tokens, fees, Direction::ExactInput, {}, number("90"), address(4), {1000, 1200}) ||
         v3::swapRouter02(target(), tokens, fees, Direction::ExactInput, number("100"), number("90"),
             core::Address::fromHex("0x0000000000000000000000000000000000000001").value(), {1000, 1200})) {
         return 57;
@@ -956,23 +935,18 @@ int v4Native()
     word(credit, 32, 90);
     const std::array<std::uint8_t, 3> inActions{0x06, 0x0c, 0x0f};
     const std::array inParams{swap, debt, credit};
-    const auto funded = v4::swapNativeInput(target(), pool, Direction::ExactInput, number("100"),
-        number("90"), number("7"), {1000, 1200}, refund);
-    if (!funded || funded->value != number("100") ||
-        funded->call.calldata != execute(actionsFixture(inActions, inParams), true) ||
+    const auto funded = v4::swapNativeInput(target(), pool, Direction::ExactInput, number("100"), number("90"), number("7"), {1000, 1200}, refund);
+    if (!funded || funded->value != number("100") || funded->call.calldata != execute(actionsFixture(inActions, inParams), true) ||
         v4::swapExactInput(target(), pool, true, number("100"), number("90"), {}, {1000, 1200}) ||
-        v4::swapNativeInput(target(), pool, Direction::ExactInput, number("100"), number("90"), {},
-            {1000, 1200}, invalidRefund)) {
+        v4::swapNativeInput(target(), pool, Direction::ExactInput, number("100"), number("90"), {}, {1000, 1200}, invalidRefund)) {
         return 65;
     }
     const std::array<std::uint8_t, 3> outActions{0x08, 0x0c, 0x0f};
     word(swap, 224, 90);
     word(swap, 256, 100);
     const std::array outParams{swap, debt, credit};
-    const auto exact = v4::swapNativeInput(target(), pool, Direction::ExactOutput, number("90"),
-        number("100"), number("7"), {1000, 1200}, refund);
-    if (!exact || exact->value != number("100") ||
-        exact->call.calldata != execute(actionsFixture(outActions, outParams), true)) {
+    const auto exact = v4::swapNativeInput(target(), pool, Direction::ExactOutput, number("90"), number("100"), number("7"), {1000, 1200}, refund);
+    if (!exact || exact->value != number("100") || exact->call.calldata != execute(actionsFixture(outActions, outParams), true)) {
         return 66;
     }
     word(swap, 192, 0);
@@ -985,11 +959,9 @@ int v4Native()
         return 67;
     }
     const std::array pools{pool, v4::PoolKey{address(2), address(3), 500, 10, address(0)}};
-    const auto path = v4::swapNativeInputPath(
-        target(), pools, Direction::ExactInput, number("100"), number("90"), {}, {1000, 1200}, refund);
+    const auto path = v4::swapNativeInputPath(target(), pools, Direction::ExactInput, number("100"), number("90"), {}, {1000, 1200}, refund);
     if (!path || path->value != number("100") ||
-        v4::swapPath(target(), pools, address(0), Direction::ExactInput, number("100"), number("90"), {},
-            {1000, 1200}) ||
+        v4::swapPath(target(), pools, address(0), Direction::ExactInput, number("100"), number("90"), {}, {1000, 1200}) ||
         !v4::quotePath(target(), pools, address(0), Direction::ExactInput, number("100"))) {
         return 68;
     }
@@ -1016,12 +988,9 @@ int v4Native()
     word(sweep, 32, 1);
     const std::array<std::uint8_t, 3> mintActions{0x02, 0x0d, 0x14};
     const std::array mintParams{mint, pair, sweep};
-    const auto created = v4::mintNative(target(), pool, -120, 120, number("10"), number("100"), number("200"),
-        address(4), {1000, 1200}, refund);
-    if (!created || created->value != number("100") ||
-        created->call.calldata != position(actionsFixture(mintActions, mintParams)) ||
-        v4::mint(target(), pool, -120, 120, number("10"), number("100"), number("200"), address(4),
-            {1000, 1200})) {
+    const auto created = v4::mintNative(target(), pool, -120, 120, number("10"), number("100"), number("200"), address(4), {1000, 1200}, refund);
+    if (!created || created->value != number("100") || created->call.calldata != position(actionsFixture(mintActions, mintParams)) ||
+        v4::mint(target(), pool, -120, 120, number("10"), number("100"), number("200"), address(4), {1000, 1200})) {
         return 69;
     }
     std::vector<std::uint8_t> modify(192);
@@ -1034,20 +1003,16 @@ int v4Native()
     addressWord(close1, 0, 2);
     const std::array<std::uint8_t, 4> increaseActions{0x00, 0x12, 0x12, 0x14};
     const std::array increaseParams{modify, close0, close1, sweep};
-    const auto increased = v4::increaseNativeLiquidity(
-        target(), pool, number("7"), number("10"), number("100"), number("200"), {1000, 1200}, refund);
-    if (!increased || increased->value != number("100") ||
-        increased->call.calldata != position(actionsFixture(increaseActions, increaseParams)) ||
-        v4::increaseLiquidity(
-            target(), pool, number("7"), number("10"), number("100"), number("200"), {1000, 1200})) {
+    const auto increased = v4::increaseNativeLiquidity(target(), pool, number("7"), number("10"), number("100"), number("200"), {1000, 1200}, refund);
+    if (!increased || increased->value != number("100") || increased->call.calldata != position(actionsFixture(increaseActions, increaseParams)) ||
+        v4::increaseLiquidity(target(), pool, number("7"), number("10"), number("100"), number("200"), {1000, 1200})) {
         return 70;
     }
     pair.resize(96);
     addressWord(pair, 64, 4);
     const std::array<std::uint8_t, 2> decreaseActions{0x01, 0x11};
     const std::array decreaseParams{modify, pair};
-    const auto decreased = v4::decreaseLiquidity(
-        target(), pool, number("7"), number("10"), number("100"), number("200"), address(4), {1000, 1200});
+    const auto decreased = v4::decreaseLiquidity(target(), pool, number("7"), number("10"), number("100"), number("200"), address(4), {1000, 1200});
     if (!decreased || decreased->calldata != position(actionsFixture(decreaseActions, decreaseParams)) ||
         !v4::collectFees(target(), pool, number("7"), address(4), {1000, 1200})) {
         return 71;
@@ -1172,9 +1137,8 @@ public:
         if (textMatches("TokenPermissions(address token,uint256 amount)")) {
             return permissionType;
         }
-        if (textMatches(
-                "PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
-                "TokenPermissions(address token,uint256 amount)")) {
+        if (textMatches("PermitTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline)"
+                        "TokenPermissions(address token,uint256 amount)")) {
             return transferType;
         }
         expected.assign(96, 0);
@@ -1202,13 +1166,10 @@ public:
         const auto transferBatchType =
             hash("0xfcf35f5ac6a2c28868dc44c302166470266239195f02b0ee408334829333b766");
         const auto permission2 = hash("0xbbbbf8e8a1f145f63c4e035093d0e74d9b636850d42146edc1211a1923755ce5");
-        const auto transferBatchDetails =
-            hash("0xbadb4fd2d9fea3916b6b0cc89e73b7a33123f88c273683ad5bd13788db0f3ad3");
-        const auto transferBatchHash =
-            hash("0x8bb79c6e0df148e77b324c98545869569cdb46e844a692ebbd3223576127f9ab");
-        if (textMatches(
-                "PermitBatchTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline)"
-                "TokenPermissions(address token,uint256 amount)")) {
+        const auto transferBatchDetails = hash("0xbadb4fd2d9fea3916b6b0cc89e73b7a33123f88c273683ad5bd13788db0f3ad3");
+        const auto transferBatchHash = hash("0x8bb79c6e0df148e77b324c98545869569cdb46e844a692ebbd3223576127f9ab");
+        if (textMatches("PermitBatchTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline)"
+                        "TokenPermissions(address token,uint256 amount)")) {
             return transferBatchType;
         }
         expected.assign(96, 0);
@@ -1248,10 +1209,9 @@ public:
         if (textMatches("TransferIntent(address recipient,uint256 amount)")) {
             return witnessType;
         }
-        if (textMatches(
-                "PermitWitnessTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline,"
-                "TransferIntent witness)TokenPermissions(address token,uint256 amount)"
-                "TransferIntent(address recipient,uint256 amount)")) {
+        if (textMatches("PermitWitnessTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline,"
+                        "TransferIntent witness)TokenPermissions(address token,uint256 amount)"
+                        "TransferIntent(address recipient,uint256 amount)")) {
             return witnessPermitType;
         }
         expected.assign(96, 0);
@@ -1290,11 +1250,10 @@ public:
                         "TransferIntent(address recipient,uint256 amount)")) {
             return batchWitnessType;
         }
-        if (textMatches(
-                "PermitBatchWitnessTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline,"
-                "BatchTransferIntent witness)BatchTransferIntent(TransferIntent[] transfers)"
-                "TokenPermissions(address token,uint256 amount)"
-                "TransferIntent(address recipient,uint256 amount)")) {
+        if (textMatches("PermitBatchWitnessTransferFrom(TokenPermissions[] permitted,address spender,uint256 nonce,uint256 deadline,"
+                        "BatchTransferIntent witness)BatchTransferIntent(TransferIntent[] transfers)"
+                        "TokenPermissions(address token,uint256 amount)"
+                        "TransferIntent(address recipient,uint256 amount)")) {
             return batchWitnessPermitType;
         }
         expected.assign(96, 0);
@@ -1473,17 +1432,15 @@ int permit2()
 
 class HookHashFixture final : public onchain::crypto::KeccakProvider {
 public:
-    explicit HookHashFixture(core::Hash256 result = core::Hash256::fromHex(
-                                 "0xd57d6027b8dcb9ef6f4840a5af958a9994bf9ec1fd525a4b5fe8ba4b4d2778b0")
-                                                        .value())
+    explicit HookHashFixture(
+        core::Hash256 result = core::Hash256::fromHex("0xd57d6027b8dcb9ef6f4840a5af958a9994bf9ec1fd525a4b5fe8ba4b4d2778b0").value())
         : m_result{result}
     {
     }
 
     mutable std::vector<std::uint8_t> input;
 
-    std::expected<core::Hash256, onchain::crypto::Error> digest(
-        std::span<const std::byte> bytes) const override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         input.clear();
         for (const auto byte : bytes) {
@@ -1622,10 +1579,8 @@ int permit2Batch()
     const std::array terms{
         v4::PermitTerms{target(), spender, address(4), address(1), number("100"), 1200, 7, 1100},
         v4::PermitTerms{target(), spender, address(4), address(2), number("200"), 1300, 9, 1100}};
-    const std::array observed{v4::PermitObservation{target(), address(4), address(1), address(8), block, 99,
-                                  1000, domain, {number("5"), 1020, 7}},
-        v4::PermitObservation{
-            target(), address(4), address(2), address(8), block, 99, 1000, domain, {number("6"), 1030, 9}}};
+    const std::array observed{v4::PermitObservation{target(), address(4), address(1), address(8), block, 99, 1000, domain, {number("5"), 1020, 7}},
+        v4::PermitObservation{target(), address(4), address(2), address(8), block, 99, 1000, domain, {number("6"), 1030, 9}}};
     PermitHashFixture keccak;
     PermitRecoveryFixture recovery;
     const auto review = v4::PermitBatchReview::capture(terms, observed, 1000, keccak);
@@ -1649,9 +1604,7 @@ int permit2Batch()
     if (review->prepare(changed, 1001, v4::PermitDecision::Approve, signature, keccak, recovery) ||
         review->prepare(observed, 1001, v4::PermitDecision::Reject, signature, keccak, recovery) ||
         review->prepare(observed, 1100, v4::PermitDecision::Approve, signature, keccak, recovery) ||
-        review->prepare(
-            std::span{observed}.first(1), 1001, v4::PermitDecision::Approve, signature, keccak, recovery) ||
-        recovery.calls != 0) {
+        review->prepare(std::span{observed}.first(1), 1001, v4::PermitDecision::Approve, signature, keccak, recovery) || recovery.calls != 0) {
         return 96;
     }
     keccak.wrongSigner = true;
@@ -1763,14 +1716,10 @@ int signatureTransfer()
     if (!cancel || cancel->calldata != expected) {
         return 107;
     }
-    const auto domain =
-        core::Hash256::fromHex("0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366").value();
-    const auto block =
-        core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
-    const v4::SignatureTransferTerms terms{target(), {target().chainId, address(4)}, address(4), address(1),
-        address(6), number("100"), nonce, 1100};
-    const v4::SignatureTransferObservation observed{
-        target(), address(4), nonce, block, 99, 1000, domain, number("1")};
+    const auto domain = core::Hash256::fromHex("0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366").value();
+    const auto block = core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const v4::SignatureTransferTerms terms{target(), {target().chainId, address(4)}, address(4), address(1), address(6), number("100"), nonce, 1100};
+    const v4::SignatureTransferObservation observed{target(), address(4), nonce, block, 99, 1000, domain, number("1")};
     PermitHashFixture keccak;
     PermitRecoveryFixture recovery;
     const auto review = v4::SignatureTransferReview::capture(terms, observed, 1000, keccak);
@@ -1835,12 +1784,9 @@ int signatureTransferBatch()
     const auto block =
         core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
     const Target spender{target().chainId, address(4)};
-    const std::array terms{v4::SignatureTransferTerms{target(), spender, address(4), address(1), address(6),
-                               number("100"), nonce, 1100},
-        v4::SignatureTransferTerms{
-            target(), spender, address(4), address(2), address(7), number("200"), nonce, 1100}};
-    const v4::SignatureTransferObservation observed{
-        target(), address(4), nonce, block, 99, 1000, domain, number("1")};
+    const std::array terms{v4::SignatureTransferTerms{target(), spender, address(4), address(1), address(6), number("100"), nonce, 1100},
+        v4::SignatureTransferTerms{target(), spender, address(4), address(2), address(7), number("200"), nonce, 1100}};
+    const v4::SignatureTransferObservation observed{target(), address(4), nonce, block, 99, 1000, domain, number("1")};
     PermitHashFixture keccak;
     PermitRecoveryFixture recovery;
     const auto review = v4::SignatureTransferBatchReview::capture(terms, observed, 1000, keccak);
@@ -1925,14 +1871,10 @@ int signatureTransferWitness()
 {
     namespace v4 = defi::uniswap_v4;
     const auto nonce = number("511");
-    const auto domain =
-        core::Hash256::fromHex("0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366").value();
-    const auto block =
-        core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
-    const v4::SignatureTransferTerms terms{target(), {target().chainId, address(4)}, address(4), address(1),
-        address(6), number("100"), nonce, 1100};
-    const v4::SignatureTransferObservation observed{
-        target(), address(4), nonce, block, 99, 1000, domain, number("1")};
+    const auto domain = core::Hash256::fromHex("0xe86abf6abccba6682969b90cc56a53b23e82552b0b2212804211c62798467366").value();
+    const auto block = core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
+    const v4::SignatureTransferTerms terms{target(), {target().chainId, address(4)}, address(4), address(1), address(6), number("100"), nonce, 1100};
+    const v4::SignatureTransferObservation observed{target(), address(4), nonce, block, 99, 1000, domain, number("1")};
     PermitHashFixture keccak;
     PermitRecoveryFixture recovery;
     const auto review = v4::SignatureTransferReview::captureWitness(terms, observed, 1000, keccak);
@@ -2005,12 +1947,9 @@ int signatureTransferBatchWitness()
     const auto block =
         core::Hash256::fromHex("0x1111111111111111111111111111111111111111111111111111111111111111").value();
     const Target spender{target().chainId, address(4)};
-    const std::array terms{v4::SignatureTransferTerms{target(), spender, address(4), address(1), address(6),
-                               number("100"), nonce, 1100},
-        v4::SignatureTransferTerms{
-            target(), spender, address(4), address(2), address(7), number("200"), nonce, 1100}};
-    const v4::SignatureTransferObservation observed{
-        target(), address(4), nonce, block, 99, 1000, domain, number("1")};
+    const std::array terms{v4::SignatureTransferTerms{target(), spender, address(4), address(1), address(6), number("100"), nonce, 1100},
+        v4::SignatureTransferTerms{target(), spender, address(4), address(2), address(7), number("200"), nonce, 1100}};
+    const v4::SignatureTransferObservation observed{target(), address(4), nonce, block, 99, 1000, domain, number("1")};
     PermitHashFixture keccak;
     PermitRecoveryFixture recovery;
     const auto review = v4::SignatureTransferBatchReview::captureWitness(terms, observed, 1000, keccak);
@@ -2088,8 +2027,7 @@ int signatureTransferBatchWitness()
 
 class HookPathHashFixture final : public onchain::crypto::KeccakProvider {
 public:
-    std::expected<core::Hash256, onchain::crypto::Error> digest(
-        std::span<const std::byte> bytes) const override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         std::vector<std::uint8_t> key(160);
         addressWord(key, 0, 1);
@@ -2129,13 +2067,9 @@ int v4HookPaths()
     const Target manager{target().chainId, address(8)};
     const HookPathHashFixture provider;
     const v4::Slot0 slot{number("79228162514264337593543950336"), 0, 100, 500};
-    const std::array observations{
-        v4::HookObservation{
-            target(), manager, v4::poolId(pools[0], provider).value(), codeHash, block, 99, 1000, slot},
-        v4::HookObservation{
-            target(), manager, v4::poolId(pools[1], provider).value(), noHook, block, 99, 1000, slot}};
-    const v4::HookPathTerms terms{target(), manager, address(4), address(1), Direction::ExactInput,
-        number("100"), number("90"), 1100,
+    const std::array observations{v4::HookObservation{target(), manager, v4::poolId(pools[0], provider).value(), codeHash, block, 99, 1000, slot},
+        v4::HookObservation{target(), manager, v4::poolId(pools[1], provider).value(), noHook, block, 99, 1000, slot}};
+    const v4::HookPathTerms terms{target(), manager, address(4), address(1), Direction::ExactInput, number("100"), number("90"), 1100,
         {{pools[0], codeHash, number("7"), 600}, {pools[1], noHook, number("8"), 500}}};
     const auto review = v4::HookPathReview::capture(terms, observations, 1000, provider);
     if (!review || review->prepare(observations, 1001, v4::HookDecision::Reject) ||
@@ -2228,8 +2162,7 @@ int v4HookPaths()
     const auto output = outputReview->prepare(observations, 1001, v4::HookDecision::Approve);
     const std::array prices{number("7"), number("8")};
     if (!output || output->call.calldata != expected(true) ||
-        v4::swapPath(target(), pools, address(1), Direction::ExactInput, number("100"), number("90"), prices,
-            {1000, 1100})) {
+        v4::swapPath(target(), pools, address(1), Direction::ExactInput, number("100"), number("90"), prices, {1000, 1100})) {
         return 140;
     }
     auto copy = review->terms();
@@ -2258,8 +2191,7 @@ int v4HookLiquidity()
     word(key, 96, 60);
     word(key, 128, 0x0a00);
     if (!id || *id != expectedId || provider.input != key || !v4::liquidityHookPool(pool) ||
-        v4::mint(target(), pool, -120, 120, number("10"), number("100"), number("200"), address(4),
-            {1000, 1100})) {
+        v4::mint(target(), pool, -120, 120, number("10"), number("100"), number("200"), address(4), {1000, 1100})) {
         return 142;
     }
     auto packed = key;
@@ -2285,10 +2217,9 @@ int v4HookLiquidity()
         return 143;
     }
     const v4::Slot0 slot{number("79228162514264337593543950336"), 0, 100, 3000};
-    const v4::HookLiquidityObservation observed{
-        target(), poolManager, *id, codeHash, block, 99, 1000, slot, {}};
-    const v4::HookLiquidityTerms terms{target(), poolManager, pool, address(4), codeHash,
-        v4::HookLiquidityAction::Mint, {}, -120, 120, number("10"), number("100"), number("200"), 1100};
+    const v4::HookLiquidityObservation observed{target(), poolManager, *id, codeHash, block, 99, 1000, slot, {}};
+    const v4::HookLiquidityTerms terms{target(), poolManager, pool, address(4), codeHash, v4::HookLiquidityAction::Mint, {}, -120, 120, number("10"),
+        number("100"), number("200"), 1100};
     const auto review = v4::HookLiquidityReview::capture(terms, observed, 1000, provider);
     if (!review || review->prepare(observed, 1001, v4::HookDecision::Reject) ||
         review->prepare(observed, 999, v4::HookDecision::Approve) ||

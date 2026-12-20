@@ -53,8 +53,7 @@ struct Node final {
  * @note The caller may reduce depth and node budgets, not increase them.
  * Input is borrowed only during the call; allocation failure may propagate.
  */
-[[nodiscard]] std::expected<Node, Error> parse(
-    std::string_view input, std::size_t depthLimit = maximumDepth, std::size_t nodeLimit = maximumNodes);
+[[nodiscard]] std::expected<Node, Error> parse(std::string_view input, std::size_t depthLimit = maximumDepth, std::size_t nodeLimit = maximumNodes);
 
 /** @brief Borrow a named child from a live object, or return nullptr. */
 [[nodiscard]] const Node* field(const Node& node, std::string_view key);

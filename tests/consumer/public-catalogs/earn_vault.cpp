@@ -224,12 +224,11 @@ int live(bool comparison, bool queue = false)
         std::println(stderr, "Finalized header invalid");
         return 4;
     }
-    auto session = queue      ? read::VaultReadSession::createQueueComparison(client, reported->status(),
-                                    reported->body(), expected, header->position, {.deadline = deadline})
-                   : reported ? read::VaultReadSession::createComparison(client, reported->status(),
-                                    reported->body(), expected, header->position, {.deadline = deadline})
-                              : read::VaultReadSession::create(
-                                    client, expected, header->position, {.deadline = deadline});
+    auto session = queue ? read::VaultReadSession::createQueueComparison(
+                               client, reported->status(), reported->body(), expected, header->position, {.deadline = deadline})
+                   : reported ? read::VaultReadSession::createComparison(
+                                    client, reported->status(), reported->body(), expected, header->position, {.deadline = deadline})
+                              : read::VaultReadSession::create(client, expected, header->position, {.deadline = deadline});
     if (!session) {
         std::println(stderr, "Vault plan rejected");
         return 5;
@@ -263,14 +262,11 @@ int live(bool comparison, bool queue = false)
                         return 13;
                     }
                     const auto& value = compared->chain;
-                    std::println("Upshift chain=8453 finalizedBlock={} hash={}", value.block.number,
-                        value.block.hash.toHex());
-                    std::println("depositsPaused={} withdrawalsPaused={} lagSeconds={}", value.depositsPaused,
-                        value.withdrawalsPaused, value.lagSeconds.toDecimal());
-                    std::println(
-                        "API/chain comparison: deposits={} withdrawals={} lag={} (no common API block anchor)",
-                        label(compared->depositsPaused), label(compared->withdrawalsPaused),
-                        label(compared->lagSeconds));
+                    std::println("Upshift chain=8453 finalizedBlock={} hash={}", value.block.number, value.block.hash.toHex());
+                    std::println("depositsPaused={} withdrawalsPaused={} lagSeconds={}", value.depositsPaused, value.withdrawalsPaused,
+                        value.lagSeconds.toDecimal());
+                    std::println("API/chain comparison: deposits={} withdrawals={} lag={} (no common API block anchor)",
+                        label(compared->depositsPaused), label(compared->withdrawalsPaused), label(compared->lagSeconds));
                     return 0;
                 }
                 const auto* compared = std::get_if<earn::VaultComparison>(&**result);
@@ -286,23 +282,18 @@ int live(bool comparison, bool queue = false)
                     return 7;
                 }
                 // Public block identity and aggregate read-only values, not a withdrawal quote.
-                std::println(
-                    "chain=8453 finalizedBlock={} hash={} vault={} asset={} assetDecimals={} shareDecimals={}",
-                    value->block.number, value->block.hash.toHex(), value->vault.toHex(),
-                    value->asset.toHex(), value->assetDecimals, value->shareDecimals);
-                std::println("totalAssetsAtomic={} totalSupplyAtomic={} assetsPerWholeShareAtomic={}",
-                    value->totalAssets.toDecimal(), value->totalSupply.toDecimal(),
-                    value->assetsPerWholeShare.toDecimal());
+                std::println("chain=8453 finalizedBlock={} hash={} vault={} asset={} assetDecimals={} shareDecimals={}", value->block.number,
+                    value->block.hash.toHex(), value->vault.toHex(), value->asset.toHex(), value->assetDecimals, value->shareDecimals);
+                std::println("totalAssetsAtomic={} totalSupplyAtomic={} assetsPerWholeShareAtomic={}", value->totalAssets.toDecimal(),
+                    value->totalSupply.toDecimal(), value->assetsPerWholeShare.toDecimal());
                 if (compared) {
                     if (compared->totalAssets == earn::ValueComparison::Unavailable ||
                         compared->totalSupply == earn::ValueComparison::Unavailable ||
                         compared->sharePrice == earn::ValueComparison::Unavailable) {
                         return 12;
                     }
-                    std::println(
-                        "API/chain comparison: assets={} supply={} price={} (no common API block anchor)",
-                        label(compared->totalAssets), label(compared->totalSupply),
-                        label(compared->sharePrice));
+                    std::println("API/chain comparison: assets={} supply={} price={} (no common API block anchor)", label(compared->totalAssets),
+                        label(compared->totalSupply), label(compared->sharePrice));
                 }
                 return 0;
             }

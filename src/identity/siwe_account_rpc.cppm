@@ -69,8 +69,7 @@ enum class Phase {
  */
 class ReadSession final {
 public:
-    ReadSession(onchain::rpc::client::Client& client, core::UInt256 chain, core::Address address,
-        transport::Options options) noexcept;
+    ReadSession(onchain::rpc::client::Client& client, core::UInt256 chain, core::Address address, transport::Options options) noexcept;
     ReadSession(const ReadSession&) = delete;
     ReadSession& operator=(const ReadSession&) = delete;
 

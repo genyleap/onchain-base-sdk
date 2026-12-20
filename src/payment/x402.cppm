@@ -90,6 +90,5 @@ enum class Error {
  * Does not parse JSON/URLs, verify deployed token/domain, authorize or sign,
  * check balances, perform I/O, or approve payment. Allocation may throw.
  */
-[[nodiscard]] std::expected<Requirement, Error> validate(
-    const RequirementFields& fields, const Policy& policy);
+[[nodiscard]] std::expected<Requirement, Error> validate(const RequirementFields& fields, const Policy& policy);
 }

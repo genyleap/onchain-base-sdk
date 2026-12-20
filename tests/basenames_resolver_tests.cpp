@@ -112,8 +112,7 @@ int invalid()
             return 7;
         }
     }
-    for (const auto& result : {resolver::getResolver(zero, node), resolver::getAddress(zero, node),
-             resolver::getName(zero, node)}) {
+    for (const auto& result : {resolver::getResolver(zero, node), resolver::getAddress(zero, node), resolver::getName(zero, node)}) {
         if (result || result.error() != resolver::Failure{resolver::Error::ZeroDestination}) {
             return 8;
         }

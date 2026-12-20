@@ -47,8 +47,7 @@ x402::Policy policy()
         .domainVersion = "2"};
 }
 
-bool rejects(
-    const x402::RequirementFields& input, x402::Error error, const x402::Policy& constraints = policy())
+bool rejects(const x402::RequirementFields& input, x402::Error error, const x402::Policy& constraints = policy())
 {
     const auto result = x402::validate(input, constraints);
     return !result && result.error() == error;

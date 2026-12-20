@@ -38,8 +38,7 @@ sqlite3_int64 integer(sqlite3* db, const char* sql)
 
 void bind(sqlite3_stmt* statement, int index, std::string_view value)
 {
-    require(sqlite3_bind_text64(
-                statement, index, value.data(), value.size(), SQLITE_TRANSIENT, SQLITE_UTF8) == SQLITE_OK);
+    require(sqlite3_bind_text64(statement, index, value.data(), value.size(), SQLITE_TRANSIENT, SQLITE_UTF8) == SQLITE_OK);
 }
 
 void bind(sqlite3_stmt* statement, int index, time::sys_seconds value)
@@ -68,8 +67,7 @@ Database open(const char* path, sqlite3_int64 applicationId = 1329743187)
 
 /** @brief Execute a fixture transaction with an optional additional atomic effect. */
 template <typename Effect>
-Outcome consumeTransaction(
-    const char* path, std::string_view mode, const challenge::Request& request, Effect effect) noexcept
+Outcome consumeTransaction(const char* path, std::string_view mode, const challenge::Request& request, Effect effect) noexcept
 {
     bool commitAttempted{};
     try {
@@ -111,8 +109,7 @@ Outcome consumeTransaction(
         if (consumed == 1) {
             return Outcome::AlreadyConsumed;
         }
-        const auto update = prepare(
-            db.get(), "UPDATE challenge SET consumed=1 WHERE relying_party=?1 AND nonce=?2 AND consumed=0");
+        const auto update = prepare(db.get(), "UPDATE challenge SET consumed=1 WHERE relying_party=?1 AND nonce=?2 AND consumed=0");
         bind(update.get(), 1, request.scope.relyingParty.toHex());
         bind(update.get(), 2, request.nonce);
         require(sqlite3_step(update.get()) == SQLITE_DONE && sqlite3_changes(db.get()) == 1);

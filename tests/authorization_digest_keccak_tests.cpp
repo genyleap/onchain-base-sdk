@@ -32,10 +32,7 @@ approval::Policy policy()
         .domainName = "Fixture Token",
         .domainVersion = "1"};
     const auto payer = *core::Address::fromHex("0x0000000000000000000000000000000000000033");
-    return {.authorization = {.requirement = requirement,
-                .expectedPayer = payer,
-                .nowUnixSeconds = 1000,
-                .maximumBackdateSeconds = 30},
+    return {.authorization = {.requirement = requirement, .expectedPayer = payer, .nowUnixSeconds = 1000, .maximumBackdateSeconds = 30},
         .maximumObservationAgeSeconds = 10};
 }
 

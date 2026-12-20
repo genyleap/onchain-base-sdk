@@ -111,8 +111,7 @@ std::expected<Economics, Failure> check(const Terms& terms, const Observation& o
     if (!estimated) {
         return std::unexpected{Failure{estimated.error()}};
     }
-    const auto budgeted = fees::compose(
-        {number(terms.gasLimit), terms.maxFeePerGas, terms.maximumL1FeeWei, terms.maximumOperatorFeeWei});
+    const auto budgeted = fees::compose({number(terms.gasLimit), terms.maxFeePerGas, terms.maximumL1FeeWei, terms.maximumOperatorFeeWei});
     if (!budgeted) {
         return std::unexpected{Failure{budgeted.error()}};
     }
@@ -243,13 +242,11 @@ std::expected<std::vector<AssetEffect>, EffectError> deriveEffects(
 }
 
 Review::Review(Terms terms, Observation observed, Economics economics, std::uint64_t reviewedAt) noexcept
-    : m_terms{std::move(terms)}, m_observed{std::move(observed)}, m_economics{economics},
-      m_reviewedAt{reviewedAt}
+    : m_terms{std::move(terms)}, m_observed{std::move(observed)}, m_economics{economics}, m_reviewedAt{reviewedAt}
 {
 }
 
-std::expected<Review, Failure> Review::capture(
-    const Terms& terms, const Observation& observed, std::uint64_t now)
+std::expected<Review, Failure> Review::capture(const Terms& terms, const Observation& observed, std::uint64_t now)
 {
     // Bound variable-sized inputs before making owning copies.
     if (terms.assets.size() > maximumAssetLimits || observed.effects.size() > maximumAssetLimits ||
@@ -281,8 +278,7 @@ Economics Review::economics() const noexcept
     return m_economics;
 }
 
-std::expected<Approved, Failure> Review::approve(
-    const Observation& current, std::uint64_t now, Decision decision) const
+std::expected<Approved, Failure> Review::approve(const Observation& current, std::uint64_t now, Decision decision) const
 {
     if (decision != Decision::Approve) {
         return std::unexpected{Failure{Error::NotApproved}};
@@ -399,8 +395,7 @@ std::expected<void, ObligationError> checkPermitAllowance(
     return {};
 }
 
-std::expected<void, ObligationError> checkPermitBitmap(
-    const PermitNonceBitmapTransition& bitmap, const core::Address& sender)
+std::expected<void, ObligationError> checkPermitBitmap(const PermitNonceBitmapTransition& bitmap, const core::Address& sender)
 {
     if (bitmap.permit2 == zeroAddress || bitmap.permit2 == sender || bitmap.owner != sender ||
         bitmap.word.bytes().front() != 0) {
@@ -416,8 +411,7 @@ std::expected<void, ObligationError> checkPermitBitmap(
     return {};
 }
 
-std::expected<void, ObligationError> checkObligation(
-    const Obligation& obligation, const core::Address& sender, std::uint64_t blockSeconds)
+std::expected<void, ObligationError> checkObligation(const Obligation& obligation, const core::Address& sender, std::uint64_t blockSeconds)
 {
     if (const auto* allowance = std::get_if<AllowanceTransition>(&obligation)) {
         if (allowance->token == zeroAddress || allowance->owner != sender ||
@@ -481,8 +475,7 @@ std::expected<void, ObligationError> checkObligation(
     return {};
 }
 
-bool checkPositionOwner(const PositionLiquidityTransition& position, std::span<const Obligation> intent,
-    const core::Address& sender)
+bool checkPositionOwner(const PositionLiquidityTransition& position, std::span<const Obligation> intent, const core::Address& sender)
 {
     for (const auto& entry : intent) {
         const auto* nft = std::get_if<NftTransition>(&entry);
@@ -534,9 +527,8 @@ ObligationReview::ObligationReview(const Review& economic, std::vector<Obligatio
 {
 }
 
-std::expected<ObligationReview, ObligationFailure> ObligationReview::capture(const Terms& terms,
-    const Observation& observed, std::span<const Obligation> intent, const ObligationEvidence& evidence,
-    std::uint64_t now)
+std::expected<ObligationReview, ObligationFailure> ObligationReview::capture(
+    const Terms& terms, const Observation& observed, std::span<const Obligation> intent, const ObligationEvidence& evidence, std::uint64_t now)
 {
     const auto checked = checkObligations(observed, intent, evidence);
     if (!checked) {

@@ -32,24 +32,18 @@ using Failure = std::variant<Error, contract::Error, encoding::abi::Error>;
 using PreparedCall = std::expected<contract::Call, Failure>;
 
 [[nodiscard]] PreparedCall balanceOf(Target token, const core::Address& owner, const core::UInt256& id);
-[[nodiscard]] PreparedCall balanceOfBatch(
-    Target token, std::span<const core::Address> owners, std::span<const core::UInt256> ids);
-[[nodiscard]] PreparedCall isApprovedForAll(
-    Target token, const core::Address& owner, const core::Address& operatorAddress);
-[[nodiscard]] PreparedCall setApprovalForAll(
-    Target token, const core::Address& operatorAddress, bool approved);
-[[nodiscard]] PreparedCall safeTransferFrom(Target token, const core::Address& from, const core::Address& to,
-    const core::UInt256& id, const core::UInt256& amount, std::span<const std::uint8_t> data = {});
-[[nodiscard]] PreparedCall safeBatchTransferFrom(Target token, const core::Address& from,
-    const core::Address& to, std::span<const core::UInt256> ids, std::span<const core::UInt256> amounts,
-    std::span<const std::uint8_t> data = {});
+[[nodiscard]] PreparedCall balanceOfBatch(Target token, std::span<const core::Address> owners, std::span<const core::UInt256> ids);
+[[nodiscard]] PreparedCall isApprovedForAll(Target token, const core::Address& owner, const core::Address& operatorAddress);
+[[nodiscard]] PreparedCall setApprovalForAll(Target token, const core::Address& operatorAddress, bool approved);
+[[nodiscard]] PreparedCall safeTransferFrom(Target token, const core::Address& from, const core::Address& to, const core::UInt256& id,
+    const core::UInt256& amount, std::span<const std::uint8_t> data = {});
+[[nodiscard]] PreparedCall safeBatchTransferFrom(Target token, const core::Address& from, const core::Address& to, std::span<const core::UInt256> ids,
+    std::span<const core::UInt256> amounts, std::span<const std::uint8_t> data = {});
 [[nodiscard]] PreparedCall uri(Target token, const core::UInt256& id);
 [[nodiscard]] PreparedCall supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceId);
 
-[[nodiscard]] std::expected<core::UInt256, encoding::abi::Error> decodeAmount(
-    std::span<const std::uint8_t> bytes);
-[[nodiscard]] std::expected<std::vector<core::UInt256>, encoding::abi::Error> decodeAmounts(
-    std::span<const std::uint8_t> bytes);
+[[nodiscard]] std::expected<core::UInt256, encoding::abi::Error> decodeAmount(std::span<const std::uint8_t> bytes);
+[[nodiscard]] std::expected<std::vector<core::UInt256>, encoding::abi::Error> decodeAmounts(std::span<const std::uint8_t> bytes);
 [[nodiscard]] std::expected<bool, encoding::abi::Error> decodeSuccess(std::span<const std::uint8_t> bytes);
 [[nodiscard]] std::expected<std::string, encoding::abi::Error> decodeText(std::span<const std::uint8_t> bytes);
 }

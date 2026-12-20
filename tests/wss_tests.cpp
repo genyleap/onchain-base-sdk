@@ -33,11 +33,7 @@ using onchain::test::wss::Fixture;
 
 WssEndpoint endpoint(const Fixture& server)
 {
-    return {.address = "127.0.0.1",
-        .hostname = "localhost",
-        .target = "/rpc",
-        .port = server.port(),
-        .caFile = server.certificate.string()};
+    return {.address = "127.0.0.1", .hostname = "localhost", .target = "/rpc", .port = server.port(), .caFile = server.certificate.string()};
 }
 
 struct Observation final {
@@ -75,8 +71,7 @@ bool failed(const Observation& observation, Error error, Delivery delivery)
 
 auto request(std::size_t limit = 1024)
 {
-    return transport::Request::create(
-        "request", {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit}, Clock::now());
+    return transport::Request::create("request", {.deadline = Clock::now() + std::chrono::seconds{5}, .replyLimit = limit}, Clock::now());
 }
 
 int success(const std::filesystem::path& path)
@@ -113,17 +108,14 @@ int limits(const std::filesystem::path& path)
         Fixture server{binary ? "abcd" : std::string(128, 'x'), path, binary};
         auto client = WssTransport::create(endpoint(server));
         auto value = request(4);
-        if (!server.good || !client || !value || !(*client)->submit(*value, observed.callback()) ||
-            !pump(server, **client, observed) ||
-            !failed(observed, binary ? Error::InvalidReply : Error::SizeLimit,
-                binary ? Delivery::ReplyReceived : Delivery::Unknown)) {
+        if (!server.good || !client || !value || !(*client)->submit(*value, observed.callback()) || !pump(server, **client, observed) ||
+            !failed(observed, binary ? Error::InvalidReply : Error::SizeLimit, binary ? Delivery::ReplyReceived : Delivery::Unknown)) {
             if (observed.result && !*observed.result) {
                 const auto error = observed.result->error();
                 std::fprintf(stderr, "binary=%d error=%d delivery=%d calls=%zu\\n", static_cast<int>(binary),
                     static_cast<int>(error.code), static_cast<int>(error.delivery), observed.calls);
             } else {
-                std::fprintf(stderr, "binary=%d missing failure calls=%zu\\n", static_cast<int>(binary),
-                    observed.calls);
+                std::fprintf(stderr, "binary=%d missing failure calls=%zu\\n", static_cast<int>(binary), observed.calls);
             }
             return 20;
         }

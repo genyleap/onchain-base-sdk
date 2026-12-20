@@ -111,8 +111,7 @@ std::optional<std::chrono::sys_time<std::chrono::milliseconds>> timestamp(std::s
         return std::nullopt;
     }
     namespace time = std::chrono;
-    const time::year_month_day date{time::year{*year}, time::month{static_cast<unsigned>(*month)},
-        time::day{static_cast<unsigned>(*day)}};
+    const time::year_month_day date{time::year{*year}, time::month{static_cast<unsigned>(*month)}, time::day{static_cast<unsigned>(*day)}};
     if (!date.ok()) {
         return std::nullopt;
     }

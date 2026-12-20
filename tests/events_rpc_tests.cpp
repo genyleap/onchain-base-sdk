@@ -49,8 +49,7 @@ codec::Success header(std::string_view number, Hash256 block, Hash256 parent)
             parent.toHex() + R"("})"};
 }
 
-codec::Success log(std::string_view number, Hash256 block, Hash256 transaction, std::string_view index,
-    std::string_view removed = "false")
+codec::Success log(std::string_view number, Hash256 block, Hash256 transaction, std::string_view index, std::string_view removed = "false")
 {
     return {R"({"blockNumber":")" + std::string{number} + R"(","blockHash":")" + block.toHex() +
             R"(","transactionHash":")" + transaction.toHex() + R"(","logIndex":")" + std::string{index} +
@@ -91,10 +90,8 @@ int decode()
 int invalid()
 {
     const events::BlockPosition block{chain(), 1, hash(2)};
-    for (const std::string_view quantity :
-        {"0x", "0x00", "0x01", "1", "0X1", "0x-1", "0x+1", "0xg", "0x10000000000000000"}) {
-        if (!fails(
-                rpc::decodeHeader(chain(), header(quantity, hash(2), hash(1))), rpc::Error::InvalidHeader) ||
+    for (const std::string_view quantity : {"0x", "0x00", "0x01", "1", "0X1", "0x-1", "0x+1", "0xg", "0x10000000000000000"}) {
+        if (!fails(rpc::decodeHeader(chain(), header(quantity, hash(2), hash(1))), rpc::Error::InvalidHeader) ||
             !fails(rpc::decodeLog(chain(), log("0x1", hash(2), hash(3), quantity)), rpc::Error::InvalidLog)) {
             return 4;
         }
@@ -103,10 +100,8 @@ int invalid()
         !fails(rpc::decodeLog(UInt256{}, log("0x1", hash(2), hash(3), "0x0")), rpc::Error::InvalidChain) ||
         !fails(rpc::decodeBlockLogs({UInt256{}, 1, hash(2)}, {"[]"}), rpc::Error::InvalidChain) ||
         !fails(rpc::decodeHeader(chain(), {"null"}), codec::Error::InvalidResult) ||
-        !fails(rpc::decodeHeader(chain(), {R"({"number":"0x1","hash":"0x00","parentHash":"0x00"})"}),
-            rpc::Error::InvalidHeader) ||
-        !fails(rpc::decodeLog(chain(), log("0x1", hash(2), hash(3), "0x0", "\"false\"")),
-            codec::Error::InvalidResult) ||
+        !fails(rpc::decodeHeader(chain(), {R"({"number":"0x1","hash":"0x00","parentHash":"0x00"})"}), rpc::Error::InvalidHeader) ||
+        !fails(rpc::decodeLog(chain(), log("0x1", hash(2), hash(3), "0x0", "\"false\"")), codec::Error::InvalidResult) ||
         !fails(rpc::decodeLog(chain(), {R"({"blockNumber":null})"}), codec::Error::InvalidResult)) {
         return 5;
     }
@@ -260,8 +255,7 @@ int reconnect()
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};

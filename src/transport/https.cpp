@@ -137,8 +137,7 @@ struct Exchange final {
     Exchange(net::io_context& io, ssl::context& context, const HttpsEndpoint& endpoint, Operation value)
         : operation(std::move(value)), stream(io, context)
     {
-        incoming.header_limit(
-            std::holds_alternative<HttpOperation>(operation) ? httpHeaderLimit : headerLimit);
+        incoming.header_limit(std::holds_alternative<HttpOperation>(operation) ? httpHeaderLimit : headerLimit);
         incoming.body_limit(options().replyLimit);
         outgoing.version(11);
         if (const auto* message = std::get_if<MessageOperation>(&operation)) {
@@ -404,8 +403,7 @@ struct Engine {
             resolver.emplace(io);
         }
         resolving = true;
-        resolver->async_resolve(endpoint.hostname, std::to_string(endpoint.port),
-            tcp::resolver::numeric_service,
+        resolver->async_resolve(endpoint.hostname, std::to_string(endpoint.port), tcp::resolver::numeric_service,
             [this](error_code error, tcp::resolver::results_type results) noexcept {
                 resolving = false;
                 if (!exchange || exchange->done()) {
@@ -614,14 +612,12 @@ std::expected<std::unique_ptr<HttpsTransport>, HttpsError> HttpsTransport::creat
     return createImpl(std::move(endpoint), false);
 }
 
-std::expected<std::unique_ptr<HttpsTransport>, HttpsError> HttpsTransport::createResolved(
-    HttpsEndpoint endpoint)
+std::expected<std::unique_ptr<HttpsTransport>, HttpsError> HttpsTransport::createResolved(HttpsEndpoint endpoint)
 {
     return createImpl(std::move(endpoint), true);
 }
 
-std::expected<std::unique_ptr<HttpsTransport>, HttpsError> HttpsTransport::createImpl(
-    HttpsEndpoint endpoint, bool resolve)
+std::expected<std::unique_ptr<HttpsTransport>, HttpsError> HttpsTransport::createImpl(HttpsEndpoint endpoint, bool resolve)
 {
     auto impl = makeEngine<Impl>(std::move(endpoint), resolve);
     if (!impl) {
@@ -630,8 +626,7 @@ std::expected<std::unique_ptr<HttpsTransport>, HttpsError> HttpsTransport::creat
     return std::unique_ptr<HttpsTransport>(new HttpsTransport(std::move(*impl)));
 }
 
-bool HttpsTransport::matchesEndpoint(
-    std::string_view hostname, std::uint16_t port, std::string_view target) const noexcept
+bool HttpsTransport::matchesEndpoint(std::string_view hostname, std::uint16_t port, std::string_view target) const noexcept
 {
     return sameOrigin(m_impl->endpoint, hostname, port) && target == m_impl->endpoint.target;
 }
@@ -670,14 +665,12 @@ std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> HttpsHttpTranspor
     return createImpl(std::move(origin), false);
 }
 
-std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> HttpsHttpTransport::createResolved(
-    HttpsOrigin origin)
+std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> HttpsHttpTransport::createResolved(HttpsOrigin origin)
 {
     return createImpl(std::move(origin), true);
 }
 
-std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> HttpsHttpTransport::createImpl(
-    HttpsOrigin origin, bool resolve)
+std::expected<std::unique_ptr<HttpsHttpTransport>, HttpsError> HttpsHttpTransport::createImpl(HttpsOrigin origin, bool resolve)
 {
     auto impl = makeEngine<Impl>({.address = std::move(origin.address),
                                      .hostname = std::move(origin.hostname),

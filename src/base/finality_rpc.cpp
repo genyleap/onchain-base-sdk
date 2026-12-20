@@ -79,8 +79,7 @@ ReadSession::Result ReadSession::dispatch(std::string_view method, std::string_v
 
 ReadSession::Result ReadSession::recheck()
 {
-    return dispatch(
-        "eth_getBlockByNumber", heightParams(m_heads[m_recheck]->position.number), Phase::RecheckPending);
+    return dispatch("eth_getBlockByNumber", heightParams(m_heads[m_recheck]->position.number), Phase::RecheckPending);
 }
 
 ReadSession::Result ReadSession::finish()
@@ -195,8 +194,7 @@ ReadSession::Result ReadSession::advance()
             return recheck();
         }
         if (m_canonical) {
-            return dispatch(
-                "eth_getBlockByNumber", heightParams(m_candidate.number), Phase::CandidateRecheckPending);
+            return dispatch("eth_getBlockByNumber", heightParams(m_candidate.number), Phase::CandidateRecheckPending);
         }
         return finish();
     }

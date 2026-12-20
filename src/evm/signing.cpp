@@ -25,8 +25,7 @@ PreparedTransaction::PreparedTransaction(std::shared_ptr<const State> state) noe
 {
 }
 
-std::expected<PreparedTransaction, DigestError> PreparedTransaction::capture(
-    const core::UInt256& expectedChainId, const transaction::Fields& fields,
+std::expected<PreparedTransaction, DigestError> PreparedTransaction::capture(const core::UInt256& expectedChainId, const transaction::Fields& fields,
     const core::Address& expectedSigner, const crypto::KeccakProvider& provider)
 {
     // Capture metadata before crossing the caller-selected provider boundary.
@@ -40,10 +39,8 @@ std::expected<PreparedTransaction, DigestError> PreparedTransaction::capture(
     if (!hash) {
         return std::unexpected{DigestError{hash.error()}};
     }
-    return PreparedTransaction{std::make_shared<const State>(State{.chainId = chainId,
-        .expectedSigner = signer,
-        .signingDigest = SigningDigest{.value = *hash},
-        .preimage = std::move(*bytes)})};
+    return PreparedTransaction{std::make_shared<const State>(
+        State{.chainId = chainId, .expectedSigner = signer, .signingDigest = SigningDigest{.value = *hash}, .preimage = std::move(*bytes)})};
 }
 
 core::UInt256 PreparedTransaction::chainId() const noexcept
@@ -71,8 +68,7 @@ bool PreparedTransaction::sameCapture(const PreparedTransaction& other) const no
     return m_state == other.m_state;
 }
 
-SimulationEvidence::SimulationEvidence(
-    const PreparedTransaction& prepared, const BlockObservation& block) noexcept
+SimulationEvidence::SimulationEvidence(const PreparedTransaction& prepared, const BlockObservation& block) noexcept
     : m_prepared{prepared}, m_block{block}
 {
 }
@@ -104,8 +100,7 @@ ApprovedTransaction::ApprovedTransaction(const SimulationEvidence& evidence) noe
 }
 
 std::expected<ApprovedTransaction, ApprovalError> ApprovedTransaction::approve(
-    const PreparedTransaction& prepared, const SimulationEvidence& evidence, const BlockObservation& current,
-    ApprovalDecision decision) noexcept
+    const PreparedTransaction& prepared, const SimulationEvidence& evidence, const BlockObservation& current, ApprovalDecision decision) noexcept
 {
     if (decision != ApprovalDecision::Approve) {
         return std::unexpected{ApprovalError::NotApproved};
@@ -130,8 +125,7 @@ SimulationEvidence ApprovedTransaction::evidence() const noexcept
     return m_evidence;
 }
 
-std::expected<void, ApprovalError> ApprovedTransaction::checkCurrent(
-    const BlockObservation& current) const noexcept
+std::expected<void, ApprovalError> ApprovedTransaction::checkCurrent(const BlockObservation& current) const noexcept
 {
     const auto approvedBlock = m_evidence.block();
     if (approvedBlock.chainId != current.chainId) {
@@ -143,15 +137,13 @@ std::expected<void, ApprovalError> ApprovedTransaction::checkCurrent(
     return {};
 }
 
-VerifiedSignature::VerifiedSignature(
-    const ApprovedTransaction& approved, const crypto::Signature& signature) noexcept
+VerifiedSignature::VerifiedSignature(const ApprovedTransaction& approved, const crypto::Signature& signature) noexcept
     : m_approved{approved}, m_signature{signature}
 {
 }
 
-std::expected<VerifiedSignature, SigningError> VerifiedSignature::request(ApprovedTransaction approved,
-    BlockObservation current, Signer& signer, const crypto::KeccakProvider& keccak,
-    const crypto::RecoveryProvider& recovery)
+std::expected<VerifiedSignature, SigningError> VerifiedSignature::request(ApprovedTransaction approved, BlockObservation current, Signer& signer,
+    const crypto::KeccakProvider& keccak, const crypto::RecoveryProvider& recovery)
 {
     if (const auto checked = approved.checkCurrent(current); !checked) {
         return std::unexpected{SigningError{checked.error()}};
@@ -253,8 +245,7 @@ AsyncSession::AsyncSession(ApprovedTransaction approved, AttemptId id) noexcept
 {
 }
 
-std::expected<AsyncRequest, AsyncFailure> AsyncSession::begin(
-    BlockObservation current, const crypto::KeccakProvider& keccak)
+std::expected<AsyncRequest, AsyncFailure> AsyncSession::begin(BlockObservation current, const crypto::KeccakProvider& keccak)
 {
     if (m_phase != AsyncPhase::Ready) {
         return std::unexpected{AsyncFailure{AsyncError::InvalidState}};
@@ -328,8 +319,7 @@ SignedTransaction::SignedTransaction(std::shared_ptr<const State> state) noexcep
 {
 }
 
-std::expected<SignedTransaction, EnvelopeFailure> SignedTransaction::assemble(
-    VerifiedSignature verified, const crypto::KeccakProvider& keccak)
+std::expected<SignedTransaction, EnvelopeFailure> SignedTransaction::assemble(VerifiedSignature verified, const crypto::KeccakProvider& keccak)
 {
     namespace rlp = onchain::encoding::rlp;
 
@@ -363,8 +353,7 @@ std::expected<SignedTransaction, EnvelopeFailure> SignedTransaction::assemble(
     const auto compact = signature.bytes();
     const std::array parity{signature.parity()};
     const auto scalars = std::span{compact};
-    std::array suffix{rlp::encodeUnsigned(parity), rlp::encodeUnsigned(scalars.first<32>()),
-        rlp::encodeUnsigned(scalars.last<32>())};
+    std::array suffix{rlp::encodeUnsigned(parity), rlp::encodeUnsigned(scalars.first<32>()), rlp::encodeUnsigned(scalars.last<32>())};
     items->reserve(12);
     for (auto& item : suffix) {
         if (!item) {
@@ -384,10 +373,8 @@ std::expected<SignedTransaction, EnvelopeFailure> SignedTransaction::assemble(
     if (!hash) {
         return std::unexpected{EnvelopeFailure{EnvelopeHashError{hash.error()}}};
     }
-    return SignedTransaction{std::make_shared<const State>(State{.verified = verified,
-        .nonce = nonce,
-        .hash = TransactionHash{.value = *hash},
-        .wire = std::move(wire)})};
+    return SignedTransaction{
+        std::make_shared<const State>(State{.verified = verified, .nonce = nonce, .hash = TransactionHash{.value = *hash}, .wire = std::move(wire)})};
 }
 
 VerifiedSignature SignedTransaction::verifiedSignature() const noexcept
@@ -432,14 +419,11 @@ RecoveryRecord::RecoveryRecord(const RecoveryIdentity& identity) noexcept : m_id
 RecoveryRecord RecoveryRecord::capture(const SignedTransaction& transaction) noexcept
 {
     const auto prepared = transaction.verifiedSignature().approval().prepared();
-    return RecoveryRecord{RecoveryIdentity{.chainId = prepared.chainId(),
-        .sender = prepared.expectedSigner(),
-        .nonce = transaction.nonce(),
-        .hash = transaction.hash()}};
+    return RecoveryRecord{RecoveryIdentity{
+        .chainId = prepared.chainId(), .sender = prepared.expectedSigner(), .nonce = transaction.nonce(), .hash = transaction.hash()}};
 }
 
-std::expected<RecoveryRecord::Bytes, RecoveryFailure> RecoveryRecord::encode(
-    const crypto::KeccakProvider& provider) const
+std::expected<RecoveryRecord::Bytes, RecoveryFailure> RecoveryRecord::encode(const crypto::KeccakProvider& provider) const
 {
     Bytes encoded{};
     auto bytes = std::span{encoded};
@@ -461,8 +445,7 @@ std::expected<RecoveryRecord::Bytes, RecoveryFailure> RecoveryRecord::encode(
     return encoded;
 }
 
-std::expected<RecoveryRecord, RecoveryFailure> RecoveryRecord::decode(
-    std::span<const std::uint8_t> bytes, const crypto::KeccakProvider& provider)
+std::expected<RecoveryRecord, RecoveryFailure> RecoveryRecord::decode(std::span<const std::uint8_t> bytes, const crypto::KeccakProvider& provider)
 {
     if (bytes.size() != encodedSize) {
         return std::unexpected{RecoveryFailure{RecoveryError::InvalidSize}};
@@ -493,10 +476,8 @@ std::expected<RecoveryRecord, RecoveryFailure> RecoveryRecord::decode(
     for (const auto byte : bytes.subspan<nonceOffset, 8>()) {
         nonce = (nonce << 8U) | byte;
     }
-    return RecoveryRecord{RecoveryIdentity{.chainId = core::UInt256{chain},
-        .sender = core::Address{sender},
-        .nonce = nonce,
-        .hash = TransactionHash{.value = core::Hash256{hash}}}};
+    return RecoveryRecord{RecoveryIdentity{
+        .chainId = core::UInt256{chain}, .sender = core::Address{sender}, .nonce = nonce, .hash = TransactionHash{.value = core::Hash256{hash}}}};
 }
 
 RecoveryIdentity RecoveryRecord::identity() const noexcept
@@ -509,8 +490,7 @@ SubmissionTracker::SubmissionTracker(const SignedTransaction& transaction) noexc
 {
 }
 
-std::expected<void, SubmissionFailure> SubmissionTracker::begin(
-    const BlockObservation& current, SubmissionDecision decision) noexcept
+std::expected<void, SubmissionFailure> SubmissionTracker::begin(const BlockObservation& current, SubmissionDecision decision) noexcept
 {
     if (m_state != SubmissionState::Ready) {
         return std::unexpected{SubmissionFailure{SubmissionError::InvalidState}};
@@ -526,8 +506,7 @@ std::expected<void, SubmissionFailure> SubmissionTracker::begin(
     return {};
 }
 
-std::expected<void, SubmissionError> SubmissionTracker::recordDelivery(
-    const SubmissionEvidence& evidence) noexcept
+std::expected<void, SubmissionError> SubmissionTracker::recordDelivery(const SubmissionEvidence& evidence) noexcept
 {
     if (m_state != SubmissionState::AwaitingOutcome) {
         return std::unexpected{SubmissionError::InvalidState};
@@ -546,8 +525,7 @@ std::expected<void, SubmissionError> SubmissionTracker::recordDelivery(
     return {};
 }
 
-std::expected<void, SubmissionError> SubmissionTracker::observeReceipt(
-    const ReceiptObservation& receipt) noexcept
+std::expected<void, SubmissionError> SubmissionTracker::observeReceipt(const ReceiptObservation& receipt) noexcept
 {
     if (m_state == SubmissionState::Ready || m_state == SubmissionState::NotSent ||
         m_state == SubmissionState::AwaitingOutcome) {
@@ -578,8 +556,7 @@ std::expected<void, SubmissionError> SubmissionTracker::observeReceipt(
     return {};
 }
 
-std::expected<void, SubmissionError> SubmissionTracker::observeReorg(
-    const BlockObservation& replacement) noexcept
+std::expected<void, SubmissionError> SubmissionTracker::observeReorg(const BlockObservation& replacement) noexcept
 {
     const auto previous = m_receipt ? std::optional{m_receipt->block} : m_replacement;
     if (!previous) {
@@ -598,8 +575,7 @@ std::expected<void, SubmissionError> SubmissionTracker::observeReorg(
 }
 
 std::expected<void, SubmissionError> SubmissionTracker::reconcile(
-    const std::optional<ReceiptObservation>& receipt,
-    const std::optional<BlockObservation>& replacement) noexcept
+    const std::optional<ReceiptObservation>& receipt, const std::optional<BlockObservation>& replacement) noexcept
 {
     if (m_state == SubmissionState::Ready || m_state == SubmissionState::NotSent ||
         m_state == SubmissionState::AwaitingOutcome) {

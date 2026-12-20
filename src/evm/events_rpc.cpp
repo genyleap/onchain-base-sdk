@@ -37,10 +37,8 @@ constexpr std::array headerFields{
     std::string_view{"number"}, std::string_view{"hash"}, std::string_view{"parentHash"}};
 
 constexpr std::array logFields{codec::ProjectionField{"blockNumber", codec::ProjectionKind::String},
-    codec::ProjectionField{"blockHash", codec::ProjectionKind::String},
-    codec::ProjectionField{"transactionHash", codec::ProjectionKind::String},
-    codec::ProjectionField{"logIndex", codec::ProjectionKind::String},
-    codec::ProjectionField{"removed", codec::ProjectionKind::Boolean}};
+    codec::ProjectionField{"blockHash", codec::ProjectionKind::String}, codec::ProjectionField{"transactionHash", codec::ProjectionKind::String},
+    codec::ProjectionField{"logIndex", codec::ProjectionKind::String}, codec::ProjectionField{"removed", codec::ProjectionKind::Boolean}};
 
 // The event position stores uint64 quantities, so reject overflow without narrowing.
 [[nodiscard]] std::optional<std::uint64_t> quantity64(std::string_view text) noexcept
@@ -62,8 +60,7 @@ constexpr std::array logFields{codec::ProjectionField{"blockNumber", codec::Proj
 }
 
 // Only called with rows produced by the fixed, exact-type projection above.
-[[nodiscard]] std::expected<LogObservation, Failure> parseLog(
-    const UInt256& chain, const codec::ProjectedRow& row)
+[[nodiscard]] std::expected<LogObservation, Failure> parseLog(const UInt256& chain, const codec::ProjectedRow& row)
 {
     const auto number = quantity64(std::get<std::string>(row[0]));
     const auto block = Hash256::fromHex(std::get<std::string>(row[1]));
@@ -72,8 +69,7 @@ constexpr std::array logFields{codec::ProjectionField{"blockNumber", codec::Proj
     if (!number || !block || !transaction || !index) {
         return std::unexpected{Failure{Error::InvalidLog}};
     }
-    return LogObservation{.position = LogPosition{BlockPosition{chain, *number, *block}, *transaction, *index},
-        .removed = std::get<bool>(row[4])};
+    return LogObservation{.position = LogPosition{BlockPosition{chain, *number, *block}, *transaction, *index}, .removed = std::get<bool>(row[4])};
 }
 
 }
@@ -108,8 +104,7 @@ std::expected<LogObservation, Failure> decodeLog(const UInt256& chain, const cod
     return parseLog(chain, *row);
 }
 
-std::expected<std::vector<LogPosition>, Failure> decodeBlockLogs(
-    const BlockPosition& block, const codec::Success& result)
+std::expected<std::vector<LogPosition>, Failure> decodeBlockLogs(const BlockPosition& block, const codec::Success& result)
 {
     if (block.chainId == UInt256{}) {
         return std::unexpected{Failure{Error::InvalidChain}};
@@ -148,8 +143,7 @@ BlockReadSession::BlockReadSession(client::Client& client, const core::UInt256& 
 {
 }
 
-std::expected<void, ReadFailure> BlockReadSession::dispatch(
-    std::string_view method, std::string_view params, ReadPhase next)
+std::expected<void, ReadFailure> BlockReadSession::dispatch(std::string_view method, std::string_view params, ReadPhase next)
 {
     m_phase = ReadPhase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -237,8 +231,7 @@ std::expected<std::optional<BlockBatch>, ReadFailure> BlockReadSession::advance(
             return std::unexpected{ReadFailure{ReadError::UnexpectedHeader}};
         }
         m_header = *header;
-        return send(
-            "eth_getLogs", "[{\"blockHash\":\"" + m_blockHash.toHex() + "\"}]", ReadPhase::LogsPending);
+        return send("eth_getLogs", "[{\"blockHash\":\"" + m_blockHash.toHex() + "\"}]", ReadPhase::LogsPending);
     }
     case ReadPhase::LogsPending: {
         auto logs = decodeBlockLogs(m_header->position, success);

@@ -61,8 +61,7 @@ PreparedCall prepare(const contract::Target& destination, const Selector& select
 
 }
 
-PreparedCall getL1Fee(
-    const core::UInt256& chainId, Profile profile, std::span<const std::uint8_t> unsignedTransaction)
+PreparedCall getL1Fee(const core::UInt256& chainId, Profile profile, std::span<const std::uint8_t> unsignedTransaction)
 {
     const auto destination = target(chainId, profile);
     if (!destination) {
@@ -78,8 +77,7 @@ PreparedCall getL1Fee(
         *destination, l1FeeSelector, abi::Bytes{unsignedTransaction.begin(), unsignedTransaction.end()});
 }
 
-PreparedCall getL1FeeUpperBound(
-    const core::UInt256& chainId, Profile profile, const core::UInt256& unsignedSize)
+PreparedCall getL1FeeUpperBound(const core::UInt256& chainId, Profile profile, const core::UInt256& unsignedSize)
 {
     const auto destination = target(chainId, profile);
     if (!destination) {

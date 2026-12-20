@@ -83,8 +83,7 @@ std::string dynamicBytesResult(std::span<const std::uint8_t> data)
     return "\"" + hexData(encoded) + "\"";
 }
 
-std::string executionResultJson(
-    const core::UInt256& accountValidation, const core::UInt256& paymasterValidation)
+std::string executionResultJson(const core::UInt256& accountValidation, const core::UInt256& paymasterValidation)
 {
     std::vector<std::uint8_t> encoded;
     appendAbiWord(encoded, std::uint64_t{32});
@@ -103,8 +102,7 @@ bundler::ReceiptIdentity identity()
     return {quantity("0x2105"), hash(1), address(2), address(3), quantity("0x7"), address(4)};
 }
 
-std::string receipt(const bundler::ReceiptIdentity& expected, bool success = true,
-    std::string_view status = "0x1", std::string_view cost = "0x100")
+std::string receipt(const bundler::ReceiptIdentity& expected, bool success = true, std::string_view status = "0x1", std::string_view cost = "0x100")
 {
     std::string sponsor;
     if (expected.paymaster) {
@@ -143,8 +141,7 @@ int discovery()
     const auto duplicate = bundler::decodeSupportedEntryPoints({"[\"" + first + "\",\"" + first + "\"]"});
     if (!fails(duplicate, bundler::Error::DuplicateEntryPoint) ||
         !fails(bundler::decodeSupportedEntryPoints({"[null]"}), bundler::Error::InvalidResult) ||
-        !fails(bundler::decodeSupportedEntryPoints({"[\"" + address(0).toHex() + "\"]"}),
-            bundler::Error::InvalidIdentity)) {
+        !fails(bundler::decodeSupportedEntryPoints({"[\"" + address(0).toHex() + "\"]"}), bundler::Error::InvalidIdentity)) {
         return 3;
     }
     std::string tooMany{"["};
@@ -183,8 +180,7 @@ int receiptValues()
     }
     expected.paymaster.reset();
     const auto selfPaid = receipt(expected);
-    for (const auto suffix : {std::string_view{}, std::string_view{R"("paymaster":null,)"},
-             std::string_view{R"("paymaster":"0x",)"}}) {
+    for (const auto suffix : {std::string_view{}, std::string_view{R"("paymaster":null,)"}, std::string_view{R"("paymaster":"0x",)"}}) {
         auto body = selfPaid;
         body.insert(1, suffix);
         const auto value = bundler::decodeReceipt(expected, {body});
@@ -233,10 +229,8 @@ int rejection()
     wrong = expected;
     wrong.chainId = {};
     if (!fails(bundler::decodeReceipt(wrong, {"null"}), bundler::Error::InvalidIdentity) ||
-        !fails(bundler::decodeReceipt(expected, {receipt(expected, true, "0x0")}),
-            bundler::Error::InvalidBundleStatus) ||
-        !fails(bundler::decodeReceipt(expected, {receipt(expected, true, "0x1", "0x01")}),
-            bundler::Error::InvalidQuantity)) {
+        !fails(bundler::decodeReceipt(expected, {receipt(expected, true, "0x0")}), bundler::Error::InvalidBundleStatus) ||
+        !fails(bundler::decodeReceipt(expected, {receipt(expected, true, "0x1", "0x01")}), bundler::Error::InvalidQuantity)) {
         return 14;
     }
     auto duplicate = body;
@@ -255,8 +249,7 @@ int rejection()
 operation::PackedOperation sample()
 {
     static constexpr std::array<std::uint8_t, 3> call{0x12, 0x00, 0xab};
-    return {address(3), quantity("0x7"), {}, call, quantity("0x100"), quantity("0x200"), quantity("0x300"),
-        quantity("0x1"), quantity("0x2"), {}};
+    return {address(3), quantity("0x7"), {}, call, quantity("0x100"), quantity("0x200"), quantity("0x300"), quantity("0x1"), quantity("0x2"), {}};
 }
 
 int estimation()
@@ -286,8 +279,7 @@ int estimation()
     const auto sponsoredBody =
         R"({"preVerificationGas":"0x1","verificationGasLimit":"0x2","callGasLimit":"0x3","paymasterVerificationGasLimit":"0x4","paymasterPostOpGasLimit":"0x5"})";
     if (!fails(bundler::decodeEstimate(*request, {sponsoredBody}), bundler::Error::InvalidSponsorData) ||
-        !fails(bundler::decodeEstimate(*request,
-                   {R"({"preVerificationGas":"0x01","verificationGasLimit":"0x2","callGasLimit":"0x3"})"}),
+        !fails(bundler::decodeEstimate(*request, {R"({"preVerificationGas":"0x01","verificationGasLimit":"0x2","callGasLimit":"0x3"})"}),
             bundler::Error::InvalidQuantity) ||
         bundler::decodeEstimate(*request,
             {R"({"preVerificationGas":"0x1","verificationGasLimit":"0x100000000000000000000000000000000","callGasLimit":"0x3"})"})) {
@@ -340,12 +332,9 @@ int sponsorship()
 {
     const bundler::Domain domain{quantity("0x2105"), address(2), bundler::Version::V07};
     const auto op = sample();
-    const auto stub = bundler::sponsorRequest(
-        domain, op, bundler::SponsorStage::Stub, address(4), R"({"policyId":"example"})");
-    if (!stub || stub->method != "pm_getPaymasterStubData" ||
-        stub->params.find("\"signature\"") != std::string::npos ||
-        stub->params.find(R"("0x2105",{"policyId":"example"}])") == std::string::npos ||
-        !codec::encodeRequest({1}, stub->method, stub->params) ||
+    const auto stub = bundler::sponsorRequest(domain, op, bundler::SponsorStage::Stub, address(4), R"({"policyId":"example"})");
+    if (!stub || stub->method != "pm_getPaymasterStubData" || stub->params.find("\"signature\"") != std::string::npos ||
+        stub->params.find(R"("0x2105",{"policyId":"example"}])") == std::string::npos || !codec::encodeRequest({1}, stub->method, stub->params) ||
         bundler::sponsorRequest(domain, op, bundler::SponsorStage::Final, address(4)) ||
         bundler::sponsorRequest(domain, op, bundler::SponsorStage::Stub, address(4), "[]") ||
         bundler::sponsorRequest(domain, op, bundler::SponsorStage::Stub, address(4), R"({"x":1,"x":2})")) {
@@ -360,12 +349,9 @@ int sponsorship()
         return 29;
     }
     if (!fails(bundler::decodeSponsor(*stub, {prefix + "}"}), bundler::Error::InvalidSponsorData) ||
-        !fails(bundler::decodeSponsor(*stub, {prefix + R"(,"paymasterPostOpGasLimit":"0x05"})"}),
-            bundler::Error::InvalidQuantity) ||
-        !fails(bundler::decodeSponsor(*stub, {prefix + R"(,"paymasterAndData":"0x"})"}),
-            bundler::Error::InvalidSponsorData) ||
-        bundler::decodeSponsor(*stub, {R"({"paymaster":")" + address(4).toHex() +
-                                          R"(","paymasterData":"0x1","paymasterPostOpGasLimit":"0x5"})"})) {
+        !fails(bundler::decodeSponsor(*stub, {prefix + R"(,"paymasterPostOpGasLimit":"0x05"})"}), bundler::Error::InvalidQuantity) ||
+        !fails(bundler::decodeSponsor(*stub, {prefix + R"(,"paymasterAndData":"0x"})"}), bundler::Error::InvalidSponsorData) ||
+        bundler::decodeSponsor(*stub, {R"({"paymaster":")" + address(4).toHex() + R"(","paymasterData":"0x1","paymasterPostOpGasLimit":"0x5"})"})) {
         return 30;
     }
     const auto wrong = R"({"paymaster":")" + address(5).toHex() +
@@ -377,8 +363,7 @@ int sponsorship()
         {prefix + R"(,"paymasterPostOpGasLimit":"0x5","isFinal":true})"}, R"({"policyId":"example"})");
     const auto expectedStub = operation::packPaymaster(address(4), {}, quantity("0x5"), result->data);
     if (!appliedStub || !expectedStub || *appliedStub != *expectedStub ||
-        !fails(bundler::applySponsorResponse(
-                   domain, op, *stub, {prefix + R"(,"paymasterPostOpGasLimit":"0x5"})"}, "{}"),
+        !fails(bundler::applySponsorResponse(domain, op, *stub, {prefix + R"(,"paymasterPostOpGasLimit":"0x5"})"}, "{}"),
             bundler::Error::SnapshotMismatch)) {
         return 32;
     }
@@ -397,9 +382,8 @@ int sponsorship()
         !appliedFinal || appliedFinal->size() != sponsored.paymasterAndData.size() ||
         !std::ranges::equal(*appliedFinal, sponsored.paymasterAndData) ||
         bundler::decodeSponsor(*final, {prefix + R"(,"isFinal":false})"}) ||
-        !fails(bundler::applySponsorResponse(
-                   domain, sponsored, *final, {prefix + "}"}, R"({"policyId":"wrong"})"),
-            bundler::Error::SnapshotMismatch)) {
+        !fails(
+            bundler::applySponsorResponse(domain, sponsored, *final, {prefix + "}"}, R"({"policyId":"wrong"})"), bundler::Error::SnapshotMismatch)) {
         return 34;
     }
     return 0;
@@ -472,30 +456,24 @@ int lookup()
         !reverted->receipt || reverted->receipt->succeeded) {
         return 55;
     }
-    if (!fails(
-            bundler::reconcileRecovery(*plan, {pending}, {receiptJson}), bundler::Error::IdentityMismatch)) {
+    if (!fails(bundler::reconcileRecovery(*plan, {pending}, {receiptJson}), bundler::Error::IdentityMismatch)) {
         return 56;
     }
-    for (const auto& [oldValue, newValue] :
-        std::array{std::pair{hash(5).toHex(), hash(8).toHex()}, std::pair{hash(6).toHex(), hash(9).toHex()},
-            std::pair{std::string{"0x20"}, std::string{"0x21"}}}) {
+    for (const auto& [oldValue, newValue] : std::array{std::pair{hash(5).toHex(), hash(8).toHex()}, std::pair{hash(6).toHex(), hash(9).toHex()},
+             std::pair{std::string{"0x20"}, std::string{"0x21"}}}) {
         auto mismatched = receiptJson;
         mismatched.replace(mismatched.find(oldValue), oldValue.size(), newValue);
-        if (!fails(bundler::reconcileRecovery(*plan, {included}, {mismatched}),
-                bundler::Error::IdentityMismatch)) {
+        if (!fails(bundler::reconcileRecovery(*plan, {included}, {mismatched}), bundler::Error::IdentityMismatch)) {
             return 57;
         }
     }
     expectedReceipt.sender = address(9);
-    if (!fails(bundler::reconcileRecovery(*plan, {"null"}, {receipt(expectedReceipt)}),
-            bundler::Error::IdentityMismatch)) {
+    if (!fails(bundler::reconcileRecovery(*plan, {"null"}, {receipt(expectedReceipt)}), bundler::Error::IdentityMismatch)) {
         return 58;
     }
     auto invalidSnapshot = *plan;
-    invalidSnapshot.expectedOperationJson.replace(
-        invalidSnapshot.expectedOperationJson.find("0xabcd"), 6, "0x");
-    if (!fails(bundler::reconcileRecovery(invalidSnapshot, {"null"}, {"null"}),
-            bundler::Error::InvalidSignature)) {
+    invalidSnapshot.expectedOperationJson.replace(invalidSnapshot.expectedOperationJson.find("0xabcd"), 6, "0x");
+    if (!fails(bundler::reconcileRecovery(invalidSnapshot, {"null"}, {"null"}), bundler::Error::InvalidSignature)) {
         return 59;
     }
 
@@ -522,8 +500,7 @@ class SelectorHash final : public onchain::crypto::KeccakProvider {
 public:
     mutable std::vector<std::string> inputs;
 
-    std::expected<core::Hash256, onchain::crypto::Error> digest(
-        std::span<const std::byte> bytes) const override
+    std::expected<core::Hash256, onchain::crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         const std::string_view input{reinterpret_cast<const char*>(bytes.data()), bytes.size()};
         inputs.emplace_back(input);
@@ -648,14 +625,12 @@ int entryPointSimulation()
             bundler::SimulationOutcome::Reverted ||
         bundler::decodeEntryPointSimulation(*plan, wrongReason) != bundler::SimulationOutcome::Reverted ||
         bundler::decodeEntryPointSimulation(*plan, {codec::Success{"\"0x\""}}) ||
-        !fails(bundler::SimulationEvidence::record(*prepared, *plan, firstOperationFailed),
-            bundler::Error::SimulationUnsuccessful)) {
+        !fails(bundler::SimulationEvidence::record(*prepared, *plan, firstOperationFailed), bundler::Error::SimulationUnsuccessful)) {
         return 94;
     }
     auto mismatched = *plan;
     mismatched.userOpHash = hash(0x77);
-    if (!fails(bundler::SimulationEvidence::record(*prepared, mismatched, sentinel),
-            bundler::Error::IdentityMismatch)) {
+    if (!fails(bundler::SimulationEvidence::record(*prepared, mismatched, sentinel), bundler::Error::IdentityMismatch)) {
         return 95;
     }
     return 0;
@@ -731,15 +706,13 @@ int entryPointExecutionSimulation()
     }
     auto tamperedExecutionRequest = *plan;
     tamperedExecutionRequest.request.params += " ";
-    if (!fails(bundler::decodeEntryPointExecutionSimulation(
-                   tamperedExecutionRequest, {codec::Success{"\"" + hex + "\""}}),
+    if (!fails(bundler::decodeEntryPointExecutionSimulation(tamperedExecutionRequest, {codec::Success{"\"" + hex + "\""}}),
             bundler::Error::SnapshotMismatch)) {
         return 168;
     }
     auto tamperedExecutionIdentity = *plan;
     tamperedExecutionIdentity.block.number = quantity("0x101");
-    if (!fails(bundler::decodeEntryPointExecutionSimulation(
-                   tamperedExecutionIdentity, {codec::Success{"\"" + hex + "\""}}),
+    if (!fails(bundler::decodeEntryPointExecutionSimulation(tamperedExecutionIdentity, {codec::Success{"\"" + hex + "\""}}),
             bundler::Error::SnapshotMismatch)) {
         return 169;
     }
@@ -767,8 +740,7 @@ int entryPointExecutionSimulation()
             !bundler::validationDataWithinRange(version, timeWord, 0x100, block.number) ||
             bundler::validationDataWithinRange(version, timeWord, 0x4f, block.number) ||
             bundler::validationDataWithinRange(version, timeWord, 0x101, block.number) ||
-            !bundler::validationDataWithinRange(
-                version, core::UInt256{}, 0xffffffffffffffffULL, block.number)) {
+            !bundler::validationDataWithinRange(version, core::UInt256{}, 0xffffffffffffffffULL, block.number)) {
             return 181;
         }
     }
@@ -780,31 +752,24 @@ int entryPointExecutionSimulation()
         !bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0, quantity("0x51")) ||
         !bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0, quantity("0x100")) ||
         bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0, quantity("0x101")) ||
-        bundler::validationDataWithinRange(
-            bundler::Version::V09, blockWord, 0, quantity("0x100000000000051"))) {
+        bundler::validationDataWithinRange(bundler::Version::V09, blockWord, 0, quantity("0x100000000000051"))) {
         return 182;
     }
     if (bundler::validationDataWithinRange(bundler::Version::V08, blockWord, 0, block.number) ||
-        !bundler::validationDataWithinRange(
-            bundler::Version::V08, blockWord, 0x800000000051ULL, block.number) ||
-        !bundler::validationDataWithinRange(
-            bundler::Version::V07, blockWord, 0x800000000050ULL, block.number)) {
+        !bundler::validationDataWithinRange(bundler::Version::V08, blockWord, 0x800000000051ULL, block.number) ||
+        !bundler::validationDataWithinRange(bundler::Version::V07, blockWord, 0x800000000050ULL, block.number)) {
         return 183;
     }
     auto singleFlagBytes = validationBytes;
     singleFlagBytes[6] = 0x80;
-    if (!bundler::validationDataWithinRange(
-            bundler::Version::V09, core::UInt256{singleFlagBytes}, 0x51, quantity("0x0")) ||
-        bundler::validationDataWithinRange(
-            bundler::Version::V09, core::UInt256{singleFlagBytes}, 0x50, block.number)) {
+    if (!bundler::validationDataWithinRange(bundler::Version::V09, core::UInt256{singleFlagBytes}, 0x51, quantity("0x0")) ||
+        bundler::validationDataWithinRange(bundler::Version::V09, core::UInt256{singleFlagBytes}, 0x50, block.number)) {
         return 184;
     }
     auto unboundedBlockBytes = blockRangeBytes;
     std::ranges::fill(std::span{unboundedBlockBytes}.subspan(6, 6), 0);
-    if (!bundler::validationDataWithinRange(
-            bundler::Version::V09, core::UInt256{unboundedBlockBytes}, 0, quantity("0x7fffffffffff")) ||
-        bundler::validationDataWithinRange(
-            bundler::Version::V09, core::UInt256{unboundedBlockBytes}, 0, quantity("0x800000000000"))) {
+    if (!bundler::validationDataWithinRange(bundler::Version::V09, core::UInt256{unboundedBlockBytes}, 0, quantity("0x7fffffffffff")) ||
+        bundler::validationDataWithinRange(bundler::Version::V09, core::UInt256{unboundedBlockBytes}, 0, quantity("0x800000000000"))) {
         return 185;
     }
     auto blockPaymasterBytes = blockRangeBytes;
@@ -818,12 +783,9 @@ int entryPointExecutionSimulation()
     auto changedValidityBlock = block;
     changedValidityBlock.hash = hash(0x12);
     if (!bundler::decodeEntryPointExecutionSimulation(*plan, inRangeReply, block, 0x51) ||
-        !fails(bundler::decodeEntryPointExecutionSimulation(*plan, inRangeReply, block, 0x50),
-            bundler::Error::InvalidValidityRange) ||
-        !fails(bundler::decodeEntryPointExecutionSimulation(*plan, expiredPaymasterReply, block, 0x101),
-            bundler::Error::InvalidValidityRange) ||
-        !fails(bundler::decodeEntryPointExecutionSimulation(*plan, inRangeReply, changedValidityBlock, 0x51),
-            bundler::Error::BlockChanged)) {
+        !fails(bundler::decodeEntryPointExecutionSimulation(*plan, inRangeReply, block, 0x50), bundler::Error::InvalidValidityRange) ||
+        !fails(bundler::decodeEntryPointExecutionSimulation(*plan, expiredPaymasterReply, block, 0x101), bundler::Error::InvalidValidityRange) ||
+        !fails(bundler::decodeEntryPointExecutionSimulation(*plan, inRangeReply, changedValidityBlock, 0x51), bundler::Error::BlockChanged)) {
         return 186;
     }
     core::UInt256::Bytes failedValidationBytes{};
@@ -902,15 +864,11 @@ int entryPointExecutionSimulation()
         return "{\"type\":\"CALL\",\"from\":\"" + plan->simulationCaller.toHex() + "\",\"to\":\"" +
                domain.entryPoint.toHex() + "\",\"logs\":[" + log + (duplicate ? "," + log : "") + "]}";
     };
-    const auto trace =
-        bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{makeTrace(true, false)}});
-    const auto revertedTrace =
-        bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{makeTrace(false, false)}});
-    if (!trace || !trace->success || trace->identity != plan->identity ||
-        trace->actualGasCost != quantity("0x123") || trace->actualGasUsed != quantity("0x456") ||
-        !revertedTrace || revertedTrace->success ||
-        !fails(bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{makeTrace(true, true)}}),
-            bundler::Error::InvalidResult)) {
+    const auto trace = bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{makeTrace(true, false)}});
+    const auto revertedTrace = bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{makeTrace(false, false)}});
+    if (!trace || !trace->success || trace->identity != plan->identity || trace->actualGasCost != quantity("0x123") ||
+        trace->actualGasUsed != quantity("0x456") || !revertedTrace || revertedTrace->success ||
+        !fails(bundler::decodeEntryPointExecutionTrace(*plan, {codec::Success{makeTrace(true, true)}}), bundler::Error::InvalidResult)) {
         return 106;
     }
     auto nested = makeTrace(true, false);
@@ -998,14 +956,12 @@ int aggregation()
     const auto wrongCodePlan =
         bundler::aggregatorCodeReadRequest(domain, block, aggregatorAddress, hash(0x6a));
     if (!wrongCodePlan ||
-        !fails(bundler::decodeAggregatorCodeRead(*wrongCodePlan, {R"("0x6001600055")"}, provider),
-            bundler::Error::IdentityMismatch)) {
+        !fails(bundler::decodeAggregatorCodeRead(*wrongCodePlan, {R"("0x6001600055")"}, provider), bundler::Error::IdentityMismatch)) {
         return 132;
     }
     auto tamperedCodePlan = *codePlan;
     tamperedCodePlan.request.params += " ";
-    if (!fails(bundler::decodeAggregatorCodeRead(tamperedCodePlan, {R"("0x6001600055")"}, provider),
-            bundler::Error::SnapshotMismatch) ||
+    if (!fails(bundler::decodeAggregatorCodeRead(tamperedCodePlan, {R"("0x6001600055")"}, provider), bundler::Error::SnapshotMismatch) ||
         bundler::decodeAggregatorCodeRead(*codePlan, {R"("0x")"}, provider)) {
         return 133;
     }
@@ -1043,8 +999,7 @@ int aggregation()
     for (const auto offset : {std::size_t{32}, std::size_t{64}, std::size_t{96}, std::size_t{128}}) {
         auto malformed = stakeWords;
         malformed[offset] = 1;
-        if (!fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(malformed), provider),
-                bundler::Error::InvalidResult)) {
+        if (!fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(malformed), provider), bundler::Error::InvalidResult)) {
             return 189;
         }
     }
@@ -1054,12 +1009,9 @@ int aggregation()
     shortStake.pop_back();
     auto longStake = stakeWords;
     longStake.push_back(0);
-    if (!fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(malformedBool), provider),
-            bundler::Error::InvalidResult) ||
-        !fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(shortStake), provider),
-            bundler::Error::InvalidResult) ||
-        !fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(longStake), provider),
-            bundler::Error::SizeLimit)) {
+    if (!fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(malformedBool), provider), bundler::Error::InvalidResult) ||
+        !fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(shortStake), provider), bundler::Error::InvalidResult) ||
+        !fails(bundler::decodeAggregatorStakeRead(*stakePlan, stakeReply(longStake), provider), bundler::Error::SizeLimit)) {
         return 190;
     }
     auto unlockedWords = stakeWords;
@@ -1073,8 +1025,7 @@ int aggregation()
     if (!unlocked || unlocked->withdrawTime != 1 ||
         bundler::checkAggregatorStake(*unlocked, *observation, quantity("0x1"), 1) ||
         bundler::checkAggregatorStake(*stake, wrongAllowed, quantity("0x1"), 1) ||
-        !fails(bundler::decodeAggregatorStakeRead(wrongStakePlan, stakeReply(stakeWords), provider),
-            bundler::Error::SnapshotMismatch)) {
+        !fails(bundler::decodeAggregatorStakeRead(wrongStakePlan, stakeReply(stakeWords), provider), bundler::Error::SnapshotMismatch)) {
         return 191;
     }
 
@@ -1088,17 +1039,14 @@ int aggregation()
     };
 
     constexpr std::array referenceDeposits{
-        ReferenceDeposit{bundler::Version::V07, "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
-            "0xd14ef05d49e92465d19d6e895ae1fa9b73a23299"},
-        ReferenceDeposit{bundler::Version::V08, "0x5fbdb2315678afecb367f032d93f642f64180aa3",
-            "0xa2ce981660f25e441481b67fd59e2920dc1f4447"}};
-    constexpr std::string_view referenceReply{
-        "\"0x"
-        "0000000000000000000000000000000000000000000000000de0b6b3a7640000"
-        "0000000000000000000000000000000000000000000000000000000000000000"
-        "0000000000000000000000000000000000000000000000000000000000000000"
-        "0000000000000000000000000000000000000000000000000000000000000000"
-        "0000000000000000000000000000000000000000000000000000000000000000\""};
+        ReferenceDeposit{bundler::Version::V07, "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512", "0xd14ef05d49e92465d19d6e895ae1fa9b73a23299"},
+        ReferenceDeposit{bundler::Version::V08, "0x5fbdb2315678afecb367f032d93f642f64180aa3", "0xa2ce981660f25e441481b67fd59e2920dc1f4447"}};
+    constexpr std::string_view referenceReply{"\"0x"
+                                              "0000000000000000000000000000000000000000000000000de0b6b3a7640000"
+                                              "0000000000000000000000000000000000000000000000000000000000000000"
+                                              "0000000000000000000000000000000000000000000000000000000000000000"
+                                              "0000000000000000000000000000000000000000000000000000000000000000"
+                                              "0000000000000000000000000000000000000000000000000000000000000000\""};
     const auto referenceChain = quantity("0x7a69");
     const bundler::BlockObservation referenceBlock{referenceChain, quantity("0x6"),
         core::Hash256::fromHex("0xb63ade1f2ed1f1b53d45309edbacc27e169ef0282254ef006c54367cf8f12ea1").value()};
@@ -1180,14 +1128,12 @@ int aggregation()
         firstSignature->identity != firstSimulation->identity) {
         return 138;
     }
-    if (!fails(bundler::decodeAggregatorUserOpSignature(*firstSignaturePlan, {codec::Success{R"("0x00")"}}),
-            bundler::Error::InvalidResult)) {
+    if (!fails(bundler::decodeAggregatorUserOpSignature(*firstSignaturePlan, {codec::Success{R"("0x00")"}}), bundler::Error::InvalidResult)) {
         return 139;
     }
     auto tamperedSignaturePlan = *firstSignaturePlan;
     tamperedSignaturePlan.request.params += " ";
-    if (!fails(bundler::decodeAggregatorUserOpSignature(
-                   tamperedSignaturePlan, {codec::Success{dynamicBytesResult(firstFragment)}}),
+    if (!fails(bundler::decodeAggregatorUserOpSignature(tamperedSignaturePlan, {codec::Success{dynamicBytesResult(firstFragment)}}),
             bundler::Error::SnapshotMismatch)) {
         return 140;
     }
@@ -1276,10 +1222,8 @@ int aggregation()
     const auto hasSignature = [&provider](std::string_view signature) {
         return std::ranges::find(provider.inputs, signature) != provider.inputs.end();
     };
-    if (!hasSignature(
-            "validateUserOpSignature((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes))") ||
-        !hasSignature(
-            "aggregateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[])")) {
+    if (!hasSignature("validateUserOpSignature((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes))") ||
+        !hasSignature("aggregateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[])")) {
         return 147;
     }
     constexpr std::array<std::uint8_t, 4> aggregateSignature{0xa1, 0xb2, 0xc3, 0xd4};
@@ -1289,8 +1233,7 @@ int aggregation()
         group->operations.size() != 2) {
         return 148;
     }
-    if (!fails(bundler::decodeAggregatorAggregateSignatures(*groupPlan, {codec::Success{R"("0x")"}}),
-            bundler::Error::InvalidResult)) {
+    if (!fails(bundler::decodeAggregatorAggregateSignatures(*groupPlan, {codec::Success{R"("0x")"}}), bundler::Error::InvalidResult)) {
         return 149;
     }
     const auto preparationFails = [](const auto& result, bundler::Error expected) {
@@ -1298,8 +1241,7 @@ int aggregation()
                std::get<bundler::Error>(result.error()) == expected;
     };
     const std::array<bundler::AggregatorUserOpSignature, 1> unvalidatedOperations{*firstSignature};
-    if (!preparationFails(bundler::aggregatorAggregateSignaturesRequest(
-                              unvalidatedOperations, *observation, address(8), provider),
+    if (!preparationFails(bundler::aggregatorAggregateSignaturesRequest(unvalidatedOperations, *observation, address(8), provider),
             bundler::Error::InvalidSignature)) {
         return 166;
     }
@@ -1307,9 +1249,8 @@ int aggregation()
     mutatedValidatedSignature.signature.front() ^= 0xff;
     const std::array<bundler::AggregatorUserOpSignature, 1> mutatedOperations{mutatedValidatedSignature};
     if (mutatedValidatedSignature.replacementValidated() ||
-        !preparationFails(bundler::aggregatorAggregateSignaturesRequest(
-                              mutatedOperations, *observation, address(8), provider),
-            bundler::Error::InvalidSignature)) {
+        !preparationFails(
+            bundler::aggregatorAggregateSignaturesRequest(mutatedOperations, *observation, address(8), provider), bundler::Error::InvalidSignature)) {
         return 167;
     }
     const std::array<bundler::AggregatorUserOpSignature, 2> duplicateOperations{
@@ -1321,15 +1262,13 @@ int aggregation()
     }
     const std::vector<bundler::AggregatorUserOpSignature> oversizedGroup(33, *firstValidatedSignature);
     if (!preparationFails(
-            bundler::aggregatorAggregateSignaturesRequest(oversizedGroup, *observation, address(8), provider),
-            bundler::Error::SizeLimit)) {
+            bundler::aggregatorAggregateSignaturesRequest(oversizedGroup, *observation, address(8), provider), bundler::Error::SizeLimit)) {
         return 151;
     }
 
     const auto validationPlan = bundler::aggregatorValidateSignaturesRequest(*group, address(8), provider);
     if (!validationPlan || validationPlan->request.method != "eth_call" ||
-        !hasSignature(
-            "validateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],bytes)")) {
+        !hasSignature("validateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],bytes)")) {
         return 152;
     }
     const auto evidence = bundler::decodeAggregatorValidation(*validationPlan, {codec::Success{R"("0x")"}});
@@ -1337,32 +1276,26 @@ int aggregation()
         evidence->group().operations.size() != 2) {
         return 153;
     }
-    if (!fails(bundler::decodeAggregatorValidation(*validationPlan,
-                   {codec::RemoteError{-32000, "aggregator rejected signature", std::nullopt}}),
+    if (!fails(bundler::decodeAggregatorValidation(*validationPlan, {codec::RemoteError{-32000, "aggregator rejected signature", std::nullopt}}),
             bundler::Error::SimulationUnsuccessful) ||
-        !fails(bundler::decodeAggregatorValidation(*validationPlan, {codec::Success{R"("0x00")"}}),
-            bundler::Error::InvalidResult)) {
+        !fails(bundler::decodeAggregatorValidation(*validationPlan, {codec::Success{R"("0x00")"}}), bundler::Error::InvalidResult)) {
         return 154;
     }
     auto tamperedValidationPlan = *validationPlan;
     tamperedValidationPlan.request.params += " ";
-    if (!fails(bundler::decodeAggregatorValidation(tamperedValidationPlan, {codec::Success{R"("0x")"}}),
-            bundler::Error::SnapshotMismatch)) {
+    if (!fails(bundler::decodeAggregatorValidation(tamperedValidationPlan, {codec::Success{R"("0x")"}}), bundler::Error::SnapshotMismatch)) {
         return 155;
     }
 
     const std::array<bundler::AggregatorValidationEvidence, 1> evidenceGroups{*evidence};
     const auto handleCalldata = bundler::handleAggregatedOpsCalldata(evidenceGroups, address(9), provider);
     if (!handleCalldata || handleCalldata->size() <= 4 + 64 ||
-        !hasSignature(
-            "handleAggregatedOps(((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address,bytes)[],address)")) {
+        !hasSignature("handleAggregatedOps(((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],address,bytes)[],address)")) {
         return 156;
     }
     const std::array<bundler::AggregatorValidationEvidence, 2> duplicateGroups{*evidence, *evidence};
-    if (!preparationFails(bundler::handleAggregatedOpsCalldata(duplicateGroups, address(9), provider),
-            bundler::Error::IdentityMismatch) ||
-        !preparationFails(bundler::handleAggregatedOpsCalldata(evidenceGroups, address(0), provider),
-            bundler::Error::InvalidIdentity)) {
+    if (!preparationFails(bundler::handleAggregatedOpsCalldata(duplicateGroups, address(9), provider), bundler::Error::IdentityMismatch) ||
+        !preparationFails(bundler::handleAggregatedOpsCalldata(evidenceGroups, address(0), provider), bundler::Error::InvalidIdentity)) {
         return 157;
     }
 
@@ -1379,10 +1312,8 @@ int aggregation()
         return 173;
     }
     const std::array ordinaryPlans{*ordinarySimulation};
-    const std::array<codec::Reply, 1> ordinaryReplies{
-        codec::Success{executionResultJson(core::UInt256{}, core::UInt256{})}};
-    const auto mixed = bundler::handleMixedAggregatedOpsCalldata(
-        evidenceGroups, ordinaryPlans, ordinaryReplies, address(9), provider);
+    const std::array<codec::Reply, 1> ordinaryReplies{codec::Success{executionResultJson(core::UInt256{}, core::UInt256{})}};
+    const auto mixed = bundler::handleMixedAggregatedOpsCalldata(evidenceGroups, ordinaryPlans, ordinaryReplies, address(9), provider);
 
     // Independent ABI layout for two groups, retaining the ordinary signature.
     constexpr std::size_t argumentHeadEnd = 4 + 2 * 32;
@@ -1391,32 +1322,26 @@ int aggregation()
         return 174;
     }
     const auto aggregateTuple = std::span{*handleCalldata}.subspan(singleGroupStart);
-    std::vector<std::uint8_t> expectedMixed(
-        handleCalldata->begin(), handleCalldata->begin() + static_cast<std::ptrdiff_t>(argumentHeadEnd));
+    std::vector<std::uint8_t> expectedMixed(handleCalldata->begin(), handleCalldata->begin() + static_cast<std::ptrdiff_t>(argumentHeadEnd));
     appendAbiWord(expectedMixed, std::uint64_t{2});
     appendAbiWord(expectedMixed, std::uint64_t{64});
     appendAbiWord(expectedMixed, static_cast<std::uint64_t>(64 + aggregateTuple.size()));
     expectedMixed.insert(expectedMixed.end(), aggregateTuple.begin(), aggregateTuple.end());
     appendAbiWord(expectedMixed, std::uint64_t{96});
     appendAbiWord(expectedMixed, std::uint64_t{0}); // Zero aggregator address.
-    appendAbiWord(
-        expectedMixed, static_cast<std::uint64_t>(96 + 64 + ordinarySimulation->encodedOperation.size()));
+    appendAbiWord(expectedMixed, static_cast<std::uint64_t>(96 + 64 + ordinarySimulation->encodedOperation.size()));
     appendAbiWord(expectedMixed, std::uint64_t{1});
     appendAbiWord(expectedMixed, std::uint64_t{32});
-    expectedMixed.insert(expectedMixed.end(), ordinarySimulation->encodedOperation.begin(),
-        ordinarySimulation->encodedOperation.end());
+    expectedMixed.insert(expectedMixed.end(), ordinarySimulation->encodedOperation.begin(), ordinarySimulation->encodedOperation.end());
     appendAbiWord(expectedMixed, std::uint64_t{0}); // Empty group signature.
     if (!mixed || *mixed != expectedMixed) {
         return 175;
     }
     const std::array<codec::Reply, 1> aggregationRequiredReplies{codec::Success{resultJson}};
-    const std::array<codec::Reply, 1> failedPaymasterReplies{
-        codec::Success{executionResultJson(core::UInt256{}, quantity("0x1"))}};
-    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
-                   evidenceGroups, ordinaryPlans, aggregationRequiredReplies, address(9), provider),
+    const std::array<codec::Reply, 1> failedPaymasterReplies{codec::Success{executionResultJson(core::UInt256{}, quantity("0x1"))}};
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(evidenceGroups, ordinaryPlans, aggregationRequiredReplies, address(9), provider),
             bundler::Error::InvalidSignature) ||
-        !fails(bundler::handleMixedAggregatedOpsCalldata(
-                   evidenceGroups, ordinaryPlans, failedPaymasterReplies, address(9), provider),
+        !fails(bundler::handleMixedAggregatedOpsCalldata(evidenceGroups, ordinaryPlans, failedPaymasterReplies, address(9), provider),
             bundler::Error::InvalidSignature) ||
         !fails(bundler::handleMixedAggregatedOpsCalldata(
                    evidenceGroups, ordinaryPlans, {}, address(9), provider),
@@ -1424,8 +1349,7 @@ int aggregation()
         return 176;
     }
     const std::array duplicateOrdinary{*firstSimulation};
-    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
-                   evidenceGroups, duplicateOrdinary, ordinaryReplies, address(9), provider),
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(evidenceGroups, duplicateOrdinary, ordinaryReplies, address(9), provider),
             bundler::Error::IdentityMismatch)) {
         return 177;
     }
@@ -1437,16 +1361,14 @@ int aggregation()
         return 178;
     }
     const std::array otherPlans{*otherSimulation};
-    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
-                   evidenceGroups, otherPlans, ordinaryReplies, address(9), provider),
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(evidenceGroups, otherPlans, ordinaryReplies, address(9), provider),
             bundler::Error::IdentityMismatch)) {
         return 179;
     }
     auto alteredSimulation = *ordinarySimulation;
     alteredSimulation.request.params += " ";
     const std::array alteredPlans{alteredSimulation};
-    if (!fails(bundler::handleMixedAggregatedOpsCalldata(
-                   evidenceGroups, alteredPlans, ordinaryReplies, address(9), provider),
+    if (!fails(bundler::handleMixedAggregatedOpsCalldata(evidenceGroups, alteredPlans, ordinaryReplies, address(9), provider),
             bundler::Error::SnapshotMismatch)) {
         return 180;
     }
@@ -1534,14 +1456,10 @@ int sponsorBudget()
             bundler::reviewFinalSponsor(*prepared, *candidate, *request, finalResult, context, budget);
         if (!finalReview || finalReview->declaredGasCost != reviewed->declaredGasCost ||
             !bundler::reviewFinalSponsor(*prepared, *candidate, *request,
-                {prefix + R"(,"paymasterVerificationGasLimit":"0x4","paymasterPostOpGasLimit":"0x5"})"},
-                context, budget) ||
-            !fails(bundler::reviewFinalSponsor(*prepared, *candidate, *request, finalResult, "{}", budget),
-                bundler::Error::SnapshotMismatch) ||
-            !fails(bundler::reviewFinalSponsor(*prepared, *prepared, *request, finalResult, context, budget),
-                bundler::Error::SnapshotMismatch) ||
-            !fails(bundler::reviewFinalSponsor(*prepared, *candidate, *request,
-                       {prefix + R"(,"paymasterPostOpGasLimit":"0x6"})"}, context, budget),
+                {prefix + R"(,"paymasterVerificationGasLimit":"0x4","paymasterPostOpGasLimit":"0x5"})"}, context, budget) ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *candidate, *request, finalResult, "{}", budget), bundler::Error::SnapshotMismatch) ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *prepared, *request, finalResult, context, budget), bundler::Error::SnapshotMismatch) ||
+            !fails(bundler::reviewFinalSponsor(*prepared, *candidate, *request, {prefix + R"(,"paymasterPostOpGasLimit":"0x6"})"}, context, budget),
                 bundler::Error::SnapshotMismatch)) {
             return 88;
         }
@@ -1619,8 +1537,7 @@ public:
     std::vector<std::uint8_t> bytes{0xaa, 0xbb};
     std::optional<bundler::SignatureProviderError> error;
 
-    std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> sign(
-        const bundler::ApprovedOperation& approved) override
+    std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> sign(const bundler::ApprovedOperation& approved) override
     {
         ++calls;
         if (error) {
@@ -1754,8 +1671,7 @@ int authorization()
     }
     const auto accepted = bundler::decodeSubmission(*submission, {"\"" + hash(0x5a).toHex() + "\""});
     if (!accepted || *accepted != hash(0x5a) ||
-        !fails(bundler::decodeSubmission(*submission, {"\"" + hash(1).toHex() + "\""}),
-            bundler::Error::IdentityMismatch) ||
+        !fails(bundler::decodeSubmission(*submission, {"\"" + hash(1).toHex() + "\""}), bundler::Error::IdentityMismatch) ||
         bundler::decodeSubmission(*submission, {"null"})) {
         return 53;
     }
@@ -1786,10 +1702,8 @@ int authorization()
     }
     for (auto changedOwner : {bundler::DirectOwnerObservation{domain, later, owner.account, owner.owner},
              bundler::DirectOwnerObservation{domain, block, address(8), owner.owner},
-             bundler::DirectOwnerObservation{
-                 {domain.chainId, address(8), domain.version}, block, owner.account, owner.owner},
-             bundler::DirectOwnerObservation{{domain.chainId, domain.entryPoint, bundler::Version::V07},
-                 block, owner.account, owner.owner}}) {
+             bundler::DirectOwnerObservation{{domain.chainId, address(8), domain.version}, block, owner.account, owner.owner},
+             bundler::DirectOwnerObservation{{domain.chainId, domain.entryPoint, bundler::Version::V07}, block, owner.account, owner.owner}}) {
         const bundler::DirectOwnerVerifier invalid{changedOwner, std::cref(recovery), std::cref(provider)};
         if (invalid.verify(*approved, signature)) {
             return 62;
@@ -1859,14 +1773,11 @@ int authorization()
     const codec::Success entryResult{"\"0x" + addressWord(domain.entryPoint) + "\""};
     const codec::Success nonceResult{"\"" + core::Hash256{input.nonce.bytes()}.toHex() + "\""};
     const auto checked = bundler::decodeDirectOwnerRead(*reads, ownerResult, entryResult, nonceResult);
-    if (!checked || checked->owner != owner.owner || checked->account != address(3) ||
-        checked->block != block || checked->domain.entryPoint != domain.entryPoint ||
-        !fails(bundler::decodeDirectOwnerRead(*reads, entryResult, entryResult, nonceResult),
-            bundler::Error::IdentityMismatch) ||
-        !fails(bundler::decodeDirectOwnerRead(*reads, ownerResult, ownerResult, nonceResult),
-            bundler::Error::IdentityMismatch) ||
-        !fails(bundler::decodeDirectOwnerRead(*reads, ownerResult, entryResult, {ownerResult.json}),
-            bundler::Error::IdentityMismatch) ||
+    if (!checked || checked->owner != owner.owner || checked->account != address(3) || checked->block != block ||
+        checked->domain.entryPoint != domain.entryPoint ||
+        !fails(bundler::decodeDirectOwnerRead(*reads, entryResult, entryResult, nonceResult), bundler::Error::IdentityMismatch) ||
+        !fails(bundler::decodeDirectOwnerRead(*reads, ownerResult, ownerResult, nonceResult), bundler::Error::IdentityMismatch) ||
+        !fails(bundler::decodeDirectOwnerRead(*reads, ownerResult, entryResult, {ownerResult.json}), bundler::Error::IdentityMismatch) ||
         bundler::decodeDirectOwnerRead(*reads, {"\"0x1\""}, entryResult, nonceResult) ||
         bundler::decodeDirectOwnerRead(*reads, {"null"}, entryResult, nonceResult)) {
         return 72;

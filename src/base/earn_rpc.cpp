@@ -58,16 +58,14 @@ std::string callParams(const evm::contract::Call& call, const base::finality::Bl
 
 }
 
-VaultReadSession::VaultReadSession(
-    client::Client& client, const VaultPolicy& policy, Plan plan, transport::Options options)
+VaultReadSession::VaultReadSession(client::Client& client, const VaultPolicy& policy, Plan plan, transport::Options options)
     : m_client{client}, m_id{policy.id}, m_policy{policy}, m_plan(std::move(plan)), m_options(options)
 {
     m_policy.id = m_id;
 }
 
 std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::create(
-    client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block,
-    transport::Options options)
+    client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     auto plan = prepareVaultRead(policy, block);
     if (!plan) {
@@ -76,9 +74,8 @@ std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSess
     return std::unique_ptr<VaultReadSession>{new VaultReadSession{client, policy, std::move(*plan), options}};
 }
 
-std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createComparison(
-    client::Client& client, std::uint16_t status, std::string_view body, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block, transport::Options options)
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createComparison(client::Client& client, std::uint16_t status,
+    std::string_view body, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     auto session = create(client, policy, block, options);
     if (!session) {
@@ -93,9 +90,8 @@ std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSess
     return session;
 }
 
-std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createPosition(
-    client::Client& client, const core::Address& wallet, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block, transport::Options options)
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createPosition(client::Client& client,
+    const core::Address& wallet, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     if (wallet == core::Address{core::Address::Bytes{}}) {
         return std::unexpected{VaultReadFailure{VaultReadError::InvalidPolicy}};
@@ -130,8 +126,7 @@ std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSess
 }
 
 std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createQueue(
-    client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block,
-    transport::Options options)
+    client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     auto plan = prepareQueueRead(policy, block);
     if (!plan) {
@@ -140,9 +135,8 @@ std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSess
     return std::unique_ptr<VaultReadSession>{new VaultReadSession{client, policy, std::move(*plan), options}};
 }
 
-std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createQueueComparison(
-    client::Client& client, std::uint16_t status, std::string_view body, const VaultPolicy& policy,
-    const base::finality::BlockPosition& block, transport::Options options)
+std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSession::createQueueComparison(client::Client& client,
+    std::uint16_t status, std::string_view body, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options)
 {
     auto session = createQueue(client, policy, block, options);
     if (!session) {
@@ -157,8 +151,7 @@ std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> VaultReadSess
     return session;
 }
 
-VaultReadSession::Result VaultReadSession::dispatch(
-    std::string_view method, std::string_view params, Phase next)
+VaultReadSession::Result VaultReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();
@@ -216,9 +209,8 @@ VaultReadSession::Result VaultReadSession::readPosition()
 
 VaultReadSession::Result VaultReadSession::finishQueue(const QueueReadPlan& plan)
 {
-    const std::array replies{QueueReadReply{plan[0], m_words[0]}, QueueReadReply{plan[1], m_words[1]},
-        QueueReadReply{plan[2], m_words[2]}, QueueReadReply{plan[3], m_words[3]},
-        QueueReadReply{plan[4], m_words[4]}, QueueReadReply{plan[5], m_words[5]},
+    const std::array replies{QueueReadReply{plan[0], m_words[0]}, QueueReadReply{plan[1], m_words[1]}, QueueReadReply{plan[2], m_words[2]},
+        QueueReadReply{plan[3], m_words[3]}, QueueReadReply{plan[4], m_words[4]}, QueueReadReply{plan[5], m_words[5]},
         QueueReadReply{plan[6], m_words[6]}};
     if (m_body) {
         auto compared = compareQueueRead(m_status, *m_body, m_policy, selectedBlock(), replies);
@@ -242,9 +234,8 @@ VaultReadSession::Result VaultReadSession::finish()
         return finishQueue(*queue);
     }
     const auto& plan = std::get<VaultReadPlan>(m_plan);
-    const std::array replies{VaultReadReply{plan[0], m_words[0]}, VaultReadReply{plan[1], m_words[1]},
-        VaultReadReply{plan[2], m_words[2]}, VaultReadReply{plan[3], m_words[3]},
-        VaultReadReply{plan[4], m_words[4]}, VaultReadReply{plan[5], m_words[5]}};
+    const std::array replies{VaultReadReply{plan[0], m_words[0]}, VaultReadReply{plan[1], m_words[1]}, VaultReadReply{plan[2], m_words[2]},
+        VaultReadReply{plan[3], m_words[3]}, VaultReadReply{plan[4], m_words[4]}, VaultReadReply{plan[5], m_words[5]}};
     if (m_body) {
         auto comparison = compareVaultRead(m_status, *m_body, m_policy, selectedBlock(), replies);
         if (!comparison) {

@@ -31,8 +31,7 @@ enum class Error {
     InvalidWord
 };
 
-using Failure = std::variant<Error, SupplyReadFailure, evm::events::rpc::Failure,
-    onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
+using Failure = std::variant<Error, SupplyReadFailure, evm::events::rpc::Failure, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
 
 using Observation = std::variant<SupplyChainObservation, SupplyComparison>;
 
@@ -59,13 +58,11 @@ enum class Phase {
 class SupplyReadSession final {
 public:
     [[nodiscard]] static std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> create(
-        onchain::rpc::client::Client& client, const SupplyReadPolicy& policy,
-        const base::finality::BlockPosition& block, transport::Options options);
+        onchain::rpc::client::Client& client, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block, transport::Options options);
 
     /** @brief Decode and scale the associated API response before any I/O. */
-    [[nodiscard]] static std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> createComparison(
-        onchain::rpc::client::Client& client, std::uint16_t status, std::string_view body,
-        const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
+    [[nodiscard]] static std::expected<std::unique_ptr<SupplyReadSession>, SupplyReadFailure> createComparison(onchain::rpc::client::Client& client,
+        std::uint16_t status, std::string_view body, const SupplyReadPolicy& policy, const base::finality::BlockPosition& block,
         transport::Options options);
 
     SupplyReadSession(const SupplyReadSession&) = delete;
@@ -86,8 +83,7 @@ private:
 
     using Result = std::expected<std::optional<Observation>, Failure>;
 
-    SupplyReadSession(onchain::rpc::client::Client& client, SupplyReadPolicy policy, SupplyReadPlan plan,
-        transport::Options options);
+    SupplyReadSession(onchain::rpc::client::Client& client, SupplyReadPolicy policy, SupplyReadPlan plan, transport::Options options);
 
     [[nodiscard]] Result dispatch(std::string_view method, std::string_view params, Phase next);
     [[nodiscard]] Result readHeader(Phase next);

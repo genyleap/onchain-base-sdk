@@ -64,8 +64,7 @@ inline constexpr std::size_t maximumCborSize{65535};
 
 /** @brief Schema 2 only; bounded definite-length CBOR profile. */
 [[nodiscard]] std::expected<Bytes, Error> encodeStructured(const StructuredAttribution& value);
-[[nodiscard]] std::expected<std::optional<StructuredDecoded>, Error> decodeStructured(
-    std::span<const std::uint8_t> data);
+[[nodiscard]] std::expected<std::optional<StructuredDecoded>, Error> decodeStructured(std::span<const std::uint8_t> data);
 
 /** @brief Encode only the suffix; no mutation of calls, signing or registry lookup. */
 [[nodiscard]] std::expected<Bytes, Error> encode(const Attribution& value);

@@ -79,8 +79,7 @@ std::expected<void, Failure> validate(const Route& route, const core::Address& r
     return {};
 }
 
-std::expected<contract::Call, Failure> prepare(
-    contract::Target target, const Selector& selector, std::span<const abi::Value> values)
+std::expected<contract::Call, Failure> prepare(contract::Target target, const Selector& selector, std::span<const abi::Value> values)
 {
     const auto parameters = abi::encode(values);
     if (!parameters) {
@@ -93,8 +92,7 @@ std::expected<contract::Call, Failure> prepare(
     return std::move(*call);
 }
 
-std::expected<contract::Call, Failure> flagCall(
-    contract::Target target, const core::Hash256& hash, const Selector& selector, bool l2)
+std::expected<contract::Call, Failure> flagCall(contract::Target target, const core::Hash256& hash, const Selector& selector, bool l2)
 {
     const bool supported = l2 ? target.chainId == number(baseMainnet) || target.chainId == number(baseSepolia)
                               : target.chainId == number(ethereum) || target.chainId == number(sepolia);
@@ -117,8 +115,7 @@ std::expected<Transfer, Failure> bridgeETHTo(const Route& route, const core::Add
     if (!checked) {
         return std::unexpected{checked.error()};
     }
-    const std::array values{abi::Value{recipient}, abi::Value{number(minimumGas)},
-        abi::Value{abi::Bytes{extraData.begin(), extraData.end()}}};
+    const std::array values{abi::Value{recipient}, abi::Value{number(minimumGas)}, abi::Value{abi::Bytes{extraData.begin(), extraData.end()}}};
     auto call = prepare(route.local, ethSelector, values);
     if (!call) {
         return std::unexpected{call.error()};
@@ -126,9 +123,8 @@ std::expected<Transfer, Failure> bridgeETHTo(const Route& route, const core::Add
     return Transfer{std::move(*call), route.remote, amount};
 }
 
-std::expected<Transfer, Failure> bridgeERC20To(const Route& route, const TokenPair& tokens,
-    const core::Address& recipient, const core::UInt256& amount, std::uint32_t minimumGas,
-    std::span<const std::uint8_t> extraData)
+std::expected<Transfer, Failure> bridgeERC20To(const Route& route, const TokenPair& tokens, const core::Address& recipient,
+    const core::UInt256& amount, std::uint32_t minimumGas, std::span<const std::uint8_t> extraData)
 {
     const auto checked = validate(route, recipient, amount, minimumGas, extraData);
     if (!checked) {
@@ -137,9 +133,8 @@ std::expected<Transfer, Failure> bridgeERC20To(const Route& route, const TokenPa
     if (tokens.local == zeroAddress || tokens.remote == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
     }
-    const std::array values{abi::Value{tokens.local}, abi::Value{tokens.remote}, abi::Value{recipient},
-        abi::Value{amount}, abi::Value{number(minimumGas)},
-        abi::Value{abi::Bytes{extraData.begin(), extraData.end()}}};
+    const std::array values{abi::Value{tokens.local}, abi::Value{tokens.remote}, abi::Value{recipient}, abi::Value{amount},
+        abi::Value{number(minimumGas)}, abi::Value{abi::Bytes{extraData.begin(), extraData.end()}}};
     auto call = prepare(route.local, tokenSelector, values);
     if (!call) {
         return std::unexpected{call.error()};
@@ -147,15 +142,13 @@ std::expected<Transfer, Failure> bridgeERC20To(const Route& route, const TokenPa
     return Transfer{std::move(*call), route.remote, {}};
 }
 
-std::expected<core::Hash256, Failure> hashWithdrawal(
-    const Withdrawal& withdrawal, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, Failure> hashWithdrawal(const Withdrawal& withdrawal, const crypto::KeccakProvider& provider)
 {
     if (withdrawal.data.size() > maximumWithdrawalData) {
         return std::unexpected{Failure{Error::SizeLimit}};
     }
-    const std::array values{abi::Value{withdrawal.nonce}, abi::Value{withdrawal.sender},
-        abi::Value{withdrawal.target}, abi::Value{withdrawal.value}, abi::Value{withdrawal.gasLimit},
-        abi::Value{abi::Bytes{withdrawal.data.begin(), withdrawal.data.end()}}};
+    const std::array values{abi::Value{withdrawal.nonce}, abi::Value{withdrawal.sender}, abi::Value{withdrawal.target}, abi::Value{withdrawal.value},
+        abi::Value{withdrawal.gasLimit}, abi::Value{abi::Bytes{withdrawal.data.begin(), withdrawal.data.end()}}};
     const auto encoded = abi::encode(values);
     if (!encoded) {
         return std::unexpected{Failure{encoded.error()}};
@@ -229,16 +222,14 @@ aggregate::Schema tuple(std::vector<aggregate::Schema> children)
 
 aggregate::Schema withdrawalSchema()
 {
-    return tuple({scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::Address),
-        scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 256),
-        scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::DynamicBytes)});
+    return tuple({scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address),
+        scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::DynamicBytes)});
 }
 
 aggregate::Node withdrawalNode(const Withdrawal& withdrawal)
 {
-    return {aggregate::Node::Children{{abi::ScalarValue{withdrawal.nonce}},
-        {abi::ScalarValue{withdrawal.sender}}, {abi::ScalarValue{withdrawal.target}},
-        {abi::ScalarValue{withdrawal.value}}, {abi::ScalarValue{withdrawal.gasLimit}},
+    return {aggregate::Node::Children{{abi::ScalarValue{withdrawal.nonce}}, {abi::ScalarValue{withdrawal.sender}},
+        {abi::ScalarValue{withdrawal.target}}, {abi::ScalarValue{withdrawal.value}}, {abi::ScalarValue{withdrawal.gasLimit}},
         {abi::ScalarValue{abi::Bytes{withdrawal.data.begin(), withdrawal.data.end()}}}}};
 }
 
@@ -264,9 +255,8 @@ std::expected<contract::Call, Failure> aggregateCall(contract::Target target, co
 
 }
 
-std::expected<ObservedWithdrawal, Failure> decodeMessagePassed(const PortalRoute& route,
-    const evm::events::LogPosition& position, const core::Address& emitter, bool removed,
-    std::span<const core::Hash256> topics, std::span<const std::uint8_t> data,
+std::expected<ObservedWithdrawal, Failure> decodeMessagePassed(const PortalRoute& route, const evm::events::LogPosition& position,
+    const core::Address& emitter, bool removed, std::span<const core::Hash256> topics, std::span<const std::uint8_t> data,
     const crypto::KeccakProvider& provider)
 {
     if (!portalRouteValid(route)) {
@@ -329,10 +319,9 @@ std::expected<ObservedWithdrawal, Failure> decodeMessagePassed(const PortalRoute
         fields.value, fields.gasLimit, std::move(payload)};
 }
 
-std::expected<WithdrawalStatus, Failure> reconcileWithdrawal(const PortalRoute& route,
-    const ObservedWithdrawal& withdrawal, const FlagObservation& sent, const FlagObservation& finalized,
-    const core::Address& expectedProofSubmitter, const std::optional<ReadinessObservation>& readiness,
-    const crypto::KeccakProvider& provider)
+std::expected<WithdrawalStatus, Failure> reconcileWithdrawal(const PortalRoute& route, const ObservedWithdrawal& withdrawal,
+    const FlagObservation& sent, const FlagObservation& finalized, const core::Address& expectedProofSubmitter,
+    const std::optional<ReadinessObservation>& readiness, const crypto::KeccakProvider& provider)
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};
@@ -353,8 +342,7 @@ std::expected<WithdrawalStatus, Failure> reconcileWithdrawal(const PortalRoute& 
             sent.block.hash != withdrawal.position.block.hash)) {
         return std::unexpected{Failure{Error::ObservationMismatch}};
     }
-    const Withdrawal fields{withdrawal.nonce, withdrawal.sender, withdrawal.target, withdrawal.value,
-        withdrawal.gasLimit, withdrawal.data};
+    const Withdrawal fields{withdrawal.nonce, withdrawal.sender, withdrawal.target, withdrawal.value, withdrawal.gasLimit, withdrawal.data};
     const auto computed = hashWithdrawal(fields, provider);
     if (!computed) {
         return std::unexpected{computed.error()};
@@ -379,8 +367,7 @@ std::expected<WithdrawalStatus, Failure> reconcileWithdrawal(const PortalRoute& 
     return readiness ? WithdrawalStatus::ReadyAtObservation : WithdrawalStatus::Sent;
 }
 
-std::expected<core::Hash256, Failure> hashOutputRootV0(
-    const OutputRootProof& proof, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, Failure> hashOutputRootV0(const OutputRootProof& proof, const crypto::KeccakProvider& provider)
 {
     if (proof.version != zeroHash) {
         return std::unexpected{Failure{Error::UnsupportedOutputVersion}};
@@ -402,8 +389,7 @@ namespace {
 
 namespace rlp = encoding::rlp;
 
-std::expected<core::Hash256, Failure> proofDigest(
-    std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, Failure> proofDigest(std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
 {
     const auto digest = provider.digest(std::as_bytes(data));
     if (!digest) {
@@ -412,8 +398,7 @@ std::expected<core::Hash256, Failure> proofDigest(
     return *digest;
 }
 
-std::expected<void, Failure> boundProof(
-    std::span<const std::vector<std::uint8_t>> nodes, std::size_t& remaining)
+std::expected<void, Failure> boundProof(std::span<const std::vector<std::uint8_t>> nodes, std::size_t& remaining)
 {
     if (nodes.empty()) {
         return std::unexpected{Failure{Error::EmptyProof}};
@@ -550,10 +535,8 @@ std::expected<rlp::Bytes, Failure> trieValue(const core::Hash256& root, const co
 
 }
 
-std::expected<void, Failure> verifySentMessageV0(const PortalRoute& route,
-    const core::Hash256& withdrawalHash, const OutputRootProof& outputRoot,
-    const core::Hash256& expectedOutputRoot, const core::Hash256& expectedCodeHash,
-    std::span<const std::vector<std::uint8_t>> accountProof,
+std::expected<void, Failure> verifySentMessageV0(const PortalRoute& route, const core::Hash256& withdrawalHash, const OutputRootProof& outputRoot,
+    const core::Hash256& expectedOutputRoot, const core::Hash256& expectedCodeHash, std::span<const std::vector<std::uint8_t>> accountProof,
     std::span<const std::vector<std::uint8_t>> storageProof, const crypto::KeccakProvider& provider)
 {
     if (!portalRouteValid(route)) {
@@ -621,11 +604,9 @@ std::expected<void, Failure> verifySentMessageV0(const PortalRoute& route,
     return {};
 }
 
-std::expected<contract::Call, Failure> proveWithdrawalV180(const PortalRoute& route,
-    const Withdrawal& withdrawal, const core::Hash256& expectedWithdrawalHash,
-    const core::UInt256& disputeGameIndex, const OutputRootProof& outputRoot,
-    const core::Hash256& expectedOutputRoot, std::span<const std::vector<std::uint8_t>> proofNodes,
-    const crypto::KeccakProvider& provider)
+std::expected<contract::Call, Failure> proveWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
+    const core::Hash256& expectedWithdrawalHash, const core::UInt256& disputeGameIndex, const OutputRootProof& outputRoot,
+    const core::Hash256& expectedOutputRoot, std::span<const std::vector<std::uint8_t>> proofNodes, const crypto::KeccakProvider& provider)
 {
     if (proofNodes.empty()) {
         return std::unexpected{Failure{Error::EmptyProof}};
@@ -655,25 +636,22 @@ std::expected<contract::Call, Failure> proveWithdrawalV180(const PortalRoute& ro
         return std::unexpected{Failure{Error::HashMismatch}};
     }
     const auto word = scalar(abi::ScalarKind::FixedBytes, 32);
-    const auto schema =
-        tuple({withdrawalSchema(), scalar(abi::ScalarKind::Unsigned, 256), tuple({word, word, word, word}),
-            {.kind = aggregate::Kind::DynamicArray, .children = {scalar(abi::ScalarKind::DynamicBytes)}}});
+    const auto schema = tuple({withdrawalSchema(), scalar(abi::ScalarKind::Unsigned, 256), tuple({word, word, word, word}),
+        {.kind = aggregate::Kind::DynamicArray, .children = {scalar(abi::ScalarKind::DynamicBytes)}}});
     aggregate::Node::Children nodes;
     nodes.reserve(proofNodes.size());
     for (const auto& node : proofNodes) {
         nodes.push_back({abi::ScalarValue{abi::Bytes{node.begin(), node.end()}}});
     }
-    const aggregate::Node value{
-        aggregate::Node::Children{withdrawalNode(withdrawal), {abi::ScalarValue{disputeGameIndex}},
-            {aggregate::Node::Children{hashNode(outputRoot.version), hashNode(outputRoot.stateRoot),
-                hashNode(outputRoot.messagePasserStorageRoot), hashNode(outputRoot.latestBlockHash)}},
-            {std::move(nodes)}}};
+    const aggregate::Node value{aggregate::Node::Children{withdrawalNode(withdrawal), {abi::ScalarValue{disputeGameIndex}},
+        {aggregate::Node::Children{hashNode(outputRoot.version), hashNode(outputRoot.stateRoot), hashNode(outputRoot.messagePasserStorageRoot),
+            hashNode(outputRoot.latestBlockHash)}},
+        {std::move(nodes)}}};
     return aggregateCall(route.portal, {0x48, 0x70, 0x49, 0x6f}, schema, value);
 }
 
-std::expected<contract::Call, Failure> finalizeWithdrawalV180(const PortalRoute& route,
-    const Withdrawal& withdrawal, const core::Hash256& expectedWithdrawalHash,
-    const core::Address& proofSubmitter, const crypto::KeccakProvider& provider)
+std::expected<contract::Call, Failure> finalizeWithdrawalV180(const PortalRoute& route, const Withdrawal& withdrawal,
+    const core::Hash256& expectedWithdrawalHash, const core::Address& proofSubmitter, const crypto::KeccakProvider& provider)
 {
     if (proofSubmitter == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -688,8 +666,7 @@ std::expected<contract::Call, Failure> finalizeWithdrawalV180(const PortalRoute&
     return aggregateCall(route.portal, {0x43, 0xca, 0x1c, 0x50}, schema, value);
 }
 
-std::expected<contract::Call, Failure> checkWithdrawalV180(
-    const PortalRoute& route, const core::Hash256& hash, const core::Address& proofSubmitter)
+std::expected<contract::Call, Failure> checkWithdrawalV180(const PortalRoute& route, const core::Hash256& hash, const core::Address& proofSubmitter)
 {
     if (!portalRouteValid(route)) {
         return std::unexpected{Failure{Error::UnsupportedRoute}};

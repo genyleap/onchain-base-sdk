@@ -30,8 +30,7 @@ Hash256 hash(std::uint8_t last)
     return Hash256{bytes};
 }
 
-std::string json(std::string_view type = "0x2", std::string_view l1 = "0x1a0",
-    std::string_view status = "0x1", Hash256 transaction = hash(1))
+std::string json(std::string_view type = "0x2", std::string_view l1 = "0x1a0", std::string_view status = "0x1", Hash256 transaction = hash(1))
 {
     return R"({"transactionHash":")" + transaction.toHex() + R"(","blockHash":")" + hash(2).toHex() +
            R"(","blockNumber":"0xa","type":")" + std::string{type} +
@@ -81,8 +80,7 @@ int invalid()
         !fails(receipt::decodeFees(chain, hash(9), {json()}), receipt::Error::TransactionMismatch) ||
         !fails(receipt::decodeFees(chain, hash(1), {json("0x7e")}), receipt::Error::UnsupportedType) ||
         !fails(receipt::decodeFees(chain, hash(1), {json("0x2", "0x01")}), receipt::Error::InvalidQuantity) ||
-        !fails(receipt::decodeFees(chain, hash(1), {json("0x2", "0x0", "0x2")}),
-            receipt::Error::InvalidStatus)) {
+        !fails(receipt::decodeFees(chain, hash(1), {json("0x2", "0x0", "0x2")}), receipt::Error::InvalidStatus)) {
         return 4;
     }
     auto missing = json();
@@ -145,12 +143,9 @@ int operatorParameters()
             return 10;
         }
     }
-    if (!fails(
-            decode(R"("operatorFeeScalar":"0x0","operatorFeeScalar":"0x1",)"), codec::Error::DuplicateKey) ||
-        !fails(receipt::decodeFeesWithOperatorParameters(chain, hash(9), {json()}),
-            receipt::Error::TransactionMismatch) ||
-        !fails(receipt::decodeFeesWithOperatorParameters(chain, hash(1), {json("0x7e")}),
-            receipt::Error::UnsupportedType)) {
+    if (!fails(decode(R"("operatorFeeScalar":"0x0","operatorFeeScalar":"0x1",)"), codec::Error::DuplicateKey) ||
+        !fails(receipt::decodeFeesWithOperatorParameters(chain, hash(9), {json()}), receipt::Error::TransactionMismatch) ||
+        !fails(receipt::decodeFeesWithOperatorParameters(chain, hash(1), {json("0x7e")}), receipt::Error::UnsupportedType)) {
         return 11;
     }
     return 0;

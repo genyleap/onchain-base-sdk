@@ -54,8 +54,7 @@ std::string_view trimOws(std::string_view value) noexcept
     return value;
 }
 
-std::expected<std::string_view, Error> selectHeader(
-    std::span<const Header> headers, std::string_view name, Error missing, Error duplicate)
+std::expected<std::string_view, Error> selectHeader(std::span<const Header> headers, std::string_view name, Error missing, Error duplicate)
 {
     if (headers.size() > maximumHeaderCount) {
         return std::unexpected{Error::HeaderLimit};
@@ -99,8 +98,7 @@ std::expected<std::span<const Header>, Error> projectHeaders(
 
 }
 
-std::expected<Requirement, Failure> decodeRequired(
-    std::uint16_t status, std::span<const Header> headers, const Policy& policy)
+std::expected<Requirement, Failure> decodeRequired(std::uint16_t status, std::span<const Header> headers, const Policy& policy)
 {
     if (status != 402) {
         return std::unexpected{Failure{Error::UnexpectedStatus}};
@@ -121,8 +119,7 @@ std::expected<Requirement, Failure> decodeRequired(
     return std::move(*result);
 }
 
-std::expected<Requirement, Failure> decodeRequired(
-    const transport::http::Response& response, const Policy& policy)
+std::expected<Requirement, Failure> decodeRequired(const transport::http::Response& response, const Policy& policy)
 {
     if (response.status() != 402) {
         return std::unexpected{Failure{Error::UnexpectedStatus}};
@@ -157,8 +154,7 @@ std::expected<SettlementResponse, SettlementFailure> decodeResponse(
     return SettlementResponse{.httpStatus = status, .report = std::move(*report)};
 }
 
-std::expected<SettlementResponse, SettlementFailure> decodeResponse(
-    const transport::http::Response& response, const json::SettlementPolicy& policy)
+std::expected<SettlementResponse, SettlementFailure> decodeResponse(const transport::http::Response& response, const json::SettlementPolicy& policy)
 {
     std::array<Header, maximumHeaderCount> storage{};
     const auto headers = projectHeaders(response, storage);

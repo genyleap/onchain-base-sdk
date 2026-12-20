@@ -106,8 +106,7 @@ public:
     [[nodiscard]] std::expected<void, Error> connect(Options options, SessionCompletion completion);
 
     /** @brief Copy and accept one nonempty UTF-8 message on an open session. */
-    [[nodiscard]] std::expected<void, Error> send(
-        std::string_view payload, Options options, SessionCompletion completion);
+    [[nodiscard]] std::expected<void, Error> send(std::string_view payload, Options options, SessionCompletion completion);
 
     /** @brief Accept one bounded text receive on an open session; empty text is valid. */
     [[nodiscard]] std::expected<void, Error> receive(Options options, Completion completion);

@@ -55,8 +55,7 @@ std::string hex(const Bytes& value)
 
 Registry registry()
 {
-    return {UInt256::fromQuantity("0x2105").value(),
-        Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()};
+    return {UInt256::fromQuantity("0x2105").value(), Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()};
 }
 
 std::optional<Attribution> compact(std::string_view name)

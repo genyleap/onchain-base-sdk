@@ -47,8 +47,7 @@ rpc::Block block()
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -96,8 +95,7 @@ bool pending(const std::expected<std::optional<rpc::Observation>, rpc::ReadFailu
     return result && !*result;
 }
 
-bool failed(
-    const std::expected<std::optional<rpc::Observation>, rpc::ReadFailure>& result, rpc::Error expected)
+bool failed(const std::expected<std::optional<rpc::Observation>, rpc::ReadFailure>& result, rpc::Error expected)
 {
     if (result) {
         return false;
@@ -115,8 +113,7 @@ int reads()
     for (std::size_t i{}; i < queries.size(); ++i) {
         ScriptedTransport io;
         client::Client endpoint{io};
-        auto made = rpc::ReadSession::create(
-            endpoint, quantity("0x14a34"), oracle::Profile::Isthmus, block(), queries[i], controls());
+        auto made = rpc::ReadSession::create(endpoint, quantity("0x14a34"), oracle::Profile::Isthmus, block(), queries[i], controls());
         if (!made) {
             return 1;
         }
@@ -179,12 +176,9 @@ int failures()
                 return 12;
             }
         } else {
-            if (!pending(result) ||
-                !io.finish(
-                    mode == 2 ? response(2, R"("0x")")
-                    : mode == 3
-                        ? R"({"jsonrpc":"2.0","id":"2","error":{"code":-32000,"message":"unavailable"}})"
-                        : response(2, "\"" + hash(7).toHex() + "\""))) {
+            if (!pending(result) || !io.finish(mode == 2   ? response(2, R"("0x")")
+                                               : mode == 3 ? R"({"jsonrpc":"2.0","id":"2","error":{"code":-32000,"message":"unavailable"}})"
+                                                           : response(2, "\"" + hash(7).toHex() + "\""))) {
                 return 13;
             }
             result = session.advance();

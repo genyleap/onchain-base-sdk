@@ -140,10 +140,9 @@ struct Exchange final {
     bool pending{};
     std::optional<Result> result{};
 
-    Exchange(net::io_context& io, ssl::context& context, const WssEndpoint& endpoint, Request value,
-        Completion callback)
-        : request(std::move(value)), completion(std::move(callback)), stream(io, context),
-          buffer(request.options().replyLimit + 1), host(endpoint.hostname), target(endpoint.target)
+    Exchange(net::io_context& io, ssl::context& context, const WssEndpoint& endpoint, Request value, Completion callback)
+        : request(std::move(value)), completion(std::move(callback)), stream(io, context), buffer(request.options().replyLimit + 1),
+          host(endpoint.hostname), target(endpoint.target)
     {
         if (endpoint.port != 443) {
             host += ":" + std::to_string(endpoint.port);
@@ -222,10 +221,9 @@ struct Exchange final {
             break;
         case Stage::Write:
             delivery = Delivery::Unknown;
-            stream.async_write(net::buffer(request.payload().data(), request.payload().size()),
-                [this](error_code error, std::size_t) noexcept {
-                    advance(error, Stage::Read, Error::IoFailure);
-                });
+            stream.async_write(net::buffer(request.payload().data(), request.payload().size()), [this](error_code error, std::size_t) noexcept {
+                advance(error, Stage::Read, Error::IoFailure);
+            });
             break;
         case Stage::Read:
             // One sentinel byte permits a bounded, explicit size rejection before
@@ -328,8 +326,7 @@ std::expected<void, Error> WssTransport::submit(Request request, Completion comp
     if (!validUtf8(request.payload())) {
         return std::unexpected{Error::InvalidPayload};
     }
-    auto exchange = std::make_unique<Exchange>(
-        m_impl->io, m_impl->context, m_impl->endpoint, std::move(request), std::move(completion));
+    auto exchange = std::make_unique<Exchange>(m_impl->io, m_impl->context, m_impl->endpoint, std::move(request), std::move(completion));
     auto* handle = exchange->stream.next_layer().native_handle();
     const auto* host = m_impl->endpoint.hostname.c_str();
     SSL_set_hostflags(handle, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
@@ -523,12 +520,11 @@ struct WssSession::Impl final {
             break;
         case SessionOperation::Send:
             operation->delivery = Delivery::Unknown;
-            stream->async_write(
-                net::buffer(operation->payload), [this](error_code error, std::size_t) noexcept {
-                    if (validateProgress(error, Error::IoFailure)) {
-                        succeed();
-                    }
-                });
+            stream->async_write(net::buffer(operation->payload), [this](error_code error, std::size_t) noexcept {
+                if (validateProgress(error, Error::IoFailure)) {
+                    succeed();
+                }
+            });
             break;
         case SessionOperation::Receive:
             stream->async_read_some(buffer, operation->options.replyLimit + 1 - buffer.size(),
@@ -681,8 +677,7 @@ std::expected<void, Error> WssSession::connect(Options options, SessionCompletio
     return m_impl->accept(SessionOperation::Connect, options, {}, std::move(completion));
 }
 
-std::expected<void, Error> WssSession::send(
-    std::string_view payload, Options options, SessionCompletion completion)
+std::expected<void, Error> WssSession::send(std::string_view payload, Options options, SessionCompletion completion)
 {
     if (payload.empty()) {
         return std::unexpected{Error::EmptyPayload};

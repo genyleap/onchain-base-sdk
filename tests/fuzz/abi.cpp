@@ -54,8 +54,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const agg::Schema schema{.kind = agg::Kind::Tuple,
         .children = {scalar(abi::ScalarKind::DynamicBytes),
             {.kind = agg::Kind::DynamicArray,
-                .children = {{.kind = agg::Kind::Tuple,
-                    .children = {scalar(abi::ScalarKind::Unsigned, 16), scalar(abi::ScalarKind::String)}}}},
+                .children = {{.kind = agg::Kind::Tuple, .children = {scalar(abi::ScalarKind::Unsigned, 16), scalar(abi::ScalarKind::String)}}}},
             {.kind = agg::Kind::FixedArray, .count = 2, .children = {scalar(abi::ScalarKind::Bool)}}}};
     if (const auto value = agg::decode(schema, input)) {
         const auto wire = agg::encode(schema, *value);

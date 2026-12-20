@@ -150,8 +150,7 @@ std::expected<void, crypto::Error> validateNormalizedLabels(std::string_view nam
     }
 }
 
-std::expected<core::Hash256, crypto::Error> hashCanonicalName(
-    std::string_view name, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, crypto::Error> hashCanonicalName(std::string_view name, const crypto::KeccakProvider& provider)
 {
     core::Hash256 node{core::Hash256::Bytes{}};
     while (!name.empty()) {
@@ -180,8 +179,7 @@ std::expected<core::Hash256, crypto::Error> hashCanonicalName(
     return node;
 }
 
-std::expected<core::Hash256, crypto::Error> hashName(
-    std::string_view name, const crypto::KeccakProvider& provider, AsciiProfile profile)
+std::expected<core::Hash256, crypto::Error> hashName(std::string_view name, const crypto::KeccakProvider& provider, AsciiProfile profile)
 {
     if (const auto valid = validateName(name, profile); !valid) {
         return std::unexpected{valid.error()};
@@ -201,20 +199,17 @@ std::expected<std::string, crypto::Error> normalizeExtendedAsciiName(std::string
     return normalizeName(name, AsciiProfile::Extended);
 }
 
-std::expected<core::Hash256, crypto::Error> nameHash(
-    std::string_view name, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, crypto::Error> nameHash(std::string_view name, const crypto::KeccakProvider& provider)
 {
     return hashName(name, provider, AsciiProfile::Alphanumeric);
 }
 
-std::expected<core::Hash256, crypto::Error> nameHashExtendedAscii(
-    std::string_view name, const crypto::KeccakProvider& provider)
+std::expected<core::Hash256, crypto::Error> nameHashExtendedAscii(std::string_view name, const crypto::KeccakProvider& provider)
 {
     return hashName(name, provider, AsciiProfile::Extended);
 }
 
-std::expected<std::string, crypto::Error> normalizeUtf8Name(
-    std::string_view name, const NameNormalizer& normalizer)
+std::expected<std::string, crypto::Error> normalizeUtf8Name(std::string_view name, const NameNormalizer& normalizer)
 {
     if (name.size() > maximumNameSize) {
         return std::unexpected{crypto::Error::SizeLimit};

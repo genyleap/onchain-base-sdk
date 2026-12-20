@@ -57,8 +57,7 @@ using onchain::core::UInt256;
 
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    [[nodiscard]] std::expected<Hash256, onchain::crypto::Error> digest(
-        std::span<const std::byte> bytes) const override
+    [[nodiscard]] std::expected<Hash256, onchain::crypto::Error> digest(std::span<const std::byte> bytes) const override
     {
         Hash256::Bytes hash{};
         if (bytes.size() == 97 || bytes.size() == 161) {
@@ -72,8 +71,7 @@ public:
 
 class FixtureSigner final : public signing::Signer {
 public:
-    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(
-        const signing::ApprovedTransaction&) override
+    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(const signing::ApprovedTransaction&) override
     {
         ++calls;
         crypto::Signature::Bytes bytes{};
@@ -91,8 +89,7 @@ public:
 
 class FixtureRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(
-        const Hash256&, const crypto::Signature&) const override
+    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(const Hash256&, const crypto::Signature&) const override
     {
         crypto::PublicKey::Bytes bytes{};
         bytes.front() = 0x04;
@@ -112,8 +109,7 @@ public:
 
 class OperationSigner final : public bundler::AccountSigner {
 public:
-    [[nodiscard]] std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> sign(
-        const bundler::ApprovedOperation&) override
+    [[nodiscard]] std::expected<std::vector<std::uint8_t>, bundler::SignatureProviderError> sign(const bundler::ApprovedOperation&) override
     {
         std::vector<std::uint8_t> signature(65);
         signature[31] = 1;
@@ -125,8 +121,7 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    [[nodiscard]] std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    [[nodiscard]] std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (reject || pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -367,8 +362,7 @@ int main()
         return 35;
     }
     const tx::journal::UserOperationRecord operationRecord{
-        {identity.chainId, identity.entryPoint, identity.sender, identity.nonce}, identity.userOpHash,
-        identity.paymaster};
+        {identity.chainId, identity.entryPoint, identity.sender, identity.nonce}, identity.userOpHash, identity.paymaster};
     if (!(*reopened)->reserve(operationRecord)) {
         return 36;
     }

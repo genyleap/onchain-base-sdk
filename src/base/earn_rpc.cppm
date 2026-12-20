@@ -33,8 +33,7 @@ enum class Error {
     InconsistentPosition
 };
 
-using Failure = std::variant<Error, VaultReadFailure, evm::events::rpc::Failure,
-    onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
+using Failure = std::variant<Error, VaultReadFailure, evm::events::rpc::Failure, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError>;
 
 /** @brief Gross share conversion at the same observed block as the vault data. */
 struct PositionChainObservation final {
@@ -83,8 +82,7 @@ enum class Phase {
 class VaultReadSession final {
 public:
     [[nodiscard]] static std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> create(
-        onchain::rpc::client::Client& client, const VaultPolicy& policy,
-        const base::finality::BlockPosition& block, transport::Options options);
+        onchain::rpc::client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options);
 
     /** @brief Validate the associated API response before any I/O, then compare at completion. */
     [[nodiscard]] static std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> createComparison(
@@ -92,20 +90,17 @@ public:
         const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options);
 
     /** @brief Acquire same-block vault data and the selected wallet's gross position. */
-    [[nodiscard]] static std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> createPosition(
-        onchain::rpc::client::Client& client, const core::Address& wallet, const VaultPolicy& policy,
-        const base::finality::BlockPosition& block, transport::Options options);
+    [[nodiscard]] static std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> createPosition(onchain::rpc::client::Client& client,
+        const core::Address& wallet, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options);
 
     /** @brief Validate and own a reported position, then compare gross amounts. */
     [[nodiscard]] static std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> createPositionComparison(
-        onchain::rpc::client::Client& client, std::uint16_t status, std::string_view body,
-        const core::Address& wallet, const VaultPolicy& policy, const base::finality::BlockPosition& block,
-        transport::Options options);
+        onchain::rpc::client::Client& client, std::uint16_t status, std::string_view body, const core::Address& wallet, const VaultPolicy& policy,
+        const base::finality::BlockPosition& block, transport::Options options);
 
     /** @brief Acquire seven queue configuration values at a selected block. */
     [[nodiscard]] static std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> createQueue(
-        onchain::rpc::client::Client& client, const VaultPolicy& policy,
-        const base::finality::BlockPosition& block, transport::Options options);
+        onchain::rpc::client::Client& client, const VaultPolicy& policy, const base::finality::BlockPosition& block, transport::Options options);
 
     /** @brief Validate and own the associated Get Vault response before I/O. */
     [[nodiscard]] static std::expected<std::unique_ptr<VaultReadSession>, VaultReadFailure> createQueueComparison(
@@ -127,8 +122,7 @@ private:
 
     using Plan = std::variant<VaultReadPlan, QueueReadPlan>;
 
-    VaultReadSession(onchain::rpc::client::Client& client, const VaultPolicy& policy, Plan plan,
-        transport::Options options);
+    VaultReadSession(onchain::rpc::client::Client& client, const VaultPolicy& policy, Plan plan, transport::Options options);
 
     [[nodiscard]] Result dispatch(std::string_view method, std::string_view params, Phase next);
     [[nodiscard]] const base::finality::BlockPosition& selectedBlock() const noexcept;

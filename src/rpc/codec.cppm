@@ -69,8 +69,7 @@ using Reply = std::variant<Success, RemoteError>;
  * Maximum 16 distinct requested keys; no coercion or implicit missing values.
  * Unknown members are validated and ignored. Returned strings are owned.
  */
-[[nodiscard]] std::expected<std::vector<std::string>, Error> projectStrings(
-    const Success& result, std::span<const std::string_view> keys);
+[[nodiscard]] std::expected<std::vector<std::string>, Error> projectStrings(const Success& result, std::span<const std::string_view> keys);
 
 /**
  * @brief Extract optional string-valued members of one result object in requested order.
@@ -104,8 +103,7 @@ using ProjectedRow = std::vector<ProjectedValue>;
  * @note At most 16 distinct keys. No type coercion; unknown members are validated
  * and ignored. Returned values are owned; allocation failure may propagate.
  */
-[[nodiscard]] std::expected<ProjectedRow, Error> projectFields(
-    const Success& result, std::span<const ProjectionField> fields);
+[[nodiscard]] std::expected<ProjectedRow, Error> projectFields(const Success& result, std::span<const ProjectionField> fields);
 
 /**
  * @brief Extract required fields from every object in a complete result array.
@@ -113,8 +111,7 @@ using ProjectedRow = std::vector<ProjectedValue>;
  * are valid. Validate the schema even when no rows exist. Any malformed row
  * rejects the entire result; no partial output or implicit missing values.
  */
-[[nodiscard]] std::expected<std::vector<ProjectedRow>, Error> projectRows(
-    const Success& result, std::span<const ProjectionField> fields);
+[[nodiscard]] std::expected<std::vector<ProjectedRow>, Error> projectRows(const Success& result, std::span<const ProjectionField> fields);
 
 /** @brief SDK byte limit for decoded opaque subscription identifiers. */
 inline constexpr std::size_t maximumSubscriptionIdSize{256};
@@ -141,8 +138,7 @@ using Inbound = std::variant<Response, SubscriptionNotification>;
  * Borrowed inputs are used only during this call; returned bytes are owned.
  * Resource/validation failures are typed; allocation failure may throw.
  */
-[[nodiscard]] std::expected<std::string, Error> encodeRequest(
-    RequestId id, std::string_view method, std::string_view params = "[]");
+[[nodiscard]] std::expected<std::string, Error> encodeRequest(RequestId id, std::string_view method, std::string_view params = "[]");
 
 /**
  * @brief Validate one complete response and correlate its string ID exactly.
@@ -208,8 +204,7 @@ public:
     SessionRouter& operator=(const SessionRouter&) = delete;
 
     /** @brief Encode and reserve one request; no implicit send or retry. */
-    [[nodiscard]] std::expected<PendingRequest, RoutingFailure> begin(
-        std::string_view method, std::string_view params = "[]");
+    [[nodiscard]] std::expected<PendingRequest, RoutingFailure> begin(std::string_view method, std::string_view params = "[]");
 
     /** @brief Register a decoded opaque ID; no remote operation. */
     [[nodiscard]] std::expected<void, RoutingError> registerSubscription(std::string_view id);

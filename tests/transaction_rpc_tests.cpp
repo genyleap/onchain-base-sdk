@@ -42,8 +42,7 @@ using onchain::core::UInt256;
 
 class FixtureHash final : public onchain::crypto::KeccakProvider {
 public:
-    [[nodiscard]] std::expected<Hash256, onchain::crypto::Error> digest(
-        std::span<const std::byte>) const override
+    [[nodiscard]] std::expected<Hash256, onchain::crypto::Error> digest(std::span<const std::byte>) const override
     {
         return Hash256{Hash256::Bytes{}};
     }
@@ -51,8 +50,7 @@ public:
 
 class FixtureSigner final : public signing::Signer {
 public:
-    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(
-        const signing::ApprovedTransaction&) override
+    [[nodiscard]] std::expected<crypto::Signature, signing::SignerError> sign(const signing::ApprovedTransaction&) override
     {
         ++calls;
         crypto::Signature::Bytes bytes{};
@@ -70,8 +68,7 @@ public:
 
 class FixtureRecovery final : public crypto::RecoveryProvider {
 public:
-    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(
-        const Hash256&, const crypto::Signature&) const override
+    [[nodiscard]] std::expected<crypto::PublicKey, crypto::Error> recover(const Hash256&, const crypto::Signature&) const override
     {
         crypto::PublicKey::Bytes bytes{};
         bytes.front() = 0x04;
@@ -81,8 +78,7 @@ public:
 
 class ScriptedTransport final : public transport::Transport {
 public:
-    [[nodiscard]] std::expected<void, transport::Error> submit(
-        transport::Request request, transport::Completion completion) override
+    [[nodiscard]] std::expected<void, transport::Error> submit(transport::Request request, transport::Completion completion) override
     {
         if (reject || pending || !completion) {
             return std::unexpected{transport::Error::Unavailable};
@@ -129,8 +125,7 @@ transport::Options controls()
     return {.deadline = transport::Clock::now() + std::chrono::seconds{30}};
 }
 
-bool error(const std::expected<std::optional<simulation::SimulationResult>, simulation::Failure>& result,
-    simulation::Error expected)
+bool error(const std::expected<std::optional<simulation::SimulationResult>, simulation::Failure>& result, simulation::Error expected)
 {
     return !result && std::holds_alternative<simulation::Error>(result.error()) &&
            std::get<simulation::Error>(result.error()) == expected;
@@ -209,22 +204,18 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
         return 35;
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-            return session.advance(block, SubmissionDecision::Authorize) &&
-                   backend.finish(response(1, R"("0x2105")")) &&
-                   hasError(session.advance(block, SubmissionDecision::Authorize),
-                       SubmissionRpcError::ChainMismatch) &&
+            return session.advance(block, SubmissionDecision::Authorize) && backend.finish(response(1, R"("0x2105")")) &&
+                   hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::ChainMismatch) &&
                    tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
         }) ||
         !attempt([&](auto& backend, auto& tracker, auto& session) {
             return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-                   hasError(session.advance(nextBlock, SubmissionDecision::Authorize),
-                       signing::ApprovalError::BlockChanged) &&
+                   hasError(session.advance(nextBlock, SubmissionDecision::Authorize), signing::ApprovalError::BlockChanged) &&
                    tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
         }) ||
         !attempt([&](auto& backend, auto& tracker, auto& session) {
             return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-                   hasError(
-                       session.advance(block, SubmissionDecision::Reject), SubmissionError::NotAuthorized) &&
+                   hasError(session.advance(block, SubmissionDecision::Reject), SubmissionError::NotAuthorized) &&
                    tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
         })) {
         return 36;
@@ -246,8 +237,7 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
             return accepted && *accepted && (**accepted).value == envelope->hash().value &&
                    tracker.state() == SubmissionState::Acknowledged &&
                    session.phase() == SubmissionPhase::Complete &&
-                   hasError(session.advance(block, SubmissionDecision::Authorize),
-                       SubmissionRpcError::InvalidState) &&
+                   hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidState) &&
                    tracker.transaction().wire() == envelope->wire() && backend.requests.size() == 2;
         })) {
         return 37;
@@ -255,19 +245,15 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
             return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
                    session.advance(block, SubmissionDecision::Authorize) &&
-                   backend.finish(response(
-                       2, R"("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")")) &&
-                   hasError(session.advance(block, SubmissionDecision::Authorize),
-                       SubmissionError::HashMismatch) &&
+                   backend.finish(response(2, R"("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")")) &&
+                   hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionError::HashMismatch) &&
                    tracker.state() == SubmissionState::Unknown && backend.requests.size() == 2 &&
                    !tracker.begin(block, SubmissionDecision::Authorize);
         }) ||
         !attempt([&](auto& backend, auto& tracker, auto& session) {
             return session.advance(block, SubmissionDecision::Authorize) && backend.finish(chainReply) &&
-                   session.advance(block, SubmissionDecision::Authorize) &&
-                   backend.finish(response(2, "null")) &&
-                   hasError(session.advance(block, SubmissionDecision::Authorize),
-                       SubmissionRpcError::InvalidAcknowledgement) &&
+                   session.advance(block, SubmissionDecision::Authorize) && backend.finish(response(2, "null")) &&
+                   hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidAcknowledgement) &&
                    tracker.state() == SubmissionState::Unknown;
         })) {
         return 38;
@@ -275,8 +261,7 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
             if (!session.advance(block, SubmissionDecision::Authorize) || !backend.finish(chainReply) ||
                 !session.advance(block, SubmissionDecision::Authorize) ||
-                !backend.finish(
-                    R"({"jsonrpc":"2.0","id":"2","error":{"code":-32000,"message":"already known"}})")) {
+                !backend.finish(R"({"jsonrpc":"2.0","id":"2","error":{"code":-32000,"message":"already known"}})")) {
                 return false;
             }
             const auto result = session.advance(block, SubmissionDecision::Authorize);
@@ -346,10 +331,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
         }
     }
     if (!attempt([&](auto& backend, auto& tracker, auto& session) {
-            return session.advance(block, SubmissionDecision::Authorize) &&
-                   backend.finish(response(1, R"("0x014a34")")) &&
-                   hasError(session.advance(block, SubmissionDecision::Authorize),
-                       SubmissionRpcError::InvalidChainReply) &&
+            return session.advance(block, SubmissionDecision::Authorize) && backend.finish(response(1, R"("0x014a34")")) &&
+                   hasError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidChainReply) &&
                    tracker.state() == SubmissionState::NotSent && backend.requests.size() == 1;
         })) {
         return 46;
@@ -444,10 +427,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
         {
             JournaledSubmissionSession session{rpc, tracker, journal, controls()};
             if (!journalError(session.advance(block, SubmissionDecision::Authorize), journalFailure) ||
-                !rpcError(session.advance(block, SubmissionDecision::Authorize),
-                    SubmissionRpcError::InvalidState) ||
-                journal.calls != 1 || !backend.requests.empty() ||
-                tracker.state() != SubmissionState::Ready || session.phase() != SubmissionPhase::Failed) {
+                !rpcError(session.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidState) || journal.calls != 1 ||
+                !backend.requests.empty() || tracker.state() != SubmissionState::Ready || session.phase() != SubmissionPhase::Failed) {
                 return 80;
             }
         }
@@ -455,9 +436,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
             journal.failure.reset();
             signing::SubmissionTracker restarted{*envelope};
             JournaledSubmissionSession duplicate{rpc, restarted, journal, controls()};
-            if (!journalError(
-                    duplicate.advance(block, SubmissionDecision::Authorize), JournalError::AlreadyReserved) ||
-                !backend.requests.empty() || journal.calls != 2) {
+            if (!journalError(duplicate.advance(block, SubmissionDecision::Authorize), JournalError::AlreadyReserved) || !backend.requests.empty() ||
+                journal.calls != 2) {
                 return 81;
             }
         }
@@ -476,9 +456,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
         }
         {
             JournaledSubmissionSession stale{rpc, tracker, journal, controls()};
-            if (!rpcError(stale.advance(nextBlock, SubmissionDecision::Authorize),
-                    signing::ApprovalError::BlockChanged) ||
-                journal.calls != 0 || !backend.requests.empty()) {
+            if (!rpcError(stale.advance(nextBlock, SubmissionDecision::Authorize), signing::ApprovalError::BlockChanged) || journal.calls != 0 ||
+                !backend.requests.empty()) {
                 return 82;
             }
         }
@@ -489,9 +468,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
             return 83;
         } catch (const std::runtime_error&) {
             if (throwing.phase() != SubmissionPhase::Failed ||
-                !rpcError(throwing.advance(block, SubmissionDecision::Authorize),
-                    SubmissionRpcError::InvalidState) ||
-                journal.calls != 1 || !backend.requests.empty()) {
+                !rpcError(throwing.advance(block, SubmissionDecision::Authorize), SubmissionRpcError::InvalidState) || journal.calls != 1 ||
+                !backend.requests.empty()) {
                 return 84;
             }
         }
@@ -533,10 +511,8 @@ int submissionTest(const UInt256& chain, const UInt256& wrongChain, const signin
         }
         signing::SubmissionTracker restarted{*envelope};
         JournaledSubmissionSession duplicate{rpc, restarted, journal, controls()};
-        if (!journalError(
-                duplicate.advance(block, SubmissionDecision::Authorize), JournalError::AlreadyReserved) ||
-            restarted.state() != SubmissionState::Ready || backend.requests.size() != 2 ||
-            journal.calls != 2) {
+        if (!journalError(duplicate.advance(block, SubmissionDecision::Authorize), JournalError::AlreadyReserved) ||
+            restarted.state() != SubmissionState::Ready || backend.requests.size() != 2 || journal.calls != 2) {
             return 88;
         }
     }
@@ -717,10 +693,8 @@ int observationsTest(const UInt256& chain, const UInt256& wrongChain, const sign
         });
     };
     if (!badReceipt(makeReceipt("0x2", expectedSender, expectedHash), ObservationError::InvalidReceipt) ||
-        !badReceipt(
-            makeReceipt("0x1", expectedSender, receiptHash->toHex()), ObservationError::HashMismatch) ||
-        !badReceipt(makeReceipt("0x1", "0x1111111111111111111111111111111111111111", expectedHash),
-            ObservationError::SenderMismatch) ||
+        !badReceipt(makeReceipt("0x1", expectedSender, receiptHash->toHex()), ObservationError::HashMismatch) ||
+        !badReceipt(makeReceipt("0x1", "0x1111111111111111111111111111111111111111", expectedHash), ObservationError::SenderMismatch) ||
         !badReceipt("{}", codec::Error::InvalidResult)) {
         return 58;
     }
@@ -869,10 +843,8 @@ int observationsTest(const UInt256& chain, const UInt256& wrongChain, const sign
     conflict.receipt->block = replacement;
     conflict.receipt->outcome = signing::ReceiptOutcome::Reverted;
     if (!hasError(applyReconciliation(tracker, conflict), SubmissionError::ConflictingReceipt) ||
-        !hasError(
-            applyReconciliation(tracker, observation, replacement), SubmissionError::ConflictingReceipt) ||
-        tracker.state() != SubmissionState::IncludedSuccess || !tracker.receipt() ||
-        tracker.receipt()->block != includedBlock) {
+        !hasError(applyReconciliation(tracker, observation, replacement), SubmissionError::ConflictingReceipt) ||
+        tracker.state() != SubmissionState::IncludedSuccess || !tracker.receipt() || tracker.receipt()->block != includedBlock) {
         return 76;
     }
     auto invalid = conflict;
@@ -901,8 +873,7 @@ int observationsTest(const UInt256& chain, const UInt256& wrongChain, const sign
     return signer.calls == 1 ? 0 : 67;
 }
 
-int restartTest(const UInt256& chain, const UInt256& wrongChain, const Address& sender,
-    const signing::BlockObservation& block)
+int restartTest(const UInt256& chain, const UInt256& wrongChain, const Address& sender, const signing::BlockObservation& block)
 {
     using simulation::ObservationError;
     using simulation::ObservationPhase;
@@ -1113,10 +1084,8 @@ int main(int argc, char** argv)
     }
 
     const auto revert = simulation::SimulationSession::create(client, *prepared, block, controls());
-    if (!revert || !(*revert)->advance() || !backend.finish(response(5, R"("0x14a34")")) ||
-        !(*revert)->advance() ||
-        !backend.finish(
-            R"({"jsonrpc":"2.0","id":"6","error":{"code":3,"message":"execution reverted","data":"0x"}})")) {
+    if (!revert || !(*revert)->advance() || !backend.finish(response(5, R"("0x14a34")")) || !(*revert)->advance() ||
+        !backend.finish(R"({"jsonrpc":"2.0","id":"6","error":{"code":3,"message":"execution reverted","data":"0x"}})")) {
         return 11;
     }
     const auto failure = (*revert)->advance();
@@ -1151,10 +1120,8 @@ int main(int argc, char** argv)
                std::holds_alternative<decltype(cause)>(failure->cause) &&
                std::get<decltype(cause)>(failure->cause) == cause;
     };
-    const auto expired = simulation::SimulationSession::create(
-        client, *prepared, block, {.deadline = transport::Clock::now()});
-    if (!expired ||
-        !rpcFailure((*expired)->advance(), transport::Error::DeadlineExceeded, transport::Delivery::NotSent) ||
+    const auto expired = simulation::SimulationSession::create(client, *prepared, block, {.deadline = transport::Clock::now()});
+    if (!expired || !rpcFailure((*expired)->advance(), transport::Error::DeadlineExceeded, transport::Delivery::NotSent) ||
         backend.requests.size() != 9) {
         return 16;
     }
@@ -1185,9 +1152,7 @@ int main(int argc, char** argv)
     }
     const auto wrongId = simulation::SimulationSession::create(client, *prepared, block, controls());
     if (!wrongId || !(*wrongId)->advance() || !backend.finish(response(99, R"("0x14a34")")) ||
-        !rpcFailure(
-            (*wrongId)->advance(), codec::Error::CorrelationMismatch, transport::Delivery::ReplyReceived) ||
-        backend.requests.size() != 13) {
+        !rpcFailure((*wrongId)->advance(), codec::Error::CorrelationMismatch, transport::Delivery::ReplyReceived) || backend.requests.size() != 13) {
         return 21;
     }
     const auto inlineSession = simulation::SimulationSession::create(client, *prepared, block, controls());
@@ -1204,10 +1169,8 @@ int main(int argc, char** argv)
         return 24;
     }
     const auto oversized = simulation::SimulationSession::create(client, *prepared, block, controls());
-    if (!oversized || !(*oversized)->advance() || !backend.finish(response(16, R"("0x14a34")")) ||
-        !(*oversized)->advance() ||
-        !backend.finish(
-            response(17, "\"0x" + std::string(2 * (simulation::maximumReturnDataSize + 1), 'a') + "\"")) ||
+    if (!oversized || !(*oversized)->advance() || !backend.finish(response(16, R"("0x14a34")")) || !(*oversized)->advance() ||
+        !backend.finish(response(17, "\"0x" + std::string(2 * (simulation::maximumReturnDataSize + 1), 'a') + "\"")) ||
         !error((*oversized)->advance(), simulation::Error::InvalidCallReply)) {
         return 25;
     }

@@ -45,8 +45,7 @@ enum class Error {
     FeeBudgetExceeded
 };
 
-using ReadFailure = std::variant<Error, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError,
-    onchain::rpc::codec::Error>;
+using ReadFailure = std::variant<Error, onchain::rpc::client::Failure, onchain::rpc::codec::RemoteError, onchain::rpc::codec::Error>;
 
 enum class Phase {
     Ready,
@@ -67,8 +66,7 @@ enum class Phase {
 class AccountReadSession final {
 public:
     [[nodiscard]] static std::expected<std::unique_ptr<AccountReadSession>, Error> create(
-        onchain::rpc::client::Client& client, signing::BlockObservation block, core::Address sender,
-        transport::Options options);
+        onchain::rpc::client::Client& client, signing::BlockObservation block, core::Address sender, transport::Options options);
 
     AccountReadSession(const AccountReadSession&) = delete;
     AccountReadSession& operator=(const AccountReadSession&) = delete;
@@ -118,9 +116,8 @@ using CaptureFailure = std::variant<Error, execution_review::Failure, oracle::Fa
  * Caller authenticates provenance and completeness of all evidence, including
  * actual call semantics and effects; no independent consensus or trace proof.
  */
-[[nodiscard]] std::expected<Review, CaptureFailure> capture(const Terms& terms,
-    const txrpc::SimulationResult& simulated, const AccountObservation& account,
-    const oracle::rpc::Observation& l1, const oracle::rpc::Observation& operatorFee,
+[[nodiscard]] std::expected<Review, CaptureFailure> capture(const Terms& terms, const txrpc::SimulationResult& simulated,
+    const AccountObservation& account, const oracle::rpc::Observation& l1, const oracle::rpc::Observation& operatorFee,
     const SupplementalEvidence& supplemental, std::uint64_t now);
 
 }

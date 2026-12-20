@@ -59,13 +59,10 @@ int run(std::string_view scenario)
             return 3;
         }
         const auto parity = VerifiedMessage::verify(fixture, expected, *other, keccak, recovery);
-        const auto spelling = VerifiedMessage::verify(
-            changed(fixtureAddress, fixtureLowerAddress), expected, *signature, keccak, recovery);
-        const auto scheme = VerifiedMessage::verify(
-            "https://" + std::string{fixture}, expected, *signature, keccak, recovery);
+        const auto spelling = VerifiedMessage::verify(changed(fixtureAddress, fixtureLowerAddress), expected, *signature, keccak, recovery);
+        const auto scheme = VerifiedMessage::verify("https://" + std::string{fixture}, expected, *signature, keccak, recovery);
         expected.nonce = "Fixture124";
-        const auto nonce = VerifiedMessage::verify(
-            changed("Fixture123", expected.nonce), expected, *signature, keccak, recovery);
+        const auto nonce = VerifiedMessage::verify(changed("Fixture123", expected.nonce), expected, *signature, keccak, recovery);
         return !parity && parity.error() == Failure{verification::Error::AccountMismatch} && !spelling &&
                        spelling.error() == Failure{verification::Error::ChecksumMismatch} && !scheme &&
                        scheme.error() == Failure{verification::Error::AccountMismatch} && !nonce &&

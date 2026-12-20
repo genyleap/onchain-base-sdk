@@ -30,9 +30,8 @@ namespace contract = onchain::evm::contract;
 
 namespace transport = onchain::transport;
 
-std::optional<rpc::Observation> observe(onchain::rpc::client::Client& client,
-    onchain::test::local_evm::Bridge& bridge, contract::Target target, const core::Hash256& node,
-    rpc::Method method, rpc::Block block, transport::Options options)
+std::optional<rpc::Observation> observe(onchain::rpc::client::Client& client, onchain::test::local_evm::Bridge& bridge, contract::Target target,
+    const core::Hash256& node, rpc::Method method, rpc::Block block, transport::Options options)
 {
     auto session = rpc::ReadSession::create(client, target, node, method, block, options);
     if (!session) {
@@ -120,8 +119,7 @@ int run(char** argv, bool composed)
     onchain::rpc::client::Client client{bridge};
     const transport::Options options{.deadline = transport::Clock::now() + std::chrono::seconds{90}};
     if (composed) {
-        auto session = rpc::PrimaryNameSession::create(
-            client, registry, *account, block, options, rpc::AsciiNameProfile::Alphanumeric, provider);
+        auto session = rpc::PrimaryNameSession::create(client, registry, *account, block, options, rpc::AsciiNameProfile::Alphanumeric, provider);
         if (!session) {
             return 13;
         }
@@ -155,8 +153,7 @@ int run(char** argv, bool composed)
     if (!reverseRecord || !reverseRecord->address) {
         return 4;
     }
-    const auto reverseName = observe(
-        client, bridge, {chain, *reverseRecord->address}, *reverse, rpc::Method::ReverseName, block, options);
+    const auto reverseName = observe(client, bridge, {chain, *reverseRecord->address}, *reverse, rpc::Method::ReverseName, block, options);
     if (!reverseName) {
         return 5;
     }
@@ -177,8 +174,7 @@ int run(char** argv, bool composed)
     if (!forwardRecord || !forwardRecord->address) {
         return 9;
     }
-    const auto forwardAddress = observe(client, bridge, {chain, *forwardRecord->address}, *forward,
-        rpc::Method::ForwardAddress, block, options);
+    const auto forwardAddress = observe(client, bridge, {chain, *forwardRecord->address}, *forward, rpc::Method::ForwardAddress, block, options);
     if (!forwardAddress) {
         return 10;
     }

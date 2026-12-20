@@ -82,17 +82,14 @@ std::string callParams(const RegistryRead& read)
 
 }
 
-RegistryReadSession::RegistryReadSession(client::Client& client, std::uint16_t status, std::string body,
-    RegistryPolicy policy, base::finality::Heads heads, std::optional<RegistryRead> read,
-    transport::Options options) noexcept
-    : m_client{client}, m_status{status}, m_body(std::move(body)), m_policy{policy}, m_heads{heads},
-      m_read(std::move(read)), m_options(options)
+RegistryReadSession::RegistryReadSession(client::Client& client, std::uint16_t status, std::string body, RegistryPolicy policy,
+    base::finality::Heads heads, std::optional<RegistryRead> read, transport::Options options) noexcept
+    : m_client{client}, m_status{status}, m_body(std::move(body)), m_policy{policy}, m_heads{heads}, m_read(std::move(read)), m_options(options)
 {
 }
 
-std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure> RegistryReadSession::create(
-    client::Client& client, std::uint16_t status, std::string_view body, const RegistryPolicy& policy,
-    const base::finality::Heads& heads, transport::Options options)
+std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure> RegistryReadSession::create(client::Client& client, std::uint16_t status,
+    std::string_view body, const RegistryPolicy& policy, const base::finality::Heads& heads, transport::Options options)
 {
     auto read = prepareRegistryRead(status, body, policy, heads);
     if (!read) {
@@ -103,8 +100,7 @@ std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure> RegistryRea
 }
 
 std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure> RegistryReadSession::createCurrent(
-    client::Client& client, std::uint16_t status, std::string_view body, const CurrentRegistryPolicy& policy,
-    transport::Options options)
+    client::Client& client, std::uint16_t status, std::string_view body, const CurrentRegistryPolicy& policy, transport::Options options)
 {
     constexpr core::Address zero{core::Address::Bytes{}};
     if (policy.registry.chainId != *core::UInt256::fromQuantity("0x14a34") ||
@@ -117,16 +113,13 @@ std::expected<std::unique_ptr<RegistryReadSession>, RegistryFailure> RegistryRea
         return std::unexpected{RegistryFailure{checked.error()}};
     }
     // The placeholder is internal only; no read can use it until actual headers arrive.
-    const base::finality::BlockPosition unobserved{
-        policy.registry.chainId, 0, core::Hash256{core::Hash256::Bytes{}}};
-    const RegistryPolicy context{policy.response, policy.registry, policy.consumer, policy.wallet, unobserved,
-        0, policy.maximumBlockAgeSeconds};
-    return std::unique_ptr<RegistryReadSession>{new RegistryReadSession{client, status, std::string{body},
-        context, {unobserved, unobserved, unobserved}, std::nullopt, options}};
+    const base::finality::BlockPosition unobserved{policy.registry.chainId, 0, core::Hash256{core::Hash256::Bytes{}}};
+    const RegistryPolicy context{policy.response, policy.registry, policy.consumer, policy.wallet, unobserved, 0, policy.maximumBlockAgeSeconds};
+    return std::unique_ptr<RegistryReadSession>{
+        new RegistryReadSession{client, status, std::string{body}, context, {unobserved, unobserved, unobserved}, std::nullopt, options}};
 }
 
-RegistryReadSession::Result RegistryReadSession::dispatch(
-    std::string_view method, std::string_view params, Phase next)
+RegistryReadSession::Result RegistryReadSession::dispatch(std::string_view method, std::string_view params, Phase next)
 {
     m_phase = Phase::Failed;
     auto pending = std::make_shared<Pending>();

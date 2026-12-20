@@ -29,8 +29,7 @@ core::Hash256 hash(std::uint8_t value)
     return core::Hash256{bytes};
 }
 
-std::string header(std::string_view height, std::uint8_t id, std::uint8_t parent, std::string_view seconds,
-    std::string_view extra = {})
+std::string header(std::string_view height, std::uint8_t id, std::uint8_t parent, std::string_view seconds, std::string_view extra = {})
 {
     return R"({"number":")" + std::string{height} + R"(","hash":")" + hash(id).toHex() +
            R"(","parentHash":")" + hash(parent).toHex() + R"(","timestamp":")" + std::string{seconds} + "\"" +
@@ -48,9 +47,8 @@ int timestamps()
         return 1;
     }
     for (const auto extra :
-        {R"(,"timestampMs":"0xa4d9")", R"(,"timestampMs":"0xa8c0")", R"(,"timestampMs":"0x0a4d8")",
-            R"(,"timestampMs":"0x10000000000000000")", R"(,"timestampMs":null)", R"(,"timestampMs":42200)",
-            R"(,"timestampMs":"0xa4d8","timestampMs":"0xa4d8")"}) {
+        {R"(,"timestampMs":"0xa4d9")", R"(,"timestampMs":"0xa8c0")", R"(,"timestampMs":"0x0a4d8")", R"(,"timestampMs":"0x10000000000000000")",
+            R"(,"timestampMs":null)", R"(,"timestampMs":42200)", R"(,"timestampMs":"0xa4d8","timestampMs":"0xa4d8")"}) {
         if (denim::decodeHeader(chain(), {header("0x20", 2, 1, "0x2a", extra)})) {
             return 2;
         }
@@ -123,9 +121,8 @@ int requests()
         !codec::encodeRequest({3}, block->method, block->params)) {
         return 10;
     }
-    const auto frame = codec::decodeInbound(
-        R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x1","result":)" +
-        header("0x20", 2, 1, "0x2a", R"(,"timestampMs":"0xa4d8")") + "}}");
+    const auto frame = codec::decodeInbound(R"({"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x1","result":)" +
+                                            header("0x20", 2, 1, "0x2a", R"(,"timestampMs":"0xa4d8")") + "}}");
     if (!frame) {
         return 11;
     }
@@ -187,9 +184,7 @@ int stream()
     auto last = first;
     for (std::uint64_t i = 1; i <= 70; ++i) {
         const auto ms = 42800 + i * 200;
-        denim::TimedHeader next{
-            {{chain(), 32 + i, hash(static_cast<std::uint8_t>(2 + i))}, last.header.position.hash}, ms / 1000,
-            ms};
+        denim::TimedHeader next{{{chain(), 32 + i, hash(static_cast<std::uint8_t>(2 + i))}, last.header.position.hash}, ms / 1000, ms};
         if (rolling->observe(next) != events::Observation::Advanced) {
             return 22;
         }

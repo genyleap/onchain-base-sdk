@@ -191,8 +191,7 @@ std::expected<RecordOwner, JournalError> openNew(DirectoryView directory, std::s
 {
     const std::string path{name};
     RecordOwner storage{new RecordFile{}};
-    Descriptor file{::openat(
-        descriptor(directory), path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)};
+    Descriptor file{::openat(descriptor(directory), path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)};
     if (file.get() < 0) {
         return std::unexpected{errno == EEXIST ? JournalError::AlreadyReserved : JournalError::Unavailable};
     }
@@ -200,8 +199,7 @@ std::expected<RecordOwner, JournalError> openNew(DirectoryView directory, std::s
     return storage;
 }
 
-std::expected<std::optional<RecordOwner>, JournalError> openExisting(
-    DirectoryView directory, std::string_view name)
+std::expected<std::optional<RecordOwner>, JournalError> openExisting(DirectoryView directory, std::string_view name)
 {
     const std::string path{name};
     RecordOwner storage{new RecordFile{}};
@@ -279,8 +277,7 @@ LinuxJournal::~LinuxJournal()
     static_cast<void>(::close(m_directory));
 }
 
-std::expected<std::unique_ptr<LinuxJournal>, JournalError> LinuxJournal::open(
-    std::string_view directory, const crypto::KeccakProvider& provider)
+std::expected<std::unique_ptr<LinuxJournal>, JournalError> LinuxJournal::open(std::string_view directory, const crypto::KeccakProvider& provider)
 {
     auto fd = backend::openDescriptor(directory);
     if (!fd) {

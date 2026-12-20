@@ -21,8 +21,7 @@ void ensureSelfTest()
 
 }
 
-std::expected<PublicKey, Error> Secp256k1Recovery::recover(
-    const core::Hash256& digest, const Signature& signature) const
+std::expected<PublicKey, Error> Secp256k1Recovery::recover(const core::Hash256& digest, const Signature& signature) const
 {
     ensureSelfTest();
 
@@ -31,8 +30,7 @@ std::expected<PublicKey, Error> Secp256k1Recovery::recover(
     const auto* context = secp256k1_context_static;
 
     secp256k1_ecdsa_recoverable_signature recoverable{};
-    if (secp256k1_ecdsa_recoverable_signature_parse_compact(
-            context, &recoverable, compact.data(), signature.parity()) != 1) {
+    if (secp256k1_ecdsa_recoverable_signature_parse_compact(context, &recoverable, compact.data(), signature.parity()) != 1) {
         return std::unexpected{Error::InvalidSignature};
     }
 

@@ -456,8 +456,7 @@ namespace {
 
 }
 
-std::expected<ScalarType, Error> makeFixedPointType(
-    ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept
+std::expected<ScalarType, Error> makeFixedPointType(ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept
 {
     if ((kind != ScalarKind::FixedPoint && kind != ScalarKind::UnsignedFixedPoint) || bits < 8 ||
         bits > 256 || bits % 8 != 0 || decimals < 1 || decimals > 80) {
@@ -471,8 +470,7 @@ bool isValidScalarType(ScalarType type) noexcept
     return baseType(type).has_value();
 }
 
-std::expected<Bytes, Error> encodeScalars(
-    std::span<const ScalarType> types, std::span<const ScalarValue> values)
+std::expected<Bytes, Error> encodeScalars(std::span<const ScalarType> types, std::span<const ScalarValue> values)
 {
     if (types.size() > maximumParameterCount || values.size() > maximumParameterCount) {
         return std::unexpected{Error::SizeLimit};
@@ -515,8 +513,7 @@ std::expected<Bytes, Error> encodeScalars(
     return onchain::encoding::abi::encode(baseValues);
 }
 
-std::expected<ScalarValues, Error> decodeScalars(
-    std::span<const ScalarType> types, std::span<const std::uint8_t> encoded)
+std::expected<ScalarValues, Error> decodeScalars(std::span<const ScalarType> types, std::span<const std::uint8_t> encoded)
 {
     if (types.size() > maximumParameterCount || encoded.size() > maximumEncodedSize) {
         return std::unexpected{Error::SizeLimit};

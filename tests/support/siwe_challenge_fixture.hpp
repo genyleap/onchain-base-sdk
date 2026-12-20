@@ -16,8 +16,7 @@ private:
 
 class Recovery final : public crypto::RecoveryProvider {
 public:
-    std::expected<crypto::PublicKey, crypto::Error> recover(
-        const core::Hash256& digest, const crypto::Signature& signature) const override
+    std::expected<crypto::PublicKey, crypto::Error> recover(const core::Hash256& digest, const crypto::Signature& signature) const override
     {
         if (digest != *core::Hash256::fromHex(fixtureDigest) ||
             signature.bytes() != fixtureBytes<64>(fixtureCompact) || signature.parity() != fixtureParity) {
