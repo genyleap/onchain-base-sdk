@@ -62,14 +62,12 @@ struct Node final {
  * @return Owning canonical wire bytes or typed schema/format/resource error.
  * @note Borrowed schema/value live through the call only. Allocation failures may propagate.
  */
-[[nodiscard]] auto encode(const Schema& schema, const Node& value) -> std::expected<Bytes, Error>;
+[[nodiscard]] std::expected<Bytes, Error> encode(const Schema& schema, const Node& value);
 
 /**
  * @brief Decode a strict canonical parameter tuple including nested arrays and tuples.
  * @return Owning value tree; rejects gaps, overlap, padding errors and trailing bytes.
  * @note Borrowed schema/wire live through the call only. Allocation failures may propagate.
  */
-[[nodiscard]] auto decode(
-    const Schema& schema, std::span<const std::uint8_t> encoded) -> std::expected<Node, Error>;
-
+[[nodiscard]] std::expected<Node, Error> decode(const Schema& schema, std::span<const std::uint8_t> encoded);
 }

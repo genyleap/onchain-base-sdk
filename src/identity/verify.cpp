@@ -153,7 +153,7 @@ bool validToken(std::string_view token)
     });
 }
 
-auto stringField(const json::Node& object, std::string_view key) -> const json::Node*
+const json::Node* stringField(const json::Node& object, std::string_view key)
 {
     const auto* value = json::field(object, key);
     return value && value->kind == json::Kind::String ? value : nullptr;
@@ -377,8 +377,8 @@ auto confirmRegistryRead(std::uint16_t status, std::string_view body, const Regi
         checked->attestation.observation.expiration};
 }
 
-auto validateRequest(
-    std::string_view input, const RequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>
+std::expected<siwe::Message, RequestFailure> validateRequest(
+    std::string_view input, const RequestPolicy& policy)
 {
     if (input.size() > siwe::maximumMessageSize) {
         return std::unexpected{RequestFailure{RequestError::SizeLimit}};
@@ -601,8 +601,8 @@ auto consumeRequest(const VerifiedRequest& verified, const RequestPolicy& curren
     return {};
 }
 
-auto validateOnchainRequest(std::string_view input,
-    const OnchainRequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>
+std::expected<siwe::Message, RequestFailure> validateOnchainRequest(
+    std::string_view input, const OnchainRequestPolicy& policy)
 {
     if (input.size() > siwe::maximumMessageSize) {
         return std::unexpected{RequestFailure{RequestError::SizeLimit}};
@@ -659,8 +659,8 @@ auto prepareOnchainRequest(std::string_view input, const OnchainRequestPolicy& p
     return prepared;
 }
 
-auto decodeResponse(
-    std::uint16_t status, std::string_view body, const Policy& policy) -> std::expected<Report, Failure>
+std::expected<Report, Failure> decodeResponse(
+    std::uint16_t status, std::string_view body, const Policy& policy)
 {
     if (!validAction(policy.action) || policy.wallet == core::Address{core::Address::Bytes{}}) {
         return std::unexpected{Failure{Error::InvalidPolicy}};

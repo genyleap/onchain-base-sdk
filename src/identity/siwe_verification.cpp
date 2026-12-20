@@ -18,8 +18,7 @@ namespace onchain::identity::siwe::verification {
 
 namespace {
 
-auto checkChecksum(
-    const siwe::Message& message, const crypto::KeccakProvider& keccak) -> std::expected<void, Failure>
+std::expected<void, Failure> checkChecksum(const siwe::Message& message, const crypto::KeccakProvider& keccak)
 {
     auto canonical = message.account.toHex();
     const auto lowercase = std::string_view{canonical}.substr(2);

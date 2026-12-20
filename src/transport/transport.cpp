@@ -12,8 +12,8 @@ namespace onchain::transport {
 
 namespace {
 
-[[nodiscard]] auto validate(std::string_view payload, const Options& options,
-    Clock::time_point now) noexcept -> std::expected<void, Error>
+[[nodiscard]] std::expected<void, Error> validate(
+    std::string_view payload, const Options& options, Clock::time_point now) noexcept
 {
     if (options.cancellation.stop_requested()) {
         return std::unexpected{Error::Cancelled};
@@ -64,7 +64,7 @@ Options Request::options() const noexcept
     return m_options;
 }
 
-auto acceptReply(const Request& request, std::string_view payload, Clock::time_point now) -> Result
+Result acceptReply(const Request& request, std::string_view payload, Clock::time_point now)
 {
     if (const auto valid = request.check(now); !valid) {
         return std::unexpected{Failure{.code = valid.error(), .delivery = Delivery::ReplyReceived}};

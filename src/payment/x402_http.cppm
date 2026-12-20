@@ -53,8 +53,8 @@ using Failure = std::variant<Error, encoding::base64::Error, json::Failure>;
  * is implied by a Response object. The returned Requirement owns its data.
  * Allocation may throw while decoding the header.
  */
-[[nodiscard]] auto decodeRequired(
-    const transport::http::Response& response, const Policy& policy) -> std::expected<Requirement, Failure>;
+[[nodiscard]] std::expected<Requirement, Failure> decodeRequired(
+    const transport::http::Response& response, const Policy& policy);
 
 /** @brief A remote settlement claim and its independent final HTTP status. */
 struct SettlementResponse final {

@@ -73,7 +73,7 @@ auto query(rpc::Client& client, transport::HttpsTransport& backend, std::string_
     return std::nullopt;
 }
 
-auto codeDigest(const codec::Success& reply) -> std::optional<core::Hash256>
+std::optional<core::Hash256> codeDigest(const codec::Success& reply)
 {
     const std::string_view json{reply.json};
     if (json.size() < 6 || json.size() > 128 * 1024 || !json.starts_with("\"0x") || json.back() != '"' ||

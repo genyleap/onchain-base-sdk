@@ -57,8 +57,8 @@ enum class SmokeError {
     WrongChain
 };
 
-auto blockObservation(
-    const codec::Reply& reply, const UInt256& chain) -> std::expected<signing::BlockObservation, SmokeError>
+std::expected<signing::BlockObservation, SmokeError> blockObservation(
+    const codec::Reply& reply, const UInt256& chain)
 {
     const auto* success = std::get_if<codec::Success>(&reply);
     if (!success) {
@@ -97,7 +97,7 @@ auto blockObservation(
     return signing::BlockObservation{.chainId = chain, .number = exactHeight, .hash = *blockHash};
 }
 
-auto validateChain(const codec::Reply& reply, const UInt256& expected) -> std::expected<void, SmokeError>
+std::expected<void, SmokeError> validateChain(const codec::Reply& reply, const UInt256& expected)
 {
     const auto* success = std::get_if<codec::Success>(&reply);
     if (!success) {

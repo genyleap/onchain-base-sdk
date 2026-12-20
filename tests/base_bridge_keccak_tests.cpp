@@ -19,7 +19,7 @@ namespace {
 namespace core = onchain::core;
 namespace bridge = onchain::base::bridge;
 
-auto address(std::uint8_t value) -> core::Address
+core::Address address(std::uint8_t value)
 {
     core::Address::Bytes bytes{};
     bytes.fill(value);

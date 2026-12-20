@@ -29,14 +29,14 @@ namespace transport = onchain::transport;
 using onchain::core::Hash256;
 using onchain::core::UInt256;
 
-auto hash(std::uint8_t last) -> Hash256
+Hash256 hash(std::uint8_t last)
 {
     Hash256::Bytes bytes{};
     bytes.back() = last;
     return Hash256{bytes};
 }
 
-auto candidate(std::uint64_t number, std::uint8_t last) -> finality::BlockPosition
+finality::BlockPosition candidate(std::uint64_t number, std::uint8_t last)
 {
     return {UInt256::fromQuantity("0x14a34").value(), number, hash(last)};
 }

@@ -29,7 +29,7 @@ constexpr std::string_view authorizationType{
     "TransferWithAuthorization(address from,address to,uint256 value,"
     "uint256 validAfter,uint256 validBefore,bytes32 nonce)"};
 
-auto word(const core::Address& address) noexcept -> Word
+Word word(const core::Address& address) noexcept
 {
     Word result{};
     const auto bytes = address.bytes();
@@ -37,7 +37,7 @@ auto word(const core::Address& address) noexcept -> Word
     return result;
 }
 
-auto word(std::uint64_t value) noexcept -> Word
+Word word(std::uint64_t value) noexcept
 {
     Word result{};
     for (std::size_t index{}; index < sizeof(value); ++index) {
@@ -47,8 +47,8 @@ auto word(std::uint64_t value) noexcept -> Word
     return result;
 }
 
-auto hashText(const crypto::KeccakProvider& provider,
-    std::string_view value) -> std::expected<core::Hash256, crypto::Error>
+std::expected<core::Hash256, crypto::Error> hashText(
+    const crypto::KeccakProvider& provider, std::string_view value)
 {
     return provider.digest(std::as_bytes(std::span{value.data(), value.size()}));
 }
@@ -67,8 +67,8 @@ auto hashWords(const crypto::KeccakProvider& provider,
 
 }
 
-auto derive(const authorization::PreparedAuthorization& prepared,
-    const crypto::KeccakProvider& provider) -> std::expected<AuthorizationDigest, crypto::Error>
+std::expected<AuthorizationDigest, crypto::Error> derive(
+    const authorization::PreparedAuthorization& prepared, const crypto::KeccakProvider& provider)
 {
     // Snapshot all values before invoking the external provider.
     const auto requirement = prepared.requirement();

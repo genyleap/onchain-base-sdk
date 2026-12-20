@@ -22,7 +22,7 @@ namespace x402 = onchain::payment::x402;
 namespace auth = x402::authorization;
 namespace digest = x402::digest;
 
-auto prepared() -> std::expected<auth::PreparedAuthorization, auth::Failure>
+std::expected<auth::PreparedAuthorization, auth::Failure> prepared()
 {
     const x402::Policy policy{.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex("0x0000000000000000000000000000000000000011"),

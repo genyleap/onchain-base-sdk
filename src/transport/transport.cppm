@@ -106,8 +106,7 @@ using Result = std::expected<std::string, Failure>;
  * malformed complete reply has ReplyReceived evidence, not proof of execution.
  * Borrowed payload is used only within the call. Allocation can throw.
  */
-[[nodiscard]] auto acceptReply(
-    const Request& request, std::string_view payload, Clock::time_point now) -> Result;
+[[nodiscard]] Result acceptReply(const Request& request, std::string_view payload, Clock::time_point now);
 
 /** @brief Owning, nonthrowing completion callback; invoked at most once per exchange. */
 using Completion = std::move_only_function<void(Result) noexcept>;

@@ -29,8 +29,7 @@ enum class Error {
 using GasPair = std::array<std::uint8_t, 32>;
 
 /** @brief Pack two unsigned quantities; reject either value above 128 bits. */
-[[nodiscard]] auto packGasPair(
-    const core::UInt256& high, const core::UInt256& low) -> std::expected<GasPair, Error>;
+[[nodiscard]] std::expected<GasPair, Error> packGasPair(const core::UInt256& high, const core::UInt256& low);
 
 /** @brief Build v0.7 initCode from explicit factory and borrowed factory calldata. */
 [[nodiscard]] auto packFactory(const core::Address& factory,

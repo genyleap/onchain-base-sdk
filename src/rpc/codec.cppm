@@ -104,8 +104,8 @@ using ProjectedRow = std::vector<ProjectedValue>;
  * @note At most 16 distinct keys. No type coercion; unknown members are validated
  * and ignored. Returned values are owned; allocation failure may propagate.
  */
-[[nodiscard]] auto projectFields(
-    const Success& result, std::span<const ProjectionField> fields) -> std::expected<ProjectedRow, Error>;
+[[nodiscard]] std::expected<ProjectedRow, Error> projectFields(
+    const Success& result, std::span<const ProjectionField> fields);
 
 /**
  * @brief Extract required fields from every object in a complete result array.
@@ -141,8 +141,8 @@ using Inbound = std::variant<Response, SubscriptionNotification>;
  * Borrowed inputs are used only during this call; returned bytes are owned.
  * Resource/validation failures are typed; allocation failure may throw.
  */
-[[nodiscard]] auto encodeRequest(RequestId id, std::string_view method,
-    std::string_view params = "[]") -> std::expected<std::string, Error>;
+[[nodiscard]] std::expected<std::string, Error> encodeRequest(
+    RequestId id, std::string_view method, std::string_view params = "[]");
 
 /**
  * @brief Validate one complete response and correlate its string ID exactly.
@@ -152,8 +152,7 @@ using Inbound = std::variant<Response, SubscriptionNotification>;
  * tokens are preserved exactly. No transport, chain or remote truth guarantee.
  * Borrow input only for the call; allocation failure may throw.
  */
-[[nodiscard]] auto decodeResponse(
-    RequestId expectedId, std::string_view payload) -> std::expected<Reply, Error>;
+[[nodiscard]] std::expected<Reply, Error> decodeResponse(RequestId expectedId, std::string_view payload);
 
 /**
  * @brief Classify one complete response or eth_subscription notification.
@@ -167,7 +166,7 @@ using Inbound = std::variant<Response, SubscriptionNotification>;
  * correlation is performed; callers must match IDs against their own state.
  * Returned data is owned; allocation failure may throw.
  */
-[[nodiscard]] auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>;
+[[nodiscard]] std::expected<Inbound, Error> decodeInbound(std::string_view payload);
 
 /** @brief Maximum registered subscription IDs per logical connection. */
 inline constexpr std::size_t maximumSubscriptions{64};

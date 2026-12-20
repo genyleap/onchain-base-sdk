@@ -63,12 +63,12 @@ struct StructuredDecoded final {
 inline constexpr std::size_t maximumCborSize{65535};
 
 /** @brief Schema 2 only; bounded definite-length CBOR profile. */
-[[nodiscard]] auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes, Error>;
+[[nodiscard]] std::expected<Bytes, Error> encodeStructured(const StructuredAttribution& value);
 [[nodiscard]] auto decodeStructured(
     std::span<const std::uint8_t> data) -> std::expected<std::optional<StructuredDecoded>, Error>;
 
 /** @brief Encode only the suffix; no mutation of calls, signing or registry lookup. */
-[[nodiscard]] auto encode(const Attribution& value) -> std::expected<Bytes, Error>;
+[[nodiscard]] std::expected<Bytes, Error> encode(const Attribution& value);
 
 /** @brief Inspect trailing marker; no marker returns empty optional.
  * @note Compact schemas 0/1 only; use decodeStructured for schema 2.

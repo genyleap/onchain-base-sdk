@@ -50,8 +50,7 @@ bool sameObservation(const Observation& a, const Observation& b) noexcept
            a.senderBalanceWei == b.senderBalanceWei && a.effects == b.effects;
 }
 
-auto check(
-    const Terms& terms, const Observation& observed, std::uint64_t now) -> std::expected<Economics, Failure>
+std::expected<Economics, Failure> check(const Terms& terms, const Observation& observed, std::uint64_t now)
 {
     const auto& target = terms.call.target;
     if ((target.chainId != number(8453) && target.chainId != number(84532)) ||
@@ -400,8 +399,8 @@ auto checkPermitAllowance(const PermitAllowanceTransition& permit, const core::A
     return {};
 }
 
-auto checkPermitBitmap(const PermitNonceBitmapTransition& bitmap,
-    const core::Address& sender) -> std::expected<void, ObligationError>
+std::expected<void, ObligationError> checkPermitBitmap(
+    const PermitNonceBitmapTransition& bitmap, const core::Address& sender)
 {
     if (bitmap.permit2 == zeroAddress || bitmap.permit2 == sender || bitmap.owner != sender ||
         bitmap.word.bytes().front() != 0) {

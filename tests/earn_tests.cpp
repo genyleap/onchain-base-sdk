@@ -44,7 +44,7 @@ std::string detail(std::string_view value)
     return R"({"vault":)" + std::string{value} + "}";
 }
 
-auto policy() -> earn::VaultPolicy
+earn::VaultPolicy policy()
 {
     const auto catalog = earn::decodeCatalog(200, body(row)).value();
     const auto& vault = catalog.vaults.front();
@@ -467,7 +467,7 @@ std::string replace(std::string_view input, std::string_view before, std::string
     return result;
 }
 
-auto wallet() -> onchain::core::Address
+onchain::core::Address wallet()
 {
     return onchain::core::Address::fromHex("0x0000000000000000000000000000000000000033").value();
 }

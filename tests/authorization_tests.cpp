@@ -16,7 +16,7 @@ namespace core = onchain::core;
 namespace x402 = onchain::payment::x402;
 namespace auth = x402::authorization;
 
-auto policy() -> auth::Policy
+auth::Policy policy()
 {
     return {.requirement = {.chainId = *core::UInt256::fromDecimal("84532"),
                 .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
@@ -31,7 +31,7 @@ auto policy() -> auth::Policy
         .maximumBackdateSeconds = 30};
 }
 
-auto requirement() -> x402::Requirement
+x402::Requirement requirement()
 {
     const auto constraints = policy().requirement;
     return {.chainId = constraints.chainId,
@@ -44,7 +44,7 @@ auto requirement() -> x402::Requirement
         .domainVersion = std::string{constraints.domainVersion}};
 }
 
-auto fields() -> auth::Fields
+auth::Fields fields()
 {
     return {.payer = policy().expectedPayer,
         .nonce = *core::Hash256::fromHex("0x0000000000000000000000000000000000000000000000000000000000000001"),

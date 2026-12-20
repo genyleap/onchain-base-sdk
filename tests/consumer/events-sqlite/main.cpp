@@ -36,43 +36,43 @@ using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
 constexpr int fixtureApplicationId{1329743171};
 
-auto hash(std::uint8_t value) -> Hash256
+Hash256 hash(std::uint8_t value)
 {
     Hash256::Bytes bytes{};
     bytes.back() = value;
     return Hash256{bytes};
 }
 
-auto chain() -> UInt256
+UInt256 chain()
 {
     UInt256::Bytes bytes{};
     bytes.back() = 1;
     return UInt256{bytes};
 }
 
-auto header(std::uint64_t height, std::uint8_t value, std::uint8_t parent) -> BlockHeader
+BlockHeader header(std::uint64_t height, std::uint8_t value, std::uint8_t parent)
 {
     return {{chain(), height, hash(value)}, hash(parent)};
 }
 
-auto anchor() -> CheckpointBlock
+CheckpointBlock anchor()
 {
     return {header(10, 10, 9), {}};
 }
 
-auto next() -> CheckpointBlock
+CheckpointBlock next()
 {
     const auto block = header(11, 11, 10);
     return {block, {{block.position, hash(31), 2}}};
 }
 
-auto replacement() -> CheckpointBlock
+CheckpointBlock replacement()
 {
     const auto block = header(11, 21, 10);
     return {block, {{block.position, hash(41), 4}}};
 }
 
-auto encode(std::span<const CheckpointBlock> blocks) -> Bytes
+Bytes encode(std::span<const CheckpointBlock> blocks)
 {
     auto encoded = events::encodeCheckpoint(chain(), hash(90), blocks);
     if (!encoded) {
@@ -104,7 +104,7 @@ void execute(sqlite3* db, const char* sql)
     require(db, sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK);
 }
 
-auto prepare(sqlite3* db, const char* sql) -> Statement
+Statement prepare(sqlite3* db, const char* sql)
 {
     sqlite3_stmt* raw{};
     const auto code = sqlite3_prepare_v2(db, sql, -1, &raw, nullptr);
@@ -119,7 +119,7 @@ void bind(sqlite3* db, sqlite3_stmt* statement, int index, std::span<const std::
                                       SQLITE_TRANSIENT) == SQLITE_OK);
 }
 
-auto integer(sqlite3* db, const char* sql) -> sqlite3_int64
+sqlite3_int64 integer(sqlite3* db, const char* sql)
 {
     const auto statement = prepare(db, sql);
     require(db, sqlite3_step(statement.get()) == SQLITE_ROW &&
@@ -161,7 +161,7 @@ auto blob(sqlite3* db, const char* sql, std::span<const std::uint8_t> key = {}) 
     return result;
 }
 
-auto open(const char* path, bool initialize) -> Database
+Database open(const char* path, bool initialize)
 {
     if (initialize && std::filesystem::exists(path)) {
         throw std::runtime_error{"Fixture initialization requires a new database"};
@@ -216,12 +216,12 @@ private:
     bool m_active{true};
 };
 
-auto storedCheckpoint(sqlite3* db) -> Bytes
+Bytes storedCheckpoint(sqlite3* db)
 {
     return blob(db, "SELECT data FROM checkpoint WHERE id=1");
 }
 
-auto load(sqlite3* db) -> std::vector<CheckpointBlock>
+std::vector<CheckpointBlock> load(sqlite3* db)
 {
     const auto bytes = storedCheckpoint(db);
     auto decoded = events::decodeCheckpoint(chain(), hash(90), bytes);

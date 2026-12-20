@@ -62,8 +62,8 @@ constexpr std::array logFields{codec::ProjectionField{"blockNumber", codec::Proj
 }
 
 // Only called with rows produced by the fixed, exact-type projection above.
-[[nodiscard]] auto parseLog(
-    const UInt256& chain, const codec::ProjectedRow& row) -> std::expected<LogObservation, Failure>
+[[nodiscard]] std::expected<LogObservation, Failure> parseLog(
+    const UInt256& chain, const codec::ProjectedRow& row)
 {
     const auto number = quantity64(std::get<std::string>(row[0]));
     const auto block = Hash256::fromHex(std::get<std::string>(row[1]));
@@ -78,7 +78,7 @@ constexpr std::array logFields{codec::ProjectionField{"blockNumber", codec::Proj
 
 }
 
-auto decodeHeader(const UInt256& chain, const codec::Success& result) -> std::expected<BlockHeader, Failure>
+std::expected<BlockHeader, Failure> decodeHeader(const UInt256& chain, const codec::Success& result)
 {
     if (chain == UInt256{}) {
         return std::unexpected{Failure{Error::InvalidChain}};
@@ -96,7 +96,7 @@ auto decodeHeader(const UInt256& chain, const codec::Success& result) -> std::ex
     return BlockHeader{BlockPosition{chain, *number, *hash}, *parent};
 }
 
-auto decodeLog(const UInt256& chain, const codec::Success& result) -> std::expected<LogObservation, Failure>
+std::expected<LogObservation, Failure> decodeLog(const UInt256& chain, const codec::Success& result)
 {
     if (chain == UInt256{}) {
         return std::unexpected{Failure{Error::InvalidChain}};

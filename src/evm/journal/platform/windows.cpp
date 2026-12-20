@@ -221,7 +221,7 @@ bool privateRecord(const RecordFile& file) noexcept
     return plainDiskObject(file.handle.get(), false);
 }
 
-auto openDirectory(std::string_view directory) -> std::expected<DirectoryOwner, JournalError>
+std::expected<DirectoryOwner, JournalError> openDirectory(std::string_view directory)
 {
     if (directory.empty() || directory.size() > 32767 || directory.find('\0') != std::string_view::npos) {
         return std::unexpected{JournalError::Unavailable};
@@ -265,7 +265,7 @@ auto openDirectory(std::string_view directory) -> std::expected<DirectoryOwner, 
     return DirectoryOwner{new Directory{std::move(handle), std::move(path)}};
 }
 
-static auto recordPath(DirectoryView directory, std::string_view name) -> std::wstring
+static std::wstring recordPath(DirectoryView directory, std::string_view name)
 {
     auto path = directory.directory->path;
     if (path.back() != L'\\') {
@@ -277,7 +277,7 @@ static auto recordPath(DirectoryView directory, std::string_view name) -> std::w
     return path;
 }
 
-auto openNew(DirectoryView directory, std::string_view name) -> std::expected<RecordOwner, JournalError>
+std::expected<RecordOwner, JournalError> openNew(DirectoryView directory, std::string_view name)
 {
     PrivateSecurity security;
     if (!security.prepare()) {
@@ -328,8 +328,7 @@ bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept
     return true;
 }
 
-auto readRecord(
-    RecordFile& file, std::span<std::uint8_t> bytes) noexcept -> std::expected<std::size_t, JournalError>
+std::expected<std::size_t, JournalError> readRecord(RecordFile& file, std::span<std::uint8_t> bytes) noexcept
 {
     std::size_t offset{};
     while (offset < bytes.size()) {

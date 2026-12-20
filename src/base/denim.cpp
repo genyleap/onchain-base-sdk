@@ -62,8 +62,7 @@ bool validTime(const TimedHeader& header) noexcept
 
 }
 
-auto decodeHeader(
-    const core::UInt256& chain, const codec::Success& result) -> std::expected<TimedHeader, Failure>
+std::expected<TimedHeader, Failure> decodeHeader(const core::UInt256& chain, const codec::Success& result)
 {
     if (!supported(chain)) {
         return std::unexpected{Failure{Error::UnsupportedChain}};
@@ -104,8 +103,7 @@ auto decodeHeader(
     return observed;
 }
 
-auto validateAdjacent(
-    const TimedHeader& parent, const TimedHeader& child) noexcept -> std::expected<void, Error>
+std::expected<void, Error> validateAdjacent(const TimedHeader& parent, const TimedHeader& child) noexcept
 {
     const auto& a = parent.header.position;
     const auto& b = child.header.position;
@@ -130,17 +128,17 @@ auto validateAdjacent(
     return {};
 }
 
-auto subscribeHeads() -> Request
+Request subscribeHeads()
 {
     return {"eth_subscribe", "[\"newHeads\"]"};
 }
 
-auto latestBlock() -> Request
+Request latestBlock()
 {
     return {"eth_getBlockByNumber", "[\"latest\",false]"};
 }
 
-auto blockByHash(const core::Hash256& hash) -> std::expected<Request, Error>
+std::expected<Request, Error> blockByHash(const core::Hash256& hash)
 {
     if (hash == zeroHash) {
         return std::unexpected{Error::InvalidIdentity};
@@ -305,7 +303,7 @@ auto decodeTransaction(const TimedHeader& block, const core::Hash256& expected,
     return TimedTransaction{block, *hash, *index};
 }
 
-auto decodeLog(const TimedHeader& block, const codec::Success& result) -> std::expected<TimedLog, Failure>
+std::expected<TimedLog, Failure> decodeLog(const TimedHeader& block, const codec::Success& result)
 {
     if (!validHeader(block)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};

@@ -35,7 +35,7 @@ constexpr Selector nameSelector{0x69, 0x1f, 0x34, 0x31};
 
 constexpr Selector registrarNameSelector{0x4e, 0xc3, 0xbd, 0x23};
 
-auto prepare(contract::Target target, const Selector& selector, const core::Hash256& node) -> PreparedCall
+PreparedCall prepare(contract::Target target, const Selector& selector, const core::Hash256& node)
 {
     const auto coin = basenames::coinType(target.chainId);
     if (!coin) {
@@ -58,22 +58,22 @@ auto prepare(contract::Target target, const Selector& selector, const core::Hash
 
 }
 
-auto getResolver(contract::Target registry, const core::Hash256& node) -> PreparedCall
+PreparedCall getResolver(contract::Target registry, const core::Hash256& node)
 {
     return prepare(registry, resolverSelector, node);
 }
 
-auto getAddress(contract::Target resolver, const core::Hash256& node) -> PreparedCall
+PreparedCall getAddress(contract::Target resolver, const core::Hash256& node)
 {
     return prepare(resolver, addressSelector, node);
 }
 
-auto getName(contract::Target resolver, const core::Hash256& node) -> PreparedCall
+PreparedCall getName(contract::Target resolver, const core::Hash256& node)
 {
     return prepare(resolver, nameSelector, node);
 }
 
-auto getRegistrarName(contract::Target registrar, const core::Address& account) -> PreparedCall
+PreparedCall getRegistrarName(contract::Target registrar, const core::Address& account)
 {
     if (!basenames::coinType(registrar.chainId)) {
         return std::unexpected{Failure{Error::UnsupportedChain}};

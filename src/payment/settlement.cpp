@@ -56,7 +56,7 @@ std::optional<std::uint64_t> quantity(const Node& node, std::string_view key)
     return number;
 }
 
-auto hash(const Node& node, std::string_view key) -> std::optional<core::Hash256>
+std::optional<core::Hash256> hash(const Node& node, std::string_view key)
 {
     const auto value = text(node, key);
     if (!value) {
@@ -66,7 +66,7 @@ auto hash(const Node& node, std::string_view key) -> std::optional<core::Hash256
     return parsed ? std::optional{*parsed} : std::nullopt;
 }
 
-auto addressWord(const core::Hash256& word) -> std::optional<core::Address>
+std::optional<core::Address> addressWord(const core::Hash256& word)
 {
     const auto bytes = word.bytes();
     if (!std::ranges::all_of(std::span{bytes}.first(12), [](auto byte) {

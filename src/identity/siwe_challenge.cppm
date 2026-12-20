@@ -89,7 +89,6 @@ using Failure = std::variant<siwe::Error, Error>;
 /** @brief Consume only after revalidating every extended field under current policy.
  * @note Same store, exact signed bytes, scope, clock and no-retry contract as consume.
  */
-[[nodiscard]] auto consumeExtended(const verification::VerifiedMessage& verified,
-    const siwe::ExtendedPolicy& current, const Scope& scope, Store& store) -> std::expected<void, Failure>;
-
+[[nodiscard]] std::expected<void, Failure> consumeExtended(const verification::VerifiedMessage& verified,
+    const siwe::ExtendedPolicy& current, const Scope& scope, Store& store);
 }

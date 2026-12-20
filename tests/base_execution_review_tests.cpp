@@ -36,7 +36,7 @@ core::Address address(std::uint8_t marker)
     return core::Address{bytes};
 }
 
-auto prepare(const review::Terms& terms) -> std::expected<transaction::Preimage, transaction::Error>
+std::expected<transaction::Preimage, transaction::Error> prepare(const review::Terms& terms)
 {
     const auto& target = terms.call.target;
     return transaction::prepare(

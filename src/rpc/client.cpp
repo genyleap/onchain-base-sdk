@@ -31,13 +31,13 @@ namespace {
     return std::nullopt;
 }
 
-[[nodiscard]] auto replyFailure(transport::Error error) -> std::unexpected<Failure>
+[[nodiscard]] std::unexpected<Failure> replyFailure(transport::Error error)
 {
     return std::unexpected{Failure{.cause = error, .delivery = transport::Delivery::ReplyReceived}};
 }
 
-[[nodiscard]] auto complete(
-    codec::RequestId id, const transport::Options& options, transport::Result wire) noexcept -> Result
+[[nodiscard]] Result complete(
+    codec::RequestId id, const transport::Options& options, transport::Result wire) noexcept
 {
     if (!wire) {
         const auto failure = wire.error();

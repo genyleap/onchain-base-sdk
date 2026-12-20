@@ -105,8 +105,8 @@ struct NavFeed final {
  * @note Address syntax, not EIP-55 checksum or onchain authenticity, is checked.
  * Caller authenticates origin and association. Absence does not imply zero NAV.
  */
-[[nodiscard]] auto decodeNavFeed(std::uint16_t status, std::string_view body,
-    const TokenPolicy& policy) -> std::expected<NavFeed, Failure>;
+[[nodiscard]] std::expected<NavFeed, Failure> decodeNavFeed(
+    std::uint16_t status, std::string_view body, const TokenPolicy& policy);
 
 /** @brief Normalized token units; never divide again by decimals or infer shares. */
 struct TotalSupply final {
@@ -141,8 +141,8 @@ enum class SupplyConversionError {
  * No validation of contract provenance, response freshness or chain state.
  * The input remains unchanged. Allocation exceptions may propagate.
  */
-[[nodiscard]] auto toAtomicSupply(
-    const TotalSupply& supply, std::uint8_t decimals) -> std::expected<core::UInt256, SupplyConversionError>;
+[[nodiscard]] std::expected<core::UInt256, SupplyConversionError> toAtomicSupply(
+    const TotalSupply& supply, std::uint8_t decimals);
 
 /** @brief Independent token and precision policy. */
 struct SupplyReadPolicy final {
@@ -243,8 +243,8 @@ struct Metadata final {
  * Links are restricted to the documented stable API routes. No redirect
  * is followed and no network, document authenticity or eligibility is implied.
  */
-[[nodiscard]] auto decodeMetadata(std::uint16_t status, std::string_view body,
-    const MetadataPolicy& policy) -> std::expected<Metadata, Failure>;
+[[nodiscard]] std::expected<Metadata, Failure> decodeMetadata(
+    std::uint16_t status, std::string_view body, const MetadataPolicy& policy);
 
 enum class DocumentType {
     Primary,
@@ -276,8 +276,8 @@ struct Prospectuses final {
  * At most 512 entries; the shared 4096-node and 256 KiB budgets still apply.
  * No downloading, following redirects, trust decision or legal verification.
  */
-[[nodiscard]] auto decodeProspectuses(
-    std::uint16_t status, std::string_view body) -> std::expected<Prospectuses, Failure>;
+[[nodiscard]] std::expected<Prospectuses, Failure> decodeProspectuses(
+    std::uint16_t status, std::string_view body);
 
 enum class ActionStatus {
     Announced,
@@ -349,8 +349,7 @@ struct CorporateActionDetails final {
  * No network, eligibility, legal ownership, freshness or deployment proof.
  * Unprojected fields are ignored. Output owns data; allocation may throw.
  */
-[[nodiscard]] auto decodeCatalog(
-    std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>;
+[[nodiscard]] std::expected<Catalog, Failure> decodeCatalog(std::uint16_t status, std::string_view body);
 
 /** @brief At most eight caller-associated catalog pages in one observation. */
 inline constexpr std::size_t maximumCatalogPages{8};
@@ -390,8 +389,8 @@ struct CatalogSequence final {
  * Inputs are borrowed synchronously; no partial result on failure. Allocation
  * may throw. No claim of completeness, consistent time, or deployment trust.
  */
-[[nodiscard]] auto decodeCatalogSequence(
-    std::span<const CatalogPageInput> pages) -> std::expected<CatalogSequence, CatalogSequenceFailure>;
+[[nodiscard]] std::expected<CatalogSequence, CatalogSequenceFailure> decodeCatalogSequence(
+    std::span<const CatalogPageInput> pages);
 
 /** @brief Local sequence budget, independent of service page limits. */
 inline constexpr std::size_t maximumCorporateActionPages{8};

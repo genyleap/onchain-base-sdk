@@ -79,8 +79,8 @@ auto validate(const Route& route, const core::Address& recipient, const core::UI
     return {};
 }
 
-auto prepare(contract::Target target, const Selector& selector,
-    std::span<const abi::Value> values) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> prepare(
+    contract::Target target, const Selector& selector, std::span<const abi::Value> values)
 {
     const auto parameters = abi::encode(values);
     if (!parameters) {
@@ -147,8 +147,8 @@ auto bridgeERC20To(const Route& route, const TokenPair& tokens, const core::Addr
     return Transfer{std::move(*call), route.remote, {}};
 }
 
-auto hashWithdrawal(const Withdrawal& withdrawal,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> hashWithdrawal(
+    const Withdrawal& withdrawal, const crypto::KeccakProvider& provider)
 {
     if (withdrawal.data.size() > maximumWithdrawalData) {
         return std::unexpected{Failure{Error::SizeLimit}};
@@ -167,18 +167,17 @@ auto hashWithdrawal(const Withdrawal& withdrawal,
     return *hash;
 }
 
-auto sentMessages(contract::Target passer, const core::Hash256& hash) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> sentMessages(contract::Target passer, const core::Hash256& hash)
 {
     return flagCall(passer, hash, sentSelector, true);
 }
 
-auto finalizedWithdrawals(
-    contract::Target portal, const core::Hash256& hash) -> std::expected<contract::Call, Failure>
+std::expected<contract::Call, Failure> finalizedWithdrawals(contract::Target portal, const core::Hash256& hash)
 {
     return flagCall(portal, hash, finalizedSelector, false);
 }
 
-auto decodeFlag(std::span<const std::uint8_t> result) -> std::expected<bool, abi::Error>
+std::expected<bool, abi::Error> decodeFlag(std::span<const std::uint8_t> result)
 {
     constexpr std::array types{abi::Type::Bool};
     const auto decoded = abi::decode(types, result);
@@ -218,24 +217,24 @@ auto checkIdentity(const PortalRoute& route, const Withdrawal& withdrawal, const
     return {};
 }
 
-auto scalar(abi::ScalarKind kind, std::uint16_t width = 0) -> aggregate::Schema
+aggregate::Schema scalar(abi::ScalarKind kind, std::uint16_t width = 0)
 {
     return {.kind = aggregate::Kind::Scalar, .scalar = {kind, width}};
 }
 
-auto tuple(std::vector<aggregate::Schema> children) -> aggregate::Schema
+aggregate::Schema tuple(std::vector<aggregate::Schema> children)
 {
     return {.kind = aggregate::Kind::Tuple, .children = std::move(children)};
 }
 
-auto withdrawalSchema() -> aggregate::Schema
+aggregate::Schema withdrawalSchema()
 {
     return tuple({scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::Address),
         scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 256),
         scalar(abi::ScalarKind::Unsigned, 256), scalar(abi::ScalarKind::DynamicBytes)});
 }
 
-auto withdrawalNode(const Withdrawal& withdrawal) -> aggregate::Node
+aggregate::Node withdrawalNode(const Withdrawal& withdrawal)
 {
     return {aggregate::Node::Children{{abi::ScalarValue{withdrawal.nonce}},
         {abi::ScalarValue{withdrawal.sender}}, {abi::ScalarValue{withdrawal.target}},
@@ -243,7 +242,7 @@ auto withdrawalNode(const Withdrawal& withdrawal) -> aggregate::Node
         {abi::ScalarValue{abi::Bytes{withdrawal.data.begin(), withdrawal.data.end()}}}}};
 }
 
-auto hashNode(const core::Hash256& hash) -> aggregate::Node
+aggregate::Node hashNode(const core::Hash256& hash)
 {
     const auto bytes = hash.bytes();
     return {abi::ScalarValue{abi::Bytes{bytes.begin(), bytes.end()}}};
@@ -380,8 +379,8 @@ auto reconcileWithdrawal(const PortalRoute& route, const ObservedWithdrawal& wit
     return readiness ? WithdrawalStatus::ReadyAtObservation : WithdrawalStatus::Sent;
 }
 
-auto hashOutputRootV0(const OutputRootProof& proof,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> hashOutputRootV0(
+    const OutputRootProof& proof, const crypto::KeccakProvider& provider)
 {
     if (proof.version != zeroHash) {
         return std::unexpected{Failure{Error::UnsupportedOutputVersion}};
@@ -403,8 +402,8 @@ namespace {
 
 namespace rlp = encoding::rlp;
 
-auto proofDigest(std::span<const std::uint8_t> data,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> proofDigest(
+    std::span<const std::uint8_t> data, const crypto::KeccakProvider& provider)
 {
     const auto digest = provider.digest(std::as_bytes(data));
     if (!digest) {
@@ -413,8 +412,8 @@ auto proofDigest(std::span<const std::uint8_t> data,
     return *digest;
 }
 
-auto boundProof(
-    std::span<const std::vector<std::uint8_t>> nodes, std::size_t& remaining) -> std::expected<void, Failure>
+std::expected<void, Failure> boundProof(
+    std::span<const std::vector<std::uint8_t>> nodes, std::size_t& remaining)
 {
     if (nodes.empty()) {
         return std::unexpected{Failure{Error::EmptyProof}};
@@ -437,9 +436,8 @@ auto boundProof(
 // Fixed-length secure trie inclusion only. Every step consumes a key nibble
 // or terminates; every supplied proof node must be consumed. Embedded nodes
 // may be represented inline alone or repeated verbatim in the ordered proof.
-auto trieValue(const core::Hash256& root, const core::Hash256& key,
-    std::span<const std::vector<std::uint8_t>> proof,
-    const crypto::KeccakProvider& provider) -> std::expected<rlp::Bytes, Failure>
+std::expected<rlp::Bytes, Failure> trieValue(const core::Hash256& root, const core::Hash256& key,
+    std::span<const std::vector<std::uint8_t>> proof, const crypto::KeccakProvider& provider)
 {
     const auto rootDigest = proofDigest(proof.front(), provider);
     if (!rootDigest) {

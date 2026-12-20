@@ -321,7 +321,7 @@ int stocksPage()
 }
 
 /** @brief Two-page public fixture uses raw owning replies to exercise sequence decoders. */
-auto readPage(const stocks::ReadRequest& plan) -> std::optional<http::Response>
+std::optional<http::Response> readPage(const stocks::ReadRequest& plan)
 {
     auto client = transport::HttpsHttpTransport::createResolved({.hostname = "api.coinbase.com"});
     if (!client || !(*client)->matchesOrigin("api.coinbase.com", 443)) {

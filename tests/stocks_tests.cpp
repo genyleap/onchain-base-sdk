@@ -39,7 +39,7 @@ bool fails(std::string_view data, stocks::Error error)
 
 namespace core = onchain::core;
 
-auto tokenPolicy() -> stocks::TokenPolicy
+stocks::TokenPolicy tokenPolicy()
 {
     return {core::UInt256::fromDecimal("8453").value(),
         core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()};

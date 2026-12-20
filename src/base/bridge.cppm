@@ -59,9 +59,8 @@ inline constexpr std::size_t maximumWithdrawalData{128 * 1024};
  * @note Caller authenticates deployments, recipient and relay gas. No dispatch,
  * fee estimate or delivery guarantee. Zero amount/gas rejected by local policy.
  */
-[[nodiscard]] auto bridgeETHTo(const Route& route, const core::Address& recipient,
-    const core::UInt256& amount, std::uint32_t minimumGas,
-    std::span<const std::uint8_t> extraData) -> std::expected<Transfer, Failure>;
+[[nodiscard]] std::expected<Transfer, Failure> bridgeETHTo(const Route& route, const core::Address& recipient,
+    const core::UInt256& amount, std::uint32_t minimumGas, std::span<const std::uint8_t> extraData);
 
 /** @brief Prepare ERC20 bridge call with zero native value and exact raw units.
  * @note Caller verifies token pairing, allowances/burn semantics and supported
@@ -82,21 +81,20 @@ struct Withdrawal final {
 };
 
 /** @brief Protocol withdrawal hash; does not itself bind chain or prove inclusion. */
-[[nodiscard]] auto hashWithdrawal(const Withdrawal& withdrawal,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+[[nodiscard]] std::expected<core::Hash256, Failure> hashWithdrawal(
+    const Withdrawal& withdrawal, const crypto::KeccakProvider& provider);
 
 /** @brief Read sentMessages on independently authenticated Base message passer. */
-[[nodiscard]] auto sentMessages(
-    evm::contract::Target passer, const core::Hash256& hash) -> std::expected<evm::contract::Call, Failure>;
+[[nodiscard]] std::expected<evm::contract::Call, Failure> sentMessages(
+    evm::contract::Target passer, const core::Hash256& hash);
 
 /** @brief Read finalizedWithdrawals on independently authenticated Ethereum portal.
  * @note True is a portal observation, not proof of successful target execution.
  */
-[[nodiscard]] auto finalizedWithdrawals(
-    evm::contract::Target portal, const core::Hash256& hash) -> std::expected<evm::contract::Call, Failure>;
+[[nodiscard]] std::expected<evm::contract::Call, Failure> finalizedWithdrawals(
+    evm::contract::Target portal, const core::Hash256& hash);
 
-[[nodiscard]] auto decodeFlag(
-    std::span<const std::uint8_t> result) -> std::expected<bool, encoding::abi::Error>;
+[[nodiscard]] std::expected<bool, encoding::abi::Error> decodeFlag(std::span<const std::uint8_t> result);
 
 /** @brief Explicit L2 message passer and L1 Portal2 v1.8 reference deployments.
  * @note Caller authenticates the exact ABI, proxy implementation and chain pair.
@@ -177,8 +175,8 @@ struct OutputRootProof final {
 };
 
 /** @brief Protocol root commitment, restricted to output-root version zero. */
-[[nodiscard]] auto hashOutputRootV0(const OutputRootProof& proof,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, Failure>;
+[[nodiscard]] std::expected<core::Hash256, Failure> hashOutputRootV0(
+    const OutputRootProof& proof, const crypto::KeccakProvider& provider);
 
 inline constexpr std::size_t maximumProofNodes{256};
 inline constexpr std::size_t maximumProofBytes{128 * 1024};

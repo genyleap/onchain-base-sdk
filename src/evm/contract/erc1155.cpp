@@ -34,38 +34,38 @@ constexpr Selector safeBatchTransferFromSelector{0x2e, 0xb2, 0xc2, 0xd6};
 constexpr Selector uriSelector{0x0e, 0x89, 0x34, 0x1c};
 constexpr Selector supportsInterfaceSelector{0x01, 0xff, 0xc9, 0xa7};
 
-auto scalar(abi::ScalarKind kind, std::uint16_t width = 0) -> aggregate::Schema
+aggregate::Schema scalar(abi::ScalarKind kind, std::uint16_t width = 0)
 {
     return aggregate::Schema{.kind = aggregate::Kind::Scalar, .scalar = {kind, width}};
 }
 
-auto tuple(std::vector<aggregate::Schema> children) -> aggregate::Schema
+aggregate::Schema tuple(std::vector<aggregate::Schema> children)
 {
     return aggregate::Schema{.kind = aggregate::Kind::Tuple, .children = std::move(children)};
 }
 
-auto dynamicArray(aggregate::Schema element) -> aggregate::Schema
+aggregate::Schema dynamicArray(aggregate::Schema element)
 {
     return aggregate::Schema{.kind = aggregate::Kind::DynamicArray, .children = {std::move(element)}};
 }
 
-auto group(aggregate::Node::Children children) -> aggregate::Node
+aggregate::Node group(aggregate::Node::Children children)
 {
     return aggregate::Node{std::move(children)};
 }
 
-auto addressNode(const core::Address& address) -> aggregate::Node
+aggregate::Node addressNode(const core::Address& address)
 {
     return aggregate::Node{abi::ScalarValue{address}};
 }
 
-auto amountNode(const core::UInt256& amount) -> aggregate::Node
+aggregate::Node amountNode(const core::UInt256& amount)
 {
     return aggregate::Node{abi::ScalarValue{amount}};
 }
 
-auto prepare(Target token, const Selector& selector, const aggregate::Schema& schema,
-    const aggregate::Node& value) -> PreparedCall
+PreparedCall prepare(
+    Target token, const Selector& selector, const aggregate::Schema& schema, const aggregate::Node& value)
 {
     const auto parameters = aggregate::encode(schema, value);
     if (!parameters) {
@@ -78,19 +78,19 @@ auto prepare(Target token, const Selector& selector, const aggregate::Schema& sc
     return *call;
 }
 
-auto scalarTuple(std::vector<aggregate::Schema> fields) -> aggregate::Schema
+aggregate::Schema scalarTuple(std::vector<aggregate::Schema> fields)
 {
     return tuple(std::move(fields));
 }
 
-auto uintArraySchema() -> aggregate::Schema
+aggregate::Schema uintArraySchema()
 {
     return dynamicArray(scalar(abi::ScalarKind::Unsigned, 256));
 }
 
 }
 
-auto balanceOf(Target token, const core::Address& owner, const core::UInt256& id) -> PreparedCall
+PreparedCall balanceOf(Target token, const core::Address& owner, const core::UInt256& id)
 {
     const auto schema =
         scalarTuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 256)});
@@ -98,8 +98,8 @@ auto balanceOf(Target token, const core::Address& owner, const core::UInt256& id
     return prepare(token, balanceOfSelector, schema, value);
 }
 
-auto balanceOfBatch(
-    Target token, std::span<const core::Address> owners, std::span<const core::UInt256> ids) -> PreparedCall
+PreparedCall balanceOfBatch(
+    Target token, std::span<const core::Address> owners, std::span<const core::UInt256> ids)
 {
     if (owners.size() != ids.size()) {
         return std::unexpected{Failure{Error::MismatchedBatch}};
@@ -122,23 +122,22 @@ auto balanceOfBatch(
     return prepare(token, balanceOfBatchSelector, schema, value);
 }
 
-auto isApprovedForAll(
-    Target token, const core::Address& owner, const core::Address& operatorAddress) -> PreparedCall
+PreparedCall isApprovedForAll(Target token, const core::Address& owner, const core::Address& operatorAddress)
 {
     const auto schema = scalarTuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address)});
     const auto value = group({addressNode(owner), addressNode(operatorAddress)});
     return prepare(token, isApprovedForAllSelector, schema, value);
 }
 
-auto setApprovalForAll(Target token, const core::Address& operatorAddress, bool approved) -> PreparedCall
+PreparedCall setApprovalForAll(Target token, const core::Address& operatorAddress, bool approved)
 {
     const auto schema = scalarTuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Bool)});
     const auto value = group({addressNode(operatorAddress), aggregate::Node{abi::ScalarValue{approved}}});
     return prepare(token, setApprovalForAllSelector, schema, value);
 }
 
-auto safeTransferFrom(Target token, const core::Address& from, const core::Address& to,
-    const core::UInt256& id, const core::UInt256& amount, std::span<const std::uint8_t> data) -> PreparedCall
+PreparedCall safeTransferFrom(Target token, const core::Address& from, const core::Address& to,
+    const core::UInt256& id, const core::UInt256& amount, std::span<const std::uint8_t> data)
 {
     if (data.size() > abi::maximumEncodedSize) {
         return std::unexpected{Failure{abi::Error::SizeLimit}};
@@ -151,9 +150,9 @@ auto safeTransferFrom(Target token, const core::Address& from, const core::Addre
     return prepare(token, safeTransferFromSelector, schema, value);
 }
 
-auto safeBatchTransferFrom(Target token, const core::Address& from, const core::Address& to,
+PreparedCall safeBatchTransferFrom(Target token, const core::Address& from, const core::Address& to,
     std::span<const core::UInt256> ids, std::span<const core::UInt256> amounts,
-    std::span<const std::uint8_t> data) -> PreparedCall
+    std::span<const std::uint8_t> data)
 {
     if (ids.size() != amounts.size()) {
         return std::unexpected{Failure{Error::MismatchedBatch}};
@@ -182,14 +181,14 @@ auto safeBatchTransferFrom(Target token, const core::Address& from, const core::
     return prepare(token, safeBatchTransferFromSelector, schema, value);
 }
 
-auto uri(Target token, const core::UInt256& id) -> PreparedCall
+PreparedCall uri(Target token, const core::UInt256& id)
 {
     const auto schema = scalarTuple({scalar(abi::ScalarKind::Unsigned, 256)});
     const auto value = group({amountNode(id)});
     return prepare(token, uriSelector, schema, value);
 }
 
-auto supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceId) -> PreparedCall
+PreparedCall supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceId)
 {
     const auto schema = scalarTuple({scalar(abi::ScalarKind::FixedBytes, 4)});
     const auto value =
@@ -197,7 +196,7 @@ auto supportsInterface(Target token, std::span<const std::uint8_t, 4> interfaceI
     return prepare(token, supportsInterfaceSelector, schema, value);
 }
 
-auto decodeAmount(std::span<const std::uint8_t> bytes) -> std::expected<core::UInt256, abi::Error>
+std::expected<core::UInt256, abi::Error> decodeAmount(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::Type::UInt256};
     auto result = abi::decode(schema, bytes);
@@ -228,7 +227,7 @@ auto decodeAmounts(
     return amounts;
 }
 
-auto decodeSuccess(std::span<const std::uint8_t> bytes) -> std::expected<bool, abi::Error>
+std::expected<bool, abi::Error> decodeSuccess(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::Type::Bool};
     auto result = abi::decode(schema, bytes);
@@ -238,7 +237,7 @@ auto decodeSuccess(std::span<const std::uint8_t> bytes) -> std::expected<bool, a
     return std::get<bool>(result->front());
 }
 
-auto decodeText(std::span<const std::uint8_t> bytes) -> std::expected<std::string, abi::Error>
+std::expected<std::string, abi::Error> decodeText(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::ScalarType{abi::ScalarKind::String, 0}};
     auto result = abi::decodeScalars(schema, bytes);

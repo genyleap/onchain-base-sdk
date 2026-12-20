@@ -27,12 +27,12 @@ namespace transport = onchain::transport;
 
 constexpr std::string_view id{"11111111-2222-4333-8444-555555555555"};
 
-auto number(std::string_view value) -> core::UInt256
+core::UInt256 number(std::string_view value)
 {
     return core::UInt256::fromDecimal(value).value();
 }
 
-auto address(std::string_view value) -> core::Address
+core::Address address(std::string_view value)
 {
     return core::Address::fromHex(value).value();
 }

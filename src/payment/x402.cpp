@@ -43,7 +43,7 @@ bool isDomain(std::string_view text)
     return isBoundedText(text, maximumDomainLength, ' ');
 }
 
-auto networkChain(std::string_view network) -> std::expected<UInt256, Error>
+std::expected<UInt256, Error> networkChain(std::string_view network)
 {
     if (network == "eip155:8453") {
         return *UInt256::fromQuantity("0x2105");
@@ -56,7 +56,7 @@ auto networkChain(std::string_view network) -> std::expected<UInt256, Error>
 
 }
 
-auto validate(const RequirementFields& fields, const Policy& policy) -> std::expected<Requirement, Error>
+std::expected<Requirement, Error> validate(const RequirementFields& fields, const Policy& policy)
 {
     if ((policy.chainId != *UInt256::fromQuantity("0x2105") &&
             policy.chainId != *UInt256::fromQuantity("0x14a34")) ||

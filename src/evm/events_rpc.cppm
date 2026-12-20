@@ -42,16 +42,16 @@ struct LogObservation final {
  * @note The caller establishes chain identity and correlates the result with its request.
  * No independent verification of canonicality, block contents or finality.
  */
-[[nodiscard]] auto decodeHeader(const core::UInt256& chain,
-    const onchain::rpc::codec::Success& result) -> std::expected<BlockHeader, Failure>;
+[[nodiscard]] std::expected<BlockHeader, Failure> decodeHeader(
+    const core::UInt256& chain, const onchain::rpc::codec::Success& result);
 
 /**
  * @brief Decode a mined log identity, preserving a genuine JSON removal flag.
  * @note Accepts removed logs as observations, not as canonical replay input.
  * Pending/null identities are rejected; payload is not interpreted.
  */
-[[nodiscard]] auto decodeLog(const core::UInt256& chain,
-    const onchain::rpc::codec::Success& result) -> std::expected<LogObservation, Failure>;
+[[nodiscard]] std::expected<LogObservation, Failure> decodeLog(
+    const core::UInt256& chain, const onchain::rpc::codec::Success& result);
 
 /**
  * @brief Decode a complete single-block filtered log result for an attested block.

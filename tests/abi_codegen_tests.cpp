@@ -34,19 +34,19 @@ core::UInt256 chain()
     return *core::UInt256::fromQuantity("0x2105");
 }
 
-auto addressWord(const core::Address& account) -> abi::Word
+abi::Word addressWord(const core::Address& account)
 {
     abi::Word word{};
     std::ranges::copy(account.bytes(), word.begin() + 12);
     return word;
 }
 
-auto amountWord(const core::UInt256& amount) -> abi::Word
+abi::Word amountWord(const core::UInt256& amount)
 {
     return amount.bytes();
 }
 
-auto sizeWord(std::size_t value) -> abi::Word
+abi::Word sizeWord(std::size_t value)
 {
     abi::Word word{};
     for (std::size_t index{}; index < word.size(); ++index) {

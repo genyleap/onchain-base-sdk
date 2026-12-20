@@ -24,7 +24,7 @@ constexpr std::string_view fixture{"example.invalid wants you to sign in with yo
                                    "Issued At: 2024-02-29T00:00:00Z\n"
                                    "Expiration Time: 2024-02-29T00:05:00Z"};
 
-auto policy() -> siwe::Policy
+siwe::Policy policy()
 {
     return {.account = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),
         .chainId = *core::UInt256::fromDecimal("84532"),

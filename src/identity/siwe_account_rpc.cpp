@@ -36,7 +36,7 @@ namespace finality = onchain::base::finality;
 
 namespace events = onchain::evm::events;
 
-auto timestamp(const codec::Success& reply) -> std::expected<std::chrono::sys_seconds, Error>
+std::expected<std::chrono::sys_seconds, Error> timestamp(const codec::Success& reply)
 {
     constexpr std::array<std::string_view, 1> keys{"timestamp"};
     const auto fields = codec::projectStrings(reply, keys);

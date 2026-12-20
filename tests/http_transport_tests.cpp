@@ -18,12 +18,12 @@ namespace http = transport::http;
 
 constexpr transport::Clock::time_point now{};
 
-auto options() -> transport::Options
+transport::Options options()
 {
     return {.deadline = now + std::chrono::seconds{1}};
 }
 
-auto request() -> std::expected<http::Request, transport::Error>
+std::expected<http::Request, transport::Error> request()
 {
     return http::Request::create(http::Method::Get, "/data", {}, "", options(), now);
 }

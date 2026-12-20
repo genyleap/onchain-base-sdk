@@ -14,12 +14,12 @@ namespace {
 namespace core = onchain::core;
 namespace operation = onchain::evm::account::operation;
 
-auto quantity(std::string_view text) -> core::UInt256
+core::UInt256 quantity(std::string_view text)
 {
     return core::UInt256::fromDecimal(text).value();
 }
 
-auto address(std::uint8_t marker) -> core::Address
+core::Address address(std::uint8_t marker)
 {
     core::Address::Bytes bytes{};
     bytes.fill(marker);

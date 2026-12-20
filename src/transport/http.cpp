@@ -21,7 +21,7 @@ namespace onchain::transport::http {
 
 namespace {
 
-auto checkControls(const Options& options, Clock::time_point now) noexcept -> std::expected<void, Error>
+std::expected<void, Error> checkControls(const Options& options, Clock::time_point now) noexcept
 {
     if (options.cancellation.stop_requested()) {
         return std::unexpected{Error::Cancelled};
@@ -103,7 +103,7 @@ bool reserved(std::string_view name) noexcept
     });
 }
 
-auto validateFields(std::span<const FieldView> fields, bool request) -> std::expected<void, Error>
+std::expected<void, Error> validateFields(std::span<const FieldView> fields, bool request)
 {
     if (fields.size() > maximumHeaderCount) {
         return std::unexpected{Error::SizeLimit};
@@ -133,7 +133,7 @@ auto validateFields(std::span<const FieldView> fields, bool request) -> std::exp
     return {};
 }
 
-auto copyFields(std::span<const FieldView> fields) -> std::vector<Field>
+std::vector<Field> copyFields(std::span<const FieldView> fields)
 {
     std::vector<Field> result;
     result.reserve(fields.size());
@@ -221,8 +221,8 @@ std::string_view Response::body() const& noexcept
     return m_body;
 }
 
-auto acceptReply(const Request& request, std::uint16_t status, std::span<const FieldView> fields,
-    std::string_view body, Clock::time_point now) -> Result
+Result acceptReply(const Request& request, std::uint16_t status, std::span<const FieldView> fields,
+    std::string_view body, Clock::time_point now)
 {
     const auto failure = [](Error error) {
         return std::unexpected{Failure{error, Delivery::ReplyReceived}};

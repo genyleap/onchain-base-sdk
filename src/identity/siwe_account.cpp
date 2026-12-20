@@ -221,8 +221,8 @@ bool validFinality(base::finality::Status status) noexcept
 
 }
 
-auto inspectSession(const SessionLookup& lookup,
-    SessionLifecycleStore& store) -> std::expected<SessionState, SessionLifecycleError>
+std::expected<SessionState, SessionLifecycleError> inspectSession(
+    const SessionLookup& lookup, SessionLifecycleStore& store)
 {
     using enum SessionLifecycleError;
     if (!validLookup(lookup)) {
@@ -259,8 +259,8 @@ auto inspectSession(const SessionLookup& lookup,
     return snapshot;
 }
 
-auto revokeSession(
-    const SessionLookup& lookup, SessionLifecycleStore& store) -> std::expected<void, SessionLifecycleError>
+std::expected<void, SessionLifecycleError> revokeSession(
+    const SessionLookup& lookup, SessionLifecycleStore& store)
 {
     using enum SessionLifecycleError;
     if (!validLookup(lookup)) {

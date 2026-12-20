@@ -22,7 +22,7 @@ using attr::StructuredAttribution;
 constexpr std::string_view digits{"0123456789abcdef"};
 constexpr std::string_view prefix{"deadbeef"};
 
-auto bytes(std::string_view text) -> std::optional<Bytes>
+std::optional<Bytes> bytes(std::string_view text)
 {
     if (!text.starts_with("0x") || text.size() > 2 * (attr::maximumCborSize + 23) + 2 ||
         text.size() % 2 != 0) {
@@ -53,13 +53,13 @@ std::string hex(const Bytes& value)
     return result;
 }
 
-auto registry() -> Registry
+Registry registry()
 {
     return {UInt256::fromQuantity("0x2105").value(),
         Address::fromHex("0xcccccccccccccccccccccccccccccccccccccccc").value()};
 }
 
-auto compact(std::string_view name) -> std::optional<Attribution>
+std::optional<Attribution> compact(std::string_view name)
 {
     if (name == "compact") {
         return Attribution{{"baseapp", "morpho"}, std::nullopt};
@@ -73,7 +73,7 @@ auto compact(std::string_view name) -> std::optional<Attribution>
     return std::nullopt;
 }
 
-auto structured(std::string_view name) -> std::optional<StructuredAttribution>
+std::optional<StructuredAttribution> structured(std::string_view name)
 {
     if (name != "structured") {
         return std::nullopt;
@@ -88,7 +88,7 @@ auto structured(std::string_view name) -> std::optional<StructuredAttribution>
     return result;
 }
 
-auto encode(std::string_view name) -> std::optional<Bytes>
+std::optional<Bytes> encode(std::string_view name)
 {
     if (const auto value = compact(name)) {
         const auto result = attr::encode(*value);

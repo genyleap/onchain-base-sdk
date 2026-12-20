@@ -99,8 +99,8 @@ auto projectHeaders(const transport::http::Response& response,
 
 }
 
-auto decodeRequired(std::uint16_t status, std::span<const Header> headers,
-    const Policy& policy) -> std::expected<Requirement, Failure>
+std::expected<Requirement, Failure> decodeRequired(
+    std::uint16_t status, std::span<const Header> headers, const Policy& policy)
 {
     if (status != 402) {
         return std::unexpected{Failure{Error::UnexpectedStatus}};
@@ -121,8 +121,8 @@ auto decodeRequired(std::uint16_t status, std::span<const Header> headers,
     return std::move(*result);
 }
 
-auto decodeRequired(
-    const transport::http::Response& response, const Policy& policy) -> std::expected<Requirement, Failure>
+std::expected<Requirement, Failure> decodeRequired(
+    const transport::http::Response& response, const Policy& policy)
 {
     if (response.status() != 402) {
         return std::unexpected{Failure{Error::UnexpectedStatus}};
@@ -157,8 +157,8 @@ auto decodeResponse(std::uint16_t status, std::span<const Header> headers,
     return SettlementResponse{.httpStatus = status, .report = std::move(*report)};
 }
 
-auto decodeResponse(const transport::http::Response& response,
-    const json::SettlementPolicy& policy) -> std::expected<SettlementResponse, SettlementFailure>
+std::expected<SettlementResponse, SettlementFailure> decodeResponse(
+    const transport::http::Response& response, const json::SettlementPolicy& policy)
 {
     std::array<Header, maximumHeaderCount> storage{};
     const auto headers = projectHeaders(response, storage);

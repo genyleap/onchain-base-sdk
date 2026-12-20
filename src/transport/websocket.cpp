@@ -398,7 +398,7 @@ struct Operation final {
     Delivery delivery{Delivery::Unknown};
 };
 
-auto checkOptions(const Options& options) noexcept -> std::expected<void, Error>
+std::expected<void, Error> checkOptions(const Options& options) noexcept
 {
     if (options.cancellation.stop_requested()) {
         return std::unexpected{Error::Cancelled};

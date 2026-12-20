@@ -37,12 +37,12 @@ namespace codec = onchain::rpc::codec;
 namespace transport = onchain::transport;
 using transport::Clock;
 
-auto quantity(std::string_view text) -> UInt256
+UInt256 quantity(std::string_view text)
 {
     return UInt256::fromQuantity(text).value();
 }
 
-auto wire() -> std::expected<tx::Preimage, tx::Error>
+std::expected<tx::Preimage, tx::Error> wire()
 {
     const auto chain = quantity("0x14a34");
     return tx::prepare(chain, {.chainId = chain,
@@ -55,7 +55,7 @@ auto wire() -> std::expected<tx::Preimage, tx::Error>
                                   .calldata = {}});
 }
 
-auto header(const codec::Success& reply) -> std::optional<read::Block>
+std::optional<read::Block> header(const codec::Success& reply)
 {
     constexpr std::array fields{std::string_view{"number"}, std::string_view{"hash"}};
     const auto projected = codec::projectStrings(reply, fields);

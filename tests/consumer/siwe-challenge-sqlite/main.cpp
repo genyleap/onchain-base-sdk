@@ -115,14 +115,14 @@ std::string_view columnText(sqlite3_stmt* statement, int column)
     return {reinterpret_cast<const char*>(value), static_cast<std::size_t>(count)};
 }
 
-auto columnTime(sqlite3_stmt* statement, int column) -> time::sys_seconds
+time::sys_seconds columnTime(sqlite3_stmt* statement, int column)
 {
     require(sqlite3_column_type(statement, column) == SQLITE_INTEGER);
     return time::sys_seconds{time::seconds{sqlite3_column_int64(statement, column)}};
 }
 
-auto loadSession(sqlite3* db, const account::SessionLookup& lookup,
-    time::sys_seconds now) -> std::optional<account::SessionState>
+std::optional<account::SessionState> loadSession(
+    sqlite3* db, const account::SessionLookup& lookup, time::sys_seconds now)
 {
     const auto query = prepare(db, R"(
         SELECT s.block_number,s.block_hash,s.block_time,s.checked_at,s.expires_at,

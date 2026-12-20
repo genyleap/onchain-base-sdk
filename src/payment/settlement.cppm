@@ -144,10 +144,8 @@ using Failure = std::variant<Error, base::finality::Error>;
  * Borrows inputs synchronously; returns value-only data. May allocate when
  * copying the immutable review.
  */
-[[nodiscard]] auto reconcile(const verification::VerifiedAuthorization& verified,
+[[nodiscard]] std::expected<Result, Failure> reconcile(const verification::VerifiedAuthorization& verified,
     const json::SettlementReport& report, const std::optional<Receipt>& receipt,
     const base::finality::Heads& heads,
-    const std::optional<evm::events::BlockPosition>& canonicalAtHeight = std::nullopt)
-    -> std::expected<Result, Failure>;
-
+    const std::optional<evm::events::BlockPosition>& canonicalAtHeight = std::nullopt);
 }

@@ -34,7 +34,7 @@ namespace {
 namespace client = onchain::rpc::client;
 namespace codec = onchain::rpc::codec;
 
-auto quantity(std::string_view text) -> std::optional<core::UInt256>
+std::optional<core::UInt256> quantity(std::string_view text)
 {
     if (text.size() < 2 || text.front() != '"' || text.back() != '"') {
         return std::nullopt;

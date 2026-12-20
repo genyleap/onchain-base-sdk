@@ -43,7 +43,7 @@ enum class Error {
  * @return Owning serialized bytes, or SizeLimit.
  * @note Allocation failure may propagate as an exception.
  */
-[[nodiscard]] auto encodeBytes(std::span<const std::uint8_t> bytes) -> std::expected<Bytes, Error>;
+[[nodiscard]] std::expected<Bytes, Error> encodeBytes(std::span<const std::uint8_t> bytes);
 
 /**
  * @brief Decode exactly one canonical RLP byte string, not a list.
@@ -51,31 +51,30 @@ enum class Error {
  * @return Owning payload or a typed error; rejects trailing bytes and oversized input.
  * @note Allocation failure may propagate as an exception.
  */
-[[nodiscard]] auto decodeBytes(std::span<const std::uint8_t> encoded) -> std::expected<Bytes, Error>;
+[[nodiscard]] std::expected<Bytes, Error> decodeBytes(std::span<const std::uint8_t> encoded);
 
 /**
  * @brief Encode a list of complete canonical RLP items, validating all descendants.
  * @param items Borrowed encoded child items; no retained views.
  * @return Owning encoded list or typed format/resource failure.
  */
-[[nodiscard]] auto encodeList(std::span<const Bytes> items) -> std::expected<Bytes, Error>;
+[[nodiscard]] std::expected<Bytes, Error> encodeList(std::span<const Bytes> items);
 
 /**
  * @brief Decode one complete canonical list, validating all descendants.
  * @return Owning encoded immediate children, including their item prefixes.
  */
-[[nodiscard]] auto decodeList(std::span<const std::uint8_t> encoded) -> std::expected<EncodedItems, Error>;
+[[nodiscard]] std::expected<EncodedItems, Error> decodeList(std::span<const std::uint8_t> encoded);
 
 /**
  * @brief Encode a big-endian unsigned integer of up to 32 input bytes.
  * @note Leading zero padding is removed; zero encodes as an empty string.
  */
-[[nodiscard]] auto encodeUnsigned(std::span<const std::uint8_t> bigEndian) -> std::expected<Bytes, Error>;
+[[nodiscard]] std::expected<Bytes, Error> encodeUnsigned(std::span<const std::uint8_t> bigEndian);
 
 /**
  * @brief Decode a canonical unsigned integer up to 256 bits.
  * @return Minimal big-endian bytes (empty for zero); rejects leading zeros.
  */
-[[nodiscard]] auto decodeUnsigned(std::span<const std::uint8_t> encoded) -> std::expected<Bytes, Error>;
-
+[[nodiscard]] std::expected<Bytes, Error> decodeUnsigned(std::span<const std::uint8_t> encoded);
 }

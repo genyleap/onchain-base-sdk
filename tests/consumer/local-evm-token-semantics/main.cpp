@@ -96,7 +96,7 @@ auto fromHex(std::string_view text) -> std::optional<std::vector<std::uint8_t>>
     return bytes;
 }
 
-auto addressFrom(std::string_view command) -> std::optional<core::Address>
+std::optional<core::Address> addressFrom(std::string_view command)
 {
     const auto response = exchange(command);
     if (!response) {
@@ -160,7 +160,7 @@ bool expectDecoded(const Prepared& prepared, const core::Address& from, Decoder 
     return decoded && *decoded == expected;
 }
 
-auto uint256(std::string_view quantity) -> std::optional<core::UInt256>
+std::optional<core::UInt256> uint256(std::string_view quantity)
 {
     const auto value = core::UInt256::fromQuantity(quantity);
     return value ? std::optional<core::UInt256>{*value} : std::nullopt;

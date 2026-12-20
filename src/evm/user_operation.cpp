@@ -38,15 +38,15 @@ bool validPrefix(std::span<const std::uint8_t> data, std::size_t minimum)
            }));
 }
 
-auto addressWord(const core::Address& address) -> core::UInt256::Bytes
+core::UInt256::Bytes addressWord(const core::Address& address)
 {
     core::UInt256::Bytes word{};
     std::ranges::copy(address.bytes(), word.begin() + 12);
     return word;
 }
 
-auto digest(const crypto::KeccakProvider& provider,
-    std::span<const std::uint8_t> input) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> digest(
+    const crypto::KeccakProvider& provider, std::span<const std::uint8_t> input)
 {
     const auto result = provider.digest(std::as_bytes(input));
     if (!result) {
@@ -66,8 +66,8 @@ constexpr std::array<std::uint8_t, addressSize> delegationMarker{0x77, 0x02};
 constexpr std::array<std::uint8_t, 8> signatureMagic{0x22, 0xe3, 0x25, 0xa2, 0x97, 0x43, 0x96, 0x56};
 constexpr std::size_t signatureSuffixSize = signatureMagic.size() + 2;
 
-auto validate(const PackedOperation& operation, const core::Address& entryPoint,
-    const core::UInt256& chainId) -> std::expected<CheckedGas, Failure>
+std::expected<CheckedGas, Failure> validate(
+    const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId)
 {
     if (operation.initCode.size() > maxData || operation.callData.size() > maxData ||
         operation.paymasterAndData.size() > maxData) {
@@ -126,8 +126,7 @@ auto hashWords(const PackedOperation& operation, const CheckedGas& checked,
         call->bytes(), checked.gas, operation.preVerificationGas.bytes(), checked.fees, paymaster->bytes()};
 }
 
-auto digestText(
-    const crypto::KeccakProvider& provider, std::string_view text) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> digestText(const crypto::KeccakProvider& provider, std::string_view text)
 {
     const auto result = provider.digest(std::as_bytes(std::span{text.data(), text.size()}));
     if (!result) {
@@ -136,7 +135,7 @@ auto digestText(
     return *result;
 }
 
-auto signatureLength(std::span<const std::uint8_t> data) -> std::expected<std::size_t, Failure>
+std::expected<std::size_t, Failure> signatureLength(std::span<const std::uint8_t> data)
 {
     constexpr auto minimum = paymasterPrefix + signatureSuffixSize;
     if (data.size() < minimum || !std::ranges::equal(data.last<signatureMagic.size()>(), signatureMagic)) {
@@ -233,7 +232,7 @@ auto typedHash(const PackedOperation& operation, const core::Address& entryPoint
 
 }
 
-auto packGasPair(const core::UInt256& high, const core::UInt256& low) -> std::expected<GasPair, Error>
+std::expected<GasPair, Error> packGasPair(const core::UInt256& high, const core::UInt256& low)
 {
     const auto highBytes = high.bytes();
     const auto lowBytes = low.bytes();

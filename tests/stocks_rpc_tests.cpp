@@ -44,14 +44,14 @@ core::Hash256 hash(std::uint8_t last)
     return core::Hash256{bytes};
 }
 
-auto policy() -> stocks::SupplyReadPolicy
+stocks::SupplyReadPolicy policy()
 {
     return {{core::UInt256::fromQuantity("0x2105").value(),
                 core::Address::fromHex("0x00000000000000000000000000000000000000ab").value()},
         6};
 }
 
-auto block() -> finality::BlockPosition
+finality::BlockPosition block()
 {
     return {policy().token.chainId, 42, hash(42)};
 }

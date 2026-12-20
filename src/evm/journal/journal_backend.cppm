@@ -36,17 +36,16 @@ struct DirectoryView final {
     int legacy{-1};
 };
 
-[[nodiscard]] auto openDirectory(
-    std::string_view directory) -> std::expected<DirectoryOwner, signing::JournalError>;
+[[nodiscard]] std::expected<DirectoryOwner, signing::JournalError> openDirectory(std::string_view directory);
 [[nodiscard]] bool privateDirectory(DirectoryView directory) noexcept;
-[[nodiscard]] auto openNew(
-    DirectoryView directory, std::string_view name) -> std::expected<RecordOwner, signing::JournalError>;
+[[nodiscard]] std::expected<RecordOwner, signing::JournalError> openNew(
+    DirectoryView directory, std::string_view name);
 [[nodiscard]] auto openExisting(DirectoryView directory,
     std::string_view name) -> std::expected<std::optional<RecordOwner>, signing::JournalError>;
 [[nodiscard]] bool privateRecord(const RecordFile& file) noexcept;
 [[nodiscard]] bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept;
-[[nodiscard]] auto readRecord(RecordFile& file,
-    std::span<std::uint8_t> bytes) noexcept -> std::expected<std::size_t, signing::JournalError>;
+[[nodiscard]] std::expected<std::size_t, signing::JournalError> readRecord(
+    RecordFile& file, std::span<std::uint8_t> bytes) noexcept;
 [[nodiscard]] bool commitRecord(DirectoryView directory, RecordFile& file) noexcept;
 
 [[nodiscard]] auto reserveRecord(DirectoryView directory, const crypto::KeccakProvider& provider,

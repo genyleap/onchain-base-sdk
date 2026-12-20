@@ -23,7 +23,7 @@ namespace tree = onchain::encoding::json;
 constexpr std::string_view example{
     R"({"x402Version":2,"resource":{"url":"https://api.example.com/premium-data","description":"Data","mimeType":"application/json"},"accepts":[{"scheme":"exact","network":"eip155:84532","amount":"10000","asset":"0x036CbD53842c5426634e7929541eC2318f3dCF7e","payTo":"0x209693Bc6afc0C5328bA36FaF03C514EF312287C","maxTimeoutSeconds":60,"extra":{"name":"USDC","version":"2"}}],"extensions":{}})"};
 
-auto policy() -> x402::Policy
+x402::Policy policy()
 {
     return {.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
@@ -116,7 +116,7 @@ int limits()
                : 1;
 }
 
-auto settlementPolicy() -> wire::SettlementPolicy
+wire::SettlementPolicy settlementPolicy()
 {
     return {.chainId = policy().chainId,
         .payer = *core::Address::fromHex("0x857b06519E91e3A54538791bDbb0E22373e36b66"),
@@ -239,7 +239,7 @@ constexpr std::string_view payloadSignature{
     "0000000000000000000000000000000000000000000000000000000000000002"
     "1b"};
 
-auto payloadExpectation() -> wire::PayloadExpectation
+wire::PayloadExpectation payloadExpectation()
 {
     return {.requirement = policy(),
         .payer = *core::Address::fromHex("0x0000000000000000000000000000000000000033"),

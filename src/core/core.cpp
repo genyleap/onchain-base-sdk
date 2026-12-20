@@ -15,7 +15,7 @@ namespace {
 
 constexpr std::string_view hexDigits{"0123456789abcdef"};
 
-[[nodiscard]] constexpr auto decodeNibble(char digit) noexcept -> std::expected<std::uint8_t, HexError>
+[[nodiscard]] constexpr std::expected<std::uint8_t, HexError> decodeNibble(char digit) noexcept
 {
     if (digit >= '0' && digit <= '9') {
         return static_cast<std::uint8_t>(digit - '0');

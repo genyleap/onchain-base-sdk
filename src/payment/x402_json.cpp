@@ -118,7 +118,7 @@ auto decodeOption(const Node& resource, const Node& option, std::uint32_t versio
 
 }
 
-auto decode(std::string_view input, const Policy& policy) -> std::expected<Requirement, Failure>
+std::expected<Requirement, Failure> decode(std::string_view input, const Policy& policy)
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{Failure{Error::SizeLimit}};
@@ -159,8 +159,8 @@ auto decode(std::string_view input, const Policy& policy) -> std::expected<Requi
     return decodeOption(*resource, option, static_cast<std::uint32_t>(*version), policy);
 }
 
-auto decodeSettlement(std::string_view input,
-    const SettlementPolicy& policy) -> std::expected<SettlementReport, SettlementFailure>
+std::expected<SettlementReport, SettlementFailure> decodeSettlement(
+    std::string_view input, const SettlementPolicy& policy)
 {
     constexpr core::Address zeroAddress{core::Address::Bytes{}};
     constexpr core::Hash256 zeroHash{core::Hash256::Bytes{}};
@@ -258,8 +258,7 @@ auto decodeSettlement(std::string_view input,
     return report;
 }
 
-auto validatePayload(
-    std::string_view input, const PayloadExpectation& expected) -> std::expected<void, PayloadFailure>
+std::expected<void, PayloadFailure> validatePayload(std::string_view input, const PayloadExpectation& expected)
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{PayloadFailure{Failure{Error::SizeLimit}}};

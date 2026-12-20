@@ -26,7 +26,7 @@ using onchain::evm::events::maximumBlockHistory;
 using onchain::evm::events::maximumLogsPerBlock;
 using onchain::evm::events::Observation;
 
-auto hash(std::uint64_t value) noexcept -> Hash256
+Hash256 hash(std::uint64_t value) noexcept
 {
     Hash256::Bytes bytes{};
     for (std::size_t index{}; index < 8; ++index) {
@@ -36,15 +36,15 @@ auto hash(std::uint64_t value) noexcept -> Hash256
     return Hash256{bytes};
 }
 
-auto chain(std::uint8_t value) noexcept -> UInt256
+UInt256 chain(std::uint8_t value) noexcept
 {
     UInt256::Bytes bytes{};
     bytes.back() = value;
     return UInt256{bytes};
 }
 
-auto header(std::uint64_t height, std::uint64_t identity, std::uint64_t parent,
-    std::uint8_t chainId = 1) noexcept -> BlockHeader
+BlockHeader header(
+    std::uint64_t height, std::uint64_t identity, std::uint64_t parent, std::uint8_t chainId = 1) noexcept
 {
     return {{chain(chainId), height, hash(identity)}, hash(parent)};
 }

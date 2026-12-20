@@ -30,7 +30,7 @@ namespace http = transport::http;
 
 using onchain::test::x402::fixture;
 
-auto policy() -> x402::Policy
+x402::Policy policy()
 {
     return {.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
@@ -169,7 +169,7 @@ int bridge()
 
 namespace json = x402::json;
 
-auto settlementPolicy() -> json::SettlementPolicy
+json::SettlementPolicy settlementPolicy()
 {
     return {.chainId = policy().chainId,
         .payer = *core::Address::fromHex("0x857b06519E91e3A54538791bDbb0E22373e36b66"),

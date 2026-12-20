@@ -20,7 +20,7 @@ namespace oracle = onchain::base::gas_price_oracle;
 using oracle::Profile;
 using oracle::Error;
 
-auto quantity(std::string_view text) -> UInt256
+UInt256 quantity(std::string_view text)
 {
     return UInt256::fromQuantity(text).value();
 }

@@ -104,13 +104,13 @@ auto findRange(const Entry (&entries)[Size], Point point) -> const Entry*
     return found != std::end(entries) && found->first <= point ? &*found : nullptr;
 }
 
-auto groupsFor(Point point) -> Mask
+Mask groupsFor(Point point)
 {
     const auto* entry = findRange(groupRanges, point);
     return entry ? entry->groups : Mask{};
 }
 
-auto intersect(Mask left, const Mask& right) -> Mask
+Mask intersect(Mask left, const Mask& right)
 {
     for (std::size_t i{}; i < left.size(); ++i) {
         left[i] &= right[i];
@@ -130,7 +130,7 @@ bool singleGroup(const Mask& mask)
     return std::popcount(mask[0]) + std::popcount(mask[1]) + std::popcount(mask[2]) == 1;
 }
 
-auto firstGroup(const Mask& mask) -> Mask
+Mask firstGroup(const Mask& mask)
 {
     Mask result{};
     for (std::size_t i{}; i < mask.size(); ++i) {
@@ -142,7 +142,7 @@ auto firstGroup(const Mask& mask) -> Mask
     return result;
 }
 
-auto decode(std::string_view text) -> std::expected<Points, Error>
+std::expected<Points, Error> decode(std::string_view text)
 {
     if (text.size() > maximumRawBytes) {
         return std::unexpected{Error::SizeLimit};
@@ -192,7 +192,7 @@ auto decode(std::string_view text) -> std::expected<Points, Error>
     return points;
 }
 
-auto encode(std::span<const Point> points) -> std::expected<std::string, Error>
+std::expected<std::string, Error> encode(std::span<const Point> points)
 {
     std::string result;
     result.reserve(std::min(points.size(), maximumRawBytes));
@@ -246,7 +246,7 @@ void appendDecomposed(Point cp, Points& output)
     }
 }
 
-auto decompose(std::span<const Point> input) -> Points
+Points decompose(std::span<const Point> input)
 {
     Points output;
     output.reserve(input.size());
@@ -272,7 +272,7 @@ auto decompose(std::span<const Point> input) -> Points
     return output;
 }
 
-auto composePair(Point a, Point b) -> std::optional<Point>
+std::optional<Point> composePair(Point a, Point b)
 {
     if (a >= leadingStart && a < leadingStart + 19 && b >= vowelStart && b < vowelStart + 21) {
         return hangulStart + (a - leadingStart) * 588 + (b - vowelStart) * 28;
@@ -291,7 +291,7 @@ auto composePair(Point a, Point b) -> std::optional<Point>
     return std::nullopt;
 }
 
-auto compose(std::span<const Point> input) -> Points
+Points compose(std::span<const Point> input)
 {
     auto decomposed = decompose(input);
     Points output;
@@ -377,7 +377,7 @@ bool validWhole(std::span<const Point> input)
     return !candidates || emptyMask(intersect(*candidates, shared));
 }
 
-auto normalizeLabel(std::span<const Point> input) -> std::expected<Points, Error>
+std::expected<Points, Error> normalizeLabel(std::span<const Point> input)
 {
     Points normalized;
     Points text;
@@ -479,7 +479,7 @@ public:
 
 }
 
-auto normalizeCanonical(std::string_view text, bool composed) -> std::expected<std::string, Error>
+std::expected<std::string, Error> normalizeCanonical(std::string_view text, bool composed)
 {
     const auto points = decode(text);
     if (!points) {
@@ -488,7 +488,7 @@ auto normalizeCanonical(std::string_view text, bool composed) -> std::expected<s
     return encode(composed ? compose(*points) : decompose(*points));
 }
 
-auto normalizeRawEns(std::string_view name) -> std::expected<std::string, Error>
+std::expected<std::string, Error> normalizeRawEns(std::string_view name)
 {
     const auto points = decode(name);
     if (!points) {

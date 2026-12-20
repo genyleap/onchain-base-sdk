@@ -24,7 +24,7 @@ using integration::TrailingDataPolicy;
 
 constexpr auto accept = TrailingDataPolicy::AcceptsTrailingData;
 
-auto hex(std::string_view text) -> attr::Bytes
+attr::Bytes hex(std::string_view text)
 {
     attr::Bytes result;
     for (std::size_t i{}; i < text.size(); i += 2) {
@@ -33,7 +33,7 @@ auto hex(std::string_view text) -> attr::Bytes
     return result;
 }
 
-auto fields() -> tx::Fields
+tx::Fields fields()
 {
     return {.chainId = UInt256::fromQuantity("0x14a34").value(),
         .maxPriorityFeePerGas = UInt256::fromQuantity("0x1").value(),

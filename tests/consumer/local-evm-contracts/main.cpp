@@ -107,7 +107,7 @@ auto execute(const Prepared& prepared) -> std::optional<std::vector<std::uint8_t
     return response ? fromHex(*response) : std::nullopt;
 }
 
-auto addressWord(const core::Address& address) -> abi::Word
+abi::Word addressWord(const core::Address& address)
 {
     abi::Word word{};
     const auto bytes = address.bytes();
@@ -115,17 +115,17 @@ auto addressWord(const core::Address& address) -> abi::Word
     return word;
 }
 
-auto amountWord(const core::UInt256& amount) -> abi::Word
+abi::Word amountWord(const core::UInt256& amount)
 {
     return amount.bytes();
 }
 
-auto bytesOf(const abi::Word& word) -> std::vector<std::uint8_t>
+std::vector<std::uint8_t> bytesOf(const abi::Word& word)
 {
     return {word.begin(), word.end()};
 }
 
-auto textResult(std::string_view text) -> std::vector<std::uint8_t>
+std::vector<std::uint8_t> textResult(std::string_view text)
 {
     std::vector<std::uint8_t> result(64 + ((text.size() + 31) / 32) * 32, 0);
     result[31] = 32;
@@ -136,7 +136,7 @@ auto textResult(std::string_view text) -> std::vector<std::uint8_t>
     return result;
 }
 
-auto amountsResult(const core::UInt256& first, const core::UInt256& second) -> std::vector<std::uint8_t>
+std::vector<std::uint8_t> amountsResult(const core::UInt256& first, const core::UInt256& second)
 {
     std::vector<std::uint8_t> result(128, 0);
     result[31] = 32;

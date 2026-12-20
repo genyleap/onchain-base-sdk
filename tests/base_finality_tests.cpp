@@ -18,19 +18,19 @@ using finality::BlockPosition;
 using finality::Status;
 using finality::Error;
 
-auto chain() -> UInt256
+UInt256 chain()
 {
     return UInt256::fromQuantity("0x14a34").value();
 }
 
-auto block(std::uint64_t number, std::uint8_t byte) -> BlockPosition
+BlockPosition block(std::uint64_t number, std::uint8_t byte)
 {
     Hash256::Bytes bytes{};
     bytes.back() = byte;
     return {chain(), number, Hash256{bytes}};
 }
 
-auto heads() -> finality::Heads
+finality::Heads heads()
 {
     return {block(30, 30), block(20, 20), block(10, 10)};
 }

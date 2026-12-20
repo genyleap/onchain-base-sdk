@@ -25,7 +25,7 @@ inline constexpr std::size_t maximumLabelSize{63};
  * No trimming, Unicode mapping, punycode conversion or full ENSIP-15 claim.
  * Returns an owning canonical name; allocation failures may propagate.
  */
-[[nodiscard]] auto normalizeAsciiName(std::string_view name) -> std::expected<std::string, crypto::Error>;
+[[nodiscard]] std::expected<std::string, crypto::Error> normalizeAsciiName(std::string_view name);
 
 /**
  * @brief Derive an ENS namehash for a restricted canonical ASCII name.
@@ -36,8 +36,8 @@ inline constexpr std::size_t maximumLabelSize{63};
  * Input is borrowed synchronously; output owns its bytes. No I/O, registration,
  * or resolution; concurrency and exceptional failures depend on the provider.
  */
-[[nodiscard]] auto nameHash(std::string_view name,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
+[[nodiscard]] std::expected<core::Hash256, crypto::Error> nameHash(
+    std::string_view name, const crypto::KeccakProvider& provider);
 
 /**
  * @brief Normalize an opt-in ASCII subset with hyphens, dollars and leading underscores.
@@ -47,16 +47,15 @@ inline constexpr std::size_t maximumLabelSize{63};
  * underscores and dot separators are supported. Not full ENSIP-15 or a
  * registration policy. Returns owned text; allocation failures may propagate.
  */
-[[nodiscard]] auto normalizeExtendedAsciiName(
-    std::string_view name) -> std::expected<std::string, crypto::Error>;
+[[nodiscard]] std::expected<std::string, crypto::Error> normalizeExtendedAsciiName(std::string_view name);
 
 /**
  * @brief Hash a canonical name in the opt-in extended ASCII profile.
  * @note Does not normalize input; rejects uppercase or invalid labels before
  * invoking the provider. Same lifetime and failure contract as nameHash.
  */
-[[nodiscard]] auto nameHashExtendedAscii(std::string_view name,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
+[[nodiscard]] std::expected<core::Hash256, crypto::Error> nameHashExtendedAscii(
+    std::string_view name, const crypto::KeccakProvider& provider);
 
 /**
  * @brief Caller-selected ENS name normalization boundary, without a default implementation.
@@ -83,8 +82,8 @@ public:
  * A separate BasenamesEnsip15 component supplies native normalization.
  * This wrapper itself does not establish registration or display safety.
  */
-[[nodiscard]] auto normalizeUtf8Name(
-    std::string_view name, const NameNormalizer& normalizer) -> std::expected<std::string, crypto::Error>;
+[[nodiscard]] std::expected<std::string, crypto::Error> normalizeUtf8Name(
+    std::string_view name, const NameNormalizer& normalizer);
 
 /**
  * @brief Hash only the exact canonical UTF-8 name accepted by the normalizer.
@@ -96,7 +95,7 @@ public:
     const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, crypto::Error>;
 
 /** @brief Map the two supported Base chain IDs to ENSIP-11 coin types; reject other chains. */
-[[nodiscard]] auto coinType(const core::UInt256& chainId) -> std::expected<core::UInt256, crypto::Error>;
+[[nodiscard]] std::expected<core::UInt256, crypto::Error> coinType(const core::UInt256& chainId);
 
 /**
  * @brief Derive the ENSIP-19 Base-specific reverse node for an exact address.

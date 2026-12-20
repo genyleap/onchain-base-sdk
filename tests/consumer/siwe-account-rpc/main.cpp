@@ -61,7 +61,7 @@ namespace time = std::chrono;
 #include "../../support/siwe_challenge_fixture.hpp"
 #include "../../support/siwe_challenge_sqlite_store.hpp"
 
-auto success(std::uint64_t id, std::string_view envelope) -> std::optional<codec::Success>
+std::optional<codec::Success> success(std::uint64_t id, std::string_view envelope)
 {
     const auto result = codec::decodeResponse({id}, envelope);
     if (!result || !std::holds_alternative<codec::Success>(*result)) {
@@ -79,7 +79,7 @@ std::optional<std::string> scalar(const codec::Success& value)
     return parsed->text;
 }
 
-auto timestamp(const codec::Success& value) -> std::optional<time::sys_seconds>
+std::optional<time::sys_seconds> timestamp(const codec::Success& value)
 {
     constexpr std::array<std::string_view, 1> keys{"timestamp"};
     const auto fields = codec::projectStrings(value, keys);

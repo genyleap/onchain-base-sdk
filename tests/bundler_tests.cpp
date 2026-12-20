@@ -98,7 +98,7 @@ std::string executionResultJson(
     return "\"" + hexData(encoded) + "\"";
 }
 
-auto identity() -> bundler::ReceiptIdentity
+bundler::ReceiptIdentity identity()
 {
     return {quantity("0x2105"), hash(1), address(2), address(3), quantity("0x7"), address(4)};
 }
@@ -252,7 +252,7 @@ int rejection()
     return 0;
 }
 
-auto sample() -> operation::PackedOperation
+operation::PackedOperation sample()
 {
     static constexpr std::array<std::uint8_t, 3> call{0x12, 0x00, 0xab};
     return {address(3), quantity("0x7"), {}, call, quantity("0x100"), quantity("0x200"), quantity("0x300"),

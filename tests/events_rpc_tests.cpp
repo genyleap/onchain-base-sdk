@@ -29,28 +29,28 @@ namespace transport = onchain::transport;
 using onchain::core::Hash256;
 using onchain::core::UInt256;
 
-auto hash(std::uint8_t byte) -> Hash256
+Hash256 hash(std::uint8_t byte)
 {
     Hash256::Bytes bytes{};
     bytes.back() = byte;
     return Hash256{bytes};
 }
 
-auto chain() -> UInt256
+UInt256 chain()
 {
     UInt256::Bytes bytes{};
     bytes.back() = 1;
     return UInt256{bytes};
 }
 
-auto header(std::string_view number, Hash256 block, Hash256 parent) -> codec::Success
+codec::Success header(std::string_view number, Hash256 block, Hash256 parent)
 {
     return {R"({"number":")" + std::string{number} + R"(","hash":")" + block.toHex() + R"(","parentHash":")" +
             parent.toHex() + R"("})"};
 }
 
-auto log(std::string_view number, Hash256 block, Hash256 transaction, std::string_view index,
-    std::string_view removed = "false") -> codec::Success
+codec::Success log(std::string_view number, Hash256 block, Hash256 transaction, std::string_view index,
+    std::string_view removed = "false")
 {
     return {R"({"blockNumber":")" + std::string{number} + R"(","blockHash":")" + block.toHex() +
             R"(","transactionHash":")" + transaction.toHex() + R"(","logIndex":")" + std::string{index} +

@@ -30,7 +30,7 @@ namespace {
 
 namespace json = encoding::json;
 
-auto fieldOf(const json::Node& object, std::string_view key, json::Kind kind) -> const json::Node*
+const json::Node* fieldOf(const json::Node& object, std::string_view key, json::Kind kind)
 {
     const auto* value = json::field(object, key);
     return value && value->kind == kind ? value : nullptr;
@@ -146,7 +146,7 @@ std::optional<std::uint32_t> unsignedInteger(const json::Node& node)
     return result;
 }
 
-auto stockOf(const json::Node& node) -> std::expected<Stock, Error>
+std::expected<Stock, Error> stockOf(const json::Node& node)
 {
     const auto* address = fieldOf(node, "contract_address", json::Kind::String);
     const auto* symbol = fieldOf(node, "symbol", json::Kind::String);
@@ -191,7 +191,7 @@ auto stockOf(const json::Node& node) -> std::expected<Stock, Error>
     return result;
 }
 
-auto addressOf(const json::Node& node, std::string_view key) -> std::optional<core::Address>
+std::optional<core::Address> addressOf(const json::Node& node, std::string_view key)
 {
     const auto* value = fieldOf(node, key, json::Kind::String);
     if (!value) {
@@ -204,7 +204,7 @@ auto addressOf(const json::Node& node, std::string_view key) -> std::optional<co
     return *address;
 }
 
-auto response(std::uint16_t status, std::string_view body) -> std::expected<json::Node, Failure>
+std::expected<json::Node, Failure> response(std::uint16_t status, std::string_view body)
 {
     if (status != 200) {
         return std::unexpected{Failure{Error::UnsupportedStatus}};
@@ -336,7 +336,7 @@ bool validMetadataPolicy(const MetadataPolicy& policy)
     return validTokenPolicy(policy.token) && validTicker(policy.ticker);
 }
 
-auto actionOf(const json::Node& node) -> std::expected<CorporateAction, Error>
+std::expected<CorporateAction, Error> actionOf(const json::Node& node)
 {
     const auto* id = fieldOf(node, "id", json::Kind::String);
     const auto* uri = fieldOf(node, "uri", json::Kind::String);
@@ -367,7 +367,7 @@ auto actionOf(const json::Node& node) -> std::expected<CorporateAction, Error>
     return result;
 }
 
-auto hashOf(const json::Node& node) -> std::optional<core::Hash256>
+std::optional<core::Hash256> hashOf(const json::Node& node)
 {
     if (node.kind != json::Kind::String) {
         return {};
@@ -406,7 +406,7 @@ bool optionalParsed(const json::Node& node, std::string_view key, std::optional<
     return result.has_value();
 }
 
-auto announcementOf(const json::Node& node) -> std::optional<Announcement>
+std::optional<Announcement> announcementOf(const json::Node& node)
 {
     const auto* id = fieldOf(node, "announcement_id", json::Kind::String);
     const auto* description = fieldOf(node, "description", json::Kind::String);
@@ -427,8 +427,8 @@ auto announcementOf(const json::Node& node) -> std::optional<Announcement>
 
 }
 
-auto decodeCorporateActions(std::uint16_t status, std::string_view body,
-    const std::optional<MetadataPolicy>& policy) -> std::expected<CorporateActions, Failure>
+std::expected<CorporateActions, Failure> decodeCorporateActions(
+    std::uint16_t status, std::string_view body, const std::optional<MetadataPolicy>& policy)
 {
     if (policy && !validMetadataPolicy(*policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -535,8 +535,8 @@ auto decodeCorporateAction(std::uint16_t status, std::string_view body,
     return result;
 }
 
-auto decodeMetadata(std::uint16_t status, std::string_view body,
-    const MetadataPolicy& policy) -> std::expected<Metadata, Failure>
+std::expected<Metadata, Failure> decodeMetadata(
+    std::uint16_t status, std::string_view body, const MetadataPolicy& policy)
 {
     if (!validTokenPolicy(policy.token) || !validTicker(policy.ticker)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -572,7 +572,7 @@ auto decodeMetadata(std::uint16_t status, std::string_view body,
     return result;
 }
 
-auto decodeProspectuses(std::uint16_t status, std::string_view body) -> std::expected<Prospectuses, Failure>
+std::expected<Prospectuses, Failure> decodeProspectuses(std::uint16_t status, std::string_view body)
 {
     const auto root = response(status, body);
     if (!root) {
@@ -638,8 +638,8 @@ auto decodeProspectuses(std::uint16_t status, std::string_view body) -> std::exp
     return result;
 }
 
-auto decodeProtocolContracts(std::uint16_t status, std::string_view body,
-    const core::UInt256& chainId) -> std::expected<ProtocolContracts, Failure>
+std::expected<ProtocolContracts, Failure> decodeProtocolContracts(
+    std::uint16_t status, std::string_view body, const core::UInt256& chainId)
 {
     if (chainId == core::UInt256{}) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -687,8 +687,8 @@ auto decodeProtocolContracts(std::uint16_t status, std::string_view body,
     return std::move(*selected);
 }
 
-auto decodeNavFeed(
-    std::uint16_t status, std::string_view body, const TokenPolicy& policy) -> std::expected<NavFeed, Failure>
+std::expected<NavFeed, Failure> decodeNavFeed(
+    std::uint16_t status, std::string_view body, const TokenPolicy& policy)
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -726,8 +726,8 @@ auto decodeNavFeed(
     return result;
 }
 
-auto decodeTotalSupply(std::uint16_t status, std::string_view body,
-    const TokenPolicy& policy) -> std::expected<TotalSupply, Failure>
+std::expected<TotalSupply, Failure> decodeTotalSupply(
+    std::uint16_t status, std::string_view body, const TokenPolicy& policy)
 {
     if (!validTokenPolicy(policy)) {
         return std::unexpected{Failure{Error::InvalidPolicy}};
@@ -742,8 +742,8 @@ auto decodeTotalSupply(std::uint16_t status, std::string_view body,
     return TotalSupply{policy, root->text};
 }
 
-auto toAtomicSupply(
-    const TotalSupply& supply, std::uint8_t decimals) -> std::expected<core::UInt256, SupplyConversionError>
+std::expected<core::UInt256, SupplyConversionError> toAtomicSupply(
+    const TotalSupply& supply, std::uint8_t decimals)
 {
     if (!validTokenPolicy(supply.token)) {
         return std::unexpected{SupplyConversionError::InvalidPolicy};
@@ -829,8 +829,8 @@ auto toAtomicSupply(
     return *value;
 }
 
-auto prepareSupplyRead(const SupplyReadPolicy& policy,
-    const base::finality::BlockPosition& block) -> std::expected<SupplyReadPlan, SupplyReadFailure>
+std::expected<SupplyReadPlan, SupplyReadFailure> prepareSupplyRead(
+    const SupplyReadPolicy& policy, const base::finality::BlockPosition& block)
 {
     namespace contract = evm::contract;
     namespace erc20 = contract::erc20;
@@ -907,7 +907,7 @@ auto compareSupplyRead(std::uint16_t status, std::string_view body, const Supply
     return SupplyComparison{std::move(*reported), *atomic, *observed, *atomic == observed->totalSupply};
 }
 
-auto decodeCatalog(std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>
+std::expected<Catalog, Failure> decodeCatalog(std::uint16_t status, std::string_view body)
 {
     if (status != 200) {
         return std::unexpected{Failure{Error::UnsupportedStatus}};
@@ -1004,17 +1004,16 @@ auto decodeSequence(std::span<const Input> pages, std::size_t pageLimit, Decode 
 
 }
 
-auto decodeCatalogSequence(
-    std::span<const CatalogPageInput> pages) -> std::expected<CatalogSequence, CatalogSequenceFailure>
+std::expected<CatalogSequence, CatalogSequenceFailure> decodeCatalogSequence(
+    std::span<const CatalogPageInput> pages)
 {
     return decodeSequence<CatalogSequence>(pages, maximumCatalogPages, decodeCatalog,
         &CatalogSequence::tokens, &Catalog::tokens, &Stock::contract,
         CatalogSequenceError::DuplicateContract);
 }
 
-auto decodeCorporateActionSequence(
+std::expected<CorporateActionSequence, CorporateActionSequenceFailure> decodeCorporateActionSequence(
     std::span<const CorporateActionPageInput> pages, const std::optional<MetadataPolicy>& policy)
-    -> std::expected<CorporateActionSequence, CorporateActionSequenceFailure>
 {
     return decodeSequence<CorporateActionSequence>(
         pages, maximumCorporateActionPages,

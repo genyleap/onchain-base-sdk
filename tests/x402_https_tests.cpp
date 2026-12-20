@@ -33,7 +33,7 @@ using onchain::test::https::Fixture;
 using onchain::test::x402::fixture;
 using transport::Clock;
 
-auto policy() -> x402::Policy
+x402::Policy policy()
 {
     return {.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),

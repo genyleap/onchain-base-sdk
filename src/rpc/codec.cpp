@@ -62,8 +62,8 @@ static_assert(maximumNodes == tree::maximumNodes);
     return Error::InvalidJson;
 }
 
-[[nodiscard]] auto parse(std::string_view input, std::size_t depthLimit = maximumDepth,
-    std::size_t nodeLimit = maximumNodes) -> std::expected<Node, Error>
+[[nodiscard]] std::expected<Node, Error> parse(
+    std::string_view input, std::size_t depthLimit = maximumDepth, std::size_t nodeLimit = maximumNodes)
 {
     auto result = tree::parse(input, depthLimit, nodeLimit);
     if (!result) {
@@ -111,7 +111,7 @@ static_assert(maximumNodes == tree::maximumNodes);
     return append(output, object ? "}" : "]");
 }
 
-[[nodiscard]] auto serialize(const Node& node) -> std::expected<std::string, Error>
+[[nodiscard]] std::expected<std::string, Error> serialize(const Node& node)
 {
     std::string output{};
     if (!emit(node, output)) {
@@ -136,7 +136,7 @@ static_assert(maximumNodes == tree::maximumNodes);
     });
 }
 
-[[nodiscard]] auto decodeReply(const Node* result, const Node* error) -> std::expected<Reply, Error>
+[[nodiscard]] std::expected<Reply, Error> decodeReply(const Node* result, const Node* error)
 {
     if (result) {
         auto output = serialize(*result);
@@ -168,8 +168,8 @@ static_assert(maximumNodes == tree::maximumNodes);
     return Reply{std::move(remote)};
 }
 
-[[nodiscard]] auto validateProjectionField(
-    std::span<const ProjectionField> fields, std::size_t index) noexcept -> std::expected<void, Error>
+[[nodiscard]] std::expected<void, Error> validateProjectionField(
+    std::span<const ProjectionField> fields, std::size_t index) noexcept
 {
     const auto& spec = fields[index];
     if (spec.key.size() > maximumKeySize) {
@@ -182,8 +182,8 @@ static_assert(maximumNodes == tree::maximumNodes);
     return {};
 }
 
-[[nodiscard]] auto projectRow(
-    const Node& node, std::span<const ProjectionField> fields) -> std::expected<ProjectedRow, Error>
+[[nodiscard]] std::expected<ProjectedRow, Error> projectRow(
+    const Node& node, std::span<const ProjectionField> fields)
 {
     if (node.kind != Kind::Object) {
         return std::unexpected{Error::InvalidResult};
@@ -272,8 +272,8 @@ auto projectOptionalStrings(const Success& result,
     return output;
 }
 
-auto projectFields(
-    const Success& result, std::span<const ProjectionField> fields) -> std::expected<ProjectedRow, Error>
+std::expected<ProjectedRow, Error> projectFields(
+    const Success& result, std::span<const ProjectionField> fields)
 {
     if (fields.size() > maximumProjectionFields) {
         return std::unexpected{Error::SizeLimit};
@@ -319,8 +319,7 @@ auto projectRows(const Success& result,
     return output;
 }
 
-auto encodeRequest(
-    RequestId id, std::string_view method, std::string_view params) -> std::expected<std::string, Error>
+std::expected<std::string, Error> encodeRequest(RequestId id, std::string_view method, std::string_view params)
 {
     if (!validMethod(method)) {
         return std::unexpected{Error::InvalidMethod};
@@ -341,7 +340,7 @@ auto encodeRequest(
     return output;
 }
 
-auto decodeResponse(RequestId expectedId, std::string_view payload) -> std::expected<Reply, Error>
+std::expected<Reply, Error> decodeResponse(RequestId expectedId, std::string_view payload)
 {
     auto parsed = parse(payload);
     if (!parsed) {
@@ -361,7 +360,7 @@ auto decodeResponse(RequestId expectedId, std::string_view payload) -> std::expe
     return decodeReply(result, error);
 }
 
-auto decodeInbound(std::string_view payload) -> std::expected<Inbound, Error>
+std::expected<Inbound, Error> decodeInbound(std::string_view payload)
 {
     const auto parsed = parse(payload);
     if (!parsed) {

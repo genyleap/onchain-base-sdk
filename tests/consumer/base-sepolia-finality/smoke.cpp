@@ -33,7 +33,7 @@ using onchain::core::Hash256;
 using onchain::core::UInt256;
 using transport::Clock;
 
-auto chain() -> UInt256
+UInt256 chain()
 {
     return UInt256::fromQuantity("0x14a34").value();
 }
@@ -89,7 +89,7 @@ auto observe(rpc::Client& client, transport::HttpsTransport& backend, const even
     return std::nullopt;
 }
 
-auto different(const events::BlockPosition& block) -> events::BlockPosition
+events::BlockPosition different(const events::BlockPosition& block)
 {
     auto bytes = block.hash.bytes();
     bytes.front() ^= 0x80u;

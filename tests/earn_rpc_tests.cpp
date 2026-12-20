@@ -108,12 +108,12 @@ auto controls(std::stop_token cancellation = {}) -> transport::Options
 
 using Result = std::expected<std::optional<rpc::Observation>, rpc::Failure>;
 
-auto policy(std::string_view id) -> earn::VaultPolicy
+earn::VaultPolicy policy(std::string_view id)
 {
     return {id, earn::Provider::Morpho, address(0x22), address(0x11), address(0x22), 6, 18};
 }
 
-auto block() -> finality::BlockPosition
+finality::BlockPosition block()
 {
     return {chain(), 42, hash(42)};
 }

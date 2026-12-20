@@ -18,12 +18,12 @@ namespace codec = onchain::rpc::codec;
 using onchain::core::Hash256;
 using onchain::core::UInt256;
 
-auto quantity(std::string_view text) -> UInt256
+UInt256 quantity(std::string_view text)
 {
     return UInt256::fromQuantity(text).value();
 }
 
-auto hash(std::uint8_t last) -> Hash256
+Hash256 hash(std::uint8_t last)
 {
     Hash256::Bytes bytes{};
     bytes.back() = last;

@@ -60,10 +60,10 @@ struct ReadRequest final {
 };
 
 /** @brief Request supported EntryPoint addresses with no parameters. */
-[[nodiscard]] auto supportedEntryPointsRequest() -> ReadRequest;
+[[nodiscard]] ReadRequest supportedEntryPointsRequest();
 
 /** @brief Request the receipt for one nonzero locally known user operation hash. */
-[[nodiscard]] auto receiptRequest(const core::Hash256& hash) -> std::expected<ReadRequest, Error>;
+[[nodiscard]] std::expected<ReadRequest, Error> receiptRequest(const core::Hash256& hash);
 
 /**
  * @brief Project up to 32 distinct nonzero EntryPoint addresses from a correlated result.
@@ -151,8 +151,8 @@ struct GasEstimate final {
  * @note Match sponsorship presence; require sponsor validation gas when sponsored.
  * Reported postOp gas is observational only; use independently approved sponsor limits.
  */
-[[nodiscard]] auto decodeEstimate(
-    const EstimateRequest& request, const rpc::codec::Success& result) -> std::expected<GasEstimate, Failure>;
+[[nodiscard]] std::expected<GasEstimate, Failure> decodeEstimate(
+    const EstimateRequest& request, const rpc::codec::Success& result);
 
 /** @brief ERC-7677 service stage; no stage transition or dispatch is automatic. */
 enum class SponsorStage {
@@ -194,8 +194,8 @@ struct SponsorData final {
  * is advisory, not approval. Rebuild, rehash and explicitly approve before signing.
  * Sponsor display metadata is ignored; no rendering or remote resource access.
  */
-[[nodiscard]] auto decodeSponsor(
-    const SponsorRequest& request, const rpc::codec::Success& result) -> std::expected<SponsorData, Failure>;
+[[nodiscard]] std::expected<SponsorData, Failure> decodeSponsor(
+    const SponsorRequest& request, const rpc::codec::Success& result);
 
 /*!
  * @brief Apply one correlated ERC-7677 stub or final response to a packed operation.
@@ -233,9 +233,8 @@ struct LookupPlan final {
  * @note Caller independently computes and binds the hash to the signed operation.
  * Requires nonempty signature; no signing, dispatch or hash recomputation.
  */
-[[nodiscard]] auto lookupRequest(const Domain& domain, const core::Hash256& hash,
-    const operation::PackedOperation& input,
-    std::span<const std::uint8_t> signature) -> std::expected<LookupPlan, Error>;
+[[nodiscard]] std::expected<LookupPlan, Error> lookupRequest(const Domain& domain, const core::Hash256& hash,
+    const operation::PackedOperation& input, std::span<const std::uint8_t> signature);
 
 /** @brief Provider-reported block identity, not independent canonicality evidence. */
 struct Inclusion final {
@@ -334,8 +333,8 @@ struct SimulationPlan final {
  *       revert data never produces Succeeded. The RPC response must already be
  *       correlated with the request ID by rpc::codec.
  */
-[[nodiscard]] auto decodeEntryPointSimulation(
-    const SimulationPlan& plan, const rpc::codec::Reply& reply) -> std::expected<SimulationOutcome, Failure>;
+[[nodiscard]] std::expected<SimulationOutcome, Failure> decodeEntryPointSimulation(
+    const SimulationPlan& plan, const rpc::codec::Reply& reply);
 
 /** @brief Caller-supplied EntryPointSimulations runtime artifact for one EntryPoint release. */
 struct EntryPointSimulationArtifact final {
@@ -441,7 +440,7 @@ struct ValidationData final {
 };
 
 /** @brief Decode aggregator, SIG_VALIDATION_FAILED and raw uint48 validity bounds. */
-[[nodiscard]] auto decodeValidationData(const core::UInt256& value) noexcept -> ValidationData;
+[[nodiscard]] ValidationData decodeValidationData(const core::UInt256& value) noexcept;
 
 /**
  * @brief Apply the selected EntryPoint version's validity-range rules to the raw word.
@@ -552,9 +551,8 @@ struct AggregatorStakeObservation final {
  *         for zero thresholds, or NotApproved for insufficient/unlocked stake.
  * @note This is not a reputation database, ERC-7562 trace check or state proof.
  */
-[[nodiscard]] auto checkAggregatorStake(const AggregatorStakeObservation& observation,
-    const AggregatorObservation& allowed, const core::UInt256& minimumStake,
-    std::uint32_t minimumDelaySec) -> std::expected<void, Error>;
+[[nodiscard]] std::expected<void, Error> checkAggregatorStake(const AggregatorStakeObservation& observation,
+    const AggregatorObservation& allowed, const core::UInt256& minimumStake, std::uint32_t minimumDelaySec);
 
 /** @brief Observed reputation state; missing or unsupported evidence is Unknown. */
 enum class AggregatorReputation {
@@ -900,8 +898,8 @@ struct SponsorExposure final {
  *       guarantee. A successful review does not establish sponsorship.
  *       Parsing the owned snapshot may allocate.
  */
-[[nodiscard]] auto reviewSponsorBudget(const PreparedOperation& prepared,
-    const SponsorBudget& budget) -> std::expected<SponsorExposure, Failure>;
+[[nodiscard]] std::expected<SponsorExposure, Failure> reviewSponsorBudget(
+    const PreparedOperation& prepared, const SponsorBudget& budget);
 
 /*!
  * @brief Review a final ERC-7677 response against retained local snapshots.
@@ -1148,7 +1146,6 @@ private:
 /** @brief Accept only the locally computed hash from a correlated send response.
  * @note A matching returned hash is not admission, inclusion or execution proof.
  */
-[[nodiscard]] auto decodeSubmission(const SubmissionRequest& request,
-    const rpc::codec::Success& result) -> std::expected<core::Hash256, Failure>;
-
+[[nodiscard]] std::expected<core::Hash256, Failure> decodeSubmission(
+    const SubmissionRequest& request, const rpc::codec::Success& result);
 }

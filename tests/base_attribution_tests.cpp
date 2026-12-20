@@ -18,7 +18,7 @@ using onchain::core::UInt256;
 using onchain::core::Address;
 using attr::Error;
 
-auto hex(std::string_view text) -> attr::Bytes
+attr::Bytes hex(std::string_view text)
 {
     attr::Bytes result;
     for (std::size_t i{}; i < text.size(); i += 2) {
@@ -112,7 +112,7 @@ int invalid()
                : 9;
 }
 
-auto framed(attr::Bytes payload) -> attr::Bytes
+attr::Bytes framed(attr::Bytes payload)
 {
     const auto size = payload.size();
     payload.push_back(static_cast<std::uint8_t>(size >> 8u));

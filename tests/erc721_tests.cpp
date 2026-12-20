@@ -35,14 +35,14 @@ core::UInt256 chain()
     return *core::UInt256::fromQuantity("0x2105");
 }
 
-auto addressWord(const core::Address& account) -> abi::Word
+abi::Word addressWord(const core::Address& account)
 {
     abi::Word bytes{};
     std::ranges::copy(account.bytes(), bytes.begin() + 12);
     return bytes;
 }
 
-auto amountWord(const core::UInt256& amount) -> abi::Word
+abi::Word amountWord(const core::UInt256& amount)
 {
     return amount.bytes();
 }
@@ -58,7 +58,7 @@ bool matches(const erc721::PreparedCall& result, const contract::Target& target,
            result->calldata == expected;
 }
 
-auto sizeWord(std::uint8_t value) -> abi::Word
+abi::Word sizeWord(std::uint8_t value)
 {
     abi::Word word{};
     word.back() = value;

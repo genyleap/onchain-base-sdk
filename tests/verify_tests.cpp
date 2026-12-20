@@ -29,7 +29,7 @@ namespace verify = onchain::identity::verify;
 
 namespace core = onchain::core;
 
-auto policy() -> verify::Policy
+verify::Policy policy()
 {
     return {core::Address::fromHex("0x0000000000000000000000000000000000000033").value(), "fixture_action"};
 }
@@ -62,7 +62,7 @@ constexpr std::string_view resources{"\nResources:\n- urn:verify:provider:x"
 constexpr std::array traits{verify::Trait{"verified", verify::Operation::Equal, "true"},
     verify::Trait{"followers", verify::Operation::GreaterEqual, "100"}};
 
-auto requestPolicy() -> verify::RequestPolicy
+verify::RequestPolicy requestPolicy()
 {
     namespace time = std::chrono;
     return {{policy().wallet, core::UInt256::fromDecimal("84532").value(), "example.invalid",

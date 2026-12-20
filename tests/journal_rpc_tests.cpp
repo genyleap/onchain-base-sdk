@@ -169,7 +169,7 @@ std::string response(std::uint64_t id, std::string_view value)
            std::string{value} + "}";
 }
 
-auto controls() -> transport::Options
+transport::Options controls()
 {
     return {.deadline = transport::Clock::now() + std::chrono::seconds{30}};
 }

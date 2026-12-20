@@ -73,7 +73,7 @@ enum class Error {
  * Does not authenticate, consume a nonce, create a session or perform I/O.
  * Caller authenticates policy and clock. May allocate on success.
  */
-[[nodiscard]] auto validate(std::string_view input, const Policy& policy) -> std::expected<Message, Error>;
+[[nodiscard]] std::expected<Message, Error> validate(std::string_view input, const Policy& policy);
 
 /** @brief Exact independently expected optional fields, in addition to Policy.
  * @note Borrow all fields during each synchronous call. Empty statement and
@@ -95,7 +95,6 @@ struct ExtendedPolicy final {
  * malformed expected policy, duplicate resources, and early or expired messages.
  * No resource retrieval, authorization or I/O. Allocation may propagate.
  */
-[[nodiscard]] auto validateExtended(
-    std::string_view input, const ExtendedPolicy& policy) -> std::expected<Message, Error>;
-
+[[nodiscard]] std::expected<Message, Error> validateExtended(
+    std::string_view input, const ExtendedPolicy& policy);
 }

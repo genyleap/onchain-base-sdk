@@ -23,14 +23,14 @@ void require(bool condition)
     }
 }
 
-auto hash(std::uint8_t value) -> core::Hash256
+core::Hash256 hash(std::uint8_t value)
 {
     core::Hash256::Bytes bytes{};
     bytes.back() = value;
     return core::Hash256{bytes};
 }
 
-auto chain() -> core::UInt256
+core::UInt256 chain()
 {
     core::UInt256::Bytes bytes{};
     bytes.back() = 1;

@@ -5,8 +5,8 @@ enum class Route {
     WrongIdentity
 };
 
-auto receive(std::string reply, const std::filesystem::path& certificate,
-    Route route = Route::Numeric) -> std::optional<http::Result>
+std::optional<http::Result> receive(
+    std::string reply, const std::filesystem::path& certificate, Route route = Route::Numeric)
 {
     std::optional<http::Result> result;
     std::size_t calls{};

@@ -12,7 +12,7 @@ namespace {
 using onchain::core::UInt256;
 namespace fees = onchain::base::fees;
 
-auto quantity(std::string_view text) -> UInt256
+UInt256 quantity(std::string_view text)
 {
     return UInt256::fromQuantity(text).value();
 }

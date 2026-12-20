@@ -113,8 +113,8 @@ struct ServiceError final {
  * Input is borrowed synchronously; output owns its text. Allocation may throw.
  * Does not authenticate the reply, log, retry or authorize any financial action.
  */
-[[nodiscard]] auto decodeServiceError(
-    std::uint16_t status, std::string_view body) -> std::expected<ServiceError, Failure>;
+[[nodiscard]] std::expected<ServiceError, Failure> decodeServiceError(
+    std::uint16_t status, std::string_view body);
 
 /** @brief Exact signed basis points, not a forecast or a floating-point percentage. */
 struct ApyWindow final {
@@ -213,8 +213,8 @@ struct VaultDetails final {
  * No freshness, onchain provenance, fee, incentive or execution claim.
  * Input and policy are borrowed during the call; output owns all data.
  */
-[[nodiscard]] auto decodeVault(std::uint16_t status, std::string_view body,
-    const VaultPolicy& policy) -> std::expected<VaultDetails, Failure>;
+[[nodiscard]] std::expected<VaultDetails, Failure> decodeVault(
+    std::uint16_t status, std::string_view body, const VaultPolicy& policy);
 
 /** @brief Ordered, read-only ERC-4626 observation profile for Morpho vaults. */
 enum class VaultReadMethod {
@@ -272,8 +272,8 @@ struct VaultChainObservation final {
  * implicit RPC, contract discovery or transaction construction. Caller authenticates
  * deployment, provider and block. Borrow policy synchronously; plan owns calldata.
  */
-[[nodiscard]] auto prepareVaultRead(const VaultPolicy& policy,
-    const base::finality::BlockPosition& block) -> std::expected<VaultReadPlan, VaultReadFailure>;
+[[nodiscard]] std::expected<VaultReadPlan, VaultReadFailure> prepareVaultRead(
+    const VaultPolicy& policy, const base::finality::BlockPosition& block);
 
 /**
  * @brief Match all six exact ordered calls and block identities, then decode strict ABI.
@@ -358,8 +358,8 @@ struct QueueComparison final {
 /** @brief Prepare seven reads for a separate-share Upshift EVM-2 vault on Base.
  * @note No I/O or contract discovery. Caller authenticates deployment and block.
  */
-[[nodiscard]] auto prepareQueueRead(const VaultPolicy& policy,
-    const base::finality::BlockPosition& block) -> std::expected<QueueReadPlan, VaultReadFailure>;
+[[nodiscard]] std::expected<QueueReadPlan, VaultReadFailure> prepareQueueRead(
+    const VaultPolicy& policy, const base::finality::BlockPosition& block);
 
 /** @brief Correlate ordered successful reads, strict ABI and independent identity.
  * @note No proof of user eligibility, liquidity, queue maturity or claimability.
@@ -482,8 +482,8 @@ struct Earnings final {
  * Reward token identities are reported metadata, not independently approved assets.
  * Policy views are borrowed for the call; outputs own their data.
  */
-[[nodiscard]] auto decodeEarnings(std::uint16_t status, std::string_view body,
-    const EarningsPolicy& policy) -> std::expected<Earnings, Failure>;
+[[nodiscard]] std::expected<Earnings, Failure> decodeEarnings(
+    std::uint16_t status, std::string_view body, const EarningsPolicy& policy);
 
 /** @brief Caller-selected UTC redemption date, not a locally inferred date. */
 struct RedemptionPolicy final {
@@ -509,8 +509,8 @@ struct Redemption final {
  * @note Difference is gross minus net, not a fee schedule or guaranteed cost.
  * No claim execution, scheduling, onchain verification or freshness claim.
  */
-[[nodiscard]] auto decodeRedemption(std::uint16_t status, std::string_view body,
-    const RedemptionPolicy& policy) -> std::expected<Redemption, Failure>;
+[[nodiscard]] std::expected<Redemption, Failure> decodeRedemption(
+    std::uint16_t status, std::string_view body, const RedemptionPolicy& policy);
 
 enum class ClaimDateError {
     InvalidPolicy,
@@ -564,8 +564,7 @@ struct VaultObservation final {
  * transaction preparation or onchain authenticity/freshness verification.
  * Returned text is owned. Allocation exceptions may propagate.
  */
-[[nodiscard]] auto decodeCatalog(
-    std::uint16_t status, std::string_view body) -> std::expected<Catalog, Failure>;
+[[nodiscard]] std::expected<Catalog, Failure> decodeCatalog(std::uint16_t status, std::string_view body);
 
 /** @brief One discovery row with optional reported metrics and incentive status. */
 struct CatalogEntry final {
@@ -587,8 +586,8 @@ struct CatalogObservation final {
  * not inferred. No freshness, onchain authenticity or financial action.
  * Existing Catalog and ReadResult layouts are unchanged. Allocation may throw.
  */
-[[nodiscard]] auto decodeCatalogObservation(
-    std::uint16_t status, std::string_view body) -> std::expected<CatalogObservation, Failure>;
+[[nodiscard]] std::expected<CatalogObservation, Failure> decodeCatalogObservation(
+    std::uint16_t status, std::string_view body);
 
 enum class LendAction {
     Deposit,

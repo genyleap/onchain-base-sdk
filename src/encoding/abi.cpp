@@ -37,7 +37,7 @@ constexpr std::size_t wordSize{32};
     return word;
 }
 
-[[nodiscard]] auto readSize(std::span<const std::uint8_t> word) -> std::expected<std::size_t, Error>
+[[nodiscard]] std::expected<std::size_t, Error> readSize(std::span<const std::uint8_t> word)
 {
     std::size_t value{};
     for (const auto byte : word) {
@@ -60,7 +60,7 @@ void appendWord(Bytes& output, const Word& word)
     output.insert(output.end(), word.begin(), word.end());
 }
 
-[[nodiscard]] auto staticWord(const Value& value) -> std::expected<Word, Error>
+[[nodiscard]] std::expected<Word, Error> staticWord(const Value& value)
 {
     if (const auto* number = std::get_if<core::UInt256>(&value)) {
         return number->bytes();
@@ -82,8 +82,7 @@ void appendWord(Bytes& output, const Word& word)
     return std::unexpected{Error::InvalidType};
 }
 
-[[nodiscard]] auto decodeStatic(
-    Type type, std::span<const std::uint8_t, wordSize> word) -> std::expected<Value, Error>
+[[nodiscard]] std::expected<Value, Error> decodeStatic(Type type, std::span<const std::uint8_t, wordSize> word)
 {
     switch (type) {
     case Type::UInt256: {
@@ -117,7 +116,7 @@ void appendWord(Bytes& output, const Word& word)
 
 }
 
-auto encode(std::span<const Value> values) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> encode(std::span<const Value> values)
 {
     if (values.size() > maximumParameterCount) {
         return std::unexpected{Error::SizeLimit};
@@ -163,7 +162,7 @@ auto encode(std::span<const Value> values) -> std::expected<Bytes, Error>
     return head;
 }
 
-auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded) -> std::expected<Values, Error>
+std::expected<Values, Error> decode(std::span<const Type> types, std::span<const std::uint8_t> encoded)
 {
     if (types.size() > maximumParameterCount || encoded.size() > maximumEncodedSize) {
         return std::unexpected{Error::SizeLimit};
@@ -223,7 +222,7 @@ auto decode(std::span<const Type> types, std::span<const std::uint8_t> encoded) 
 
 namespace {
 
-[[nodiscard]] auto baseType(ScalarType type) noexcept -> std::expected<Type, Error>
+[[nodiscard]] std::expected<Type, Error> baseType(ScalarType type) noexcept
 {
     switch (type.kind) {
     case ScalarKind::Unsigned:
@@ -327,7 +326,7 @@ namespace {
     return true;
 }
 
-[[nodiscard]] auto scalarToBase(ScalarType type, const ScalarValue& value) -> std::expected<Value, Error>
+[[nodiscard]] std::expected<Value, Error> scalarToBase(ScalarType type, const ScalarValue& value)
 {
     switch (type.kind) {
     case ScalarKind::Unsigned:
@@ -393,7 +392,7 @@ namespace {
     return std::unexpected{Error::InvalidType};
 }
 
-[[nodiscard]] auto scalarFromBase(ScalarType type, Value&& value) -> std::expected<ScalarValue, Error>
+[[nodiscard]] std::expected<ScalarValue, Error> scalarFromBase(ScalarType type, Value&& value)
 {
     switch (type.kind) {
     case ScalarKind::Unsigned:
@@ -457,8 +456,8 @@ namespace {
 
 }
 
-auto makeFixedPointType(
-    ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept -> std::expected<ScalarType, Error>
+std::expected<ScalarType, Error> makeFixedPointType(
+    ScalarKind kind, std::uint16_t bits, std::uint16_t decimals) noexcept
 {
     if ((kind != ScalarKind::FixedPoint && kind != ScalarKind::UnsignedFixedPoint) || bits < 8 ||
         bits > 256 || bits % 8 != 0 || decimals < 1 || decimals > 80) {
@@ -472,8 +471,8 @@ bool isValidScalarType(ScalarType type) noexcept
     return baseType(type).has_value();
 }
 
-auto encodeScalars(
-    std::span<const ScalarType> types, std::span<const ScalarValue> values) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> encodeScalars(
+    std::span<const ScalarType> types, std::span<const ScalarValue> values)
 {
     if (types.size() > maximumParameterCount || values.size() > maximumParameterCount) {
         return std::unexpected{Error::SizeLimit};
@@ -516,8 +515,8 @@ auto encodeScalars(
     return onchain::encoding::abi::encode(baseValues);
 }
 
-auto decodeScalars(std::span<const ScalarType> types,
-    std::span<const std::uint8_t> encoded) -> std::expected<ScalarValues, Error>
+std::expected<ScalarValues, Error> decodeScalars(
+    std::span<const ScalarType> types, std::span<const std::uint8_t> encoded)
 {
     if (types.size() > maximumParameterCount || encoded.size() > maximumEncodedSize) {
         return std::unexpected{Error::SizeLimit};

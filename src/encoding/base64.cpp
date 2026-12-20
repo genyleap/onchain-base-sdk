@@ -28,7 +28,7 @@ constexpr unsigned octet(char ch) noexcept
 
 }
 
-auto encode(std::string_view bytes) -> std::expected<std::string, Error>
+std::expected<std::string, Error> encode(std::string_view bytes)
 {
     if (bytes.size() > maximumDecodedSize) {
         return std::unexpected{Error::SizeLimit};
@@ -48,7 +48,7 @@ auto encode(std::string_view bytes) -> std::expected<std::string, Error>
     return result;
 }
 
-auto decode(std::string_view encoded, std::size_t decodedLimit) -> std::expected<std::string, Error>
+std::expected<std::string, Error> decode(std::string_view encoded, std::size_t decodedLimit)
 {
     if (decodedLimit > maximumDecodedSize || encoded.size() > ((decodedLimit + 2) / 3) * 4) {
         return std::unexpected{Error::SizeLimit};

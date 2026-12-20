@@ -117,7 +117,7 @@ auto readBlock(Bridge& bridge, rpc::Client& client, const core::UInt256& chain,
     return std::unexpected{read::ReadFailure{read::ReadError::InvalidState}};
 }
 
-auto control(std::string_view command) -> std::optional<core::Hash256>
+std::optional<core::Hash256> control(std::string_view command)
 {
     const auto result = exchange(command);
     if (!result) {
@@ -146,7 +146,7 @@ std::string hex(std::span<const std::uint8_t> bytes)
     return result;
 }
 
-auto unhex(std::string_view text) -> std::optional<Bytes>
+std::optional<Bytes> unhex(std::string_view text)
 {
     constexpr std::string_view digits{"0123456789abcdef"};
     if (text.empty() || text.size() % 2 != 0 || text.size() > events::maximumCheckpointBytes * 2) {

@@ -24,7 +24,7 @@ struct Frame final {
     }
 };
 
-[[nodiscard]] auto readFrame(std::span<const std::uint8_t> encoded) -> std::expected<Frame, Error>
+[[nodiscard]] std::expected<Frame, Error> readFrame(std::span<const std::uint8_t> encoded)
 {
     if (encoded.empty()) {
         return std::unexpected{Error::Truncated};
@@ -121,8 +121,7 @@ void appendHeader(Bytes& result, std::size_t length, bool isList)
     return frame->totalSize();
 }
 
-[[nodiscard]] auto completeFrame(
-    std::span<const std::uint8_t> encoded, bool isList) -> std::expected<Frame, Error>
+[[nodiscard]] std::expected<Frame, Error> completeFrame(std::span<const std::uint8_t> encoded, bool isList)
 {
     if (encoded.empty()) {
         return std::unexpected{Error::Truncated};
@@ -149,7 +148,7 @@ void appendHeader(Bytes& result, std::size_t length, bool isList)
 
 }
 
-auto encodeBytes(std::span<const std::uint8_t> bytes) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> encodeBytes(std::span<const std::uint8_t> bytes)
 {
     if (bytes.size() > maximumPayloadSize) {
         return std::unexpected{Error::SizeLimit};
@@ -165,7 +164,7 @@ auto encodeBytes(std::span<const std::uint8_t> bytes) -> std::expected<Bytes, Er
     return result;
 }
 
-auto decodeBytes(std::span<const std::uint8_t> encoded) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> decodeBytes(std::span<const std::uint8_t> encoded)
 {
     const auto frame = completeFrame(encoded, false);
     if (!frame) {
@@ -175,7 +174,7 @@ auto decodeBytes(std::span<const std::uint8_t> encoded) -> std::expected<Bytes, 
     return Bytes(payload.begin(), payload.end());
 }
 
-auto encodeList(std::span<const Bytes> items) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> encodeList(std::span<const Bytes> items)
 {
     if (items.size() >= maximumItemCount) {
         return std::unexpected{Error::ItemLimit};
@@ -206,7 +205,7 @@ auto encodeList(std::span<const Bytes> items) -> std::expected<Bytes, Error>
     return result;
 }
 
-auto decodeList(std::span<const std::uint8_t> encoded) -> std::expected<EncodedItems, Error>
+std::expected<EncodedItems, Error> decodeList(std::span<const std::uint8_t> encoded)
 {
     const auto frame = completeFrame(encoded, true);
     if (!frame) {
@@ -232,7 +231,7 @@ auto decodeList(std::span<const std::uint8_t> encoded) -> std::expected<EncodedI
     return result;
 }
 
-auto encodeUnsigned(std::span<const std::uint8_t> bigEndian) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> encodeUnsigned(std::span<const std::uint8_t> bigEndian)
 {
     if (bigEndian.size() > 32) {
         return std::unexpected{Error::SizeLimit};
@@ -243,7 +242,7 @@ auto encodeUnsigned(std::span<const std::uint8_t> bigEndian) -> std::expected<By
     return encodeBytes(bigEndian);
 }
 
-auto decodeUnsigned(std::span<const std::uint8_t> encoded) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> decodeUnsigned(std::span<const std::uint8_t> encoded)
 {
     const auto frame = completeFrame(encoded, false);
     if (!frame) {

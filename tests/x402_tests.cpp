@@ -21,7 +21,7 @@ constexpr std::string_view asset{"0x036CbD53842c5426634e7929541eC2318f3dCF7e"};
 
 constexpr std::string_view recipient{"0x209693Bc6afc0C5328bA36FaF03C514EF312287C"};
 
-auto fields() -> x402::RequirementFields
+x402::RequirementFields fields()
 {
     return {.version = 2,
         .resource = resource,
@@ -35,7 +35,7 @@ auto fields() -> x402::RequirementFields
         .domainVersion = "2"};
 }
 
-auto policy() -> x402::Policy
+x402::Policy policy()
 {
     return {.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex(asset),

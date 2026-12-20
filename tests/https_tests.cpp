@@ -345,7 +345,7 @@ struct HttpObservation final {
     }
 };
 
-auto origin(const Fixture& fixture) -> transport::HttpsOrigin
+transport::HttpsOrigin origin(const Fixture& fixture)
 {
     return {.address = "127.0.0.1",
         .hostname = "localhost",

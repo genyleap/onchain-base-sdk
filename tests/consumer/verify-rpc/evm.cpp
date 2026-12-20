@@ -30,21 +30,21 @@ namespace transport = onchain::transport;
 
 constexpr std::uint64_t expiration{1709165450};
 
-auto address(std::uint8_t last) -> core::Address
+core::Address address(std::uint8_t last)
 {
     core::Address::Bytes bytes{};
     bytes.back() = last;
     return core::Address{bytes};
 }
 
-auto hash(std::uint8_t last) -> core::Hash256
+core::Hash256 hash(std::uint8_t last)
 {
     core::Hash256::Bytes bytes{};
     bytes.back() = last;
     return core::Hash256{bytes};
 }
 
-auto number(std::string_view value) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> number(std::string_view value)
 {
     std::uint64_t result{};
     const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), result);

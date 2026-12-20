@@ -193,8 +193,8 @@ using RequestFailure = std::variant<RequestError, siwe::Error>;
  * Caller must verify the complete original signature and consume replay
  * state before backend dispatch. No credentials, I/O or authorization.
  */
-[[nodiscard]] auto validateRequest(
-    std::string_view input, const RequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>;
+[[nodiscard]] std::expected<siwe::Message, RequestFailure> validateRequest(
+    std::string_view input, const RequestPolicy& policy);
 
 /** @brief Local cryptographic verification failures. */
 enum class SignatureError {
@@ -218,8 +218,8 @@ struct OnchainRequestPolicy final {
  * address spelling; no optional fields or additional resources.
  * Returns exact original bytes; no signature verification or authorization.
  */
-[[nodiscard]] auto validateOnchainRequest(std::string_view input,
-    const OnchainRequestPolicy& policy) -> std::expected<siwe::Message, RequestFailure>;
+[[nodiscard]] std::expected<siwe::Message, RequestFailure> validateOnchainRequest(
+    std::string_view input, const OnchainRequestPolicy& policy);
 
 using OnchainPreparationFailure =
     std::variant<SignatureFailure, siwe::account::Failure, siwe::challenge::Error>;
@@ -345,8 +345,8 @@ using Failure = std::variant<Error, encoding::json::Error>;
  * No credentials, logging, retry or redirect. Borrow input and policy only during
  * decoding; successful reports own text. Allocation exceptions may propagate.
  */
-[[nodiscard]] auto decodeResponse(
-    std::uint16_t status, std::string_view body, const Policy& policy) -> std::expected<Report, Failure>;
+[[nodiscard]] std::expected<Report, Failure> decodeResponse(
+    std::uint16_t status, std::string_view body, const Policy& policy);
 
 /** @brief Borrowed service token claim; values are valid only during the store call. */
 struct TokenClaim final {

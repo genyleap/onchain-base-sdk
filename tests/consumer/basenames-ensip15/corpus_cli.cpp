@@ -17,7 +17,7 @@ constexpr std::string_view digits{"0123456789abcdef"};
 
 constexpr std::size_t maximumRawBytes{128 * 1024};
 
-auto decodeHex(std::string_view hex, std::size_t maximumBytes) -> std::expected<std::string, Error>
+std::expected<std::string, Error> decodeHex(std::string_view hex, std::size_t maximumBytes)
 {
     if (hex.size() > 2 * maximumBytes || hex.size() % 2 != 0) {
         return std::unexpected{Error::InvalidInput};

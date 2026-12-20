@@ -53,13 +53,12 @@ void require(bool condition, const char* message)
     }
 }
 
-auto controls() -> transport::Options
+transport::Options controls()
 {
     return {.deadline = transport::Clock::now() + std::chrono::seconds{20}};
 }
 
-auto query(
-    rpc::Client& client, Bridge& bridge, std::string_view method, std::string_view params) -> codec::Success
+codec::Success query(rpc::Client& client, Bridge& bridge, std::string_view method, std::string_view params)
 {
     auto reply = std::make_shared<std::optional<rpc::Result>>();
     const auto accepted = client.submit(method, params, controls(), [reply](rpc::Result result) noexcept {
@@ -73,7 +72,7 @@ auto query(
     return *success;
 }
 
-auto latest(rpc::Client& client, Bridge& bridge, const core::UInt256& chain) -> signing::BlockObservation
+signing::BlockObservation latest(rpc::Client& client, Bridge& bridge, const core::UInt256& chain)
 {
     const auto reply = query(client, bridge, "eth_getBlockByNumber", R"(["latest",false])");
     const auto decoded = events::decodeHeader(chain, reply);

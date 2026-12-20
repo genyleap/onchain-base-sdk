@@ -39,7 +39,7 @@ constexpr Selector symbolSelector{0x95, 0xd8, 0x9b, 0x41};
 
 constexpr Selector decimalsSelector{0x31, 0x3c, 0xe5, 0x67};
 
-auto prepare(Target token, const Selector& selector, std::span<const abi::Value> values) -> PreparedCall
+PreparedCall prepare(Target token, const Selector& selector, std::span<const abi::Value> values)
 {
     const auto parameters = abi::encode(values);
     if (!parameters) {
@@ -54,58 +54,58 @@ auto prepare(Target token, const Selector& selector, std::span<const abi::Value>
 
 }
 
-auto totalSupply(Target token) -> PreparedCall
+PreparedCall totalSupply(Target token)
 {
     return prepare(token, totalSupplySelector, {});
 }
 
-auto balanceOf(Target token, const core::Address& owner) -> PreparedCall
+PreparedCall balanceOf(Target token, const core::Address& owner)
 {
     const std::array values{abi::Value{owner}};
     return prepare(token, balanceOfSelector, values);
 }
 
-auto allowance(Target token, const core::Address& owner, const core::Address& spender) -> PreparedCall
+PreparedCall allowance(Target token, const core::Address& owner, const core::Address& spender)
 {
     const std::array values{abi::Value{owner}, abi::Value{spender}};
     return prepare(token, allowanceSelector, values);
 }
 
-auto transfer(Target token, const core::Address& recipient, const core::UInt256& amount) -> PreparedCall
+PreparedCall transfer(Target token, const core::Address& recipient, const core::UInt256& amount)
 {
     const std::array values{abi::Value{recipient}, abi::Value{amount}};
     return prepare(token, transferSelector, values);
 }
 
-auto approve(Target token, const core::Address& spender, const core::UInt256& amount) -> PreparedCall
+PreparedCall approve(Target token, const core::Address& spender, const core::UInt256& amount)
 {
     const std::array values{abi::Value{spender}, abi::Value{amount}};
     return prepare(token, approveSelector, values);
 }
 
-auto transferFrom(Target token, const core::Address& owner, const core::Address& recipient,
-    const core::UInt256& amount) -> PreparedCall
+PreparedCall transferFrom(
+    Target token, const core::Address& owner, const core::Address& recipient, const core::UInt256& amount)
 {
     const std::array values{abi::Value{owner}, abi::Value{recipient}, abi::Value{amount}};
     return prepare(token, transferFromSelector, values);
 }
 
-auto name(Target token) -> PreparedCall
+PreparedCall name(Target token)
 {
     return prepare(token, nameSelector, {});
 }
 
-auto symbol(Target token) -> PreparedCall
+PreparedCall symbol(Target token)
 {
     return prepare(token, symbolSelector, {});
 }
 
-auto decimals(Target token) -> PreparedCall
+PreparedCall decimals(Target token)
 {
     return prepare(token, decimalsSelector, {});
 }
 
-auto decodeAmount(std::span<const std::uint8_t> bytes) -> std::expected<core::UInt256, abi::Error>
+std::expected<core::UInt256, abi::Error> decodeAmount(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::Type::UInt256};
     auto result = abi::decode(schema, bytes);
@@ -115,7 +115,7 @@ auto decodeAmount(std::span<const std::uint8_t> bytes) -> std::expected<core::UI
     return std::get<core::UInt256>(result->front());
 }
 
-auto decodeSuccess(std::span<const std::uint8_t> bytes) -> std::expected<bool, abi::Error>
+std::expected<bool, abi::Error> decodeSuccess(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::Type::Bool};
     auto result = abi::decode(schema, bytes);
@@ -125,7 +125,7 @@ auto decodeSuccess(std::span<const std::uint8_t> bytes) -> std::expected<bool, a
     return std::get<bool>(result->front());
 }
 
-auto decodeDecimals(std::span<const std::uint8_t> bytes) -> std::expected<std::uint8_t, abi::Error>
+std::expected<std::uint8_t, abi::Error> decodeDecimals(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::ScalarType{abi::ScalarKind::Unsigned, 8}};
     const auto result = abi::decodeScalars(schema, bytes);
@@ -135,7 +135,7 @@ auto decodeDecimals(std::span<const std::uint8_t> bytes) -> std::expected<std::u
     return std::get<core::UInt256>(result->front()).bytes().back();
 }
 
-auto decodeText(std::span<const std::uint8_t> bytes) -> std::expected<std::string, abi::Error>
+std::expected<std::string, abi::Error> decodeText(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::ScalarType{abi::ScalarKind::String, 0}};
     auto result = abi::decodeScalars(schema, bytes);

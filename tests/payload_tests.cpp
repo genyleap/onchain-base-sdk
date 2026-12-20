@@ -51,7 +51,7 @@ public:
     bool fail{};
 };
 
-auto policy() -> approval::Policy
+approval::Policy policy()
 {
     return {
         .authorization = {.requirement = {.chainId = *core::UInt256::fromDecimal("84532"),
@@ -69,7 +69,7 @@ auto policy() -> approval::Policy
         .maximumObservationAgeSeconds = 10};
 }
 
-auto prepared() -> std::expected<auth::PreparedAuthorization, auth::Failure>
+std::expected<auth::PreparedAuthorization, auth::Failure> prepared()
 {
     const auto p = policy().authorization;
     const auto& r = p.requirement;
@@ -84,7 +84,7 @@ auto prepared() -> std::expected<auth::PreparedAuthorization, auth::Failure>
         {.payer = p.expectedPayer, .nonce = hash(1), .validAfter = 980, .validBefore = 1060}, p);
 }
 
-auto observation() -> approval::Observation
+approval::Observation observation()
 {
     const auto p = policy().authorization;
     return {.chainId = p.requirement.chainId,

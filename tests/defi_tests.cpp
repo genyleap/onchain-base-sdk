@@ -32,7 +32,7 @@ core::Address address(std::uint8_t marker)
     return core::Address{bytes};
 }
 
-auto target() -> Target
+Target target()
 {
     return {number("8453"), address(9)};
 }
@@ -413,7 +413,7 @@ void append(std::vector<std::uint8_t>& output, std::span<const std::uint8_t> byt
     output.insert(output.end(), bytes.begin(), bytes.end());
 }
 
-auto dynamicBytes(std::span<const std::uint8_t> bytes) -> std::vector<std::uint8_t>
+std::vector<std::uint8_t> dynamicBytes(std::span<const std::uint8_t> bytes)
 {
     std::vector<std::uint8_t> value(32 + ((bytes.size() + 31) / 32) * 32);
     word(value, 0, bytes.size());
@@ -421,7 +421,7 @@ auto dynamicBytes(std::span<const std::uint8_t> bytes) -> std::vector<std::uint8
     return value;
 }
 
-auto bytesArray(std::span<const std::vector<std::uint8_t>> values) -> std::vector<std::uint8_t>
+std::vector<std::uint8_t> bytesArray(std::span<const std::vector<std::uint8_t>> values)
 {
     std::vector<std::uint8_t> output(32 + 32 * values.size());
     word(output, 0, values.size());
@@ -432,8 +432,8 @@ auto bytesArray(std::span<const std::vector<std::uint8_t>> values) -> std::vecto
     return output;
 }
 
-auto actionsFixture(std::span<const std::uint8_t> actions,
-    std::span<const std::vector<std::uint8_t>> parameters) -> std::vector<std::uint8_t>
+std::vector<std::uint8_t> actionsFixture(
+    std::span<const std::uint8_t> actions, std::span<const std::vector<std::uint8_t>> parameters)
 {
     const auto commands = dynamicBytes(actions);
     std::vector<std::uint8_t> output(64);

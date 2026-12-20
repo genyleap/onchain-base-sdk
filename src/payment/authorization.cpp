@@ -24,8 +24,7 @@ using core::UInt256;
 constexpr Address zeroAddress{Address::Bytes{}};
 constexpr Hash256 zeroNonce{Hash256::Bytes{}};
 
-auto revalidate(
-    const Requirement& requirement, const x402::Policy& policy) -> std::expected<Requirement, x402::Error>
+std::expected<Requirement, x402::Error> revalidate(const Requirement& requirement, const x402::Policy& policy)
 {
     // Delegate all requirement constraints to the canonical validator.
     const auto asset = requirement.asset.toHex();

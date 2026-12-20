@@ -78,9 +78,9 @@ using Failure = std::variant<siwe::Error, base::finality::Error, Error>;
 /** @brief Revalidate the extended policy before checking account evidence.
  * @note Same independent clock, observation and provider trust as check.
  */
-[[nodiscard]] auto checkExtended(const verification::VerifiedMessage& verified,
+[[nodiscard]] std::expected<Result, Failure> checkExtended(const verification::VerifiedMessage& verified,
     const siwe::ExtendedPolicy& current, const Observation& observation, const base::finality::Heads& heads,
-    std::chrono::seconds maximumAge) -> std::expected<Result, Failure>;
+    std::chrono::seconds maximumAge);
 
 /** @brief Distinguish account evidence rejection from challenge consumption failure. */
 using CheckedConsumptionFailure = std::variant<Failure, challenge::Failure>;
@@ -246,14 +246,13 @@ enum class SessionLifecycleError {
  * chain, time and store, and enforces the application's own access policy.
  * No implicit refresh, extension, network dispatch or mutation.
  */
-[[nodiscard]] auto inspectSession(const SessionLookup& lookup,
-    SessionLifecycleStore& store) -> std::expected<SessionState, SessionLifecycleError>;
+[[nodiscard]] std::expected<SessionState, SessionLifecycleError> inspectSession(
+    const SessionLookup& lookup, SessionLifecycleStore& store);
 
 /** @brief Attempt one explicitly authorized atomic revocation.
  * @note No preceding read, retry or credential issuance. Caller independently
  * authorizes revocation; only confirmed commit reports success.
  */
-[[nodiscard]] auto revokeSession(
-    const SessionLookup& lookup, SessionLifecycleStore& store) -> std::expected<void, SessionLifecycleError>;
-
+[[nodiscard]] std::expected<void, SessionLifecycleError> revokeSession(
+    const SessionLookup& lookup, SessionLifecycleStore& store);
 }

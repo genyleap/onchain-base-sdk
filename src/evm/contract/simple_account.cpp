@@ -30,7 +30,7 @@ constexpr std::size_t abiWord = 32;
 // 4 selector bytes, three head words, one dynamic length word, word padding.
 constexpr std::size_t maxInnerData = ((maxCallData - 4) / abiWord - 4) * abiWord;
 
-auto prepare(Target target, const Selector& selector, std::span<const abi::Value> values) -> PreparedCall
+PreparedCall prepare(Target target, const Selector& selector, std::span<const abi::Value> values)
 {
     const auto parameters = abi::encode(values);
     if (!parameters) {
@@ -50,8 +50,8 @@ bool validTarget(Target target, const core::Address& related)
 
 }
 
-auto execute(Target account, const core::Address& destination, const core::UInt256& value,
-    std::span<const std::uint8_t> data) -> PreparedCall
+PreparedCall execute(Target account, const core::Address& destination, const core::UInt256& value,
+    std::span<const std::uint8_t> data)
 {
     if (!validTarget(account, destination)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -64,7 +64,7 @@ auto execute(Target account, const core::Address& destination, const core::UInt2
     return prepare(account, executeSelector, values);
 }
 
-auto createAccount(Target factory, const core::Address& owner, const core::UInt256& salt) -> PreparedCall
+PreparedCall createAccount(Target factory, const core::Address& owner, const core::UInt256& salt)
 {
     if (!validTarget(factory, owner)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -73,7 +73,7 @@ auto createAccount(Target factory, const core::Address& owner, const core::UInt2
     return prepare(factory, createSelector, values);
 }
 
-auto getAddress(Target factory, const core::Address& owner, const core::UInt256& salt) -> PreparedCall
+PreparedCall getAddress(Target factory, const core::Address& owner, const core::UInt256& salt)
 {
     if (!validTarget(factory, owner)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -82,7 +82,7 @@ auto getAddress(Target factory, const core::Address& owner, const core::UInt256&
     return prepare(factory, addressSelector, values);
 }
 
-auto decodeAddress(std::span<const std::uint8_t> result) -> std::expected<core::Address, Failure>
+std::expected<core::Address, Failure> decodeAddress(std::span<const std::uint8_t> result)
 {
     constexpr std::array types{abi::Type::Address};
     const auto values = abi::decode(types, result);

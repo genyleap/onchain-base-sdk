@@ -89,7 +89,7 @@ public:
     }
 };
 
-auto sample() -> operation::UnsignedV07
+operation::UnsignedV07 sample()
 {
     static constexpr std::array<std::uint8_t, 2> call{0xab, 0xcd};
     return {address(0x11), quantity("7"), {}, call, quantity("100000"), quantity("200000"), quantity("50000"),

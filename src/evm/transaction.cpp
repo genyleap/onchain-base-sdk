@@ -16,7 +16,7 @@ namespace {
 
 namespace rlp = onchain::encoding::rlp;
 
-auto encodeUint64(std::uint64_t value) -> std::expected<rlp::Bytes, rlp::Error>
+std::expected<rlp::Bytes, rlp::Error> encodeUint64(std::uint64_t value)
 {
     std::array<std::uint8_t, 8> bytes{};
     for (auto it = bytes.rbegin(); it != bytes.rend(); ++it) {
@@ -28,7 +28,7 @@ auto encodeUint64(std::uint64_t value) -> std::expected<rlp::Bytes, rlp::Error>
 
 }
 
-auto prepare(const core::UInt256& expectedChainId, const Fields& fields) -> std::expected<Preimage, Error>
+std::expected<Preimage, Error> prepare(const core::UInt256& expectedChainId, const Fields& fields)
 {
     const core::UInt256 zero{};
     if (expectedChainId == zero || fields.chainId == zero) {

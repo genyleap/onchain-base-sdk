@@ -53,7 +53,6 @@ using Preimage = std::vector<std::uint8_t>;
  * @note Only an empty access list is supported. Does not hash, sign, submit, estimate
  * fees, validate intrinsic gas, or prove network state. Allocation failure may throw.
  */
-[[nodiscard]] auto prepare(
-    const core::UInt256& expectedChainId, const Fields& fields) -> std::expected<Preimage, Error>;
-
+[[nodiscard]] std::expected<Preimage, Error> prepare(
+    const core::UInt256& expectedChainId, const Fields& fields);
 }

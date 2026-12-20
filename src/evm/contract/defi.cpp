@@ -79,8 +79,7 @@ bool validLimit(const LiquidityLimit& limit)
            limit.desired.checkedSubtract(limit.minimum).has_value();
 }
 
-auto bind(
-    Target target, const Selector& selector, std::expected<abi::Bytes, abi::Error> encoded) -> PreparedCall
+PreparedCall bind(Target target, const Selector& selector, std::expected<abi::Bytes, abi::Error> encoded)
 {
     if (!encoded) {
         return std::unexpected{Failure{encoded.error()}};
@@ -92,27 +91,27 @@ auto bind(
     return std::move(*call);
 }
 
-auto flat(Target target, const Selector& selector, std::span<const abi::Value> values) -> PreparedCall
+PreparedCall flat(Target target, const Selector& selector, std::span<const abi::Value> values)
 {
     return bind(target, selector, abi::encode(values));
 }
 
-auto scalar(abi::ScalarKind kind, std::uint16_t width = 0) -> aggregate::Schema
+aggregate::Schema scalar(abi::ScalarKind kind, std::uint16_t width = 0)
 {
     return {.kind = aggregate::Kind::Scalar, .scalar = {kind, width}};
 }
 
-auto array(aggregate::Schema element) -> aggregate::Schema
+aggregate::Schema array(aggregate::Schema element)
 {
     return {.kind = aggregate::Kind::DynamicArray, .children = {std::move(element)}};
 }
 
-auto tuple(std::vector<aggregate::Schema> children) -> aggregate::Schema
+aggregate::Schema tuple(std::vector<aggregate::Schema> children)
 {
     return {.kind = aggregate::Kind::Tuple, .children = std::move(children)};
 }
 
-auto pathNode(std::span<const core::Address> path) -> aggregate::Node
+aggregate::Node pathNode(std::span<const core::Address> path)
 {
     aggregate::Node::Children nodes;
     nodes.reserve(path.size());
@@ -130,7 +129,7 @@ bool fits(const core::UInt256& value, std::size_t bytes) noexcept
     });
 }
 
-auto signedTick(std::int32_t tick) noexcept -> abi::SignedWord
+abi::SignedWord signedTick(std::int32_t tick) noexcept
 {
     abi::SignedWord word{};
     word.bytes.fill(tick < 0 ? 0xff : 0);
@@ -146,8 +145,8 @@ bool expired(Deadline deadline) noexcept
     return deadline.expiresSeconds <= deadline.observedSeconds;
 }
 
-auto typed(Target target, const Selector& selector, std::span<const abi::ScalarType> types,
-    std::span<const abi::ScalarValue> values) -> PreparedCall
+PreparedCall typed(Target target, const Selector& selector, std::span<const abi::ScalarType> types,
+    std::span<const abi::ScalarValue> values)
 {
     return bind(target, selector, abi::encodeScalars(types, values));
 }
@@ -179,7 +178,7 @@ bool explicitRecipient(const core::Address& recipient) noexcept
     }) && (bytes.back() == 1 || bytes.back() == 2));
 }
 
-auto positionRead(Target manager, const core::UInt256& tokenId, const Selector& selector) -> PreparedCall
+PreparedCall positionRead(Target manager, const core::UInt256& tokenId, const Selector& selector)
 {
     if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -204,8 +203,7 @@ auto validateLending(Target pool, const core::Address& asset, const core::UInt25
 
 namespace uniswap_v2 {
 
-auto getAmountsOut(
-    Target router, const core::UInt256& amountIn, std::span<const core::Address> path) -> PreparedCall
+PreparedCall getAmountsOut(Target router, const core::UInt256& amountIn, std::span<const core::Address> path)
 {
     if (!validIdentity(router, router.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -278,9 +276,8 @@ auto swapExactTokensForTokens(Target router, const core::UInt256& amountIn, cons
     return bind(router, {0x38, 0xed, 0x17, 0x39}, aggregate::encode(schema, value));
 }
 
-auto addLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
-    const LiquidityLimit& a, const LiquidityLimit& b, const core::Address& recipient,
-    Deadline deadline) -> PreparedCall
+PreparedCall addLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
+    const LiquidityLimit& a, const LiquidityLimit& b, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient) || !validPair(tokenA, tokenB)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -297,9 +294,9 @@ auto addLiquidity(Target router, const core::Address& tokenA, const core::Addres
     return flat(router, {0xe8, 0xe3, 0x37, 0x00}, values);
 }
 
-auto removeLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
+PreparedCall removeLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
     const core::UInt256& liquidity, const core::UInt256& minimumA, const core::UInt256& minimumB,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall
+    const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient) || !validPair(tokenA, tokenB)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -366,9 +363,9 @@ auto packPath(std::span<const core::Address> tokens, std::span<const std::uint32
     return bytes;
 }
 
-auto swap(Target router, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
+PreparedCall swap(Target router, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
     Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall
+    const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -395,8 +392,8 @@ auto swap(Target router, std::span<const core::Address> tokens, std::span<const 
     return bind(router, selector, aggregate::encode(schema, value));
 }
 
-auto quote(Target quoter, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
-    Direction direction, const core::UInt256& amount) -> PreparedCall
+PreparedCall quote(Target quoter, std::span<const core::Address> tokens, std::span<const std::uint32_t> fees,
+    Direction direction, const core::UInt256& amount)
 {
     if (!validIdentity(quoter, quoter.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -414,8 +411,7 @@ auto quote(Target quoter, std::span<const core::Address> tokens, std::span<const
     return flat(quoter, selector, values);
 }
 
-auto decodeQuote(
-    std::span<const std::uint8_t> result, std::size_t expectedHops) -> std::expected<Quote, Failure>
+std::expected<Quote, Failure> decodeQuote(std::span<const std::uint8_t> result, std::size_t expectedHops)
 {
     if (expectedHops == 0 || expectedHops > maximumHops || result.size() != (6 + 2 * expectedHops) * 32) {
         return std::unexpected{Failure{Error::InvalidResult}};
@@ -483,7 +479,7 @@ auto swapSingle(Target router, const core::Address& tokenIn, const core::Address
 
 namespace {
 
-auto router02Wrap(Target router, PreparedCall inner, Deadline deadline) -> PreparedCall
+PreparedCall router02Wrap(Target router, PreparedCall inner, Deadline deadline)
 {
     if (!inner) {
         return std::unexpected{inner.error()};
@@ -525,9 +521,9 @@ auto swapRouter02(Target router, std::span<const core::Address> tokens, std::spa
     return router02Wrap(router, bind(router, selector, aggregate::encode(schema, value)), deadline);
 }
 
-auto swapSingleRouter02(Target router, const core::Address& tokenIn, const core::Address& tokenOut,
+PreparedCall swapSingleRouter02(Target router, const core::Address& tokenIn, const core::Address& tokenOut,
     std::uint32_t fee, Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient, Deadline deadline) -> PreparedCall
+    const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient, Deadline deadline)
 {
     if (!validIdentity(router, recipient) || !explicitRecipient(recipient) || recipient == router.address ||
         !validPair(tokenIn, tokenOut)) {
@@ -583,13 +579,12 @@ auto decodeRouter02Result(std::span<const std::uint8_t> result, Direction direct
     return amount;
 }
 
-auto positions(Target manager, const core::UInt256& tokenId) -> PreparedCall
+PreparedCall positions(Target manager, const core::UInt256& tokenId)
 {
     return positionRead(manager, tokenId, {0x99, 0xfb, 0xab, 0x88});
 }
 
-auto decodePosition(
-    std::span<const std::uint8_t> result, std::int32_t tickSpacing) -> std::expected<Position, Failure>
+std::expected<Position, Failure> decodePosition(std::span<const std::uint8_t> result, std::int32_t tickSpacing)
 {
     constexpr std::array types{abi::ScalarType{abi::ScalarKind::Unsigned, 96}, addr, addr, addr, u24, i24,
         i24, u128, u256, u256, u128, u128};
@@ -634,8 +629,8 @@ auto mint(Target manager, const PositionRange& range, const LiquidityLimit& a, c
     return typed(manager, {0x88, 0x31, 0x64, 0x56}, types, values);
 }
 
-auto increaseLiquidity(Target manager, const core::UInt256& tokenId, const LiquidityLimit& a,
-    const LiquidityLimit& b, Deadline deadline) -> PreparedCall
+PreparedCall increaseLiquidity(Target manager, const core::UInt256& tokenId, const LiquidityLimit& a,
+    const LiquidityLimit& b, Deadline deadline)
 {
     if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -651,8 +646,8 @@ auto increaseLiquidity(Target manager, const core::UInt256& tokenId, const Liqui
     return flat(manager, {0x21, 0x9f, 0x5d, 0x17}, values);
 }
 
-auto decreaseLiquidity(Target manager, const core::UInt256& tokenId, const core::UInt256& liquidity,
-    const core::UInt256& minimum0, const core::UInt256& minimum1, Deadline deadline) -> PreparedCall
+PreparedCall decreaseLiquidity(Target manager, const core::UInt256& tokenId, const core::UInt256& liquidity,
+    const core::UInt256& minimum0, const core::UInt256& minimum1, Deadline deadline)
 {
     if (!validIdentity(manager, manager.address) || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -671,8 +666,8 @@ auto decreaseLiquidity(Target manager, const core::UInt256& tokenId, const core:
     return typed(manager, {0x0c, 0x49, 0xcc, 0xbe}, types, values);
 }
 
-auto collect(Target manager, const core::UInt256& tokenId, const core::Address& recipient,
-    const core::UInt256& maximum0, const core::UInt256& maximum1) -> PreparedCall
+PreparedCall collect(Target manager, const core::UInt256& tokenId, const core::Address& recipient,
+    const core::UInt256& maximum0, const core::UInt256& maximum1)
 {
     if (!validIdentity(manager, recipient) || !finiteAmount(tokenId)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -711,22 +706,22 @@ bool boundedDelta(const core::UInt256& amount) noexcept
     return finiteAmount(amount) && fits(amount, 16) && amount.bytes()[16] < 0x80u;
 }
 
-auto keySchema() -> aggregate::Schema
+aggregate::Schema keySchema()
 {
     return tuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Address),
         scalar(abi::ScalarKind::Unsigned, 24), scalar(abi::ScalarKind::Signed, 24),
         scalar(abi::ScalarKind::Address)});
 }
 
-auto keyNode(const PoolKey& pool) -> aggregate::Node
+aggregate::Node keyNode(const PoolKey& pool)
 {
     return {aggregate::Node::Children{{abi::ScalarValue{pool.currency0}}, {abi::ScalarValue{pool.currency1}},
         {abi::ScalarValue{number(pool.fee)}}, {abi::ScalarValue{signedTick(pool.tickSpacing)}},
         {abi::ScalarValue{pool.hooks}}}};
 }
 
-auto actionPlan(std::span<const std::uint8_t> actions,
-    std::span<const abi::Bytes> parameters) -> std::expected<abi::Bytes, abi::Error>
+std::expected<abi::Bytes, abi::Error> actionPlan(
+    std::span<const std::uint8_t> actions, std::span<const abi::Bytes> parameters)
 {
     const auto bytes = scalar(abi::ScalarKind::DynamicBytes);
     const auto schema = tuple({bytes, array(bytes)});
@@ -740,9 +735,9 @@ auto actionPlan(std::span<const std::uint8_t> actions,
     return aggregate::encode(schema, value);
 }
 
-auto settleSwap(Target router, const core::Address& input, const core::Address& output,
+PreparedCall settleSwap(Target router, const core::Address& input, const core::Address& output,
     const core::UInt256& amount, const core::UInt256& limit, Deadline deadline, bool exactOutput,
-    std::uint8_t action, const abi::Bytes& swap, bool nativeFunding = false) -> PreparedCall
+    std::uint8_t action, const abi::Bytes& swap, bool nativeFunding = false)
 {
     if ((input == zeroAddress) != nativeFunding) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -785,9 +780,9 @@ auto settleSwap(Target router, const core::Address& input, const core::Address& 
     return bind(router, {0x35, 0x93, 0x56, 0x4c}, aggregate::encode(executeSchema, execute));
 }
 
-auto swapPlan(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amount,
+PreparedCall swapPlan(Target router, const PoolKey& pool, bool zeroForOne, const core::UInt256& amount,
     const core::UInt256& limit, const core::UInt256& minimumHopPriceX36, Deadline deadline, bool exactOutput,
-    bool nativeFunding = false, bool reviewedHook = false) -> PreparedCall
+    bool nativeFunding = false, bool reviewedHook = false)
 {
     if (!validIdentity(router, router.address) ||
         !(reviewedHook ? beforeSwapHookPool(pool) : validPool(pool))) {
@@ -841,8 +836,7 @@ auto positionPlan(Target manager, std::span<const std::uint8_t> actions, std::sp
 
 }
 
-auto poolId(
-    const PoolKey& pool, const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, PoolFailure>
+std::expected<core::Hash256, PoolFailure> poolId(const PoolKey& pool, const crypto::KeccakProvider& provider)
 {
     if (!validPool(pool) && !beforeSwapHookPool(pool) && !liquidityHookPool(pool)) {
         return std::unexpected{PoolFailure{Error::InvalidIdentity}};
@@ -873,7 +867,7 @@ bool liquidityHookPool(const PoolKey& pool) noexcept
     return poolShape(pool) && pool.currency0 != zeroAddress && pool.fee < 1000000 && permissions == 0x0a00u;
 }
 
-auto getSlot0(Target stateView, const core::Hash256& pool) -> PreparedCall
+PreparedCall getSlot0(Target stateView, const core::Hash256& pool)
 {
     if (!validIdentity(stateView, stateView.address) || pool == core::Hash256{core::Hash256::Bytes{}}) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -941,7 +935,7 @@ auto checkHookTerms(const HookSwapTerms& terms, const HookObservation& observed,
 
 }
 
-auto decodeSlot0(std::span<const std::uint8_t> result) -> std::expected<Slot0, Failure>
+std::expected<Slot0, Failure> decodeSlot0(std::span<const std::uint8_t> result)
 {
     constexpr std::array types{u160, i24, u24, u24};
     const auto values = abi::decodeScalars(types, result);
@@ -1069,7 +1063,7 @@ auto routePath(std::span<const PoolKey> pools, const core::Address& input, unisw
     return RoutePath{currencies[pools.size()], {std::move(nodes)}};
 }
 
-auto pathSchema() -> aggregate::Schema
+aggregate::Schema pathSchema()
 {
     return array(tuple({scalar(abi::ScalarKind::Address), scalar(abi::ScalarKind::Unsigned, 24),
         scalar(abi::ScalarKind::Signed, 24), scalar(abi::ScalarKind::Address),
@@ -1080,10 +1074,10 @@ auto pathSchema() -> aggregate::Schema
 
 namespace {
 
-auto swapPathPlan(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
+PreparedCall swapPathPlan(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
     uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
     std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline, bool nativeFunding,
-    bool reviewedHooks = false) -> PreparedCall
+    bool reviewedHooks = false)
 {
     if (!validIdentity(router, router.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1255,9 +1249,9 @@ auto HookPathReview::prepare(std::span<const HookObservation> current, std::uint
     return HookPathCall{std::move(*call), m_terms.caller};
 }
 
-auto swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
+PreparedCall swapPath(Target router, std::span<const PoolKey> pools, const core::Address& currencyIn,
     uniswap_v3::Direction direction, const core::UInt256& amount, const core::UInt256& limit,
-    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline) -> PreparedCall
+    std::span<const core::UInt256> minimumHopPricesX36, Deadline deadline)
 {
     return swapPathPlan(
         router, pools, currencyIn, direction, amount, limit, minimumHopPricesX36, deadline, false);
@@ -1289,8 +1283,8 @@ auto swapNativeInputPath(Target router, std::span<const PoolKey> pools, uniswap_
         direction, amount, limit);
 }
 
-auto quotePath(Target quoter, std::span<const PoolKey> pools, const core::Address& currencyIn,
-    uniswap_v3::Direction direction, const core::UInt256& amount) -> PreparedCall
+PreparedCall quotePath(Target quoter, std::span<const PoolKey> pools, const core::Address& currencyIn,
+    uniswap_v3::Direction direction, const core::UInt256& amount)
 {
     if (!validIdentity(quoter, quoter.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1312,7 +1306,7 @@ auto quotePath(Target quoter, std::span<const PoolKey> pools, const core::Addres
     return bind(quoter, selector, aggregate::encode(schema, value));
 }
 
-auto decodeQuote(std::span<const std::uint8_t> result) -> std::expected<Quote, Failure>
+std::expected<Quote, Failure> decodeQuote(std::span<const std::uint8_t> result)
 {
     constexpr std::array types{u256, u256};
     const auto values = abi::decodeScalars(types, result);
@@ -1326,18 +1320,18 @@ auto decodeQuote(std::span<const std::uint8_t> result) -> std::expected<Quote, F
     return Quote{amount, std::get<core::UInt256>((*values)[1])};
 }
 
-auto getPoolAndPositionInfo(Target manager, const core::UInt256& tokenId) -> PreparedCall
+PreparedCall getPoolAndPositionInfo(Target manager, const core::UInt256& tokenId)
 {
     return positionRead(manager, tokenId, {0x7b, 0xa0, 0x3a, 0xad});
 }
 
-auto getPositionLiquidity(Target manager, const core::UInt256& tokenId) -> PreparedCall
+PreparedCall getPositionLiquidity(Target manager, const core::UInt256& tokenId)
 {
     return positionRead(manager, tokenId, {0x1e, 0xfe, 0xed, 0x33});
 }
 
-auto decodePositionInfo(std::span<const std::uint8_t> result,
-    const crypto::KeccakProvider& provider) -> std::expected<PositionInfo, PoolFailure>
+std::expected<PositionInfo, PoolFailure> decodePositionInfo(
+    std::span<const std::uint8_t> result, const crypto::KeccakProvider& provider)
 {
     constexpr std::array types{addr, addr, u24, i24, addr, u256};
     const auto values = abi::decodeScalars(types, result);
@@ -1365,7 +1359,7 @@ auto decodePositionInfo(std::span<const std::uint8_t> result,
     return PositionInfo{pool, *hash, lower, upper, packed.back() == 1};
 }
 
-auto decodePositionLiquidity(std::span<const std::uint8_t> result) -> std::expected<core::UInt256, Failure>
+std::expected<core::UInt256, Failure> decodePositionLiquidity(std::span<const std::uint8_t> result)
 {
     constexpr std::array types{u128};
     const auto values = abi::decodeScalars(types, result);
@@ -1377,10 +1371,9 @@ auto decodePositionLiquidity(std::span<const std::uint8_t> result) -> std::expec
 
 namespace {
 
-auto mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
+PreparedCall mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
     const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline, bool nativeFunding,
-    bool reviewedHook = false) -> PreparedCall
+    const core::Address& owner, Deadline deadline, bool nativeFunding, bool reviewedHook = false)
 {
     if (!validIdentity(manager, owner) || !explicitRecipient(owner) ||
         !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) ||
@@ -1416,9 +1409,9 @@ auto mintPlan(Target manager, const PoolKey& pool, std::int32_t tickLower, std::
     return positionPlan(manager, actions, params, deadline, nativeFunding);
 }
 
-auto increasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+PreparedCall increasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    Deadline deadline, bool nativeFunding, bool reviewedHook = false) -> PreparedCall
+    Deadline deadline, bool nativeFunding, bool reviewedHook = false)
 {
     if (!validIdentity(manager, manager.address) ||
         !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) ||
@@ -1453,7 +1446,7 @@ auto increasePlan(Target manager, const PoolKey& pool, const core::UInt256& toke
     return positionPlan(manager, actions, params, deadline, nativeFunding);
 }
 
-auto fundedPosition(PreparedCall call, const core::UInt256& value) -> std::expected<NativeCall, Failure>
+std::expected<NativeCall, Failure> fundedPosition(PreparedCall call, const core::UInt256& value)
 {
     if (!call) {
         return std::unexpected{call.error()};
@@ -1463,17 +1456,17 @@ auto fundedPosition(PreparedCall call, const core::UInt256& value) -> std::expec
 
 }
 
-auto mint(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
+PreparedCall mint(Target manager, const PoolKey& pool, std::int32_t tickLower, std::int32_t tickUpper,
     const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    const core::Address& owner, Deadline deadline) -> PreparedCall
+    const core::Address& owner, Deadline deadline)
 {
     return mintPlan(
         manager, pool, tickLower, tickUpper, liquidity, maximum0, maximum1, owner, deadline, false);
 }
 
-auto increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+PreparedCall increaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& maximum0, const core::UInt256& maximum1,
-    Deadline deadline) -> PreparedCall
+    Deadline deadline)
 {
     return increasePlan(manager, pool, tokenId, liquidity, maximum0, maximum1, deadline, false);
 }
@@ -1503,8 +1496,8 @@ auto increaseNativeLiquidity(Target manager, const PoolKey& pool, const core::UI
 
 namespace {
 
-auto collectPlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::Address& recipient, Deadline deadline, bool reviewedHook = false) -> PreparedCall
+PreparedCall collectPlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::Address& recipient, Deadline deadline, bool reviewedHook = false)
 {
     if (!validIdentity(manager, recipient) || !explicitRecipient(recipient) ||
         !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) || !finiteAmount(tokenId)) {
@@ -1530,9 +1523,9 @@ auto collectPlan(Target manager, const PoolKey& pool, const core::UInt256& token
     return positionPlan(manager, actions, params, deadline);
 }
 
-auto decreasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+PreparedCall decreasePlan(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& minimum0, const core::UInt256& minimum1,
-    const core::Address& recipient, Deadline deadline, bool reviewedHook = false) -> PreparedCall
+    const core::Address& recipient, Deadline deadline, bool reviewedHook = false)
 {
     if (!validIdentity(manager, recipient) || !explicitRecipient(recipient) ||
         !(reviewedHook ? liquidityHookPool(pool) : validPool(pool)) || !finiteAmount(tokenId)) {
@@ -1651,15 +1644,15 @@ auto checkLiquidityReview(const HookLiquidityTerms& terms, const HookLiquidityOb
 
 }
 
-auto collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall
+PreparedCall collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::Address& recipient, Deadline deadline)
 {
     return collectPlan(manager, pool, tokenId, recipient, deadline);
 }
 
-auto decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+PreparedCall decreaseLiquidity(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& minimum0, const core::UInt256& minimum1,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall
+    const core::Address& recipient, Deadline deadline)
 {
     return decreasePlan(manager, pool, tokenId, liquidity, minimum0, minimum1, recipient, deadline);
 }
@@ -1737,8 +1730,8 @@ auto HookLiquidityReview::prepare(const HookLiquidityObservation& current, std::
     return HookLiquidityCall{std::move(*call), terms.owner};
 }
 
-auto allowance(Target permit2, const core::Address& owner, const core::Address& token,
-    const core::Address& spender) -> PreparedCall
+PreparedCall allowance(
+    Target permit2, const core::Address& owner, const core::Address& token, const core::Address& spender)
 {
     if (!validIdentity(permit2, owner) || token == zeroAddress || spender == zeroAddress) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -1747,7 +1740,7 @@ auto allowance(Target permit2, const core::Address& owner, const core::Address& 
     return flat(permit2, {0x92, 0x7d, 0xa1, 0x05}, values);
 }
 
-auto decodeAllowance(std::span<const std::uint8_t> result) -> std::expected<Allowance, Failure>
+std::expected<Allowance, Failure> decodeAllowance(std::span<const std::uint8_t> result)
 {
     constexpr abi::ScalarType u48{abi::ScalarKind::Unsigned, 48};
     constexpr std::array types{u160, u48, u48};
@@ -1767,8 +1760,8 @@ auto decodeAllowance(std::span<const std::uint8_t> result) -> std::expected<Allo
         read48(std::get<core::UInt256>((*values)[2]))};
 }
 
-auto approve(Target permit2, Target spender, const core::Address& token, const core::UInt256& amount,
-    Deadline expiry) -> PreparedCall
+PreparedCall approve(
+    Target permit2, Target spender, const core::Address& token, const core::UInt256& amount, Deadline expiry)
 {
     if (!validIdentity(permit2, spender.address) || spender.chainId != permit2.chainId ||
         token == zeroAddress || spender.address == permit2.address) {
@@ -1820,8 +1813,8 @@ bool permitIdentity(Target permit2, Target spender, const core::Address& token) 
            token != zeroAddress && spender.address != permit2.address;
 }
 
-auto checkPermit(const PermitTerms& terms, const PermitObservation& observed,
-    std::uint64_t now) -> std::expected<void, PermitFailure>
+std::expected<void, PermitFailure> checkPermit(
+    const PermitTerms& terms, const PermitObservation& observed, std::uint64_t now)
 {
     if (!permitIdentity(terms.permit2, terms.spender, terms.token) || terms.owner == zeroAddress ||
         !sameTarget(terms.permit2, observed.permit2) || terms.owner != observed.owner ||
@@ -1849,8 +1842,8 @@ auto checkPermit(const PermitTerms& terms, const PermitObservation& observed,
     return {};
 }
 
-auto hashText(const crypto::KeccakProvider& provider,
-    std::string_view value) -> std::expected<core::Hash256, PermitFailure>
+std::expected<core::Hash256, PermitFailure> hashText(
+    const crypto::KeccakProvider& provider, std::string_view value)
 {
     const auto result = provider.digest(std::as_bytes(std::span{value.data(), value.size()}));
     if (!result) {
@@ -1859,8 +1852,8 @@ auto hashText(const crypto::KeccakProvider& provider,
     return *result;
 }
 
-auto hashValues(const crypto::KeccakProvider& provider,
-    std::span<const abi::Value> values) -> std::expected<core::Hash256, PermitFailure>
+std::expected<core::Hash256, PermitFailure> hashValues(
+    const crypto::KeccakProvider& provider, std::span<const abi::Value> values)
 {
     const auto encoded = abi::encode(values);
     if (!encoded) {
@@ -1873,8 +1866,8 @@ auto hashValues(const crypto::KeccakProvider& provider,
     return *result;
 }
 
-auto permitDomainHash(
-    Target target, const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, PermitFailure>
+std::expected<core::Hash256, PermitFailure> permitDomainHash(
+    Target target, const crypto::KeccakProvider& provider)
 {
     const auto domainType =
         hashText(provider, "EIP712Domain(string name,uint256 chainId,address verifyingContract)");
@@ -1930,8 +1923,8 @@ auto finishPermitHash(const PermitTerms& terms, const core::Hash256& domain, con
     return PermitHashes{domain, details, *structure, *digest};
 }
 
-auto derivePermit(const PermitTerms& terms,
-    const crypto::KeccakProvider& provider) -> std::expected<PermitHashes, PermitFailure>
+std::expected<PermitHashes, PermitFailure> derivePermit(
+    const PermitTerms& terms, const crypto::KeccakProvider& provider)
 {
     const auto domain = permitDomainHash(terms.permit2, provider);
     if (!domain) {
@@ -1978,8 +1971,8 @@ auto checkBatch(std::span<const PermitTerms> terms, std::span<const PermitObserv
     return {};
 }
 
-auto deriveBatch(std::span<const PermitTerms> terms,
-    const crypto::KeccakProvider& provider) -> std::expected<PermitHashes, PermitFailure>
+std::expected<PermitHashes, PermitFailure> deriveBatch(
+    std::span<const PermitTerms> terms, const crypto::KeccakProvider& provider)
 {
     const auto domain = permitDomainHash(terms.front().permit2, provider);
     if (!domain) {
@@ -2009,7 +2002,7 @@ auto deriveBatch(std::span<const PermitTerms> terms,
 
 }
 
-auto permitDomain(Target permit2) -> PreparedCall
+PreparedCall permitDomain(Target permit2)
 {
     if (!validIdentity(permit2, permit2.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2017,7 +2010,7 @@ auto permitDomain(Target permit2) -> PreparedCall
     return flat(permit2, {0x36, 0x44, 0xe5, 0x15}, {});
 }
 
-auto decodePermitDomain(std::span<const std::uint8_t> result) -> std::expected<core::Hash256, Failure>
+std::expected<core::Hash256, Failure> decodePermitDomain(std::span<const std::uint8_t> result)
 {
     const auto values = abi::decode(std::array{abi::Type::Bytes32}, result);
     if (!values) {
@@ -2201,7 +2194,7 @@ auto PermitBatchReview::prepare(std::span<const PermitObservation> current, std:
     return std::move(*call);
 }
 
-auto splitTransferNonce(const core::UInt256& nonce) noexcept -> TransferNonce
+TransferNonce splitTransferNonce(const core::UInt256& nonce) noexcept
 {
     const auto bytes = nonce.bytes();
     core::UInt256::Bytes word{};
@@ -2220,8 +2213,7 @@ bool transferNonceUsed(const core::UInt256& nonce, const core::UInt256& bitmap) 
     return (bytes[bytes.size() - 1 - static_cast<std::size_t>(bit / 8u)] & (1u << (bit % 8u))) != 0;
 }
 
-auto transferNonceBitmap(
-    Target permit2, const core::Address& owner, const core::UInt256& nonce) -> PreparedCall
+PreparedCall transferNonceBitmap(Target permit2, const core::Address& owner, const core::UInt256& nonce)
 {
     if (!validIdentity(permit2, owner)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2230,7 +2222,7 @@ auto transferNonceBitmap(
     return flat(permit2, {0x4f, 0xe0, 0x2b, 0x44}, values);
 }
 
-auto decodeTransferNonceBitmap(std::span<const std::uint8_t> result) -> std::expected<core::UInt256, Failure>
+std::expected<core::UInt256, Failure> decodeTransferNonceBitmap(std::span<const std::uint8_t> result)
 {
     const auto values = abi::decode(std::array{abi::Type::UInt256}, result);
     if (!values) {
@@ -2239,7 +2231,7 @@ auto decodeTransferNonceBitmap(std::span<const std::uint8_t> result) -> std::exp
     return std::get<core::UInt256>(values->front());
 }
 
-auto invalidateTransferNonce(Target permit2, const core::UInt256& nonce) -> PreparedCall
+PreparedCall invalidateTransferNonce(Target permit2, const core::UInt256& nonce)
 {
     if (!validIdentity(permit2, permit2.address)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2292,8 +2284,8 @@ constexpr std::string_view transferWitnessFullType{
     "TransferIntent witness)TokenPermissions(address token,uint256 amount)"
     "TransferIntent(address recipient,uint256 amount)"};
 
-auto deriveTransferWitness(const SignatureTransferTerms& terms,
-    const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, PermitFailure>
+std::expected<core::Hash256, PermitFailure> deriveTransferWitness(
+    const SignatureTransferTerms& terms, const crypto::KeccakProvider& provider)
 {
     const auto type = hashText(provider, transferWitnessType);
     if (!type) {
@@ -2525,8 +2517,8 @@ auto SignatureTransferReview::prepare(const SignatureTransferObservation& curren
 
 namespace {
 
-auto checkTransferBatch(std::span<const SignatureTransferTerms> terms,
-    const SignatureTransferObservation& observed, std::uint64_t now) -> std::expected<void, PermitFailure>
+std::expected<void, PermitFailure> checkTransferBatch(std::span<const SignatureTransferTerms> terms,
+    const SignatureTransferObservation& observed, std::uint64_t now)
 {
     if (terms.size() < 2 || terms.size() > maximumPermitBatchTokens) {
         return std::unexpected{PermitFailure{PermitError::InvalidObservation}};
@@ -2692,7 +2684,7 @@ auto SignatureTransferBatchReview::prepare(const SignatureTransferObservation& c
     return SignatureTransferCall{std::move(*call), first.owner};
 }
 
-auto revokeAllowances(Target permit2, Target spender, std::span<const core::Address> tokens) -> PreparedCall
+PreparedCall revokeAllowances(Target permit2, Target spender, std::span<const core::Address> tokens)
 {
     if (tokens.size() < 2 || tokens.size() > maximumPermitBatchTokens) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2713,7 +2705,7 @@ auto revokeAllowances(Target permit2, Target spender, std::span<const core::Addr
     return bind(permit2, {0xcc, 0x53, 0x28, 0x7f}, aggregate::encode(schema, value));
 }
 
-auto revokeAllowance(Target permit2, Target spender, const core::Address& token) -> PreparedCall
+PreparedCall revokeAllowance(Target permit2, Target spender, const core::Address& token)
 {
     if (!permitIdentity(permit2, spender, token)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2724,8 +2716,8 @@ auto revokeAllowance(Target permit2, Target spender, const core::Address& token)
     return typed(permit2, {0x87, 0x51, 0x7c, 0x45}, types, values);
 }
 
-auto invalidatePermitNonce(Target permit2, Target spender, const core::Address& token,
-    std::uint64_t observedNonce, std::uint64_t newNonce) -> PreparedCall
+PreparedCall invalidatePermitNonce(Target permit2, Target spender, const core::Address& token,
+    std::uint64_t observedNonce, std::uint64_t newNonce)
 {
     if (!permitIdentity(permit2, spender, token)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2743,8 +2735,8 @@ auto invalidatePermitNonce(Target permit2, Target spender, const core::Address& 
 
 namespace aave_v3 {
 
-auto supply(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& beneficiary, std::uint16_t referralCode) -> PreparedCall
+PreparedCall supply(Target pool, const core::Address& asset, const core::UInt256& amount,
+    const core::Address& beneficiary, std::uint16_t referralCode)
 {
     const auto checked = validateLending(pool, asset, amount, beneficiary);
     if (!checked) {
@@ -2755,8 +2747,8 @@ auto supply(Target pool, const core::Address& asset, const core::UInt256& amount
     return flat(pool, {0x61, 0x7b, 0xa0, 0x37}, values);
 }
 
-auto withdraw(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& recipient) -> PreparedCall
+PreparedCall withdraw(
+    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& recipient)
 {
     const auto checked = validateLending(pool, asset, amount, recipient);
     if (!checked) {
@@ -2766,8 +2758,8 @@ auto withdraw(Target pool, const core::Address& asset, const core::UInt256& amou
     return flat(pool, {0x69, 0x32, 0x8d, 0xec}, values);
 }
 
-auto borrowVariable(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& beneficiary, std::uint16_t referralCode) -> PreparedCall
+PreparedCall borrowVariable(Target pool, const core::Address& asset, const core::UInt256& amount,
+    const core::Address& beneficiary, std::uint16_t referralCode)
 {
     const auto checked = validateLending(pool, asset, amount, beneficiary);
     if (!checked) {
@@ -2778,8 +2770,8 @@ auto borrowVariable(Target pool, const core::Address& asset, const core::UInt256
     return flat(pool, {0xa4, 0x15, 0xbc, 0xad}, values);
 }
 
-auto repayVariable(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& beneficiary) -> PreparedCall
+PreparedCall repayVariable(
+    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& beneficiary)
 {
     const auto checked = validateLending(pool, asset, amount, beneficiary);
     if (!checked) {
@@ -2790,7 +2782,7 @@ auto repayVariable(Target pool, const core::Address& asset, const core::UInt256&
     return flat(pool, {0x57, 0x3a, 0xde, 0x81}, values);
 }
 
-auto getUserAccountData(Target pool, const core::Address& user) -> PreparedCall
+PreparedCall getUserAccountData(Target pool, const core::Address& user)
 {
     if (!validIdentity(pool, user)) {
         return std::unexpected{Failure{Error::InvalidIdentity}};
@@ -2799,7 +2791,7 @@ auto getUserAccountData(Target pool, const core::Address& user) -> PreparedCall
     return flat(pool, {0xbf, 0x92, 0x85, 0x7c}, values);
 }
 
-auto decodeAccountData(std::span<const std::uint8_t> result) -> std::expected<AccountData, Failure>
+std::expected<AccountData, Failure> decodeAccountData(std::span<const std::uint8_t> result)
 {
     constexpr std::array types{abi::Type::UInt256, abi::Type::UInt256, abi::Type::UInt256, abi::Type::UInt256,
         abi::Type::UInt256, abi::Type::UInt256};

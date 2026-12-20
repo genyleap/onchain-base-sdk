@@ -38,7 +38,7 @@ using onchain::core::Hash256;
 using onchain::core::UInt256;
 using transport::Clock;
 
-auto chain() -> UInt256
+UInt256 chain()
 {
     return UInt256::fromQuantity("0x14a34").value();
 }
@@ -74,7 +74,7 @@ struct Block final {
     Hash256 hash;
 };
 
-auto header(const codec::Success& reply) -> std::optional<Block>
+std::optional<Block> header(const codec::Success& reply)
 {
     constexpr std::array keys{std::string_view{"number"}, std::string_view{"hash"}};
     const auto values = codec::projectStrings(reply, keys);
@@ -90,7 +90,7 @@ auto header(const codec::Success& reply) -> std::optional<Block>
 }
 
 // Narrow only after verifying the entire high-order prefix is zero.
-auto quantity64(const UInt256& value) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> quantity64(const UInt256& value)
 {
     const auto bytes = value.bytes();
     std::uint64_t result{};
@@ -103,7 +103,7 @@ auto quantity64(const UInt256& value) -> std::optional<std::uint64_t>
     return result;
 }
 
-auto abiWord64(const codec::Success& reply) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> abiWord64(const codec::Success& reply)
 {
     const std::string_view json{reply.json};
     if (json.size() != 68 || json.front() != '"' || json.back() != '"') {

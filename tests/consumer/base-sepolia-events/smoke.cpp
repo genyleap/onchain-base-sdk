@@ -36,13 +36,13 @@ using transport::Clock;
 
 constexpr std::string_view hostname{"sepolia.base.org"};
 
-auto selectedChain() -> core::UInt256
+core::UInt256 selectedChain()
 {
     return *core::UInt256::fromQuantity("0x14a34");
 }
 
 // Test-local stream identity: unfiltered block logs on the selected chain.
-auto streamId() noexcept -> core::Hash256
+core::Hash256 streamId() noexcept
 {
     core::Hash256::Bytes bytes{};
     bytes.back() = 1;

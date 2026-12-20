@@ -45,16 +45,16 @@ using Failure = std::variant<Error, evm::events::rpc::Failure, onchain::rpc::cod
  * @note No inference of milliseconds from block height or whole seconds.
  * Caller authenticates the endpoint, chain and request/notification correlation.
  */
-[[nodiscard]] auto decodeHeader(const core::UInt256& chain,
-    const onchain::rpc::codec::Success& result) -> std::expected<TimedHeader, Failure>;
+[[nodiscard]] std::expected<TimedHeader, Failure> decodeHeader(
+    const core::UInt256& chain, const onchain::rpc::codec::Success& result);
 
 /** @brief Validate an adjacent post-Denim pair, including exact 200ms progression.
  * @note Both timestamps must be independently observed. Not a consensus proof;
  * caller establishes activation and canonical membership. Use existing BlockCursor
  * for duplicate/gap/fork detection and recovery.
  */
-[[nodiscard]] auto validateAdjacent(
-    const TimedHeader& parent, const TimedHeader& child) noexcept -> std::expected<void, Error>;
+[[nodiscard]] std::expected<void, Error> validateAdjacent(
+    const TimedHeader& parent, const TimedHeader& child) noexcept;
 
 /** @brief Passive canonical read/subscription plan, not a network operation. */
 struct Request final {
@@ -62,9 +62,9 @@ struct Request final {
     std::string params;
 };
 
-[[nodiscard]] auto subscribeHeads() -> Request;
-[[nodiscard]] auto latestBlock() -> Request;
-[[nodiscard]] auto blockByHash(const core::Hash256& hash) -> std::expected<Request, Error>;
+[[nodiscard]] Request subscribeHeads();
+[[nodiscard]] Request latestBlock();
+[[nodiscard]] std::expected<Request, Error> blockByHash(const core::Hash256& hash);
 
 using StreamFailure = std::variant<Error, evm::events::CursorError, Failure>;
 
@@ -124,8 +124,8 @@ struct TimedLog final {
     evm::events::rpc::LogObservation log;
 };
 
-[[nodiscard]] auto decodeLog(
-    const TimedHeader& block, const onchain::rpc::codec::Success& result) -> std::expected<TimedLog, Failure>;
+[[nodiscard]] std::expected<TimedLog, Failure> decodeLog(
+    const TimedHeader& block, const onchain::rpc::codec::Success& result);
 
 /** @brief Complete ordered filtered log identities at the supplied block time.
  * @note Caller authenticates completeness; removed logs are not replay input.

@@ -17,7 +17,7 @@ void execute(sqlite3* db, const char* sql)
     require(sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK);
 }
 
-auto prepare(sqlite3* db, const char* sql) -> Statement
+Statement prepare(sqlite3* db, const char* sql)
 {
     sqlite3_stmt* raw{};
     const auto code = sqlite3_prepare_v2(db, sql, -1, &raw, nullptr);
@@ -26,7 +26,7 @@ auto prepare(sqlite3* db, const char* sql) -> Statement
     return result;
 }
 
-auto integer(sqlite3* db, const char* sql) -> sqlite3_int64
+sqlite3_int64 integer(sqlite3* db, const char* sql)
 {
     const auto statement = prepare(db, sql);
     require(sqlite3_step(statement.get()) == SQLITE_ROW &&
@@ -47,7 +47,7 @@ void bind(sqlite3_stmt* statement, int index, time::sys_seconds value)
     require(sqlite3_bind_int64(statement, index, value.time_since_epoch().count()) == SQLITE_OK);
 }
 
-auto open(const char* path, sqlite3_int64 applicationId = 1329743187) -> Database
+Database open(const char* path, sqlite3_int64 applicationId = 1329743187)
 {
     sqlite3* raw{};
     const auto code = sqlite3_open_v2(path, &raw, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nullptr);

@@ -31,15 +31,12 @@ using PreparedCall = std::expected<contract::Call, Failure>;
     std::span<const std::uint8_t> data) -> PreparedCall;
 
 /** @brief Prepare reference factory createAccount(address,uint256), not deployment. */
-[[nodiscard]] auto createAccount(
-    Target factory, const core::Address& owner, const core::UInt256& salt) -> PreparedCall;
+[[nodiscard]] PreparedCall createAccount(
+    Target factory, const core::Address& owner, const core::UInt256& salt);
 
 /** @brief Prepare reference factory getAddress(address,uint256), a read plan. */
-[[nodiscard]] auto getAddress(
-    Target factory, const core::Address& owner, const core::UInt256& salt) -> PreparedCall;
+[[nodiscard]] PreparedCall getAddress(Target factory, const core::Address& owner, const core::UInt256& salt);
 
 /** @brief Decode one canonical nonzero address from a correlated factory response. */
-[[nodiscard]] auto decodeAddress(
-    std::span<const std::uint8_t> result) -> std::expected<core::Address, Failure>;
-
+[[nodiscard]] std::expected<core::Address, Failure> decodeAddress(std::span<const std::uint8_t> result);
 }

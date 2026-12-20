@@ -54,7 +54,7 @@ struct Snapshot final {
 };
 
 /** @brief Extract an exact quantity from the codec's normalized JSON string. */
-auto quantity(const codec::Reply& reply) -> std::expected<UInt256, SmokeError>
+std::expected<UInt256, SmokeError> quantity(const codec::Reply& reply)
 {
     const auto* success = std::get_if<codec::Success>(&reply);
     if (!success) {
@@ -71,7 +71,7 @@ auto quantity(const codec::Reply& reply) -> std::expected<UInt256, SmokeError>
     return *value;
 }
 
-auto readSnapshot(auto&& query) -> std::expected<Snapshot, SmokeError>
+std::expected<Snapshot, SmokeError> readSnapshot(auto&& query)
 {
     const auto expected = UInt256::fromQuantity(chainId);
     const auto address = Address::fromHex(account);

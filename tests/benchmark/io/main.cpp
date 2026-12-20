@@ -92,8 +92,8 @@ void report(std::string_view workload, std::array<double, samples> timings)
         timings.back());
 }
 
-auto record(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce,
-    const crypto::EthashKeccak& provider) -> signing::RecoveryRecord
+signing::RecoveryRecord record(const core::UInt256& chain, const core::Address& sender, std::uint64_t nonce,
+    const crypto::EthashKeccak& provider)
 {
     signing::RecoveryRecord::Bytes bytes{};
     constexpr std::array<std::uint8_t, 5> header{0x4f, 0x42, 0x54, 0x58, 1};

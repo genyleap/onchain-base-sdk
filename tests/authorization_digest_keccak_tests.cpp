@@ -21,7 +21,7 @@ namespace auth = x402::authorization;
 namespace digest = x402::digest;
 namespace approval = x402::approval;
 
-auto policy() -> approval::Policy
+approval::Policy policy()
 {
     const x402::Policy requirement{.chainId = *core::UInt256::fromDecimal("84532"),
         .asset = *core::Address::fromHex("0x0000000000000000000000000000000000000011"),
@@ -39,7 +39,7 @@ auto policy() -> approval::Policy
         .maximumObservationAgeSeconds = 10};
 }
 
-auto prepared(const approval::Policy& constraints) -> std::expected<auth::PreparedAuthorization, auth::Failure>
+std::expected<auth::PreparedAuthorization, auth::Failure> prepared(const approval::Policy& constraints)
 {
     const auto& requirement = constraints.authorization.requirement;
     return auth::PreparedAuthorization::capture({.chainId = requirement.chainId,

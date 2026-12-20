@@ -39,7 +39,6 @@ enum class Error {
  * the call; output owns its bytes. Allocation failures may propagate. Transaction
  * preparation and transport enforce their own limits independently.
  */
-[[nodiscard]] auto bindCall(Target target, const std::array<std::uint8_t, 4>& selector,
-    std::span<const std::uint8_t> parameters) -> std::expected<Call, Error>;
-
+[[nodiscard]] std::expected<Call, Error> bindCall(
+    Target target, const std::array<std::uint8_t, 4>& selector, std::span<const std::uint8_t> parameters);
 }

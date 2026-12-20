@@ -38,19 +38,19 @@ namespace transport = onchain::transport;
 
 namespace time = std::chrono;
 
-auto hash(std::uint8_t last) -> core::Hash256
+core::Hash256 hash(std::uint8_t last)
 {
     core::Hash256::Bytes bytes{};
     bytes.back() = last;
     return core::Hash256{bytes};
 }
 
-auto chain() -> core::UInt256
+core::UInt256 chain()
 {
     return core::UInt256::fromQuantity("0x14a34").value();
 }
 
-auto address(std::uint8_t last) -> core::Address
+core::Address address(std::uint8_t last)
 {
     core::Address::Bytes bytes{};
     bytes.back() = last;
@@ -123,12 +123,12 @@ bool fails(const Result& result, E expected)
     return actual && *actual == expected;
 }
 
-auto heads() -> finality::Heads
+finality::Heads heads()
 {
     return {{chain(), 12, hash(12)}, {chain(), 11, hash(11)}, {chain(), 10, hash(10)}};
 }
 
-auto policy() -> verify::RegistryPolicy
+verify::RegistryPolicy policy()
 {
     return {{84532, 1000, 600}, {chain(), address(1)}, address(2), address(3), heads().unsafe, 990, 30};
 }
@@ -199,7 +199,7 @@ int reads()
                : 5;
 }
 
-auto currentPolicy() -> rpc::CurrentRegistryPolicy
+rpc::CurrentRegistryPolicy currentPolicy()
 {
     const auto selected = policy();
     return {selected.response, selected.registry, selected.consumer, selected.wallet,

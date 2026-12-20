@@ -131,7 +131,7 @@ bool privateRecord(int fd) noexcept
            (info.st_mode & 07777) == 0600 && info.st_nlink == 1 && privateAccess(fd);
 }
 
-auto openDescriptor(std::string_view directory) -> std::expected<Descriptor, JournalError>
+std::expected<Descriptor, JournalError> openDescriptor(std::string_view directory)
 {
     if (directory.empty() || directory.find('\0') != std::string_view::npos) {
         return std::unexpected{JournalError::Unavailable};
@@ -164,7 +164,7 @@ void RecordDeleter::operator()(RecordFile* file) const noexcept
     delete file;
 }
 
-auto openDirectory(std::string_view directory) -> std::expected<DirectoryOwner, JournalError>
+std::expected<DirectoryOwner, JournalError> openDirectory(std::string_view directory)
 {
     auto fd = openDescriptor(directory);
     if (!fd) {
@@ -187,7 +187,7 @@ bool privateDirectory(DirectoryView directory) noexcept
     return privateDirectory(descriptor(directory));
 }
 
-auto openNew(DirectoryView directory, std::string_view name) -> std::expected<RecordOwner, JournalError>
+std::expected<RecordOwner, JournalError> openNew(DirectoryView directory, std::string_view name)
 {
     const std::string path{name};
     RecordOwner storage{new RecordFile{}};
@@ -237,8 +237,7 @@ bool writeRecord(RecordFile& file, std::span<const std::uint8_t> bytes) noexcept
     return true;
 }
 
-auto readRecord(
-    RecordFile& file, std::span<std::uint8_t> bytes) noexcept -> std::expected<std::size_t, JournalError>
+std::expected<std::size_t, JournalError> readRecord(RecordFile& file, std::span<std::uint8_t> bytes) noexcept
 {
     std::size_t offset{};
     while (offset < bytes.size()) {

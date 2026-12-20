@@ -39,27 +39,26 @@ inline constexpr std::size_t maximumNameRecordSize{255};
  * @note Reject unsupported chain or zero destination; no RPC or deployment verification.
  * Output owns calldata; allocation failures may propagate.
  */
-[[nodiscard]] auto getResolver(evm::contract::Target registry, const core::Hash256& node) -> PreparedCall;
+[[nodiscard]] PreparedCall getResolver(evm::contract::Target registry, const core::Hash256& node);
 
 /**
  * @brief Prepare addr(bytes32,uint256) with the target chain's ENSIP-11 coin type.
  * @note The caller authenticates the resolver destination independently.
  * No fallback to Ethereum's addr(bytes32), no RPC; output owns calldata.
  */
-[[nodiscard]] auto getAddress(evm::contract::Target resolver, const core::Hash256& node) -> PreparedCall;
+[[nodiscard]] PreparedCall getAddress(evm::contract::Target resolver, const core::Hash256& node);
 
 /** @brief Prepare name(bytes32) for an explicitly selected resolver and reverse node.
  * @note Same chain and destination checks as getResolver; no identity claim.
  */
-[[nodiscard]] auto getName(evm::contract::Target resolver, const core::Hash256& node) -> PreparedCall;
+[[nodiscard]] PreparedCall getName(evm::contract::Target resolver, const core::Hash256& node);
 
 /** @brief Prepare ENSIP-19 standalone registrar nameForAddr(address).
  * @note Explicitly selected Base or Base Sepolia registrar; not the native
  * Basenames registry-based ReverseRegistrar. Reject zero account/destination.
  * No implicit discovery, fallback, I/O or identity proof. Output owns calldata.
  */
-[[nodiscard]] auto getRegistrarName(
-    evm::contract::Target registrar, const core::Address& account) -> PreparedCall;
+[[nodiscard]] PreparedCall getRegistrarName(evm::contract::Target registrar, const core::Address& account);
 
 /** @brief Decode one strict ABI address; zero means no configured resolver.
  * @note Input is borrowed only during the call. Result is not deployment evidence.

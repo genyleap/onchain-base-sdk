@@ -31,7 +31,7 @@ bool validCodeByte(std::uint8_t byte) noexcept
 
 }
 
-auto encode(const Attribution& value) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> encode(const Attribution& value)
 {
     if (value.codes.empty()) {
         return std::unexpected{Error::InvalidCode};
@@ -367,7 +367,7 @@ private:
     std::size_t m_nodes{};
 };
 
-auto readCode(Reader& reader) -> std::expected<std::string, Error>
+std::expected<std::string, Error> readCode(Reader& reader)
 {
     auto value = reader.text();
     if (!value) {
@@ -379,7 +379,7 @@ auto readCode(Reader& reader) -> std::expected<std::string, Error>
     return value;
 }
 
-auto readRegistry(Reader& reader) -> std::expected<Registry, Error>
+std::expected<Registry, Error> readRegistry(Reader& reader)
 {
     const auto count = reader.container(5);
     if (!count) {
@@ -415,7 +415,7 @@ auto readRegistry(Reader& reader) -> std::expected<Registry, Error>
     return Registry{*chain, *address};
 }
 
-auto parseStructured(std::span<const std::uint8_t> payload) -> std::expected<StructuredAttribution, Error>
+std::expected<StructuredAttribution, Error> parseStructured(std::span<const std::uint8_t> payload)
 {
     Reader reader{payload};
     const auto count = reader.container(5);
@@ -532,7 +532,7 @@ bool writeRegistry(Bytes& out, const Registry& registry)
 
 }
 
-auto encodeStructured(const StructuredAttribution& value) -> std::expected<Bytes, Error>
+std::expected<Bytes, Error> encodeStructured(const StructuredAttribution& value)
 {
     if (value.services.size() > maximumNodes) {
         return std::unexpected{Error::SizeLimit};

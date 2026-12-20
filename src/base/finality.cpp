@@ -31,8 +31,8 @@ bool conflicts(const BlockPosition& lhs, const BlockPosition& rhs) noexcept
 
 }
 
-auto classify(const Heads& heads, const BlockPosition& candidate,
-    const std::optional<BlockPosition>& canonicalAtHeight) noexcept -> std::expected<Status, Error>
+std::expected<Status, Error> classify(const Heads& heads, const BlockPosition& candidate,
+    const std::optional<BlockPosition>& canonicalAtHeight) noexcept
 {
     const auto& chain = heads.unsafe.chainId;
     if (!supported(chain)) {

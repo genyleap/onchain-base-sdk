@@ -39,7 +39,7 @@ using Failure = std::variant<Error, encoding::json::Error, x402::Error>;
  * the returned passive requirement owns its strings. This is neither a
  * base64/HTTP decoder nor payment authorization. Allocation may throw.
  */
-[[nodiscard]] auto decode(std::string_view input, const Policy& policy) -> std::expected<Requirement, Failure>;
+[[nodiscard]] std::expected<Requirement, Failure> decode(std::string_view input, const Policy& policy);
 
 /** @brief Independent expected values for a passive settlement report. */
 struct SettlementPolicy final {
@@ -89,8 +89,8 @@ using SettlementFailure = std::variant<Error, encoding::json::Error, SettlementE
  * no chain query, confirmation, delivery evidence, payment or retry.
  * Inputs borrowed synchronously; output owns all data. Allocation may throw.
  */
-[[nodiscard]] auto decodeSettlement(std::string_view input,
-    const SettlementPolicy& policy) -> std::expected<SettlementReport, SettlementFailure>;
+[[nodiscard]] std::expected<SettlementReport, SettlementFailure> decodeSettlement(
+    std::string_view input, const SettlementPolicy& policy);
 
 /** @brief Independently established exact values from a reviewed authorization.
  * @note requirement.maximumAmount and maximumTimeoutSeconds are exact expected
@@ -126,7 +126,6 @@ using PayloadFailure = std::variant<Failure, PayloadError>;
  * have been checked independently. No freshness, approval, chain or replay proof.
  * No returned signature, serialization, signer, I/O or submission. May allocate.
  */
-[[nodiscard]] auto validatePayload(
-    std::string_view input, const PayloadExpectation& expected) -> std::expected<void, PayloadFailure>;
-
+[[nodiscard]] std::expected<void, PayloadFailure> validatePayload(
+    std::string_view input, const PayloadExpectation& expected);
 }

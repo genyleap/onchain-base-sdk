@@ -46,8 +46,8 @@ namespace uniswap_v2 {
 inline constexpr std::size_t maximumPathTokens{5};
 
 /** @brief Passive reference V2 router quote; path must contain 2–5 distinct tokens. */
-[[nodiscard]] auto getAmountsOut(
-    Target router, const core::UInt256& amountIn, std::span<const core::Address> path) -> PreparedCall;
+[[nodiscard]] PreparedCall getAmountsOut(
+    Target router, const core::UInt256& amountIn, std::span<const core::Address> path);
 
 /** @brief Decode quote array against exact input and requested path length.
  * @note Quotes are observations, not executable prices or independent state proof.
@@ -60,9 +60,9 @@ inline constexpr std::size_t maximumPathTokens{5};
  * All calls in this module require zero native value. No approval or dispatch.
  * Fee-on-transfer, rebasing, native token and cyclic paths are outside this profile.
  */
-[[nodiscard]] auto swapExactTokensForTokens(Target router, const core::UInt256& amountIn,
+[[nodiscard]] PreparedCall swapExactTokensForTokens(Target router, const core::UInt256& amountIn,
     const core::UInt256& minimumOut, std::span<const core::Address> path, const core::Address& recipient,
-    Deadline deadline) -> PreparedCall;
+    Deadline deadline);
 
 /** @brief Add liquidity with independent positive minima and desired raw units. */
 [[nodiscard]] auto addLiquidity(Target router, const core::Address& tokenA, const core::Address& tokenB,
@@ -90,13 +90,13 @@ inline constexpr std::size_t maximumHops{4};
     Direction direction) -> std::expected<std::vector<std::uint8_t>, Error>;
 
 /** @brief Exact input with minimum output, or exact output with maximum input. */
-[[nodiscard]] auto swap(Target router, std::span<const core::Address> tokens,
+[[nodiscard]] PreparedCall swap(Target router, std::span<const core::Address> tokens,
     std::span<const std::uint32_t> fees, Direction direction, const core::UInt256& amount,
-    const core::UInt256& limit, const core::Address& recipient, Deadline deadline) -> PreparedCall;
+    const core::UInt256& limit, const core::Address& recipient, Deadline deadline);
 
 /** @brief QuoterV2 simulation plan, not a transaction or executable price. */
-[[nodiscard]] auto quote(Target quoter, std::span<const core::Address> tokens,
-    std::span<const std::uint32_t> fees, Direction direction, const core::UInt256& amount) -> PreparedCall;
+[[nodiscard]] PreparedCall quote(Target quoter, std::span<const core::Address> tokens,
+    std::span<const std::uint32_t> fees, Direction direction, const core::UInt256& amount);
 
 struct Quote final {
     core::UInt256 amount;
@@ -105,8 +105,8 @@ struct Quote final {
     core::UInt256 gasEstimate;
 };
 
-[[nodiscard]] auto decodeQuote(
-    std::span<const std::uint8_t> result, std::size_t expectedHops) -> std::expected<Quote, Failure>;
+[[nodiscard]] std::expected<Quote, Failure> decodeQuote(
+    std::span<const std::uint8_t> result, std::size_t expectedHops);
 
 /** @brief Single-pool reference router swap.
  * @note Exact input requires an explicit nonzero price limit and may spend less
@@ -121,14 +121,14 @@ struct Quote final {
 /** @brief SwapRouter02 reference profile; always wrapped in deadline-checked
  * multicall with exactly one typed swap. No unguarded inner call is exposed.
  */
-[[nodiscard]] auto swapRouter02(Target router, std::span<const core::Address> tokens,
+[[nodiscard]] PreparedCall swapRouter02(Target router, std::span<const core::Address> tokens,
     std::span<const std::uint32_t> fees, Direction direction, const core::UInt256& amount,
-    const core::UInt256& limit, const core::Address& recipient, Deadline deadline) -> PreparedCall;
+    const core::UInt256& limit, const core::Address& recipient, Deadline deadline);
 
-[[nodiscard]] auto swapSingleRouter02(Target router, const core::Address& tokenIn,
+[[nodiscard]] PreparedCall swapSingleRouter02(Target router, const core::Address& tokenIn,
     const core::Address& tokenOut, std::uint32_t fee, Direction direction, const core::UInt256& amount,
     const core::UInt256& limit, const core::UInt256& sqrtPriceLimitX96, const core::Address& recipient,
-    Deadline deadline) -> PreparedCall;
+    Deadline deadline);
 
 /** @brief Strict single-result multicall projection against the requested limit. */
 [[nodiscard]] auto decodeRouter02Result(std::span<const std::uint8_t> result, Direction direction,
@@ -137,7 +137,7 @@ struct Quote final {
 /** @brief Reference position manager read. Owner is independently read via ERC721.
  * @note Caller correlates token ID, manager and block; operator is not the owner.
  */
-[[nodiscard]] auto positions(Target manager, const core::UInt256& tokenId) -> PreparedCall;
+[[nodiscard]] PreparedCall positions(Target manager, const core::UInt256& tokenId);
 
 struct Position final {
     core::UInt256 nonce;
@@ -155,8 +155,8 @@ struct Position final {
 };
 
 /** @brief Strict widths and range, with independently authenticated tick spacing. */
-[[nodiscard]] auto decodePosition(
-    std::span<const std::uint8_t> result, std::int32_t tickSpacing) -> std::expected<Position, Failure>;
+[[nodiscard]] std::expected<Position, Failure> decodePosition(
+    std::span<const std::uint8_t> result, std::int32_t tickSpacing);
 
 /** @brief Caller-authenticated pool tick spacing; tokens in ascending address order. */
 struct PositionRange final {
@@ -169,15 +169,15 @@ struct PositionRange final {
 };
 
 /** @brief Both sides require positive minima in this deliberately two-sided profile. */
-[[nodiscard]] auto mint(Target manager, const PositionRange& range, const LiquidityLimit& a,
-    const LiquidityLimit& b, const core::Address& recipient, Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall mint(Target manager, const PositionRange& range, const LiquidityLimit& a,
+    const LiquidityLimit& b, const core::Address& recipient, Deadline deadline);
 
 [[nodiscard]] auto increaseLiquidity(Target manager, const core::UInt256& tokenId, const LiquidityLimit& a,
     const LiquidityLimit& b, Deadline deadline) -> PreparedCall;
 
-[[nodiscard]] auto decreaseLiquidity(Target manager, const core::UInt256& tokenId,
+[[nodiscard]] PreparedCall decreaseLiquidity(Target manager, const core::UInt256& tokenId,
     const core::UInt256& liquidity, const core::UInt256& minimum0, const core::UInt256& minimum1,
-    Deadline deadline) -> PreparedCall;
+    Deadline deadline);
 
 /** @brief Explicit uint128 collection caps; zero permitted on one side only. */
 [[nodiscard]] auto collect(Target manager, const core::UInt256& tokenId, const core::Address& recipient,
@@ -200,8 +200,8 @@ struct PoolKey final {
 using PoolFailure = std::variant<Error, encoding::abi::Error, crypto::Error>;
 
 /** @brief Protocol pool identifier; chain and manager are not part of this hash. */
-[[nodiscard]] auto poolId(
-    const PoolKey& pool, const crypto::KeccakProvider& provider) -> std::expected<core::Hash256, PoolFailure>;
+[[nodiscard]] std::expected<core::Hash256, PoolFailure> poolId(
+    const PoolKey& pool, const crypto::KeccakProvider& provider);
 
 /** @brief V4 fee flag, not a numeric fee in millionths. */
 inline constexpr std::uint32_t dynamicFeeFlag{0x800000};
@@ -219,8 +219,8 @@ struct Slot0 final {
 };
 
 /** @brief Passive StateView read; caller verifies its manager and block. */
-[[nodiscard]] auto getSlot0(Target stateView, const core::Hash256& pool) -> PreparedCall;
-[[nodiscard]] auto decodeSlot0(std::span<const std::uint8_t> result) -> std::expected<Slot0, Failure>;
+[[nodiscard]] PreparedCall getSlot0(Target stateView, const core::Hash256& pool);
+[[nodiscard]] std::expected<Slot0, Failure> decodeSlot0(std::span<const std::uint8_t> result);
 
 /** @brief Exact caller-reviewed hook swap with independently selected code hash.
  * @note Empty hookData only; ERC20 input; no returned-delta permissions.
@@ -299,14 +299,14 @@ private:
  * @note SETTLE_ALL and TAKE_ALL bind currency debts/credits to the caller.
  * Zero native value; no arbitrary actions, hooks, dispatch or approval.
  */
-[[nodiscard]] auto swapExactInput(Target router, const PoolKey& pool, bool zeroForOne,
+[[nodiscard]] PreparedCall swapExactInput(Target router, const PoolKey& pool, bool zeroForOne,
     const core::UInt256& amountIn, const core::UInt256& minimumOut, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline) -> PreparedCall;
+    Deadline deadline);
 
 /** @brief Pinned reference exact-output action with full-delivery enforcement. */
-[[nodiscard]] auto swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne,
+[[nodiscard]] PreparedCall swapExactOutput(Target router, const PoolKey& pool, bool zeroForOne,
     const core::UInt256& amountOut, const core::UInt256& maximumIn, const core::UInt256& minimumHopPriceX36,
-    Deadline deadline) -> PreparedCall;
+    Deadline deadline);
 
 /** @brief Forward-ordered pool route; 2–4 hops, distinct currencies, hookless.
  * @note Zero-value swap APIs reject native input; native output/intermediate is allowed.
@@ -415,13 +415,13 @@ struct Quote final {
     core::UInt256 gasEstimate;
 };
 
-[[nodiscard]] auto decodeQuote(std::span<const std::uint8_t> result) -> std::expected<Quote, Failure>;
+[[nodiscard]] std::expected<Quote, Failure> decodeQuote(std::span<const std::uint8_t> result);
 
 /** @brief Read the exact pool and packed position info, and liquidity separately.
  * @note Correlate both results with the requested token and same block externally.
  */
-[[nodiscard]] auto getPoolAndPositionInfo(Target manager, const core::UInt256& tokenId) -> PreparedCall;
-[[nodiscard]] auto getPositionLiquidity(Target manager, const core::UInt256& tokenId) -> PreparedCall;
+[[nodiscard]] PreparedCall getPoolAndPositionInfo(Target manager, const core::UInt256& tokenId);
+[[nodiscard]] PreparedCall getPositionLiquidity(Target manager, const core::UInt256& tokenId);
 
 struct PositionInfo final {
     PoolKey pool;
@@ -434,8 +434,8 @@ struct PositionInfo final {
 /** @brief Validate the packed 200-bit pool prefix against full computed PoolId. */
 [[nodiscard]] auto decodePositionInfo(std::span<const std::uint8_t> result,
     const crypto::KeccakProvider& provider) -> std::expected<PositionInfo, PoolFailure>;
-[[nodiscard]] auto decodePositionLiquidity(
-    std::span<const std::uint8_t> result) -> std::expected<core::UInt256, Failure>;
+[[nodiscard]] std::expected<core::UInt256, Failure> decodePositionLiquidity(
+    std::span<const std::uint8_t> result);
 
 /** @brief Mint exact liquidity with explicit spending caps and owner.
  * @note Pool is already initialized. Native-funded mint/increase are not
@@ -467,8 +467,8 @@ struct PositionInfo final {
 /** @brief Collect accrued fees via zero-liquidity decrease and TAKE_PAIR.
  * @note No arbitrary recipient sentinel, no guarantee of a nonzero payout.
  */
-[[nodiscard]] auto collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
-    const core::Address& recipient, Deadline deadline) -> PreparedCall;
+[[nodiscard]] PreparedCall collectFees(Target manager, const PoolKey& pool, const core::UInt256& tokenId,
+    const core::Address& recipient, Deadline deadline);
 
 /** @brief Decrease position with explicit minima and recipient.
  * @note Caller independently authenticates the position's exact pool and owner.
@@ -563,8 +563,8 @@ private:
 };
 
 /** @brief Passive Permit2 allowance query; deployment and chain selected by caller. */
-[[nodiscard]] auto allowance(Target permit2, const core::Address& owner, const core::Address& token,
-    const core::Address& spender) -> PreparedCall;
+[[nodiscard]] PreparedCall allowance(
+    Target permit2, const core::Address& owner, const core::Address& token, const core::Address& spender);
 
 struct Allowance final {
     core::UInt256 amount;
@@ -572,14 +572,14 @@ struct Allowance final {
     std::uint64_t nonce;
 };
 
-[[nodiscard]] auto decodeAllowance(std::span<const std::uint8_t> result) -> std::expected<Allowance, Failure>;
+[[nodiscard]] std::expected<Allowance, Failure> decodeAllowance(std::span<const std::uint8_t> result);
 
 /** @brief Prepare finite exact allowance, at most 24 hours, to an explicit spender.
  * @note Requires separately authorized amount and expiry; no signature or dispatch.
  * Unlimited sentinel rejected; token-level allowance remains independently required.
  */
-[[nodiscard]] auto approve(Target permit2, Target spender, const core::Address& token,
-    const core::UInt256& amount, Deadline expiry) -> PreparedCall;
+[[nodiscard]] PreparedCall approve(
+    Target permit2, Target spender, const core::Address& token, const core::UInt256& amount, Deadline expiry);
 
 /** @brief Single-token AllowanceTransfer permit (not SignatureTransfer). */
 struct PermitTerms final {
@@ -630,9 +630,8 @@ struct PermitHashes final {
 };
 
 /** @brief Read deployed Permit2 EIP-712 domain; caller correlates the response. */
-[[nodiscard]] auto permitDomain(Target permit2) -> PreparedCall;
-[[nodiscard]] auto decodePermitDomain(
-    std::span<const std::uint8_t> result) -> std::expected<core::Hash256, Failure>;
+[[nodiscard]] PreparedCall permitDomain(Target permit2);
+[[nodiscard]] std::expected<core::Hash256, Failure> decodePermitDomain(std::span<const std::uint8_t> result);
 
 /** @brief Immutable caller-attested permit review. No keys, network or signer.
  * @note The 24-hour allowance cap, 120-second observation freshness, strict
@@ -717,17 +716,17 @@ struct TransferNonce final {
     core::UInt256 mask;
 };
 
-[[nodiscard]] auto splitTransferNonce(const core::UInt256& nonce) noexcept -> TransferNonce;
+[[nodiscard]] TransferNonce splitTransferNonce(const core::UInt256& nonce) noexcept;
 [[nodiscard]] bool transferNonceUsed(const core::UInt256& nonce, const core::UInt256& bitmap) noexcept;
 
 /** @brief Passive owner-specific bitmap read for the selected nonce. */
-[[nodiscard]] auto transferNonceBitmap(
-    Target permit2, const core::Address& owner, const core::UInt256& nonce) -> PreparedCall;
-[[nodiscard]] auto decodeTransferNonceBitmap(
-    std::span<const std::uint8_t> result) -> std::expected<core::UInt256, Failure>;
+[[nodiscard]] PreparedCall transferNonceBitmap(
+    Target permit2, const core::Address& owner, const core::UInt256& nonce);
+[[nodiscard]] std::expected<core::UInt256, Failure> decodeTransferNonceBitmap(
+    std::span<const std::uint8_t> result);
 
 /** @brief Invalidate only the selected unordered nonce; actual sender is its owner. */
-[[nodiscard]] auto invalidateTransferNonce(Target permit2, const core::UInt256& nonce) -> PreparedCall;
+[[nodiscard]] PreparedCall invalidateTransferNonce(Target permit2, const core::UInt256& nonce);
 
 /** @brief Single-token SignatureTransfer terms, separate from AllowanceTransfer.
  * @note This initial direct-owner profile requires spender.address == owner.
@@ -853,39 +852,38 @@ private:
 /** @brief Atomic same-spender lockdown of 2–16 distinct token allowances.
  * @note The actual owner must send the transaction. Nonces remain unchanged.
  */
-[[nodiscard]] auto revokeAllowances(
-    Target permit2, Target spender, std::span<const core::Address> tokens) -> PreparedCall;
+[[nodiscard]] PreparedCall revokeAllowances(
+    Target permit2, Target spender, std::span<const core::Address> tokens);
 
 /** @brief Caller-owned allowance revocation. Does not invalidate unused permits. */
-[[nodiscard]] auto revokeAllowance(Target permit2, Target spender, const core::Address& token) -> PreparedCall;
+[[nodiscard]] PreparedCall revokeAllowance(Target permit2, Target spender, const core::Address& token);
 
 /** @brief Caller-owned nonce invalidation, strictly increasing by at most 65535.
  * @note Separate from revocation; observedNonce must be authenticated for msg.sender.
  */
-[[nodiscard]] auto invalidatePermitNonce(Target permit2, Target spender, const core::Address& token,
-    std::uint64_t observedNonce, std::uint64_t newNonce) -> PreparedCall;
-
+[[nodiscard]] PreparedCall invalidatePermitNonce(Target permit2, Target spender, const core::Address& token,
+    std::uint64_t observedNonce, std::uint64_t newNonce);
 }
 
 namespace aave_v3 {
 
 /** @brief Passive reference V3 pool supply, with exact non-sentinel amount. */
-[[nodiscard]] auto supply(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& beneficiary, std::uint16_t referralCode = 0) -> PreparedCall;
+[[nodiscard]] PreparedCall supply(Target pool, const core::Address& asset, const core::UInt256& amount,
+    const core::Address& beneficiary, std::uint16_t referralCode = 0);
 
 /** @brief Exact withdrawal; maximum uint256 withdraw-all sentinel is not accepted. */
-[[nodiscard]] auto withdraw(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& recipient) -> PreparedCall;
+[[nodiscard]] PreparedCall withdraw(
+    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& recipient);
 
 /** @brief Variable-rate borrow only; no credit delegation or collateral policy implied. */
 [[nodiscard]] auto borrowVariable(Target pool, const core::Address& asset, const core::UInt256& amount,
     const core::Address& beneficiary, std::uint16_t referralCode = 0) -> PreparedCall;
 
 /** @brief Exact variable-rate repayment; maximum uint256 repay-all sentinel rejected. */
-[[nodiscard]] auto repayVariable(Target pool, const core::Address& asset, const core::UInt256& amount,
-    const core::Address& beneficiary) -> PreparedCall;
+[[nodiscard]] PreparedCall repayVariable(
+    Target pool, const core::Address& asset, const core::UInt256& amount, const core::Address& beneficiary);
 
-[[nodiscard]] auto getUserAccountData(Target pool, const core::Address& user) -> PreparedCall;
+[[nodiscard]] PreparedCall getUserAccountData(Target pool, const core::Address& user);
 
 /** @brief Provider-observed account quantities in protocol-defined base units.
  * @note Threshold and LTV are basis points; health factor is 1e18-scaled.
@@ -900,9 +898,7 @@ struct AccountData final {
     core::UInt256 healthFactorWad;
 };
 
-[[nodiscard]] auto decodeAccountData(
-    std::span<const std::uint8_t> result) -> std::expected<AccountData, Failure>;
-
+[[nodiscard]] std::expected<AccountData, Failure> decodeAccountData(std::span<const std::uint8_t> result);
 }
 
 }

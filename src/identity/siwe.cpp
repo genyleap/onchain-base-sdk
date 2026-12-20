@@ -120,9 +120,8 @@ auto timestamp(std::string_view value) -> std::optional<std::chrono::sys_time<st
            time::minutes{*minute} + time::seconds{*second} + time::milliseconds{*fraction};
 }
 
-auto validateMessage(std::string_view input, const Policy& policy,
+std::expected<Message, Error> validateMessage(std::string_view input, const Policy& policy,
     std::optional<std::chrono::sys_time<std::chrono::milliseconds>> notBefore = std::nullopt)
-    -> std::expected<Message, Error>
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{Error::SizeLimit};
@@ -205,12 +204,12 @@ auto validateMessage(std::string_view input, const Policy& policy,
 
 }
 
-auto validate(std::string_view input, const Policy& policy) -> std::expected<Message, Error>
+std::expected<Message, Error> validate(std::string_view input, const Policy& policy)
 {
     return validateMessage(input, policy);
 }
 
-auto validateExtended(std::string_view input, const ExtendedPolicy& policy) -> std::expected<Message, Error>
+std::expected<Message, Error> validateExtended(std::string_view input, const ExtendedPolicy& policy)
 {
     if (input.size() > maximumMessageSize) {
         return std::unexpected{Error::SizeLimit};

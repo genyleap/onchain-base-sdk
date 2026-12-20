@@ -28,19 +28,19 @@ namespace transport = onchain::transport;
 using onchain::core::UInt256;
 using onchain::core::Hash256;
 
-auto quantity(std::string_view text) -> UInt256
+UInt256 quantity(std::string_view text)
 {
     return UInt256::fromQuantity(text).value();
 }
 
-auto hash(std::uint8_t last) -> Hash256
+Hash256 hash(std::uint8_t last)
 {
     Hash256::Bytes bytes{};
     bytes.back() = last;
     return Hash256{bytes};
 }
 
-auto block() -> rpc::Block
+rpc::Block block()
 {
     return {quantity("0xa"), hash(2)};
 }

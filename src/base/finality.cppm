@@ -45,8 +45,6 @@ enum class Error {
  * checks only local identity/order consistency. No time heuristic, Flashblocks
  * preconfirmation, withdrawal settlement or independent L1 finality proof.
  */
-[[nodiscard]] auto classify(const Heads& heads, const BlockPosition& candidate,
-    const std::optional<BlockPosition>& canonicalAtHeight = std::nullopt) noexcept
-    -> std::expected<Status, Error>;
-
+[[nodiscard]] std::expected<Status, Error> classify(const Heads& heads, const BlockPosition& candidate,
+    const std::optional<BlockPosition>& canonicalAtHeight = std::nullopt) noexcept;
 }

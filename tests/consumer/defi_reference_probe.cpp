@@ -32,17 +32,17 @@ namespace v4 = defi::uniswap_v4;
 namespace aave = defi::aave_v3;
 namespace review = onchain::base::execution_review;
 
-auto address(std::string_view value) -> core::Address
+core::Address address(std::string_view value)
 {
     return core::Address::fromHex(value).value();
 }
 
-auto number(std::string_view value) -> core::UInt256
+core::UInt256 number(std::string_view value)
 {
     return core::UInt256::fromDecimal(value).value();
 }
 
-auto target(std::string_view value, bool isolated = false) -> contract::Target
+contract::Target target(std::string_view value, bool isolated = false)
 {
     return {number(isolated ? "84532" : "8453"), address(value)};
 }
@@ -161,7 +161,7 @@ private:
     core::Hash256 m_digest;
 };
 
-auto integer64(std::string_view text) -> std::optional<std::uint64_t>
+std::optional<std::uint64_t> integer64(std::string_view text)
 {
     std::uint64_t value{};
     const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);

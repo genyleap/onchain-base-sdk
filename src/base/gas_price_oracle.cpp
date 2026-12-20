@@ -25,7 +25,7 @@ constexpr Selector l1FeeSelector{0x49, 0x94, 0x8e, 0x0e};
 constexpr Selector l1UpperBoundSelector{0xf1, 0xc7, 0xa5, 0x8b};
 constexpr Selector operatorFeeSelector{0x27, 0x5a, 0xed, 0xd2};
 
-auto target(const core::UInt256& chainId, Profile profile) -> std::expected<contract::Target, Failure>
+std::expected<contract::Target, Failure> target(const core::UInt256& chainId, Profile profile)
 {
     const auto mainnet = core::UInt256::fromQuantity("0x2105");
     const auto sepolia = core::UInt256::fromQuantity("0x14a34");
@@ -46,8 +46,7 @@ auto target(const core::UInt256& chainId, Profile profile) -> std::expected<cont
     return contract::Target{chainId, core::Address{address}};
 }
 
-auto prepare(
-    const contract::Target& destination, const Selector& selector, const abi::Value& value) -> PreparedCall
+PreparedCall prepare(const contract::Target& destination, const Selector& selector, const abi::Value& value)
 {
     const auto parameters = abi::encode(std::span{&value, 1});
     if (!parameters) {
@@ -62,8 +61,8 @@ auto prepare(
 
 }
 
-auto getL1Fee(const core::UInt256& chainId, Profile profile,
-    std::span<const std::uint8_t> unsignedTransaction) -> PreparedCall
+PreparedCall getL1Fee(
+    const core::UInt256& chainId, Profile profile, std::span<const std::uint8_t> unsignedTransaction)
 {
     const auto destination = target(chainId, profile);
     if (!destination) {
@@ -79,8 +78,8 @@ auto getL1Fee(const core::UInt256& chainId, Profile profile,
         *destination, l1FeeSelector, abi::Bytes{unsignedTransaction.begin(), unsignedTransaction.end()});
 }
 
-auto getL1FeeUpperBound(
-    const core::UInt256& chainId, Profile profile, const core::UInt256& unsignedSize) -> PreparedCall
+PreparedCall getL1FeeUpperBound(
+    const core::UInt256& chainId, Profile profile, const core::UInt256& unsignedSize)
 {
     const auto destination = target(chainId, profile);
     if (!destination) {
@@ -92,7 +91,7 @@ auto getL1FeeUpperBound(
     return prepare(*destination, l1UpperBoundSelector, unsignedSize);
 }
 
-auto getOperatorFee(const core::UInt256& chainId, Profile profile, const core::UInt256& gas) -> PreparedCall
+PreparedCall getOperatorFee(const core::UInt256& chainId, Profile profile, const core::UInt256& gas)
 {
     const auto destination = target(chainId, profile);
     if (!destination) {
@@ -104,7 +103,7 @@ auto getOperatorFee(const core::UInt256& chainId, Profile profile, const core::U
     return prepare(*destination, operatorFeeSelector, gas);
 }
 
-auto decodeFee(std::span<const std::uint8_t> bytes) -> std::expected<core::UInt256, abi::Error>
+std::expected<core::UInt256, abi::Error> decodeFee(std::span<const std::uint8_t> bytes)
 {
     const std::array schema{abi::Type::UInt256};
     const auto result = abi::decode(schema, bytes);

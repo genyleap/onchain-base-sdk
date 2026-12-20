@@ -34,7 +34,7 @@ namespace rlp = onchain::encoding::rlp;
 namespace client = onchain::rpc::client;
 namespace codec = onchain::rpc::codec;
 
-auto quantity(const rlp::Bytes& encoded) -> std::expected<core::UInt256, Error>
+std::expected<core::UInt256, Error> quantity(const rlp::Bytes& encoded)
 {
     const auto decoded = rlp::decodeUnsigned(encoded);
     if (!decoded || decoded->size() > core::UInt256::Bytes{}.size()) {
@@ -57,8 +57,8 @@ std::string hexData(std::span<const std::uint8_t> bytes)
     return result;
 }
 
-auto callParams(const signing::PreparedTransaction& prepared,
-    const signing::BlockObservation& block) -> std::expected<std::string, Error>
+std::expected<std::string, Error> callParams(
+    const signing::PreparedTransaction& prepared, const signing::BlockObservation& block)
 {
     if (prepared.chainId() != block.chainId) {
         return std::unexpected{Error::ChainMismatch};
@@ -519,8 +519,8 @@ std::string blockParams(const signing::BlockObservation& block)
     }() + "\",false]";
 }
 
-auto observedBlock(const codec::Success& reply,
-    const core::UInt256& chain) -> std::expected<signing::BlockObservation, ObservationFailure>
+std::expected<signing::BlockObservation, ObservationFailure> observedBlock(
+    const codec::Success& reply, const core::UInt256& chain)
 {
     constexpr std::array<std::string_view, 2> keys{"number", "hash"};
     const auto fields = codec::projectStrings(reply, keys);

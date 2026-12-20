@@ -40,7 +40,7 @@ auto fixtureBytes(std::string_view text) -> std::array<std::uint8_t, Size>
     return result;
 }
 
-auto policy() -> siwe::Policy
+siwe::Policy policy()
 {
     return {.account = *core::Address::fromHex(fixtureAddress),
         .chainId = *core::UInt256::fromDecimal("84532"),

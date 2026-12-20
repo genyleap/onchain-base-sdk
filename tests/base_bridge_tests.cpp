@@ -30,7 +30,7 @@ core::Address address(std::uint8_t marker)
     return core::Address{bytes};
 }
 
-auto route() -> bridge::Route
+bridge::Route route()
 {
     return {{quantity("1"), address(1)}, {quantity("8453"), address(2)}};
 }

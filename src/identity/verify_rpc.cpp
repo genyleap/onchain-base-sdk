@@ -43,7 +43,7 @@ std::optional<std::string_view> stringResult(std::string_view json)
     return json.substr(1, json.size() - 2);
 }
 
-auto timestamp(const codec::Success& reply) -> std::expected<std::uint64_t, Error>
+std::expected<std::uint64_t, Error> timestamp(const codec::Success& reply)
 {
     constexpr std::array<std::string_view, 1> keys{"timestamp"};
     const auto fields = codec::projectStrings(reply, keys);

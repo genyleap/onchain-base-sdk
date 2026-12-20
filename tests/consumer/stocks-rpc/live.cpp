@@ -43,15 +43,14 @@ namespace http = transport::http;
 using transport::Clock;
 
 /** @brief Fixed public AAPLc identity and independently published B20 precision. */
-auto policy() -> stocks::SupplyReadPolicy
+stocks::SupplyReadPolicy policy()
 {
     return {{core::UInt256::fromDecimal("8453").value(),
                 core::Address::fromHex("0xb200000000000000000000c2e324d24d7eecd1fb").value()},
         8};
 }
 
-auto fetchSupply(
-    const stocks::SupplyReadPolicy& expected, Clock::time_point deadline) -> std::optional<http::Response>
+std::optional<http::Response> fetchSupply(const stocks::SupplyReadPolicy& expected, Clock::time_point deadline)
 {
     auto backend = transport::HttpsHttpTransport::createResolved({.hostname = "api.coinbase.com"});
     const auto plan = stocks::ReadRequest::supply(expected.token);

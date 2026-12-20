@@ -39,21 +39,21 @@ namespace transport = onchain::transport;
 using onchain::test::wss::Fixture;
 using transport::Clock;
 
-auto hash(std::uint8_t value) noexcept -> core::Hash256
+core::Hash256 hash(std::uint8_t value) noexcept
 {
     core::Hash256::Bytes bytes{};
     bytes.back() = value;
     return core::Hash256{bytes};
 }
 
-auto chain() noexcept -> core::UInt256
+core::UInt256 chain() noexcept
 {
     core::UInt256::Bytes bytes{};
     bytes.back() = 1;
     return core::UInt256{bytes};
 }
 
-auto header(std::uint64_t height, std::uint8_t value, std::uint8_t parent) -> events::BlockHeader
+events::BlockHeader header(std::uint64_t height, std::uint8_t value, std::uint8_t parent)
 {
     return {{chain(), height, hash(value)}, hash(parent)};
 }
@@ -94,7 +94,7 @@ std::string notification(std::string_view id, const events::BlockHeader& block)
            std::string{id} + "\",\"result\":" + headerJson(block) + "}}";
 }
 
-auto endpoint(const Fixture& server) -> transport::WssEndpoint
+transport::WssEndpoint endpoint(const Fixture& server)
 {
     return {.address = "127.0.0.1",
         .hostname = "localhost",
@@ -103,7 +103,7 @@ auto endpoint(const Fixture& server) -> transport::WssEndpoint
         .caFile = server.certificate.string()};
 }
 
-auto options() -> transport::Options
+transport::Options options()
 {
     return {.deadline = Clock::now() + std::chrono::seconds{5}};
 }
@@ -322,7 +322,7 @@ auto readBlock(const std::filesystem::path& path, const events::BlockHeader& blo
     return std::unexpected{read::ReadFailure{read::ReadError::InvalidState}};
 }
 
-auto suffix(const std::filesystem::path& base, std::string_view tail) -> std::filesystem::path
+std::filesystem::path suffix(const std::filesystem::path& base, std::string_view tail)
 {
     auto path = base;
     path += std::string{tail};

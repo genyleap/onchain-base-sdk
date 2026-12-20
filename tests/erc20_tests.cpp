@@ -35,7 +35,7 @@ core::UInt256 chain()
     return *core::UInt256::fromQuantity("0x2105");
 }
 
-auto addressWord(const core::Address& account) -> abi::Word
+abi::Word addressWord(const core::Address& account)
 {
     abi::Word bytes{};
     std::ranges::copy(account.bytes(), bytes.begin() + 12);

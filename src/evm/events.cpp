@@ -129,8 +129,8 @@ auto BlockCursor::failure() const noexcept -> std::optional<CursorError>
 
 namespace {
 
-auto validateLogs(
-    const BlockHeader& header, std::span<const LogPosition> logs) noexcept -> std::expected<void, CursorError>
+std::expected<void, CursorError> validateLogs(
+    const BlockHeader& header, std::span<const LogPosition> logs) noexcept
 {
     if (logs.size() > maximumLogsPerBlock) {
         return std::unexpected{CursorError::LogLimit};

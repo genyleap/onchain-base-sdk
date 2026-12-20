@@ -29,13 +29,12 @@ public:
  * byte profile. Use the bounded class for resolver/namehash integration.
  * Returns owned bytes or typed errors; allocation exceptions may propagate.
  */
-[[nodiscard]] auto normalizeRawEns(std::string_view name) -> std::expected<std::string, crypto::Error>;
+[[nodiscard]] std::expected<std::string, crypto::Error> normalizeRawEns(std::string_view name);
 
 /** @brief Unicode 17 canonical NFC (compose=true) or NFD with a 128 KiB limit.
  * @note No ENS policy checks. Input borrowed synchronously; result owns bytes.
  * Intended for independent Unicode conformance; allocation exceptions may propagate.
  */
-[[nodiscard]] auto normalizeCanonical(
-    std::string_view text, bool compose) -> std::expected<std::string, crypto::Error>;
-
+[[nodiscard]] std::expected<std::string, crypto::Error> normalizeCanonical(
+    std::string_view text, bool compose);
 }

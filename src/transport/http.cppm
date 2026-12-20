@@ -107,8 +107,8 @@ using Result = std::expected<Response, Failure>;
  * prohibited content and size excess; allow empty bodies. Failure here has
  * ReplyReceived evidence. Allocation may throw; adapter must catch after acceptance.
  */
-[[nodiscard]] auto acceptReply(const Request& request, std::uint16_t status,
-    std::span<const FieldView> fields, std::string_view body, Clock::time_point now) -> Result;
+[[nodiscard]] Result acceptReply(const Request& request, std::uint16_t status,
+    std::span<const FieldView> fields, std::string_view body, Clock::time_point now);
 
 using Completion = std::move_only_function<void(Result) noexcept>;
 

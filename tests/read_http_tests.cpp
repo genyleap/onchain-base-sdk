@@ -67,7 +67,7 @@ public:
     }
 };
 
-auto options() -> transport::Options
+transport::Options options()
 {
     return {now + std::chrono::seconds{30}, {}, transport::defaultReplyLimit};
 }

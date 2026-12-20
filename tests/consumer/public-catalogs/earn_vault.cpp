@@ -46,7 +46,7 @@ using transport::Clock;
 /** @brief Independently published Morpho V2 example on Base, not a Base Earn catalog ID.
  * Local UUID is solely a test policy label and is never sent to a service.
  */
-auto policy() -> earn::VaultPolicy
+earn::VaultPolicy policy()
 {
     const auto vault = core::Address::fromHex("0x050ce30b927da55177a4914ec73480238bad56f0").value();
     const auto asset = core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value();
@@ -54,7 +54,7 @@ auto policy() -> earn::VaultPolicy
 }
 
 /** @brief Fixed policy from the separately published Get Vault example. */
-auto servicePolicy() -> earn::VaultPolicy
+earn::VaultPolicy servicePolicy()
 {
     const auto vault = core::Address::fromHex("0x0c7bca9e3dd98396ffff130e5e03097e3701e815").value();
     const auto asset = core::Address::fromHex("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913").value();
@@ -62,7 +62,7 @@ auto servicePolicy() -> earn::VaultPolicy
 }
 
 /** @brief Fixed separate-share Upshift policy from the published Get Vault example. */
-auto queuePolicy() -> earn::VaultPolicy
+earn::VaultPolicy queuePolicy()
 {
     return {"8d068ba8-072e-421c-b553-6cf989cefeec", earn::Provider::Upshift,
         core::Address::fromHex("0x2c4198361f5af870ec2be0fffe243610cde7f84b").value(),
@@ -70,7 +70,7 @@ auto queuePolicy() -> earn::VaultPolicy
         core::Address::fromHex("0xf7cf01e5d58b3f1ba228920978c47b5b79b67bf4").value(), 6, 6};
 }
 
-auto fetchVault(const earn::VaultPolicy& expected, Clock::time_point deadline) -> std::optional<http::Response>
+std::optional<http::Response> fetchVault(const earn::VaultPolicy& expected, Clock::time_point deadline)
 {
     auto backend = transport::HttpsHttpTransport::createResolved({.hostname = "api.base.org"});
     if (!backend) {

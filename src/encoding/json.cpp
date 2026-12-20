@@ -272,8 +272,8 @@ private:
 
 }
 
-[[nodiscard]] auto parse(
-    std::string_view input, std::size_t depthLimit, std::size_t nodeLimit) -> std::expected<Node, Error>
+[[nodiscard]] std::expected<Node, Error> parse(
+    std::string_view input, std::size_t depthLimit, std::size_t nodeLimit)
 {
     if (depthLimit > maximumDepth || nodeLimit > maximumNodes) {
         return std::unexpected{Error::SizeLimit};
