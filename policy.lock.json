@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "thecompez/ai-for-modern-cpp",
-  "revision": "38e6f91b4694c8d2bab25f509d6682d76c625e4f",
+  "revision": "236389e9b90aef0027fd6c58ab1646a64f368453",
   "selectors": [
     "PRF-001:PRF-010",
     "GOV",
