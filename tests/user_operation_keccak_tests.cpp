@@ -80,7 +80,7 @@ int typedVectors(operation::PackedOperation input, const std::vector<std::uint8_
     }
 
     input.initCode = factory;
-    constexpr std::array<std::uint8_t, 8> magic{0x22, 0xe3, 0x25, 0xa2, 0x97, 0x43, 0x96, 0x56};
+    constexpr std::array<std::uint8_t, 8> magic{0x22, 0xE3, 0x25, 0xA2, 0x97, 0x43, 0x96, 0x56};
     auto signedPaymaster = paymaster;
     signedPaymaster.insert(signedPaymaster.end(), {0xaa, 0xbb, 0xcc, 0, 3});
     signedPaymaster.insert(signedPaymaster.end(), magic.begin(), magic.end());

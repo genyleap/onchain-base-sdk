@@ -307,7 +307,7 @@ int main()
         std::vector<std::uint8_t> leaf{0xf8, 0x6a, 0xa1, 0x20};
         const auto accountKey = hash(route.passer.address.bytes()).bytes();
         leaf.insert(leaf.end(), accountKey.begin(), accountKey.end());
-        const std::array<std::uint8_t, 7> header{0xb8, 0x46, 0xf8, 0x44, 0x80, 0x80, 0xa0};
+        const std::array<std::uint8_t, 7> header{0xB8, 0x46, 0xF8, 0x44, 0x80, 0x80, 0xA0};
         leaf.insert(leaf.end(), header.begin(), header.end());
         const auto storageBytes = storageRoot.bytes();
         leaf.insert(leaf.end(), storageBytes.begin(), storageBytes.end());

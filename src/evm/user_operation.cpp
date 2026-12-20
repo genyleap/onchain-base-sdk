@@ -62,7 +62,7 @@ struct CheckedGas final {
 };
 
 constexpr std::array<std::uint8_t, addressSize> delegationMarker{0x77, 0x02};
-constexpr std::array<std::uint8_t, 8> signatureMagic{0x22, 0xe3, 0x25, 0xa2, 0x97, 0x43, 0x96, 0x56};
+constexpr std::array<std::uint8_t, 8> signatureMagic{0x22, 0xE3, 0x25, 0xA2, 0x97, 0x43, 0x96, 0x56};
 constexpr std::size_t signatureSuffixSize = signatureMagic.size() + 2;
 
 std::expected<CheckedGas, Failure> validate(const PackedOperation& operation, const core::Address& entryPoint, const core::UInt256& chainId)
