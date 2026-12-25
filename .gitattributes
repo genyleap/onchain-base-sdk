@@ -1,0 +1,4 @@
+# Exclude auxiliary Python scripts and test fixtures from language statistics.
+*.py -linguist-detectable
+*.pyw -linguist-detectable
+*.pyi -linguist-detectable
